@@ -6,7 +6,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import { buildPace, type Pace } from '../sim/pace.ts';
-import { autoDrive, carShift, carStep, makeCar, placeCar, type Car, type CarEvent, type Input, type Options } from '../sim/physics.ts';
+import { autoDrive, carShift, carStep, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Options } from '../sim/physics.ts';
 import { roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
@@ -54,8 +54,10 @@ export interface Race {
   result: RaceResult | null;
 }
 
-/** A race on the stage, with the car waiting before the start line and the countdown about to run. */
+/** A race on the stage, with the car waiting before the start line and the countdown about to run. There is none for
+ *  a car whose engine cannot run in the world's air: see `engineRuns`. */
 export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options): Race {
+  if (!engineRuns(vehicle, env)) throw new RangeError(`the engine of the ${vehicle.name.toLowerCase()} car cannot run in the air of ${env.id}`);
   const car = makeCar(st, vehicle, env);
   placeCar(car, st.startS - START_BACK, 0); car.hold = true;
   return {

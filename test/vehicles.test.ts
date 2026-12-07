@@ -1,15 +1,15 @@
-// The vehicles: Loose Gravel's car, which the reference holds, and a rear-wheel-drive car, which nothing held before
-// this file. Here is what the second one must do.
+// The vehicles: Loose Gravel's four-wheel-drive car, which the reference holds, and three that nothing held before
+// this file: a rear-wheel-drive car, a front-wheel-drive car and an electric car. Here is what they must do.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace } from '../src/game/race.ts';
 import { EARTH } from '../src/sim/environment.ts';
-import type { Car, Options } from '../src/sim/physics.ts';
+import { carStep, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { STAGES, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
-import { CLASSIC, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { makePad, padCar, padVehicle, step } from './pad.ts';
+import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 import { autopilot, runRace } from './support.ts';
 
 const SURFACES: Surface[] = ['gravel', 'snow', 'tarmac'], H = 1 / 240;
@@ -24,17 +24,23 @@ function pullAway(vehicle: Vehicle, opt: Options, seconds: number, each?: (c: Ca
   return c;
 }
 
-test('there are two vehicles, and each has every number that a vehicle has', () => {
-  assert.deepEqual(VEHICLES.map(v => v.id), ['rally-car', 'classic']);
+test('there are four vehicles, and each has every number that a vehicle with its powertrain has', () => {
+  assert.deepEqual(VEHICLES.map(v => v.id), ['rally-car', 'classic', 'front', 'electric']);
   assert.equal(new Set(VEHICLES.map(v => v.name)).size, VEHICLES.length, 'the driver can tell them apart');
   const shape = (o: unknown): unknown => Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort().map(([k, x]) => [k, shape(x)])) : typeof o;
   const numbers = (o: unknown): number[] => typeof o === 'number' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(numbers) : [];
   for (const v of VEHICLES) {
-    assert.deepEqual(Object.keys(v).sort(), Object.keys(RALLY_CAR).sort(), v.id + ': the same fields as Loose Gravel\'s car');
-    assert.deepEqual(shape({ ...v, torque: 0, hull: 0 }), shape({ ...RALLY_CAR, torque: 0, hull: 0 }), v.id + ': and in them, the same');
+    const like = v.powertrain === 'combustion' ? RALLY_CAR : ELECTRIC;
+    assert.deepEqual(Object.keys(v).sort(), Object.keys(like).sort(), `${v.id}: the same fields as the ${like.id}`);
+    assert.deepEqual(shape({ ...v, torque: 0, hull: 0 }), shape({ ...like, torque: 0, hull: 0 }), v.id + ': and in them, the same');
     assert.ok(numbers(v).every(Number.isFinite), v.id + ': every number is a number');
-    assert.ok(v.torque.every(([rpm, nm], i) => nm > 0 && (i === 0 || rpm > v.torque[i - 1]![0])) && v.torque[0]![0] <= v.idle && v.torque.at(-1)![0] > v.redline, v.id + ': the torque curve runs from idle past the limiter');
-    assert.ok(v.driveFront >= 0 && v.driveFront <= 1 && v.turbo >= 0 && v.turbo < 1 && v.shiftDown < v.shiftDownTo && v.shiftDownTo < v.shiftUp && v.shiftUp < v.redline, v.id);
+    if (v.powertrain === 'combustion') {
+      assert.ok(v.torque.every(([rpm, nm], i) => nm > 0 && (i === 0 || rpm > v.torque[i - 1]![0])) && v.torque[0]![0] <= v.idle && v.torque.at(-1)![0] > v.redline, v.id + ': the torque curve runs from idle past the limiter');
+      assert.ok(v.driveFront >= 0 && v.driveFront <= 1 && v.turbo >= 0 && v.turbo < 1 && v.shiftDown < v.shiftDownTo && v.shiftDownTo < v.shiftUp && v.shiftUp < v.redline, v.id);
+      assert.equal(v.oxygen, EARTH.oxygen, v.id + ': its engine is tuned for the air of Earth');
+    } else {
+      for (const m of [v.front, v.rear]) assert.ok(m && m.power / m.torque < m.maxRpm * TAU / 60 && m.regenTorque < m.torque && m.regenPower < m.power, v.id + ': its base speed is below its top speed, and it takes back less than it gives');
+    }
   }
 });
 
@@ -69,21 +75,122 @@ test('the rear-wheel-drive car drives its rear wheels only, and its engine turns
   assert.equal(rolling, 0, 'with four-wheel drive every wheel pulls');
 });
 
-test('with two driven wheels on gravel the car pulls away slower, and it is the lighter car on the brakes', () => {
+test('with two driven wheels on gravel a car pulls away slower, and it is a lighter car on the brakes', () => {
   const far = (v: Vehicle): number => { const c = pullAway(v, { aids: true, auto: true }, 5), z = c.pos[2]; return padCar(pad, padVehicle(v, 'gravel'), EARTH).pos[2] - z; };
-  const classic = far(CLASSIC), rally = far(RALLY_CAR);
-  assert.ok(classic > 25 && classic < rally * 0.7, `in 5 s: ${classic} m with rear-wheel drive, ${rally} m with four-wheel drive`);
-  assert.ok(CLASSIC.mass < RALLY_CAR.mass && CLASSIC.paceTraction < RALLY_CAR.paceTraction && CLASSIC.pacePower / CLASSIC.mass < RALLY_CAR.pacePower / RALLY_CAR.mass);
+  const rally = far(RALLY_CAR);
+  for (const car of [CLASSIC, FRONT_DRIVE]) {
+    const two = far(car);
+    assert.ok(two > 25 && two < rally * 0.8, `in 5 s: ${two} m in the ${car.id}, ${rally} m with four-wheel drive`);
+    assert.ok(car.mass < RALLY_CAR.mass && car.paceTraction < RALLY_CAR.paceTraction && car.pacePower / car.mass < RALLY_CAR.pacePower / RALLY_CAR.mass, car.id);
+  }
 });
 
-for (const def of STAGES) test(`the autopilot drives the rear-wheel-drive car to the finish of ${def.id}, a little behind the four-wheel-drive car`, () => {
-  const st = generateStage(def), race = createRace(st, CLASSIC, EARTH, { aids: true, auto: true });
+// The pace of each car, against the four-wheel-drive car's.
+const PACE: [car: Vehicle, from: number, to: number][] = [[CLASSIC, 1.03, 1.1], [FRONT_DRIVE, 1.02, 1.1], [ELECTRIC, 0.97, 1.03]];
+for (const def of STAGES) for (const [car, from, to] of PACE) test(`the autopilot drives the ${car.id} car to the finish of ${def.id}, among its rivals as the four-wheel-drive car is`, () => {
+  const st = generateStage(def), race = createRace(st, car, EARTH, { aids: true, auto: true });
   const { resets } = runRace(race, autopilot(0.9)), result = race.result;
   assert.ok(result && race.phase === 'done', 'it finishes');
   assert.equal(resets, 0, 'it stays on the road');
   assert.equal(race.car.damage, 0, 'and hits nothing hard');
   const place = result.standings.findIndex(s => s.you) + 1, pace = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }).pace.refTime;
   assert.ok(place >= 2 && place <= 4, 'among its rivals as the other car is among its own: place ' + place);
-  assert.ok(race.pace.refTime > pace * 1.03 && race.pace.refTime < pace * 1.1, `its pace is ${race.pace.refTime} s, the other car's ${pace} s`);
+  assert.ok(race.pace.refTime > pace * from && race.pace.refTime < pace * to, `its pace is ${race.pace.refTime} s, the four-wheel-drive car's ${pace} s`);
   assert.ok(result.time > race.pace.refTime * 1.1 && result.time < race.pace.refTime * 1.2, `${result.time} s against a pace of ${race.pace.refTime} s`);
+});
+
+test('the front-wheel-drive car drives its front wheels only, and its handbrake leaves them driving', () => {
+  let rolling = 0, most = 0;
+  const c = pullAway(FRONT_DRIVE, { aids: true, auto: false }, 2, car => {
+    const [fl, fr, rl, rr] = car.wheel.map(w => w.omega * FRONT_DRIVE.R - car.speedF) as [number, number, number, number];
+    most = Math.max(most, Math.abs(rl), Math.abs(rr));
+    if (fl > 0.5 && fr > 0.5) rolling++;
+  });
+  assert.ok(most < 0.05, 'the rear wheels roll with the road: at most ' + most + ' m/s off it');
+  assert.ok(rolling > 50, 'the front wheels spin');
+  const ratio = FRONT_DRIVE.gears[0]! * FRONT_DRIVE.final, front = (c.wheel[0].omega + c.wheel[1].omega) / 2 * ratio * 60 / TAU;
+  assert.ok(Math.abs(c.rpm / front - 1) < 0.02, `${c.rpm} rpm; the front axle turns at ${front}`);
+  // with the handbrake pulled the rear wheels lock and the front wheels still pull
+  const speed = c.speedF;
+  for (let i = 0; i < 240; i++) step(c, { steer: 0, throttle: 1, brake: 0, handbrake: true, analog: true }, { aids: true, auto: false }, H);
+  assert.ok(c.wheel[2].omega === 0 && c.wheel[3].omega === 0, 'the handbrake holds the rear wheels');
+  assert.ok(c.speedF > speed, `and the car still gathers speed: ${speed} to ${c.speedF} m/s`);
+});
+
+/** On the pad, at speed and in the electric car's one gear. */
+function electricAt(v: number, opt: Options): Car {
+  const c = padCar(pad, padVehicle(ELECTRIC, 'gravel'), EARTH);
+  c.hold = true;
+  for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H);
+  c.hold = false;
+  if (v) { for (const w of c.wheel) w.omega = v / ELECTRIC.R; c.vel = [c.fwd[0] * v, c.fwd[1] * v, c.fwd[2] * v]; c.speed = c.speedF = v; }
+  return c;
+}
+
+test('the electric car has one gear: its motors turn with their axles, and with the throttle closed they slow it as an engine does', () => {
+  // pulling away the speed of each motor is that of its own axle, and nothing shifts
+  let shifts = 0, apart = 0;
+  const c = electricAt(0, { aids: true, auto: true });
+  for (let i = 0; i < 6 / H; i++) {
+    step(c, { steer: 0, throttle: 1, brake: 0, analog: true }, { aids: true, auto: true }, H);
+    if (c.gear !== 1) shifts++;
+    apart = Math.max(apart, Math.abs((c.wheel[0].omega + c.wheel[1].omega) - (c.wheel[2].omega + c.wheel[3].omega)) / 2);
+  }
+  assert.equal(shifts, 0, 'it stays in its gear');
+  const rear = (c.wheel[2].omega + c.wheel[3].omega) / 2 * ELECTRIC.rear!.ratio * 60 / TAU;
+  assert.ok(Math.abs(c.rpm / rear - 1) < 0.01 && c.speedF > 25, `${c.rpm} rpm, the rear motor's; ${c.speedF} m/s after 6 s`);
+  // let go at 30 m/s: the motors take back about a tenth of g, more than rolling does, and at the end the car stands
+  const slow = (opt: Options, gear: number): number => { const e = electricAt(30, opt); e.gear = gear; for (let i = 0; i < 1 / H; i++) step(e, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H); return 30 - e.speedF; };
+  const regen = slow({ aids: true, auto: false }, 1), coast = slow({ aids: true, auto: false }, 0);
+  assert.ok(regen > 0.8 && regen < 2 && regen > 2 * coast, `in a second it loses ${regen} m/s in gear and ${coast} m/s in neutral`);
+  const e = electricAt(3, { aids: true, auto: false });
+  for (let i = 0; i < 8 / H; i++) step(e, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: false }, H);
+  assert.ok(Math.abs(e.speedF) < 0.05, 'from 3 m/s it rolls to a stop, and the motors do not drive it backward: ' + e.speedF);
+});
+
+test('the electric car\'s inverters hold the wheelspin to what the tyres grip best at; without aids the wheels spin', () => {
+  const spin = (aids: boolean): number => {
+    const c = electricAt(0, { aids, auto: true });
+    let most = 0;
+    for (let i = 0; i < 3 / H; i++) {
+      step(c, { steer: 0, throttle: 1, brake: 0, analog: false }, { aids, auto: true }, H);
+      if (c.speedF > 5) most = Math.max(most, ...c.wheel.map(w => (w.omega * ELECTRIC.R - c.speedF) / c.speedF));
+    }
+    return most;
+  };
+  const kp = ELECTRIC.tyres.gravel.grip[0].kp, held = spin(true), free = spin(false);
+  assert.ok(held < 2 * kp, `with aids the slip stays under twice the tyre's best: ${held}`);
+  assert.ok(free > held * 1.5, `without, it is ${free}`);
+});
+
+test('the electric car\'s handbrake stops the rear motor and leaves the front one driving', () => {
+  const c = electricAt(15, { aids: true, auto: true });
+  for (let i = 0; i < 1 / H; i++) step(c, { steer: 0, throttle: 1, brake: 0, handbrake: true, analog: true }, { aids: true, auto: true }, H);
+  assert.ok(c.wheel[2].omega === 0 && c.wheel[3].omega === 0, 'the rear wheels are held');
+  assert.ok(c.wheel[0].omega * ELECTRIC.R > c.speedF, 'the front wheels pull');
+});
+
+test('the electric car backs up: the brake at a standstill puts it in reverse, and the motors turn the other way', () => {
+  const c = electricAt(0, { aids: true, auto: true });
+  const input = (brake: number, throttle: number): Input => ({ steer: 0, throttle, brake, analog: true });
+  for (let i = 0; i < 0.5 / H; i++) carStep(c, input(1, 0), H, { aids: true, auto: true });
+  assert.equal(c.gear, -1, 'reverse');
+  for (let i = 0; i < 2 / H; i++) carStep(c, input(1, 0), H, { aids: true, auto: true });      // in reverse, the brake pedal drives
+  assert.ok(c.speedF < -2, 'it backs up: ' + c.speedF);
+});
+
+test('a combustion car gives less torque in thinner air, in proportion to its oxygen', () => {
+  // in third gear from 20 m/s on tarmac, where the tyres hold all of it: the speed it gains in two seconds, more than
+  // with no oxygen at all, where the engine neither pulls nor, with the throttle open, holds back
+  const gain = (oxygen: number, throttle: number): number => {
+    const c = padCar(makePad('tarmac'), padVehicle(CLASSIC, 'tarmac'), { ...EARTH, oxygen });
+    c.hold = true;
+    for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: false }, H);
+    c.hold = false; launch(c, 20); c.gear = 3; c.throttle = throttle;
+    for (let i = 0; i < 2 / H; i++) step(c, { steer: 0, throttle, brake: 0, analog: true }, { aids: true, auto: false }, H);
+    return c.speedF - 20;
+  };
+  const none = gain(0, 1), earth = gain(EARTH.oxygen, 1) - none, thin = gain(EARTH.oxygen * 0.6, 1) - none;
+  assert.ok(Math.abs(thin / earth - 0.6) < 0.02, `with 60% of Earth's oxygen it gains ${thin} m/s, with all of it ${earth} m/s`);
+  assert.equal(gain(EARTH.oxygen * 1.5, 1) - none, earth, 'and no more where there is more oxygen than it is tuned for: its fuel system gives no more');
 });

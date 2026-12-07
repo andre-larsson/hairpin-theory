@@ -10,7 +10,7 @@ import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen,
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, GROUND, groundAt, projectStage, roadAt, type Ground, type GroundZone, type Stage } from './stage.ts';
-import type { Setup, Tyre, TyreGrip, Vehicle } from './vehicle.ts';
+import { breath, type CombustionVehicle, type Motor, type Setup, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -29,6 +29,8 @@ export interface Car {
    *  same thing here, and the brake aid lets a locking wheel keep this share of the brake (less where the gravity is
    *  less than the one that the vehicle's brakes are for). */
   speedScale: number; brakeRelease: number;
+  /** Of the torque the engine could give, the share that the oxygen of the air lets it give: 1 for an electric car. */
+  breath: number;
   pos: Vec3; q: Quat; vel: Vec3; w: Vec3;
   right: Vec3; up: Vec3; fwd: Vec3;
   wheel: [Wheel, Wheel, Wheel, Wheel]; hullHint: number[];
@@ -52,7 +54,7 @@ const MIN_SPEED_SCALE = 0.05;      // with next to no gravity nothing drives; th
 const LOCK_ACC = 10;       // m/s² sideways that full lock is sized for, under CALIBRATION_GRAVITY
 const BRAKE_RELEASE = 0.2; // of the brake, what the aid leaves on a locking wheel, under the gravity that the vehicle's brakes are for
 
-function torqueAt(sp: Vehicle, rpm: number): number {
+function torqueAt(sp: CombustionVehicle, rpm: number): number {
   const T = sp.torque;
   if (rpm <= T[0]![0]) return T[0]![1];
   for (let i = 1; i < T.length; i++) if (rpm <= T[i]![0]) { const a = T[i - 1]!, b = T[i]!; return a[1] + (b[1] - a[1]) * (rpm - a[0]) / (b[0] - a[0]); }
@@ -68,12 +70,13 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   const c: Car = {
     st, spec: sp, env, su, tyre: sp.tyres[st.def.surface], ground: GROUND[st.def.surface],
     speedScale: Math.max(Math.sqrt(env.gravity / CALIBRATION_GRAVITY), MIN_SPEED_SCALE), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / sp.setupGravity)),
+    breath: breath(sp, env.oxygen),
     lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false,
-    gear: 1, shiftT: 0, rpm: sp.idle, boost: 0, hold: false,
+    gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
     damage: 0, pull: 0,
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
     events: [],
@@ -106,7 +109,7 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.vel = [0, 0, 0]; c.w = [0, 0, 0];
   for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; }
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
-  c.gear = 1; c.shiftT = 0; c.rpm = c.spec.idle; c.boost = 0; c.steer = 0; c.steerAngle = 0; c.air = 0;
+  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.air = 0;
   carBasis(c);
 }
 function carBasis(c: Car): void {
@@ -116,9 +119,19 @@ function carBasis(c: Car): void {
   c.fwd[0] = -2 * (x * z + w * y); c.fwd[1] = -2 * (y * z - w * x); c.fwd[2] = -(1 - 2 * (x * x + y * y));
 }
 
+/** The revs of a motor at rest: an engine idles, an electric motor stands. */
+const idleOf = (sp: Vehicle): number => sp.powertrain === 'combustion' ? sp.idle : 0;
+
+/** Whether the vehicle's engine runs in this environment: an engine that burns its fuel in the oxygen of the air must
+ *  get enough of it to turn itself at idle. An electric car always runs. */
+export function engineRuns(vehicle: Vehicle, env: Environment): boolean {
+  if (vehicle.powertrain === 'electric') return true;
+  return breath(vehicle, env.oxygen) * torqueAt(vehicle, vehicle.idle) * 0.9 > vehicle.engineBrake + vehicle.idle * vehicle.engineBrakeRpm;
+}
+
 export function carShift(c: Car, dir: number): boolean {
   if (c.shiftT > 0) return false;
-  const g = clamp(c.gear + dir, -1, c.spec.gears.length);
+  const g = clamp(c.gear + dir, -1, c.spec.powertrain === 'combustion' ? c.spec.gears.length : 1);      // an electric car has one gear forward
   if (g === c.gear) return false;
   c.gear = g; c.shiftT = g <= 0 || (g === 1 && dir > 0) ? 0.3 : 0.14;
   c.events.push({ type: 'shift' });
@@ -137,9 +150,9 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
     if (c.gear === -1) { const t = thr; thr = brk; brk = t; if (inp.throttle > 0.3 && vf > -1.5) { c.gear = 1; c.shiftT = 0.25; thr = 0; } }
     else if (c.gear === 0) c.gear = 1;
     else if (c.shiftT <= 0) {
-      const g = sp.gears;
-      if (c.rpm > sp.shiftUp && c.gear < g.length && thr > 0.2 && c.onGround >= 2) carShift(c, 1);
-      else if (c.gear > 1 && c.rpm < sp.shiftDown && c.rpm * g[c.gear - 2]! / g[c.gear - 1]! < sp.shiftDownTo) carShift(c, -1);
+      const cv = sp.powertrain === 'combustion' ? sp : null;      // an electric car has one gear forward
+      if (cv && c.rpm > cv.shiftUp && c.gear < cv.gears.length && thr > 0.2 && c.onGround >= 2) carShift(c, 1);
+      else if (cv && c.gear > 1 && c.rpm < cv.shiftDown && c.rpm * cv.gears[c.gear - 2]! / cv.gears[c.gear - 1]! < cv.shiftDownTo) carShift(c, -1);
       else if (vf < 1.2 && c.speed < 1.5 && inp.brake > 0.5 && inp.throttle < 0.1) { c.gear = -1; c.shiftT = 0.25; brk = 0; }
     }
   }
@@ -175,6 +188,29 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   c.air = c.onGround === 0 ? c.air + dt : 0;
 }
 
+const REDUCTION = 0.97;      // of a motor's torque, the share that its reduction gear passes on
+const REGEN_FADE = 300;      // rpm of a motor below which it takes back less, and at rest nothing
+
+/** The torque that a motor gives its axle, which turns at w rad/s: forward (dir 1), backward (-1) or not at all (0).
+ *  Its torque up to its base speed, its power above it, nothing at its top speed; with the throttle closed it takes
+ *  back what it can as a generator, against the way it turns. Damage costs it power as it costs an engine. */
+function motorTorque(m: Motor, w: number, dir: number, thr: number, damage: number): number {
+  if (dir === 0) return 0;
+  const wm = Math.abs(w * m.ratio), rpm = wm * 60 / TAU;
+  const drive = thr * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * (1 - 0.35 * damage);
+  const regen = (1 - thr) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE);
+  return (dir * drive - Math.sign(w) * regen) * m.ratio * REDUCTION;
+}
+
+/** The share of the driver's throttle that an inverter lets through: all of it while the wheels, whose surface moves at
+ *  u, slip on the ground at v by no more than kp (the slip at which the tyre grips best), and none at twice that.
+ *  Below `floor` m/s the slip is measured against `floor`. With kp 0 there is no such control. */
+function spinLimit(u: number, v: number, dir: number, kp: number, floor: number): number {
+  if (!kp) return 1;
+  const slip = dir * (u - v) / Math.max(Math.abs(v), floor);
+  return clamp(2 - slip / kp, 0, 1);
+}
+
 const _ct = [{}, {}, {}, {}] as [Contact, Contact, Contact, Contact];
 function carSub(c: Car, dt: number, opt: Options): void {
   const st = c.st, P = c.pos, V = c.vel, W = c.w, su = c.su, sp = c.spec, env = c.env;
@@ -183,35 +219,51 @@ function carSub(c: Car, dt: number, opt: Options): void {
   let Fx = 0, Fy = -sp.mass * env.gravity, Fz = 0, Tx = 0, Ty = 0, Tz = 0;
   const addForce = (px: number, py: number, pz: number, ax: number, ay: number, az: number): void => { Fx += ax; Fy += ay; Fz += az; Tx += py * az - pz * ay; Ty += pz * ax - px * az; Tz += px * ay - py * ax; };
 
-  // ---- engine and gearbox ----
-  // the engine turns with the axles in the shares that they get of its torque
-  const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2, front = sp.driveFront, wEng = front * wF + (1 - front) * wR;
-  const ratio = c.gear > 0 ? sp.gears[c.gear - 1]! * sp.final : c.gear < 0 ? -sp.reverse * sp.final : 0;
-  const thr = c.throttle, engaged = ratio !== 0 && c.shiftT <= 0 && !c.handbrake && !c.hold;
-  const power = 0.9 * (1 - 0.35 * c.damage);
-  const boostT = thr * smooth(2000, 3800, c.rpm);
-  c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
-  let Te = 0, reflF = 0, reflR = 0;      // the engine's inertia, as each front and each rear wheel feels it
-  if (engaged) {
-    const rpmLock = wEng * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
-    if (rpmLock >= slipRpm) {
-      c.rpm = rpmLock; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
-      Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
-    } else {              // the clutch slips: pulling away, or the wheels are too slow for this gear
-      c.rpm += (slipRpm - c.rpm) * Math.min(1, dt * 10);
-      Te = thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power;
+  // ---- engine or motors ----
+  const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2;
+  let Tf = 0, Tr = 0, reflF = 0, reflR = 0;      // the torque that reaches each axle, and the inertia of the engine or a motor as each front and each rear wheel feels it
+  if (sp.powertrain === 'combustion') {
+    // the engine turns with the axles in the shares that they get of its torque
+    const front = sp.driveFront, wEng = front * wF + (1 - front) * wR;
+    const ratio = c.gear > 0 ? sp.gears[c.gear - 1]! * sp.final : c.gear < 0 ? -sp.reverse * sp.final : 0;
+    // the handbrake takes the clutch, unless the engine drives the front wheels only, which the handbrake does not hold
+    const thr = c.throttle, engaged = ratio !== 0 && c.shiftT <= 0 && !(c.handbrake && front < 1) && !c.hold;
+    const power = 0.9 * (1 - 0.35 * c.damage) * c.breath;
+    const boostT = thr * smooth(2000, 3800, c.rpm);
+    c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
+    let Te = 0;
+    if (engaged) {
+      const rpmLock = wEng * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
+      if (rpmLock >= slipRpm) {
+        c.rpm = rpmLock; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
+        Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
+      } else {              // the clutch slips: pulling away, or the wheels are too slow for this gear
+        c.rpm += (slipRpm - c.rpm) * Math.min(1, dt * 10);
+        Te = thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power;
+      }
+    } else if (c.shiftT > 0 && ratio !== 0 && !c.hold) {      // between gears: the revs go to where the next gear will have them
+      c.rpm += (Math.max(sp.idle, wEng * ratio * 60 / TAU) - c.rpm) * Math.min(1, dt * 14);
+    } else {
+      const free = sp.idle + thr * 6000;
+      c.rpm += (free - c.rpm) * Math.min(1, dt * (free > c.rpm ? 6 : 3.5));
     }
-  } else if (c.shiftT > 0 && ratio !== 0 && !c.hold) {      // between gears: the revs go to where the next gear will have them
-    c.rpm += (Math.max(sp.idle, wEng * ratio * 60 / TAU) - c.rpm) * Math.min(1, dt * 14);
+    const Tw = Te * ratio * 0.9;
+    // a fixed split between the axles, with a viscous coupling across it
+    const cc = c.handbrake ? 0 : clamp(sp.diffC * (wF - wR), -sp.diffCMax, sp.diffCMax);
+    Tf = Tw * front - cc; Tr = Tw * (1 - front) + cc;
   } else {
-    const free = sp.idle + thr * 6000;
-    c.rpm += (free - c.rpm) * Math.min(1, dt * (free > c.rpm ? 6 : 3.5));
+    // a motor on each driven axle, turning with it through its reduction gear: no clutch, so nothing slips but the
+    // tyres. Neutral, a change of direction and the hold leave the motors idle, and the handbrake the rear one.
+    // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
+    const dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0, on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear;
+    const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? c.tyre.grip[0].kp : 0, floor = 3 * c.speedScale;
+    c.boost = 0;
+    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage); reflF = mF.inertia * mF.ratio * mF.ratio / 2; }
+    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage); reflR = mR.inertia * mR.ratio * mR.ratio / 2; }
+    c.rpm = mR ? Math.abs(wR * mR.ratio) * 60 / TAU : mF ? Math.abs(wF * mF.ratio) * 60 / TAU : 0;
   }
-  const Tw = Te * ratio * 0.9;
-  // differentials: a fixed split between the axles and an even one across each, with a viscous coupling across all three
-  const cc = c.handbrake ? 0 : clamp(sp.diffC * (wF - wR), -sp.diffCMax, sp.diffCMax);
+  // the differential of each axle shares its torque evenly, with a viscous coupling across it
   const lf = clamp(sp.diffF * (wh[0].omega - wh[1].omega), -sp.diffFMax, sp.diffFMax), lr = clamp(sp.diffR * (wh[2].omega - wh[3].omega), -sp.diffRMax, sp.diffRMax);
-  const Tf = Tw * front - cc, Tr = Tw * (1 - front) + cc;
   const drive0 = Tf / 2 - lf, drive1 = Tf / 2 + lf, drive2 = Tr / 2 - lr, drive3 = Tr / 2 + lr;
 
   // ---- pass 1: where each wheel meets the ground ----

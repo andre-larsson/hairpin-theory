@@ -78,11 +78,15 @@ try {
   // the links to the other stages, worlds and cars: each stays on the site, and the Moon's is the Moon
   if (!query) {
     const links = await evaluate(`[...document.querySelectorAll('#choose a')].map(a => [a.textContent, a.href])`);
-    if (links.length !== 6) problems.push('the page has ' + links.length + ' links to other stages, worlds and cars, not 6');
+    if (links.length !== 8) problems.push('the page has ' + links.length + ' links to other stages, worlds and cars, not 8');
     for (const [name, href] of links) if (!href.startsWith(site)) problems.push('the link to ' + name + ' leaves the site: ' + href);
     await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'moon').click()`);
     const world = await until('the Moon after its link', async () => { const t = await evaluate(`document.documentElement.dataset.state === 'running' && document.querySelector('#env').textContent`); return /^moon/.test(t) && t; }, 100);
-    console.log('links  ' + links.map(l => l[0]).join(', ') + '; the Moon: "' + world + '"');
+    // no engine burns its fuel on the Moon: the electric car drives there, and the others are shown but not offered
+    const cars = await evaluate(`JSON.stringify({ on: document.querySelector('#choose p:last-child b')?.textContent, off: [...document.querySelectorAll('#choose p:last-child s')].map(s => s.textContent), status: document.querySelector('#status').textContent })`);
+    const moonCars = JSON.parse(cars);
+    if (moonCars.on !== 'Electric' || moonCars.off.length !== 3 || !/oxygen/.test(moonCars.status)) problems.push('on the Moon the cars are not as they should be: ' + cars);
+    console.log('links  ' + links.map(l => l[0]).join(', ') + '; the Moon: "' + world + '", in the ' + moonCars.on + ' car');
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'loose-gravel-earth.json'), 'utf8'));

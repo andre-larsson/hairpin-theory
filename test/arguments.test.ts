@@ -11,12 +11,12 @@ import { DS, STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/si
 import { generateStage } from '../src/sim/world.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { autoDrive, carShift, carStep, makeCar, placeCar, steerLock, type Car, type Input, type Options } from '../src/sim/physics.ts';
-import { RALLY_CAR, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
+import { ELECTRIC, RALLY_CAR, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { fullState } from './support.ts';
 
 const st: Stage = generateStage(STAGES[0]!);      // north-cut: gravel
-const MOON: Environment = { id: 'moon', gravity: 1.62, airDensity: 0 };
-const HEAVY: Environment = { id: 'heavy', gravity: 24.79, airDensity: 0 };
+const MOON: Environment = { id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0 };
+const HEAVY: Environment = { id: 'heavy', gravity: 24.79, airDensity: 0, oxygen: 0 };
 const AIDS: Options = { aids: true, auto: true };
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const SUBSTEP = STEP / 4;
@@ -47,7 +47,7 @@ for (const env of [{ ...EARTH, airDensity: 0 }, MOON, HEAVY]) test(`with no air 
 test('the drag of the air grows with its density and with the drag area of the car, and is nothing in no air', () => {
   const v0 = 40, wide: Vehicle = { ...RALLY_CAR, cdA: RALLY_CAR.cdA * 2 };
   const lost = (vehicle: Vehicle, airDensity: number): number => {
-    const c = carAt(vehicle, { id: 'test', gravity: 0, airDensity }, 60);
+    const c = carAt(vehicle, { id: 'test', gravity: 0, airDensity, oxygen: 0 }, 60);
     c.vel = [c.fwd[0] * v0, c.fwd[1] * v0, c.fwd[2] * v0];
     carStep(c, NOTHING, STEP, AIDS);
     return v0 - (c.vel[0] * c.fwd[0] + c.vel[1] * c.fwd[1] + c.vel[2] * c.fwd[2]);
@@ -113,7 +113,7 @@ test('what helps the driver acts at the speeds that the gravity gives', () => {
   near(car(MOON).brakeRelease, 0.2 * MOON.gravity / EARTH.gravity, 1e-12, 'the share of the brake that the aid leaves on a locking wheel');
   assert.equal(car({ ...EARTH, gravity: 60 }).brakeRelease, 1, 'it never adds to the brake');
   // and with no gravity at all there is no such speed, but every answer is still a number
-  const none: Environment = { id: 'none', gravity: 0, airDensity: 0 }, floating = carAt(RALLY_CAR, none, 60);
+  const none: Environment = { id: 'none', gravity: 0, airDensity: 0, oxygen: 0 }, floating = carAt(RALLY_CAR, none, 60);
   carStep(floating, { steer: 0.5, throttle: 1, brake: 0, analog: false }, STEP, { aids: true, auto: true });
   const drive = autoDrive(floating, buildPace(st, RALLY_CAR, none), 0.9);
   for (const x of [floating.steerAngle, drive.steer, drive.throttle, drive.brake, ...floating.pos, ...floating.vel, ...floating.w]) assert.ok(Number.isFinite(x), 'with no gravity: ' + x);
@@ -122,8 +122,12 @@ test('what helps the driver acts at the speeds that the gravity gives', () => {
 
 // ---- the reference speeds ----
 
-test('the reference speeds follow the gravity, the mass, the power and the top speed', () => {
-  const earth = buildPace(st, RALLY_CAR, EARTH), moon = buildPace(st, RALLY_CAR, MOON);
+test('the reference speeds follow the gravity, the oxygen, the mass, the power and the top speed', () => {
+  // the Moon under a dome of Earth's air, where the engine runs
+  const dome: Environment = { ...MOON, id: 'moon under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+  const earth = buildPace(st, RALLY_CAR, EARTH), moon = buildPace(st, RALLY_CAR, dome);
+  const k = Math.sqrt(MOON.gravity / EARTH.gravity), dead = buildPace(st, RALLY_CAR, MOON).vref, still = buildPace(st, RALLY_CAR, { ...EARTH, oxygen: 0 }).vref;
+  assert.ok(Math.max(...dead) <= 3 * k * 1.000001 && Math.max(...still) <= 3 * 1.000001, 'with no oxygen the engine gives nothing, and the pace stays at its start');
   const ratio = Math.sqrt(MOON.gravity / EARTH.gravity), a = Math.round(st.startS / DS), b = Math.round(st.finishS / DS);
   // on the Moon no sample is faster than on Earth, and none is slower than the square root of the gravity ratio allows
   for (let i = a; i <= b; i++) {
@@ -132,7 +136,7 @@ test('the reference speeds follow the gravity, the mass, the power and the top s
   }
   assert.ok(moon.refTime > earth.refTime && moon.refTime < earth.refTime / ratio);
   // what the pace is made of, under any gravity: no more grip than there is in a corner, on the brakes or on the throttle
-  for (const [pace, env] of [[earth, EARTH], [moon, MOON]] as const) {
+  for (const [pace, env] of [[earth, EARTH], [moon, dome]] as const) {
     const v = pace.vref, grip = RALLY_CAR.tyres.gravel.pace * env.gravity, slack = 1.001;
     for (let i = a; i < b; i++) {
       const v0 = v[i]!, v1 = v[i + 1]!;
@@ -206,12 +210,29 @@ function numbers(v: Vehicle): [name: string, change: (factor: number) => void][]
   all(v, '');
   for (const k of [0, 1, 2]) out.push(['I[' + k + ']', f => { v.I[k] = v.I[k]! * f; }]);
   for (const k of [0, 1, 2]) out.push(['hull[][' + k + ']', f => { for (const p of v.hull) p[k] = p[k]! * f; }]);
-  out.push(['torque', f => { for (const p of v.torque) p[1] *= f; }], ['torque rpm', f => { for (const p of v.torque) p[0] *= f; }]);
-  v.gears.forEach((_, k) => out.push(['gears[' + k + ']', f => { v.gears[k] = v.gears[k]! * f; }]));
+  if (v.powertrain === 'combustion') {
+    out.push(['torque', f => { for (const p of v.torque) p[1] *= f; }], ['torque rpm', f => { for (const p of v.torque) p[0] *= f; }]);
+    v.gears.forEach((_, k) => out.push(['gears[' + k + ']', f => { v.gears[k] = v.gears[k]! * f; }]));
+  } else {
+    if (v.front) all(v.front, 'front.');
+    if (v.rear) all(v.rear, 'rear.');
+  }
   all(v.setups.gravel, 'setups.gravel.');
   all(v.tyres.gravel, 'tyres.gravel.');
   v.tyres.gravel.grip.forEach((g, k) => all(g, 'tyres.gravel.grip[' + k + '].'));
   return out;
+}
+
+/** The numbers of the vehicle that change none of the runs when each is changed alone. */
+function deadNumbers(vehicle: Vehicle, base: string[], factor: Record<string, number>): string[] {
+  const names = numbers(structuredClone(vehicle)).map(n => n[0]), dead: string[] = [];
+  assert.ok(names.length > 40, 'the list has the numbers of the vehicle (' + names.length + ')');
+  for (let i = 0; i < names.length; i++) {
+    const v = structuredClone(vehicle);
+    numbers(v)[i]![1](factor[names[i]!] ?? 1.07);
+    if (!differs(v, EARTH, base)) dead.push(names[i]!);
+  }
+  return dead;
 }
 
 test('every number of the vehicle changes how the car drives, and so does every number of the environment', () => {
@@ -220,15 +241,16 @@ test('every number of the vehicle changes how the car drives, and so does every 
   // 7% more of each. Four need more to show at all: a redline below the shift point, so that the limiter comes
   // first, a limit on the revs after a shift down that this gearbox can reach, and limits of the couplings
   // across the axles that the wheels of these runs reach.
-  const factor: Record<string, number> = { redline: 0.8, shiftDownTo: 0.6, diffFMax: 0.1, diffRMax: 0.1 };
-  const names = numbers(structuredClone(RALLY_CAR)).map(n => n[0]), dead: string[] = [];
-  for (let i = 0; i < names.length; i++) {
-    const v = structuredClone(RALLY_CAR);
-    numbers(v)[i]![1](factor[names[i]!] ?? 1.07);
-    if (!differs(v, EARTH, base)) dead.push(names[i]!);
-  }
-  assert.deepEqual(dead, [], 'numbers of the vehicle that changed nothing');
-  assert.ok(names.length > 60, 'the list has the numbers of the vehicle (' + names.length + ')');
+  assert.deepEqual(deadNumbers(RALLY_CAR, base, { redline: 0.8, shiftDownTo: 0.6, diffFMax: 0.1, diffRMax: 0.1 }), [], 'numbers of the vehicle that changed nothing');
   assert.ok(differs(RALLY_CAR, { ...EARTH, gravity: 9.8 }, base), 'gravity');
   assert.ok(differs(RALLY_CAR, { ...EARTH, airDensity: 1.19 }, base), 'air density');
+  assert.ok(differs(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.9 }, base), 'the oxygen in the air');
+});
+
+test('every number of the electric car changes how it drives, and the oxygen of the air does not', () => {
+  const base = RUNS.map(run => run(ELECTRIC, EARTH));
+  // the motors' top speed is above what these runs reach, and so are the limits of the couplings
+  assert.deepEqual(deadNumbers(ELECTRIC, base, { 'front.maxRpm': 0.3, 'rear.maxRpm': 0.3, diffFMax: 0.1, diffRMax: 0.1 }), [], 'numbers of the vehicle that changed nothing');
+  assert.ok(!differs(ELECTRIC, { ...EARTH, oxygen: 0 }, base), 'it needs no oxygen');
+  assert.ok(differs(ELECTRIC, { ...EARTH, airDensity: 1.19 }, base), 'air density');
 });

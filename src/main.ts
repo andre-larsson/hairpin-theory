@@ -2,16 +2,17 @@
 //
 //   ?stage=1        the second stage (0 to 2)
 //   ?world=moon     another world: earth, moon, mars or titan
-//   ?car=classic    the rear-wheel-drive car (rally-car is the four-wheel-drive one)
+//   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
+//                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 import { EARTH, WORLDS } from './sim/environment.ts';
-import { autoDrive } from './sim/physics.ts';
+import { autoDrive, engineRuns } from './sim/physics.ts';
 import { STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
-import { VEHICLES, setUpFor } from './sim/vehicle.ts';
+import { VEHICLES, setUpFor, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
 import { createStepper } from './game/stepper.ts';
@@ -30,9 +31,12 @@ function byId(id: string): HTMLElement {
 
 function boot(query: URLSearchParams): void {
   const env = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
-  const base = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!;
   // a car for another world is set up for its gravity, unless the address keeps it as it is on Earth
-  const vehicle = query.get('setup') === 'earth' ? base : setUpFor(base, env.gravity);
+  const setUp = (v: Vehicle): Vehicle => query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity);
+  const runs = (v: Vehicle): boolean => engineRuns(setUp(v), env);
+  // a car whose engine cannot burn its fuel in this air is not driven here: the first car that can is
+  const asked = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!, base = runs(asked) ? asked : VEHICLES.find(runs)!;
+  const vehicle = setUp(base), place = env.id[0]!.toUpperCase() + env.id.slice(1);
   showEnvironment(byId('env'), env);
   let view: View;
   try {
@@ -50,10 +54,12 @@ function boot(query: URLSearchParams): void {
   showChoices(byId('choose'), [
     ['stage', STAGES.map((s, i) => ({ name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }))],
     ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === env }))],
-    ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base }))],
+    ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
   ]);
   view.show(stage, vehicle);
-  byId('status').textContent = `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'
+  const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
+    : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. `;
+  byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}`);
 
   const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });

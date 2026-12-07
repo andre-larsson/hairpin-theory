@@ -30,7 +30,7 @@ export function makePad(surface: Surface): Stage {
 const none = (): Stage['inst']['spruce'] => ({ data: new Float32Array(0), ranges: new Map(), count: 0 });
 
 /** The vehicle with one grip under its tyre for the pad's surface, wherever it stands; `tyre` changes that tyre. */
-export function padVehicle(vehicle: Vehicle, surface: Surface, tyre: Partial<Tyre> & { road?: Partial<TyreGrip> } = {}): Vehicle {
+export function padVehicle<V extends Vehicle>(vehicle: V, surface: Surface, tyre: Partial<Tyre> & { road?: Partial<TyreGrip> } = {}): V {
   const v = structuredClone(vehicle), t = v.tyres[surface], { road, ...rest } = tyre;
   Object.assign(t, rest);
   const grip: TyreGrip = { ...t.grip[0], ...road };

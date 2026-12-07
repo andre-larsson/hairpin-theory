@@ -4,7 +4,7 @@
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import { DS, type Road } from './stage.ts';
-import type { Vehicle } from './vehicle.ts';
+import { breath, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
   /** The reference speed at each road sample, m/s. */
@@ -19,7 +19,7 @@ const LATERAL = 0.86, BRAKING = 0.72;
 const JUMP_SPEED = 30, CREST_SPEED = 36;
 
 export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
-  const n = st.n, v = new Float32Array(n), mu = vehicle.tyres[st.def.surface].pace, g = env.gravity;
+  const n = st.n, v = new Float32Array(n), mu = vehicle.tyres[st.def.surface].pace, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen);
   const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
@@ -27,7 +27,7 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * aBrake * DS));
   v[0] = Math.min(v[0]!, 3 * crest);
-  for (let i = 1; i < n; i++) { const a = Math.min(mu * g * vehicle.paceTraction, vehicle.pacePower / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest))); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
+  for (let i = 1; i < n; i++) { const a = Math.min(mu * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
   let t = 0;
   for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
   return { vref: v, refTime: t };

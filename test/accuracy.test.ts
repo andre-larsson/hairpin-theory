@@ -13,11 +13,15 @@ import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environme
 import type { Car, Input, Options } from '../src/sim/physics.ts';
 import type { Stage, Surface } from '../src/sim/stage.ts';
 import { DEG, TAU, clamp } from '../src/sim/util.ts';
-import { CLASSIC, RALLY_CAR, setUpFor, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, setUpFor, type CombustionVehicle, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const STEPS = [STEP / 4, STEP / 8] as const;      // the substep of the game, and half of it
-const AIRLESS = (gravity: number): Environment => ({ id: 'no air, ' + gravity, gravity, airDensity: 0 });
+const AIRLESS = (gravity: number): Environment => ({ id: 'no air, ' + gravity, gravity, airDensity: 0, oxygen: 0 });
+/** Earth's air under another gravity: for a test that needs an engine that burns its fuel in the air, with a car that
+ *  the air does not touch (`dragless`), so that it drives as in no air. */
+const BREATHABLE = (gravity: number): Environment => ({ id: 'breathable air, ' + gravity, gravity, airDensity: EARTH.airDensity, oxygen: EARTH.oxygen });
+const dragless = <V extends Vehicle>(v: V): V => ({ ...v, cdA: 0, clA: 0 });
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false }, AIDED: Options = { aids: true, auto: false };
 const PADS: Record<Surface, Stage> = { gravel: makePad('gravel'), snow: makePad('snow'), tarmac: makePad('tarmac') };
@@ -32,7 +36,7 @@ const LATERAL = 0.86;                              // of the grip it counts on, 
 const loadFactor = (tyre: Tyre, load: number): number => clamp(1.08 - 0.08 * load / tyre.load, 0.85, 1.1);
 /** The force of a tyre at slip rho, as a part of its peak, which is at rho = 1. */
 const curve = (g: TyreGrip, rho: number): number => { const b = 2 * rho / (1 + rho * rho); return rho < 1 ? b : g.fall + (1 - g.fall) * b; };
-const torqueAt = (v: Vehicle, rpm: number): number => {
+const torqueAt = (v: CombustionVehicle, rpm: number): number => {
   const T = v.torque;
   if (rpm <= T[0]![0]) return T[0]![1];
   for (let i = 1; i < T.length; i++) if (rpm <= T[i]![0]) { const a = T[i - 1]!, b = T[i]!; return a[1] + (b[1] - a[1]) * (rpm - a[0]) / (b[0] - a[0]); }
@@ -150,7 +154,7 @@ test('in air a car with locked wheels stops sooner, by the drag and by the downf
   const still = brakingDistance(rested('gravel', car, AIRLESS(9.81), STEPS[0]), RAW, STEPS[0], v0, v1).d;
   let before = still;
   for (const airDensity of [1.2, 5.4]) {
-    const env: Environment = { id: 'air of ' + airDensity, gravity: 9.81, airDensity };
+    const env: Environment = { id: 'air of ' + airDensity, gravity: 9.81, airDensity, oxygen: airDensity * EARTH.oxygen / EARTH.airDensity };
     const runs = STEPS.map(h => { const c = rested('gravel', car, env, h); return { ...brakingDistance(c, RAW, h, v0, v1), H: c.rideH }; });
     const mu = (front * car.b + rear * car.a) / (L + (rear - front) * runs[0]!.H);      // of the load on the four tyres, what slows the car
     const A = mu * car.mass * env.gravity, B = 0.5 * airDensity * (mu * car.clA + car.cdA), expected = car.mass / (2 * B) * Math.log((A + B * v0 * v0) / (A + B * v1 * v1));
@@ -208,9 +212,9 @@ test('a car corners as hard as its front tyres hold, under any gravity', () => {
   //   the rear tyres push with what keeps the car from turning faster;
   //   and the outer front tyre, which carries more, pushes back harder than the inner one: that turns the car
   //   out of the corner, and the rear tyres have to give way to it.
-  const car: Vehicle = { ...padVehicle(RALLY_CAR, 'gravel', { load: 1, road: { mu: 1, tanAp: Math.tan(2 * DEG), kp: 0.1, fall: 0.9, rr: 0 } }), diffC: 0, diffF: 0, diffR: 0 };
+  const car: CombustionVehicle = dragless({ ...padVehicle(RALLY_CAR, 'gravel', { load: 1, road: { mu: 1, tanAp: Math.tan(2 * DEG), kp: 0.1, fall: 0.9, rr: 0 } }), diffC: 0, diffF: 0, diffR: 0 });
   const K = 0.85, su = car.setups.gravel, t = car.track, rollF = su.kf + 2 * su.arbF, rollR = su.kr + 2 * su.arbR;
-  for (const env of [AIRLESS(9.81), MOON, AIRLESS(19.62)]) {
+  for (const env of [BREATHABLE(9.81), BREATHABLE(MOON.gravity), BREATHABLE(19.62)]) {
     const runs = STEPS.map(h => corneringLimit('gravel', car, env, h)), { steer, H } = runs[0]!;
     // of the load that leaves the inner wheels, the part that the front axle carries: by its share of the roll stiffness, and a little more because the leaning mass pushes outward
     const share = rollF / (rollF + rollR) / (1 - car.mass * env.gravity * H / (2 * t * t * (rollF + rollR)));
@@ -222,7 +226,8 @@ test('a car corners as hard as its front tyres hold, under any gravity', () => {
 });
 
 test('the reference speeds ask for no more in a corner than the car can do, on every surface and on other worlds', () => {
-  const cases: [Vehicle, Environment][] = [[RALLY_CAR, EARTH], [RALLY_CAR, MOON], [RALLY_CAR, MARS], [RALLY_CAR, TITAN], [CLASSIC, EARTH], [setUpFor(RALLY_CAR, MOON.gravity), MOON], [setUpFor(CLASSIC, MARS.gravity), MARS]];
+  const cases: [Vehicle, Environment][] = [[RALLY_CAR, EARTH], [CLASSIC, EARTH], [FRONT_DRIVE, EARTH], [ELECTRIC, EARTH], [ELECTRIC, MOON], [ELECTRIC, MARS], [ELECTRIC, TITAN],
+    [setUpFor(ELECTRIC, MOON.gravity), MOON], [setUpFor(ELECTRIC, MARS.gravity), MARS], [setUpFor(RALLY_CAR, MOON.gravity), BREATHABLE(MOON.gravity)], [setUpFor(CLASSIC, MARS.gravity), BREATHABLE(MARS.gravity)]];
   for (const surface of ['gravel', 'snow', 'tarmac'] as const) for (const [base, env] of cases) {
     const car = padVehicle(base, surface), tyre = car.tyres[surface], { a } = corneringLimit(surface, car, env, STEPS[0]), what = `${car.id} set up for ${car.setupGravity} m/s², ${surface}, ${env.id}: ${(a / env.gravity).toFixed(3)} g`;
     assert.ok(a >= LATERAL * tyre.pace * env.gravity, what + ', and the pace asks for ' + (LATERAL * tyre.pace).toFixed(3) + ' g');
@@ -234,8 +239,8 @@ test('in a steady corner the outer wheels carry what the springs and the anti-ro
   // The tyres push at the ground and the mass pushes outward at its height H, and it leans outward too: that takes
   // m a H / (1 - m g H / k) newton metres to hold, where a is the acceleration across the car and k is the roll stiffness. The front axle holds its share of
   // k, the rear the rest. The tyres have no say in it, so this is Loose Gravel's car as it is.
-  const car = padVehicle(RALLY_CAR, 'gravel'), su = car.setups.gravel, t = car.track, rollF = su.kf + 2 * su.arbF, rollR = su.kr + 2 * su.arbR, h = STEPS[0];
-  for (const env of [AIRLESS(9.81), MOON]) {
+  const car = dragless(padVehicle(RALLY_CAR, 'gravel')), su = car.setups.gravel, t = car.track, rollF = su.kf + 2 * su.arbF, rollR = su.kr + 2 * su.arbR, h = STEPS[0];
+  for (const env of [BREATHABLE(9.81), BREATHABLE(MOON.gravity)]) {
     const c = rested('gravel', car, env, h), k = Math.sqrt(9.81 / env.gravity), speed = 20 / k, n = Math.round(12 * k / h);
     launch(c, speed); c.gear = 3; c.rpm = 3000;
     let a = 0, front = 0, rear = 0;
@@ -326,7 +331,7 @@ function settledSpeed(surface: Surface, vehicle: Vehicle, env: Environment, gear
 /** The same speed by the balance of forces, with no simulation. Three things can set it: the air (the engine has
  *  no more to give), the limiter (the engine may not turn faster), or the grip (the wheels spin at the limiter,
  *  and the sliding tyres push no harder than the air pushes back). */
-function topSpeed(v: Vehicle, surface: Surface, env: Environment, gear: number, H: number): { v: number; by: 'air' | 'limiter' | 'grip' } {
+function topSpeed(v: CombustionVehicle, surface: Surface, env: Environment, gear: number, H: number): { v: number; by: 'air' | 'limiter' | 'grip' } {
   const tyre = v.tyres[surface], g = tyre.grip[0], ratio = v.gears[gear - 1]! * v.final, L = v.a + v.b, limiter = v.redline * TAU / 60 / ratio;      // rad/s of the wheels
   const air = (s: number): number => 0.5 * env.airDensity * s * s;
   const resistance = (s: number): number => air(s) * v.cdA + g.rr * (v.mass * env.gravity + air(s) * v.clA);
@@ -358,8 +363,10 @@ function topSpeed(v: Vehicle, surface: Surface, env: Environment, gear: number, 
 }
 
 test('in a gear the car is as fast as the air, the limiter or the grip lets it be', () => {
-  const car = padVehicle(RALLY_CAR, 'gravel'), thick: Environment = { id: 'thick air', gravity: 9.81, airDensity: 5.4 };
-  for (const [env, gear, by, rel] of [[EARTH, 5, 'limiter', 0.003], [thick, 5, 'air', 0.003], [thick, 4, 'air', 0.003], [MARS, 5, 'limiter', 0.003], [TITAN, 5, 'grip', 0.01]] as const) {
+  // Air as thick as Titan's with as much oxygen in it as Earth's air has, under Earth's gravity and under Titan's.
+  const thick: Environment = { id: 'thick air', gravity: 9.81, airDensity: 5.4, oxygen: 5.4 * EARTH.oxygen / EARTH.airDensity }, titan: Environment = { ...thick, id: 'thick air, low gravity', gravity: TITAN.gravity };
+  const car = padVehicle(RALLY_CAR, 'gravel');
+  for (const [env, gear, by, rel] of [[EARTH, 5, 'limiter', 0.003], [thick, 5, 'air', 0.003], [thick, 4, 'air', 0.003], [BREATHABLE(MARS.gravity), 5, 'limiter', 0.003], [titan, 5, 'grip', 0.01]] as const) {
     const what = `${env.id}, gear ${gear}`, guess = topSpeed(car, 'gravel', env, gear, car.setups.gravel.cgH);
     const runs = STEPS.map(h => settledSpeed('gravel', car, env, gear, h, guess.v * 0.85)), expected = topSpeed(car, 'gravel', env, gear, runs[0]!.H);
     assert.equal(expected.by, by, what + ': what sets the speed');

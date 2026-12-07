@@ -8,16 +8,18 @@ export function showEnvironment(el: HTMLElement, env: Environment): void {
   el.replaceChildren(name, ` gravity ${env.gravity} m/s² · air ${env.airDensity} kg/m³`);
 }
 
-export interface Choice { name: string; href: string; current: boolean }
-/** Writes rows of links, one row for each thing that can be chosen: the one that is on is marked and is no link. */
+export interface Choice { name: string; href: string; current: boolean; /** Why it cannot be chosen here, if it cannot. */ off?: string }
+/** Writes rows of links, one row for each thing that can be chosen: the one that is on is marked and is no link, and
+ *  one that cannot be chosen is shown with the reason, and is no link either. */
 export function showChoices(el: HTMLElement, rows: [label: string, choices: Choice[]][]): void {
   el.replaceChildren(...rows.map(([label, choices]) => {
     const row = document.createElement('p'), name = document.createElement('span');
     name.textContent = label;
     row.append(name, ...choices.map(c => {
-      const item = document.createElement(c.current ? 'b' : 'a');
+      const item = document.createElement(c.current ? 'b' : c.off ? 's' : 'a');
       item.textContent = c.name;
       if (item instanceof HTMLAnchorElement) item.href = c.href;
+      if (c.off && !c.current) item.title = c.off;
       return item;
     }));
     return row;
@@ -55,7 +57,7 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
       const car = race.car, result = race.result;
       set(time, race.phase === 'countdown' ? (race.count > 3 ? 'ready' : String(Math.ceil(race.count))) : formatTime(raceTime(race)));
       set(speed, String(Math.round(Math.abs(car.speedF) * 3.6)));
-      set(gear, car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : String(car.gear));
+      set(gear, car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear));
       set(stage, Math.round(100 * Math.min(1, Math.max(0, raceProgress(race)))) + ' %');
       // the call that the car is coming to, and the one after it: a note that is called later must not hide an earlier one
       const calls = race.called.slice(0, 2).map(n => n.sub ? `${n.text} · ${n.sub}` : n.text).join('  →  ');

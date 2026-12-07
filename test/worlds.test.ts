@@ -6,10 +6,10 @@ import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MARS, MOON, TITAN, WORLDS, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
-import type { Input, Options } from '../src/sim/physics.ts';
+import { engineRuns, type Input, type Options } from '../src/sim/physics.ts';
 import { STAGES, roadAt } from '../src/sim/stage.ts';
 import { qFromHeading } from '../src/sim/util.ts';
-import { CLASSIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
+import { ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 import { autopilot, keysDriver, runRace } from './support.ts';
@@ -25,12 +25,31 @@ test('the worlds are Earth and three more, each with its own gravity and air', (
     assert.ok(w === EARTH || w.gravity < EARTH.gravity, w.id + ': lighter than Earth');
   }
   assert.ok(MOON.airDensity === 0 && MARS.airDensity < EARTH.airDensity / 50 && TITAN.airDensity > 4 * EARTH.airDensity);
+  // oxygen is a part of the air: 23% of Earth's by mass, and almost none of the others'
+  for (const w of WORLDS) assert.ok(w.oxygen >= 0 && w.oxygen <= w.airDensity, w.id + ': the oxygen is a part of the air');
+  assert.ok(Math.abs(EARTH.oxygen / EARTH.airDensity - 0.231) < 0.002 && MARS.oxygen < EARTH.oxygen / 1000 && MOON.oxygen === 0 && TITAN.oxygen === 0);
+});
+
+/** The Moon under a dome of Earth's air, where an engine that breathes runs. */
+const DOME: Environment = { ...MOON, id: 'moon under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+
+test('an engine that burns its fuel in the air runs only where the air has the oxygen for it; an electric car runs anywhere', () => {
+  const st = generateStage(STAGES[0]!);
+  for (const car of VEHICLES) for (const env of WORLDS) {
+    const runs = car.powertrain === 'electric' || env === EARTH;
+    assert.equal(engineRuns(setUpFor(car, env.gravity), env), runs, `${car.id} on ${env.id}`);
+    if (runs) createRace(st, setUpFor(car, env.gravity), env, { aids: true, auto: true });
+    else assert.throws(() => createRace(st, setUpFor(car, env.gravity), env, { aids: true, auto: true }), RangeError, `${car.id} on ${env.id}: there is no race`);
+  }
+  for (const car of VEHICLES) assert.ok(engineRuns(setUpFor(car, MOON.gravity), DOME), car.id + ' under a dome on the Moon');
+  // the engine gives less torque in thinner air, until it cannot turn itself: for this car below about a quarter of Earth's oxygen
+  assert.ok(engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.3 }) && !engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.25 }));
 });
 
 test('a car set up for another gravity rests as high, with as much travel left, as it does on the gravity it was made for', () => {
   assert.equal(setUpFor(RALLY_CAR, RALLY_CAR.setupGravity), RALLY_CAR, 'for its own gravity it is itself');
   const before = JSON.stringify(RALLY_CAR), pad = makePad('gravel'), su = RALLY_CAR.setups.gravel;
-  for (const env of [MOON, MARS, { id: 'heavy', gravity: 19.62, airDensity: 0 }]) {
+  for (const env of [MOON, MARS, { id: 'heavy', gravity: 19.62, airDensity: 0, oxygen: 0 }]) {
     const car = setUpFor(RALLY_CAR, env.gravity), r = env.gravity / EARTH.gravity, own = car.setups.gravel;
     assert.equal(car.setupGravity, env.gravity);
     assert.deepEqual([own.kf / su.kf, own.kr / su.kr, own.arbF / su.arbF, own.arbR / su.arbR].map(x => +x.toFixed(12)), [r, r, r, r].map(x => +x.toFixed(12)), 'springs and bars by the gravity');
@@ -54,6 +73,12 @@ test('a car set up for another gravity rests as high, with as much travel left, 
     assert.ok(Math.abs(c.pos[1] - su.cgH) < 0.002 && c.onGround === 4, env.id + ': and there it stays, at ' + c.pos[1]);
   }
   assert.equal(JSON.stringify(RALLY_CAR), before, 'the vehicle it was made from is as it was');
+  // an electric car: each motor's torque, power and regeneration by the gravity to the power of 1.5, its reduction shorter by the square root
+  const r = MOON.gravity / EARTH.gravity, ev = setUpFor(ELECTRIC, MOON.gravity);
+  for (const [m, e] of [[ev.front!, ELECTRIC.front!], [ev.rear!, ELECTRIC.rear!]] as const) {
+    for (const key of ['torque', 'power', 'regenTorque', 'regenPower'] as const) assert.ok(Math.abs(m[key] / (e[key] * r ** 1.5) - 1) < 1e-12, key);
+    assert.ok(Math.abs(m.ratio / (e.ratio / Math.sqrt(r)) - 1) < 1e-12 && Math.abs(m.inertia / (e.inertia * r) - 1) < 1e-12 && m.maxRpm === e.maxRpm, 'reduction, rotor and top speed');
+  }
 });
 
 test('set up for the Moon, a car answers a push as it does on Earth, in the Moon\'s own time', () => {
@@ -87,7 +112,7 @@ test('set up for the Moon, a car answers a push as it does on Earth, in the Moon
 test('set up for the Moon, a car that is let go in gear slows as it does on Earth, in the Moon\'s own time', () => {
   // What the engine holds back with the throttle closed is a torque like the one it gives, and the setup must scale
   // it alike: left as it is on Earth, it would stop the Moon's car like a brake, and on two driven wheels spin it.
-  const pad = makePad('gravel'), k = Math.sqrt(MOON.gravity / EARTH.gravity), h = 1 / 480, noAir: Environment = { ...EARTH, id: 'earth with no air', airDensity: 0 };
+  const pad = makePad('gravel'), k = Math.sqrt(MOON.gravity / EARTH.gravity), h = 1 / 480, noAir: Environment = { ...EARTH, id: 'earth with no air', airDensity: 0, oxygen: 0 };
   const speeds = (vehicle: Vehicle, env: Environment, scale: number, gear: number): number[] => {
     const c = padCar(pad, padVehicle(vehicle, 'gravel'), env), out: number[] = [];
     c.hold = true;
@@ -102,7 +127,7 @@ test('set up for the Moon, a car that is let go in gear slows as it does on Eart
     const lost = 25 - earth.at(-1)!;
     assert.ok(lost > 1.5 * (25 - coast.at(-1)!), `${car.id}: in gear it loses ${lost} m/s in three seconds, out of gear ${25 - coast.at(-1)!}`);
     earth.forEach((v, i) => assert.ok(Math.abs(moon[i]! - v) < 0.005 * lost, `${car.id}, step ${i}: ${moon[i]} on the Moon, ${v} on Earth`));
-    assert.ok(25 - stock.at(-1)! > 2 * lost, `${car.id}: as it is on Earth, the engine stops it on the Moon like a brake`);
+    assert.ok(25 - stock.at(-1)! > 2 * lost, `${car.id}: as it is on Earth, the engine or the motors stop it on the Moon like a brake`);
   }
 });
 
@@ -112,16 +137,18 @@ test('the pace of a car set up for a world is its pace on Earth, slower by the s
   for (const car of [...VEHICLES, weak]) {
     const earth = buildPace(st, car, EARTH).vref;
     assert.ok(car !== weak || earth[3]! < buildPace(st, RALLY_CAR, EARTH).vref[3]! * 0.9, 'the weak car is slower away');
-    for (const env of [MOON, MARS, TITAN]) {
+    // an engine that breathes needs a dome of Earth's air there
+    for (const world of [MOON, MARS, TITAN]) {
+      const env = car.powertrain === 'electric' ? world : { ...world, id: world.id + ' under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
       const k = Math.sqrt(env.gravity / EARTH.gravity), there = buildPace(st, setUpFor(car, env.gravity), env).vref;
       earth.forEach((v, i) => assert.ok(Math.abs(there[i]! - v * k) < 1e-5 * v * k, `${car.id} on ${env.id}, sample ${i}: ${there[i]} m/s, and ${v} m/s on Earth`));
     }
   }
 });
 
-// One stage on each world, each surface once, and the second car once. (Every stage on every world has been driven
-// by the same function in both cars: see AGENTS.md.)
-for (const [env, stage, car] of [[MOON, 0, RALLY_CAR], [MARS, 1, CLASSIC], [TITAN, 2, RALLY_CAR]] as const) test(`on ${env.id} the autopilot drives ${STAGES[stage]!.id} to the finish in the ${car.id}, in the time that the gravity gives`, () => {
+// One stage on each world, each surface once, in the electric car, the one car that runs there. (Every stage on every
+// world has been driven by the same function: see AGENTS.md.)
+for (const [env, stage, car] of [[MOON, 0, ELECTRIC], [MARS, 1, ELECTRIC], [TITAN, 2, ELECTRIC]] as const) test(`on ${env.id} the autopilot drives ${STAGES[stage]!.id} to the finish in the ${car.id}, in the time that the gravity gives`, () => {
   const st = generateStage(STAGES[stage]!), race = createRace(st, setUpFor(car, env.gravity), env, { aids: true, auto: true });
   const { resets } = runRace(race, autopilot(0.9)), result = race.result;
   assert.ok(result && race.phase === 'done', 'it finishes');
@@ -136,9 +163,8 @@ for (const [env, stage, car] of [[MOON, 0, RALLY_CAR], [MARS, 1, CLASSIC], [TITA
 });
 
 test('with keys, where every input is all or nothing, a car set up for the Moon is driven to the finish there', () => {
-  // The engine of a car set up for the Moon gives what the Moon's grip can use. As it is on Earth, the same car
-  // spins its wheels in every gear there: measured, the same driver needs 15 resets and 2.8 times the pace.
-  const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(RALLY_CAR, MOON.gravity), MOON, { aids: true, auto: true });
+  // The motors of a car set up for the Moon give what the Moon's grip can use.
+  const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(ELECTRIC, MOON.gravity), MOON, { aids: true, auto: true });
   const { resets } = runRace(race, keysDriver(0.85)), result = race.result;
   assert.ok(result && race.phase === 'done', 'it finishes');
   assert.ok(resets <= 1, 'with at most one reset: ' + resets);
@@ -146,7 +172,7 @@ test('with keys, where every input is all or nothing, a car set up for the Moon 
 });
 
 test('on the Moon, a car that flies upside down is put back on the road when it lands, not in the air', () => {
-  const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(RALLY_CAR, MOON.gravity), MOON, { aids: true, auto: true }), car = race.car;
+  const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(ELECTRIC, MOON.gravity), MOON, { aids: true, auto: true }), car = race.car;
   while (race.phase === 'countdown') raceStep(race, NOTHING, STEP);
   const q = roadAt(st, car.s);
   car.q = qFromHeading(Math.atan2(q.tx, -q.tz), [0, -1, 0]); car.pos[1] += 6;      // 6 m up, upside down: on the Moon it falls for 2.7 s

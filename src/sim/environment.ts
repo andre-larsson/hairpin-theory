@@ -5,16 +5,21 @@ export interface Environment {
   readonly gravity: number;
   /** Density of the air, in kg/m³. */
   readonly airDensity: number;
+  /** Density of the oxygen in that air, in kg/m³: what an engine that breathes the air can burn its fuel in. */
+  readonly oxygen: number;
 }
 
-/** The two values Loose Gravel has as literals. `test/reference.test.ts` holds them to the reference. */
-export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, airDensity: 1.2 });
+/** Gravity and air are the values Loose Gravel has as literals, which `test/reference.test.ts` holds to the
+ *  reference. Oxygen is 23.1% of the mass of dry air. */
+export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278 });
 
 /** Other places to drive: the gravity at the ground and the density of the air there. The Moon has no air, the air
- *  of Mars is a sixtieth of Earth's, and Titan's is four and a half times as thick under a seventh of the gravity. */
-export const MOON: Environment = Object.freeze({ id: 'moon', gravity: 1.62, airDensity: 0 });
-export const MARS: Environment = Object.freeze({ id: 'mars', gravity: 3.71, airDensity: 0.02 });
-export const TITAN: Environment = Object.freeze({ id: 'titan', gravity: 1.35, airDensity: 5.4 });
+ *  of Mars is a sixtieth of Earth's, and Titan's is four and a half times as thick under a seventh of the gravity.
+ *  None has oxygen to burn a fuel in: the air of Mars is carbon dioxide with 0.16% oxygen by volume, a ten-thousandth
+ *  of what Earth's air has in a cubic metre, and Titan's is nitrogen and methane. */
+export const MOON: Environment = Object.freeze({ id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0 });
+export const MARS: Environment = Object.freeze({ id: 'mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5 });
+export const TITAN: Environment = Object.freeze({ id: 'titan', gravity: 1.35, airDensity: 5.4, oxygen: 0 });
 export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN];
 
 /** The gravity under which Loose Gravel's numbers for the driver were chosen: how far the steering turns, and how

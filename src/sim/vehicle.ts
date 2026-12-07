@@ -2,6 +2,7 @@
 // input, next to the environment. Axes: +X right, +Y up, +Z back. Lengths in metres from the centre of mass.
 
 import { DEG, type Vec3 } from './util.ts';
+import { EARTH } from './environment.ts';
 import type { Surface } from './stage.ts';
 
 /** How one tyre grips one kind of ground.
@@ -22,7 +23,9 @@ export interface Tyre {
  *  cb, cr: damping in bump and in rebound, N per m/s.  bump: travel from rest to the bump stop.  arbF, arbR: anti-roll bars, N/m. */
 export interface Setup { cgH: number; kf: number; kr: number; cb: number; cr: number; bump: number; arbF: number; arbR: number }
 
-export interface Vehicle {
+/** What every vehicle has, whatever turns its wheels: the body, the wheels and their differentials, the brakes, the
+ *  steering, the air, the suspension and the tyres, and the numbers of the reference speeds. */
+interface Body {
   /** `id` is for the address and the code, `name` for the driver. */
   id: string; name: string;
   // ---- body ----
@@ -44,24 +47,11 @@ export interface Vehicle {
   /** The body against trees, rocks and posts, seen from above: three circles of radius bumperR, bumperStep apart
    *  along the car, touching at height bumperY. */
   bumperR: number; bumperStep: number; bumperY: number;
-  // ---- engine and gearbox ----
-  wheelI: number; engineI: number;
-  /** What the engine holds back with the throttle closed, and above the redline: N m, and N m more per rpm. */
-  engineBrake: number; engineBrakeRpm: number;
-  /** Torque at full throttle, as points to draw a line through. */
-  torque: [rpm: number, nm: number][];
-  /** Of that torque, the share that waits for the turbo to spin up. Nothing for an engine with no turbo. */
-  turbo: number;
-  idle: number; redline: number;
-  /** The automatic gearbox shifts up above shiftUp, and down below shiftDown if the lower gear then turns slower than shiftDownTo. */
-  shiftUp: number; shiftDown: number; shiftDownTo: number;
-  gears: number[]; reverse: number; final: number;
-  /** Of the torque, the share that goes to the front axle: a half for four-wheel drive, nothing for rear-wheel drive. */
-  driveFront: number;
-  /** The differentials, each with a viscous coupling across it: between the axles (C), between the front wheels (F)
-   *  and between the rear wheels (R). N m per rad/s of difference in speed, and the most that the coupling passes,
-   *  N m. Nothing for an open differential, and for one that the car does not have. */
-  diffC: number; diffCMax: number; diffF: number; diffFMax: number; diffR: number; diffRMax: number;
+  wheelI: number;
+  /** The differential of each axle, with a viscous coupling across it: between the front wheels (F) and between the
+   *  rear wheels (R). N m per rad/s of difference in speed, and the most that the coupling passes, N m. Nothing for
+   *  an open differential, and for one that the car does not have. */
+  diffF: number; diffFMax: number; diffR: number; diffRMax: number;
   // ---- steering, air, brakes ----
   maxLock: number;
   /** Drag area and lift area (pointing down), m². */
@@ -82,11 +72,70 @@ export interface Vehicle {
   pacePower: number; paceTop: number; paceTraction: number;
 }
 
+/** A car with an engine that burns its fuel in the oxygen of the air, a clutch and a gearbox, and one shaft to the
+ *  wheels, which a differential between the axles shares out. */
+export interface CombustionVehicle extends Body {
+  powertrain: 'combustion';
+  engineI: number;
+  /** What the engine holds back with the throttle closed, and above the redline: N m, and N m more per rpm. */
+  engineBrake: number; engineBrakeRpm: number;
+  /** Torque at full throttle, in air with the oxygen of `oxygen`, as points to draw a line through. */
+  torque: [rpm: number, nm: number][];
+  /** Of that torque, the share that waits for the turbo to spin up. Nothing for an engine with no turbo. */
+  turbo: number;
+  /** The density of the oxygen in the air that the engine is tuned for, kg/m³. Where there is less, every stroke
+   *  burns less fuel and the engine gives less torque, in proportion; where there is too little for the engine to
+   *  turn itself at idle, it does not run. */
+  oxygen: number;
+  idle: number; redline: number;
+  /** The automatic gearbox shifts up above shiftUp, and down below shiftDown if the lower gear then turns slower than shiftDownTo. */
+  shiftUp: number; shiftDown: number; shiftDownTo: number;
+  gears: number[]; reverse: number; final: number;
+  /** Of the torque, the share that goes to the front axle: a half for four-wheel drive, nothing for rear-wheel drive,
+   *  all of it for front-wheel drive. */
+  driveFront: number;
+  /** The differential between the axles and its viscous coupling, as for the axles' differentials. */
+  diffC: number; diffCMax: number;
+}
+
+/** An electric motor that drives one axle through a fixed reduction gear and the axle's differential. Below its base
+ *  speed it gives its torque, above it its power, and at maxRpm nothing more. With the throttle closed it brakes the
+ *  axle as a generator. */
+export interface Motor {
+  /** The most torque, N m, and power, W, that the motor gives, and the speed at which it gives nothing more, rpm. */
+  torque: number; power: number; maxRpm: number;
+  /** Turns of the motor for one turn of the wheels. */
+  ratio: number;
+  /** Of the rotor, kg m². */
+  inertia: number;
+  /** With the throttle closed: the most torque, N m, and power, W, that the motor takes back. */
+  regenTorque: number; regenPower: number;
+}
+
+/** A car driven by electric motors, one on each driven axle, with no clutch, no gearbox and nothing between the axles.
+ *  It needs no air. */
+export interface ElectricVehicle extends Body {
+  powertrain: 'electric';
+  /** The motor of each axle, or null for an axle that no motor drives. */
+  front: Motor | null; rear: Motor | null;
+}
+
+export type Vehicle = CombustionVehicle | ElectricVehicle;
+
+/** Of the torque the engine could give in this air, the share it does give: 1 in the air it is tuned for. An electric
+ *  car needs no air. */
+export function breath(vehicle: Vehicle, oxygen: number): number {
+  return vehicle.powertrain === 'electric' ? 1 : Math.min(1, oxygen / vehicle.oxygen);
+}
+
+/** The oxygen of Earth's air, for which the combustion engines here are tuned. */
+const EARTH_OXYGEN = EARTH.oxygen;
+
 const grip = (mu: number, apDeg: number, kp: number, fall: number, rr: number): TyreGrip => ({ mu, tanAp: Math.tan(apDeg * DEG), kp, fall, rr });
 
 /** Loose Gravel's car: a four-wheel-drive rally car with a turbo. `test/reference.test.ts` holds it to the reference. */
-export const RALLY_CAR: Vehicle = {
-  id: 'rally-car', name: 'Four-wheel drive',
+export const RALLY_CAR: CombustionVehicle = {
+  id: 'rally-car', name: 'Four-wheel drive', powertrain: 'combustion',
   mass: 1180, I: [1650, 1800, 480],
   a: 1.13, b: 1.33, track: 0.73, R: 0.31, top: 0.15,
   hull: [[-0.8, -0.2, -1.95], [0.8, -0.2, -1.95], [-0.8, -0.2, 1.95], [0.8, -0.2, 1.95], [-0.82, 0.3, -1.9], [0.82, 0.3, -1.9], [-0.82, 0.32, 1.9], [0.82, 0.32, 1.9],
@@ -94,7 +143,7 @@ export const RALLY_CAR: Vehicle = {
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
   wheelI: 1.3, engineI: 0.16, engineBrake: 25, engineBrakeRpm: 0.011,
-  torque: [[1000, 150], [2000, 215], [3000, 285], [4000, 325], [5000, 330], [6000, 310], [7000, 265], [7600, 215], [9000, 120]], turbo: 0.4,
+  torque: [[1000, 150], [2000, 215], [3000, 285], [4000, 325], [5000, 330], [6000, 310], [7000, 265], [7600, 215], [9000, 120]], turbo: 0.4, oxygen: EARTH_OXYGEN,
   idle: 1000, redline: 7400,
   shiftUp: 6900, shiftDown: 3700, shiftDownTo: 6500,
   gears: [3.3, 2.1, 1.5, 1.15, 0.92], reverse: 3.2, final: 4.3,
@@ -119,15 +168,15 @@ export const RALLY_CAR: Vehicle = {
 /** A rear-wheel-drive rally car of an older kind: lighter, with less grip to put its power down, an engine with no
  *  turbo that wants its revs, and a limited-slip differential at the back. It is not from Loose Gravel, and no
  *  reference holds it: `test/vehicles.test.ts` says what it must do. */
-export const CLASSIC: Vehicle = {
-  id: 'classic', name: 'Rear-wheel drive',
+export const CLASSIC: CombustionVehicle = {
+  id: 'classic', name: 'Rear-wheel drive', powertrain: 'combustion',
   mass: 980, I: [1250, 1380, 360],
   a: 1.13, b: 1.27, track: 0.69, R: 0.3, top: 0.15,
   hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
   wheelI: 1.1, engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
-  torque: [[1000, 105], [2000, 140], [3000, 168], [4000, 188], [5000, 203], [6000, 214], [7000, 218], [8000, 208], [8600, 192], [10000, 110]], turbo: 0,
+  torque: [[1000, 105], [2000, 140], [3000, 168], [4000, 188], [5000, 203], [6000, 214], [7000, 218], [8000, 208], [8600, 192], [10000, 110]], turbo: 0, oxygen: EARTH_OXYGEN,
   idle: 1100, redline: 8900,
   shiftUp: 8400, shiftDown: 4600, shiftDownTo: 8000,
   gears: [2.95, 2.05, 1.55, 1.22, 1], reverse: 3.1, final: 4.7,
@@ -148,21 +197,84 @@ export const CLASSIC: Vehicle = {
   },
   pacePower: 150000, paceTop: 45, paceTraction: 0.36,
 };
-export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC];
+/** A front-wheel-drive rally car: light, nose-heavy, with a high-revving engine with no turbo, a limited-slip
+ *  differential between the front wheels, a stiff rear that lets the tail come round, and a strong handbrake. Its
+ *  handbrake does not take the drive away, since it holds the wheels that the engine does not drive. */
+export const FRONT_DRIVE: CombustionVehicle = {
+  id: 'front', name: 'Front-wheel drive', powertrain: 'combustion',
+  mass: 1020, I: [1300, 1450, 380],
+  a: 0.98, b: 1.47, track: 0.72, R: 0.3, top: 0.15,
+  hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
+  hullK: 130000, hullC: 5500, hullMu: 0.6,
+  bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
+  wheelI: 1.1, engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
+  torque: [[1000, 110], [2000, 150], [3000, 180], [4000, 200], [5000, 215], [6000, 225], [7000, 222], [8000, 205], [8800, 185], [10000, 110]], turbo: 0, oxygen: EARTH_OXYGEN,
+  idle: 1000, redline: 8600,
+  shiftUp: 8200, shiftDown: 4500, shiftDownTo: 7800,
+  gears: [3.0, 2.1, 1.6, 1.27, 1.03], reverse: 3.1, final: 4.5,
+  driveFront: 1, diffC: 0, diffCMax: 0, diffF: 120, diffFMax: 500, diffR: 0, diffRMax: 0,
+  maxLock: 34 * DEG, cdA: 0.66, clA: 0.15,
+  brakeF: 1750, brakeR: 750, handbrake: 2600,
+  bumpStop: 150000,
+  setupGravity: 9.81,
+  setups: {
+    gravel: { cgH: 0.5, kf: 31000, kr: 20000, cb: 2400, cr: 3400, bump: 0.13, arbF: 8000, arbR: 9000 },
+    snow: { cgH: 0.5, kf: 29000, kr: 19000, cb: 2300, cr: 3200, bump: 0.13, arbF: 7500, arbR: 8500 },
+    tarmac: { cgH: 0.46, kf: 50000, kr: 33000, cb: 3500, cr: 4700, bump: 0.09, arbF: 15000, arbR: 16000 },
+  },
+  tyres: {
+    gravel: { grip: [grip(0.80, 13, 0.20, 0.88, 0.022), grip(0.70, 14, 0.22, 0.90, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 0.76 },
+    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 2600, pace: 0.56 },
+    tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
+  },
+  pacePower: 155000, paceTop: 44, paceTraction: 0.42,
+};
+
+/** An electric rally car with a motor on each axle, 95 kW in front and 125 kW at the back, about the power of the four-wheel-drive car. Its battery makes it
+ *  heavier than the others and puts its weight low and in the middle. It needs no air, so it can be driven on any world. */
+export const ELECTRIC: ElectricVehicle = {
+  id: 'electric', name: 'Electric', powertrain: 'electric',
+  mass: 1350, I: [1850, 2050, 520],
+  a: 1.24, b: 1.26, track: 0.76, R: 0.31, top: 0.15,
+  hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
+  hullK: 130000, hullC: 5500, hullMu: 0.6,
+  bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
+  wheelI: 1.3,
+  front: { torque: 190, power: 95000, maxRpm: 16000, ratio: 9, inertia: 0.04, regenTorque: 40, regenPower: 30000 },
+  rear: { torque: 240, power: 125000, maxRpm: 16000, ratio: 9, inertia: 0.05, regenTorque: 50, regenPower: 40000 },
+  diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
+  maxLock: 33 * DEG, cdA: 0.7, clA: 0.3,
+  brakeF: 2100, brakeR: 1200, handbrake: 2800,
+  bumpStop: 170000,
+  setupGravity: 9.81,
+  setups: {
+    gravel: { cgH: 0.47, kf: 36000, kr: 32000, cb: 2900, cr: 4100, bump: 0.13, arbF: 13000, arbR: 8000 },
+    snow: { cgH: 0.47, kf: 34000, kr: 30000, cb: 2800, cr: 3900, bump: 0.13, arbF: 12000, arbR: 7500 },
+    tarmac: { cgH: 0.43, kf: 59000, kr: 52000, cb: 4200, cr: 5600, bump: 0.09, arbF: 25000, arbR: 16000 },
+  },
+  tyres: {
+    gravel: { grip: [grip(0.80, 13, 0.20, 0.88, 0.022), grip(0.70, 14, 0.22, 0.90, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 0.78 },
+    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 3300, pace: 0.58 },
+    tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 1.05 },
+  },
+  pacePower: 220000, paceTop: 52, paceTraction: 0.62,
+};
+
+export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, ELECTRIC];
 
 /** The vehicle set up for another gravity, so that it does there what it does under its own, with every speed
  *  smaller by the square root of the gravity ratio and every time longer by it:
  *  - springs and anti-roll bars in proportion to the gravity, so that the car rests at the same height with the
  *    same travel left, and dampers by its square root, so that a bounce dies as quickly for its length;
- *  - the engine's torque by the gravity to the power of 1.5 and the final drive shorter by its square root, so that
- *    the tyres get as much of what they can hold as before, in the same gears at the same revs, and what the
- *    engine holds back with the throttle closed alike; the engine's
- *    inertia with the gravity, so that the wheels spin up as they did; the couplings of the differentials so that
- *    they bind the wheels as much as before; the brakes with the gravity, so that the pedal does as much; and the
- *    pace's power and top speed alike.
- *  The parts that are what they are stay: the body, the tyres, the bump stops. For the gravity the
- *  vehicle is set up for already, it is the vehicle itself. */
-export function setUpFor(vehicle: Vehicle, gravity: number): Vehicle {
+ *  - the engine's torque, or each motor's torque and power, by the gravity to the power of 1.5, with the final drive
+ *    or each motor's reduction shorter by its square root, so that the tyres get as much of what they can hold as
+ *    before, in the same gears at the same revs, and what the engine or the motors hold back with the throttle
+ *    closed alike; the inertia of the engine or the rotors with the gravity, so that the wheels spin up as they did;
+ *    the couplings of the differentials so that they bind the wheels as much as before; the brakes with the
+ *    gravity, so that the pedal does as much; and the pace's power and top speed alike.
+ *  The parts that are what they are stay: the body, the tyres, the bump stops, the motors' top speed, and the air
+ *  that an engine is tuned for. For the gravity the vehicle is set up for already, it is the vehicle itself. */
+export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
   if (gravity === vehicle.setupGravity) return vehicle;
   if (!(gravity > 0)) throw new RangeError(`no car can be set up for a gravity of ${gravity} m/s²`);
   const r = gravity / vehicle.setupGravity, d = Math.sqrt(r), setups = {} as Record<Surface, Setup>;
@@ -170,12 +282,20 @@ export function setUpFor(vehicle: Vehicle, gravity: number): Vehicle {
     const su = vehicle.setups[surface];
     setups[surface] = { ...su, kf: su.kf * r, kr: su.kr * r, arbF: su.arbF * r, arbR: su.arbR * r, cb: su.cb * d, cr: su.cr * d };
   }
+  const body = {
+    setupGravity: gravity, setups,
+    brakeF: vehicle.brakeF * r, brakeR: vehicle.brakeR * r, handbrake: vehicle.handbrake * r,
+    diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
+    pacePower: vehicle.pacePower * r * d, paceTop: vehicle.paceTop * d,
+  };
+  if (vehicle.powertrain === 'electric') {
+    const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * r * d, power: m.power * r * d, regenTorque: m.regenTorque * r * d, regenPower: m.regenPower * r * d, ratio: m.ratio / d, inertia: m.inertia * r };
+    return { ...vehicle, ...body, front: motor(vehicle.front), rear: motor(vehicle.rear) };
+  }
   return {
-    ...vehicle, setupGravity: gravity, setups,
+    ...vehicle, ...body,
     torque: vehicle.torque.map(([rpm, nm]): [number, number] => [rpm, nm * r * d]), final: vehicle.final / d, engineI: vehicle.engineI * r,
     engineBrake: vehicle.engineBrake * r * d, engineBrakeRpm: vehicle.engineBrakeRpm * r * d,
-    brakeF: vehicle.brakeF * r, brakeR: vehicle.brakeR * r, handbrake: vehicle.handbrake * r,
-    diffC: vehicle.diffC * d, diffCMax: vehicle.diffCMax * r, diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
-    pacePower: vehicle.pacePower * r * d, paceTop: vehicle.paceTop * d,
+    diffC: vehicle.diffC * d, diffCMax: vehicle.diffCMax * r,
   };
 }

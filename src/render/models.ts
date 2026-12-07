@@ -7,7 +7,7 @@ import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
 // The paint of each vehicle, by its id. One that is not here is lime.
-const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88] };      // lime, and an old white
+const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88] };      // lime, an old white, rust orange and sky blue
 /** Model heights are from the ground; the car's origin is its centre of mass. */
 export const CG = 0.5;
 type UV = [u: number, v: number];
