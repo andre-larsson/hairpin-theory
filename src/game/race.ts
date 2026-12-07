@@ -109,7 +109,12 @@ export function raceStep(r: Race, input: Input, dt: number): void {
   if (r.phase === 'countdown') countdown(r, input, dt);
   else if (r.phase === 'run') run(r, input, dt);
   else if (r.phase === 'finish') runOff(r, dt);
-  else { carStep(r.car, { steer: 0, throttle: 0, brake: 1 }, dt, r.opt); r.car.events.length = 0; }      // parked
+  else {
+    // parked: braking to a stop, and then held as at the start line, which takes neither the throttle nor the
+    // gearbox: a brake held at a standstill puts an automatic gearbox into reverse, and the car backed off up the road
+    if (r.car.speedF < 1.2 && r.car.speed < 1.5) r.car.hold = true;      // where carStep would put it into reverse
+    carStep(r.car, { steer: 0, throttle: 0, brake: 1 }, dt, r.opt); r.car.events.length = 0;
+  }
 }
 
 function countdown(r: Race, input: Input, dt: number): void {
