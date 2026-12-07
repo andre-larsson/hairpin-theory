@@ -31,7 +31,16 @@ const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '
 const problems = [], loaded = [];
 let ws, id = 0, code = 0;
 const pending = new Map();
-const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+// Every call to the page has a time limit: a page whose graphics card is stuck (a shader that does not link can do
+// it in headless Chrome) answers nothing, and the smoke fails rather than waiting for ever.
+const ANSWER = 60000;
+const send = (method, params = {}) => new Promise((res, rej) => {
+  const i = ++id, late = setTimeout(() => { pending.delete(i); rej(new Error(`the page did not answer ${method} in ${ANSWER / 1000} s: its graphics may be stuck`)); }, ANSWER);
+  pending.set(i, { res: v => { clearTimeout(late); res(v); }, rej: e => { clearTimeout(late); rej(e); } });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
+// stopped from outside (timeout, Ctrl-C): Chrome and the server go too
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { chrome.kill(); server.kill(); process.exit(130); });
 const evaluate = async expression => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
 async function until(what, ok, tries = 100) {
   for (let i = 0; i < tries; i++) { try { const v = await ok(); if (v) return v; } catch (e) { /* not yet */ } await sleep(150); }

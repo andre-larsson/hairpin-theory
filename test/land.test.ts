@@ -2,14 +2,11 @@
 // is the world's own, with its boulders, stones and craters, and snow lies only where it can.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRace } from '../src/game/race.ts';
 import { EARTH, MARS, MOON, TITAN, underDome } from '../src/sim/environment.ts';
 import { EARTH_LAND } from '../src/sim/land.ts';
 import { DOME_STAGES, STAGES, groundOf, type Stage } from '../src/sim/stage.ts';
-import { ELECTRIC, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { L, themeOf } from '../src/render/theme.ts';
-import { autopilot, runRace } from './support.ts';
 
 const BARE = [MOON, MARS, TITAN];
 const stages = new Map<string, Stage>();
@@ -90,13 +87,4 @@ test('under a dome the floor is planted, whatever the world outside', () => {
   }
 });
 
-test('on the bare land of the Moon, Mars and Titan, the autopilot drives every stage to the finish in the electric car', () => {
-  for (const world of BARE) for (let i = 0; i < STAGES.length; i++) {
-    const at = `${world.id}, ${STAGES[i]!.id}`;
-    const r = createRace(stage(i, world.land), setUpFor(ELECTRIC, world.gravity), world, { aids: true, auto: true }), { resets } = runRace(r, autopilot(0.9));
-    assert.ok(r.result, at + ': finished');
-    assert.equal(resets, 0, at); assert.equal(r.car.damage, 0, at);
-    const k = r.result.time / r.pace.refTime;
-    assert.ok(k > 1.08 && k < 1.2, `${at}: ${k.toFixed(3)} times the pace`);
-  }
-});
+// The races on the bare land of each world are in land-drive-*.test.ts, a file for each world, so that they run at once.
