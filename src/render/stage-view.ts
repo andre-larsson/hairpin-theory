@@ -5,10 +5,11 @@ import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three'
 import type { InstanceKind, Stage } from '../sim/stage.ts';
 import { chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { buildBirch, buildFern, buildRock, buildSpruce, buildTuft } from './models.ts';
+import { buildFarLand } from './far-land.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
-const DRAW_DIST = 430;      // metres; the fog has hidden everything by then. Under a dome the air is clear, and all of it is drawn
+const DRAW_DIST = 2500;     // metres. The air is clear: what is farther is the land far from the road (far-land.ts). Under a dome, all of it
 const NEAR = 150;           // ferns and grass are drawn this far, and the spruces with all their sides
 
 interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean }
@@ -33,16 +34,22 @@ export function createStageView(st: Stage, world: World): StageView {
 
   const land = buildTerrainMesh(st), road = buildRoadMesh(st);
   const landG = keep(meshGeometry(land.mesh)), roadG = keep(meshGeometry(road.mesh));
+  // the land far from the road: always drawn, and left out by three.js where it is not in the picture
+  const far = buildFarLand(st);
+  if (far) {
+    const farG = keep(meshGeometry(far.mesh));
+    for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), solid); m.matrixAutoUpdate = false; group.add(m); }
+  }
   for (const c of land.chunks) add(keep(chunkGeometry(landG, c)), solid, c);
   for (const c of road.chunks) add(keep(chunkGeometry(roadG, c)), solid, c);
   // The gates are seen from their front faces only, like the rest. Loose Gravel draws both faces of them, and the
   // tape is two sheets in one place, one facing each way: with both faces drawn, the two fight for every pixel.
   const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
-  // the dome's panels spread the light that comes through them: lit evenly, by nothing else
+  // the dome's panels spread the light that comes through them: they shine as brightly as they light the floor
   const shell = buildDomeMesh(st);
   if (shell) {
-    const glow = worldMaterial(world, { amb: new Vector3(1, 1, 1), sunCol: new Vector3(0, 0, 0) });
+    const glow = worldMaterial(world, { sunCol: new Vector3(0, 0, 0) });
     const dome = new Mesh(keep(meshGeometry(shell)), glow); dome.frustumCulled = false; dome.matrixAutoUpdate = false;
     owned.push(glow); group.add(dome);
   }

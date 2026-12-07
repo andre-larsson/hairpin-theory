@@ -68,7 +68,7 @@ function boot(query: URLSearchParams): void {
     ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
   ]);
-  view.show(stage, vehicle);
+  view.show(stage, vehicle, world.id);
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
     : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. Under a dome every car runs. `;
   byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'

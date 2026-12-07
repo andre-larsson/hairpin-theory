@@ -1,7 +1,16 @@
-// Loose Gravel's look, drawn by three.js: one shader for the world (lit per vertex, fogged, two blended texture
-// layers, instancing) and one for the sky, from its 06-gl.js. Two lines are written another way, for the same
-// result: the fog divides before it squares, and the clouds' mask has its smoothstep edges in rising order (falling
-// edges are undefined in GLSL). One line is a repair: a vertex with no normal is lit as level ground. The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
+// The world drawn by three.js: one shader for the world (lit per vertex, two blended texture layers, instancing) and
+// one for the sky, from Loose Gravel's 06-gl.js, with the light made physical (light.ts gives the numbers):
+//  - the light is added in linear values: the textures and the vertex colours are decoded from sRGB (as a 2.2 power)
+//    and the picture is encoded again at the end. Loose Gravel lit the encoded values, which darkens shade far too much;
+//  - the light from above (the sky) and from below (the ground) are two terms, each by the share of the hemisphere
+//    that the surface faces; the sun's beam by the cosine; the sun's glint has the beam's colour;
+//  - the haze is Beer-Lambert, by channel: what is d away keeps exp(-βd) of its light and takes the rest from the
+//    horizon's colour. Loose Gravel's fog was exp(-(d/D)²) at 190 m, a thick fog that hid where the land ends;
+//  - the land bends away from the eye by d²/2R, the curvature of the world;
+//  - the sky: zenith and horizon from the air, the sun's disc and the light its haze scatters forward (Henyey-
+//    Greenstein), distant ridges seen through the haze, and clouds only where there are clouds.
+// The clouds' mask has its smoothstep edges in rising order (falling edges are undefined in GLSL). A vertex with no
+// normal is lit as level ground. The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
 // attributes that three.js wants, one type each.
 
 import {
@@ -23,8 +32,8 @@ in vec4 misc;       // layer A, layer B, blend, sway
 in vec4 inst0;      // instance position, scale
 in vec4 inst1;      // instance cos, sin, tint, y scale
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
-uniform vec3 uSun, uSunCol, uAmb, uEye;
-uniform float uSpec, uTime;
+uniform vec3 uSun, uSunCol, uAmb, uGround, uEye;
+uniform float uSpec, uTime, uCurv;
 out vec2 vUV; out vec4 vColor; out vec3 vSpec; flat out vec2 vLayer; out float vBlend; out float vDist;
 void main() {
   vec3 p = vec3(position.x, position.y * inst1.w, position.z);
@@ -39,18 +48,20 @@ void main() {
   float sway = misc.w / 255.0;
   wp.x += sin(uTime * 1.4 + wp.x * 0.35 + wp.z * 0.27) * sway * 0.16;
   wp.z += sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31) * sway * 0.12;
-  vec3 light = uAmb * (0.72 + 0.28 * wn.y) + uSunCol * max(dot(wn, uSun), 0.0);
-  vColor = vec4(color.rgb * light * inst1.z, color.a);
+  vec2 across = wp.xz - uEye.xz;
+  wp.y -= dot(across, across) * uCurv;      // the world bends away
+  vec3 light = uAmb * (0.5 + 0.5 * wn.y) + uGround * (0.5 - 0.5 * wn.y) + uSunCol * max(dot(wn, uSun), 0.0);
+  vColor = vec4(pow(color.rgb * inst1.z, vec3(2.2)) * light, color.a);
   vec3 toEye = uEye - wp.xyz;
   vDist = length(toEye);
-  vSpec = vec3(uSpec * pow(max(dot(reflect(-uSun, wn), toEye / vDist), 0.0), 18.0));
+  vSpec = uSpec * uSunCol * pow(max(dot(reflect(-uSun, wn), toEye / vDist), 0.0), 18.0);
   vUV = uv; vLayer = misc.xy; vBlend = misc.z / 255.0;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const FS = `
 precision mediump float; precision mediump sampler2DArray;
 uniform sampler2DArray uTex;
-uniform vec3 uFogCol; uniform float uFogD; uniform int uAlpha;
+uniform vec3 uFogCol, uExt; uniform int uAlpha;
 in vec2 vUV; in vec4 vColor; in vec3 vSpec; flat in vec2 vLayer; in float vBlend; in float vDist;
 out vec4 o;
 void main() {
@@ -59,48 +70,51 @@ void main() {
     vec4 b = texture(uTex, vec3(vUV, vLayer.y));
     a = mix(a, b, smoothstep(0.3, 0.7, vBlend + (a.g - 0.5) * 0.5));
   }
-  vec4 c = a * vColor;
+  vec4 c = vec4(pow(a.rgb, vec3(2.2)), a.a) * vColor;
   if (uAlpha == 0) { if (c.a < 0.5) discard; c.a = 1.0; }
   c.rgb += vSpec;
-  float q = vDist / uFogD;      // divided first: the square of a long distance does not fit a medium float
-  float f = 1.0 - exp(-q * q);
-  c.rgb = mix(c.rgb, uFogCol, f);
-  o = c;
+  vec3 kept = exp(-uExt * vDist);
+  c.rgb = c.rgb * kept + uFogCol * (1.0 - kept);
+  o = vec4(pow(clamp(c.rgb, 0.0, 1.0), vec3(1.0 / 2.2)), c.a);
 }`;
 const SKY_VS = `
 out vec2 vP;
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vP = p; gl_Position = vec4(p, 1.0, 1.0); }`;
 const SKY_FS = `
 precision mediump float;
-uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidge;
-uniform vec2 uTan; uniform float uTime; uniform sampler2D uNoise;
+uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidgeFar, uRidgeNear, uSunDir, uDisc, uAureole, uCloud;
+uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds; uniform sampler2D uNoise;
 in vec2 vP; out vec4 o;
 void main() {
   vec3 d = normalize(uF + uR * vP.x * uTan.x + uU * vP.y * uTan.y);
   float el = d.y / max(length(d.xz), 1e-4), az = atan(d.x, d.z);
   vec3 col = mix(uHorizon, uZenith, pow(clamp(el * 1.6, 0.0, 1.0), 0.6));
-  if (d.y > 0.0) {
+  if (d.y > 0.0 && uClouds > 0.0) {
     vec2 uv = d.xz / (d.y + 0.22) * 0.16 + uTime * 0.0015;
     float c = texture(uNoise, uv).r * 0.62 + texture(uNoise, uv * 2.9 + 0.3).r * 0.38;
-    col = mix(col, mix(uHorizon, vec3(1.0), 0.25), smoothstep(0.48, 0.72, c) * 0.55 * smoothstep(0.03, 0.35, el));
+    col = mix(col, uCloud, smoothstep(0.48, 0.72, c) * 0.55 * smoothstep(0.03, 0.35, el));
     col = mix(col, uZenith * 0.82, (1.0 - smoothstep(0.25, 0.5, c)) * 0.4 * smoothstep(0.05, 0.4, el));
   }
+  // the haze scatters the sun's light forward, and the sun's disc
+  float cs = dot(d, uSunDir), gg = uG * uG;
+  col += uAureole * 3.14159265 * (1.0 - gg) / (12.5663706 * pow(1.0 + gg - 2.0 * uG * cs, 1.5));
+  col = mix(col, uDisc * 64.0, 1.0 - smoothstep(uSunR * 0.85, uSunR * 1.15, acos(clamp(cs, -1.0, 1.0))));
   float far = 0.05 + 0.022 * sin(az * 2.0 + 1.0) + 0.012 * sin(az * 5.0 + 2.3) + 0.006 * sin(az * 11.0) + 0.007 * abs(fract(az * 0.15915494 * 220.0) - 0.5);
   float near = 0.018 + 0.016 * sin(az * 3.0 + 4.0) + 0.008 * sin(az * 7.0 + 0.7) + 0.012 * abs(fract(az * 0.15915494 * 140.0) - 0.5);
-  if (el < far) col = mix(uHorizon, uRidge, 0.3);
-  if (el < near) col = mix(uHorizon, uRidge, 0.55);
-  if (el < 0.0) col = uHorizon;
-  o = vec4(col, 1.0);
+  if (el < far) col = uRidgeFar;
+  if (el < near) col = uRidgeNear;
+  o = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
 /** The uniforms that every material of the world shares: the light, the fog, the eye, the time and the textures. */
 export interface World {
-  uSun: IUniform<Vector3>; uSunCol: IUniform<Vector3>; uAmb: IUniform<Vector3>; uEye: IUniform<Vector3>;
-  uFogCol: IUniform<Vector3>; uFogD: IUniform<number>; uTime: IUniform<number>; uTex: IUniform<DataArrayTexture>;
+  uSun: IUniform<Vector3>; uSunCol: IUniform<Vector3>; uAmb: IUniform<Vector3>; uGround: IUniform<Vector3>; uEye: IUniform<Vector3>;
+  uFogCol: IUniform<Vector3>; uExt: IUniform<Vector3>; uCurv: IUniform<number>; uTime: IUniform<number>; uTex: IUniform<DataArrayTexture>;
 }
 export interface Sky {
-  uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>; uRidge: IUniform<Vector3>;
-  uTan: IUniform<Vector2>; uTime: IUniform<number>; uNoise: IUniform<DataTexture>;
+  uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>;
+  uRidgeFar: IUniform<Vector3>; uRidgeNear: IUniform<Vector3>; uSunDir: IUniform<Vector3>; uDisc: IUniform<Vector3>; uAureole: IUniform<Vector3>; uCloud: IUniform<Vector3>;
+  uTan: IUniform<Vector2>; uTime: IUniform<number>; uSunR: IUniform<number>; uG: IUniform<number>; uClouds: IUniform<number>; uNoise: IUniform<DataTexture>;
 }
 
 /** All the textures as layers of one array texture, with texels you can see. */
@@ -118,7 +132,7 @@ export function noiseTexture(t: Textures): DataTexture {
 
 export function createWorld(tex: DataArrayTexture): World {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
-  return { uSun: v(), uSunCol: v(), uAmb: v(), uEye: v(), uFogCol: v(), uFogD: { value: 200 }, uTime: { value: 0 }, uTex: { value: tex } };
+  return { uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex } };
 }
 
 export interface MaterialOptions {
@@ -126,14 +140,17 @@ export interface MaterialOptions {
   spec?: number;
   /** Blended by its alpha, laid over what is drawn already. Without it, alpha cuts holes. */
   blend?: boolean;
-  /** Lit by this and not by the world's light: for lamps. */
-  amb?: Vector3; sunCol?: Vector3;
+  /** Lit by this and not by the world's light: for lamps. `amb` lights it from every side, unless `ground` is given. */
+  amb?: Vector3; ground?: Vector3; sunCol?: Vector3;
 }
 /** A material that draws with the world's shader. Meshes that are not instanced get one instance that changes nothing. */
 export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMaterial {
   const m = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader: VS, fragmentShader: FS,
-    uniforms: { ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uSpec: { value: o.spec ?? 0 }, uAlpha: { value: o.blend ? 1 : 0 } },
+    uniforms: {
+      ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uGround: o.ground ? { value: o.ground } : o.amb ? { value: o.amb } : w.uGround,
+      uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uSpec: { value: o.spec ?? 0 }, uAlpha: { value: o.blend ? 1 : 0 },
+    },
     side: FrontSide,
     transparent: !!o.blend, depthWrite: !o.blend,
   });
@@ -143,7 +160,10 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
 
 export function createSky(noise: DataTexture): { sky: Sky; material: RawShaderMaterial; geometry: BufferGeometry } {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
-  const sky: Sky = { uR: v(), uU: v(), uF: v(), uHorizon: v(), uZenith: v(), uRidge: v(), uTan: { value: new Vector2() }, uTime: { value: 0 }, uNoise: { value: noise } };
+  const sky: Sky = {
+    uR: v(), uU: v(), uF: v(), uHorizon: v(), uZenith: v(), uRidgeFar: v(), uRidgeNear: v(), uSunDir: v(), uDisc: v(), uAureole: v(), uCloud: v(),
+    uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise },
+  };
   const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { ...sky }, depthTest: false, depthWrite: false });
   // one triangle that covers the picture; the shader places it by the number of each vertex
   const geometry = new BufferGeometry();
