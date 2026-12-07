@@ -22,8 +22,8 @@ export interface StageView {
 
 export function createStageView(st: Stage, world: World): StageView {
   const th = THEMES[st.def.surface], group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
-  const solid = worldMaterial(world), both = worldMaterial(world, { both: true });
-  owned.push(solid, both);
+  const solid = worldMaterial(world);
+  owned.push(solid);
   const keep = <T extends BufferGeometry>(g: T): T => { owned.push(g); return g; };
   const add = (g: BufferGeometry, material: Material, chunk: Chunk, near = false, far = false): void => {
     const mesh = new Mesh(g, material); mesh.matrixAutoUpdate = false;
@@ -34,7 +34,9 @@ export function createStageView(st: Stage, world: World): StageView {
   const landG = keep(meshGeometry(land.mesh)), roadG = keep(meshGeometry(road.mesh));
   for (const c of land.chunks) add(keep(chunkGeometry(landG, c)), solid, c);
   for (const c of road.chunks) add(keep(chunkGeometry(roadG, c)), solid, c);
-  const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), both); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
+  // The gates are seen from their front faces only, like the rest. Loose Gravel draws both faces of them, and the
+  // tape is two sheets in one place, one facing each way: with both faces drawn, the two fight for every pixel.
+  const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
 
   // scenery: each kind is one model, drawn once for every instance in a chunk of the land

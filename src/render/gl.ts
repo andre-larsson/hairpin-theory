@@ -1,11 +1,11 @@
 // Loose Gravel's look, drawn by three.js: one shader for the world (lit per vertex, fogged, two blended texture
 // layers, instancing) and one for the sky, from its 06-gl.js. Two lines are written another way, for the same
 // result: the fog divides before it squares, and the clouds' mask has its smoothstep edges in rising order (falling
-// edges are undefined in GLSL). The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
+// edges are undefined in GLSL). One line is a repair: a vertex with no normal is lit as level ground. The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
 // attributes that three.js wants, one type each.
 
 import {
-  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DoubleSide, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer,
+  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer,
   InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, Vector2, Vector3,
   type IUniform,
 } from 'three';
@@ -31,7 +31,11 @@ void main() {
   p = vec3(p.x * inst1.x + p.z * inst1.y, p.y, p.z * inst1.x - p.x * inst1.y) * inst0.w + inst0.xyz;
   vec3 n = vec3(normal.x * inst1.x + normal.z * inst1.y, normal.y, normal.z * inst1.x - normal.x * inst1.y);
   vec4 wp = modelMatrix * vec4(p, 1.0);
-  vec3 wn = normalize(mat3(modelMatrix) * n);
+  // The skirts under the edges of the road have no normal, and normalize() of nothing is anything: black, on most
+  // graphics cards. They are lit as level ground.
+  vec3 wn = mat3(modelMatrix) * n;
+  float nl = length(wn);
+  wn = nl > 0.0 ? wn / nl : vec3(0.0, 1.0, 0.0);
   float sway = misc.w / 255.0;
   wp.x += sin(uTime * 1.4 + wp.x * 0.35 + wp.z * 0.27) * sway * 0.16;
   wp.z += sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31) * sway * 0.12;
@@ -120,8 +124,6 @@ export function createWorld(tex: DataArrayTexture): World {
 export interface MaterialOptions {
   /** How strongly the sun glints on it. */
   spec?: number;
-  /** Seen from both sides. */
-  both?: boolean;
   /** Blended by its alpha, laid over what is drawn already. Without it, alpha cuts holes. */
   blend?: boolean;
   /** Lit by this and not by the world's light: for lamps. */
@@ -132,7 +134,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
   const m = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader: VS, fragmentShader: FS,
     uniforms: { ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uSpec: { value: o.spec ?? 0 }, uAlpha: { value: o.blend ? 1 : 0 } },
-    side: o.both ? DoubleSide : FrontSide,
+    side: FrontSide,
     transparent: !!o.blend, depthWrite: !o.blend,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
