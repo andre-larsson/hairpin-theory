@@ -17,6 +17,7 @@ import { generateStage } from './sim/world.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
 import { createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
+import { createPad, type Button, type PadLike } from './input/pad.ts';
 import { CAMERAS } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import { createRaceReadout, showChoices, showEnvironment } from './ui/readout.ts';
@@ -60,22 +61,43 @@ function boot(query: URLSearchParams): void {
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
     : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. `;
   byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'
-    : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}`);
+    : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause; or a gamepad`);
 
   const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });
-  let race = start(), message = '', messageFor = 0, snap = true, camera = 0;
+  let race = start(), message = '', messageFor = 0, snap = true, camera = 0, paused = false;
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
-  const keys = createKeys(code => {
+  const again = (): boolean => { race = start(); message = ''; snap = true; paused = false; keys.release(); return true; };
+  // A race pauses before GO and while it runs; the clock, the car and the countdown stop, and the picture holds.
+  // Keys that were held when it paused count as let go when it goes on.
+  const pause = (on: boolean): boolean => {
+    if (on === paused || (on && race.phase !== 'countdown' && race.phase !== 'run')) return false;
+    paused = on;
+    if (!on) keys.release();
+    return true;
+  };
+  const press = (code: string): boolean => {
+    if (code === 'KeyP' || code === 'Escape') return pause(!paused);
+    if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; return true; }
+    if (code === 'Enter' && (paused || race.phase === 'done')) return again();
+    if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ';      // nothing moves while it is paused
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
-    if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; return true; }
-    if (code === 'Enter' && race.phase === 'done') { race = start(); message = ''; snap = true; keys.release(); return true; }
     return false;
-  });
+  };
+  const keys = createKeys(press);
+  // the gamepad's buttons, as the keys they stand for
+  const pad = createPad(), PAD_KEYS: Partial<Record<Button, () => string>> = {
+    rb: () => 'KeyE', lb: () => 'KeyQ', y: () => 'KeyC',
+    back: () => paused ? 'Enter' : 'KeyR',
+    start: () => race.phase === 'done' ? 'Enter' : 'KeyP',
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  window.addEventListener('blur', () => pause(true));
 
-  // One tick of the fixed step: the same raceStep that the tests run.
+  // One tick of the fixed step: the same raceStep that the tests run. A gamepad that is touched drives; else the keys do.
+  let padInput: ReturnType<typeof pad.poll>['input'] = null;
   const tick = (dt: number): void => {
-    raceStep(race, skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : keys.read(), dt);
+    raceStep(race, skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read(), dt);
     for (const e of race.events) {
       if (e.type === 'go') say('Go', 0.9);
       else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
@@ -91,11 +113,16 @@ function boot(query: URLSearchParams): void {
     requestAnimationFrame(frame);
     const frameSeconds = Math.min(0.1, (now - last) / 1000 || 0);
     last = now;
-    const ticks = stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
+    // the gamepad is read every frame, paused or not, so that Start can go on
+    const polled = pad.poll((navigator.getGamepads?.() ?? []) as readonly (PadLike | null)[]);
+    padInput = polled.input;
+    for (const b of polled.pressed) { const code = PAD_KEYS[b]?.(); if (code) press(code); }
+    const ticks = paused ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
     const car = race.car;
-    view.draw({ car, dt: frameSeconds, time: seconds, camera: CAMERAS[camera]!, brake: car.brake > 0.05 || car.hold, snap });
+    view.draw({ car, dt: paused ? 0 : frameSeconds, time: seconds, camera: CAMERAS[camera]!, brake: car.brake > 0.05 || car.hold, snap });
     snap = false;
-    readout.show(race, message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : ''));
+    readout.show(race, paused ? 'Paused · P to go on · Enter to start again'
+      : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : ''));
     if (!running && ticks > 0) { running = true; document.documentElement.dataset.state = 'running'; }      // tools/smoke.mjs waits for this
   };
   window.addEventListener('resize', () => view.resize());

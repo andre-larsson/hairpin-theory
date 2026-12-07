@@ -70,6 +70,27 @@ try {
     await key('rawKeyDown', 'KeyR', 82); await key('keyUp', 'KeyR', 82);
     const said = await until('R to put the car back on the road', async () => { const m = await cell(''); return /\+5 s/.test(m) && m; }, 40);
     console.log('keys   R: "' + said + '"');
+    // P pauses: the clock stops and says so; P again goes on; paused, Enter starts the stage again
+    const press = async (code, vk) => { await key('rawKeyDown', code, vk); await key('keyUp', code, vk); };
+    await press('KeyP', 80);
+    const held = await until('P to pause', async () => /^Paused/.test(await cell('')) && await cell('time'), 20);
+    await sleep(1200);
+    if (await cell('time') !== held) problems.push('the clock ran on while it was paused: ' + held + ', then ' + await cell('time'));
+    await press('KeyP', 80);
+    await until('P to go on', async () => await cell('time') !== held, 40);
+    await press('KeyP', 80);
+    await until('P to pause again', async () => /^Paused/.test(await cell('')), 20);
+    await press('Enter', 13);
+    const again = await until('Enter to start again', async () => { const t = await cell('time'); return /^(ready|\d)$/.test(t) && t; }, 20);
+    console.log(`pause  P held the clock at ${held}; P went on; paused, Enter started again: "${again}"`);
+    // a gamepad, made up in the page: the right trigger drives the car, and Start pauses
+    await evaluate(`(() => { const b = () => Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { connected: true, axes: [0.3, 0, 0, 0], buttons: b() };
+      pad.buttons[7] = { pressed: true, value: 1 }; window.__pad = pad; navigator.getGamepads = () => [pad]; })()`);
+    await until('the car to move under the right trigger', async () => +(await cell('km/h')) > 8, 400);
+    await evaluate(`window.__pad.buttons[9] = { pressed: true, value: 1 }`);
+    await until('Start to pause', async () => /^Paused/.test(await cell('')), 20);
+    console.log('pad    the right trigger drives the car: ' + await cell('km/h') + ' km/h; Start pauses');
+    await evaluate(`navigator.getGamepads = () => []`);
   }
   await sleep(wait);
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');

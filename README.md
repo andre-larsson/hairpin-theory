@@ -13,13 +13,17 @@ physics is meant to be real: a car may be built of materials or in ways that do 
 nature forbids. So an engine that burns its fuel in the air runs only where the air has the oxygen for it, which
 of these worlds is only Earth, and on the Moon, Mars and Titan only the electric car runs. On another world a car
 is set up for its gravity: springs, dampers, engine or motors and brakes, so that it drives there as it does on
-Earth, only slower. The land and the sky are still Earth's. There are no menus, no sound, no gamepad and no
-replays yet.
+Earth, only slower. The land and the sky are still Earth's. There are no menus, no sound and no replays
+yet.
 
 ## Drive
 
-Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s), C for the camera, Enter to
-drive the stage again after the finish. The panel has links to the stages, the worlds and the cars. The address
+Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s), C for the camera, P or
+Escape to pause (and, paused, Enter to start the stage again), Enter to drive the stage again after the finish.
+The race pauses by itself when the page is hidden or loses the keyboard. A gamepad drives too: the left stick
+steers, the triggers are the pedals, A is the handbrake, the bumpers shift, Y is the camera, Back gets back on the
+road (paused, it starts again) and Start pauses. The gamepad is tested with a pad made up in the browser, not yet
+with a real one. The panel has links to the stages, the worlds and the cars. The address
 chooses the rest: `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot, `?setup=earth` to
 drive a car on another world as it is on Earth (its motors spin the wheels on the Moon). The electric car has one
 gear: D, and R when you hold the brake at a standstill. The cars have traction control, and the automatic gearbox
@@ -48,7 +52,7 @@ built from modules.
 | `npm test` | Runs the tests in Node, with no browser |
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, follows the link to the Moon (where only the electric car is offered), then runs a whole race on Earth by the autopilot and says how far it is from the reference. Needs `google-chrome` |
+| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, pauses and starts again, drives with a gamepad made up in the page, follows the link to the Moon (where only the electric car is offered), then runs a whole race on Earth by the autopilot and says how far it is from the reference. Needs `google-chrome` |
 | `npm run record` | Records the reference again from this code. With `-- --check` it only compares |
 
 ## Source
@@ -59,7 +63,7 @@ built from modules.
 | `src/game/` | The race rules (countdown, clock, pacenote calls, splits, resets, finish, standings) and the fixed step | `sim` |
 | `src/render/` | The picture, with three.js: the meshes, the textures, the shader, the stage, the car and the cameras | `sim`, `game`, three.js |
 | `src/ui/` | Menus and the driving display. Today: a readout of the race | `sim`, `game` |
-| `src/input/` | The keyboard | `sim`, `game` |
+| `src/input/` | The keyboard and the gamepad | `sim`, `game` |
 | `src/audio/` | Not there yet | `sim`, `game` |
 | `src/main.ts` | Puts the layers together and runs the frame loop | All of them |
 
