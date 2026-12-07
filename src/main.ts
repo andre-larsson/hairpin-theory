@@ -14,15 +14,21 @@ import { DOME_STAGES, STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
 import { VEHICLES, setUpFor, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
+import { bestKey, createBestTimes, type Store } from './game/best.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
 import { createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
 import { createPad, type Button, type PadLike } from './input/pad.ts';
 import { CAMERAS } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
-import { createRaceReadout, showChoices, showEnvironment } from './ui/readout.ts';
+import { createRaceReadout, formatDelta, formatTime, showChoices, showEnvironment } from './ui/readout.ts';
 
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
+
+/** The browser's storage, if the page may use it. */
+function storage(): Store | null {
+  try { return window.localStorage; } catch { return null; }
+}
 
 function byId(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -68,10 +74,12 @@ function boot(query: URLSearchParams): void {
   byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause; or a gamepad`);
 
+  // the best time of this course, world, car and setup; a run of the autopilot is no one's
+  const bests = createBestTimes(storage()), key = bestKey(def.id, env.id, base.id, query.get('setup') !== 'earth');
   const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });
-  let race = start(), message = '', messageFor = 0, snap = true, camera = 0, paused = false;
+  let race = start(), best = bests.get(key), message = '', messageFor = 0, snap = true, camera = 0, paused = false;
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
-  const again = (): boolean => { race = start(); message = ''; snap = true; paused = false; keys.release(); return true; };
+  const again = (): boolean => { race = start(); best = bests.get(key); message = ''; snap = true; paused = false; keys.release(); return true; };
   // A race pauses before GO and while it runs; the clock, the car and the countdown stop, and the picture holds.
   // Keys that were held when it paused count as let go when it goes on.
   const pause = (on: boolean): boolean => {
@@ -106,7 +114,11 @@ function boot(query: URLSearchParams): void {
     for (const e of race.events) {
       if (e.type === 'go') say('Go', 0.9);
       else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
-      else if (e.type === 'finish') say('Finish', 3);
+      else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` · ${formatDelta(e.time - best.splits[e.index - 1]!)}`), 2.5);
+      else if (e.type === 'finish') {
+        const fresh = !skill && bests.offer(key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
+        say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than, 3);
+      }
       else if (e.type === 'done') say('Enter: drive it again', 1e9);
     }
     race.events.length = 0;
@@ -127,7 +139,7 @@ function boot(query: URLSearchParams): void {
     view.draw({ car, dt: paused ? 0 : frameSeconds, time: seconds, camera: CAMERAS[camera]!, brake: car.brake > 0.05 || car.hold, snap });
     snap = false;
     readout.show(race, paused ? 'Paused · P to go on · Enter to start again'
-      : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : ''));
+      : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : ''), best);
     if (!running && ticks > 0) { running = true; document.documentElement.dataset.state = 'running'; }      // tools/smoke.mjs waits for this
   };
   window.addEventListener('resize', () => view.resize());

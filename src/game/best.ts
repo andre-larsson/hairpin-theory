@@ -1,0 +1,46 @@
+// Best times: the fastest result of each course, in each world, with each car and its setup, and the splits of that
+// run, kept in a store that the page gives (the browser's localStorage) or in memory. Nothing here needs a browser.
+
+import type { RaceResult } from './race.ts';
+
+/** The part of the browser's Storage that this needs. */
+export interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void }
+export interface Best { time: number; splits: number[] }
+export interface BestTimes {
+  get(key: string): Best | null;
+  /** Keeps the result if it is faster than the best, and says whether it was. */
+  offer(key: string, result: RaceResult): boolean;
+}
+
+const PREFIX = 'hairpin-theory/best/v1/';
+
+/** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for
+ *  the world's gravity or is as it is on Earth. A time in one is not a time in another. */
+export const bestKey = (course: string, world: string, car: string, setUp: boolean): string => [course, world, car, setUp ? 'own' : 'earth'].join('/');
+
+const valid = (b: unknown): b is Best => !!b && typeof b === 'object' && Number.isFinite((b as Best).time) && (b as Best).time > 0
+  && Array.isArray((b as Best).splits) && (b as Best).splits.every(Number.isFinite);
+
+/** Best times in `store`, or in memory where there is no store or it refuses (a private window, a full disk). */
+export function createBestTimes(store: Store | null): BestTimes {
+  const memory = new Map<string, Best>();
+  const read = (key: string): Best | null => {
+    const kept = memory.get(key);
+    if (kept) return kept;
+    try {
+      const b: unknown = JSON.parse(store?.getItem(PREFIX + key) ?? 'null');
+      return valid(b) ? b : null;
+    } catch { return null; }
+  };
+  return {
+    get: read,
+    offer(key, result) {
+      const best = read(key);
+      if (best && best.time <= result.time) return false;
+      const b: Best = { time: result.time, splits: result.splits.slice() };
+      memory.set(key, b);
+      try { store?.setItem(PREFIX + key, JSON.stringify(b)); } catch { /* kept in memory */ }
+      return true;
+    },
+  };
+}

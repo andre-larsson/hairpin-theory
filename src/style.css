@@ -19,6 +19,8 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #race { display: flex; flex-wrap: wrap; gap: 0.5rem 1.8rem; margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); }
 #race:empty { display: none; }
 #race div { display: flex; flex-direction: column; min-width: 4.2rem; }
+#race .split { min-width: 9.5rem; }      /* with its time against the best */
+#race .call { flex-basis: 100%; }
 #race span { font-size: 0.75rem; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 #race .message { flex-basis: 100%; }
 #race .message b { color: var(--lime); min-height: 1.25em; }
