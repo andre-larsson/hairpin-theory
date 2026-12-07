@@ -5,7 +5,8 @@ co-driver and a clock, as in Loose Gravel, the prototype it follows. The aim is 
 other worlds and in other vehicles.
 
 **State: the simulation runs, the game does not.** Stages, pacenotes, the car and the autopilot are ported from
-Loose Gravel and tested against it. The page still shows a placeholder picture and there is nothing to drive yet.
+Loose Gravel and tested against it. The car and the world (gravity, air density) are inputs of the simulation.
+The page still shows a placeholder picture and there is nothing to drive yet.
 
 Live at https://a403.space/hairpin-theory/.
 
@@ -37,7 +38,7 @@ built from modules.
 
 | Folder | What is in it | May import |
 | --- | --- | --- |
-| `src/sim/` | The world, the stage, the land around it, the car and the autopilot | Itself |
+| `src/sim/` | The environment, the vehicle, the stage, the land around it, the physics of the car, the autopilot and its pace | Itself |
 | `src/game/` | The race rules and the clock. Today: the fixed-step clock | `sim` |
 | `src/render/` | The picture, with three.js. Today: a placeholder | `sim`, `game`, three.js |
 | `src/ui/` | Menus and the driving display. Today: one readout | `sim`, `game` |
@@ -49,7 +50,7 @@ them in a browser. `npm run check` and `test/layers.test.ts` hold them to that.
 
 ## The reference
 
-`test/fixtures/loose-gravel-earth.json` is Loose Gravel's three stages on Earth: each road, every pacenote, the
+`test/fixtures/loose-gravel-earth.json` is Loose Gravel's three stages, with its car, on Earth: each road, every pacenote, the
 land and the scenery, a drive by the autopilot, and a few short runs that do what the drive does not (into a
 gate post, with keys and the handbrake, with the manual gearbox, onto the roof). The simulation here reproduces
 it tick for tick and to the last bit, and `npm test` holds it to that. The numbers hold on the Node version

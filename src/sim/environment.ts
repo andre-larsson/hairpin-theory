@@ -9,3 +9,9 @@ export interface Environment {
 
 /** The two values Loose Gravel has as literals. `test/reference.test.ts` holds them to the reference. */
 export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, airDensity: 1.2 });
+
+/** The gravity under which Loose Gravel's numbers for the driver were chosen: how far the steering turns, and how
+ *  fast the reference speeds take a crest. Such a number is written as it was chosen and then scaled: an
+ *  acceleration by `gravity / CALIBRATION_GRAVITY`, a speed by the square root of that. Under this gravity the
+ *  scale is exactly 1. */
+export const CALIBRATION_GRAVITY = 9.81;

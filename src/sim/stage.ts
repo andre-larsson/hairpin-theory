@@ -1,4 +1,5 @@
-// Ported from Loose Gravel's 03-stage.js. The code is the same; the types are new.
+// From Loose Gravel's 03-stage.js. The reference speeds are not here: they depend on the car and on the
+// environment as well, so they are in pace.ts.
 //
 // Stage layout: the road's centre line, its height, width, banking, ditches and pacenotes.
 // A stage is built from a seed, so the same stage is the same road every time. Pure: no DOM.
@@ -43,7 +44,7 @@ export interface Road {
   kap: Float32Array; bank: Float32Array; hw: Float32Array; dl: Float32Array; dr: Float32Array;
   crests: Crest[]; heading0: number;
   hcell: number; hw_: number; hash: Map<number, number[]>;
-  notes: Note[]; vref: Float32Array; refTime: number;
+  notes: Note[];
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
@@ -54,6 +55,16 @@ export const DS = 2;              // metres between road samples
 export const RIB = 9;             // half width of the road ribbon: road + verge + ditch, shaped by the road
 const CROWN = 0.05;        // the middle of the road stands this much higher than its edges
 export const ZONE_ROAD = 0, ZONE_VERGE = 1, ZONE_OFF = 2;
+
+/** What the ground of one zone is like, whatever drives on it.
+ *  kind: for the sound and the dust.  rough: bump height in m.  drag: N per m/s per wheel (deep stuff). */
+export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number }
+/** The ground of a stage, by its surface: road, verge, off the road. */
+export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: GroundZone]> = {
+  gravel: [{ kind: 'gravel', rough: 0.010, drag: 0 }, { kind: 'gravel', rough: 0.022, drag: 8 }, { kind: 'grass', rough: 0.05, drag: 45 }],
+  snow: [{ kind: 'snow', rough: 0.007, drag: 0 }, { kind: 'snow', rough: 0.02, drag: 40 }, { kind: 'deepsnow', rough: 0.04, drag: 260 }],
+  tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0 }, { kind: 'gravel', rough: 0.02, drag: 8 }, { kind: 'grass', rough: 0.05, drag: 45 }],
+};
 
 export const STAGES: StageDef[] = [
   { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1,
@@ -186,7 +197,6 @@ export function buildStage(def: StageDef): Road {
   }
 
   buildNotes(st);
-  buildSpeedProfile(st);
   return st;
 }
 
@@ -215,21 +225,6 @@ function buildNotes(st: Road): void {
   notes.push({ s: st.finishS - 2, s1: st.finishS, kind: 'finish', dir: 0, text: 'FINISH', sub: '', dist: 0, icon: 'finish', spoken: 'finish' });
   notes.sort((a, b) => a.s - b.s);
   st.notes = notes;
-}
-
-// A fast, tidy speed for every road sample. The rival times and the autopilot come from it.
-const GRIP: Record<Surface, number> = { gravel: 0.78, snow: 0.58, tarmac: 1.05 };
-function buildSpeedProfile(st: Road): void {
-  const n = st.n, v = new Float32Array(n), mu = GRIP[st.def.surface], aLat = mu * 9.81 * 0.86, aBrake = mu * 9.81 * 0.72, vmax = 47;
-  for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(Math.abs(st.kap[i]!), 1e-4)));
-  for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? 30 : 36); }
-  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * aBrake * DS));
-  v[0] = Math.min(v[0]!, 3);
-  for (let i = 1; i < n; i++) { const a = Math.min(mu * 9.81 * 0.62, 200000 / (1180 * Math.max(v[i - 1]!, 6))); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
-  st.vref = v;
-  let t = 0;
-  for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
-  st.refTime = t;
 }
 
 // ---- where is this point relative to the road? ----

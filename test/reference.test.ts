@@ -1,5 +1,5 @@
-// The simulation against the reference: Loose Gravel's three stages on Earth, as tools/bake-reference.mjs wrote
-// them. Every number must be the same, to the last bit. The numbers hold on the Node version that baked the file.
+// The simulation against the reference: Loose Gravel's three stages, with its car, on Earth, as
+// tools/bake-reference.mjs wrote them. Every number must be the same, to the last bit. The numbers hold on the Node version that baked the file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -9,7 +9,10 @@ import { STEP } from '../src/game/stepper.ts';
 import { qFromHeading } from '../src/sim/util.ts';
 import { STAGES, buildStage, gridH, roadAt, type Road, type Stage } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { autoDrive, carShift, carStep, makeCar, placeCar, type Car, type CarEvent } from '../src/sim/physics.ts';
+import { buildPace, type Pace } from '../src/sim/pace.ts';
+import { RALLY_CAR } from '../src/sim/vehicle.ts';
+import { STATE_SIZE, fullState } from './support.ts';
+import { autoDrive, carShift, carStep, makeCar, placeCar, type CarEvent } from '../src/sim/physics.ts';
 
 type Row = (number | string | null)[];
 type InputRow = [steer: number, throttle: number, brake: number, analog: number, handbrake: number, shift: number];
@@ -55,6 +58,7 @@ test('Earth here is Earth in the reference, and a tick is as long', () => {
   assert.equal(EARTH.gravity, ref.environment.gravity);
   assert.equal(EARTH.airDensity, ref.environment.airDensity);
   assert.equal(STEP, 1 / ref.run.ticksPerSecond);
+  assert.equal(STATE_SIZE, ref.columns.digestState.length, 'the state that is hashed has the numbers the reference names');
 });
 
 test('every stage has a state for each second of the drive, and a run that hits a post', () => {
@@ -93,18 +97,6 @@ function sameRows(actual: Row[], expected: Row[], what: string): void {
   assert.equal(got.length, expected.length, what + ': the number of rows');
 }
 
-/** Every number of the car and its wheels, in the order of columns.digestState: what a run's digest is made of, tick by tick. */
-const buf = new Float64Array(ref.columns.digestState.length), raw = new Uint8Array(buf.buffer);
-function fullState(c: Car): Uint8Array {
-  let k = 0;
-  buf[k++] = c.pos[0]; buf[k++] = c.pos[1]; buf[k++] = c.pos[2]; buf[k++] = c.q[0]; buf[k++] = c.q[1]; buf[k++] = c.q[2]; buf[k++] = c.q[3];
-  buf[k++] = c.vel[0]; buf[k++] = c.vel[1]; buf[k++] = c.vel[2]; buf[k++] = c.w[0]; buf[k++] = c.w[1]; buf[k++] = c.w[2];
-  buf[k++] = c.steer; buf[k++] = c.steerAngle; buf[k++] = c.throttle; buf[k++] = c.brake; buf[k++] = c.handbrake ? 1 : 0; buf[k++] = c.gear; buf[k++] = c.shiftT; buf[k++] = c.rpm; buf[k++] = c.boost; buf[k++] = c.hold ? 1 : 0; buf[k++] = c.damage; buf[k++] = c.pull;
-  buf[k++] = c.s; buf[k++] = c.d; buf[k++] = c.hint; buf[k++] = c.speed; buf[k++] = c.speedF; buf[k++] = c.slide; buf[k++] = c.spin; buf[k++] = c.air; buf[k++] = c.onGround;
-  for (const w of c.wheel) { buf[k++] = w.omega; buf[k++] = w.angle; buf[k++] = w.comp; buf[k++] = w.load; buf[k++] = w.contact ? 1 : 0; buf[k++] = w.hint; buf[k++] = w.zone; buf[k++] = w.slip; buf[k++] = w.slipX; buf[k++] = w.slipY; buf[k++] = w.cpx; buf[k++] = w.cpy; buf[k++] = w.cpz; }
-  assert.equal(k, buf.length, 'the state has as many numbers as columns.digestState');
-  return raw;
-}
 const eventRow = (t: number, e: CarEvent): Row => [t, e.type, e.type === 'hit' ? e.v : null, e.type === 'hit' && e.ground ? 1 : 0];
 const noteRows = (st: Road): unknown[][] => st.notes.map(n => [n.s, n.s1, n.kind, n.dir, n.sev ?? null, n.text, n.sub, n.dist, n.link ?? null, n.icon, n.spoken]);
 const textDigest = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -115,12 +107,18 @@ function stage(id: string): Stage {
   if (!st) { st = generateStage(STAGES.find(d => d.id === id)!); built.set(id, st); }
   return st;
 }
+const paces = new Map<string, Pace>();
+function pace(id: string): Pace {
+  let p = paces.get(id);
+  if (!p) { p = buildPace(stage(id), RALLY_CAR, EARTH); paces.set(id, p); }
+  return p;
+}
 /** Nine samples along the road, as the bake tool takes them. */
 const sampled = (st: Stage): number[] => Array.from({ length: 9 }, (_, k) => Math.round((st.n - 1) * k / 8));
 
 for (const r of ref.stages) {
   test(`${r.id}: the road is the same`, () => {
-    const st = stage(r.id);
+    const st = stage(r.id), pc = pace(r.id);
     assert.deepEqual({ samples: st.n, startS: st.startS, finishS: st.finishS, layoutSeed: st.seed, length: st.length, sizeX: st.sizeX, sizeZ: st.sizeZ, heading0: st.heading0 },
       { samples: r.stage.samples, startS: r.stage.startS, finishS: r.stage.finishS, layoutSeed: r.world.layoutSeed, length: r.world.length, sizeX: r.world.sizeX, sizeZ: r.world.sizeZ, heading0: r.world.heading0 });
     const segs = st.segs.map(s => s.type === 'c'
@@ -128,10 +126,10 @@ for (const r of ref.stages) {
       : [0, s.len, s.s0, s.s1, -1, 0, 0, 0, 0, 0, 0, 0]);
     assert.deepEqual({ count: segs.length, digest: digest(segs.flat()) }, r.world.segments, 'the straights and the corners');
     sameRows(st.crests.map(c => [c.s, c.h, c.w, c.jump ? 1 : 0, c.corner ? 1 : 0]), r.world.crests, 'crests');
-    sameRows(sampled(st).map(i => [i, st.px[i]!, st.py[i]!, st.pz[i]!, st.hw[i]!, st.vref[i]!]), r.stage.road, 'road samples');
+    sameRows(sampled(st).map(i => [i, st.px[i]!, st.py[i]!, st.pz[i]!, st.hw[i]!, pc.vref[i]!]), r.stage.road, 'road samples');
     assert.equal(digest(st.tx, st.tz, st.kap, st.bank, st.dl, st.dr), r.world.shape, 'direction, curvature, banking and ditches');
-    assert.equal(st.refTime, r.stage.refTime, 'the reference time');
-    assert.equal(digest(st.px, st.py, st.pz, st.hw, st.vref), r.stage.digest, 'position, width and reference speed');
+    assert.equal(pc.refTime, r.stage.refTime, 'the reference time');
+    assert.equal(digest(st.px, st.py, st.pz, st.hw, pc.vref), r.stage.digest, 'position, width and reference speed');
   });
 
   test(`${r.id}: the pacenotes are the same`, () => {
@@ -152,8 +150,8 @@ for (const r of ref.stages) {
   });
 
   test(`${r.id}: the autopilot's drive is the same, tick for tick`, () => {
-    const st = stage(r.id), run = ref.run, dt = 1 / run.ticksPerSecond, opt = { aids: run.aids, auto: run.auto };
-    const c = makeCar(st); placeCar(c, st.startS + run.startOffset, 0);
+    const st = stage(r.id), pc = pace(r.id), run = ref.run, dt = 1 / run.ticksPerSecond, opt = { aids: run.aids, auto: run.auto };
+    const c = makeCar(st, RALLY_CAR, EARTH); placeCar(c, st.startS + run.startOffset, 0);
     for (let i = 0; i < run.holdTicks; i++) { c.hold = true; carStep(c, { steer: 0, throttle: 0, brake: 0 }, dt, opt); }
     c.hold = false; c.events.length = 0;
     const state = (tick: number): Row => [tick, c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], c.s, c.rpm, c.gear];
@@ -161,7 +159,7 @@ for (const r of ref.stages) {
     const checkpoints = [state(0)], events: Row[] = [];
     let tick = 0, finishTick: number | null = null;
     while (tick < run.maxTicks) {
-      carStep(c, autoDrive(c, run.skill), dt, opt); tick++;
+      carStep(c, autoDrive(c, pc, run.skill), dt, opt); tick++;
       for (const e of c.events) events.push(eventRow(tick, e));
       c.events.length = 0;
       h.update(fullState(c));
@@ -177,7 +175,7 @@ for (const r of ref.stages) {
 
   for (const run of r.runs) test(`${r.id}: the run "${run.name}" is the same, tick for tick`, () => {
     const st = stage(r.id), opt = run.options, dt = 1 / ref.run.ticksPerSecond, at = st.startS - run.start.back;
-    const c = makeCar(st); placeCar(c, at, 0);
+    const c = makeCar(st, RALLY_CAR, EARTH); placeCar(c, at, 0);
     if (run.start.roof) { const q = roadAt(st, at); c.q = qFromHeading(Math.atan2(q.tx, -q.tz), [0, -1, 0]); c.pos[1] += run.start.lift!; }
     for (let i = 0; i < run.start.holdTicks; i++) { c.hold = true; carStep(c, { steer: 0, throttle: 0, brake: 0 }, dt, opt); }
     c.hold = false; c.events.length = 0;
@@ -209,7 +207,7 @@ test('a seed whose first layout crosses itself gives the road of the second try'
   const r = ref.retry, road = buildStage({ ...STAGES.find(d => d.id === r.stage)!, seed: r.seed });
   assert.notEqual(r.layoutSeed, r.seed * 1000, 'the reference did need a second try');
   assert.deepEqual({ layoutSeed: road.seed, samples: road.n }, { layoutSeed: r.layoutSeed, samples: r.samples });
-  assert.equal(digest(road.px, road.py, road.pz, road.hw, road.vref), r.digest, 'position, width and reference speed');
+  assert.equal(digest(road.px, road.py, road.pz, road.hw, buildPace(road, RALLY_CAR, EARTH).vref), r.digest, 'position, width and reference speed');
   assert.equal(digest(road.tx, road.tz, road.kap, road.bank, road.dl, road.dr), r.shape, 'direction, curvature, banking and ditches');
   assert.equal(textDigest(noteRows(road)), r.notes, 'every field of every note');
 });

@@ -1,0 +1,34 @@
+// The reference speeds: a fast, tidy speed for every road sample. The autopilot drives to them, and the rivals'
+// times come from the time they give. They depend on the stage, the vehicle and the environment together.
+// From Loose Gravel's 03-stage.js (buildSpeedProfile).
+
+import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
+import { DS, type Road } from './stage.ts';
+import type { Vehicle } from './vehicle.ts';
+
+export interface Pace {
+  /** The reference speed at each road sample, m/s. */
+  vref: Float32Array;
+  /** The time from the start line to the finish line at those speeds, s. */
+  refTime: number;
+}
+
+// Shares of the grip that the reference speeds use in a corner, on the brakes and on the throttle.
+const LATERAL = 0.86, BRAKING = 0.72, TRACTION = 0.62;
+// The speed over a crest that throws the car, and over one that does not, under CALIBRATION_GRAVITY.
+const JUMP_SPEED = 30, CREST_SPEED = 36;
+
+export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
+  const n = st.n, v = new Float32Array(n), mu = vehicle.tyres[st.def.surface].pace, g = env.gravity;
+  const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
+  // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
+  const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
+  for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(Math.abs(st.kap[i]!), 1e-4)));
+  for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
+  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * aBrake * DS));
+  v[0] = Math.min(v[0]!, 3);
+  for (let i = 1; i < n; i++) { const a = Math.min(mu * g * TRACTION, vehicle.pacePower / (vehicle.mass * Math.max(v[i - 1]!, 6))); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
+  let t = 0;
+  for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
+  return { vref: v, refTime: t };
+}
