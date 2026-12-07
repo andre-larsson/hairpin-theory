@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, type Environment } from '../src/sim/environment.ts';
+import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
 import type { Car, Input, Options } from '../src/sim/physics.ts';
 import type { Stage, Surface } from '../src/sim/stage.ts';
 import { DEG, TAU, clamp } from '../src/sim/util.ts';
@@ -18,7 +18,6 @@ import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const STEPS = [STEP / 4, STEP / 8] as const;      // the substep of the game, and half of it
 const AIRLESS = (gravity: number): Environment => ({ id: 'no air, ' + gravity, gravity, airDensity: 0 });
-const MOON = AIRLESS(1.62), MARS: Environment = { id: 'mars', gravity: 3.71, airDensity: 0.02 }, TITAN: Environment = { id: 'titan', gravity: 1.35, airDensity: 5.4 };
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false }, AIDED: Options = { aids: true, auto: false };
 const PADS: Record<Surface, Stage> = { gravel: makePad('gravel'), snow: makePad('snow'), tarmac: makePad('tarmac') };
@@ -163,13 +162,15 @@ test('in air a car with locked wheels stops sooner, by the drag and by the downf
   }
 });
 
-test('the brake aid stops a car sooner than locked wheels do, and never sooner than its tyres can', () => {
-  for (const surface of ['gravel', 'snow', 'tarmac'] as const) {
-    const car = padVehicle(RALLY_CAR, surface), g = car.tyres[surface].grip[0], h = STEPS[0], v0 = 30, v1 = 6;
-    const aided = brakingDistance(rested(surface, car, AIRLESS(9.81), h), AIDED, h, v0, v1).d, locked = brakingDistance(rested(surface, car, AIRLESS(9.81), h), RAW, h, v0, v1);
-    assert.ok(locked.locked, surface + ': without the aid the wheels lock');
-    assert.ok(aided < locked.d * 0.96, `${surface}: ${aided} m with the aid, ${locked.d} m without`);
-    assert.ok(aided > (v0 * v0 - v1 * v1) / (2 * (1.1 * g.mu + g.rr) * 9.81), surface + ': no sooner than the most that the tyres hold');
+test('the brake aid stops a car sooner than locked wheels do, on any world, and never sooner than its tyres can', () => {
+  // From a speed that is as fast for the gravity as 30 m/s is on Earth. Under a sixth of the gravity a tyre holds
+  // a sixth of the brake, so the aid must let go of a locking wheel by that much more.
+  for (const surface of ['gravel', 'snow', 'tarmac'] as const) for (const env of [AIRLESS(9.81), AIRLESS(3.71), MOON]) {
+    const car = padVehicle(RALLY_CAR, surface), g = car.tyres[surface].grip[0], h = STEPS[0], k = Math.sqrt(env.gravity / 9.81), v0 = 30 * k, v1 = 6 * k, what = `${surface}, ${env.id}`;
+    const aided = brakingDistance(rested(surface, car, env, h), AIDED, h, v0, v1).d, locked = brakingDistance(rested(surface, car, env, h), RAW, h, v0, v1);
+    assert.ok(locked.locked, what + ': without the aid the wheels lock');
+    assert.ok(aided < locked.d * 0.96, `${what}: ${aided} m with the aid, ${locked.d} m without`);
+    assert.ok(aided > (v0 * v0 - v1 * v1) / (2 * (1.1 * g.mu + g.rr) * env.gravity), what + ': no sooner than the most that the tyres hold');
   }
 });
 

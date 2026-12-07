@@ -25,3 +25,11 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #race b { font-size: 1.5rem; line-height: 1.25; font-variant-numeric: tabular-nums; text-transform: uppercase; white-space: nowrap; }
 #env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
 #env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }
+#choose { margin-top: 0.6rem; font-size: 0.85rem; font-weight: 600; }
+#choose:empty { display: none; }
+#choose p { display: flex; flex-wrap: wrap; gap: 0 1.1em; line-height: 1.7; }
+#choose span { min-width: 3.4em; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; align-self: center; }
+#choose a, #choose b { text-transform: uppercase; white-space: nowrap; }
+#choose a { color: var(--frost); text-decoration: none; border-bottom: 1px solid var(--slate3); }
+#choose a:hover, #choose a:focus-visible { color: var(--lime); border-bottom-color: var(--lime); outline: none; }
+#choose b { font-weight: 700; color: var(--lime); }

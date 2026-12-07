@@ -4,16 +4,19 @@ A rally simulator for the browser, with gravity and air as settings. Point-to-po
 co-driver and a clock, as in Loose Gravel, the prototype it follows. The aim is to drive the same stages on
 other worlds and in other vehicles.
 
-**State: one stage at a time can be driven, with keys.** Stages, pacenotes, the car, the autopilot and the race
-rules are ported from Loose Gravel and tested against it, and the picture is Loose Gravel's look drawn with
-three.js. The car and the world (gravity, air density) are inputs of the simulation; the page still drives on
-Earth only. There are no menus, no sound, no gamepad and no replays yet.
+**State: three stages can be driven with keys, on Earth, the Moon, Mars and Titan.** Stages, pacenotes, the car,
+the autopilot and the race rules are ported from Loose Gravel and tested against it, and the picture is Loose
+Gravel's look drawn with three.js. The car and the world (gravity, air density) are inputs of the simulation, and
+the simulation is tested against answers that physics gives without it. On another world the car has springs and
+dampers for its gravity; the land and the sky are still Earth's. There are no menus, no sound, no gamepad and no
+replays yet.
 
 ## Drive
 
 Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s), C for the camera, Enter to
-drive the stage again after the finish. The address chooses the rest: `?stage=1` or `?stage=2` for the other
-stages, `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot.
+drive the stage again after the finish. The panel has links to the stages and the worlds. The address chooses
+the rest: `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot, `?setup=earth` to keep
+Earth's springs and dampers on another world.
 
 Live at https://a403.space/hairpin-theory/.
 
@@ -38,7 +41,7 @@ built from modules.
 | `npm test` | Runs the tests in Node, with no browser |
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, then runs a whole race there and says how far it is from the reference. Needs `google-chrome` |
+| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, follows the link to the Moon, then runs a whole race there and says how far it is from the reference. Needs `google-chrome` |
 | `npm run bake -- <loose-gravel folder>` | Writes the reference again from Loose Gravel's sources. With `--check` it only compares |
 
 ## Source

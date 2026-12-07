@@ -94,6 +94,26 @@ test('full steering lock is sized for the grip that the gravity gives', () => {
   assert.equal(lock(EARTH, 3), RALLY_CAR.maxLock, 'at walking speed the lock is the most the car has');
 });
 
+test('what helps the driver acts at the speeds that the gravity gives', () => {
+  // The same slide on the Moon as on Earth: every speed and every turning rate smaller by the square root of the
+  // gravity ratio, which is how the same car does the same thing there. The steering aid must answer with the same angle.
+  const slide = (env: Environment, aids: boolean): number => {
+    const c = carAt(RALLY_CAR, env, 60), k = Math.sqrt(env.gravity / EARTH.gravity), along = 9 * k, across = 1.2 * k, yaw = 0.3 * k;
+    c.vel = [c.fwd[0] * along + c.right[0] * across, c.fwd[1] * along + c.right[1] * across, c.fwd[2] * along + c.right[2] * across];
+    c.w = [c.up[0] * yaw, c.up[1] * yaw, c.up[2] * yaw]; c.speedF = along; c.speed = Math.hypot(along, across);
+    carStep(c, { steer: 0, throttle: 0, brake: 0, analog: false }, STEP, { aids, auto: true });
+    return c.steerAngle;
+  };
+  const earth = slide(EARTH, true);
+  assert.ok(Math.abs(earth) > 0.03, 'on Earth the aid steers into the slide: ' + earth);
+  assert.ok(Math.abs(slide(MOON, true) - earth) < 1e-12, 'on the Moon, the same angle');
+  assert.equal(slide(EARTH, false), 0, 'without the aid, none');
+  const car = (env: Environment): Car => makeCar(st, RALLY_CAR, env);
+  assert.equal(car(EARTH).speedScale, 1); assert.equal(car(EARTH).brakeRelease, 0.2);
+  near(car(MOON).brakeRelease, 0.2 * MOON.gravity / EARTH.gravity, 1e-12, 'the share of the brake that the aid leaves on a locking wheel');
+  assert.equal(car({ ...EARTH, gravity: 60 }).brakeRelease, 1, 'it never adds to the brake');
+});
+
 // ---- the reference speeds ----
 
 test('the reference speeds follow the gravity, the mass, the power and the top speed', () => {

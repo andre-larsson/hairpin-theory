@@ -107,3 +107,17 @@ export const RALLY_CAR: Vehicle = {
   },
   pacePower: 200000, paceTop: 47,
 };
+
+/** The vehicle set up for another gravity: springs and anti-roll bars in proportion to it, so that the car rests
+ *  at the same height with the same travel left, and dampers by its square root, so that a bounce dies as quickly
+ *  for its length. The parts that are what they are stay: the bump stops, the tyres. For the gravity the vehicle
+ *  is set up for already, it is the vehicle itself. */
+export function setUpFor(vehicle: Vehicle, gravity: number): Vehicle {
+  if (gravity === vehicle.setupGravity) return vehicle;
+  const r = gravity / vehicle.setupGravity, d = Math.sqrt(r), setups = {} as Record<Surface, Setup>;
+  for (const surface of Object.keys(vehicle.setups) as Surface[]) {
+    const su = vehicle.setups[surface];
+    setups[surface] = { ...su, kf: su.kf * r, kr: su.kr * r, arbF: su.arbF * r, arbR: su.arbR * r, cb: su.cb * d, cr: su.cr * d };
+  }
+  return { ...vehicle, setupGravity: gravity, setups };
+}

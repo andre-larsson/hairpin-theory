@@ -25,6 +25,9 @@ export interface Car {
   su: Setup; tyre: Tyre; ground: [road: GroundZone, verge: GroundZone, off: GroundZone];
   /** The sideways acceleration that full steering lock is sized for, and the height of the centre of mass at rest. */
   lockAcc: number; rideH: number;
+  /** For what helps the driver: a speed that was chosen on Earth times this is the speed at which the car does the
+   *  same thing here, and the brake aid lets a locking wheel keep this share of the brake. */
+  speedScale: number; brakeRelease: number;
   pos: Vec3; q: Quat; vel: Vec3; w: Vec3;
   right: Vec3; up: Vec3; fwd: Vec3;
   wheel: [Wheel, Wheel, Wheel, Wheel]; hullHint: number[];
@@ -43,6 +46,7 @@ interface Contact { on: boolean; S: TyreGrip; drag: number; nx: number; ny: numb
 const SUB = 1 / 240;
 const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, LOCK_SLIP = 0.62, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
 const LOCK_ACC = 10;       // m/s² sideways that full lock is sized for, under CALIBRATION_GRAVITY
+const BRAKE_RELEASE = 0.2; // of the brake, what the aid leaves on a locking wheel, under CALIBRATION_GRAVITY
 
 function torqueAt(sp: Vehicle, rpm: number): number {
   const T = sp.torque;
@@ -59,6 +63,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   const restF = sp.mass * env.gravity * (sp.b / L) / 2 / su.kf, restR = sp.mass * env.gravity * (sp.a / L) / 2 / su.kr;
   const c: Car = {
     st, spec: sp, env, su, tyre: sp.tyres[st.def.surface], ground: GROUND[st.def.surface],
+    speedScale: Math.sqrt(env.gravity / CALIBRATION_GRAVITY), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / CALIBRATION_GRAVITY)),
     lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
@@ -123,7 +128,7 @@ export function steerLock(c: Car, v: number): number { const sp = c.spec; return
 // One frame of driving. inp: steer -1..1, throttle 0..1, brake 0..1, handbrake, analog. opt: aids, auto.
 export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   let thr = inp.throttle, brk = inp.brake;
-  const vf = c.speedF, sp = c.spec;
+  const vf = c.speedF, sp = c.spec, k = c.speedScale;      // k: the speeds below were chosen on Earth
   if (opt.auto && !c.hold) {
     if (c.gear === -1) { const t = thr; thr = brk; brk = t; if (inp.throttle > 0.3 && vf > -1.5) { c.gear = 1; c.shiftT = 0.25; thr = 0; } }
     else if (c.gear === 0) c.gear = 1;
@@ -141,17 +146,17 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   c.handbrake = !!inp.handbrake;
   // steering: less lock at speed; with aids, the wheels follow the slide a little, as a real wheel does when released
   const target = clamp(inp.steer, -1, 1), away = Math.abs(target) > Math.abs(c.steer) && target * c.steer >= 0;
-  const rate = inp.analog ? 14 : away ? lerp(3.8, 1.8, clamp(c.speed / 40, 0, 1)) : 5.5;
+  const rate = inp.analog ? 14 : away ? lerp(3.8, 1.8, clamp(c.speed / (40 * k), 0, 1)) : 5.5;
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   const lock = steerLock(c, vf);
   let ang = c.steer * lock;
-  if (opt.aids && vf > 4) {
+  if (opt.aids && vf > 4 * k) {
     // beta: how far the front of the car is sliding sideways. Looking a moment ahead (the yaw rate) lets the
     // wheels come back to centre before the tail has swung through, so a slide does not turn into a tank-slapper.
     const yaw = vdot(c.w, c.up), vlat = vdot(c.vel, c.right) - sp.a * yaw;
-    ang += (inp.analog ? AID_PAD : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3)) + yaw * AID_LOOK) * smooth(4, 11, vf);      // the handbrake is for turning the car: the aid mostly lets it
+    ang += (inp.analog ? AID_PAD : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
   }
-  c.steerAngle = clamp(ang + c.pull * smooth(2, 12, c.speed), -sp.maxLock, sp.maxLock);
+  c.steerAngle = clamp(ang + c.pull * smooth(2 * k, 12 * k, c.speed), -sp.maxLock, sp.maxLock);
 
   const n = Math.max(1, Math.round(dt / SUB)), h = dt / n;
   c.slide = 0; c.spin = 0;
@@ -269,7 +274,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const sY = vlat / vden / S.tanAp;
     const flong = (om: number): number => { const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY); if (rho < 1e-6) return 0; const b = 2 * rho / (1 + rho * rho); return fmax * (rho < 1 ? b : S.fall + (1 - S.fall) * b) * sX / rho; };
     // wheel spin: the tyre force is stiff in omega, so step it implicitly
-    if (opt.aids && c.brake > 0.05 && vlong > 3 && w.omega * sp.R < vlong * (1 - 1.7 * S.kp)) brakeT *= 0.2;      // the brake lets go of a locking wheel
+    if (opt.aids && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (1 - 1.7 * S.kp)) brakeT *= c.brakeRelease;      // the brake lets go of a locking wheel
     const F0 = flong(w.omega), dF = Math.max(0, (flong(w.omega + 0.5) - F0) / 0.5);
     let om = w.omega + dt * (drive - F0 * sp.R) / I / (1 + dt * dF * sp.R / I);
     const db = dt * brakeT / I; om = Math.abs(om) <= db ? 0 : om - Math.sign(om) * db;

@@ -8,6 +8,22 @@ export function showEnvironment(el: HTMLElement, env: Environment): void {
   el.replaceChildren(name, ` gravity ${env.gravity} m/s² · air ${env.airDensity} kg/m³`);
 }
 
+export interface Choice { name: string; href: string; current: boolean }
+/** Writes rows of links, one row for each thing that can be chosen: the one that is on is marked and is no link. */
+export function showChoices(el: HTMLElement, rows: [label: string, choices: Choice[]][]): void {
+  el.replaceChildren(...rows.map(([label, choices]) => {
+    const row = document.createElement('p'), name = document.createElement('span');
+    name.textContent = label;
+    row.append(name, ...choices.map(c => {
+      const item = document.createElement(c.current ? 'b' : 'a');
+      item.textContent = c.name;
+      if (item instanceof HTMLAnchorElement) item.href = c.href;
+      return item;
+    }));
+    return row;
+  }));
+}
+
 /** "03:12.4" */
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds)) return '--:--.-';

@@ -1,21 +1,23 @@
 // The page: puts the layers together and runs the frame loop.
 //
 //   ?stage=1        the second stage (0 to 2)
+//   ?world=moon     another world: earth, moon, mars or titan
+//   ?setup=earth    on another world, the car keeps the springs and dampers it has on Earth
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
-import { EARTH } from './sim/environment.ts';
+import { EARTH, WORLDS } from './sim/environment.ts';
 import { autoDrive } from './sim/physics.ts';
 import { STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
-import { RALLY_CAR } from './sim/vehicle.ts';
+import { RALLY_CAR, setUpFor } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
 import { createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
 import { CAMERAS } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
-import { createRaceReadout, showEnvironment } from './ui/readout.ts';
+import { createRaceReadout, showChoices, showEnvironment } from './ui/readout.ts';
 
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
 
@@ -26,7 +28,10 @@ function byId(id: string): HTMLElement {
 }
 
 function boot(query: URLSearchParams): void {
-  showEnvironment(byId('env'), EARTH);
+  const env = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
+  // a car for another world has springs and dampers for its gravity, unless the address keeps Earth's
+  const vehicle = query.get('setup') === 'earth' ? RALLY_CAR : setUpFor(RALLY_CAR, env.gravity);
+  showEnvironment(byId('env'), env);
   let view: View;
   try {
     view = createView(byId('view') as HTMLCanvasElement);
@@ -38,11 +43,17 @@ function boot(query: URLSearchParams): void {
   const def = STAGES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, STAGES.length - 1)]!;
   const skill = query.has('auto') ? +(query.get('auto') ?? 0) || 0.9 : 0, manual = query.get('gearbox') === 'manual';
   const stage = generateStage(def), readout = createRaceReadout(byId('race'));
-  view.show(stage, RALLY_CAR);
+  // links to the other stages and worlds: the address with one thing changed
+  const link = (key: string, value: string): string => { const q = new URLSearchParams(query); if (value) q.set(key, value); else q.delete(key); const text = q.toString(); return text ? '?' + text : location.pathname; };
+  showChoices(byId('choose'), [
+    ['stage', STAGES.map((s, i) => ({ name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }))],
+    ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === env }))],
+  ]);
+  view.show(stage, vehicle);
   byId('status').textContent = `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}`);
 
-  const start = (): Race => createRace(stage, RALLY_CAR, EARTH, { aids: true, auto: !manual });
+  const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });
   let race = start(), message = '', messageFor = 0, snap = true, camera = 0;
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
   const keys = createKeys(code => {
