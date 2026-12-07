@@ -72,7 +72,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   const builtF = sp.mass * sp.setupGravity * (sp.b / L) / 2 / su.kf, builtR = sp.mass * sp.setupGravity * (sp.a / L) / 2 / su.kr;
   const restF = sp.mass * env.gravity * (sp.b / L) / 2 / su.kf, restR = sp.mass * env.gravity * (sp.a / L) / 2 / su.kr;
   const c: Car = {
-    st, spec: sp, env, su, tyre: sp.tyres[st.def.surface], ground: groundOf(st),
+    st, spec: sp, env, su, tyre: tyreOn(sp, st), ground: groundOf(st),
     speedScale: Math.max(Math.sqrt(env.gravity / CALIBRATION_GRAVITY), MIN_SPEED_SCALE), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / sp.setupGravity)),
     breath: breath(sp, env.oxygen),
     lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
@@ -154,6 +154,15 @@ export function carShift(c: Car, dir: number): boolean {
 
 // How far the wheels turn at full input: what the corner needs at this speed, plus most of the slip angle
 // at which the front tyres grip best on the stage's road.
+/** The car's tyres on a stage: those for its surface. Off the road the ground, not the tyre, sets the grip (every
+ *  tyre grips the same on grass, and on deep snow), so where the land's loose ground is snow, off a sealed road the
+ *  tyres grip as on a snow course's verge and ground (groundOf in stage.ts). */
+function tyreOn(sp: Vehicle, st: Stage): Tyre {
+  const t = sp.tyres[st.def.surface];
+  if (!st.land.looseSnow || st.def.surface === 'snow') return t;
+  const snow = sp.tyres.snow.grip;
+  return { ...t, grip: [t.grip[0], snow[1], snow[2]] };
+}
 export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(c.tyre.grip[0].tanAp)); }
 
 // One frame of driving. inp: steer -1..1, throttle 0..1, brake 0..1, handbrake, analog. opt: aids, auto.

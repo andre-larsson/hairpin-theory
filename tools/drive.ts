@@ -2,7 +2,7 @@
 // world, under a gravity or in an air that the tests do not hold. Each race runs in a worker thread; a race is the
 // same raceStep as the page's and the tests'.
 //
-//   node tools/drive.ts [--world earth|moon|mars|titan] [--gravity 19.62] [--air 2.4] [--setup earth]
+//   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--setup earth]
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85]
 //

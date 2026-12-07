@@ -9,9 +9,9 @@ import { themeOf } from '../src/render/theme.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH, GM_EARTH, LHS_1140_B, R_EARTH, WORLDS, underDome } from '../src/sim/environment.ts';
-import { engineRuns } from '../src/sim/physics.ts';
+import { engineRuns, makeCar } from '../src/sim/physics.ts';
 import { GROUND, MOUNTAIN_STAGES, STAGES, groundOf } from '../src/sim/stage.ts';
-import { VEHICLES, setUpFor } from '../src/sim/vehicle.ts';
+import { ELECTRIC, VEHICLES, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import type { Vec3 } from '../src/sim/util.ts';
 import { autopilot } from './support.ts';
@@ -43,8 +43,11 @@ test('its land is snow on ice: a course on gravel is on snow, a sealed road runs
   for (const def of [...STAGES, ...MOUNTAIN_STAGES]) {
     const st = generateStage(def, LHS_1140_B.land), earth = generateStage(def);
     assert.deepEqual([st.px, st.pz, st.py], [earth.px, earth.pz, earth.py], def.id + ': the same road');
-    const g = groundOf(st);
+    const g = groundOf(st), car = makeCar(st, setUpFor(ELECTRIC, LHS_1140_B.gravity), LHS_1140_B), own = ELECTRIC.tyres[st.def.surface];
     assert.deepEqual([g[1], g[2]], [GROUND.snow[1], GROUND.snow[2]], def.id + ': snow off the road');
+    // where the ground is snow the tyres grip as on snow; on the road, as on the road
+    assert.deepEqual([car.tyre.grip[1], car.tyre.grip[2]], [ELECTRIC.tyres.snow.grip[1], ELECTRIC.tyres.snow.grip[2]], def.id + ': the grip off the road');
+    assert.equal(car.tyre.grip[0], own.grip[0], def.id + ': the grip on the road');
     assert.ok(st.inst.spruce.count === 0 && st.inst.birch.count === 0, def.id + ': nothing grows');
     assert.ok(themeOf(st.def, st.land).ground === themeOf({ ...st.def, surface: 'snow' }, st.land).ground, def.id + ': it looks of snow');
   }
