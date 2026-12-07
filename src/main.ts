@@ -7,6 +7,7 @@
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
+//   ?camera=bonnet  start with the bonnet camera (C changes it)
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 import { EARTH, WORLDS, underDome } from './sim/environment.ts';
 import { autoDrive, engineRuns } from './sim/physics.ts';
@@ -78,7 +79,8 @@ function boot(query: URLSearchParams): void {
   // the best time of this course, world, car and setup; a run of the autopilot is no one's
   const bests = createBestTimes(storage()), key = bestKey(def.id, env.id, base.id, query.get('setup') !== 'earth');
   const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });
-  let race = start(), best = bests.get(key), message = '', messageFor = 0, snap = true, camera = 0, paused = false;
+  let race = start(), best = bests.get(key), message = '', messageFor = 0, snap = true, paused = false;
+  let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
   const again = (): boolean => { race = start(); best = bests.get(key); message = ''; snap = true; paused = false; keys.release(); return true; };
   // A race pauses before GO and while it runs; the clock, the car and the countdown stop, and the picture holds.

@@ -9,7 +9,7 @@ import { buildFarLand } from './far-land.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
-const DRAW_DIST = 2500;     // metres. The air is clear: what is farther is the land far from the road (far-land.ts). Under a dome, all of it
+const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
 const NEAR = 150;           // ferns and grass are drawn this far, and the spruces with all their sides
 
 interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean }
@@ -40,8 +40,11 @@ export function createStageView(st: Stage, world: World): StageView {
     const farG = keep(meshGeometry(far.mesh));
     for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), solid); m.matrixAutoUpdate = false; group.add(m); }
   }
-  for (const c of land.chunks) add(keep(chunkGeometry(landG, c)), solid, c);
-  for (const c of road.chunks) add(keep(chunkGeometry(roadG, c)), solid, c);
+  // the land and the road are drawn at every distance, as the far land is, which leaves out the cells they cover;
+  // three.js leaves out a chunk that is not in the picture
+  for (const c of [...land.chunks.map(c => chunkGeometry(landG, c)), ...road.chunks.map(c => chunkGeometry(roadG, c))]) {
+    const m = new Mesh(keep(c), solid); m.matrixAutoUpdate = false; group.add(m);
+  }
   // The gates are seen from their front faces only, like the rest. Loose Gravel draws both faces of them, and the
   // tape is two sheets in one place, one facing each way: with both faces drawn, the two fight for every pixel.
   const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;

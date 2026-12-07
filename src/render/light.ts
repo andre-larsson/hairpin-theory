@@ -93,6 +93,10 @@ export const PLACES: Record<string, Place> = {
 export const SNOW_GROUND: Vec3 = [0.8, 0.8, 0.8];
 /** What the frosted panels of a dome let through, all of it spread: an assumption. */
 export const DOME_PANELS = 0.8;
+/** The share of the sky above a level surface that lit land, trees and slopes take, as a forest road has them: an
+ *  assumption (it is an edge all around at 18° up). That share of the light from above is the land's light, which is
+ *  all the light in a shade on the Moon. */
+export const SURROUND = 0.1;
 
 /** Two-stream transmission and reflection of a layer of optical depth `tau` for light that comes from all of a
  *  hemisphere (hemispheric mean; Meador & Weaver 1980, J. Atmos. Sci. 37, 630). */
@@ -109,8 +113,11 @@ export const henyeyGreenstein = (cos: number, g: number): number => (1 - g * g) 
 export interface Lighting {
   /** Where the sun is (unit vector, +Y up) and its beam on a surface that faces it. */
   sunDir: Vec3; sun: Vec3;
-  /** Light from the sky on a level surface, and from the ground on a surface that faces down. */
+  /** Light from above on a level surface (the sky's, and the lit land's in SURROUND of it), and from the ground on a
+   *  surface that faces down. */
   sky: Vec3; ground: Vec3;
+  /** The share of the light on a level surface in full light that is not the sun's beam. */
+  skyShare: number;
   /** The sky's radiance at the zenith and at the horizon, and what the haze adds near the sun. */
   zenith: Vec3; horizon: Vec3; aureole: Vec3; g: number;
   /** The sun's disc: its angular radius and its colour (0 where the haze hides it). */
@@ -161,14 +168,18 @@ export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?
     glowZenith = inside.map(x => x / Math.PI) as Vec3; glowHorizon = glowZenith;
     extinction = cleanAir().tau.map(t => t / 8400) as Vec3;
   }
+  // Light from above: the sky's, but in SURROUND of it lit land at the ground's albedo, so the light on a level
+  // surface in full light is lit = sun μ + sky (1 − S) + S ground lit, which gives lit.
+  const lit = [0, 1, 2].map(c => (level[c]! - sky[c]! * SURROUND) / (1 - SURROUND * ground[c]!)) as Vec3;
+  // a surface that faces down sees the ground, which reflects the light that falls on it
+  const below: Vec3 = [ground[0] * lit[0], ground[1] * lit[1], ground[2] * lit[2]];
+  const above: Vec3 = [0, 1, 2].map(c => sky[c]! * (1 - SURROUND) + below[c]! * SURROUND) as Vec3;
   // the exposure: a white level surface in full light at 1.0, or its brightest channel at 1.0 where that is more, as a
   // camera exposes so as not to burn a colour out (Titan's light is three parts red to one of green)
-  const k = 1 / Math.max(luminance(level), level[0], level[1], level[2]), s = (v: Vec3, f = 1): Vec3 => [v[0] * k * f, v[1] * k * f, v[2] * k * f];
-  // a surface that faces down sees the ground, which reflects the light that falls on it
-  const below: Vec3 = [ground[0] * level[0], ground[1] * level[1], ground[2] * level[2]];
+  const k = 1 / Math.max(luminance(lit), lit[0], lit[1], lit[2]), s = (v: Vec3, f = 1): Vec3 => [v[0] * k * f, v[1] * k * f, v[2] * k * f];
   const discCol = s(sun), most = Math.max(discCol[0], discCol[1], discCol[2], 1e-9);
   return {
-    sunDir, sun: s(sun), sky: s(sky), ground: s(below),
+    sunDir, sun: s(sun), sky: s(above), ground: s(below), skyShare: luminance(above) / luminance(lit),
     // a radiance L is drawn as the level surface that would shine with it: π L, in the same exposure
     zenith: s(glowZenith, Math.PI), horizon: s(glowHorizon, Math.PI), aureole: s(glow), g,
     sunRadius: SUN_RADIUS_1AU / place.au, disc: most > 1e-3 ? discCol.map(x => x / most) as Vec3 : [0, 0, 0],

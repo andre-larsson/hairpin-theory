@@ -1,5 +1,6 @@
 // Loads the built site in headless Chrome, at the path it has on the web, and fails on any error:
-// a script error, a console error, a file that did not load, or a file asked for outside the site's path.
+// a script error, a console error, an error of the graphics card, a file that did not load, or a file asked for outside
+// the site's path.
 // Then it loads the page with ?check, which runs one whole race by the autopilot, and says how far that race is
 // from the one in the reference, which Node recorded.
 //
@@ -48,6 +49,9 @@ try {
     else if (m.method === 'Runtime.consoleAPICalled' && p.type === 'error') problems.push('console error: ' + p.args.map(a => a.value ?? a.description ?? '').join(' '));
     else if (m.method === 'Runtime.exceptionThrown') problems.push('script error: ' + (p.exceptionDetails.exception?.description || p.exceptionDetails.text));
     else if (m.method === 'Log.entryAdded' && p.entry.level === 'error') problems.push('page error: ' + p.entry.text + ' ' + (p.entry.url || ''));
+    // the graphics card's errors come as warnings, and a draw that fails draws nothing
+    else if (m.method === 'Log.entryAdded' && /WebGL|GL_INVALID/.test(p.entry.text)) problems.push('graphics error: ' + p.entry.text);
+    else if (m.method === 'Runtime.consoleAPICalled' && p.type === 'warning' && /WebGL|GL_INVALID/.test(p.args.map(a => a.value ?? '').join(' '))) problems.push('graphics warning: ' + p.args.map(a => a.value ?? '').join(' '));
     else if (m.method === 'Network.loadingFailed' && !p.canceled) problems.push('did not load: ' + p.errorText);
     else if (m.method === 'Network.responseReceived' && /^https?:/.test(p.response.url)) {
       const url = p.response.url, path = url.replace(/^https?:\/\/[^/]+/, '');

@@ -4,6 +4,9 @@
 //    and the picture is encoded again at the end. Loose Gravel lit the encoded values, which darkens shade far too much;
 //  - the light from above (the sky) and from below (the ground) are two terms, each by the share of the hemisphere
 //    that the surface faces; the sun's beam by the cosine; the sun's glint has the beam's colour;
+//  - the sun's beam and glint are shadowed: a depth map from the sun (DEPTH_FS, drawn by view.ts with the same
+//    vertex shader, so that the trees sway and the land bends in it as in the picture), read with the hardware's
+//    comparison and four taps; the light of the sky and the ground is not;
 //  - the haze is Beer-Lambert, by channel: what is d away keeps exp(-βd) of its light and takes the rest from the
 //    horizon's colour. Loose Gravel's fog was exp(-(d/D)²) at 190 m, a thick fog that hid where the land ends;
 //  - the land bends away from the eye by d²/2R, the curvature of the world;
@@ -14,7 +17,7 @@
 // attributes that three.js wants, one type each.
 
 import {
-  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer,
+  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer, Matrix4,
   InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, Vector2, Vector3,
   type IUniform,
 } from 'three';
@@ -31,10 +34,10 @@ in vec4 color;
 in vec4 misc;       // layer A, layer B, blend, sway
 in vec4 inst0;      // instance position, scale
 in vec4 inst1;      // instance cos, sin, tint, y scale
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix, uShadowM;
 uniform vec3 uSun, uSunCol, uAmb, uGround, uEye;
-uniform float uSpec, uTime, uCurv;
-out vec2 vUV; out vec4 vColor; out vec3 vSpec; flat out vec2 vLayer; out float vBlend; out float vDist;
+uniform float uSpec, uTime, uCurv, uShadowTexel;      // uShadowTexel: one texel of the sun's map, m
+out vec2 vUV; out vec4 vColor; out vec3 vSunC; out vec3 vSpec; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow;
 void main() {
   vec3 p = vec3(position.x, position.y * inst1.w, position.z);
   p = vec3(p.x * inst1.x + p.z * inst1.y, p.y, p.z * inst1.x - p.x * inst1.y) * inst0.w + inst0.xyz;
@@ -50,8 +53,11 @@ void main() {
   wp.z += sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31) * sway * 0.12;
   vec2 across = wp.xz - uEye.xz;
   wp.y -= dot(across, across) * uCurv;      // the world bends away
-  vec3 light = uAmb * (0.5 + 0.5 * wn.y) + uGround * (0.5 - 0.5 * wn.y) + uSunCol * max(dot(wn, uSun), 0.0);
-  vColor = vec4(pow(color.rgb * inst1.z, vec3(2.2)) * light, color.a);
+  vec3 albedo = pow(color.rgb * inst1.z, vec3(2.2));
+  vColor = vec4(albedo * (uAmb * (0.5 + 0.5 * wn.y) + uGround * (0.5 - 0.5 * wn.y)), color.a);
+  vSunC = albedo * uSunCol * max(dot(wn, uSun), 0.0);
+  // where the sun's map sees this point: pushed out along the normal by a texel and a half, against acne
+  vShadow = (uShadowM * vec4(wp.xyz + wn * (1.5 * uShadowTexel), 1.0)).xyz;
   vec3 toEye = uEye - wp.xyz;
   vDist = length(toEye);
   vSpec = uSpec * uSunCol * pow(max(dot(reflect(-uSun, wn), toEye / vDist), 0.0), 18.0);
@@ -61,8 +67,11 @@ void main() {
 const FS = `
 precision mediump float; precision mediump sampler2DArray;
 uniform sampler2DArray uTex;
-uniform vec3 uFogCol, uExt; uniform int uAlpha;
-in vec2 vUV; in vec4 vColor; in vec3 vSpec; flat in vec2 vLayer; in float vBlend; in float vDist;
+precision highp sampler2DShadow;
+// the haze's terms are highp: a medium float holds neither 20 km nor an extinction of 1e-5 per metre
+uniform vec3 uFogCol; uniform highp vec3 uExt; uniform int uAlpha;
+uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
+in vec2 vUV; in vec4 vColor; in vec3 vSunC; in vec3 vSpec; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow;
 out vec4 o;
 void main() {
   vec4 a = texture(uTex, vec3(vUV, vLayer.x));
@@ -70,18 +79,40 @@ void main() {
     vec4 b = texture(uTex, vec3(vUV, vLayer.y));
     a = mix(a, b, smoothstep(0.3, 0.7, vBlend + (a.g - 0.5) * 0.5));
   }
-  vec4 c = vec4(pow(a.rgb, vec3(2.2)), a.a) * vColor;
+  // the share of the sun that reaches this point: 1 outside the map, fading to it near the map's edge
+  float sun = 1.0;
+  if (uShadowOn > 0.5) {
+    vec2 e = min(vShadow.xy, 1.0 - vShadow.xy);
+    float edge = smoothstep(0.0, 0.1, min(e.x, e.y));
+    if (edge > 0.0 && vShadow.z < 1.0) {
+      float h = 0.5 / float(textureSize(uShadow, 0).x), lit = 0.25 * (texture(uShadow, vShadow + vec3(-h, -h, 0.0)) + texture(uShadow, vShadow + vec3(h, -h, 0.0))
+        + texture(uShadow, vShadow + vec3(-h, h, 0.0)) + texture(uShadow, vShadow + vec3(h, h, 0.0)));
+      sun = mix(1.0, lit, edge);
+    }
+  }
+  vec3 t = pow(a.rgb, vec3(2.2));
+  vec4 c = vec4(t * (vColor.rgb + vSunC * sun), a.a * vColor.a);
   if (uAlpha == 0) { if (c.a < 0.5) discard; c.a = 1.0; }
-  c.rgb += vSpec;
-  vec3 kept = exp(-uExt * vDist);
+  c.rgb += vSpec * sun;
+  vec3 kept = exp(-uExt * vDist);      // highp, as its terms are
   c.rgb = c.rgb * kept + uFogCol * (1.0 - kept);
   o = vec4(pow(clamp(c.rgb, 0.0, 1.0), vec3(1.0 / 2.2)), c.a);
+}`;
+/** The sun's depth map: the depth only, with the same holes that alpha cuts in the picture. */
+const DEPTH_FS = `
+precision mediump float; precision mediump sampler2DArray;
+uniform sampler2DArray uTex;
+in vec2 vUV; flat in vec2 vLayer;
+out vec4 o;
+void main() {
+  if (texture(uTex, vec3(vUV, vLayer.x)).a < 0.5) discard;
+  o = vec4(1.0);
 }`;
 const SKY_VS = `
 out vec2 vP;
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vP = p; gl_Position = vec4(p, 1.0, 1.0); }`;
 const SKY_FS = `
-precision mediump float;
+precision highp float;      // one quad; a medium float cannot draw a sun disc 0.0005 rad across
 uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidgeFar, uRidgeNear, uSunDir, uDisc, uAureole, uCloud;
 uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds; uniform sampler2D uNoise;
 in vec2 vP; out vec4 o;
@@ -110,7 +141,12 @@ void main() {
 export interface World {
   uSun: IUniform<Vector3>; uSunCol: IUniform<Vector3>; uAmb: IUniform<Vector3>; uGround: IUniform<Vector3>; uEye: IUniform<Vector3>;
   uFogCol: IUniform<Vector3>; uExt: IUniform<Vector3>; uCurv: IUniform<number>; uTime: IUniform<number>; uTex: IUniform<DataArrayTexture>;
+  /** The sun's depth map: from a point of the world to the map, the map, one texel of it in metres and in the map's
+   *  units, and whether there is one (1) or the sun casts no shadow here (0). */
+  uShadowM: IUniform<Matrix4>; uShadow: IUniform<DepthTexture | null>; uShadowTexel: IUniform<number>; uShadowOn: IUniform<number>;
 }
+/** The layer of what the sun's depth map leaves out: the sky, the car's soft shadow, lamps. */
+export const NO_SHADOW_LAYER = 1;
 export interface Sky {
   uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>;
   uRidgeFar: IUniform<Vector3>; uRidgeNear: IUniform<Vector3>; uSunDir: IUniform<Vector3>; uDisc: IUniform<Vector3>; uAureole: IUniform<Vector3>; uCloud: IUniform<Vector3>;
@@ -132,7 +168,10 @@ export function noiseTexture(t: Textures): DataTexture {
 
 export function createWorld(tex: DataArrayTexture): World {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
-  return { uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex } };
+  return {
+    uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
+    uShadowM: { value: new Matrix4() }, uShadow: { value: null }, uShadowTexel: { value: 0 }, uShadowOn: { value: 0 },
+  };
 }
 
 export interface MaterialOptions {
@@ -153,6 +192,17 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
     },
     side: FrontSide,
     transparent: !!o.blend, depthWrite: !o.blend,
+  });
+  Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
+  return m;
+}
+
+/** The material that draws the sun's depth map: the world's vertex shader, both faces (a card of leaves casts a shadow
+ *  from either side), and an offset by the slope against acne. */
+export function depthMaterial(w: World): RawShaderMaterial {
+  const m = new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: VS, fragmentShader: DEPTH_FS,
+    uniforms: { ...w, uSpec: { value: 0 } }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
   return m;
