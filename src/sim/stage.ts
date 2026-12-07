@@ -1,0 +1,307 @@
+// Ported from Loose Gravel's 03-stage.js. The code is the same; the types are new.
+//
+// Stage layout: the road's centre line, its height, width, banking, ditches and pacenotes.
+// A stage is built from a seed, so the same stage is the same road every time. Pure: no DOM.
+//
+// World axes: +X east, +Y up, +Z south. A heading of 0 points north (-Z) and grows clockwise (to the right).
+// The road is a row of samples every DS metres. A point near it has a station s (metres along) and an
+// offset d (metres to the right of the centre line).
+
+import { DEG, clamp, lerp, noise1, rng, smooth } from './util.ts';
+
+export type Surface = 'gravel' | 'snow' | 'tarmac';
+export interface StageDef {
+  id: string; name: string; surface: Surface; label: string; km: number; seed: number; hw: number;
+  relief: number; A1: number; L1: number; A2: number; L2: number; climb: number;
+  sev: number[]; straight: number; crests: number; trees: number; birch: number; rocks: number;
+}
+export interface Straight { type: 's'; len: number; s0: number; s1: number }
+export interface Corner { type: 'c'; sev: number; dir: number; ang: number; rad: number; k0: number; k1: number; shape: '' | 't' | 'o'; len: number; s0: number; s1: number; crest?: boolean }
+export type Seg = Straight | Corner;
+type Unplaced = Omit<Straight, 's0' | 's1'> | Omit<Corner, 's0' | 's1'>;
+interface Layout { segs: Seg[]; total: number; startS: number; finishS: number }
+interface Trace { n: number; k: Float32Array; x: Float64Array; z: Float64Array; phi: Float64Array }
+export interface Crest { s: number; h: number; w: number; jump?: boolean; corner?: Corner }
+export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
+/** A point of the road: where it is, which way it runs, how wide it is, and the sample before it. */
+export interface RoadPoint { x: number; y: number; z: number; tx: number; tz: number; hw: number; i: number }
+/** What projectStage writes: the road sample before the point (below 0: nowhere near), how far to the next, the offset to the right, the station. */
+export interface Projection { i: number; t: number; d: number; s: number }
+/** What groundAt writes: the projection, and the height and the zone of the ground there. */
+export interface Ground extends Projection { h: number; zone: number }
+// The next four are built by world.ts.
+export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; dm: Float32Array }
+export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
+export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
+export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
+export interface Instances { data: Float32Array; ranges: Map<number, [first: number, count: number]>; count: number }
+/** The road of a stage, as buildStage makes it: no land around it yet. */
+export interface Road {
+  def: StageDef; seed: number; n: number; length: number; startS: number; finishS: number; segs: Seg[];
+  sizeX: number; sizeZ: number;
+  px: Float32Array; py: Float32Array; pz: Float32Array; tx: Float32Array; tz: Float32Array;
+  kap: Float32Array; bank: Float32Array; hw: Float32Array; dl: Float32Array; dr: Float32Array;
+  crests: Crest[]; heading0: number;
+  hcell: number; hw_: number; hash: Map<number, number[]>;
+  notes: Note[]; vref: Float32Array; refTime: number;
+}
+/** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
+export interface Stage extends Road {
+  grid: Grid; gates: Gate[]; obst: Obstacles; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
+}
+
+export const DS = 2;              // metres between road samples
+export const RIB = 9;             // half width of the road ribbon: road + verge + ditch, shaped by the road
+const CROWN = 0.05;        // the middle of the road stands this much higher than its edges
+export const ZONE_ROAD = 0, ZONE_VERGE = 1, ZONE_OFF = 2;
+
+export const STAGES: StageDef[] = [
+  { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1,
+    relief: 13, A1: 16, L1: 520, A2: 2.2, L2: 95, climb: 0,
+    sev: [0.5, 1, 2.2, 3, 3, 2.4, 1.6], straight: 150, crests: 6, trees: 1, birch: 0.3, rocks: 1 },
+  { id: 'frost-line', name: 'FROST LINE', surface: 'snow', label: 'SNOW', km: 5.1, seed: 19, hw: 2.9,
+    relief: 9, A1: 10, L1: 600, A2: 1.6, L2: 110, climb: 0,
+    sev: [0.15, 0.5, 1.4, 2.6, 3.2, 3, 2.4], straight: 210, crests: 5, trees: 0.9, birch: 0.1, rocks: 0.5 },
+  { id: 'ridge-road', name: 'RIDGE ROAD', surface: 'tarmac', label: 'TARMAC', km: 7.2, seed: 31, hw: 3.3,
+    relief: 22, A1: 24, L1: 640, A2: 2, L2: 120, climb: 0.012,
+    sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2 },
+];
+
+// Corner grades: 0 is a hairpin, then 1 (slowest) to 6 (fastest). Radius in metres, angle range in degrees.
+const CORNER = [
+  { r: 15.5, a0: 150, a1: 178 }, { r: 20, a0: 75, a1: 118 }, { r: 30, a0: 50, a1: 108 }, { r: 45, a0: 35, a1: 95 },
+  { r: 70, a0: 25, a1: 75 }, { r: 110, a0: 18, a1: 55 }, { r: 180, a0: 12, a1: 38 },
+];
+
+function layoutStage(def: StageDef, seed: number): Layout {
+  const R = rng(seed), startS = 40, finishS = startS + def.km * 1000, total = finishS + 170;
+  const segs: Seg[] = []; let len = 0, heading = 0, lastDir = R() < 0.5 ? -1 : 1;
+  const push = (u: Unplaced) => { const g = u as Seg; g.s0 = len; len += g.len; g.s1 = len; segs.push(g); return g; };
+  push({ type: 's', len: startS + 70 + R() * 80 });
+  const wsum = def.sev.reduce((a, b) => a + b, 0);
+  for (let guard = 0; guard < 600; guard++) {
+    let x = R() * wsum, sev = 0;
+    while (sev < 6 && (x -= def.sev[sev]!) > 0) sev++;
+    const c = CORNER[sev]!;
+    let ang = (c.a0 + R() * (c.a1 - c.a0)) * DEG;
+    const rad = c.r * (sev === 0 ? 0.96 + R() * 0.12 : 0.9 + R() * 0.22);
+    let dir = R() < 0.6 ? -lastDir : lastDir;
+    const lim = (sev === 0 ? 140 : 105) * DEG;
+    if (Math.abs(heading + dir * ang) > lim) dir = -dir;
+    if (Math.abs(heading + dir * ang) > lim) { if (sev === 0) continue; ang = Math.min(ang, lim); dir = heading > 0 ? -1 : 1; }
+    let k0 = 1, k1 = 1, shape: Corner['shape'] = '';
+    const q = R();
+    if (sev >= 2 && sev <= 5 && q < 0.14) { k0 = 0.6; shape = 't'; } else if (sev >= 2 && sev <= 5 && q < 0.24) { k1 = 0.6; shape = 'o'; }
+    const clen = ang * rad / ((k0 + k1) / 2);
+    const sl = R() < 0.26 ? 6 : 18 + Math.pow(R(), 1.8) * def.straight;
+    if (len + clen + sl > finishS - 60) { if (finishS - 60 - len < 90) break; continue; }
+    push({ type: 'c', sev, dir, ang, rad, k0, k1, shape, len: clen });
+    push({ type: 's', len: sl });
+    heading += dir * ang; lastDir = dir;
+  }
+  push({ type: 's', len: total - len });
+  return { segs, total, startS, finishS };
+}
+
+// Follows the layout metre by metre. Returns null if the road comes too close to itself.
+function traceLayout(lay: Layout): Trace | null {
+  const n = Math.ceil(lay.total) + 1, k = new Float32Array(n);
+  for (const g of lay.segs) if (g.type === 'c') {
+    for (let i = Math.round(g.s0), e = Math.round(g.s1); i < e && i < n; i++) k[i] = g.dir * lerp(g.k0, g.k1, (i + 0.5 - g.s0) / g.len) / g.rad;
+  }
+  // soften the steps in curvature, so corners have an entry and an exit
+  for (let pass = 0; pass < 2; pass++) {
+    const w = 6, src = k.slice(); let sum = 0;
+    for (let i = -w; i <= w; i++) sum += src[clamp(i, 0, n - 1)]!;
+    for (let i = 0; i < n; i++) { k[i] = sum / (2 * w + 1); sum += src[clamp(i + w + 1, 0, n - 1)]! - src[clamp(i - w, 0, n - 1)]!; }
+  }
+  const x = new Float64Array(n), z = new Float64Array(n), phi = new Float64Array(n);
+  for (let i = 1; i < n; i++) {
+    const m = phi[i - 1]! + k[i - 1]! * 0.5;
+    phi[i] = phi[i - 1]! + k[i - 1]!; x[i] = x[i - 1]! + Math.sin(m); z[i] = z[i - 1]! - Math.cos(m);
+  }
+  // self-avoidance
+  const cell = 28, hash = new Map<string, number[]>();
+  for (let i = 0; i < n; i += 8) {
+    const cx = Math.floor(x[i]! / cell), cz = Math.floor(z[i]! / cell);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const l = hash.get((cx + a) + ',' + (cz + b));
+      if (l) for (const j of l) if (i - j > 90 && Math.hypot(x[i]! - x[j]!, z[i]! - z[j]!) < 25) return null;
+    }
+    const key = cx + ',' + cz; let l = hash.get(key); if (!l) hash.set(key, l = []); l.push(i);
+  }
+  return { n, k, x, z, phi };
+}
+
+export function buildStage(def: StageDef): Road {
+  let lay: Layout | undefined, tr: Trace | null = null, seed = 0;
+  for (let attempt = 0; attempt < 500 && !tr; attempt++) { seed = def.seed * 1000 + attempt; lay = layoutStage(def, seed); tr = traceLayout(lay); }
+  if (!tr || !lay) throw new Error('no layout for ' + def.id);
+  const R = rng(seed + 5), n = Math.floor(lay.total / DS) + 1, margin = 190;
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < tr.n; i++) { minX = Math.min(minX, tr.x[i]!); maxX = Math.max(maxX, tr.x[i]!); minZ = Math.min(minZ, tr.z[i]!); maxZ = Math.max(maxZ, tr.z[i]!); }
+  const st = {
+    def, seed, n, length: (n - 1) * DS, startS: lay.startS, finishS: lay.finishS, segs: lay.segs,
+    sizeX: maxX - minX + margin * 2, sizeZ: maxZ - minZ + margin * 2,
+    px: new Float32Array(n), py: new Float32Array(n), pz: new Float32Array(n), tx: new Float32Array(n), tz: new Float32Array(n),
+    kap: new Float32Array(n), bank: new Float32Array(n), hw: new Float32Array(n), dl: new Float32Array(n), dr: new Float32Array(n),
+  } as Road;
+
+  // crests: on the longer straights, and over a few fast corners
+  const crests: Crest[] = [];
+  const straights = lay.segs.filter((g, i) => g.type === 's' && g.len >= 120 && i > 0 && i < lay.segs.length - 1);
+  for (let i = straights.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = straights[i]!; straights[i] = straights[j]!; straights[j] = t; }
+  for (const g of straights.slice(0, def.crests)) {
+    const h = 0.9 + R() * 0.7, w = 17 + R() * 6;
+    crests.push({ s: g.s0 + g.len * (0.4 + R() * 0.25), h, w, jump: h / w > 0.065 });
+  }
+  for (const g of lay.segs) if (g.type === 'c' && g.sev >= 4 && R() < 0.16) { crests.push({ s: (g.s0 + g.s1) / 2, h: 0.55 + R() * 0.35, w: 18, corner: g }); g.crest = true; }
+  crests.sort((a, b) => a.s - b.s);
+  st.crests = crests;
+
+  const elev = (s: number): number => {
+    let y = def.A1 * noise1(s / def.L1, seed + 11) + def.A2 * noise1(s / def.L2, seed + 12) + 0.45 * noise1(s / 31, seed + 13) + def.climb * s;
+    for (const c of crests) { const u = (s - c.s) / c.w; if (u > -1 && u < 1) { const q = Math.cos(u * Math.PI / 2); y += c.h * q * q; } }
+    return y;
+  };
+  const y0 = elev(0), snow = def.surface === 'snow';
+  for (let i = 0; i < n; i++) {
+    const j = Math.min(i * DS, tr.n - 1), s = i * DS;
+    st.px[i] = tr.x[j]! - minX + margin; st.pz[i] = tr.z[j]! - minZ + margin; st.py[i] = 60 + elev(s) - y0;
+    st.tx[i] = Math.sin(tr.phi[j]!); st.tz[i] = -Math.cos(tr.phi[j]!);
+    st.kap[i] = tr.k[j]!;
+    st.bank[i] = clamp(tr.k[j]! * 1.8, -0.07, 0.07) + 0.012 * noise1(s / 40, seed + 14);
+    st.hw[i] = def.hw + 0.3 * noise1(s / 70, seed + 15);
+    const a = clamp(0.5 + 0.9 * noise1(s / 55, seed + 16), 0, 1), b = clamp(0.5 + 0.9 * noise1(s / 55, seed + 17), 0, 1);
+    if (snow) { st.dl[i] = -(0.3 + 0.4 * a); st.dr[i] = -(0.3 + 0.4 * b); }
+    else { const k = def.surface === 'tarmac' ? 0.36 : 0.5; st.dl[i] = k * a; st.dr[i] = k * b; }
+  }
+  st.heading0 = tr.phi[Math.round(st.startS)]!;
+
+  // lookup grid for "which road sample is near this point"
+  st.hcell = 20; st.hw_ = Math.ceil(st.sizeX / st.hcell) + 1; st.hash = new Map();
+  for (let i = 0; i < n; i++) {
+    const key = Math.floor(st.px[i]! / st.hcell) + Math.floor(st.pz[i]! / st.hcell) * st.hw_;
+    let l = st.hash.get(key); if (!l) st.hash.set(key, l = []); l.push(i);
+  }
+
+  buildNotes(st);
+  buildSpeedProfile(st);
+  return st;
+}
+
+// ---- pacenotes ----
+function buildNotes(st: Road): void {
+  const notes: Note[] = [], corners = st.segs.filter((g): g is Corner => g.type === 'c');
+  const say = ['hairpin', 'one', 'two', 'three', 'four', 'five', 'six'];
+  corners.forEach((g, i) => {
+    const dirN = g.dir > 0 ? 'RIGHT' : 'LEFT', deg = g.ang / DEG;
+    let text = g.sev + ' ' + dirN, spoken = say[g.sev] + ' ' + dirN.toLowerCase(), icon = g.sev >= 5 ? 'easy' : g.sev >= 2 ? 'turn' : 'tight';
+    if (g.sev === 0) { text = 'HAIRPIN ' + dirN; spoken = 'hairpin ' + dirN.toLowerCase(); icon = 'hairpin'; }
+    else if (g.sev === 1 && Math.abs(deg - 90) < 13) { text = 'SQUARE ' + dirN; spoken = 'square ' + dirN.toLowerCase(); }
+    const sub: string[] = [];
+    if (g.shape === 't') sub.push('TIGHTENS'); else if (g.shape === 'o') sub.push('OPENS');
+    if (g.len > 85 && g.sev >= 2) sub.push('LONG');
+    if (g.crest) sub.push('OVER CREST');
+    const prev = corners[i - 1], next = corners[i + 1];
+    const link = !!prev && g.s0 - prev.s1 < 22;
+    const gap = (next ? next.s0 : st.finishS) - g.s1;
+    const dist = gap > 70 ? clamp(Math.round(gap / 50) * 50, 50, 400) : 0;
+    if (sub.length) spoken += ' ' + sub.join(' ').toLowerCase();
+    if (dist) spoken += ', ' + dist;
+    notes.push({ s: g.s0, s1: g.s1, kind: 'turn', dir: g.dir, sev: g.sev, text, sub: sub.join(' · '), dist, link, icon, spoken: (link ? 'into ' : '') + spoken });
+  });
+  for (const c of st.crests) if (!c.corner) notes.push({ s: c.s - c.w * 0.9, s1: c.s + c.w * 0.5, kind: 'crest', dir: 0, text: c.jump ? 'JUMP' : 'CREST', sub: '', dist: 0, icon: 'crest', spoken: c.jump ? 'jump' : 'crest' });
+  notes.push({ s: st.finishS - 2, s1: st.finishS, kind: 'finish', dir: 0, text: 'FINISH', sub: '', dist: 0, icon: 'finish', spoken: 'finish' });
+  notes.sort((a, b) => a.s - b.s);
+  st.notes = notes;
+}
+
+// A fast, tidy speed for every road sample. The rival times and the autopilot come from it.
+const GRIP: Record<Surface, number> = { gravel: 0.78, snow: 0.58, tarmac: 1.05 };
+function buildSpeedProfile(st: Road): void {
+  const n = st.n, v = new Float32Array(n), mu = GRIP[st.def.surface], aLat = mu * 9.81 * 0.86, aBrake = mu * 9.81 * 0.72, vmax = 47;
+  for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(Math.abs(st.kap[i]!), 1e-4)));
+  for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? 30 : 36); }
+  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * aBrake * DS));
+  v[0] = Math.min(v[0]!, 3);
+  for (let i = 1; i < n; i++) { const a = Math.min(mu * 9.81 * 0.62, 200000 / (1180 * Math.max(v[i - 1]!, 6))); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
+  st.vref = v;
+  let t = 0;
+  for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
+  st.refTime = t;
+}
+
+// ---- where is this point relative to the road? ----
+// out: i (sample before), t (0..1 to the next), d (metres right of the centre line), s. i < 0: nowhere near.
+export function projectStage(st: Road, x: number, z: number, hint: number, out: Projection): Projection {
+  const px = st.px, pz = st.pz, n = st.n;
+  let bi = -1, bt = 0, bd = Infinity;
+  const scan = (a: number, b: number): void => {
+    if (a < 0) a = 0; if (b > n - 2) b = n - 2;
+    for (let i = a; i <= b; i++) {
+      const ax = px[i]!, az = pz[i]!, ex = px[i + 1]! - ax, ez = pz[i + 1]! - az;
+      let t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = x - ax - ex * t, dz = z - az - ez * t, d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; bi = i; bt = t; }
+    }
+  };
+  if (hint >= 0) scan(hint - 10, hint + 10);
+  if (bd > RIB * RIB) {            // off the ribbon, or no hint: look everywhere close
+    const c = st.hcell, cx = Math.floor(x / c), cz = Math.floor(z / c); let bj = -1, bjd = bd;
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+      const l = st.hash.get(cx + a + (cz + b) * st.hw_); if (!l) continue;
+      for (let q = 0; q < l.length; q++) { const j = l[q]!, dx = x - px[j]!, dz = z - pz[j]!, d = dx * dx + dz * dz; if (d < bjd) { bjd = d; bj = j; } }
+    }
+    if (bj >= 0) scan(bj - 2, bj + 1);
+  }
+  out.i = bi;
+  if (bi < 0) { out.t = 0; out.d = 1e6; out.s = 0; return out; }
+  const tx = st.tx[bi]! + (st.tx[bi + 1]! - st.tx[bi]!) * bt, tz = st.tz[bi]! + (st.tz[bi + 1]! - st.tz[bi]!) * bt, tl = Math.hypot(tx, tz) || 1;
+  const cx = px[bi]! + (px[bi + 1]! - px[bi]!) * bt, cz = pz[bi]! + (pz[bi + 1]! - pz[bi]!) * bt;
+  out.t = bt; out.s = (bi + bt) * DS;
+  out.d = ((x - cx) * -tz + (z - cz) * tx) / tl;   // right = (-tz, tx)
+  return out;
+}
+
+// Height of the road ribbon's cross-section (before it is blended into the terrain).
+export function ribbonProfile(d: number, hw: number, yc: number, bank: number, dl: number, dr: number): number {
+  const ad = d < 0 ? -d : d;
+  if (ad <= hw) { const q = d / hw; return yc - bank * d + CROWN * (1 - q * q); }
+  const sg = d < 0 ? -1 : 1, e = ad - hw, D = d < 0 ? dl : dr;
+  const base = yc - bank * sg * (hw + e * 0.4) - 0.04 * smooth(0, 0.8, e);
+  return D >= 0 ? base - D * smooth(0.35, 1.1, e) * (1 - smooth(1.5, 2.7, e))      // ditch
+    : base - D * smooth(0.05, 0.75, e) * (1 - smooth(1.4, 2.8, e));               // snowbank
+}
+
+// Terrain height from the grid (see 04-world.js). NaN outside the built terrain.
+export function gridH(st: Stage, x: number, z: number): number {
+  const g = st.grid, fx = x / g.cell, fz = z / g.cell, ix = Math.floor(fx), iz = Math.floor(fz);
+  if (ix < 0 || iz < 0 || ix >= g.nx - 1 || iz >= g.nz - 1) return NaN;
+  const o = ix + iz * g.nx, u = fx - ix, v = fz - iz, h = g.h;
+  return (h[o]! * (1 - u) + h[o + 1]! * u) * (1 - v) + (h[o + g.nx]! * (1 - u) + h[o + g.nx + 1]! * u) * v;
+}
+
+// The ground under a point. out: h, zone, plus the fields of projectStage. `hint` is the last out.i for this point.
+export function groundAt(st: Stage, x: number, z: number, hint: number, out: Ground): Ground {
+  projectStage(st, x, z, hint, out);
+  const ad = Math.abs(out.d);
+  if (out.i < 0 || ad >= RIB) { out.h = gridH(st, x, z); out.zone = ZONE_OFF; return out; }
+  const i = out.i, t = out.t;
+  const hw = st.hw[i]! + (st.hw[i + 1]! - st.hw[i]!) * t, yc = st.py[i]! + (st.py[i + 1]! - st.py[i]!) * t;
+  const bank = st.bank[i]! + (st.bank[i + 1]! - st.bank[i]!) * t;
+  const dl = st.dl[i]! + (st.dl[i + 1]! - st.dl[i]!) * t, dr = st.dr[i]! + (st.dr[i + 1]! - st.dr[i]!) * t;
+  let h = ribbonProfile(out.d, hw, yc, bank, dl, dr);
+  const e = ad - hw;
+  if (e > 2.6) { const g = gridH(st, x, z); if (g === g) h = lerp(h, g, smooth(2.6, RIB - hw, e)); }
+  out.h = h;
+  out.zone = e < -0.05 ? ZONE_ROAD : e < ((out.d < 0 ? dl : dr) < 0 ? 0.15 : 0.7) ? ZONE_VERGE : ZONE_OFF;
+  return out;
+}
+
+// Position and direction of the road at station s (for cameras, resets, signs).
+export function roadAt(st: Road, s: number): RoadPoint {
+  const f = clamp(s / DS, 0, st.n - 1.001), i = Math.floor(f), t = f - i;
+  const tx = lerp(st.tx[i]!, st.tx[i + 1]!, t), tz = lerp(st.tz[i]!, st.tz[i + 1]!, t), l = Math.hypot(tx, tz) || 1;
+  return { x: lerp(st.px[i]!, st.px[i + 1]!, t), y: lerp(st.py[i]!, st.py[i + 1]!, t), z: lerp(st.pz[i]!, st.pz[i + 1]!, t), tx: tx / l, tz: tz / l, hw: lerp(st.hw[i]!, st.hw[i + 1]!, t), i };
+}
