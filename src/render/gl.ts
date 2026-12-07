@@ -1,0 +1,195 @@
+// Loose Gravel's look, drawn by three.js: one shader for the world (lit per vertex, fogged, two blended texture
+// layers, instancing) and one for the sky, from its 06-gl.js. Two lines are written another way, for the same
+// result: the fog divides before it squares, and the clouds' mask has its smoothstep edges in rising order (falling
+// edges are undefined in GLSL). The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
+// attributes that three.js wants, one type each.
+
+import {
+  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DoubleSide, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer,
+  InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, Vector2, Vector3,
+  type IUniform,
+} from 'three';
+import type { MeshData } from './mesh.ts';
+import type { Chunk } from './stage-mesh.ts';
+import { TEX, type Textures } from './textures.ts';
+import { L } from './theme.ts';
+
+const VS = `
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+in vec4 color;
+in vec4 misc;       // layer A, layer B, blend, sway
+in vec4 inst0;      // instance position, scale
+in vec4 inst1;      // instance cos, sin, tint, y scale
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+uniform vec3 uSun, uSunCol, uAmb, uEye;
+uniform float uSpec, uTime;
+out vec2 vUV; out vec4 vColor; out vec3 vSpec; flat out vec2 vLayer; out float vBlend; out float vDist;
+void main() {
+  vec3 p = vec3(position.x, position.y * inst1.w, position.z);
+  p = vec3(p.x * inst1.x + p.z * inst1.y, p.y, p.z * inst1.x - p.x * inst1.y) * inst0.w + inst0.xyz;
+  vec3 n = vec3(normal.x * inst1.x + normal.z * inst1.y, normal.y, normal.z * inst1.x - normal.x * inst1.y);
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vec3 wn = normalize(mat3(modelMatrix) * n);
+  float sway = misc.w / 255.0;
+  wp.x += sin(uTime * 1.4 + wp.x * 0.35 + wp.z * 0.27) * sway * 0.16;
+  wp.z += sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31) * sway * 0.12;
+  vec3 light = uAmb * (0.72 + 0.28 * wn.y) + uSunCol * max(dot(wn, uSun), 0.0);
+  vColor = vec4(color.rgb * light * inst1.z, color.a);
+  vec3 toEye = uEye - wp.xyz;
+  vDist = length(toEye);
+  vSpec = vec3(uSpec * pow(max(dot(reflect(-uSun, wn), toEye / vDist), 0.0), 18.0));
+  vUV = uv; vLayer = misc.xy; vBlend = misc.z / 255.0;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const FS = `
+precision mediump float; precision mediump sampler2DArray;
+uniform sampler2DArray uTex;
+uniform vec3 uFogCol; uniform float uFogD; uniform int uAlpha;
+in vec2 vUV; in vec4 vColor; in vec3 vSpec; flat in vec2 vLayer; in float vBlend; in float vDist;
+out vec4 o;
+void main() {
+  vec4 a = texture(uTex, vec3(vUV, vLayer.x));
+  if (vBlend > 0.004) {
+    vec4 b = texture(uTex, vec3(vUV, vLayer.y));
+    a = mix(a, b, smoothstep(0.3, 0.7, vBlend + (a.g - 0.5) * 0.5));
+  }
+  vec4 c = a * vColor;
+  if (uAlpha == 0) { if (c.a < 0.5) discard; c.a = 1.0; }
+  c.rgb += vSpec;
+  float q = vDist / uFogD;      // divided first: the square of a long distance does not fit a medium float
+  float f = 1.0 - exp(-q * q);
+  c.rgb = mix(c.rgb, uFogCol, f);
+  o = c;
+}`;
+const SKY_VS = `
+out vec2 vP;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0; vP = p; gl_Position = vec4(p, 1.0, 1.0); }`;
+const SKY_FS = `
+precision mediump float;
+uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidge;
+uniform vec2 uTan; uniform float uTime; uniform sampler2D uNoise;
+in vec2 vP; out vec4 o;
+void main() {
+  vec3 d = normalize(uF + uR * vP.x * uTan.x + uU * vP.y * uTan.y);
+  float el = d.y / max(length(d.xz), 1e-4), az = atan(d.x, d.z);
+  vec3 col = mix(uHorizon, uZenith, pow(clamp(el * 1.6, 0.0, 1.0), 0.6));
+  if (d.y > 0.0) {
+    vec2 uv = d.xz / (d.y + 0.22) * 0.16 + uTime * 0.0015;
+    float c = texture(uNoise, uv).r * 0.62 + texture(uNoise, uv * 2.9 + 0.3).r * 0.38;
+    col = mix(col, mix(uHorizon, vec3(1.0), 0.25), smoothstep(0.48, 0.72, c) * 0.55 * smoothstep(0.03, 0.35, el));
+    col = mix(col, uZenith * 0.82, (1.0 - smoothstep(0.25, 0.5, c)) * 0.4 * smoothstep(0.05, 0.4, el));
+  }
+  float far = 0.05 + 0.022 * sin(az * 2.0 + 1.0) + 0.012 * sin(az * 5.0 + 2.3) + 0.006 * sin(az * 11.0) + 0.007 * abs(fract(az * 0.15915494 * 220.0) - 0.5);
+  float near = 0.018 + 0.016 * sin(az * 3.0 + 4.0) + 0.008 * sin(az * 7.0 + 0.7) + 0.012 * abs(fract(az * 0.15915494 * 140.0) - 0.5);
+  if (el < far) col = mix(uHorizon, uRidge, 0.3);
+  if (el < near) col = mix(uHorizon, uRidge, 0.55);
+  if (el < 0.0) col = uHorizon;
+  o = vec4(col, 1.0);
+}`;
+
+/** The uniforms that every material of the world shares: the light, the fog, the eye, the time and the textures. */
+export interface World {
+  uSun: IUniform<Vector3>; uSunCol: IUniform<Vector3>; uAmb: IUniform<Vector3>; uEye: IUniform<Vector3>;
+  uFogCol: IUniform<Vector3>; uFogD: IUniform<number>; uTime: IUniform<number>; uTex: IUniform<DataArrayTexture>;
+}
+export interface Sky {
+  uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>; uRidge: IUniform<Vector3>;
+  uTan: IUniform<Vector2>; uTime: IUniform<number>; uNoise: IUniform<DataTexture>;
+}
+
+/** All the textures as layers of one array texture, with texels you can see. */
+export function arrayTexture(t: Textures, anisotropy: number): DataArrayTexture {
+  const tex = new DataArrayTexture(t.pixels, TEX, TEX, L.COUNT);
+  tex.generateMipmaps = true; tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = NearestFilter;
+  tex.wrapS = tex.wrapT = RepeatWrapping; tex.anisotropy = anisotropy; tex.needsUpdate = true;
+  return tex;
+}
+export function noiseTexture(t: Textures): DataTexture {
+  const tex = new DataTexture(t.noise, t.noiseSize, t.noiseSize, RedFormat);
+  tex.minFilter = tex.magFilter = LinearFilter; tex.wrapS = tex.wrapT = RepeatWrapping; tex.unpackAlignment = 1; tex.needsUpdate = true;
+  return tex;
+}
+
+export function createWorld(tex: DataArrayTexture): World {
+  const v = (): IUniform<Vector3> => ({ value: new Vector3() });
+  return { uSun: v(), uSunCol: v(), uAmb: v(), uEye: v(), uFogCol: v(), uFogD: { value: 200 }, uTime: { value: 0 }, uTex: { value: tex } };
+}
+
+export interface MaterialOptions {
+  /** How strongly the sun glints on it. */
+  spec?: number;
+  /** Seen from both sides. */
+  both?: boolean;
+  /** Blended by its alpha, laid over what is drawn already. Without it, alpha cuts holes. */
+  blend?: boolean;
+  /** Lit by this and not by the world's light: for lamps. */
+  amb?: Vector3; sunCol?: Vector3;
+}
+/** A material that draws with the world's shader. Meshes that are not instanced get one instance that changes nothing. */
+export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMaterial {
+  const m = new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: VS, fragmentShader: FS,
+    uniforms: { ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uSpec: { value: o.spec ?? 0 }, uAlpha: { value: o.blend ? 1 : 0 } },
+    side: o.both ? DoubleSide : FrontSide,
+    transparent: !!o.blend, depthWrite: !o.blend,
+  });
+  Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
+  return m;
+}
+
+export function createSky(noise: DataTexture): { sky: Sky; material: RawShaderMaterial; geometry: BufferGeometry } {
+  const v = (): IUniform<Vector3> => ({ value: new Vector3() });
+  const sky: Sky = { uR: v(), uU: v(), uF: v(), uHorizon: v(), uZenith: v(), uRidge: v(), uTan: { value: new Vector2() }, uTime: { value: 0 }, uNoise: { value: noise } };
+  const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { ...sky }, depthTest: false, depthWrite: false });
+  // one triangle that covers the picture; the shader places it by the number of each vertex
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
+  return { sky, material, geometry };
+}
+
+/** A mesh from mesh.ts as a three.js geometry. */
+export function meshGeometry(d: MeshData): BufferGeometry {
+  const n = d.nv, f = new Float32Array(d.verts.buffer, d.verts.byteOffset, n * 8), s = new Int8Array(d.verts.buffer, d.verts.byteOffset, n * 32), u = d.verts;
+  const position = new Float32Array(n * 3), uv = new Float32Array(n * 2), normal = new Int8Array(n * 3), color = new Uint8Array(n * 4), misc = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const o = i * 8, p = i * 32;
+    position[i * 3] = f[o]!; position[i * 3 + 1] = f[o + 1]!; position[i * 3 + 2] = f[o + 2]!;
+    uv[i * 2] = f[o + 3]!; uv[i * 2 + 1] = f[o + 4]!;
+    normal[i * 3] = s[p + 20]!; normal[i * 3 + 1] = s[p + 21]!; normal[i * 3 + 2] = s[p + 22]!;
+    color.set(u.subarray(p + 24, p + 28), i * 4); misc.set(u.subarray(p + 28, p + 32), i * 4);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(position, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('normal', new BufferAttribute(normal, 3, true));
+  g.setAttribute('color', new BufferAttribute(color, 4, true));
+  g.setAttribute('misc', new BufferAttribute(misc, 4, false));
+  g.setIndex(new BufferAttribute(d.idx.slice(), 1));
+  return g;
+}
+
+const sphere = (c: Chunk): Sphere => new Sphere(new Vector3(c.x, c.y, c.z), c.r);
+
+/** One chunk of a mesh: the same vertices, its own part of the indices, and the sphere that the mesh builder gave it. */
+export function chunkGeometry(whole: BufferGeometry, c: Chunk): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const name in whole.attributes) g.setAttribute(name, whole.attributes[name]!);
+  g.setIndex(whole.index); g.setDrawRange(c.off, c.count);
+  g.boundingSphere = sphere(c);
+  return g;
+}
+
+/** A model drawn `count` times, from the first-th instance of `data` on: 8 numbers each, as sim/world.ts makes them. */
+export function instancedGeometry(model: BufferGeometry, data: Float32Array, first: number, count: number, c: Chunk): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  for (const name in model.attributes) g.setAttribute(name, model.attributes[name]!);
+  g.setIndex(model.index);
+  const buf = new InstancedInterleavedBuffer(data.subarray(first * 8, (first + count) * 8), 8, 1);
+  g.setAttribute('inst0', new InterleavedBufferAttribute(buf, 4, 0));
+  g.setAttribute('inst1', new InterleavedBufferAttribute(buf, 4, 4));
+  g.instanceCount = count;
+  g.boundingSphere = sphere(c);
+  return g;
+}

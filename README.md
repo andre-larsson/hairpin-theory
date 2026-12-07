@@ -4,10 +4,16 @@ A rally simulator for the browser, with gravity and air as settings. Point-to-po
 co-driver and a clock, as in Loose Gravel, the prototype it follows. The aim is to drive the same stages on
 other worlds and in other vehicles.
 
-**State: the simulation and the race run, with nothing to see or drive yet.** Stages, pacenotes, the car, the
-autopilot and the race rules are ported from Loose Gravel and tested against it. The car and the world (gravity,
-air density) are inputs of the simulation. The page runs a race by the autopilot and shows its clock, speed, gear
-and pacenote calls over a placeholder picture.
+**State: one stage at a time can be driven, with keys.** Stages, pacenotes, the car, the autopilot and the race
+rules are ported from Loose Gravel and tested against it, and the picture is Loose Gravel's look drawn with
+three.js. The car and the world (gravity, air density) are inputs of the simulation; the page still drives on
+Earth only. There are no menus, no sound, no gamepad and no replays yet.
+
+## Drive
+
+Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s), C for the camera, Enter to
+drive the stage again after the finish. The address chooses the rest: `?stage=1` or `?stage=2` for the other
+stages, `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot.
 
 Live at https://a403.space/hairpin-theory/.
 
@@ -32,7 +38,7 @@ built from modules.
 | `npm test` | Runs the tests in Node, with no browser |
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, then runs a whole race there and says how far it is from the reference. Needs `google-chrome` |
+| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, then runs a whole race there and says how far it is from the reference. Needs `google-chrome` |
 | `npm run bake -- <loose-gravel folder>` | Writes the reference again from Loose Gravel's sources. With `--check` it only compares |
 
 ## Source
@@ -41,9 +47,10 @@ built from modules.
 | --- | --- | --- |
 | `src/sim/` | The environment, the vehicle, the stage, the land around it, the physics of the car, the autopilot and its pace | Itself |
 | `src/game/` | The race rules (countdown, clock, pacenote calls, splits, resets, finish, standings) and the fixed step | `sim` |
-| `src/render/` | The picture, with three.js. Today: a placeholder | `sim`, `game`, three.js |
+| `src/render/` | The picture, with three.js: the meshes, the textures, the shader, the stage, the car and the cameras | `sim`, `game`, three.js |
 | `src/ui/` | Menus and the driving display. Today: a readout of the race | `sim`, `game` |
-| `src/audio/`, `src/input/` | Not there yet | `sim`, `game` |
+| `src/input/` | The keyboard | `sim`, `game` |
+| `src/audio/` | Not there yet | `sim`, `game` |
 | `src/main.ts` | Puts the layers together and runs the frame loop | All of them |
 
 `sim` and `game` have no browser and no Node in them, so the tests can run them in Node and the page can run

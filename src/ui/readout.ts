@@ -19,8 +19,8 @@ const PLACES = ['1st', '2nd', '3rd'];
 const place = (n: number): string => PLACES[n - 1] ?? n + 'th';
 
 export interface RaceReadout {
-  /** Shows the race as it is now. `call` is the co-driver's last pacenote. */
-  show(race: Race, call: string): void;
+  /** Shows the race as it is now. `message` is what the driver must know now. */
+  show(race: Race, message: string): void;
 }
 
 /** A row of numbers for a race: the clock, the speed, the gear and how far along the stage the car is. */
@@ -31,16 +31,20 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
     return value;
   };
   el.replaceChildren();
-  const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), note = cell('call');
+  const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), note = cell('call'), msg = cell('');
+  msg.parentElement!.className = 'message';
   const set = (at: HTMLElement, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   return {
-    show(race, call) {
+    show(race, message) {
       const car = race.car, result = race.result;
       set(time, race.phase === 'countdown' ? (race.count > 3 ? 'ready' : String(Math.ceil(race.count))) : formatTime(raceTime(race)));
       set(speed, String(Math.round(Math.abs(car.speedF) * 3.6)));
       set(gear, car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : String(car.gear));
       set(stage, Math.round(100 * Math.min(1, Math.max(0, raceProgress(race)))) + ' %');
-      set(note, result ? `finish · ${place(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : call || '–');
+      // the call that the car is coming to, and the one after it: a note that is called later must not hide an earlier one
+      const calls = race.called.slice(0, 2).map(n => n.sub ? `${n.text} · ${n.sub}` : n.text).join('  →  ');
+      set(note, result ? `${place(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : calls || '–');
+      set(msg, message);
     },
   };
 }

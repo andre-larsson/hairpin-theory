@@ -1,16 +1,23 @@
 // The page: puts the layers together and runs the frame loop.
+//
+//   ?stage=1        the second stage (0 to 2)
+//   ?auto=0.9       the autopilot drives, at that share of the reference speeds
+//   ?gearbox=manual shift with E and Q
+//   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 import { EARTH } from './sim/environment.ts';
-import { autoDrive, type Input } from './sim/physics.ts';
+import { autoDrive } from './sim/physics.ts';
 import { STAGES } from './sim/stage.ts';
+import { clamp } from './sim/util.ts';
 import { RALLY_CAR } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
-import { createRace, raceStep, type Race } from './game/race.ts';
+import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
 import { createStepper } from './game/stepper.ts';
-import { createView, type View } from './render/scene.ts';
+import { createKeys } from './input/keys.ts';
+import { CAMERAS } from './render/camera.ts';
+import { createView, type View } from './render/view.ts';
 import { createRaceReadout, showEnvironment } from './ui/readout.ts';
 
-// Until there is something to drive with, the autopilot drives. A new race starts this long after the result.
-const SKILL = 0.9, IDLE: Input = { steer: 0, throttle: 0, brake: 0 }, AGAIN = 8;
+const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
 
 function byId(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -18,36 +25,57 @@ function byId(id: string): HTMLElement {
   return el;
 }
 
-function boot(): void {
+function boot(query: URLSearchParams): void {
   showEnvironment(byId('env'), EARTH);
   let view: View;
   try {
     view = createView(byId('view') as HTMLCanvasElement);
   } catch (e) {
     console.error(e);
-    byId('status').textContent = 'The graphics did not start. This game needs WebGL.';
+    byId('status').textContent = 'The graphics did not start. This game needs WebGL 2.';
     return;
   }
-  const def = STAGES[0]!, stage = generateStage(def), readout = createRaceReadout(byId('race'));
-  byId('status').textContent = `The autopilot is driving ${def.name}, ${def.km} km of ${def.label.toLowerCase()}. There is no picture of the stage yet, and nothing to drive.`;
-  const start = (): Race => createRace(stage, RALLY_CAR, EARTH, { aids: true, auto: true });
-  let race = start(), call = '', doneFor = 0;
+  const def = STAGES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, STAGES.length - 1)]!;
+  const skill = query.has('auto') ? +(query.get('auto') ?? 0) || 0.9 : 0, manual = query.get('gearbox') === 'manual';
+  const stage = generateStage(def), readout = createRaceReadout(byId('race'));
+  view.show(stage, RALLY_CAR);
+  byId('status').textContent = `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'
+    : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}`);
+
+  const start = (): Race => createRace(stage, RALLY_CAR, EARTH, { aids: true, auto: !manual });
+  let race = start(), message = '', messageFor = 0, snap = true, camera = 0;
+  const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
+  const keys = createKeys(code => {
+    if (code === 'KeyR') return raceReset(race);
+    if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
+    if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; return true; }
+    if (code === 'Enter' && race.phase === 'done') { race = start(); message = ''; snap = true; keys.release(); return true; }
+    return false;
+  });
+
   // One tick of the fixed step: the same raceStep that the tests run.
   const tick = (dt: number): void => {
-    raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, SKILL) : IDLE, dt);
-    for (const e of race.events) if (e.type === 'note') call = e.note.sub ? `${e.note.text} · ${e.note.sub}` : e.note.text;
+    raceStep(race, skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : keys.read(), dt);
+    for (const e of race.events) {
+      if (e.type === 'go') say('Go', 0.9);
+      else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
+      else if (e.type === 'finish') say('Finish', 3);
+      else if (e.type === 'done') say('Enter: drive it again', 1e9);
+    }
     race.events.length = 0;
-    if (race.phase === 'done' && (doneFor += dt) > AGAIN) { race = start(); call = ''; doneFor = 0; }
+    if (messageFor > 0 && (messageFor -= dt) <= 0) message = '';
   };
   const stepper = createStepper();
   let seconds = 0, last = 0, running = false;
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
-    const frameSeconds = (now - last) / 1000;
+    const frameSeconds = Math.min(0.1, (now - last) / 1000 || 0);
     last = now;
     const ticks = stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
-    view.draw(seconds);
-    readout.show(race, call);
+    const car = race.car;
+    view.draw({ car, dt: frameSeconds, time: seconds, camera: CAMERAS[camera]!, brake: car.brake > 0.05 || car.hold, snap });
+    snap = false;
+    readout.show(race, message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : ''));
     if (!running && ticks > 0) { running = true; document.documentElement.dataset.state = 'running'; }      // tools/smoke.mjs waits for this
   };
   window.addEventListener('resize', () => view.resize());
@@ -55,5 +83,6 @@ function boot(): void {
   requestAnimationFrame(frame);
 }
 
-if (new URLSearchParams(location.search).has('check')) void import('./check.ts').then(m => m.check());      // for tools/smoke.mjs
-else boot();
+const query = new URLSearchParams(location.search);
+if (query.has('check')) void import('./check.ts').then(m => m.check());
+else boot(query);

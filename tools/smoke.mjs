@@ -3,7 +3,9 @@
 // Then it loads the page with ?check, which runs one whole race by the autopilot, and says how far that race is
 // from the one in the reference, which Node baked.
 //
-//   npm run build && node tools/smoke.mjs [--shot out/smoke.png]
+//   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000]
+//
+// --query is what the page is loaded with, and --wait is how long it runs before the picture is taken.
 //
 // Needs google-chrome on the path, or CHROME=<binary>. No dependencies: it speaks the DevTools protocol.
 import { spawn } from 'node:child_process';
@@ -14,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
-const args = process.argv.slice(2), shot = args.includes('--shot') ? args[args.indexOf('--shot') + 1] : '';
+const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
+const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -55,9 +58,20 @@ try {
   };
   await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: site });
+  await send('Page.navigate', { url: site + (query ? '?' + query : '') });
   await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
-  await sleep(500);
+  // the keys drive the car: hold the throttle from before GO until the car moves
+  if (!query) {
+    const cell = label => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '${label}')?.lastChild.textContent`);
+    const key = (type, code, vk) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: vk });
+    await key('rawKeyDown', 'ArrowUp', 38);
+    try { await until('the car to move under the throttle key', async () => +(await cell('km/h')) > 8, 400); console.log('keys   the throttle key drives the car: ' + await cell('km/h') + ' km/h at ' + await cell('time')); }
+    finally { await key('keyUp', 'ArrowUp', 38); }
+    await key('rawKeyDown', 'KeyR', 82); await key('keyUp', 'KeyR', 82);
+    const said = await until('R to put the car back on the road', async () => { const m = await cell(''); return /\+5 s/.test(m) && m; }, 40);
+    console.log('keys   R: "' + said + '"');
+  }
+  await sleep(wait);
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log('shot   ' + shot); }
   for (const l of loaded) console.log('loaded ' + l);
