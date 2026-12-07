@@ -70,8 +70,13 @@ test('a car set up for another gravity rests as high, with as much travel left, 
     near(car.brakeF, RALLY_CAR.brakeF * r, 'brakes'); near(car.brakeR, RALLY_CAR.brakeR * r, 'brakes'); near(car.handbrake, RALLY_CAR.handbrake * r, 'handbrake');
     near(car.diffC, RALLY_CAR.diffC * Math.sqrt(r), 'coupling'); near(car.diffCMax, RALLY_CAR.diffCMax * r, 'coupling limit'); near(car.diffR, RALLY_CAR.diffR * Math.sqrt(r), 'coupling'); near(car.diffFMax, RALLY_CAR.diffFMax * r, 'coupling limit');
     near(car.pacePower, RALLY_CAR.pacePower * r ** 1.5, 'the pace\'s power'); near(car.paceTop, RALLY_CAR.paceTop * Math.sqrt(r), 'the pace\'s top speed');
+    // the tyres rated for the load there, and their grip on it as it was
+    for (const [surface, t] of Object.entries(car.tyres) as [keyof typeof car.tyres, typeof car.tyres.gravel][]) {
+      near(t.load, RALLY_CAR.tyres[surface].load * r, surface + ': the tyre\'s rated load');
+      assert.deepEqual([t.grip, t.pace], [RALLY_CAR.tyres[surface].grip, RALLY_CAR.tyres[surface].pace], surface + ': its grip');
+    }
     // what is what it is
-    assert.deepEqual([car.mass, car.I, car.hull, car.tyres, car.gears, car.bumpStop, car.wheelI, car.redline, car.shiftUp, car.cdA], [RALLY_CAR.mass, RALLY_CAR.I, RALLY_CAR.hull, RALLY_CAR.tyres, RALLY_CAR.gears, RALLY_CAR.bumpStop, RALLY_CAR.wheelI, RALLY_CAR.redline, RALLY_CAR.shiftUp, RALLY_CAR.cdA]);
+    assert.deepEqual([car.mass, car.I, car.hull, car.gears, car.bumpStop, car.wheelI, car.redline, car.shiftUp, car.cdA], [RALLY_CAR.mass, RALLY_CAR.I, RALLY_CAR.hull, RALLY_CAR.gears, RALLY_CAR.bumpStop, RALLY_CAR.wheelI, RALLY_CAR.redline, RALLY_CAR.shiftUp, RALLY_CAR.cdA]);
     const c = padCar(pad, car, env), earth = padCar(pad, RALLY_CAR, EARTH);
     assert.equal(c.rideH, su.cgH, env.id + ': it rests at the height of the setup');
     c.wheel.forEach((w, i) => assert.ok(Math.abs(w.rest - earth.wheel[i]!.rest) < 1e-12 && Math.abs(w.cmax - earth.wheel[i]!.cmax) < 1e-12, env.id + ': the springs are pressed in as far as on Earth'));

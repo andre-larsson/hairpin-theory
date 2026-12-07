@@ -310,8 +310,12 @@ export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, EL
  *    before, in the same gears at the same revs, and what the engine or the motors hold back with the throttle
  *    closed alike; the inertia of the engine or the rotors with the gravity, so that the wheels spin up as they did;
  *    the couplings of the differentials so that they bind the wheels as much as before; the brakes with the
- *    gravity, so that the pedal does as much; and the pace's power and top speed alike.
- *  The parts that are what they are stay: the body, the tyres, the bump stops, the motors' top speed and efficiency,
+ *    gravity, so that the pedal does as much; and the pace's power and top speed alike;
+ *  - the tyres rated for the load (`load`, at which a tyre's grip for its load begins to fall) in proportion to the
+ *    gravity, as a team would fit tyres sized for the car's weight there: a tyre grips less for its load the more it
+ *    carries, and left as on Earth, under 2 g the tyres gripped so much less than the pace counts on that every car
+ *    ran off north-cut and was wrecked, and under a low gravity they gripped some 7% more.
+ *  The parts that are what they are stay: the body, the tyres' grip on their rated load, the bump stops, the motors' top speed and efficiency,
  *  the brake discs and the motors as parts that heat goes into, and the air that an engine is tuned for. So under a
  *  lower gravity, where every speed is smaller by the square root of the gravity ratio, the brakes and the motors
  *  turn in proportion to the gravity less energy into heat, in the same parts: they run cooler. For the gravity the
@@ -329,6 +333,7 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
     brakeF: vehicle.brakeF * r, brakeR: vehicle.brakeR * r, handbrake: vehicle.handbrake * r,
     diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
     pacePower: vehicle.pacePower * r * d, paceTop: vehicle.paceTop * d,
+    tyres: Object.fromEntries(Object.entries(vehicle.tyres).map(([surface, t]) => [surface, { ...t, load: t.load * r }])) as Record<Surface, Tyre>,
   };
   if (vehicle.powertrain === 'electric') {
     const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * r * d, power: m.power * r * d, regenTorque: m.regenTorque * r * d, regenPower: m.regenPower * r * d, ratio: m.ratio / d, inertia: m.inertia * r };
