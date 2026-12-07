@@ -22,6 +22,16 @@ export const MARS: Environment = Object.freeze({ id: 'mars', gravity: 3.71, airD
 export const TITAN: Environment = Object.freeze({ id: 'titan', gravity: 1.35, airDensity: 5.4, oxygen: 0 });
 export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN];
 
+/** A course under a dome: the world's gravity, and the air that the dome holds, which is Earth's at sea level. An
+ *  engine that breathes runs there, and air cools the brakes. At 1 bar against a vacuum, every square metre of the
+ *  shell is pushed outward with about 10 tonnes-force: a dome joined to a sealed floor is a closed vessel and rests
+ *  on the ground, with the load as tension in its skin. On Titan the air outside is at 1.5 bar, so the shell is
+ *  pressed in, as Earth's domes are. On Earth a dome holds the air that is there, and the course is under a roof. */
+export function underDome(world: Environment): Environment {
+  if (world.airDensity === EARTH.airDensity && world.oxygen === EARTH.oxygen) return world;
+  return Object.freeze({ ...world, id: world.id + '-dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen });
+}
+
 /** The gravity under which Loose Gravel's numbers for the driver were chosen: how far the steering turns, and how
  *  fast the reference speeds take a crest. Such a number is written as it was chosen and then scaled: an
  *  acceleration by `gravity / CALIBRATION_GRAVITY`, a speed by the square root of that. Under this gravity the

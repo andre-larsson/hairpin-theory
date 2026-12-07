@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, MARS, MOON, TITAN, WORLDS, type Environment } from '../src/sim/environment.ts';
+import { EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { engineRuns, type Input, type Options } from '../src/sim/physics.ts';
 import { STAGES, roadAt } from '../src/sim/stage.ts';
@@ -30,8 +30,15 @@ test('the worlds are Earth and three more, each with its own gravity and air', (
   assert.ok(Math.abs(EARTH.oxygen / EARTH.airDensity - 0.231) < 0.002 && MARS.oxygen < EARTH.oxygen / 1000 && MOON.oxygen === 0 && TITAN.oxygen === 0);
 });
 
-/** The Moon under a dome of Earth's air, where an engine that breathes runs. */
-const DOME: Environment = { ...MOON, id: 'moon under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+test('a dome holds Earth\'s air under the world\'s gravity, and on Earth it is Earth', () => {
+  assert.equal(underDome(EARTH), EARTH);
+  for (const w of WORLDS.slice(1)) {
+    const d = underDome(w);
+    assert.deepEqual([d.id, d.gravity, d.airDensity, d.oxygen], [w.id + '-dome', w.gravity, EARTH.airDensity, EARTH.oxygen]);
+    assert.ok(Object.isFrozen(d) && !WORLDS.includes(d), d.id);
+  }
+});
+
 
 test('an engine that burns its fuel in the air runs only where the air has the oxygen for it; an electric car runs anywhere', () => {
   const st = generateStage(STAGES[0]!);
@@ -41,7 +48,8 @@ test('an engine that burns its fuel in the air runs only where the air has the o
     if (runs) createRace(st, setUpFor(car, env.gravity), env, { aids: true, auto: true });
     else assert.throws(() => createRace(st, setUpFor(car, env.gravity), env, { aids: true, auto: true }), RangeError, `${car.id} on ${env.id}: there is no race`);
   }
-  for (const car of VEHICLES) assert.ok(engineRuns(setUpFor(car, MOON.gravity), DOME), car.id + ' under a dome on the Moon');
+  // under a dome of Earth's air every engine runs, in the world's gravity
+  for (const car of VEHICLES) for (const env of WORLDS) assert.ok(engineRuns(setUpFor(car, env.gravity), underDome(env)), `${car.id} under a dome on ${env.id}`);
   // the engine gives less torque in thinner air, until it cannot turn itself: for this car below about a quarter of Earth's oxygen
   assert.ok(engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.3 }) && !engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.25 }));
 });
