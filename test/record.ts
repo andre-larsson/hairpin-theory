@@ -217,7 +217,7 @@ export function driveOf(st: Stage, pc: Pace): RefDrive {
 
 /** A short run. One of the reference's is run again from its inputs or its script; a new one aims at the post
  *  as it goes, and its inputs are kept. */
-export function runOf(st: Stage, sc: RunDef | RefRun): RefRun {
+export function runOf(st: Stage, sc: RunDef | RefRun, seen: { handbrakeSpeed: number } = { handbrakeSpeed: 0 }): RefRun {
   const opt = 'options' in sc ? sc.options : { aids: sc.aids, auto: sc.auto }, start = 'start' in sc ? sc.start : { back: sc.back, holdTicks: sc.holdTicks, ...(sc.roof ? { roof: true, lift: sc.lift! } : {}) };
   const dt = STEP, at = st.startS - start.back, aim = 'aim' in sc && sc.aim === 'post';
   const c = makeCar(st, RALLY_CAR, EARTH); placeCar(c, at, 0);
@@ -241,6 +241,7 @@ export function runOf(st: Stage, sc: RunDef | RefRun): RefRun {
       row = c.s < gate.s - 1 ? [clamp(a / steerLock(c, Math.max(0, c.speedF)) * 1.3, -1, 1), 1, 0, 1, 0, 0] : [0, 0, 1, 1, 0, 0];
       inputs.push(row);
     } else row = rows![t - 1]!;
+    if (row[4] && !seen.handbrakeSpeed) seen.handbrakeSpeed = c.speed;
     if (row[5]) carShift(c, row[5]);
     carStep(c, { steer: row[0], throttle: row[1], brake: row[2], analog: !!row[3], handbrake: !!row[4] }, dt, opt);
     for (const e of c.events) events.push(eventRow(t, e));
@@ -328,10 +329,11 @@ export function raceOf(st: Stage, def: RaceDef | RefRace): Raced {
 const forStage = (id: string) => (x: { stages: 'all' | string[] }): boolean => x.stages === 'all' || x.stages.includes(id);
 
 /** Each run and race must do what it is there for; the recording stops if one does not. */
-function purpose(id: string, run: RefRun): void {
+function purpose(id: string, run: RefRun, seen: { handbrakeSpeed: number }): void {
   const fail = (why: string): never => { throw new Error(`${id}, run ${run.name}: ${why}`); };
   const hits = run.events.filter(e => e[1] === 'hit'), shifts = run.events.filter(e => e[1] === 'shift').length, last = run.checkpoints.at(-1)!;
   if (run.name === 'post' && !(hits.some(e => !e[3]) && (last[14] as number) > 0)) fail('it did not hit the post');
+  if (run.name.startsWith('keys') && !(seen.handbrakeSpeed > 10)) fail(`the handbrake came at ${seen.handbrakeSpeed.toFixed(1)} m/s, not at speed`);
   if (run.name === 'manual' && !(shifts === run.shifts!.length - 1 && run.checkpoints.some(r => r[16] === -1))) fail(shifts + ' shifts: it should refuse one and reach reverse');
   if (run.name === 'roof' && !(hits.some(e => e[3]) && (last[14] as number) > 0)) fail('the roof did not hit the ground hard');
 }
@@ -354,8 +356,7 @@ function racePurpose(id: string, { race, ref, seen }: Raced): void {
 /** Everything the reference holds about one stage, as this code does it now. */
 export function recordStage(def: StageDef): RefStage {
   const st = stageOf(def.id), pc = paceOf(def.id);
-  const runs = RUNS.filter(forStage(def.id)).map(sc => runOf(st, sc));
-  runs.forEach(r => purpose(def.id, r));
+  const runs = RUNS.filter(forStage(def.id)).map(sc => { const seen = { handbrakeSpeed: 0 }, run = runOf(st, sc, seen); purpose(def.id, run, seen); return run; });
   const races = RACES.filter(forStage(def.id)).map(r => raceOf(st, r));
   races.forEach(r => racePurpose(def.id, r));
   return {

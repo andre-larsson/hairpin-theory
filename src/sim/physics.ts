@@ -129,6 +129,14 @@ export function engineRuns(vehicle: Vehicle, env: Environment): boolean {
   return breath(vehicle, env.oxygen) * torqueAt(vehicle, vehicle.idle) * 0.9 > vehicle.engineBrake + vehicle.idle * vehicle.engineBrakeRpm;
 }
 
+/** The revs the engine would have in a gear if the wheels turned with the ground, at the car's speed over it. */
+const groundRpm = (c: Car, cv: CombustionVehicle, gear: number): number => c.speedF / cv.R * cv.gears[gear - 1]! * cv.final * 60 / TAU;
+/** The automatic gearbox goes by the speed over the ground as well as by the revs, as a driver does. It shifts up
+ *  only where that speed puts the next gear this far above the revs at which it would shift down, so wheelspin cannot
+ *  shift it up and it cannot hunt between two gears; and it shifts down only where that speed keeps the lower gear
+ *  below the revs it shifts down to, so locked wheels cannot walk it down to first at speed. */
+const UPSHIFT_MARGIN = 1.1;
+
 export function carShift(c: Car, dir: number): boolean {
   if (c.shiftT > 0) return false;
   const g = clamp(c.gear + dir, -1, c.spec.powertrain === 'combustion' ? c.spec.gears.length : 1);      // an electric car has one gear forward
@@ -151,8 +159,8 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
     else if (c.gear === 0) c.gear = 1;
     else if (c.shiftT <= 0) {
       const cv = sp.powertrain === 'combustion' ? sp : null;      // an electric car has one gear forward
-      if (cv && c.rpm > cv.shiftUp && c.gear < cv.gears.length && thr > 0.2 && c.onGround >= 2) carShift(c, 1);
-      else if (cv && c.gear > 1 && c.rpm < cv.shiftDown && c.rpm * cv.gears[c.gear - 2]! / cv.gears[c.gear - 1]! < cv.shiftDownTo) carShift(c, -1);
+      if (cv && c.rpm > cv.shiftUp && c.gear < cv.gears.length && thr > 0.2 && c.onGround >= 2 && groundRpm(c, cv, c.gear + 1) > cv.shiftDown * UPSHIFT_MARGIN) carShift(c, 1);
+      else if (cv && c.gear > 1 && c.rpm < cv.shiftDown && c.rpm * cv.gears[c.gear - 2]! / cv.gears[c.gear - 1]! < cv.shiftDownTo && groundRpm(c, cv, c.gear - 1) < cv.shiftDownTo) carShift(c, -1);
       else if (vf < 1.2 && c.speed < 1.5 && inp.brake > 0.5 && inp.throttle < 0.1) { c.gear = -1; c.shiftT = 0.25; brk = 0; }
     }
   }
@@ -222,6 +230,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   // ---- engine or motors ----
   const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2;
   let Tf = 0, Tr = 0, reflF = 0, reflR = 0;      // the torque that reaches each axle, and the inertia of the engine or a motor as each front and each rear wheel feels it
+  // with aids, the drive is held to the wheelspin at which the tyres grip best (see spinLimit)
+  const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? c.tyre.grip[0].kp : 0, floor = 3 * c.speedScale, dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0;
   if (sp.powertrain === 'combustion') {
     // the engine turns with the axles in the shares that they get of its torque
     const front = sp.driveFront, wEng = front * wF + (1 - front) * wR;
@@ -229,6 +239,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // the handbrake takes the clutch, unless the engine drives the front wheels only, which the handbrake does not hold
     const thr = c.throttle, engaged = ratio !== 0 && c.shiftT <= 0 && !(c.handbrake && front < 1) && !c.hold;
     const power = 0.9 * (1 - 0.35 * c.damage) * c.breath;
+    // traction control: the engine gives no more than the driven axle that spins the most lets it
+    const tc = Math.min(front > 0 ? spinLimit(wF * sp.R, v, dir, kp, floor) : 1, front < 1 ? spinLimit(wR * sp.R, v, dir, kp, floor) : 1);
     const boostT = thr * smooth(2000, 3800, c.rpm);
     c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
     let Te = 0;
@@ -236,10 +248,10 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const rpmLock = wEng * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
       if (rpmLock >= slipRpm) {
         c.rpm = rpmLock; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
-        Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
+        Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power * tc - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
       } else {              // the clutch slips: pulling away, or the wheels are too slow for this gear
         c.rpm += (slipRpm - c.rpm) * Math.min(1, dt * 10);
-        Te = thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power;
+        Te = thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power * tc;
       }
     } else if (c.shiftT > 0 && ratio !== 0 && !c.hold) {      // between gears: the revs go to where the next gear will have them
       c.rpm += (Math.max(sp.idle, wEng * ratio * 60 / TAU) - c.rpm) * Math.min(1, dt * 14);
@@ -255,8 +267,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // a motor on each driven axle, turning with it through its reduction gear: no clutch, so nothing slips but the
     // tyres. Neutral, a change of direction and the hold leave the motors idle, and the handbrake the rear one.
     // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
-    const dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0, on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear;
-    const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? c.tyre.grip[0].kp : 0, floor = 3 * c.speedScale;
+    const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear;
     c.boost = 0;
     if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage); reflF = mF.inertia * mF.ratio * mF.ratio / 2; }
     if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage); reflR = mR.inertia * mR.ratio * mR.ratio / 2; }

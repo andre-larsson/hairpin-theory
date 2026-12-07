@@ -22,7 +22,8 @@ Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s
 drive the stage again after the finish. The panel has links to the stages, the worlds and the cars. The address
 chooses the rest: `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot, `?setup=earth` to
 drive a car on another world as it is on Earth (its motors spin the wheels on the Moon). The electric car has one
-gear: D, and R when you hold the brake at a standstill.
+gear: D, and R when you hold the brake at a standstill. The cars have traction control, and the automatic gearbox
+goes by the speed of the car, so wheelspin does not shift it.
 
 Live at https://a403.space/hairpin-theory/.
 

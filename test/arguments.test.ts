@@ -179,9 +179,9 @@ const RUNS: ((vehicle: Vehicle, env: Environment) => string)[] = (() => {
       c.q = qFromHeading(Math.atan2(q.tx, -q.tz), [0, -1, 0]);
       return run(c, 240, AIDS, () => NOTHING);
     },
-    // along the ditch on the left, straight at the post of the start gate
+    // along the left edge of the road, straight at the post of the start gate, which it hits as it brakes
     (vehicle, env) => {
-      const c = makeCar(st, vehicle, env); placeCar(c, st.startS - 30, -st.gates[0]!.w);
+      const c = makeCar(st, vehicle, env); placeCar(c, st.startS - 30, -st.gates[0]!.w + 1.2);
       return run(settle(c, 30), 300, AIDS, t => t <= 200 ? key(0, 1, 0) : key(0.3, 0, 1));
     },
     // the autopilot from the start line, to the speeds of its pace

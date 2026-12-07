@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace } from '../src/game/race.ts';
-import { EARTH } from '../src/sim/environment.ts';
+import { EARTH, MOON, type Environment } from '../src/sim/environment.ts';
 import { carStep, type Car, type Input, type Options } from '../src/sim/physics.ts';
-import { STAGES, type Surface } from '../src/sim/stage.ts';
+import { STAGES, type GroundZone, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
-import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, setUpFor, type CombustionVehicle, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 import { autopilot, runRace } from './support.ts';
@@ -56,9 +56,9 @@ test('each vehicle rests on its wheels at the height of its setup, on every surf
 });
 
 test('the rear-wheel-drive car drives its rear wheels only, and its engine turns with them', () => {
-  // by hand in first gear, so that nothing shifts: the rear wheels spin on the gravel, the front wheels roll
+  // by hand in first gear, so that nothing shifts, and with no traction control: the rear wheels spin on the gravel, the front wheels roll
   let spun = 0, most = 0;
-  const c = pullAway(CLASSIC, { aids: true, auto: false }, 3, car => {
+  const c = pullAway(CLASSIC, { aids: false, auto: false }, 3, car => {
     const [fl, fr, rl, rr] = car.wheel.map(w => w.omega * CLASSIC.R - car.speedF) as [number, number, number, number];
     most = Math.max(most, Math.abs(fl), Math.abs(fr));
     if (rl > 1 && rr > 1) spun++;
@@ -101,7 +101,7 @@ for (const def of STAGES) for (const [car, from, to] of PACE) test(`the autopilo
 
 test('the front-wheel-drive car drives its front wheels only, and its handbrake leaves them driving', () => {
   let rolling = 0, most = 0;
-  const c = pullAway(FRONT_DRIVE, { aids: true, auto: false }, 2, car => {
+  const c = pullAway(FRONT_DRIVE, { aids: false, auto: false }, 2, car => {
     const [fl, fr, rl, rr] = car.wheel.map(w => w.omega * FRONT_DRIVE.R - car.speedF) as [number, number, number, number];
     most = Math.max(most, Math.abs(rl), Math.abs(rr));
     if (fl > 0.5 && fr > 0.5) rolling++;
@@ -193,4 +193,84 @@ test('a combustion car gives less torque in thinner air, in proportion to its ox
   const none = gain(0, 1), earth = gain(EARTH.oxygen, 1) - none, thin = gain(EARTH.oxygen * 0.6, 1) - none;
   assert.ok(Math.abs(thin / earth - 0.6) < 0.02, `with 60% of Earth's oxygen it gains ${thin} m/s, with all of it ${earth} m/s`);
   assert.equal(gain(EARTH.oxygen * 1.5, 1) - none, earth, 'and no more where there is more oxygen than it is tuned for: its fuel system gives no more');
+});
+
+// ---- the automatic gearbox and traction control, for the cars with an engine ----
+
+const ENGINES = VEHICLES.filter((v): v is CombustionVehicle => v.powertrain === 'combustion');
+/** The Moon under a dome of Earth's air, where an engine runs, and the car set up for it. */
+const DOME: Environment = { ...MOON, id: 'moon under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+const DEEP: GroundZone = { kind: 'deepsnow', rough: 0, drag: 260 };
+
+/** Full throttle from a standstill: every shift, as [gear, speed over the ground]. */
+function shifts(vehicle: CombustionVehicle, surface: Surface, env: Environment, aids: boolean, seconds: number, deep = false): [gear: number, v: number][] {
+  const c = padCar(makePad(surface), padVehicle(vehicle, surface), env), opt = { aids, auto: true }, out: [number, number][] = [];
+  if (deep) c.ground = [DEEP, DEEP, DEEP];
+  c.hold = true;
+  for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H);
+  c.hold = false;
+  for (let i = 0, gear = c.gear; i < seconds / H; i++) {
+    step(c, { steer: 0, throttle: 1, brake: 0, analog: false }, opt, H);
+    if (c.gear !== gear) { gear = c.gear; out.push([gear, c.speedF]); }
+  }
+  return out;
+}
+
+test('with the throttle held open the automatic gearbox only shifts up: wheelspin does not make it hunt', () => {
+  // On Loose Gravel's rule, which shifted up on the revs of spinning wheels, every one of these cars went back and
+  // forth between first and second, the rear-wheel-drive car on snow 15 times in 12 s.
+  for (const car of ENGINES) for (const env of [EARTH, DOME]) for (const surface of ['gravel', 'snow', 'tarmac'] as const) for (const aids of [true, false]) {
+    const seen = shifts(setUpFor(car, env.gravity), surface, env, aids, 12), gears = seen.map(s => s[0]);
+    assert.ok(gears.every((g, i) => g === (i ? gears[i - 1]! : 1) + 1), `${car.id} on ${surface}, ${env.id}, ${aids ? 'with' : 'without'} aids: ${gears.join(' ')}`);
+    if (env === EARTH && surface !== 'snow') assert.ok(gears.length >= 2, `${car.id} on ${surface}: it does shift up`);
+  }
+});
+
+test('a car stuck in deep ground stays in first gear, however fast its wheels spin', () => {
+  // Without traction control, so that they spin. On the old rule they shifted up and down between first and second
+  // 10 to 12 times in 10 s.
+  for (const car of ENGINES) for (const env of [EARTH, DOME]) {
+    const seen = shifts(setUpFor(car, env.gravity), 'snow', env, false, 10, true);
+    assert.deepEqual(seen, [], `${car.id}, ${env.id}`);
+  }
+});
+
+test('braking hard on locked wheels, the gearbox shifts down only as the speed allows, never past the limiter', () => {
+  // On the old rule the locked wheels walked it down to first at 34 m/s, at twice the revs of the limiter.
+  for (const car of ENGINES) for (const aids of [true, false]) {
+    const c = padCar(makePad('gravel'), padVehicle(car, 'gravel'), EARTH), opt = { aids, auto: true };
+    c.hold = true;
+    for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H);
+    c.hold = false;
+    launch(c, 38); c.gear = car.gears.length - 1; c.rpm = 38 / car.R * car.gears[c.gear - 1]! * car.final * 60 / TAU;
+    let downs = 0;
+    for (let i = 0, gear = c.gear; i < 6 / H && c.speedF > 2; i++) {
+      step(c, { steer: 0, throttle: 0, brake: 1, analog: false }, opt, H);
+      if (c.gear === gear) continue;
+      gear = c.gear; downs++;
+      const rpm = c.speedF / car.R * car.gears[gear - 1]! * car.final * 60 / TAU;
+      assert.ok(rpm <= car.shiftDownTo, `${car.id}, ${aids ? 'with' : 'without'} aids: into gear ${gear} at ${c.speedF.toFixed(1)} m/s, which is ${rpm.toFixed(0)} rpm`);
+    }
+    assert.equal(downs, car.gears.length - 2, `${car.id}: down through every gear to first`);
+  }
+});
+
+test('with aids, traction control holds the driven wheels to the spin at which the tyres grip best', () => {
+  for (const car of ENGINES) {
+    const spin = (aids: boolean): [most: number, far: number] => {
+      const c = padCar(makePad('snow'), padVehicle(car, 'snow'), EARTH), opt = { aids, auto: true }, z = c.pos[2];
+      c.hold = true;
+      for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H);
+      c.hold = false;
+      let most = 0;
+      for (let i = 0; i < 4 / H; i++) {
+        step(c, { steer: 0, throttle: 1, brake: 0, analog: false }, opt, H);
+        if (c.speedF > 5 && c.shiftT <= 0) most = Math.max(most, ...c.wheel.map(w => (w.omega * car.R - c.speedF) / c.speedF));
+      }
+      return [most, z - c.pos[2]];
+    };
+    const kp = car.tyres.snow.grip[0].kp, [held, far] = spin(true), [free, near] = spin(false);
+    assert.ok(held < 2 * kp && free > 2 * kp, `${car.id} on snow: the slip is at most ${held} with aids, ${free} without; the tyre grips best at ${kp}`);
+    assert.ok(far > near, `${car.id}: in 4 s it goes ${far} m with aids, ${near} m without`);
+  }
 });
