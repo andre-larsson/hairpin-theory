@@ -6,6 +6,7 @@
 //   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
+//   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?camera=bonnet  start with the bonnet camera (C changes it)
@@ -14,7 +15,7 @@ import { EARTH, WORLDS, underDome } from './sim/environment.ts';
 import { autoDrive, engineRuns } from './sim/physics.ts';
 import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
-import { VEHICLES, setUpFor, type Vehicle } from './sim/vehicle.ts';
+import { VEHICLES, setUpFor, withWing, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
 import { bestKey, createBestTimes, type Store } from './game/best.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
@@ -46,7 +47,8 @@ function boot(query: URLSearchParams): void {
   // under a dome, the world's gravity and the dome's air
   const env = def.dome ? underDome(world) : world;
   // a car for another world is set up for its gravity, unless the address keeps it as it is on Earth
-  const setUp = (v: Vehicle): Vehicle => query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity);
+  const wing = query.has('wing') ? clamp(+(query.get('wing') || 1) || 0, 0, 1) : -1;
+  const setUp = (v: Vehicle): Vehicle => withWing(query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity), wing);
   const runs = (v: Vehicle): boolean => engineRuns(setUp(v), env);
   // a car whose engine cannot burn its fuel in this air is not driven here: the first car that can is
   const asked = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!, base = runs(asked) ? asked : VEHICLES.find(runs)!;
@@ -71,6 +73,8 @@ function boot(query: URLSearchParams): void {
     ['dome', DOME_STAGES.map((s, i) => ({ name: s.name, href: link('stage', String(STAGES.length + i)), current: s === def }))],
     ['world', WORLDS.map(w => ({ name: w.name, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
+    // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
+    ['wing', ([['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]] as const).map(([name, w]) => ({ name, href: link('wing', w < 0 ? '' : String(w)), current: w === wing }))],
   ]);
   view.show(stage, vehicle, world.id);
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
@@ -78,8 +82,9 @@ function boot(query: URLSearchParams): void {
   byId('status').textContent = refused + `${def.name} · ${def.km} km of ${stage.def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause, M for the sound; or a gamepad`);
 
-  // the best time of this course, world, car and setup; a run of the autopilot is no one's
-  const bests = createBestTimes(storage()), key = bestKey(def.id, env.id, base.id, query.get('setup') !== 'earth');
+  // the best time of this course, world, car and setup; a run of the autopilot is no one's. A car with the wing is
+  // another car, at each setting.
+  const bests = createBestTimes(storage()), key = bestKey(def.id, env.id, base.id + (wing < 0 ? '' : `+wing${Math.round(wing * 100)}`), query.get('setup') !== 'earth');
   const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });
   let race = start(), best = bests.get(key), message = '', messageFor = 0, snap = true, paused = false;
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));

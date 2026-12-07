@@ -35,6 +35,24 @@ export interface Setup { cgH: number; kf: number; kr: number; cb: number; cr: nu
  *    of what it does cold. A brake's pads lose their friction (fade); a motor's inverter gives it less current. */
 export interface Thermal { cap: number; hA: number; still: number; eA: number; hot: number; limit: number; least: number }
 
+/** Where the air pushes on the body, when that is not at the centre of mass. */
+export interface Aero {
+  /** The height above the centre of mass of the line along which the drag acts, m: about the middle of the car's
+   *  frontal area. Drag above the centre of mass pitches the nose up, and takes load off the front wheels. */
+  dragY: number;
+  /** Of the body's downforce, the share that the front axle carries. */
+  downFront: number;
+}
+
+/** A rear wing: a short wing with end plates, upside down, so that it pushes the car down. Its downforce is
+ *  ½ ρ v² `area` `cl`, along the car's up axis, from the air that comes at it from in front; its drag is
+ *  ½ ρ v² `area` (`cd0` + cl² / (π e `aspect`)), the drag of its profile and the drag that its downforce induces,
+ *  with e = WING_E for a wing with end plates. Both act at `y` above and `z` behind the centre of mass. `cl` is its
+ *  setting, from 0 (flat) to `clMax` (steep, before it stalls): the driver's setup. */
+export interface Wing { area: number; aspect: number; cd0: number; clMax: number; cl: number; y: number; z: number }
+/** The span efficiency of a short wing with end plates. */
+export const WING_E = 0.85;
+
 /** What every vehicle has, whatever turns its wheels: the body, the wheels and their differentials, the brakes, the
  *  steering, the air, the suspension and the tyres, and the numbers of the reference speeds. */
 interface Body {
@@ -74,6 +92,10 @@ interface Body {
   maxLock: number;
   /** Drag area and lift area (pointing down), m². */
   cdA: number; clA: number;
+  /** Where the air pushes on the body. With none, the drag and the downforce act at the centre of mass. */
+  aero?: Aero;
+  /** A rear wing, if one is fitted (withWing). */
+  wing?: Wing;
   /** Brake torque per wheel at full pedal, N m. The handbrake adds to the rear. */
   brakeF: number; brakeR: number; handbrake: number;
   /** Each front brake and each rear brake as a part that heat goes into. */
@@ -221,7 +243,7 @@ export const CLASSIC: CombustionVehicle = {
   shiftUp: 8400, shiftDown: 4600, shiftDownTo: 8000,
   gears: [2.95, 2.05, 1.55, 1.22, 1], reverse: 3.1, final: 4.7,
   driveFront: 0, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 150, diffRMax: 600,
-  maxLock: 36 * DEG, cdA: 0.68, clA: 0.12,
+  maxLock: 36 * DEG, cdA: 0.68, clA: 0.12, aero: { dragY: 0.2, downFront: 0.45 },
   brakeF: 1650, brakeR: 800, handbrake: 2400,
   brakeHeatF: disc(5.5, 0.17, true), brakeHeatR: disc(3.5, 0.1, false),
   bumpStop: 150000,
@@ -254,7 +276,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
   shiftUp: 8200, shiftDown: 4500, shiftDownTo: 7800,
   gears: [3.0, 2.1, 1.6, 1.27, 1.03], reverse: 3.1, final: 4.5,
   driveFront: 1, diffC: 0, diffCMax: 0, diffF: 120, diffFMax: 500, diffR: 0, diffRMax: 0,
-  maxLock: 34 * DEG, cdA: 0.66, clA: 0.15,
+  maxLock: 34 * DEG, cdA: 0.66, clA: 0.15, aero: { dragY: 0.2, downFront: 0.5 },
   brakeF: 1750, brakeR: 750, handbrake: 2600,
   brakeHeatF: disc(5.5, 0.17, true), brakeHeatR: disc(3.5, 0.1, false),
   bumpStop: 150000,
@@ -287,7 +309,7 @@ export const ELECTRIC: ElectricVehicle = {
   rear: { torque: 240, power: 125000, maxRpm: 16000, ratio: 9, inertia: 0.05, regenTorque: 50, regenPower: 40000, efficiency: 0.93,
     heat: { cap: 38000, hA: 200, still: 10, eA: 0.35, ...WINDINGS } },
   diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
-  maxLock: 33 * DEG, cdA: 0.7, clA: 0.3,
+  maxLock: 33 * DEG, cdA: 0.7, clA: 0.3, aero: { dragY: 0.18, downFront: 0.45 },
   brakeF: 2100, brakeR: 1200, handbrake: 2800,
   brakeHeatF: disc(8, 0.22, true), brakeHeatR: disc(4.5, 0.12, false),
   bumpStop: 170000,
@@ -306,6 +328,20 @@ export const ELECTRIC: ElectricVehicle = {
 };
 
 export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, ELECTRIC];
+
+/** A rear wing for a rally car, as a kit that any of the cars can be fitted with: 1.5 m across and 0.33 m deep, on
+ *  stays at the back of the roof. A single element with end plates gives a lift coefficient of about 1.3 before it
+ *  stalls; its profile drag is about 0.04. Fitted at full setting on Earth at 40 m/s it pushes down with about 620 N,
+ *  some 5% of the car's weight; in Titan's air, four and a half times as dense, at the speeds that Titan's gravity
+ *  gives, with about a quarter of the weight; on the Moon, with nothing. */
+export const WING_KIT: Wing = { area: 0.5, aspect: 4.5, cd0: 0.04, clMax: 1.3, cl: 0, y: 0.85, z: 1.55 };
+
+/** The vehicle with the wing kit fitted at a setting from 0 (flat) to 1 (steepest): its lift coefficient is that
+ *  share of its greatest. A setting below 0 takes the wing off. */
+export function withWing<V extends Vehicle>(vehicle: V, setting: number): V {
+  if (setting < 0) { const { wing: _, ...rest } = vehicle; return rest as V; }
+  return { ...vehicle, wing: { ...WING_KIT, cl: Math.min(1, setting) * WING_KIT.clMax } };
+}
 
 /** The vehicle set up for another gravity, so that it does there what it does under its own, with every speed
  *  smaller by the square root of the gravity ratio and every time longer by it:

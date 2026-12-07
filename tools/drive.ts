@@ -4,30 +4,31 @@
 //
 //   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--setup earth]
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
-//                       [--auto 0.9] [--keys 0.85]
+//                       [--auto 0.9] [--keys 0.85] [--wing 0.6]
 //
 // --gravity and --air change the world's (in m/s² and kg/m³); air of another density than the world's is taken to
 // be the same gas, with its oxygen in proportion. Each car is set up for the gravity, unless --setup earth. The
 // courses under a dome have Earth's air whatever --air says. The autopilot drives at --auto of the pace, and the
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
-// seconds) at --keys; both with aids and the automatic gearbox.
+// seconds) at --keys; both with aids and the automatic gearbox. --wing fits every car with the rear wing at that setting,
+// from 0 (flat) to 1 (steepest).
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { COURSES } from '../src/sim/stage.ts';
-import { VEHICLES, setUpFor } from '../src/sim/vehicle.ts';
+import { VEHICLES, setUpFor, withWing } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
-interface Job { world: Environment; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean }
+interface Job { world: Environment; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number }
 interface Result { job: Job; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; seconds: number }
 
 
 function drive(job: Job): Result {
   const started = performance.now();
-  const def = COURSES.find(d => d.id === job.stage)!, base = VEHICLES.find(v => v.id === job.car)!;
+  const def = COURSES.find(d => d.id === job.stage)!, base = withWing(VEHICLES.find(v => v.id === job.car)!, job.wing);
   const env = def.dome ? underDome(job.world) : job.world;
   let race;
   try { race = createRace(generateStage(def, job.world.land), job.setup ? setUpFor(base, job.world.gravity) : base, env, { aids: true, auto: true }); }
@@ -59,10 +60,10 @@ if (!isMainThread) {
   const jobs: Job[] = [];
   for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of list('--stages', COURSES.map(d => d.id)))
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
-      jobs.push({ world, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth' });
+      jobs.push({ world, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: Number(arg('--wing') ?? -1) });
 
   console.log(`${world.id}: gravity ${world.gravity} m/s², air ${world.airDensity} kg/m³, oxygen ${world.oxygen.toPrecision(3)} kg/m³, ${world.temperature} K; `
-    + `${jobs.length} races on ${Math.min(jobs.length, availableParallelism())} threads; each car set up for ${jobs[0]?.setup ? 'this gravity' : 'Earth'}`);
+    + `${jobs.length} races on ${Math.min(jobs.length, availableParallelism())} threads; each car set up for ${jobs[0]?.setup ? 'this gravity' : 'Earth'}${jobs[0] && jobs[0].wing >= 0 ? `, with the wing at ${jobs[0].wing}` : ''}`);
   const results: Result[] = [], started = performance.now();
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(jobs.length, availableParallelism()) }, () => new Promise<void>((done, fail) => {

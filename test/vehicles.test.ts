@@ -29,10 +29,14 @@ test('there are four vehicles, and each has every number that a vehicle with its
   assert.equal(new Set(VEHICLES.map(v => v.name)).size, VEHICLES.length, 'the driver can tell them apart');
   const shape = (o: unknown): unknown => Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort().map(([k, x]) => [k, shape(x)])) : typeof o;
   const numbers = (o: unknown): number[] => typeof o === 'number' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(numbers) : [];
+  // where the air pushes on the body and a wing are a vehicle's own: with none, the air acts at the centre of mass
+  const core = ({ aero: _a, wing: _w, ...rest }: Vehicle): object => rest;
   for (const v of VEHICLES) {
     const like = v.powertrain === 'combustion' ? RALLY_CAR : ELECTRIC;
-    assert.deepEqual(Object.keys(v).sort(), Object.keys(like).sort(), `${v.id}: the same fields as the ${like.id}`);
-    assert.deepEqual(shape({ ...v, torque: 0, hull: 0 }), shape({ ...like, torque: 0, hull: 0 }), v.id + ': and in them, the same');
+    assert.deepEqual(Object.keys(core(v)).sort(), Object.keys(core(like)).sort(), `${v.id}: the same fields as the ${like.id}`);
+    assert.deepEqual(shape({ ...core(v), torque: 0, hull: 0 }), shape({ ...core(like), torque: 0, hull: 0 }), v.id + ': and in them, the same');
+    if (v.aero) assert.ok(v.aero.downFront >= 0 && v.aero.downFront <= 1 && Math.abs(v.aero.dragY) < 1, v.id + ': its air acts on the body');
+    assert.equal(v.wing, undefined, v.id + ': a wing is fitted by the driver');
     assert.ok(numbers(v).every(Number.isFinite), v.id + ': every number is a number');
     if (v.powertrain === 'combustion') {
       assert.ok(v.torque.every(([rpm, nm], i) => nm > 0 && (i === 0 || rpm > v.torque[i - 1]![0])) && v.torque[0]![0] <= v.idle && v.torque.at(-1)![0] > v.redline, v.id + ': the torque curve runs from idle past the limiter');

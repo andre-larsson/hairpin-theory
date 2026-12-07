@@ -10,7 +10,7 @@ import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen,
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, groundAt, groundOf, projectStage, roadAt, type Ground, type GroundZone, type Stage } from './stage.ts';
-import { breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
+import { WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -471,8 +471,24 @@ function carSub(c: Car, dt: number, opt: Options): void {
 
   // ---- air ----
   const kd = 0.5 * env.airDensity * sp.cdA * speed;
-  Fx -= kd * V[0]; Fy -= kd * V[1]; Fz -= kd * V[2];
-  const down = 0.5 * env.airDensity * sp.clA * speed * speed; Fx -= ux * down; Fy -= uy * down; Fz -= uz * down;
+  const down = 0.5 * env.airDensity * sp.clA * speed * speed;
+  if (!sp.aero && !sp.wing) {      // at the centre of mass
+    Fx -= kd * V[0]; Fy -= kd * V[1]; Fz -= kd * V[2];
+    Fx -= ux * down; Fy -= uy * down; Fz -= uz * down;
+  } else {
+    // The drag along its line, dragY above the centre of mass; the downforce where it puts downFront of itself on
+    // the front axle, at z = b - downFront (a + b) behind the centre of mass.
+    const dy = sp.aero ? sp.aero.dragY : 0, dz = sp.aero ? sp.b - sp.aero.downFront * (sp.a + sp.b) : 0;
+    addForce(ux * dy, uy * dy, uz * dy, -kd * V[0], -kd * V[1], -kd * V[2]);
+    addForce(-fx * dz, -fy * dz, -fz * dz, -ux * down, -uy * down, -uz * down);
+    const wg = sp.wing;
+    if (wg) {
+      // the wing's downforce comes from the air that comes at it from in front; its drag from the air as it comes
+      const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), lift = 0.5 * env.airDensity * wg.area * wg.cl * vf * vf;
+      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + wg.cl * wg.cl / (Math.PI * WING_E * wg.aspect)) * speed;
+      addForce(ux * wg.y - fx * wg.z, uy * wg.y - fy * wg.z, uz * wg.y - fz * wg.z, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
+    }
+  }
 
   // ---- body against the ground ----
   let touching = 0;

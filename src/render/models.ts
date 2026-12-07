@@ -95,6 +95,23 @@ export function buildCarBody(car: Vehicle): MeshData {
   flat(0.07); mb.box(-0.17, 1.33, -0.14, 0.17, 1.415, 0.2, 0, 'u');                                    // roof scoop
   flat(0.02); quadF(mb, [0.15, 1.345, -0.142], [-0.15, 1.345, -0.142], [-0.15, 1.405, -0.142], [0.15, 1.405, -0.142], FR);
   flat(0.08); mb.box(-0.72, 1.395, 0.94, 0.72, 1.42, 1.16, 0);                                         // spoiler
+  const wing = car.wing;
+  if (wing) {
+    // the rear wing: its chord tilted by its setting, nose down, on two stays from the tail deck, with end plates
+    const span = Math.sqrt(wing.area * wing.aspect), chord = wing.area / span, y = CG + wing.y, z = wing.z, tilt = 0.05 + 0.35 * wing.cl / wing.clMax;
+    const c = Math.cos(tilt) * chord / 2, s = Math.sin(tilt) * chord / 2;
+    flat(0.1);
+    for (const side of [-1, 1]) {
+      mb.bar([side * span * 0.3, yT + 0.02, zT - 0.12], [side * span * 0.3, y - s, z + 0.05], 0.025);                // stay
+      mb.box(side * span / 2 - 0.012, y - 0.12, z - c - 0.03, side * span / 2 + 0.012, y + 0.1, z + c + 0.03, 0);     // end plate
+    }
+    paint(0.9);
+    const lead = (x: number): Vec3 => [x, y + s, z - c], trail = (x: number): Vec3 => [x, y - s, z + c], th: Vec3 = [0, 0.018, 0];
+    quadF(mb, vadd(lead(-span / 2), th), vadd(lead(span / 2), th), vadd(trail(span / 2), th), vadd(trail(-span / 2), th), UP, 0, 0, 1, 1);
+    quadF(mb, lead(span / 2), lead(-span / 2), trail(-span / 2), trail(span / 2), [0, -1, 0], 0, 0, 1, 1);
+    quadF(mb, lead(-span / 2), lead(span / 2), vadd(lead(span / 2), th), vadd(lead(-span / 2), th), FR, 0, 0, 1, 1);
+    quadF(mb, trail(span / 2), trail(-span / 2), vadd(trail(-span / 2), th), vadd(trail(span / 2), th), BK, 0, 0, 1, 1);
+  }
   flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0);                                    // exhaust
   flat(0.05); mb.bar([-0.3, 0.872, -0.79], [0.4, 0.9, -0.755], 0.022);                                 // wiper
   return shiftMesh(mb, 0, -CG, 0).data();
