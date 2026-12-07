@@ -199,8 +199,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
   const Tw = Te * ratio * 0.9;
   // differentials: fixed split, with a viscous coupling across each
-  const cc = c.handbrake ? 0 : clamp(140 * (wF - wR), -700, 700);
-  const lf = clamp(60 * (wh[0].omega - wh[1].omega), -400, 400), lr = clamp(90 * (wh[2].omega - wh[3].omega), -500, 500);
+  const cc = c.handbrake ? 0 : clamp(sp.diffC * (wF - wR), -sp.diffCMax, sp.diffCMax);
+  const lf = clamp(sp.diffF * (wh[0].omega - wh[1].omega), -sp.diffFMax, sp.diffFMax), lr = clamp(sp.diffR * (wh[2].omega - wh[3].omega), -sp.diffRMax, sp.diffRMax);
   const Tf = Tw * 0.5 - cc, Tr = Tw * 0.5 + cc;
   const drive0 = Tf / 2 - lf, drive1 = Tf / 2 + lf, drive2 = Tr / 2 - lr, drive3 = Tr / 2 + lr;
 

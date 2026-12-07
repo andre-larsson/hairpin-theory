@@ -191,9 +191,10 @@ function numbers(v: Vehicle): [name: string, change: (factor: number) => void][]
 test('every number of the vehicle changes how the car drives, and so does every number of the environment', () => {
   const base = RUNS.map(run => run(RALLY_CAR, EARTH));
   assert.ok(!differs(structuredClone(RALLY_CAR), EARTH, base), 'the same vehicle drives the same');
-  // 7% more of each. Two need more to show at all: a redline below the shift point, so that the limiter comes
-  // first, and a limit on the revs after a shift down that this gearbox can reach.
-  const factor: Record<string, number> = { redline: 0.8, shiftDownTo: 0.6 };
+  // 7% more of each. Four need more to show at all: a redline below the shift point, so that the limiter comes
+  // first, a limit on the revs after a shift down that this gearbox can reach, and limits of the couplings
+  // across the axles that the wheels of these runs reach.
+  const factor: Record<string, number> = { redline: 0.8, shiftDownTo: 0.6, diffFMax: 0.1, diffRMax: 0.1 };
   const names = numbers(structuredClone(RALLY_CAR)).map(n => n[0]), dead: string[] = [];
   for (let i = 0; i < names.length; i++) {
     const v = structuredClone(RALLY_CAR);

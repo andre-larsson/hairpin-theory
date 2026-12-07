@@ -51,6 +51,10 @@ export interface Vehicle {
   /** The automatic gearbox shifts up above shiftUp, and down below shiftDown if the lower gear then turns slower than shiftDownTo. */
   shiftUp: number; shiftDown: number; shiftDownTo: number;
   gears: number[]; reverse: number; final: number;
+  /** The three differentials split the torque evenly, each with a viscous coupling across it: between the axles (C),
+   *  between the front wheels (F) and between the rear wheels (R). N m per rad/s of difference in speed, and the
+   *  most that the coupling passes, N m. Nothing for an open differential. */
+  diffC: number; diffCMax: number; diffF: number; diffFMax: number; diffR: number; diffRMax: number;
   // ---- steering, air, brakes ----
   maxLock: number;
   /** Drag area and lift area (pointing down), m². */
@@ -86,6 +90,7 @@ export const RALLY_CAR: Vehicle = {
   idle: 1000, redline: 7400,
   shiftUp: 6900, shiftDown: 3700, shiftDownTo: 6500,
   gears: [3.3, 2.1, 1.5, 1.15, 0.92], reverse: 3.2, final: 4.3,
+  diffC: 140, diffCMax: 700, diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
   maxLock: 33 * DEG, cdA: 0.72, clA: 0.3,
   brakeF: 1900, brakeR: 1050, handbrake: 2800,
   bumpStop: 160000,
