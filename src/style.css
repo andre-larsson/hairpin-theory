@@ -1,0 +1,20 @@
+/* Hairpin Theory. Slate and lime, as in Loose Gravel: midnight panels, frost lettering, one lime accent. Square corners. */
+@font-face { font-family: "Chakra Petch"; font-weight: 700; src: url("./fonts/ChakraPetch-Bold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("./fonts/ChakraPetch-SemiBold.ttf") format("truetype"); font-display: block; }
+
+:root {
+  --ink: #0c1820; --slate: #15232f; --slate3: #2a4152;
+  --frost: #e4edf2; --quiet: #9db0bc; --lime: #c5df51;
+  font-size: clamp(12px, 1.45vh + 0.22vw, 24px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--ink); color: var(--frost);
+  font-family: "Chakra Petch", "Arial Narrow", "Liberation Sans Narrow", sans-serif; font-weight: 700; letter-spacing: 0.02em; }
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+main { position: fixed; left: 2rem; top: 2rem; max-width: calc(100% - 4rem); padding: 1.2rem 1.6rem 1.3rem; background: var(--slate); border-left: 0.35rem solid var(--lime); }
+h1 { font-size: 2.6rem; line-height: 1; text-transform: uppercase; }
+#status { margin-top: 0.7rem; font-weight: 600; color: var(--quiet); }
+#env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
+#env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }

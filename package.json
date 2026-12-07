@@ -1,0 +1,33 @@
+{
+  "name": "hairpin-theory",
+  "version": "0.1.0",
+  "description": "A rally simulator for the browser, with gravity and air as settings",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "tsc -p tsconfig.headless.json && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "smoke": "node tools/smoke.mjs",
+    "bake": "node tools/bake-reference.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andre-larsson/hairpin-theory.git"
+  },
+  "homepage": "https://a403.space/hairpin-theory/",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

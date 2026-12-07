@@ -1,0 +1,58 @@
+# Hairpin Theory
+
+A rally simulator for the browser, with gravity and air as settings. Point-to-point stages, pacenotes from a
+co-driver and a clock, as in Loose Gravel, the prototype it follows. The aim is to drive the same stages on
+other worlds and in other vehicles.
+
+**State: a scaffold.** The page shows a placeholder picture and there is nothing to drive yet.
+
+Live at https://a403.space/hairpin-theory/.
+
+TypeScript, Vite and three.js. Node 24.
+
+## Run
+
+```
+npm install
+npm run dev
+```
+
+Then open `http://localhost:5173/hairpin-theory/`. Opening `index.html` from disk does not work: the page is
+built from modules.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Serves the page and reloads it on a change |
+| `npm run check` | Typechecks the three projects. Vite does not typecheck |
+| `npm test` | Runs the tests in Node, with no browser |
+| `npm run build` | Writes the site to `dist/` |
+| `npm run preview` | Serves `dist/` |
+| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error. Needs `google-chrome` |
+| `npm run bake -- <loose-gravel folder>` | Writes the reference again from Loose Gravel's sources. With `--check` it only compares |
+
+## Source
+
+| Folder | What is in it | May import |
+| --- | --- | --- |
+| `src/sim/` | The world, the stage, the car. Today: the environment | Itself |
+| `src/game/` | The race rules and the clock. Today: the fixed-step clock | `sim` |
+| `src/render/` | The picture, with three.js. Today: a placeholder | `sim`, `game`, three.js |
+| `src/ui/` | Menus and the driving display. Today: one readout | `sim`, `game` |
+| `src/audio/`, `src/input/` | Not there yet | `sim`, `game` |
+| `src/main.ts` | Puts the layers together and runs the frame loop | All of them |
+
+`sim` and `game` have no browser and no Node in them, so the tests can run them in Node and the page can run
+them in a browser. `npm run check` and `test/layers.test.ts` hold them to that.
+
+## The reference
+
+`test/fixtures/loose-gravel-earth.json` is Loose Gravel's three stages, driven on Earth by its own autopilot:
+each road, every pacenote, the car's state each second and the tick on which it finished. The simulation here
+must reproduce it exactly before it changes anything. The numbers hold on the Node version that baked them,
+which the file records.
+
+## Credits
+
+The typeface is Chakra Petch, under the SIL Open Font License (`src/fonts/OFL.txt`).
