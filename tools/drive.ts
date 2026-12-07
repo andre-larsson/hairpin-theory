@@ -16,21 +16,22 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
-import { DOME_STAGES, STAGES } from '../src/sim/stage.ts';
+import { COURSES } from '../src/sim/stage.ts';
 import { VEHICLES, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
 interface Job { world: Environment; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean }
-interface Result { job: Job; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; seconds: number }
+interface Result { job: Job; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; seconds: number }
 
-const COURSES = [...STAGES, ...DOME_STAGES];
 
 function drive(job: Job): Result {
   const started = performance.now();
   const def = COURSES.find(d => d.id === job.stage)!, base = VEHICLES.find(v => v.id === job.car)!;
   const env = def.dome ? underDome(job.world) : job.world;
-  const race = createRace(generateStage(def, job.world.land), job.setup ? setUpFor(base, job.world.gravity) : base, env, { aids: true, auto: true });
+  let race;
+  try { race = createRace(generateStage(def, job.world.land), job.setup ? setUpFor(base, job.world.gravity) : base, env, { aids: true, auto: true }); }
+  catch (e) { return { job, refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, seconds: 0 }; }
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
   const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
   let ticks = 0, resets = 0, hits = 0, brake = 0, motor = 0, top = 0;
@@ -75,6 +76,7 @@ if (!isMainThread) {
   results.sort((a, b) => jobs.indexOf(jobs.find(j => j.car === a.job.car && j.stage === a.job.stage && j.driver === a.job.driver)!) - jobs.indexOf(jobs.find(j => j.car === b.job.car && j.stage === b.job.stage && j.driver === b.job.driver)!));
   console.log('car        course       driver      time / pace  resets  hits  damage  hottest brake  motor  top speed');
   for (const r of results) {
+    if (r.refused) { console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), 'does not run here'].join('  ')); continue; }
     console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), (r.time === null ? 'no finish' : (r.time / r.pace).toFixed(3)).padStart(11),
       String(r.resets).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10)].join('  '));
   }

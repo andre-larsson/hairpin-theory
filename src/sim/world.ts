@@ -6,7 +6,7 @@
 
 import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { buildStage, groundAt, roadAt, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
+import { buildStage, groundAt, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -83,6 +83,7 @@ function buildTerrain(st: Stage, land: Land): void {
       const N = def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23);
       h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
       if (craters) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
+      if (def.valley) h[o] += valleyWall(def.valley, d);
     }
   }
   st.grid = { nx, nz, cell: GRID, h, dm };

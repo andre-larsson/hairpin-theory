@@ -18,6 +18,15 @@ export interface StageDef {
   sev: number[]; straight: number; crests: number; trees: number; birch: number; rocks: number;
   /** A course under a dome: the radius of the dome, in m. Its road stays inside, DOME_WALL from the wall. */
   dome?: number;
+  /** A road down a valley: its walls rise beside the road from 30 m off it, at `grade` where they are steepest, toward
+   *  `height` m above it (valleyWall). The far land carries the valley on past both ends of the road. */
+  valley?: { grade: number; height: number };
+}
+/** How high the walls of a valley stand `d` m from its road: level to 30 m, then rising to the valley's grade, and
+ *  flattening toward its height. */
+export function valleyWall(v: { grade: number; height: number }, d: number): number {
+  const u = Math.max(0, d - 30);
+  return v.height * (1 - Math.exp(-v.grade * u * u / (u + 30) / v.height));
 }
 export interface Straight { type: 's'; len: number; s0: number; s1: number }
 export interface Corner { type: 'c'; sev: number; dir: number; ang: number; rad: number; k0: number; k1: number; shape: '' | 't' | 'o'; len: number; s0: number; s1: number; crest?: boolean }
@@ -103,6 +112,21 @@ export const DOME_STAGES: StageDef[] = [
     relief: 6, A1: 3, L1: 280, A2: 1.6, L2: 70, climb: 0,
     sev: [1, 1.8, 2.6, 2.6, 1.6, 0.7, 0.2], straight: 125, crests: 2, trees: 0, birch: 0, rocks: 1.8, dome: 560 },
 ];
+/** A mountain stage: a long descent on tarmac, down a valley from a col, as on the Rallye Monte-Carlo. Modelled on the
+ *  Col de Turini from La Bollène-Vésubie, 15.3 km at 7.2% on average and 9% at most (1107 m; Komoot, Wikipedia):
+ *  10 km of it, down, at the same grade, between the valley's walls (rising at up to 45% toward 700 m), with fewer
+ *  trees than the forest stages so that the valley is seen. It is there to ask the brakes for what a
+ *  real stage asks of them: on the flat stages they never come near fading. Not in STAGES, which stays the
+ *  reference's three; the page numbers it after the courses under a dome. */
+export const MOUNTAIN_STAGES: StageDef[] = [
+  { id: 'col-descent', name: 'COL DESCENT', surface: 'tarmac', label: 'TARMAC', km: 10, seed: 61, hw: 3.0,
+    relief: 26, A1: 4, L1: 600, A2: 0.8, L2: 110, climb: -0.072,
+    sev: [1.6, 1.5, 2.2, 2.4, 1.8, 1.1, 0.5], straight: 110, crests: 1, trees: 0.5, birch: 0.05, rocks: 2.6,
+    valley: { grade: 0.45, height: 700 } },
+];
+/** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage. */
+export const COURSES: readonly StageDef[] = [...STAGES, ...DOME_STAGES, ...MOUNTAIN_STAGES];
+
 /** How far the road under a dome keeps from the dome's wall. A car is put back on the road 38 m from it (OFF_ROAD in
  *  race.ts), so it never comes near the wall: a car that hits it endangers everyone inside. */
 export const DOME_WALL = 70;

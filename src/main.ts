@@ -1,6 +1,7 @@
 // The page: puts the layers together and runs the frame loop.
 //
-//   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air
+//   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air; 5 the
+//                   mountain stage
 //   ?world=moon     another world: earth, moon, mars or titan
 //   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
@@ -11,7 +12,7 @@
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 import { EARTH, WORLDS, underDome } from './sim/environment.ts';
 import { autoDrive, engineRuns } from './sim/physics.ts';
-import { DOME_STAGES, STAGES } from './sim/stage.ts';
+import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
 import { VEHICLES, setUpFor, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
@@ -39,8 +40,6 @@ function byId(id: string): HTMLElement {
   return el;
 }
 
-const COURSES = [...STAGES, ...DOME_STAGES];
-
 function boot(query: URLSearchParams): void {
   const world = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
   const def = COURSES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, COURSES.length - 1)]!;
@@ -67,7 +66,8 @@ function boot(query: URLSearchParams): void {
   // links to the other stages and worlds: the address with one thing changed
   const link = (key: string, value: string): string => { const q = new URLSearchParams(query); if (value) q.set(key, value); else q.delete(key); const text = q.toString(); return text ? '?' + text : location.pathname; };
   showChoices(byId('choose'), [
-    ['stage', STAGES.map((s, i) => ({ name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }))],
+    // the mountain stage is among the stages, numbered after the courses under a dome, so that old addresses hold
+    ['stage', [...STAGES, ...MOUNTAIN_STAGES].map(s => { const i = COURSES.indexOf(s); return { name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }; })],
     ['dome', DOME_STAGES.map((s, i) => ({ name: s.name, href: link('stage', String(STAGES.length + i)), current: s === def }))],
     ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
