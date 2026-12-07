@@ -7,7 +7,9 @@ import { heatOf } from './heat.ts';
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
   const name = document.createElement('b');
   name.textContent = place;
-  el.replaceChildren(name, ` gravity ${env.gravity} m/s² · air ${env.airDensity} kg/m³`);
+  // to the hundredth: 9.81, 1.2 and 0.02 as they are written, a gravity worked out from a planet's mass and radius as 18.33
+  const n = (x: number): number => +x.toFixed(2);
+  el.replaceChildren(name, ` gravity ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³`);
 }
 
 export interface Choice { name: string; href: string; current: boolean; /** Why it cannot be chosen here, if it cannot. */ off?: string }

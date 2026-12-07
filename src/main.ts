@@ -2,7 +2,7 @@
 //
 //   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air; 5 the
 //                   mountain stage
-//   ?world=moon     another world: earth, moon, mars or titan
+//   ?world=moon     another world: earth, moon, mars, titan or lhs1140b (a super-Earth)
 //   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
@@ -50,8 +50,8 @@ function boot(query: URLSearchParams): void {
   const runs = (v: Vehicle): boolean => engineRuns(setUp(v), env);
   // a car whose engine cannot burn its fuel in this air is not driven here: the first car that can is
   const asked = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!, base = runs(asked) ? asked : VEHICLES.find(runs)!;
-  const vehicle = setUp(base), place = world.id[0]!.toUpperCase() + world.id.slice(1);
-  showEnvironment(byId('env'), world.id + (def.dome ? ' · under a dome' : ''), env);
+  const vehicle = setUp(base), place = world.name;
+  showEnvironment(byId('env'), world.name + (def.dome ? ' · under a dome' : ''), env);
   let view: View;
   try {
     view = createView(byId('view') as HTMLCanvasElement);
@@ -69,7 +69,7 @@ function boot(query: URLSearchParams): void {
     // the mountain stage is among the stages, numbered after the courses under a dome, so that old addresses hold
     ['stage', [...STAGES, ...MOUNTAIN_STAGES].map(s => { const i = COURSES.indexOf(s); return { name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }; })],
     ['dome', DOME_STAGES.map((s, i) => ({ name: s.name, href: link('stage', String(STAGES.length + i)), current: s === def }))],
-    ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
+    ['world', WORLDS.map(w => ({ name: w.name, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
   ]);
   view.show(stage, vehicle, world.id);

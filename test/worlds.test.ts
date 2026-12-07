@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
+import { EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { engineRuns, type Input, type Options } from '../src/sim/physics.ts';
 import { STAGES, roadAt } from '../src/sim/stage.ts';
@@ -17,12 +17,13 @@ import { autopilot, keysDriver, runRace } from './support.ts';
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false };
 
-test('the worlds are Earth and three more, each with its own gravity and air', () => {
+test('the worlds are Earth and four more, each with its own gravity and air', () => {
   assert.equal(WORLDS[0], EARTH);
-  assert.deepEqual(WORLDS.map(w => w.id), ['earth', 'moon', 'mars', 'titan']);
+  assert.deepEqual(WORLDS.map(w => w.id), ['earth', 'moon', 'mars', 'titan', 'lhs1140b']);
   for (const w of WORLDS) {
-    assert.ok(w.gravity > 0 && w.airDensity >= 0 && Object.isFrozen(w), w.id);
-    assert.ok(w === EARTH || w.gravity < EARTH.gravity, w.id + ': lighter than Earth');
+    assert.ok(w.gravity > 0 && w.airDensity >= 0 && Object.isFrozen(w) && w.name, w.id);
+    // the super-Earth is the one heavier than Earth
+    assert.ok(w === EARTH || (w === LHS_1140_B) === (w.gravity > EARTH.gravity), w.id + ': lighter than Earth, but for the super-Earth');
   }
   assert.ok(MOON.airDensity === 0 && MARS.airDensity < EARTH.airDensity / 50 && TITAN.airDensity > 4 * EARTH.airDensity);
   // oxygen is a part of the air: 23% of Earth's by mass, and almost none of the others'
@@ -57,7 +58,7 @@ test('an engine that burns its fuel in the air runs only where the air has the o
 test('a car set up for another gravity rests as high, with as much travel left, as it does on the gravity it was made for', () => {
   assert.equal(setUpFor(RALLY_CAR, RALLY_CAR.setupGravity), RALLY_CAR, 'for its own gravity it is itself');
   const before = JSON.stringify(RALLY_CAR), pad = makePad('gravel'), su = RALLY_CAR.setups.gravel;
-  for (const env of [MOON, MARS, { id: 'heavy', gravity: 19.62, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }]) {
+  for (const env of [MOON, MARS, { name: 'a test', id: 'heavy', gravity: 19.62, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }]) {
     const car = setUpFor(RALLY_CAR, env.gravity), r = env.gravity / EARTH.gravity, own = car.setups.gravel;
     assert.equal(car.setupGravity, env.gravity);
     assert.deepEqual([own.kf / su.kf, own.kr / su.kr, own.arbF / su.arbF, own.arbR / su.arbR].map(x => +x.toFixed(12)), [r, r, r, r].map(x => +x.toFixed(12)), 'springs and bars by the gravity');

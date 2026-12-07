@@ -88,7 +88,7 @@ test('the air that a moving car blows over a brake cools it in proportion to (de
 
 test('in no air a hot brake cools by radiation alone: 1/T³ grows in proportion to the time', () => {
   // with surroundings at 3 K, as in the shade under a black sky
-  const env: Environment = { id: 'vacuum, 3 K', gravity: MOON.gravity, airDensity: 0, oxygen: 0, temperature: 3, land: EARTH.land }, T0 = 900, seconds = 300;
+  const env: Environment = { name: 'a test', id: 'vacuum, 3 K', gravity: MOON.gravity, airDensity: 0, oxygen: 0, temperature: 3, land: EARTH.land }, T0 = 900, seconds = 300;
   for (const h of STEPS) {
     const v = heated(RALLY_CAR, {}), c = padCar(PAD, v, env);
     c.hold = true;

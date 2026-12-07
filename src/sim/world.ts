@@ -236,8 +236,9 @@ function buildScenery(st: Stage, land: Land): void {
 }
 
 /** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same
- *  road; and it is called by what it is on. */
+ *  road; where the loose ground is snow, a course on gravel is on snow; and it is called by what it is on. */
 export function landStage(def: StageDef, land: Land): StageDef {
+  if (!def.dome && def.surface === 'gravel' && land.looseSnow) return { ...def, surface: 'snow', label: land.snowName };
   if (def.dome || def.surface !== 'snow') return def.surface === 'gravel' && !land.plants ? { ...def, label: land.looseName } : def;
   return land.snow ? (land.snowName === def.label ? def : { ...def, label: land.snowName }) : { ...def, surface: 'gravel', label: land.looseName };
 }

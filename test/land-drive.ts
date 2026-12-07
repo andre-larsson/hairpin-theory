@@ -9,11 +9,12 @@ import { ELECTRIC, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, runRace } from './support.ts';
 
-export function driveBareLand(world: Environment): void {
+/** `damage`: what a scrape of the body may cost, where the gravity is heavier than the bump stops were made for. */
+export function driveBareLand(world: Environment, damage = 0): void {
   for (const def of STAGES) test(`on the bare land of ${world.id}, the autopilot drives ${def.id} to the finish in the electric car`, () => {
     const r = createRace(generateStage(def, world.land), setUpFor(ELECTRIC, world.gravity), world, { aids: true, auto: true }), { resets } = runRace(r, autopilot(0.9));
     assert.ok(r.result, 'finished');
-    assert.equal(resets, 0); assert.equal(r.car.damage, 0);
+    assert.equal(resets, 0); assert.ok(r.car.damage <= damage, `damage ${r.car.damage}`);
     const k = r.result.time / r.pace.refTime;
     assert.ok(k > 1.08 && k < 1.2, `${k.toFixed(3)} times the pace`);
   });

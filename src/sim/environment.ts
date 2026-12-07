@@ -1,8 +1,10 @@
-import { EARTH_LAND, MARS_LAND, MOON_LAND, TITAN_LAND, type Land } from './land.ts';
+import { EARTH_LAND, LHS_1140_B_LAND, MARS_LAND, MOON_LAND, TITAN_LAND, type Land } from './land.ts';
 
 /** The physical world a stage is driven in. The simulation takes it as an input and must not assume Earth. */
 export interface Environment {
   readonly id: string;
+  /** What it is called. */
+  readonly name: string;
   /** Acceleration of free fall, in m/s². */
   readonly gravity: number;
   /** Density of the air, in kg/m³. */
@@ -19,7 +21,7 @@ export interface Environment {
 
 /** Gravity and air are the values Loose Gravel has as literals, which `test/reference.test.ts` holds to the
  *  reference. Oxygen is 23.1% of the mass of dry air. */
-export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, land: EARTH_LAND });
+export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, land: EARTH_LAND });
 
 /** Other places to drive: the gravity at the ground and the density of the air there. The Moon has no air, the air
  *  of Mars is a sixtieth of Earth's, and Titan's is four and a half times as thick under a seventh of the gravity.
@@ -29,10 +31,34 @@ export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, ai
  *  by day the ground is at about 390 K, and a part under the car that sees half of it and half of the black sky
  *  gives off its heat as to surroundings at 330 K. Mars's air by day near the equator is at about 250 K, and Titan's
  *  is at 94 K by day and by night. */
-export const MOON: Environment = Object.freeze({ id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, land: MOON_LAND });
-export const MARS: Environment = Object.freeze({ id: 'mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, land: MARS_LAND });
-export const TITAN: Environment = Object.freeze({ id: 'titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, land: TITAN_LAND });
-export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN];
+export const MOON: Environment = Object.freeze({ id: 'moon', name: 'Moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, land: MOON_LAND });
+export const MARS: Environment = Object.freeze({ id: 'mars', name: 'Mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, land: MARS_LAND });
+export const TITAN: Environment = Object.freeze({ id: 'titan', name: 'Titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, land: TITAN_LAND });
+
+/** Earth's mass times the constant of gravitation, m³/s², and its equatorial radius, m: the IAU's nominal values
+ *  (Resolution B3, 2015), the Earth masses and Earth radii of the papers on planets of other stars. */
+export const GM_EARTH = 3.986004e14, R_EARTH = 6.3781e6;
+
+/** LHS 1140 b, a super-Earth 49 light years away, in the habitable zone of a red dwarf. Its mass is 5.60 ± 0.19
+ *  Earth masses and its radius 1.730 ± 0.025 Earth radii (Cadieux et al. 2024, ApJL 960, L3, from its transits and
+ *  the star's wobble): its gravity, from those, is 18.3 m/s², 1.87 times Earth's, more than any other world here.
+ *  Its density says that a tenth or more of its mass is water, likely ice over its rock; the climate models of the
+ *  same paper give it an ocean frozen over but for a patch under the star. It is taken to be locked to its star, as
+ *  the paper takes it, so the star stands still in its sky: at 51° up, as on every world here, the place is 39° from
+ *  the point under the star, on the ice.
+ *  Its air is not known: JWST's transits rule out air rich in hydrogen, and hint at nitrogen at 2.3σ (Cadieux et al.
+ *  2024, ApJL 970, L2), but do not rule out none. Ice in sunlight in vacuum would not last (at 250 K its vapour
+ *  pressure is 76 Pa), so ice speaks for some air. Here it is the air of the paper's models, 1 bar of nitrogen (their
+ *  400 ppm of carbon dioxide is left out): an assumption. NIST's density for nitrogen at 1 bar and 250 K is
+ *  1.3488 kg/m³ (the NIST Chemistry WebBook, Span et al. 2000). No oxygen: outside a dome only the electric car runs.
+ *  The temperature is an assumption too: the star gives that place 455 W/m² (0.43 of the light Earth gets, Cadieux
+ *  et al. 2024a, at 39° from the vertical), and snow that takes in half of it, as snow does of a red dwarf's light,
+ *  most of which is near infrared, where snow absorbs, comes to 252 K. Neither the air's warming nor the heat that
+ *  it carries to the night side is known: 250 K, −23 °C. */
+export const LHS_1140_B: Environment = Object.freeze({
+  id: 'lhs1140b', name: 'LHS 1140 b', gravity: GM_EARTH * 5.60 / (1.730 * R_EARTH) ** 2, airDensity: 1.3488, oxygen: 0, temperature: 250, land: LHS_1140_B_LAND,
+});
+export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN, LHS_1140_B];
 
 /** The air of a dome, which the dome keeps at 20 °C whatever the world outside it does. */
 export const DOME_TEMPERATURE = 293;

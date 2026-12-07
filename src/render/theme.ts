@@ -44,6 +44,12 @@ const bare = (road: number, shoulder: number, ground: number, rock: number, dust
   snow: { ...THEMES.snow, moss: false },
   tarmac: { ...THEMES.tarmac, shoulder, ground, rock, ferns: 0, dust, moss: false },
 });
+/** Snow on ice (LHS 1140 b): a course on loose ground is on snow (sim/world.ts, landStage), so the gravel's look is
+ *  the snow's; a sealed road runs through snow; the rock is ice. */
+const SNOW_ON_ICE: Record<Surface, Theme> = ((): Record<Surface, Theme> => {
+  const snow: Theme = { ...THEMES.snow, rock: L.ICE, ferns: 0, moss: false };
+  return { gravel: snow, snow, tarmac: { ...THEMES.tarmac, shoulder: L.SNOW, ground: L.SNOW, rock: L.ICE, ferns: 0, dust: THEMES.snow.dust, moss: false } };
+})();
 /** The look of each land (sim/land.ts), by the surface of the course. */
 export const LAND_THEMES: Record<Land['id'], Record<Surface, Theme>> = {
   earth: THEMES,
@@ -51,6 +57,7 @@ export const LAND_THEMES: Record<Land['id'], Record<Surface, Theme>> = {
   moon: bare(L.MOON_ROAD, L.MOON_SHOULDER, L.REGOLITH, L.ROCK, [0.5, 0.5, 0.49]),
   mars: bare(L.MARS_ROAD, L.MARS_SHOULDER, L.MARS, L.MARS_ROCK, [0.62, 0.43, 0.3]),
   titan: bare(L.TITAN_ROAD, L.TITAN_SHOULDER, L.TITAN, L.ICE, [0.45, 0.39, 0.31]),
+  lhs1140b: SNOW_ON_ICE,
 };
 /** How a stage looks: by its surface, on its land, and under a dome by the dome. */
 export const themeOf = (def: StageDef, land: Land = EARTH_LAND): Theme => (def.dome ? DOME_THEMES : LAND_THEMES[land.id])[def.surface];

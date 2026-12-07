@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { PLACES, RGB_UM, SOLAR_CONSTANT, SURROUND, henyeyGreenstein, lightAt, luminance, twoStream, type Lighting } from '../src/render/light.ts';
 import { shadowBox } from '../src/render/shadow-box.ts';
 import { FAR_REACH, buildFarLand } from '../src/render/far-land.ts';
-import { DOME_STAGES, STAGES, gridH } from '../src/sim/stage.ts';
+import { DOME_STAGES, MOUNTAIN_STAGES, STAGES, gridH } from '../src/sim/stage.ts';
 import { vnorm, type Vec3 } from '../src/sim/util.ts';
 import { generateStage } from '../src/sim/world.ts';
 
@@ -90,7 +90,7 @@ test('under a dome the panels spread the light: no beam, an even sky, clean air;
 });
 
 test('the far land carries the stage\'s land out to 6 km, under it where they meet, with no hole', () => {
-  for (const def of STAGES) {
+  for (const def of [...STAGES, ...MOUNTAIN_STAGES]) {      // the mountain stage: its valley's walls stand tall where the two meet
     const st = generateStage(def), far = buildFarLand(st)!, n = far.mesh.nv, f = new Float32Array(far.mesh.verts.buffer, far.mesh.verts.byteOffset, n * 8);
     let minX = Infinity, maxX = -Infinity, under = 0, met = 0;
     for (let i = 0; i < n; i++) {

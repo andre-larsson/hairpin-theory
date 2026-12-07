@@ -15,8 +15,8 @@ import { ELECTRIC, RALLY_CAR, setUpFor, type Vehicle } from '../src/sim/vehicle.
 import { fullState } from './support.ts';
 
 const st: Stage = generateStage(STAGES[0]!);      // north-cut: gravel
-const MOON: Environment = { id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, land: EARTH.land };
-const HEAVY: Environment = { id: 'heavy', gravity: 24.79, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land };
+const MOON: Environment = { name: 'a test', id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, land: EARTH.land };
+const HEAVY: Environment = { name: 'a test', id: 'heavy', gravity: 24.79, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land };
 const AIDS: Options = { aids: true, auto: true };
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const SUBSTEP = STEP / 4;
@@ -47,7 +47,7 @@ for (const env of [{ ...EARTH, airDensity: 0 }, MOON, HEAVY]) test(`with no air 
 test('the drag of the air grows with its density and with the drag area of the car, and is nothing in no air', () => {
   const v0 = 40, wide: Vehicle = { ...RALLY_CAR, cdA: RALLY_CAR.cdA * 2 };
   const lost = (vehicle: Vehicle, airDensity: number): number => {
-    const c = carAt(vehicle, { id: 'test', gravity: 0, airDensity, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }, 60);
+    const c = carAt(vehicle, { name: 'a test', id: 'test', gravity: 0, airDensity, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }, 60);
     c.vel = [c.fwd[0] * v0, c.fwd[1] * v0, c.fwd[2] * v0];
     carStep(c, NOTHING, STEP, AIDS);
     return v0 - (c.vel[0] * c.fwd[0] + c.vel[1] * c.fwd[1] + c.vel[2] * c.fwd[2]);
@@ -113,7 +113,7 @@ test('what helps the driver acts at the speeds that the gravity gives', () => {
   near(car(MOON).brakeRelease, 0.2 * MOON.gravity / EARTH.gravity, 1e-12, 'the share of the brake that the aid leaves on a locking wheel');
   assert.equal(car({ ...EARTH, gravity: 60 }).brakeRelease, 1, 'it never adds to the brake');
   // and with no gravity at all there is no such speed, but every answer is still a number
-  const none: Environment = { id: 'none', gravity: 0, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }, floating = carAt(RALLY_CAR, none, 60);
+  const none: Environment = { name: 'a test', id: 'none', gravity: 0, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }, floating = carAt(RALLY_CAR, none, 60);
   carStep(floating, { steer: 0.5, throttle: 1, brake: 0, analog: false }, STEP, { aids: true, auto: true });
   const drive = autoDrive(floating, buildPace(st, RALLY_CAR, none), 0.9);
   for (const x of [floating.steerAngle, drive.steer, drive.throttle, drive.brake, ...floating.pos, ...floating.vel, ...floating.w]) assert.ok(Number.isFinite(x), 'with no gravity: ' + x);

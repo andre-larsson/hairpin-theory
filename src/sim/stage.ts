@@ -83,9 +83,11 @@ export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: 
 };
 
 /** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
- *  grass: as rough and as deep as Earth's grass, until the world's ground is measured (an assumption). */
+ *  grass: as rough and as deep as Earth's grass, until the world's ground is measured (an assumption). Where the
+ *  loose ground is snow, the verge and the ground off a sealed road are a snow course's. */
 export function groundOf(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone] {
   const g = GROUND[st.def.surface];
+  if (st.land.looseSnow && st.def.surface !== 'snow') return [g[0], GROUND.snow[1], GROUND.snow[2]];
   return st.land.plants || g[2].kind !== 'grass' ? g : [g[0], g[1], { ...g[2], kind: 'gravel' }];
 }
 

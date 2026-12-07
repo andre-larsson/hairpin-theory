@@ -16,6 +16,8 @@ export const RGB_UM: Vec3 = [0.65, 0.55, 0.45];
 export const SOLAR_CONSTANT = 1361;
 /** The sun's angular radius at 1 AU, rad (its diameter, 1.392e9 m, seen from 1.496e11 m). */
 export const SUN_RADIUS_1AU = 0.004652;
+/** The Sun's effective temperature, K (IAU 2015 Resolution B3). */
+export const SUN_TEMPERATURE = 5772;
 /** Rec. 709 luminance of a linear colour. */
 export const luminance = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -33,6 +35,9 @@ export interface Air {
 export interface Place {
   /** Distance from the sun, AU. */
   au: number;
+  /** A star that is not the Sun: its temperature, K, and its radius in the Sun's. Its light is a black body's at
+   *  that temperature, against the Sun's taken as one at 5772 K, by channel; none: the Sun. */
+  star?: { temperature: number; radius: number };
   /** Radius of the body, m: the land bends away by d²/2R. */
   radius: number;
   air: Air | null;
@@ -79,16 +84,28 @@ const MARS_AIR: Air = { tau: [0.6, 0.6, 0.6], albedo: [0.975, 0.797, 0.69], g: [
 // al. give about 10% of all sunlight, against 57% on Earth.
 const titanTau = (um: number): number => 8 * (um / 0.55) ** -(Math.log(8 / 2.7) / Math.log(1.08 / 0.55));
 const TITAN_AIR: Air = { tau: RGB_UM.map(titanTau) as Vec3, albedo: [0.96, 0.93, 0.86], g: [0.65, 0.65, 0.65], height: 80000 };
+// LHS 1140 b: 1 bar of nitrogen at 250 K under 18.33 m/s² (an assumption: see sim/environment.ts). Molecules scatter
+// in proportion to how many stand over a square metre, p/g: 1000 hPa over 18.33 m/s² against Hansen & Travis's
+// 1013.25 hPa over 9.80665 m/s², 0.53 of Earth's. Nitrogen is taken to scatter as much per kilogram as Earth's air,
+// four fifths of which it is (an assumption). The height is RT/Mg, 4.05 km. No dust or haze is known: none.
+const LHS_1140_B_AIR: Air = {
+  tau: RGB_UM.map(um => rayleigh(um) * (1000 / 18.33) / (1013.25 / 9.80665)) as Vec3, albedo: [1, 1, 1], g: [0, 0, 0],
+  height: 8.314462618 * 250 / (0.0280134 * 18.33),
+};
 
 // What the land reflects. Moon: normal albedo 6-10% in the maria and 12-18% in the highlands at 0.55 µm (the review in
 // arXiv:2511.08503), and a little redder than grey. Mars: bright soil reflects red three times as well as blue (the red
 // slope of its spectrum; the numbers are an approximation of it). Earth: forest and grass about 0.15, fresh snow about
 // 0.8. Titan: about 0.15, a little red (an assumption, near what DISR's surface spectrum shows).
 export const PLACES: Record<string, Place> = {
+
   earth: { au: 1, radius: 6.371e6, air: earthAir(), ground: [0.15, 0.15, 0.12], clouds: true },
   moon: { au: 1, radius: 1.7374e6, air: null, ground: [0.13, 0.12, 0.11], clouds: false },
   mars: { au: 1.524, radius: 3.3895e6, air: MARS_AIR, ground: [0.3, 0.17, 0.09], clouds: false },
   titan: { au: 9.58, radius: 2.5747e6, air: TITAN_AIR, ground: [0.17, 0.15, 0.12], clouds: false },
+  // LHS 1140 b (sim/environment.ts): an M4.5 dwarf of 3096 ± 48 K and 0.2159 ± 0.0030 the Sun's radius, 0.0946 ±
+  // 0.0017 AU away (Cadieux et al. 2024, ApJL 960, L3); the planet's radius 1.730 Earth radii. Snow everywhere.
+  lhs1140b: { au: 0.0946, star: { temperature: 3096, radius: 0.2159 }, radius: 1.730 * 6.3781e6, air: LHS_1140_B_AIR, ground: [0.8, 0.8, 0.8], clouds: false },
 };
 export const SNOW_GROUND: Vec3 = [0.8, 0.8, 0.8];
 /** What the frosted panels of a dome let through, all of it spread: an assumption. */
@@ -99,6 +116,16 @@ export const DOME_PANELS = 0.8;
 export const SURROUND = 0.1;
 /** The same on bare land, where only the edges of craters and hills stand around a level surface: an assumption. */
 export const SURROUND_BARE = 0.02;
+
+/** A black body's spectral radiance at λ µm and T K, without its constant factors: 1 / λ⁵ (e^(hc/λkT) − 1). */
+export const planck = (um: number, kelvin: number): number => 1 / (um ** 5 * Math.expm1(14387.77 / (um * kelvin)));
+/** What a star of that temperature and radius (in the Sun's) gives in each channel at a distance, against the Sun at
+ *  the same distance: its radiance against a black body at the Sun's temperature, times its disc's area. A real
+ *  red dwarf's visible light is less than a black body's (its molecules absorb in bands): an assumption. The Sun's
+ *  own light is white here: one in every channel. */
+export function starLight(kelvin: number, radius: number): Vec3 {
+  return RGB_UM.map(um => planck(um, kelvin) / planck(um, SUN_TEMPERATURE) * radius * radius) as Vec3;
+}
 
 /** Two-stream transmission and reflection of a layer of optical depth `tau` for light that comes from all of a
  *  hemisphere (hemispheric mean; Meador & Weaver 1980, J. Atmos. Sci. 37, 630). */
@@ -136,11 +163,13 @@ export interface Lighting {
 /** The light at a place with the sun in `sunDir`. Under a dome the panels spread the outside light and no beam gets
  *  through; on Titan that is too little, and a dome is lit by lamps with sunlight's colour. */
 export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?: boolean; bare?: boolean } = {}): Lighting {
-  const mu = Math.max(0.02, sunDir[1]), e0 = SOLAR_CONSTANT / (place.au * place.au), air = place.air;
+  const mu = Math.max(0.02, sunDir[1]), sunlight = SOLAR_CONSTANT / (place.au * place.au), air = place.air;
+  const tint = place.star ? starLight(place.star.temperature, place.star.radius) : null;
   const ground = opt.snow ? SNOW_GROUND : place.ground;
   const beam: number[] = [], diffuse: number[] = [], zenith: number[] = [], horizon: number[] = [], aureole: number[] = [], ext: number[] = [];
   let g = 0;
   for (let c = 0; c < 3; c++) {
+    const e0 = tint ? sunlight * tint[c]! : sunlight;
     if (!air) { beam.push(e0); diffuse.push(0); zenith.push(0); horizon.push(0); aureole.push(0); ext.push(0); continue; }
     const tau = air.tau[c]!, w = air.albedo[c]!, gc = air.g[c]!;
     const direct = Math.exp(-tau / mu);                                    // Beer-Lambert along the slant path
@@ -185,7 +214,7 @@ export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?
     sunDir, sun: s(sun), sky: s(above), ground: s(below), skyShare: luminance(above) / luminance(lit),
     // a radiance L is drawn as the level surface that would shine with it: π L, in the same exposure
     zenith: s(glowZenith, Math.PI), horizon: s(glowHorizon, Math.PI), aureole: s(glow), g,
-    sunRadius: SUN_RADIUS_1AU / place.au, disc: most > 1e-3 ? discCol.map(x => x / most) as Vec3 : [0, 0, 0],
+    sunRadius: SUN_RADIUS_1AU * (place.star?.radius ?? 1) / place.au, disc: most > 1e-3 ? discCol.map(x => x / most) as Vec3 : [0, 0, 0],
     extinction, curvature: 1 / (2 * place.radius), clouds: place.clouds && !opt.dome, exposure: k,
   };
 }
