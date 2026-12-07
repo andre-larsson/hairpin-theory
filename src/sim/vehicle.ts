@@ -23,6 +23,16 @@ export interface Tyre {
  *  cb, cr: damping in bump and in rebound, N per m/s.  bump: travel from rest to the bump stop.  arbF, arbR: anti-roll bars, N/m. */
 export interface Setup { cgH: number; kf: number; kr: number; cb: number; cr: number; bump: number; arbF: number; arbR: number }
 
+/** A part of the car that heat goes into and leaves: a brake, whose disc takes the heat of the pads' friction, or an
+ *  electric motor with its coolant. The heat leaves by the air that the car's speed blows over it (forced
+ *  convection), by the air that rises from it (natural convection) and by radiation.
+ *  cap: heat capacity, J/K.
+ *  hA: W/K that moving air takes away, in air of 1.2 kg/m³ at 30 m/s. It goes with (density × speed) to the power 0.8.
+ *  still: W/K that still air takes away, in air of 1.2 kg/m³ under 9.81 m/s². It goes with the square root of the
+ *    density and the fourth root of the gravity, since warm air rises because it is lighter.
+ *  eA: the area that radiates, m², times its emissivity. */
+export interface Thermal { cap: number; hA: number; still: number; eA: number }
+
 /** What every vehicle has, whatever turns its wheels: the body, the wheels and their differentials, the brakes, the
  *  steering, the air, the suspension and the tyres, and the numbers of the reference speeds. */
 interface Body {
@@ -58,6 +68,8 @@ interface Body {
   cdA: number; clA: number;
   /** Brake torque per wheel at full pedal, N m. The handbrake adds to the rear. */
   brakeF: number; brakeR: number; handbrake: number;
+  /** Each front brake and each rear brake as a part that heat goes into. */
+  brakeHeatF: Thermal; brakeHeatR: Thermal;
   // ---- suspension and tyres ----
   /** Stiffness of the bump stops, N/m. */
   bumpStop: number;
@@ -110,6 +122,11 @@ export interface Motor {
   inertia: number;
   /** With the throttle closed: the most torque, N m, and power, W, that the motor takes back. */
   regenTorque: number; regenPower: number;
+  /** Of the power through the motor and its inverter, the share that is not lost as heat in them: of the power drawn
+   *  from the battery when it drives, of the power taken from the wheels when it brakes. */
+  efficiency: number;
+  /** The motor with its coolant and radiator, as a part that its losses go into. */
+  heat: Thermal;
 }
 
 /** A car driven by electric motors, one on each driven axle, with no clutch, no gearbox and nothing between the axles.
@@ -133,6 +150,13 @@ const EARTH_OXYGEN = EARTH.oxygen;
 
 const grip = (mu: number, apDeg: number, kp: number, fall: number, rr: number): TyreGrip => ({ mu, tanAp: Math.tan(apDeg * DEG), kp, fall, rr });
 
+// Brake discs of cast iron, which takes about 500 J per kg and kelvin between 20 and 600 °C. The name is the
+// diameter in mm, and V for a vented disc, which the air also cools from inside through its vanes. A vented disc of
+// 300 mm weighs about 7 kg; at 30 m/s air takes some 170 W/(m² K) from the 0.2 m² of its faces and vanes, and still air
+// about 10. Oxidised iron radiates with an emissivity of about 0.8, from the faces that the pads and the wheel do
+// not cover. kg: the disc's mass; area: of its faces and vanes, m².
+const disc = (kg: number, area: number, vented: boolean): Thermal => ({ cap: kg * 500, hA: area * (vented ? 175 : 150), still: area * 10, eA: area * (vented ? 0.35 : 0.5) * 0.8 });
+
 /** Loose Gravel's car: a four-wheel-drive rally car with a turbo. `test/reference.test.ts` holds it to the reference. */
 export const RALLY_CAR: CombustionVehicle = {
   id: 'rally-car', name: 'Four-wheel drive', powertrain: 'combustion',
@@ -150,6 +174,7 @@ export const RALLY_CAR: CombustionVehicle = {
   driveFront: 0.5, diffC: 140, diffCMax: 700, diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
   maxLock: 33 * DEG, cdA: 0.72, clA: 0.3,
   brakeF: 1900, brakeR: 1050, handbrake: 2800,
+  brakeHeatF: disc(7, 0.2, true), brakeHeatR: disc(4.5, 0.12, false),
   bumpStop: 160000,
   setupGravity: 9.81,
   setups: {
@@ -183,6 +208,7 @@ export const CLASSIC: CombustionVehicle = {
   driveFront: 0, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 150, diffRMax: 600,
   maxLock: 36 * DEG, cdA: 0.68, clA: 0.12,
   brakeF: 1650, brakeR: 800, handbrake: 2400,
+  brakeHeatF: disc(5.5, 0.17, true), brakeHeatR: disc(3.5, 0.1, false),
   bumpStop: 150000,
   setupGravity: 9.81,
   setups: {
@@ -215,6 +241,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
   driveFront: 1, diffC: 0, diffCMax: 0, diffF: 120, diffFMax: 500, diffR: 0, diffRMax: 0,
   maxLock: 34 * DEG, cdA: 0.66, clA: 0.15,
   brakeF: 1750, brakeR: 750, handbrake: 2600,
+  brakeHeatF: disc(5.5, 0.17, true), brakeHeatR: disc(3.5, 0.1, false),
   bumpStop: 150000,
   setupGravity: 9.81,
   setups: {
@@ -240,11 +267,14 @@ export const ELECTRIC: ElectricVehicle = {
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
   wheelI: 1.3,
-  front: { torque: 190, power: 95000, maxRpm: 16000, ratio: 9, inertia: 0.04, regenTorque: 40, regenPower: 30000 },
-  rear: { torque: 240, power: 125000, maxRpm: 16000, ratio: 9, inertia: 0.05, regenTorque: 50, regenPower: 40000 },
+  front: { torque: 190, power: 95000, maxRpm: 16000, ratio: 9, inertia: 0.04, regenTorque: 40, regenPower: 30000, efficiency: 0.93,
+    heat: { cap: 30000, hA: 160, still: 8, eA: 0.3 } },
+  rear: { torque: 240, power: 125000, maxRpm: 16000, ratio: 9, inertia: 0.05, regenTorque: 50, regenPower: 40000, efficiency: 0.93,
+    heat: { cap: 38000, hA: 200, still: 10, eA: 0.35 } },
   diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
   maxLock: 33 * DEG, cdA: 0.7, clA: 0.3,
   brakeF: 2100, brakeR: 1200, handbrake: 2800,
+  brakeHeatF: disc(8, 0.22, true), brakeHeatR: disc(4.5, 0.12, false),
   bumpStop: 170000,
   setupGravity: 9.81,
   setups: {
@@ -272,8 +302,11 @@ export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, EL
  *    closed alike; the inertia of the engine or the rotors with the gravity, so that the wheels spin up as they did;
  *    the couplings of the differentials so that they bind the wheels as much as before; the brakes with the
  *    gravity, so that the pedal does as much; and the pace's power and top speed alike.
- *  The parts that are what they are stay: the body, the tyres, the bump stops, the motors' top speed, and the air
- *  that an engine is tuned for. For the gravity the vehicle is set up for already, it is the vehicle itself. */
+ *  The parts that are what they are stay: the body, the tyres, the bump stops, the motors' top speed and efficiency,
+ *  the brake discs and the motors as parts that heat goes into, and the air that an engine is tuned for. So under a
+ *  lower gravity, where every speed is smaller by the square root of the gravity ratio, the brakes and the motors
+ *  turn in proportion to the gravity less energy into heat, in the same parts: they run cooler. For the gravity the
+ *  vehicle is set up for already, it is the vehicle itself. */
 export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
   if (gravity === vehicle.setupGravity) return vehicle;
   if (!(gravity > 0)) throw new RangeError(`no car can be set up for a gravity of ${gravity} m/s²`);

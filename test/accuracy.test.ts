@@ -17,10 +17,10 @@ import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, setUpFor, type CombustionVeh
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const STEPS = [STEP / 4, STEP / 8] as const;      // the substep of the game, and half of it
-const AIRLESS = (gravity: number): Environment => ({ id: 'no air, ' + gravity, gravity, airDensity: 0, oxygen: 0 });
+const AIRLESS = (gravity: number): Environment => ({ id: 'no air, ' + gravity, gravity, airDensity: 0, oxygen: 0, temperature: EARTH.temperature });
 /** Earth's air under another gravity: for a test that needs an engine that burns its fuel in the air, with a car that
  *  the air does not touch (`dragless`), so that it drives as in no air. */
-const BREATHABLE = (gravity: number): Environment => ({ id: 'breathable air, ' + gravity, gravity, airDensity: EARTH.airDensity, oxygen: EARTH.oxygen });
+const BREATHABLE = (gravity: number): Environment => ({ id: 'breathable air, ' + gravity, gravity, airDensity: EARTH.airDensity, oxygen: EARTH.oxygen, temperature: EARTH.temperature });
 const dragless = <V extends Vehicle>(v: V): V => ({ ...v, cdA: 0, clA: 0 });
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false }, AIDED: Options = { aids: true, auto: false };
@@ -154,7 +154,7 @@ test('in air a car with locked wheels stops sooner, by the drag and by the downf
   const still = brakingDistance(rested('gravel', car, AIRLESS(9.81), STEPS[0]), RAW, STEPS[0], v0, v1).d;
   let before = still;
   for (const airDensity of [1.2, 5.4]) {
-    const env: Environment = { id: 'air of ' + airDensity, gravity: 9.81, airDensity, oxygen: airDensity * EARTH.oxygen / EARTH.airDensity };
+    const env: Environment = { id: 'air of ' + airDensity, gravity: 9.81, airDensity, oxygen: airDensity * EARTH.oxygen / EARTH.airDensity, temperature: EARTH.temperature };
     const runs = STEPS.map(h => { const c = rested('gravel', car, env, h); return { ...brakingDistance(c, RAW, h, v0, v1), H: c.rideH }; });
     const mu = (front * car.b + rear * car.a) / (L + (rear - front) * runs[0]!.H);      // of the load on the four tyres, what slows the car
     const A = mu * car.mass * env.gravity, B = 0.5 * airDensity * (mu * car.clA + car.cdA), expected = car.mass / (2 * B) * Math.log((A + B * v0 * v0) / (A + B * v1 * v1));
@@ -364,7 +364,7 @@ function topSpeed(v: CombustionVehicle, surface: Surface, env: Environment, gear
 
 test('in a gear the car is as fast as the air, the limiter or the grip lets it be', () => {
   // Air as thick as Titan's with as much oxygen in it as Earth's air has, under Earth's gravity and under Titan's.
-  const thick: Environment = { id: 'thick air', gravity: 9.81, airDensity: 5.4, oxygen: 5.4 * EARTH.oxygen / EARTH.airDensity }, titan: Environment = { ...thick, id: 'thick air, low gravity', gravity: TITAN.gravity };
+  const thick: Environment = { id: 'thick air', gravity: 9.81, airDensity: 5.4, oxygen: 5.4 * EARTH.oxygen / EARTH.airDensity, temperature: EARTH.temperature }, titan: Environment = { ...thick, id: 'thick air, low gravity', gravity: TITAN.gravity };
   const car = padVehicle(RALLY_CAR, 'gravel');
   for (const [env, gear, by, rel] of [[EARTH, 5, 'limiter', 0.003], [thick, 5, 'air', 0.003], [thick, 4, 'air', 0.003], [BREATHABLE(MARS.gravity), 5, 'limiter', 0.003], [titan, 5, 'grip', 0.01]] as const) {
     const what = `${env.id}, gear ${gear}`, guess = topSpeed(car, 'gravel', env, gear, car.setups.gravel.cgH);

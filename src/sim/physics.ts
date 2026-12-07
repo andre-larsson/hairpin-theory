@@ -10,13 +10,15 @@ import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen,
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, GROUND, groundAt, projectStage, roadAt, type Ground, type GroundZone, type Stage } from './stage.ts';
-import { breath, type CombustionVehicle, type Motor, type Setup, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
+import { breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
   k: number; free: number; cmax: number; rest: number;
   omega: number; angle: number; comp: number; load: number; contact: boolean; hint: number; zone: number; slip: number; slipX: number; slipY: number;
   nx: number; ny: number; nz: number; rx: number; ry: number; rz: number; fz: number; cpx: number; cpy: number; cpz: number;
+  /** The temperature of the wheel's brake, K. */
+  brakeTemp: number;
 }
 export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean };
 export interface Car {
@@ -40,6 +42,8 @@ export interface Car {
   s: number; d: number; hint: number; zone: number; speed: number; speedF: number; slide: number; spin: number; air: number; onGround: number;
   /** How many points of the body were in the ground in the last substep. */
   bodyOnGround: number;
+  /** The temperature of the front motor and of the rear motor, K: the world's where the car has no such motor. */
+  motorTemp: [front: number, rear: number];
   events: CarEvent[];
 }
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
@@ -79,6 +83,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
     damage: 0, pull: 0,
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
+    motorTemp: [env.temperature, env.temperature],
     events: [],
   };
   for (let i = 0; i < 4; i++) {
@@ -88,6 +93,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
       k: front ? su.kf : su.kr, free: sp.top + su.cgH - sp.R + cs, cmax: cs + su.bump, rest,
       omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0,
       nx: 0, ny: 1, nz: 0, rx: 0, ry: 0, rz: 0, fz: 0, cpx: 0, cpy: 0, cpz: 0,
+      brakeTemp: env.temperature,
     });
   }
   return c;
@@ -203,12 +209,43 @@ const REGEN_FADE = 300;      // rpm of a motor below which it takes back less, a
  *  Its torque up to its base speed, its power above it, nothing at its top speed; with the throttle closed it takes
  *  back what it can as a generator, against the way it turns. Damage costs it power as it costs an engine. */
 function motorTorque(m: Motor, w: number, dir: number, thr: number, damage: number): number {
+  _shaft = 0;
   if (dir === 0) return 0;
   const wm = Math.abs(w * m.ratio), rpm = wm * 60 / TAU;
   const drive = thr * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * (1 - 0.35 * damage);
   const regen = (1 - thr) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE);
-  return (dir * drive - Math.sign(w) * regen) * m.ratio * REDUCTION;
+  const shaft = dir * drive - Math.sign(w) * regen;
+  _shaft = shaft;
+  return shaft * m.ratio * REDUCTION;
 }
+/** The torque on the shaft of the motor that motorTorque was last asked about, N m. */
+let _shaft = 0;
+
+/** The heat, J, that a motor turns its work into in dt seconds, as its shaft gives `shaft` N m at w rad/s of the axle:
+ *  of the power drawn from the battery when it drives, and of the power taken from the wheels when it brakes, the
+ *  share that its efficiency does not pass on. */
+function motorLoss(m: Motor, shaft: number, w: number, dt: number): number {
+  const p = shaft * w * m.ratio;
+  return dt * (p > 0 ? p * (1 / m.efficiency - 1) : -p * (1 - m.efficiency));
+}
+
+const SIGMA = 5.670374419e-8;      // the Stefan–Boltzmann constant, W/(m² K⁴)
+// The air and the gravity that a part's cooling is given for (Thermal in vehicle.ts): air of 1.2 kg/m³ at 30 m/s, under 9.81 m/s².
+const COOL_AIR = 1.2, COOL_SPEED = 30, COOL_GRAVITY = 9.81;
+
+/** The temperature of a part after dt seconds in which `heat` J went into it. `flow` is what the moving air does
+ *  here, and `rise` what still air does, each as a share of what they do in the air that the part's numbers are given
+ *  for; the rest is radiation to surroundings at the temperature of the world. */
+function warm(t: number, heat: number, th: Thermal, flow: number, rise: number, env: Environment, dt: number): number {
+  const ta = env.temperature;
+  return t + (heat - dt * ((th.hA * flow + th.still * rise) * (t - ta) + th.eA * SIGMA * (t * t * t * t - ta * ta * ta * ta))) / th.cap;
+}
+/** What moving air does here, as a share of what it does in Earth's air at 30 m/s: forced convection goes with the
+ *  density of the air times its speed, to the power 0.8. */
+export const airFlow = (airDensity: number, speed: number): number => Math.pow(airDensity * speed / (COOL_AIR * COOL_SPEED), 0.8);
+/** What still air does here, as a share of what it does in Earth's air and gravity: natural convection goes with the
+ *  square root of the density and the fourth root of the gravity. */
+export const airRise = (airDensity: number, gravity: number): number => Math.sqrt(airDensity / COOL_AIR) * Math.sqrt(Math.sqrt(Math.max(0, gravity) / COOL_GRAVITY));
 
 /** The share of the driver's throttle that an inverter lets through: all of it while the wheels, whose surface moves at
  *  u, slip on the ground at v by no more than kp (the slip at which the tyre grips best), and none at twice that.
@@ -220,6 +257,7 @@ function spinLimit(u: number, v: number, dir: number, kp: number, floor: number)
 }
 
 const _ct = [{}, {}, {}, {}] as [Contact, Contact, Contact, Contact];
+const _braked = new Float64Array(4);      // the heat that each wheel's brake took in this substep, J
 function carSub(c: Car, dt: number, opt: Options): void {
   const st = c.st, P = c.pos, V = c.vel, W = c.w, su = c.su, sp = c.spec, env = c.env;
   carBasis(c);
@@ -230,6 +268,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
   // ---- engine or motors ----
   const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2;
   let Tf = 0, Tr = 0, reflF = 0, reflR = 0;      // the torque that reaches each axle, and the inertia of the engine or a motor as each front and each rear wheel feels it
+  let shaftF = 0, shaftR = 0;                     // the torque on the shaft of the front and of the rear motor in this substep, N m
   // with aids, the drive is held to the wheelspin at which the tyres grip best (see spinLimit)
   const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? c.tyre.grip[0].kp : 0, floor = 3 * c.speedScale, dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0;
   if (sp.powertrain === 'combustion') {
@@ -269,8 +308,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
     const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear;
     c.boost = 0;
-    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage); reflF = mF.inertia * mF.ratio * mF.ratio / 2; }
-    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage); reflR = mR.inertia * mR.ratio * mR.ratio / 2; }
+    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
+    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
     c.rpm = mR ? Math.abs(wR * mR.ratio) * 60 / TAU : mF ? Math.abs(wF * mF.ratio) * 60 / TAU : 0;
   }
   // the differential of each axle shares its torque evenly, with a viscous coupling across it
@@ -326,7 +365,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const I = sp.wheelI + (w.front ? reflF : reflR);
     if (!ct.on) {            // in the air: the wheel spins freely
       w.omega += dt * drive / I;
+      const spun = w.omega;
       const db = dt * brakeT / I; w.omega = Math.abs(w.omega) <= db ? 0 : w.omega - Math.sign(w.omega) * db;
+      _braked[i] = 0.5 * I * (spun * spun - w.omega * w.omega);
       w.angle += w.omega * dt; w.slip = 0; continue;
     }
     const S = ct.S, nx = ct.nx, ny = ct.ny, nz = ct.nz, Fn = Math.max(0, ct.F);
@@ -345,7 +386,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
     if (opt.aids && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (1 - 1.7 * S.kp)) brakeT *= c.brakeRelease;      // the brake lets go of a locking wheel
     const F0 = flong(w.omega), dF = Math.max(0, (flong(w.omega + 0.5) - F0) / 0.5);
     let om = w.omega + dt * (drive - F0 * sp.R) / I / (1 + dt * dF * sp.R / I);
+    const spun = om;
     const db = dt * brakeT / I; om = Math.abs(om) <= db ? 0 : om - Math.sign(om) * db;
+    _braked[i] = 0.5 * I * (spun * spun - om * om);      // what the brake took from the wheel (and from what turns with it) is heat in the brake
     w.omega = om; w.angle += om * dt;
     const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY);
     let Fl = 0, Fs = 0;
@@ -357,6 +400,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
     w.slip = rho; w.slipX = sX; w.slipY = sY;
     const sl = Math.min(2, Math.max(0, rho - 0.7)) * Math.min(1, Fn / 2500) * smooth(1.5, 6, Math.abs(vlong) + Math.abs(vlat) + Math.abs(om * sp.R - vlong));
     c.slide += sl * 0.25; c.spin += Math.abs(om * sp.R - vlong) * 0.25;
+  }
+
+  // ---- heat: the brakes and the motors warm with the work they do, and the air and radiation cool them ----
+  const flow = airFlow(env.airDensity, speed), rise = airRise(env.airDensity, env.gravity);
+  for (let i = 0; i < 4; i++) { const w = wh[i]!; w.brakeTemp = warm(w.brakeTemp, _braked[i]!, w.front ? sp.brakeHeatF : sp.brakeHeatR, flow, rise, env, dt); }
+  if (sp.powertrain === 'electric') {
+    // the work of each shaft, at the mean of the speeds that its axle turned at in this substep
+    if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, flow, rise, env, dt);
+    if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, flow, rise, env, dt);
   }
 
   // ---- air ----
