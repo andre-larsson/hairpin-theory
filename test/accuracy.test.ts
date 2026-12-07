@@ -145,6 +145,30 @@ test('with locked wheels a car stops in the distance that its grip and the gravi
   }
 });
 
+test('below what the tyres hold, a car slows as its brakes say: their torque over the wheel\'s radius, against the mass and the wheels\' inertia', () => {
+  // m a = F and F R = T - I a / R at each wheel, so a = sum(T) / (R (m + sum(I) / R²)). No couplings between the
+  // wheels, no engine, no rolling resistance, no air; the deceleration from 18 to 8 m/s, where the pedal is down.
+  for (const surface of ['gravel', 'tarmac'] as const) for (const [env, pedal] of [[AIRLESS(9.81), 0.3], [AIRLESS(9.81), 0.15], [MOON, 0.05]] as const) {
+    const car = padVehicle({ ...RALLY_CAR, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 0, diffRMax: 0 }, surface, { road: { rr: 0 } });
+    const torque = 2 * pedal * (car.brakeF + car.brakeR), expected = torque / (car.R * (car.mass + 4 * car.wheelI / (car.R * car.R)));
+    const decel = STEPS.map(h => {
+      const c = rested(surface, car, env, h);
+      launch(c, 20); c.gear = 0;
+      let t = 0, t0 = NaN;
+      for (let n = 0; n < 60 / h && c.speed > 8; n++) {
+        const v = c.speed;
+        step(c, { steer: 0, throttle: 0, brake: pedal, analog: true }, RAW, h); t += h;
+        if (v > 18 && c.speed <= 18) t0 = t - h * (18 - c.speed) / (v - c.speed);
+        if (c.speed <= 8) t -= h * (8 - c.speed) / (v - c.speed);
+      }
+      assert.ok(c.wheel.every(w => w.omega > 0), 'no wheel locked');
+      return 10 / (t - t0);
+    });
+    for (const [k, a] of decel.entries()) within(a, expected, 0.005, `${surface}, ${env.id}, pedal ${pedal}, step ${STEPS[k]}`);
+    within(decel[1]!, decel[0]!, 0.005, `${surface}, ${env.id}, pedal ${pedal}: with half the step`);
+  }
+});
+
 test('in air a car with locked wheels stops sooner, by the drag and by the downforce on its tyres', () => {
   // A tyre whose grip does not change with the load (its `load` is so low that every load is far above it), so that
   // the answer has a closed form: m dv/dt = -(A + B v²), where A is the grip under the weight, and B the drag and

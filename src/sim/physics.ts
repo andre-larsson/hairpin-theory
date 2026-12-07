@@ -384,11 +384,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const flong = (om: number): number => { const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY); if (rho < 1e-6) return 0; const b = 2 * rho / (1 + rho * rho); return fmax * (rho < 1 ? b : S.fall + (1 - S.fall) * b) * sX / rho; };
     // wheel spin: the tyre force is stiff in omega, so step it implicitly
     if (opt.aids && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (1 - 1.7 * S.kp)) brakeT *= c.brakeRelease;      // the brake lets go of a locking wheel
-    const F0 = flong(w.omega), dF = Math.max(0, (flong(w.omega + 0.5) - F0) / 0.5);
-    let om = w.omega + dt * (drive - F0 * sp.R) / I / (1 + dt * dF * sp.R / I);
+    // The tyre answers a change in the wheel's speed within the substep: `stiff` is by how much it resists one. The
+    // drive and the brake are both answered so, so that at a steady pull or a steady stop the tyre pushes the car
+    // with the torque that the drive or the brake puts on the wheel, and no more.
+    const F0 = flong(w.omega), dF = Math.max(0, (flong(w.omega + 0.5) - F0) / 0.5), stiff = 1 + dt * dF * sp.R / I;
+    let om = w.omega + dt * (drive - F0 * sp.R) / I / stiff;
     const spun = om;
-    const db = dt * brakeT / I; om = Math.abs(om) <= db ? 0 : om - Math.sign(om) * db;
-    _braked[i] = 0.5 * I * (spun * spun - om * om);      // what the brake took from the wheel (and from what turns with it) is heat in the brake
+    const db = dt * brakeT / I / stiff; om = Math.abs(om) <= db ? 0 : om - Math.sign(om) * db;
+    // the brake's torque times the speed of its disc: what it took from the wheel, and through the tyre from the car
+    _braked[i] = stiff * 0.5 * I * (spun * spun - om * om);
     w.omega = om; w.angle += om * dt;
     const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY);
     let Fl = 0, Fs = 0;

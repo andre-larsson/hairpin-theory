@@ -21,7 +21,7 @@ function sameRows(actual: Row[], expected: Row[], what: string): void {
 // ---- the file itself ----
 
 test('the reference holds the three stages and the ticks on which the autopilot finished them', () => {
-  assert.deepEqual(ref.stages.map(s => [s.id, s.drive.finishTick]), [['north-cut', 17803], ['frost-line', 16810], ['ridge-road', 21283]]);
+  assert.deepEqual(ref.stages.map(s => [s.id, s.drive.finishTick]), [['north-cut', 17795], ['frost-line', 16806], ['ridge-road', 21238]]);
 });
 
 test('Earth here is Earth in the reference, and a tick is as long', () => {

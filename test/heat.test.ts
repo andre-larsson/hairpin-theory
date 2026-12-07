@@ -128,6 +128,36 @@ test('a wheel that spins in the air and is braked to a stop puts all its energy 
   }
 });
 
+/** The energy of motion of the car: the body's, and that of the wheels. */
+function energy(c: Car): number {
+  const v = c.vel, w = c.w, sp = c.spec, I = sp.I;
+  const wr = w[0] * c.right[0] + w[1] * c.right[1] + w[2] * c.right[2], wu = w[0] * c.up[0] + w[1] * c.up[1] + w[2] * c.up[2], wb = -(w[0] * c.fwd[0] + w[1] * c.fwd[1] + w[2] * c.fwd[2]);
+  return 0.5 * sp.mass * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) + 0.5 * (I[0] * wr * wr + I[1] * wu * wu + I[2] * wb * wb)
+    + c.wheel.reduce((sum, wh) => sum + 0.5 * sp.wheelI * wh.omega * wh.omega, 0);
+}
+
+test('what the brakes take from a car that stops on its wheels is heat in the brakes: its energy of motion, less what the air and the rolling took', () => {
+  // A stiff tyre, whose slip takes less than 1% of the energy, and no couplings between the wheels, which would take some too.
+  const brakeHeat = (c: Car, T: number[]): number => c.wheel.reduce((sum, w, i) => sum + (w.front ? c.spec.brakeHeatF : c.spec.brakeHeatR).cap * (w.brakeTemp - T[i]!), 0);
+  for (const [rho, rr] of [[0, 0], [1.2, 0.013]] as const) for (const h of STEPS) {
+    const env: Environment = { ...EARTH, id: 'air of ' + rho, airDensity: rho, oxygen: 0 }, pedal: Input = { steer: 0, throttle: 0, brake: 0.3, analog: true };
+    const v = heated({ ...RALLY_CAR, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 0, diffRMax: 0 }, { hA: 0, still: 0, eA: 0 }, {}, { kp: 0.05, rr });
+    const c = neutral(padCar(PAD, v, env));
+    launch(c, 25);
+    for (let i = 0; i < 0.5 / h; i++) step(c, NOTHING, RAW, h);
+    const T = c.wheel.map(w => w.brakeTemp), e0 = energy(c);
+    let lost = 0;      // to the air's drag and to the tyres' rolling resistance
+    for (let i = 0; i < 12 / h && c.speed > 0.05; i++) {
+      const a = c.speed, roll = c.wheel.reduce((sum, w) => sum + w.load, 0) * rr * Math.min(a, 1);
+      step(c, pedal, RAW, h);
+      const b = c.speed;
+      lost += h * (0.5 * rho * v.cdA * (a * a * a + b * b * b) / 2 + roll * (a + b) / 2);
+    }
+    for (let i = 0; i < 2 / h; i++) step(c, pedal, RAW, h);      // stopped, and settled
+    within(brakeHeat(c, T), e0 - energy(c) - lost, 0.01, `in air of ${rho} kg/m³ with rolling resistance ${rr}, step ${h}`);
+  }
+});
+
 test('a motor turns the share of its power that its efficiency does not pass on into heat, driving and braking', () => {
   // in the air, the motors' work goes into the wheels and the rotors, which turn with them
   for (const h of STEPS) {
