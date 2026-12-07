@@ -74,7 +74,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     show(st, vehicle, place) {
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
-      const L = lightAt(PLACES[place] ?? PLACES.earth!, SUN, { snow: st.def.surface === 'snow', dome: !!st.dome });
+      const L = lightAt(PLACES[place] ?? PLACES.earth!, SUN, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
       world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
       world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;
       sky.uHorizon.value.fromArray(L.horizon); sky.uZenith.value.fromArray(L.zenith); sky.uSunDir.value.fromArray(L.sunDir); sky.uSunR.value = L.sunRadius;

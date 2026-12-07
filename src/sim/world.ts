@@ -46,8 +46,9 @@ function craterField(st: Stage, land: Land): ((x: number, z: number) => number) 
     return y;
   };
 }
-// Craters stay this far from the road: the road was built across land that was levelled.
-const CRATER_CLEAR: [from: number, to: number] = [10, 28];
+// Craters stay this far from the road: the road was built across land that was levelled. And they fade out before the
+// land ends, where the far land (render/far-land.ts, too coarse for them) carries it on.
+const CRATER_CLEAR: [from: number, to: number] = [10, 28], CRATER_EDGE: [from: number, to: number] = [165, 125];
 
 function buildTerrain(st: Stage, land: Land): void {
   const def = st.def, seed = st.seed, nx = Math.ceil(st.sizeX / GRID) + 1, nz = Math.ceil(st.sizeZ / GRID) + 1;
@@ -81,7 +82,7 @@ function buildTerrain(st: Stage, land: Land): void {
       dm[o] = d;
       const N = def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23);
       h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
-      if (craters) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d);
+      if (craters) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
     }
   }
   st.grid = { nx, nz, cell: GRID, h, dm };
@@ -110,7 +111,7 @@ function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceK
     if (dc < 40) {
       const cnt = Math.floor(R() * land.stones);
       for (let k = 0; k < cnt; k++) {
-        const x = x0 + R() * GRID, z = z0 + R() * GRID, r = 0.05 + R() * R() * 0.2;
+        const x = x0 + R() * GRID, z = z0 + R() * GRID, r = land.stoneMax * (0.15 + R() * R() * 0.85);
         groundAt(st, x, z, -1, tmp);
         if (near() > 0.6 && tmp.h === tmp.h) put(inst.fern, x, tmp.h - r * 0.3, z, r, 0.75 + R() * 0.25, land.flat * (0.8 + R() * 0.4));
       }
@@ -190,7 +191,7 @@ function buildScenery(st: Stage, land: Land): void {
     if (R() > land.verge) continue;
     const d = sg * (st.hw[i]! + 0.4 + R() * 2.4), t = R(), x = lerp(st.px[i]!, st.px[i + 1]!, t) - st.tz[i]! * d, z = lerp(st.pz[i]!, st.pz[i + 1]!, t) + st.tx[i]! * d;
     groundAt(st, x, z, i, tmp);
-    const r = 0.04 + R() * R() * 0.14;
+    const r = land.stoneMax * (0.15 + R() * R() * 0.6);
     put(inst.tuft, x, tmp.h - r * 0.3, z, r, 0.75 + R() * 0.25, land.flat * (0.8 + R() * 0.4));
   }
   else if (def.surface !== 'snow') for (let i = 0; i < st.n - 1; i++) for (const sg of [-1, 1]) {

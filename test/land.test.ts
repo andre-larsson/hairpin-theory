@@ -37,7 +37,7 @@ test('outside a dome on the Moon, Mars and Titan nothing of Earth\'s grows: boul
     for (const kind of ['fern', 'tuft'] as const) {
       const d = st.inst[kind].data;
       assert.ok(st.inst[kind].count > 100, `${at}: ${kind}`);
-      for (let k = 3; k < d.length; k += 8) assert.ok(d[k]! < 0.26, `${at}: a stone of ${d[k]} m`);
+      for (let k = 3; k < d.length; k += 8) assert.ok(d[k]! <= world.land.stoneMax + 1e-6, `${at}: a stone of ${d[k]} m`);
     }
     assert.ok(st.inst.rock.count > 50, at + ': boulders');
     // what stops a car is a boulder of half a metre or more, or a gate post
@@ -62,14 +62,14 @@ test('snow lies only where it can: Mars keeps its frost, the Moon and Titan have
   assert.deepEqual(BARE.map(w => stage(2, w.land).def.surface), ['tarmac', 'tarmac', 'tarmac']);
 });
 
-test('the Moon\'s land has craters at equilibrium, Mars\'s fewer, Titan\'s none, and none within 10 m of the road', () => {
+test('the Moon\'s land has craters at equilibrium, Mars\'s fewer, Titan\'s none, none within 10 m of the road nor at the land\'s edge', () => {
   const pits = (world: typeof MOON): number[] => {
     const st = stage(0, world.land), earth = stage(0), g = st.grid;
     let deep = 0, moved = 0;
     for (let o = 0; o < g.h.length; o++) {
       if (!Number.isFinite(earth.grid.h[o]!)) { assert.ok(!Number.isFinite(g.h[o]!), world.id + ': land where Earth\'s has it'); continue; }
       const dh = g.h[o]! - earth.grid.h[o]!;
-      if (g.dm[o]! < 10) assert.equal(dh, 0, world.id + ': the land by the road is levelled');
+      if (g.dm[o]! < 10 || g.dm[o]! > 165) assert.equal(dh, 0, world.id + ': the land by the road and at its edge is as it was');
       if (dh !== 0) moved++;
       if (dh < -1) deep++;
     }
@@ -90,12 +90,13 @@ test('under a dome the floor is planted, whatever the world outside', () => {
   }
 });
 
-test('on the bare land of the Moon, the autopilot drives every stage to the finish in the electric car', () => {
-  for (let i = 0; i < STAGES.length; i++) {
-    const r = createRace(stage(i, MOON.land), setUpFor(ELECTRIC, MOON.gravity), MOON, { aids: true, auto: true }), { resets } = runRace(r, autopilot(0.9));
-    assert.ok(r.result, STAGES[i]!.id + ': finished');
-    assert.equal(resets, 0, STAGES[i]!.id); assert.equal(r.car.damage, 0, STAGES[i]!.id);
+test('on the bare land of the Moon, Mars and Titan, the autopilot drives every stage to the finish in the electric car', () => {
+  for (const world of BARE) for (let i = 0; i < STAGES.length; i++) {
+    const at = `${world.id}, ${STAGES[i]!.id}`;
+    const r = createRace(stage(i, world.land), setUpFor(ELECTRIC, world.gravity), world, { aids: true, auto: true }), { resets } = runRace(r, autopilot(0.9));
+    assert.ok(r.result, at + ': finished');
+    assert.equal(resets, 0, at); assert.equal(r.car.damage, 0, at);
     const k = r.result.time / r.pace.refTime;
-    assert.ok(k > 1.08 && k < 1.2, `${STAGES[i]!.id}: ${k.toFixed(3)} times the pace`);
+    assert.ok(k > 1.08 && k < 1.2, `${at}: ${k.toFixed(3)} times the pace`);
   }
 });

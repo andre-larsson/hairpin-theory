@@ -97,6 +97,8 @@ export const DOME_PANELS = 0.8;
  *  assumption (it is an edge all around at 18° up). That share of the light from above is the land's light, which is
  *  all the light in a shade on the Moon. */
 export const SURROUND = 0.1;
+/** The same on bare land, where only the edges of craters and hills stand around a level surface: an assumption. */
+export const SURROUND_BARE = 0.02;
 
 /** Two-stream transmission and reflection of a layer of optical depth `tau` for light that comes from all of a
  *  hemisphere (hemispheric mean; Meador & Weaver 1980, J. Atmos. Sci. 37, 630). */
@@ -133,7 +135,7 @@ export interface Lighting {
 
 /** The light at a place with the sun in `sunDir`. Under a dome the panels spread the outside light and no beam gets
  *  through; on Titan that is too little, and a dome is lit by lamps with sunlight's colour. */
-export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?: boolean } = {}): Lighting {
+export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?: boolean; bare?: boolean } = {}): Lighting {
   const mu = Math.max(0.02, sunDir[1]), e0 = SOLAR_CONSTANT / (place.au * place.au), air = place.air;
   const ground = opt.snow ? SNOW_GROUND : place.ground;
   const beam: number[] = [], diffuse: number[] = [], zenith: number[] = [], horizon: number[] = [], aureole: number[] = [], ext: number[] = [];
@@ -170,10 +172,11 @@ export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?
   }
   // Light from above: the sky's, but in SURROUND of it lit land at the ground's albedo, so the light on a level
   // surface in full light is lit = sun μ + sky (1 − S) + S ground lit, which gives lit.
-  const lit = [0, 1, 2].map(c => (level[c]! - sky[c]! * SURROUND) / (1 - SURROUND * ground[c]!)) as Vec3;
+  const S = opt.bare && !opt.dome ? SURROUND_BARE : SURROUND;
+  const lit = [0, 1, 2].map(c => (level[c]! - sky[c]! * S) / (1 - S * ground[c]!)) as Vec3;
   // a surface that faces down sees the ground, which reflects the light that falls on it
   const below: Vec3 = [ground[0] * lit[0], ground[1] * lit[1], ground[2] * lit[2]];
-  const above: Vec3 = [0, 1, 2].map(c => sky[c]! * (1 - SURROUND) + below[c]! * SURROUND) as Vec3;
+  const above: Vec3 = [0, 1, 2].map(c => sky[c]! * (1 - S) + below[c]! * S) as Vec3;
   // the exposure: a white level surface in full light at 1.0, or its brightest channel at 1.0 where that is more, as a
   // camera exposes so as not to burn a colour out (Titan's light is three parts red to one of green)
   const k = 1 / Math.max(luminance(lit), lit[0], lit[1], lit[2]), s = (v: Vec3, f = 1): Vec3 => [v[0] * k * f, v[1] * k * f, v[2] * k * f];
