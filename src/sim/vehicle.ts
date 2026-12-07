@@ -30,8 +30,10 @@ export interface Setup { cgH: number; kf: number; kr: number; cb: number; cr: nu
  *  hA: W/K that moving air takes away, in air of 1.2 kg/m³ at 30 m/s. It goes with (density × speed) to the power 0.8.
  *  still: W/K that still air takes away, in air of 1.2 kg/m³ under 9.81 m/s². It goes with the square root of the
  *    density and the fourth root of the gravity, since warm air rises because it is lighter.
- *  eA: the area that radiates, m², times its emissivity. */
-export interface Thermal { cap: number; hA: number; still: number; eA: number }
+ *  eA: the area that radiates, m², times its emissivity.
+ *  hot: K above which the part does less; limit: K at which it does least, and least: what it does there, as a share
+ *    of what it does cold. A brake's pads lose their friction (fade); a motor's inverter gives it less current. */
+export interface Thermal { cap: number; hA: number; still: number; eA: number; hot: number; limit: number; least: number }
 
 /** What every vehicle has, whatever turns its wheels: the body, the wheels and their differentials, the brakes, the
  *  steering, the air, the suspension and the tyres, and the numbers of the reference speeds. */
@@ -154,8 +156,15 @@ const grip = (mu: number, apDeg: number, kp: number, fall: number, rr: number): 
 // diameter in mm, and V for a vented disc, which the air also cools from inside through its vanes. A vented disc of
 // 300 mm weighs about 7 kg; at 30 m/s air takes some 170 W/(m² K) from the 0.2 m² of its faces and vanes, and still air
 // about 10. Oxidised iron radiates with an emissivity of about 0.8, from the faces that the pads and the wheel do
-// not cover. kg: the disc's mass; area: of its faces and vanes, m².
-const disc = (kg: number, area: number, vented: boolean): Thermal => ({ cap: kg * 500, hA: area * (vented ? 175 : 150), still: area * 10, eA: area * (vented ? 0.35 : 0.5) * 0.8 });
+// not cover. kg: the disc's mass; area: of its faces and vanes, m². The pads of a rally car keep their friction up to
+// about 650 °C and fade above it, to some 60% at 800 °C.
+const disc = (kg: number, area: number, vented: boolean): Thermal => ({
+  cap: kg * 500, hA: area * (vented ? 175 : 150), still: area * 10, eA: area * (vented ? 0.35 : 0.5) * 0.8, hot: 923, limit: 1073, least: 0.6,
+});
+/** A motor's windings are insulated to class H, 180 °C: the inverter takes the current back from 150 °C, and at 180 °C
+ *  gives none. Its temperature here is that of the motor and its coolant as one; the windings are hotter at full
+ *  power, which this does not show. */
+const WINDINGS = { hot: 423, limit: 453, least: 0 };
 
 /** Loose Gravel's car: a four-wheel-drive rally car with a turbo. `test/reference.test.ts` holds it to the reference. */
 export const RALLY_CAR: CombustionVehicle = {
@@ -268,9 +277,9 @@ export const ELECTRIC: ElectricVehicle = {
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
   wheelI: 1.3,
   front: { torque: 190, power: 95000, maxRpm: 16000, ratio: 9, inertia: 0.04, regenTorque: 40, regenPower: 30000, efficiency: 0.93,
-    heat: { cap: 30000, hA: 160, still: 8, eA: 0.3 } },
+    heat: { cap: 30000, hA: 160, still: 8, eA: 0.3, ...WINDINGS } },
   rear: { torque: 240, power: 125000, maxRpm: 16000, ratio: 9, inertia: 0.05, regenTorque: 50, regenPower: 40000, efficiency: 0.93,
-    heat: { cap: 38000, hA: 200, still: 10, eA: 0.35 } },
+    heat: { cap: 38000, hA: 200, still: 10, eA: 0.35, ...WINDINGS } },
   diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
   maxLock: 33 * DEG, cdA: 0.7, clA: 0.3,
   brakeF: 2100, brakeR: 1200, handbrake: 2800,

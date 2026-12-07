@@ -6,6 +6,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRace } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { DOME_TEMPERATURE, EARTH, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { makeCar, type Car, type Input, type Options } from '../src/sim/physics.ts';
@@ -13,6 +15,7 @@ import { STAGES } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Thermal, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
+import { autopilot, fullState, runRace } from './support.ts';
 
 const STEPS = [STEP / 4, STEP / 8] as const;      // the substep of the game, and half of it
 const PAD = makePad('tarmac');
@@ -190,33 +193,132 @@ test('the parts that heat goes into are what they are on any world: setUpFor lea
   }
 });
 
-test('every number of a part that heat goes into, and every motor\'s efficiency, changes the temperatures', () => {
-  // on the pad in Earth's air: full throttle, then hard on the brakes, then rolling on and cooling
-  const run = (vehicle: Vehicle): number[] => {
-    const c = padCar(PAD, vehicle, EARTH);
-    for (let i = 0; i < 360; i++) step(c, { steer: 0, throttle: 1, brake: 0, analog: true }, AIDED, STEP);
-    for (let i = 0; i < 90; i++) step(c, { steer: 0, throttle: 0, brake: 1, analog: true }, AIDED, STEP);
-    for (let i = 0; i < 240; i++) step(c, { steer: 0, throttle: 0.4, brake: 0, analog: true }, AIDED, STEP);
-    return [...c.wheel.map(w => w.brakeTemp), ...c.motorTemp];
-  };
-  const parts = (v: Vehicle): [string, Record<string, number>][] => {
-    const list: [string, object][] = [['brakeHeatF', v.brakeHeatF], ['brakeHeatR', v.brakeHeatR]];
-    if (v.powertrain === 'electric') list.push(['front', v.front!], ['front.heat', v.front!.heat], ['rear', v.rear!], ['rear.heat', v.rear!.heat]);
-    return list.map(([name, o]) => [name, o as Record<string, number>]);
-  };
+/** The parts of a vehicle that heat goes into, by name, as records of numbers; and the motors, for their efficiency. */
+const parts = (v: Vehicle): [string, Record<string, number>][] => {
+  const list: [string, object][] = [['brakeHeatF', v.brakeHeatF], ['brakeHeatR', v.brakeHeatR]];
+  if (v.powertrain === 'electric') list.push(['front', v.front!], ['front.heat', v.front!.heat], ['rear', v.rear!], ['rear.heat', v.rear!.heat]);
+  return list.map(([name, o]) => [name, o as Record<string, number>]);
+};
+const LIMITS = ['hot', 'limit', 'least'];
+const counted = (name: string, key: string): boolean => !((name === 'front' || name === 'rear') && key !== 'efficiency');
+/** On the pad in Earth's air: full throttle, then hard on the brakes, then on again. What comes out: the temperatures
+ *  at the end, or a digest of the whole car after every tick. */
+function pull(vehicle: Vehicle, out: 'temperatures' | 'driving'): string {
+  const c = padCar(PAD, vehicle, EARTH), h = createHash('sha256');
+  const go = (n: number, input: Input): void => { for (let i = 0; i < n; i++) { step(c, input, AIDED, STEP); h.update(fullState(c)); } };
+  go(360, { steer: 0, throttle: 1, brake: 0, analog: true }); go(90, { steer: 0, throttle: 0, brake: 1, analog: true }); go(240, { steer: 0, throttle: 1, brake: 0, analog: true });
+  return out === 'driving' ? h.digest('hex') : JSON.stringify([...c.wheel.map(w => w.brakeTemp), ...c.motorTemp]);
+}
+/** The numbers of the parts that change nothing in `run` when each is changed alone: by 7%, and the efficiency by 1%. */
+function unchanged(vehicle: Vehicle, run: (v: Vehicle) => string, which: (key: string) => boolean): string[] {
+  const base = run(vehicle), dead: string[] = [];
+  parts(vehicle).forEach(([name, part], p) => {
+    for (const key of Object.keys(part)) {
+      if (!counted(name, key) || !which(key)) continue;
+      const v = structuredClone(vehicle), o = parts(v)[p]![1];
+      o[key] = o[key]! * (key === 'efficiency' ? 0.99 : 1.07);
+      if (run(v) === base) dead.push(name + '.' + key);
+    }
+  });
+  return dead;
+}
+const allNames = (v: Vehicle): string[] => parts(v).flatMap(([name, part]) => Object.keys(part).filter(k => counted(name, k)).map(k => name + '.' + k));
+
+test('below their limits the parts change the temperatures, and nothing else', () => {
   for (const vehicle of [RALLY_CAR, ELECTRIC]) {
-    const base = run(vehicle), dead: string[] = [];
-    let count = 0;
-    parts(vehicle).forEach(([name, part], p) => {
-      for (const key of Object.keys(part)) {
-        if ((name === 'front' || name === 'rear') && key !== 'efficiency') continue;
-        const v = structuredClone(vehicle), o = parts(v)[p]![1];
-        o[key] = o[key]! * (key === 'efficiency' ? 0.99 : 1.07); count++;
-        if (run(v).every((t, i) => t === base[i])) dead.push(name + '.' + key);
-      }
-    });
-    assert.ok(count >= 8, vehicle.id + ': ' + count + ' numbers');
-    assert.deepEqual(dead, [], vehicle.id + ': numbers that changed no temperature');
-    assert.ok(base.slice(0, 4).every(t => t > EARTH.temperature + 1), vehicle.id + ': the brakes warmed: ' + base.join(', '));
+    const warmth = (v: Vehicle): string => pull(v, 'temperatures'), temps: number[] = JSON.parse(warmth(vehicle));
+    assert.ok(temps.slice(0, 4).every(t => t > EARTH.temperature + 1), vehicle.id + ': the brakes warmed: ' + temps.join(', '));
+    assert.deepEqual(unchanged(vehicle, warmth, k => !LIMITS.includes(k)), [], vehicle.id + ': numbers that changed no temperature');
+    assert.deepEqual(unchanged(vehicle, v => pull(v, 'driving'), () => true), allNames(vehicle), vehicle.id + ': every one of them leaves the driving as it was');
   }
+});
+
+test('once a part is hot, every number of it changes how the car drives', () => {
+  // parts that do less from just above the air's temperature, and half as much 100 K (a motor 20 K) above it: they
+  // are in that range for the whole run (a least of nothing would stay nothing when it is changed by 7%)
+  for (const vehicle of [RALLY_CAR, ELECTRIC]) {
+    const v = structuredClone(vehicle);
+    for (const [name, part] of parts(v)) if (name !== 'front' && name !== 'rear') Object.assign(part, { hot: EARTH.temperature + 1, limit: EARTH.temperature + (name.startsWith('brake') ? 100 : 20), least: 0.5 });
+    assert.notEqual(pull(v, 'driving'), pull(vehicle, 'driving'));
+    assert.deepEqual(unchanged(v, x => pull(x, 'driving'), () => true), [], vehicle.id + ': numbers that changed nothing');
+  }
+});
+
+// ---- what a hot part does ----
+
+/** What a part does at temperature t, as a share of what it does cold. */
+const share = (t: number, th: Thermal): number => t <= th.hot ? 1 : t >= th.limit ? th.least : 1 + (th.least - 1) * (t - th.hot) / (th.limit - th.hot);
+
+test('hot pads fade: a car slows by the share of its brakes\' torque that their temperature leaves them', () => {
+  // the gentle stop of the accuracy test, with brakes held at one temperature by a heat capacity too great to warm
+  const stop = (t: number): { a: number; digest: string } => {
+    const v = heated({ ...RALLY_CAR, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 0, diffRMax: 0 }, { cap: 1e12 }, {}, { rr: 0 });
+    const c = neutral(padCar(PAD, v, { ...EARTH, airDensity: 0, oxygen: 0 })), h = createHash('sha256');
+    for (const w of c.wheel) w.brakeTemp = t;
+    launch(c, 20);
+    let time = 0, t0 = NaN;
+    for (let n = 0; n < 60 / STEP && c.speed > 8; n++) {
+      const v0 = c.speed;
+      step(c, { steer: 0, throttle: 0, brake: 0.3, analog: true }, RAW, STEP); time += STEP; h.update(fullState(c));
+      if (v0 > 18 && c.speed <= 18) t0 = time - STEP * (18 - c.speed) / (v0 - c.speed);
+      if (c.speed <= 8) time -= STEP * (8 - c.speed) / (v0 - c.speed);
+    }
+    return { a: 10 / (time - t0), digest: h.digest('hex') };
+  };
+  const th = RALLY_CAR.brakeHeatF, cold = stop(EARTH.temperature);
+  assert.ok(th.hot > 900 && th.hot < th.limit && th.least > 0 && th.least < 1, 'the pads fade from ' + th.hot + ' K');
+  assert.equal(stop(th.hot - 1).digest, cold.digest, 'below the temperature where they fade, they brake exactly as cold ones');
+  for (const t of [th.hot + 40, (th.hot + th.limit) / 2, th.limit + 100]) {
+    const expected = 2 * 0.3 * (RALLY_CAR.brakeF + RALLY_CAR.brakeR) * share(t, th) / (RALLY_CAR.R * (RALLY_CAR.mass + 4 * RALLY_CAR.wheelI / RALLY_CAR.R ** 2));
+    within(stop(t).a, expected, 0.005, `at ${t} K`);
+  }
+  // the handbrake works the rear pads on the same discs: in the air it slows the rear wheels by the same share
+  const pulled = (t: number): number[] => {
+    const { v, c } = flying(RALLY_CAR);
+    neutral(c);
+    v.brakeHeatR.cap = 1e12;
+    for (const w of c.wheel) { w.brakeTemp = t; w.omega = 200; }
+    step(c, { steer: 0, throttle: 0, brake: 0, analog: true, handbrake: true }, RAW, STEP);
+    return c.wheel.slice(2).map(w => 200 - w.omega);
+  };
+  const thR = RALLY_CAR.brakeHeatR, held = pulled(EARTH.temperature);
+  assert.ok(held.every(d => d > 1 && d < 200), 'cold, the handbrake slowed the rear wheels: ' + held.join(', '));
+  for (const t of [thR.hot + 40, thR.limit + 100]) pulled(t).forEach((d, i) => within(d, held[i]! * share(t, thR), 1e-9, `the handbrake at ${t} K, rear wheel ${i}`));
+});
+
+test('a hot motor gets less current: in the air its wheels spin up by the share that its temperature leaves it', () => {
+  const spin = (t: number): number[] => {
+    const { v, c } = flying(ELECTRIC);
+    for (const m of [v.front!, v.rear!]) m.heat.cap = 1e12;
+    c.motorTemp[0] = c.motorTemp[1] = t;
+    c.throttle = 1;      // fully open from the start: no regeneration, which fades with the speed and would not scale
+    for (let i = 0; i < 0.1 / STEP; i++) step(c, { steer: 0, throttle: 1, brake: 0, analog: true }, RAW, STEP);
+    return c.wheel.map(w => w.omega);
+  };
+  const th = ELECTRIC.front!.heat, cold = spin(EARTH.temperature);
+  assert.ok(th.hot > 400 && th.limit <= 453 && th.least === 0, 'the windings are insulated to 180 °C');
+  assert.ok(cold.every(w => w > 5), 'cold, the wheels spun up: ' + cold.join(', '));
+  assert.deepEqual(spin(th.hot - 1), cold, 'below the temperature where it is held back, exactly as cold');
+  for (const t of [th.hot + 10, th.hot + 20, th.limit, th.limit + 30]) spin(t).forEach((w, i) => within(w, cold[i]! * share(t, th), 1e-9, `at ${t} K, wheel ${i}`));
+  // and it takes back less: wheels that spin at 30 rad/s slow by regeneration alone, by that share
+  const slowed = (t: number): number[] => {
+    const { v, c } = flying(ELECTRIC);
+    for (const m of [v.front!, v.rear!]) m.heat.cap = 1e12;
+    c.motorTemp[0] = c.motorTemp[1] = t;
+    for (const w of c.wheel) w.omega = 30;
+    for (let i = 0; i < 0.05 / STEP; i++) step(c, NOTHING, RAW, STEP);
+    return c.wheel.map(w => 30 - w.omega);
+  };
+  const taken = slowed(EARTH.temperature);
+  assert.ok(taken.every(d => d > 0.5), 'cold, regeneration slowed the wheels: ' + taken.join(', '));
+  assert.deepEqual(slowed(th.hot - 1), taken);
+  for (const t of [th.hot + 10, th.limit]) slowed(t).forEach((d, i) => within(d, taken[i]! * share(t, th), 1e-6, `regeneration at ${t} K, wheel ${i}`));
+});
+
+test('on Earth the autopilot\'s brakes stay far below where they fade, on the stage that heats them most', () => {
+  const st = generateStage(STAGES[2]!), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true });
+  let hottest = 0;
+  const drive = autopilot(0.9);
+  runRace(race, r => { hottest = Math.max(hottest, ...r.car.wheel.map(w => w.brakeTemp)); return drive(r); });
+  assert.ok(race.result && hottest > EARTH.temperature + 150 && hottest < RALLY_CAR.brakeHeatF.hot - 250, `ridge-road: the brakes peaked at ${(hottest - 273.15).toFixed(0)} °C`);
 });

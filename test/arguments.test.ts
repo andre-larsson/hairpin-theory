@@ -225,7 +225,8 @@ function numbers(v: Vehicle): [name: string, change: (factor: number) => void][]
 }
 
 /** The numbers of the parts that heat goes into, and the motors' efficiency: they change the temperatures (test/heat.test.ts
- *  holds them to that), and as long as no part is hot enough to do less, nothing else. */
+ *  holds them to that), and as long as no part is hot enough to do less, nothing else; once one is, every one of them changes
+ *  the driving, which test/heat.test.ts holds as well. */
 const heatNumbers = (v: Vehicle): string[] => numbers(structuredClone(v)).map(n => n[0]).filter(n => /^brakeHeat|\.heat\.|\.efficiency$/.test(n));
 
 /** The numbers of the vehicle that change none of the runs when each is changed alone. */
@@ -246,7 +247,7 @@ test('every number of the vehicle changes how the car drives, and so does every 
   // 7% more of each. Four need more to show at all: a redline below the shift point, so that the limiter comes
   // first, a limit on the revs after a shift down that this gearbox can reach, and limits of the couplings
   // across the axles that the wheels of these runs reach.
-  assert.deepEqual(deadNumbers(RALLY_CAR, base, { redline: 0.8, shiftDownTo: 0.6, diffFMax: 0.1, diffRMax: 0.1 }), heatNumbers(RALLY_CAR), 'numbers of the vehicle that changed nothing, but the temperatures');
+  assert.deepEqual(deadNumbers(RALLY_CAR, base, { redline: 0.8, shiftDownTo: 0.6, diffFMax: 0.1, diffRMax: 0.1 }), heatNumbers(RALLY_CAR), 'numbers of the vehicle that changed nothing, but those of heat: no part is hot enough in these runs to do less (test/heat.test.ts holds what they do)');
   assert.ok(differs(RALLY_CAR, { ...EARTH, gravity: 9.8 }, base), 'gravity');
   assert.ok(differs(RALLY_CAR, { ...EARTH, airDensity: 1.19 }, base), 'air density');
   assert.ok(differs(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.9 }, base), 'the oxygen in the air');
@@ -256,7 +257,7 @@ test('every number of the vehicle changes how the car drives, and so does every 
 test('every number of the electric car changes how it drives, and the oxygen of the air does not', () => {
   const base = RUNS.map(run => run(ELECTRIC, EARTH));
   // the motors' top speed is above what these runs reach, and so are the limits of the couplings
-  assert.deepEqual(deadNumbers(ELECTRIC, base, { 'front.maxRpm': 0.3, 'rear.maxRpm': 0.3, diffFMax: 0.1, diffRMax: 0.1 }), heatNumbers(ELECTRIC), 'numbers of the vehicle that changed nothing, but the temperatures');
+  assert.deepEqual(deadNumbers(ELECTRIC, base, { 'front.maxRpm': 0.3, 'rear.maxRpm': 0.3, diffFMax: 0.1, diffRMax: 0.1 }), heatNumbers(ELECTRIC), 'numbers of the vehicle that changed nothing, but those of heat: no part is hot enough in these runs to do less (test/heat.test.ts holds what they do)');
   assert.ok(!differs(ELECTRIC, { ...EARTH, oxygen: 0 }, base), 'it needs no oxygen');
   assert.ok(differs(ELECTRIC, { ...EARTH, airDensity: 1.19 }, base), 'air density');
 });

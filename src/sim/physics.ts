@@ -207,13 +207,14 @@ const REGEN_FADE = 300;      // rpm of a motor below which it takes back less, a
 
 /** The torque that a motor gives its axle, which turns at w rad/s: forward (dir 1), backward (-1) or not at all (0).
  *  Its torque up to its base speed, its power above it, nothing at its top speed; with the throttle closed it takes
- *  back what it can as a generator, against the way it turns. Damage costs it power as it costs an engine. */
-function motorTorque(m: Motor, w: number, dir: number, thr: number, damage: number): number {
+ *  back what it can as a generator, against the way it turns. Damage costs it power as it costs an engine, and a hot
+ *  motor gets the share `hot` of its current (see hotShare). */
+function motorTorque(m: Motor, w: number, dir: number, thr: number, damage: number, hot: number): number {
   _shaft = 0;
   if (dir === 0) return 0;
   const wm = Math.abs(w * m.ratio), rpm = wm * 60 / TAU;
-  const drive = thr * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * (1 - 0.35 * damage);
-  const regen = (1 - thr) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE);
+  const drive = thr * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * (1 - 0.35 * damage) * hot;
+  const regen = (1 - thr) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE) * hot;
   const shaft = dir * drive - Math.sign(w) * regen;
   _shaft = shaft;
   return shaft * m.ratio * REDUCTION;
@@ -227,6 +228,12 @@ let _shaft = 0;
 function motorLoss(m: Motor, shaft: number, w: number, dt: number): number {
   const p = shaft * w * m.ratio;
   return dt * (p > 0 ? p * (1 / m.efficiency - 1) : -p * (1 - m.efficiency));
+}
+
+/** What a part does at temperature t, as a share of what it does cold: all of it up to `hot`, then less in a straight
+ *  line to `least` at `limit`, and that above it. Exactly 1 below `hot`, so that a cool part changes nothing. */
+export function hotShare(t: number, th: Thermal): number {
+  return t <= th.hot ? 1 : t >= th.limit ? th.least : 1 - (1 - th.least) * (t - th.hot) / (th.limit - th.hot);
 }
 
 const SIGMA = 5.670374419e-8;      // the Stefan–Boltzmann constant, W/(m² K⁴)
@@ -308,8 +315,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
     const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear;
     c.boost = 0;
-    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
-    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
+    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage, hotShare(c.motorTemp[0], mF.heat)); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
+    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage, hotShare(c.motorTemp[1], mR.heat)); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
     c.rpm = mR ? Math.abs(wR * mR.ratio) * 60 / TAU : mF ? Math.abs(wF * mF.ratio) * 60 / TAU : 0;
   }
   // the differential of each axle shares its torque evenly, with a viscous coupling across it
@@ -362,6 +369,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const w = wh[i]!, ct = _ct[i]!;
     const drive = i === 0 ? drive0 : i === 1 ? drive1 : i === 2 ? drive2 : drive3;
     let brakeT = c.hold ? 4000 : w.front ? c.brake * sp.brakeF : c.brake * sp.brakeR + (c.handbrake ? sp.handbrake : 0);
+    brakeT *= hotShare(w.brakeTemp, w.front ? sp.brakeHeatF : sp.brakeHeatR);      // hot pads fade
     const I = sp.wheelI + (w.front ? reflF : reflR);
     if (!ct.on) {            // in the air: the wheel spins freely
       w.omega += dt * drive / I;
