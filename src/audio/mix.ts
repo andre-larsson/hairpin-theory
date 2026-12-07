@@ -1,0 +1,271 @@
+// What the driver hears, as numbers: from the car, the world and what happened, the frequencies of each source and
+// how loud it comes through the car and through the air outside. src/audio/sound.ts plays it with WebAudio. Plain
+// TypeScript with no browser, so that the tests can run it.
+//
+// The listener is the driver in the seat (see air.ts), even with the chase camera outside: on an airless world a
+// listener outside would hear nothing at all. Every source has two gains, `body` for the way through the car and
+// `air` for the way through the air outside. Only `air` knows the air: in vacuum it is 0 for every source. The
+// co-driver is on the intercom, so the calls are heard everywhere.
+//
+// A gain is the amplitude of a source, where 1 is about the loudest that the mix expects of it. How each source
+// grows with the revs, the load and the speed is chosen to sound right on Earth, and says so where it is; how the
+// air changes it is physics.
+
+import type { RaceEvent } from '../game/race.ts';
+import { EARTH, type Environment } from '../sim/environment.ts';
+import { engineRuns, hotShare, type Car } from '../sim/physics.ts';
+import { TAU, clamp, smooth } from '../sim/util.ts';
+import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
+import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
+import { GROUND_SOUNDS, cylindersOf, motorSoundOf, type MotorSound } from './voices.ts';
+
+/** How loud a source comes to the driver: through the car, and through the air outside. */
+export interface Paths { body: number; air: number }
+/** A tone, Hz. */
+export interface Tone extends Paths { freq: number }
+/** A band of noise: its centre, Hz, and its sharpness (centre over width). */
+export interface Band extends Paths { freq: number; q: number }
+
+export interface EngineSound extends Paths {
+  /** 0 for an electric car. */
+  cylinders: number;
+  /** One cycle of a four-stroke engine is two turns of the crank: rpm/120, Hz. 0 when no engine runs. */
+  cycle: number;
+  /** The firing frequency, rpm/60 · cylinders/2, Hz: `cycle` times the cylinders. 0 when no engine runs. */
+  fire: number;
+  /** How hard it works, 0 to 1: the throttle, as much as the air lets it burn, and nothing on the rev limiter. */
+  load: number;
+  /** The engine's sound is darker with the throttle closed: a low-pass at this frequency, Hz. */
+  tone: number;
+}
+export interface MotorVoice extends Paths {
+  /** The electrical frequency, rpm/60 · pole pairs, Hz. 0 for an axle with no motor. */
+  whine: number;
+  /** The torque the motor gives, and the torque it takes back as a generator, as shares of its most torque. */
+  drive: number; regen: number;
+}
+export interface Inverter extends Paths {
+  /** Its switching frequency, Hz, and how far its sidebands are from it: twice the electrical frequency. */
+  carrier: number; spread: number;
+}
+export type ImpactKind = 'hit' | 'scrape' | 'land' | 'shift' | 'click';
+/** Something that strikes once: the body against a tree or a rock (hit) or the ground (scrape), the car landing
+ *  from a jump, a gear going in (shift), or an electric car's drive selector (click). Strength is 0 to 1. */
+export interface Impact extends Paths { kind: ImpactKind; strength: number }
+
+export interface Mix {
+  /** What the air outside does to everything that comes through it. */
+  air: AirFilter;
+  engine: EngineSound;
+  /** The whistle of the turbocharger's compressor, which rises with the boost. Through the air: it is the intake. */
+  turbo: Tone;
+  /** The electric car's motors, on the front axle and on the rear. */
+  motors: [front: MotorVoice, rear: MotorVoice];
+  inverter: Inverter;
+  /** Tyres sliding on a hard surface: the squeal through the air, the judder up the suspension (scrub). */
+  squeal: Band; scrub: Band;
+  /** Stones or snow, thrown at the arches and the floor, and crushed under the tyres. */
+  grit: Band;
+  /** The tyres on the road's texture: the roar through the air, the rumble up the suspension. */
+  roar: Band; rumble: Band;
+  wind: Band;
+  /** What struck since the last mix, strongest first. */
+  impacts: Impact[];
+  /** What the co-driver calls since the last mix, in order. */
+  calls: string[];
+}
+
+// ---- how loud each source is at its loudest, through the car (BODY) and through the air on Earth (AIR) ----
+const ENGINE_BODY = 0.3, ENGINE_AIR = 0.5, TURBO_AIR = 0.05;
+const MOTOR_BODY = 0.25, MOTOR_AIR = 0.3, INVERTER_BODY = 0.01, INVERTER_AIR = 0.04;
+const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, GRIT_BODY = 0.25, GRIT_AIR = 0.1, ROAR_AIR = 0.1, RUMBLE_BODY = 0.12, WIND_AIR = 0.12;
+const IMPACT: Record<ImpactKind, Paths> = {
+  hit: { body: 0.8, air: 0.7 }, scrape: { body: 0.7, air: 0.3 }, land: { body: 0.7, air: 0.2 },
+  shift: { body: 0.6, air: 0.06 }, click: { body: 0.1, air: 0 },
+};
+
+/** The sound through the car comes up through the mounts, the suspension and the floor, which pass the low
+ *  frequencies and hold back the high: a low-pass at this frequency, Hz. In a road car, the sound through the
+ *  structure gives way to the sound through the air at a few hundred hertz. */
+export const BODY_CUTOFF = 700;
+
+/** The engine's level rises 25 dB for ten times the revs, and 8 dB from a closed throttle to an open one: about
+ *  30 dB from idle to full power at the redline, as in a rally car's cabin. A choice, not a measurement. */
+const REV_EXPONENT = 1.25, CLOSED_THROTTLE = 0.4;
+/** The speed, m/s, at which the wind is 1 on Earth. Its pressure goes as ρU³/c (see `windLevel`). */
+const WIND_SPEED = 30, WIND_MOST = 10;
+/** Tyre and road noise rises 30 to 40 dB for ten times the speed (Sandberg and Ejsmont, Tyre/Road Noise Reference
+ *  Book, 2002): here 35, at 25 m/s 1. */
+const ROAR_EXPONENT = 1.75, ROAR_SPEED = 25;
+/** A sliding tyre is taken to make sound in proportion to the power its friction turns into heat, μ N v; so its
+ *  amplitude goes with the square root of the load times the speed of the slide. At the tyre's own load, sliding at
+ *  this speed, m/s, it is 1. */
+const SLIDE_SPEED = 5;
+/** Below this many revs a motor takes back less, and at rest nothing (as REGEN_FADE in physics.ts). */
+const REGEN_FADE = 300;
+
+/** Earth's air on Earth, which the wind's level is measured against. */
+const EARTH_OPEN = airOf(EARTH);
+const SILENT_TONE: Tone = { freq: 0, body: 0, air: 0 };
+const SILENT_MOTOR: MotorVoice = { whine: 0, drive: 0, regen: 0, body: 0, air: 0 };
+
+/** The pressure of the wind's noise in an air, as a share of Earth's at WIND_SPEED, before WIND_AIR and the cap.
+ *  The wind on the body makes sound as a dipole, a fluctuating force on the body (Curle 1955, "The influence of solid
+ *  boundaries upon aerodynamic sound", Proc. R. Soc. A 231, 505-514): its power goes as ρU⁶L²/c³, so its pressure,
+ *  √(power · ρc), as ρU³/c. Measured car wind noise rises with the 4th to the 6th power of the speed in power, a mix
+ *  of monopole and dipole sources (NATO STO-EN-AVT-287-11, an educational note on automotive aeroacoustics), and a
+ *  Chalmers doctoral thesis (2008, "Predictions of aerodynamically induced wind noise around ground vehicles") found
+ *  the noise inside a production car to be of a dipole's kind. */
+export function windLevel(air: Air, speed: number): number {
+  if (!air.gas) return 0;
+  return air.density / EARTH_OPEN.density * (EARTH_OPEN.speed / air.speed) * (speed / WIND_SPEED) ** 3;
+}
+
+/** The continuous sources of a car in an environment: everything but the impacts and the calls. */
+export function voicesOf(car: Car, env: Environment): Omit<Mix, 'impacts' | 'calls'> {
+  const air = airOf(env), filter = airFilter(air), level = air.level;
+  const { engine, turbo } = engineSound(car, env, level);
+  const { motors, inverter } = motorSound(car, level);
+  return { air: filter, engine, turbo, motors, inverter, ...tyreSound(car, level), wind: windSound(car, air) };
+}
+
+const runsCache = new WeakMap<Vehicle, WeakMap<Environment, boolean>>();
+/** engineRuns, once for each vehicle and environment. */
+function runs(sp: Vehicle, env: Environment): boolean {
+  let byEnv = runsCache.get(sp);
+  if (!byEnv) { byEnv = new WeakMap(); runsCache.set(sp, byEnv); }
+  let on = byEnv.get(env);
+  if (on === undefined) { on = engineRuns(sp, env); byEnv.set(env, on); }
+  return on;
+}
+
+function engineSound(car: Car, env: Environment, level: number): { engine: EngineSound; turbo: Tone } {
+  const sp = car.spec, cylinders = cylindersOf(sp);
+  // an engine that cannot burn its fuel in this air does not turn, and makes no sound
+  if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { cylinders, cycle: 0, fire: 0, load: 0, tone: 0, body: 0, air: 0 }, turbo: SILENT_TONE };
+  const rpm = Math.max(0, car.rpm), cycle = rpm / 120;
+  // the fuel is cut above the redline; below it, every stroke burns what the throttle and the air let in
+  const load = rpm > sp.redline ? 0 : clamp(car.throttle, 0, 1) * breath(sp, env.oxygen) * (1 - 0.35 * car.damage);
+  const a = (rpm / sp.redline) ** REV_EXPONENT * (CLOSED_THROTTLE + (1 - CLOSED_THROTTLE) * load), fire = cycle * cylinders;
+  const boost = clamp(car.boost, 0, 1);
+  return {
+    engine: { cylinders, cycle, fire, load, tone: clamp(fire * (3 + 9 * load), 200, 8000), body: ENGINE_BODY * a, air: ENGINE_AIR * a * level },
+    turbo: sp.turbo > 0 ? { freq: 1800 + 4200 * boost, body: 0, air: TURBO_AIR * sp.turbo / 0.4 * boost * boost * level } : SILENT_TONE,
+  };
+}
+
+/** One motor, as physics.ts's motorTorque drives it (without the inverter's hold on wheelspin and without damage):
+ *  its revs, and the torque it gives or takes back, which is its current; a hot motor is held back as it is there.
+ *  The whine is there with no current too, from the magnets, and grows with the current. */
+function motorVoice(m: Motor | null, w: number, on: boolean, throttle: number, temperature: number, ms: MotorSound, level: number): MotorVoice {
+  if (!m) return SILENT_MOTOR;
+  const wm = Math.abs(w * m.ratio), rpm = wm * 60 / TAU, hot = hotShare(temperature, m.heat);
+  const drive = on ? throttle * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * hot : 0;
+  const regen = on ? (1 - throttle) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE) * hot : 0;
+  const current = Math.min(1, Math.abs(drive - regen) / m.torque), a = (Math.min(rpm, m.maxRpm) / m.maxRpm) ** 0.75 * (0.25 + 0.75 * current);
+  return { whine: rpm / 60 * ms.polePairs, drive: drive / m.torque, regen: regen / m.torque, body: MOTOR_BODY * a, air: MOTOR_AIR * a * level };
+}
+
+function motorSound(car: Car, level: number): { motors: [MotorVoice, MotorVoice]; inverter: Inverter } {
+  const sp = car.spec;
+  if (sp.powertrain !== 'electric') return { motors: [SILENT_MOTOR, SILENT_MOTOR], inverter: { carrier: 0, spread: 0, body: 0, air: 0 } };
+  const ms = motorSoundOf(sp), wh = car.wheel, thr = clamp(car.throttle, 0, 1);
+  // neutral, a change of direction and the hold leave the motors idle, and the handbrake the rear one
+  const on = car.gear !== 0 && car.shiftT <= 0 && !car.hold;
+  const front = motorVoice(sp.front, (wh[0].omega + wh[1].omega) / 2, on, thr, car.motorTemp[0], ms, level);
+  const rear = motorVoice(sp.rear, (wh[2].omega + wh[3].omega) / 2, on && !car.handbrake, thr, car.motorTemp[1], ms, level);
+  // an inverter switches while its motor carries a current, and the tone grows with the current
+  const switching = (v: MotorVoice): number => v.drive > 0 || v.regen > 0 ? 0.3 + 0.7 * Math.min(1, Math.abs(v.drive - v.regen)) : 0;
+  const e = Math.hypot(switching(front), switching(rear)) / Math.SQRT2, spread = 2 * (sp.rear ? rear.whine : front.whine);
+  return { motors: [front, rear], inverter: { carrier: ms.carrier, spread, body: INVERTER_BODY * e, air: INVERTER_AIR * e * level } };
+}
+
+function tyreSound(car: Car, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble'> {
+  const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5);      // vden: as the tyre model measures the slip
+  let squeal = 0, scrub = 0, grit = 0, gritF = 0, roar = 0, roarF = 0, rumble = 0, rumbleL = 0, loadSum = 0;
+  for (const w of car.wheel) {
+    if (!w.contact) continue;
+    const zone = car.ground[w.zone] ?? car.ground[0], gs = GROUND_SOUNDS[zone.kind], grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
+    const load = Math.max(0, w.load) / car.tyre.load;
+    // how fast the tread slides over the ground, m/s: the slips are measured against the peak of the tyre's grip
+    const slide = vden * Math.hypot(w.slipX * grip.kp, w.slipY * grip.tanAp);
+    const friction = Math.sqrt(Math.min(4, load * slide / SLIDE_SPEED));
+    const sq = gs.squeal * smooth(0.6, 1.1, w.slip) * friction;
+    const sc = smooth(0.8, 1.5, w.slip) * friction;
+    const gr = gs.grit * (0.5 * Math.min(1.5, v / 25) + 0.8 * smooth(0.4, 1.2, w.slip) * friction);
+    const ro = gs.roar * Math.min(2.5, (v / ROAR_SPEED) ** ROAR_EXPONENT);
+    // the bumps of the ground move the wheel up and down at a speed that goes with their height and the car's speed
+    const ru = zone.rough / 0.01 * Math.min(2, v / 20);
+    squeal += sq * sq; scrub += sc * sc; loadSum += load * sq * sq;
+    grit += gr * gr; gritF += gr * gr * gs.gritHz;
+    roar += ro * ro; roarF += ro * ro * gs.roarHz;
+    rumble += ru * ru; rumbleL += ru * ru * gs.wavelength;
+  }
+  // four wheels alike sum to what one of them is alone
+  const sum = (x: number): number => Math.sqrt(x) / 2;
+  const sq = sum(squeal), sc = sum(scrub), gr = sum(grit), ro = sum(roar), ru = sum(rumble);
+  const wavelength = rumble > 0 ? rumbleL / rumble : 0.1, squealLoad = squeal > 0 ? loadSum / squeal : 1;
+  return {
+    squeal: { freq: clamp(800 + 150 * squealLoad, 700, 1200), q: 12, body: 0, air: SQUEAL_AIR * Math.min(1.5, sq) * level },
+    scrub: { freq: 140, q: 1.2, body: SCRUB_BODY * Math.min(1.5, sc), air: 0 },
+    grit: { freq: grit > 0 ? gritF / grit : 2000, q: 0.9, body: GRIT_BODY * Math.min(1.5, gr), air: GRIT_AIR * Math.min(1.5, gr) * level },
+    roar: { freq: (roar > 0 ? roarF / roar : 1000) * (0.8 + 0.4 * Math.min(1, v / 40)), q: 0.8, body: 0, air: ROAR_AIR * Math.min(2.5, ro) * level },
+    rumble: { freq: clamp(v / wavelength, 30, 300), q: 0.8, body: RUMBLE_BODY * Math.min(2, ru) * (1 + car.damage), air: 0 },
+  };
+}
+
+function windSound(car: Car, air: Air): Band {
+  const u = car.speed;      // the air stands still: there is no weather yet
+  return { freq: clamp(40 * u, 80, 5000), q: 0.5, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
+}
+
+/** Between two impacts of a kind, at least this long, s: one blow of the body can come as many events, one for each
+ *  point of the hull in each substep. */
+export const REFRACTORY = 0.08;
+/** A car that was in the air for longer than this, s, lands with a thump. */
+const LAND_AFTER = 0.2;
+
+export interface Mixer {
+  /** The mix for this frame: the car, the environment it is in, the seconds since the last frame, and the race's
+   *  events since then, which the page hands in (the mixer never empties a list). */
+  step(car: Car, env: Environment, dt: number, events: readonly RaceEvent[]): Mix;
+  /** Forgets the last car: for a new race. */
+  reset(): void;
+}
+
+export function createMixer(): Mixer {
+  let time = 0, wasAir = 0, fall = 0;
+  const last: Record<ImpactKind, number> = { hit: -1e9, scrape: -1e9, land: -1e9, shift: -1e9, click: -1e9 };
+  return {
+    step(car, env, dt, events) {
+      time += Math.max(0, dt);
+      const voices = voicesOf(car, env), level = voices.air.level, calls: string[] = [], impacts: Impact[] = [];
+      let hit = 0, scrape = 0, shift = false;
+      for (const e of events) {
+        if (e.type === 'hit') { if (e.ground) scrape = Math.max(scrape, e.v); else hit = Math.max(hit, e.v); }
+        else if (e.type === 'shift') shift = true;
+        else if (e.type === 'note') calls.push(e.note.spoken);
+        else if (e.type === 'reset') { wasAir = 0; fall = 0; }
+      }
+      const strike = (kind: ImpactKind, strength: number): void => {
+        if (!(strength > 0.02) || time - last[kind] < REFRACTORY) return;
+        last[kind] = time;
+        const s = Math.min(1, strength), p = IMPACT[kind];
+        impacts.push({ kind, strength: s, body: p.body * s, air: p.air * s * level });
+      };
+      strike('hit', hit / 10);
+      strike('scrape', scrape / 8);
+      // a landing: on the ground again after a while in the air, at the speed at which it was falling
+      if (car.onGround > 0 && wasAir > LAND_AFTER) strike('land', (fall - 1) / 7);
+      if (car.onGround === 0) fall = Math.max(0, -car.vel[1]);
+      wasAir = car.air;
+      if (shift) { if (car.spec.powertrain === 'combustion') strike('shift', 0.5); else strike('click', 0.3); }
+      impacts.sort((a, b) => b.strength - a.strength);
+      return { ...voices, impacts, calls };
+    },
+    reset() {
+      time = 0; wasAir = 0; fall = 0;
+      for (const k of Object.keys(last) as ImpactKind[]) last[k] = -1e9;
+    },
+  };
+}

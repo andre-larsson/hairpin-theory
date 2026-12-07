@@ -1,0 +1,403 @@
+// The sound: what the driver hears of the car, by the air of the world it drives in (src/audio/mix.ts and air.ts),
+// and that src/audio/sound.ts makes no sound and no error where the browser has no WebAudio or speech.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
+import { REFRACTORY, createMixer, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { CYLINDERS, DEFAULT_CYLINDERS, MOTOR_SOUNDS } from '../src/audio/voices.ts';
+import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
+import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
+import { GROUND, STAGES, type Note, type Surface } from '../src/sim/stage.ts';
+import { TAU } from '../src/sim/util.ts';
+import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { launch, makePad, padCar } from './pad.ts';
+
+const ST = generateStage(STAGES[0]!);      // north-cut: gravel
+const ALL_AIRS: Environment[] = [...WORLDS, ...WORLDS.slice(1).map(underDome)];
+
+/** A car standing on the stage, made to be in the state given: every wheel on the ground in the zone given (0 road,
+ *  1 verge, 2 off), at the share of its tyre's load given, sliding as much as `slip` says (1: the peak of the grip). */
+function carIn(vehicle: Vehicle, env: Environment, o: { surface?: Surface; v?: number; rpm?: number; throttle?: number; slip?: number; zone?: number; load?: number } = {}): Car {
+  const c = makeCar(ST, vehicle, env), surface = o.surface ?? 'gravel', v = o.v ?? 20, slip = o.slip ?? 0.2;
+  placeCar(c, ST.startS + 50, 0);
+  c.ground = GROUND[surface]; c.tyre = vehicle.tyres[surface];
+  c.speed = v; c.speedF = v; c.vel = [0, 0, -v]; c.rpm = o.rpm ?? 5000; c.throttle = o.throttle ?? 1;
+  c.gear = 3; c.hold = false; c.shiftT = 0; c.onGround = 4; c.air = 0;
+  for (const w of c.wheel) {
+    w.contact = true; w.zone = o.zone ?? 0; w.load = (o.load ?? 1) * c.tyre.load; w.omega = v / vehicle.R;
+    w.slip = slip; w.slipX = slip * 0.6; w.slipY = slip * 0.8;
+  }
+  return c;
+}
+
+/** Every source of a mix with its two ways, by name: the continuous ones and the impacts. */
+function sources(mix: Mix): [string, Paths][] {
+  const out: [string, Paths][] = [];
+  for (const [name, value] of Object.entries(mix)) {
+    if (name === 'air' || name === 'calls') continue;
+    const list = Array.isArray(value) ? value : [value];
+    list.forEach((p: Paths, i) => out.push([list.length > 1 || name === 'impacts' ? `${name}[${i}]` : name, p]));
+  }
+  for (const [name, p] of out) assert.ok(typeof p.body === 'number' && typeof p.air === 'number', name + ' has two ways');
+  return out;
+}
+
+/** Every number in a mix, with where it is. */
+function numbers(x: unknown, at = 'mix'): [string, number][] {
+  if (typeof x === 'number') return [[at, x]];
+  if (x && typeof x === 'object') return Object.entries(x).flatMap(([k, v]) => numbers(v, at + '.' + k));
+  return [];
+}
+
+const note = (spoken: string): RaceEvent => ({ type: 'note', note: { spoken } as Note });
+/** What happens in a hard frame: a tree, the floor on the ground (one event for each point of the hull), a shift and a call. */
+const ROUGH: RaceEvent[] = [
+  ...Array.from({ length: 12 }, (_, i): RaceEvent => ({ type: 'hit', v: 4 + i * 0.5 })),
+  ...Array.from({ length: 20 }, (): RaceEvent => ({ type: 'hit', v: 5, ground: true })),
+  { type: 'shift' }, note('six left'),
+];
+
+test('the air: Earth\'s with sound at 343 m/s, the carbon dioxide of Mars at 240, the nitrogen of Titan at 194, none on the Moon; under a dome, Earth\'s', () => {
+  assert.equal(airOf(EARTH).gas, EARTH_AIR);
+  assert.equal(airOf(MARS).gas, MARS_AIR);
+  assert.equal(airOf(TITAN).gas, TITAN_AIR);
+  // as measured, at the temperatures they were measured at; at another, with its square root, as in an ideal gas
+  assert.deepEqual([EARTH_AIR.speed, EARTH_AIR.temperature, MARS_AIR.speed, MARS_AIR.temperature, TITAN_AIR.speed, TITAN_AIR.temperature], [343, 293.15, 240, 235, 194, 94]);
+  const near = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) < 0.05, `${what}: ${a} m/s`);
+  near(airOf(EARTH).speed, 340.0, 'Earth at 15 °C'); near(airOf(MARS).speed, 247.5, 'Mars at 250 K'); near(airOf(TITAN).speed, 194, 'Titan at 94 K');
+  assert.ok(Math.abs(airOf({ ...EARTH, temperature: 4 * EARTH.temperature }).speed / airOf(EARTH).speed - 2) < 1e-12);
+  assert.deepEqual(airOf(MOON), { gas: null, density: 0, speed: 0, impedance: 0, level: 0 });
+  for (const w of WORLDS.slice(1)) {
+    const dome = airOf(underDome(w));
+    assert.deepEqual([dome.gas, dome.density, dome.speed], [EARTH_AIR, EARTH.airDensity, speedIn(EARTH_AIR, DOME_TEMPERATURE)], w.id + ' under a dome');
+    assert.ok(Math.abs(20 * Math.log10(dome.level)) < 0.05, w.id + ' under a dome: as loud as on Earth, the dome\'s air being 5 K warmer');
+  }
+  // the gas is known by its oxygen, not by the name of the place
+  assert.equal(airOf({ ...MOON, id: 'moon under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen }).gas, EARTH_AIR);
+  assert.equal(airOf({ ...EARTH, id: 'thin', airDensity: 0.6, oxygen: EARTH.oxygen / 2 }).gas, EARTH_AIR);
+  assert.equal(airOf({ ...MARS, id: 'mars-low', airDensity: 0.01 }).gas, MARS_AIR);
+  assert.equal(airOf({ ...EARTH, id: 'elsewhere', gravity: 5, airDensity: 2, oxygen: 0 }).gas, EARTH_AIR, 'air of a gas that is not known is taken as Earth\'s gas');
+});
+
+test('through the air a source is as loud as the square root of ρc: about 20 dB weaker on Mars, as Perseverance heard, and 4 dB louder on Titan', () => {
+  const db = (env: Environment): number => 20 * Math.log10(airOf(env).level);
+  const c = (env: Environment): number => airOf(env).speed;
+  assert.ok(Math.abs(airOf(MARS).level - Math.sqrt(0.02 * c(MARS) / (1.2 * c(EARTH)))) < 1e-12);
+  assert.ok(Math.abs(airOf(TITAN).level - Math.sqrt(5.4 * c(TITAN) / (1.2 * c(EARTH)))) < 1e-12);
+  assert.ok(Math.abs(db(MARS) + 19.2) < 0.05 && Math.abs(db(MARS) + 20) < 1.5, 'Mars: ' + db(MARS));      // Maurice et al. 2022: "approximately 20 dB weaker"
+  assert.ok(Math.abs(db(TITAN) - 4.1) < 0.05, 'Titan: ' + db(TITAN));
+  // the electric car, which runs everywhere, driving hard and sliding on tarmac: every source but the wind
+  const earth = voicesOf(carIn(ELECTRIC, EARTH, { surface: 'tarmac', slip: 1.3, rpm: 0, throttle: 0.7 }), EARTH);
+  for (const env of [MARS, TITAN, underDome(MARS)]) {
+    const here = voicesOf(carIn(ELECTRIC, EARTH, { surface: 'tarmac', slip: 1.3, rpm: 0, throttle: 0.7 }), env), k = airOf(env).level;
+    const a = new Map(sources({ ...earth, impacts: [], calls: [] })), b = new Map(sources({ ...here, impacts: [], calls: [] }));
+    for (const [name, p] of a) {
+      const q = b.get(name)!;
+      assert.equal(q.body, p.body, `${name} on ${env.id}: the way through the car does not know the air`);
+      if (name === 'wind') continue;
+      assert.ok(Math.abs(q.air - p.air * k) <= 1e-12 * Math.max(1, p.air), `${name} on ${env.id}: ${q.air} against ${p.air} · ${k}`);
+    }
+    assert.ok(here.motors[1].air > 0 && here.squeal.air > 0 && here.roar.air > 0);
+  }
+  // an engine in air twice as thick as Earth's, with its oxygen: √2 as loud through the air, as loud through the car
+  const deep: Environment = { ...EARTH, id: 'deep', airDensity: 2.4, oxygen: 2 * EARTH.oxygen };
+  const e1 = voicesOf(carIn(RALLY_CAR, EARTH), EARTH).engine, e2 = voicesOf(carIn(RALLY_CAR, EARTH), deep).engine;
+  assert.ok(Math.abs(e2.air / e1.air - Math.SQRT2) < 1e-12 && e2.body === e1.body && e1.air > 0);
+});
+
+test('in vacuum nothing comes through the air, and what comes through the car is heard as on Earth; so is the co-driver', () => {
+  for (const vehicle of [ELECTRIC, setUpFor(ELECTRIC, MOON.gravity)]) {
+    for (const zone of [0, 1, 2]) {
+      const mixer = createMixer(), earthMixer = createMixer();
+      const moon = mixer.step(carIn(vehicle, MOON, { slip: 1.4, zone, throttle: 0.5 }), MOON, 1 / 60, ROUGH);
+      const earth = earthMixer.step(carIn(vehicle, EARTH, { slip: 1.4, zone, throttle: 0.5 }), EARTH, 1 / 60, ROUGH);
+      const all = sources(moon);
+      assert.ok(all.length >= 14 && moon.impacts.length >= 3, 'every source is there: ' + all.map(s => s[0]).join(' '));
+      for (const [name, p] of all) assert.equal(p.air, 0, name + ' through the air of the Moon');
+      const onEarth = new Map(sources(earth));
+      for (const [name, p] of all) assert.equal(p.body, onEarth.get(name)!.body, name + ' through the car');
+      for (const name of ['motors[1]', 'scrub', 'grit', 'rumble', 'impacts[0]', 'impacts[1]', 'impacts[2]']) assert.ok(onEarth.get(name)!.body > 0 && new Map(all).get(name)!.body > 0, name + ' comes through the car');
+      for (const name of ['roar', 'wind', 'grit', 'motors[1]', 'impacts[0]']) assert.ok(onEarth.get(name)!.air > 0, name + ' comes through the air on Earth');
+      assert.deepEqual(moon.calls, ['six left'], 'the co-driver is on the intercom');
+      assert.equal(moon.air.level, 0);
+    }
+  }
+  // a car whose engine cannot run in vacuum makes no sound of its own; its wheels still rumble
+  const dead = voicesOf(carIn(RALLY_CAR, MOON), MOON);
+  assert.ok(!engineRuns(RALLY_CAR, MOON));
+  assert.deepEqual([dead.engine.fire, dead.engine.body, dead.engine.air, dead.turbo.air], [0, 0, 0, 0]);
+  assert.ok(dead.rumble.body > 0);
+  // under a dome on the Moon it runs, and is heard through the air as on Earth (the dome's air is 5 K warmer)
+  const domed = voicesOf(carIn(RALLY_CAR, MOON), underDome(MOON)), earth = voicesOf(carIn(RALLY_CAR, EARTH), EARTH);
+  assert.ok(domed.engine.air > 0 && Math.abs(domed.engine.air / earth.engine.air - airOf(underDome(MOON)).level) < 1e-12 && domed.engine.body === earth.engine.body);
+});
+
+test('a four-stroke engine fires at rpm/60 · cylinders/2, and its revs and its load make it louder', () => {
+  assert.deepEqual([CYLINDERS[RALLY_CAR.id], CYLINDERS[CLASSIC.id], CYLINDERS[FRONT_DRIVE.id]], [4, 6, 4]);
+  for (const vehicle of [RALLY_CAR, CLASSIC, FRONT_DRIVE, { ...RALLY_CAR, id: 'unknown' }]) {
+    const n = CYLINDERS[vehicle.id] ?? DEFAULT_CYLINDERS;
+    for (const rpm of [vehicle.idle, 2500, 4321, 7000]) {
+      for (const env of [EARTH, underDome(MARS)]) {
+        const e = voicesOf(carIn(vehicle, env, { rpm }), env).engine;
+        assert.equal(e.cylinders, n);
+        assert.ok(Math.abs(e.fire - rpm / 60 * n / 2) < 1e-9 && Math.abs(e.cycle - rpm / 120) < 1e-12, `${vehicle.id} at ${rpm}: ${e.fire} Hz`);
+      }
+    }
+  }
+  assert.equal(voicesOf(carIn(RALLY_CAR, EARTH, { rpm: 3000 }), EARTH).engine.fire, 100, '3000 rpm: 50 turns a second, two firings a turn');
+  assert.equal(voicesOf(carIn(CLASSIC, EARTH, { rpm: 6000 }), EARTH).engine.fire, 300, 'a six: three firings a turn');
+  // louder with the revs and with the throttle; darker with the throttle closed; the fuel is cut above the redline
+  const at = (rpm: number, throttle: number) => voicesOf(carIn(RALLY_CAR, EARTH, { rpm, throttle }), EARTH).engine;
+  assert.ok(at(6000, 1).air > at(3000, 1).air && at(3000, 1).air > at(3000, 0).air && at(3000, 0).air > at(RALLY_CAR.idle, 0).air);
+  assert.ok(at(3000, 1).tone > at(3000, 0).tone);
+  assert.equal(at(RALLY_CAR.redline + 10, 1).load, 0);
+  const range = 20 * Math.log10(at(RALLY_CAR.redline, 1).air / at(RALLY_CAR.idle, 0).air);
+  assert.ok(range > 25 && range < 35, 'from idle to full power at the redline: ' + range + ' dB');
+});
+
+test('an electric car has no firing frequency: its motors whine at rpm/60 · pole pairs, and take power back with the throttle closed', () => {
+  const pad = makePad('tarmac'), car = padCar(pad, ELECTRIC, EARTH), pp = MOTOR_SOUNDS[ELECTRIC.id]!.polePairs;
+  launch(car, 20);
+  for (let i = 0; i < 60; i++) carStep(car, { steer: 0, throttle: 1, brake: 0, analog: true }, 1 / 120, { aids: true, auto: true });
+  let v = voicesOf(car, EARTH);
+  assert.deepEqual([v.engine.cylinders, v.engine.fire, v.engine.cycle, v.engine.body, v.engine.air, v.turbo.air], [0, 0, 0, 0, 0, 0], 'no engine');
+  assert.ok(car.rpm > 5000, 'the rear motor turns: ' + car.rpm);
+  // the revs of each motor, from its axle as the wheels turn now (car.rpm is the rear motor's at the start of the last substep)
+  const revs = (a: number, b: number, ratio: number): number => Math.abs((car.wheel[a]!.omega + car.wheel[b]!.omega) / 2 * ratio) * 60 / TAU;
+  assert.ok(Math.abs(v.motors[1].whine - revs(2, 3, ELECTRIC.rear!.ratio) / 60 * pp) < 1e-9, 'the rear motor');
+  assert.ok(Math.abs(v.motors[0].whine - revs(0, 1, ELECTRIC.front!.ratio) / 60 * pp) < 1e-9, 'the front motor');
+  assert.ok(Math.abs(v.motors[1].whine / (car.rpm / 60 * pp) - 1) < 0.005, `the rear whine at ${v.motors[1].whine} Hz, at ${car.rpm} rpm`);
+  assert.ok(v.motors[1].drive > 0.3 && v.motors[1].regen === 0 && v.motors[1].air > 0 && v.motors[1].body > 0);
+  assert.ok(v.inverter.carrier === 8000 && Math.abs(v.inverter.spread - 2 * v.motors[1].whine) < 1e-9 && v.inverter.air > 0);
+  // the throttle closed: the motors take power back, and still whine
+  for (let i = 0; i < 60; i++) carStep(car, { steer: 0, throttle: 0, brake: 0, analog: true }, 1 / 120, { aids: true, auto: true });
+  v = voicesOf(car, EARTH);
+  assert.ok(v.motors[1].regen > 0 && v.motors[1].drive === 0 && v.motors[1].whine > 0 && v.inverter.air > 0, 'regeneration');
+  // a motor too hot is held back as physics.ts holds it, and its current with it
+  const cool = voicesOf(car, EARTH).motors[1], th = ELECTRIC.rear!.heat;
+  car.motorTemp[1] = th.limit;
+  assert.ok(Math.abs(voicesOf(car, EARTH).motors[1].regen - cool.regen * th.least) < 1e-12 && cool.regen > 0);
+  // standing still, the motors are silent
+  const still = voicesOf(carIn(ELECTRIC, EARTH, { v: 0, throttle: 0 }), EARTH);
+  assert.deepEqual([still.motors[0].air, still.motors[1].air, still.inverter.air], [0, 0, 0]);
+});
+
+test('Mars takes the high frequencies: the absorption that Perseverance measured, over the two metres to the driver', () => {
+  const mars = airOf(MARS), earth = airOf(EARTH), mid = (a: number, b: number): number => Math.sqrt(a * b);
+  // Maurice et al. 2022: 0.21 ± 0.04, 0.34 ± 0.05 and 0.43 ± 0.05 Np/m in three bands; on Earth 0.01 at 8 kHz
+  for (const [lo, hi, alpha, ci] of [[3e3, 6e3, 0.21, 0.04], [6e3, 11e3, 0.34, 0.05], [11e3, 15e3, 0.43, 0.05]] as const) {
+    const a = absorption(mars, mid(lo, hi));
+    assert.ok(Math.abs(a - alpha) <= ci, `${lo}-${hi} Hz: ${a} Np/m against ${alpha} ± ${ci}`);
+  }
+  assert.ok(Math.abs(absorption(earth, 8000) - 0.01) < 0.005, 'Earth at 8 kHz: ' + absorption(earth, 8000));
+  assert.ok(Math.abs(classical(EARTH_AIR, EARTH.airDensity) / 1.84e-11 - 1) < 0.01, 'ISO 9613-1\'s classical absorption');
+  // the relaxation of CO₂: half its plateau at 240 Hz
+  assert.ok(Math.abs(absorption(mars, 240) - 0.1) < 0.002);
+  // over the way to the driver
+  assert.equal(AIR_PATH, 2);
+  assert.ok(lossDb(mars, 8000, AIR_PATH) > 5 && lossDb(mars, 8000, AIR_PATH) - lossDb(mars, 1000, AIR_PATH) > 1.5, 'Mars: more of the highs');
+  for (const env of [EARTH, TITAN, underDome(MARS)]) assert.ok(lossDb(airOf(env), 8000, AIR_PATH) < 0.3, env.id);
+  const m = airFilter(mars);
+  assert.ok(Math.abs(m.shelfDb + 0.2 * AIR_PATH * DB_PER_NEPER) < 1e-9 && Math.abs(m.shelfHz - 240) < 1e-9, 'the shelf: ' + m.shelfDb + ' dB at ' + m.shelfHz);
+  assert.ok(m.cutoff > 9000 && m.cutoff < 12000, 'the low-pass: ' + m.cutoff);
+  assert.ok(Math.abs(lossDb(mars, m.cutoff, AIR_PATH) + m.shelfDb - 3) < 0.01, 'the low-pass takes 3 dB more at its frequency');
+  for (const env of [EARTH, TITAN, ...WORLDS.slice(1).map(underDome)]) {
+    const f = airFilter(airOf(env));
+    assert.ok(f.cutoff === 20000 && f.shelfDb > -0.05, `${env.id}: ${f.shelfDb} dB, ${f.cutoff} Hz`);
+  }
+  // and the mix carries it
+  assert.deepEqual(voicesOf(carIn(ELECTRIC, MARS), MARS).air, m);
+});
+
+test('the wind grows with the cube of the speed and with the density of the air, and goes against its speed of sound', () => {
+  const earth = airOf(EARTH), titan = airOf(TITAN);
+  assert.ok(Math.abs(windLevel(earth, 30) / windLevel(earth, 20) - 1.5 ** 3) < 1e-12);
+  assert.ok(Math.abs(windLevel(airOf({ ...EARTH, airDensity: 2.4, oxygen: 2 * EARTH.oxygen }), 20) / windLevel(earth, 20) - 2) < 1e-12);
+  assert.ok(Math.abs(windLevel(titan, 15) / windLevel(earth, 15) - 5.4 / 1.2 * earth.speed / titan.speed) < 1e-12, 'Titan: thicker, and sound slower');
+  assert.ok(windLevel(airOf(MARS), 20) < windLevel(earth, 20) / 30 && windLevel(airOf(MOON), 50) === 0);
+  // in the mix: through the air only, louder with the speed and the air
+  const wind = (env: Environment, v: number) => voicesOf(carIn(ELECTRIC, env, { v }), env).wind;
+  assert.ok(wind(EARTH, 10).air < wind(EARTH, 20).air && wind(EARTH, 20).air < wind(EARTH, 30).air && wind(TITAN, 20).air > wind(EARTH, 20).air);
+  assert.ok(Math.abs(wind(EARTH, 30).air / wind(EARTH, 20).air - 1.5 ** 3) < 1e-12);
+  assert.ok(wind(MARS, 20).air < wind(EARTH, 20).air / 30 && wind(MOON, 40).air === 0);
+  for (const env of WORLDS) assert.equal(wind(env, 30).body, 0);
+});
+
+test('one blow of the body is one impact however many events it comes as; a landing and a shift are heard', () => {
+  const mixer = createMixer(), car = carIn(RALLY_CAR, EARTH);
+  let mix = mixer.step(car, EARTH, 1 / 60, ROUGH);
+  assert.deepEqual(mix.impacts.map(i => i.kind).sort(), ['hit', 'scrape', 'shift']);
+  const hit = mix.impacts.find(i => i.kind === 'hit')!;
+  assert.ok(Math.abs(hit.strength - 9.5 / 10) < 1e-12, 'the hardest of the hits: ' + hit.strength);
+  assert.deepEqual(mixer.step(car, EARTH, REFRACTORY / 2, ROUGH).impacts, [], 'none again so soon');
+  assert.equal(mixer.step(car, EARTH, REFRACTORY, ROUGH).impacts.length, 3, 'and again after a while');
+  // a landing: in the air for half a second, falling at 6 m/s
+  car.onGround = 0; car.air = 0.5; car.vel = [0, -6, -20];
+  assert.deepEqual(mixer.step(car, EARTH, 1 / 60, []).impacts, [], 'still in the air');
+  car.onGround = 4; car.air = 0; car.vel = [0, 0, -20];
+  mix = mixer.step(car, EARTH, 1 / 60, []);
+  assert.equal(mix.impacts.length, 1);
+  assert.ok(mix.impacts[0]!.kind === 'land' && Math.abs(mix.impacts[0]!.strength - 5 / 7) < 1e-12 && mix.impacts[0]!.air > 0);
+  // a hop of the wheels is not a landing
+  car.onGround = 0; car.air = 0.1; car.vel = [0, -3, -20]; mixer.step(car, EARTH, 1 / 60, []);
+  car.onGround = 4; car.air = 0;
+  assert.deepEqual(mixer.step(car, EARTH, 1 / 60, []).impacts, []);
+  // an electric car's drive selector clicks, quietly and only through the car
+  const click = createMixer().step(carIn(ELECTRIC, EARTH), EARTH, 1 / 60, [{ type: 'shift' }]).impacts;
+  assert.ok(click.length === 1 && click[0]!.kind === 'click' && click[0]!.air === 0 && click[0]!.body > 0);
+});
+
+test('the co-driver\'s calls come in order, on every world', () => {
+  for (const env of ALL_AIRS) {
+    const mix = createMixer().step(carIn(ELECTRIC, env), env, 1 / 60, [note('three right'), { type: 'go' }, note('into hairpin left'), { type: 'split', index: 1, time: 30 }]);
+    assert.deepEqual(mix.calls, ['three right', 'into hairpin left'], env.id);
+  }
+});
+
+test('through races on every world, in every car that runs there, the mix is made of numbers, and nothing comes through no air', () => {
+  const runs: [Vehicle, Environment][] = [...VEHICLES.map((v): [Vehicle, Environment] => [v, EARTH]), ...WORLDS.slice(1).map((w): [Vehicle, Environment] => [ELECTRIC, w]), [CLASSIC, underDome(MOON)]];
+  for (const [base, env] of runs) {
+    const race = createRace(ST, setUpFor(base, env.gravity), env, { aids: true, auto: true }), mixer = createMixer(), heard = new Set<string>();
+    let calls = 0;
+    for (let i = 0; i < 25 / STEP; i++) {
+      raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, 1) : { steer: 0, throttle: 0.4, brake: 0 }, STEP);
+      const mix = mixer.step(race.car, env, STEP, race.events);
+      race.events.length = 0;
+      for (const [at, x] of numbers(mix)) if (!Number.isFinite(x)) assert.fail(`${base.id} on ${env.id}, tick ${i}: ${at} is ${x}`);
+      for (const [name, p] of sources(mix)) {
+        assert.ok(p.body >= 0 && p.air >= 0, name);
+        if (env.airDensity === 0) assert.equal(p.air, 0, `${name} on ${env.id}`);
+        if (p.body + p.air > 0) heard.add(name.replace(/\[.*/, ''));
+      }
+      calls += mix.calls.length;
+    }
+    assert.ok(calls >= 1, `${base.id} on ${env.id}: the co-driver calls`);
+    const own = base.powertrain === 'electric' ? 'motors' : 'engine';
+    for (const name of [own, 'rumble', 'grit']) assert.ok(heard.has(name), `${base.id} on ${env.id}: ${name} is heard (${[...heard].join(' ')})`);
+    if (env.airDensity > 0) assert.ok(heard.has('wind') && heard.has('roar'), `${base.id} on ${env.id}: the wind and the roar`);
+  }
+});
+
+test('where the browser has no WebAudio and no speech, or they throw, there is no sound and no error', async () => {
+  // sound.ts is the browser's side: it is loaded by its name, so that the Node typecheck does not follow it
+  const { createSound } = await import(new URL('../src/audio/sound.ts', import.meta.url).href) as { createSound: (o?: object) => SoundLike };
+  const errors: unknown[] = [], error = console.error;
+  console.error = (...a: unknown[]) => { errors.push(a); };
+  try {
+    const car = carIn(RALLY_CAR, EARTH), throwing = () => { throw new Error('no audio here'); };
+    const fakes: object[] = [{}, { context: null, speech: null }, { context: throwing }, { context: () => fakeContext(true) }, { speech: { speak: throwing, cancel: throwing, getVoices: throwing } }];
+    for (const options of fakes) {
+      const sound = createSound(options);
+      sound.update(car, EARTH, 1 / 60, ROUGH);      // before start: nothing
+      sound.start(); sound.start();
+      for (let i = 0; i < 5; i++) sound.update(car, i % 2 ? MOON : EARTH, 1 / 60, ROUGH);
+      sound.pause(true); sound.update(car, EARTH, 0, []); sound.pause(false);
+      sound.mute(true); sound.mute(false); sound.reset();
+      sound.update(car, EARTH, 1 / 60, ROUGH);
+    }
+  } finally { console.error = error; }
+  assert.deepEqual(errors, []);
+});
+
+test('with WebAudio, every parameter it is given is a number, and pausing and muting reach the browser', async () => {
+  const { createSound } = await import(new URL('../src/audio/sound.ts', import.meta.url).href) as { createSound: (o?: object) => SoundLike };
+  const ctx = fakeContext(false), spoken: string[] = [];
+  const speech = { speak: (u: { text: string }) => { spoken.push(u.text); }, cancel: () => { spoken.push('(cancel)'); }, getVoices: () => [] };
+  const g = globalThis as { SpeechSynthesisUtterance?: unknown };
+  g.SpeechSynthesisUtterance = class { text: string; constructor(text: string) { this.text = text; } };
+  try {
+    const sound = createSound({ context: () => ctx, speech });
+    sound.start();
+    for (const env of ALL_AIRS) for (const vehicle of VEHICLES) {
+      sound.update(carIn(vehicle, env, { slip: 1.3 }), env, 1 / 60, [...ROUGH, note('four left'), note('over crest')]);
+      ctx.time += 0.2;
+    }
+    assert.ok(ctx.log.length > 300, 'it plays: ' + ctx.log.length);
+    for (const [what, value] of ctx.log) assert.ok(Number.isFinite(value), what + ' is ' + value);
+    assert.ok(spoken.includes('six left, four left, over crest'), 'the calls of a frame are one breath: ' + spoken.join(' | '));
+    sound.pause(true); sound.pause(false); sound.mute(true);
+    assert.deepEqual(ctx.calls.filter(c => c === 'suspend' || c === 'resume'), ['resume', 'suspend', 'resume', 'resume']);
+    assert.equal(ctx.master()?.at(-1), 0, 'muted');
+    const before = spoken.length;
+    sound.update(carIn(RALLY_CAR, EARTH), EARTH, 1 / 60, [note('six right')]);
+    assert.equal(spoken.slice(before).filter(s => s !== '(cancel)').length, 0, 'muted, the co-driver says nothing');
+  } finally { delete g.SpeechSynthesisUtterance; }
+});
+
+test('the co-driver keeps up: a call that waits behind another when a new one comes is dropped, with the one being said', async () => {
+  const { createSound } = await import(new URL('../src/audio/sound.ts', import.meta.url).href) as { createSound: (o?: object) => SoundLike };
+  // a voice that says one call at a time, and keeps the others waiting, as the browser's does
+  const queue: string[] = [], said: string[] = [];
+  const speech = {
+    get pending() { return queue.length > 1; },
+    speak: (u: { text: string }) => { queue.push(u.text); said.push(u.text); },
+    cancel: () => { queue.length = 0; said.push('(cancel)'); },
+    getVoices: () => [],
+  };
+  const done = (): void => { queue.shift(); };      // the call being said is over
+  const g = globalThis as { SpeechSynthesisUtterance?: unknown };
+  g.SpeechSynthesisUtterance = class { text: string; constructor(text: string) { this.text = text; } };
+  try {
+    const sound = createSound({ context: null, speech }), car = carIn(RALLY_CAR, EARTH);
+    sound.start();
+    const call = (text: string): void => sound.update(car, EARTH, 1 / 60, [note(text)]);
+    // in time: each call is over before the next
+    call('one'); done(); call('two'); done(); call('three');
+    assert.deepEqual(said, ['one', 'two', 'three']);
+    // behind: 'four' waits while 'three' is said, and 'five' comes
+    call('four'); call('five');
+    assert.deepEqual(said.slice(3), ['four', '(cancel)', 'five']);
+    assert.deepEqual(queue, ['five']);
+    // a voice that never finishes a call (no engine) still says every call, cancelling the ones before it
+    call('six'); call('seven');
+    assert.deepEqual(said.slice(6), ['six', '(cancel)', 'seven']);
+  } finally { delete g.SpeechSynthesisUtterance; }
+});
+
+interface SoundLike {
+  start(): void; pause(on: boolean): void; mute(on: boolean): void; reset(): void;
+  update(car: Car, env: Environment, dt: number, events: readonly RaceEvent[]): void;
+}
+
+/** A make-believe AudioContext that keeps what it is told: every value given to a parameter, and the calls to
+ *  suspend and resume. With `broken`, it throws as soon as it is asked for a node. */
+function fakeContext(broken: boolean) {
+  const log: [string, number][] = [], calls: string[] = [], gains: number[][] = [];
+  const param = (name: string, value = 0) => {
+    const p = {
+      value, name,
+      setTargetAtTime: (v: number) => { log.push([name, v]); p.value = v; },
+      setValueAtTime: (v: number) => { log.push([name, v]); },
+      linearRampToValueAtTime: (v: number) => { log.push([name, v]); },
+      exponentialRampToValueAtTime: (v: number) => { log.push([name, v]); if (!(v > 0)) throw new RangeError('an exponential ramp to ' + v); },
+    };
+    return p;
+  };
+  const node = (kind: string): Record<string, unknown> => {
+    if (broken) throw new Error('no nodes');
+    const n: Record<string, unknown> = {
+      connect: (to: unknown) => to, disconnect: () => {}, start: () => {}, stop: () => {}, setPeriodicWave: () => {},
+      gain: param(kind + '.gain'), frequency: param(kind + '.frequency'), Q: param(kind + '.Q'), threshold: param('threshold'),
+      knee: param('knee'), ratio: param('ratio'), attack: param('attack'), release: param('release'), type: '', buffer: null, loop: false,
+    };
+    if (kind === 'gain') { const g: number[] = []; gains.push(g); (n.gain as { setTargetAtTime: (v: number) => void }).setTargetAtTime = (v: number) => { log.push(['gain', v]); g.push(v); }; }
+    return n;
+  };
+  return {
+    log, calls, time: 0,
+    get currentTime() { return this.time; },
+    sampleRate: 48000, destination: {},
+    /** The values given to the first gain made, which is the master's. */
+    master: () => gains[0],
+    createGain: () => node('gain'), createBiquadFilter: () => node('filter'), createOscillator: () => node('oscillator'),
+    createBufferSource: () => node('source'), createDynamicsCompressor: () => node('compressor'),
+    createBuffer: (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+    createPeriodicWave: () => ({}),
+    suspend: () => { calls.push('suspend'); return Promise.resolve(); },
+    resume: () => { calls.push('resume'); return Promise.resolve(); },
+    close: () => { calls.push('close'); return Promise.resolve(); },
+  };
+}

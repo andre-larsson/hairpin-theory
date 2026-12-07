@@ -1,0 +1,278 @@
+// The sound, played with WebAudio: mix.ts says what the driver hears, and this plays it, synthesised (no audio
+// files). The co-driver speaks with the browser's speech synthesis, as if on the intercom.
+//
+//   source ─┬─ body gain ─ low-pass (BODY_CUTOFF) ────────────────────┬─ master ─ compressor ─ speakers
+//           └─ air gain ── high shelf and low-pass (the air outside) ──┘
+//
+// Nothing here touches the browser until start(), which the page calls when the player first presses a key: a
+// browser lets a page make sound only after the player has done something on it. Where WebAudio or speech is
+// missing, or throws, there is no sound and no error, and the race goes on.
+
+import type { RaceEvent } from '../game/race.ts';
+import type { Environment } from '../sim/environment.ts';
+import type { Car } from '../sim/physics.ts';
+import { clamp } from '../sim/util.ts';
+import { TOP } from './air.ts';
+import { BODY_CUTOFF, createMixer, type Band, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
+
+export interface Sound {
+  /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
+  start(): void;
+  /** Silent while the race is paused; the co-driver stops. */
+  pause(on: boolean): void;
+  /** Each frame: the car, the environment it drives in (under a dome, the dome's air), the seconds since the last
+   *  frame, and the race's events since the last frame. It reads the events and leaves the list as it is. */
+  update(car: Car, env: Environment, dt: number, events: readonly RaceEvent[]): void;
+  mute(on: boolean): void;
+  readonly muted: boolean;
+  /** For a new race: the co-driver stops, and if the sound was paused it goes on. */
+  reset(): void;
+}
+
+export interface SoundOptions {
+  /** Makes the audio context: by default the browser's AudioContext. Null for none. */
+  context?: (() => BaseAudioContext) | null;
+  /** The speech synthesis: by default the browser's. Null for none. */
+  speech?: SpeechSynthesis | null;
+}
+
+/** The level of everything together, before the compressor. */
+export const VOLUME = 0.35;
+/** At most this many impacts are struck in one frame, and this many ring at once. */
+const IMPACTS_PER_FRAME = 3, IMPACTS_AT_ONCE = 12;
+
+export function createSound(options: SoundOptions = {}): Sound {
+  const mixer = createMixer();
+  let graph: Graph | null = null, voice: Voice | null = null, started = false, broken = false, paused = false, muted = false;
+  /** Runs what touches WebAudio. If it throws, the sound stops for good, and nothing else does. */
+  const run = (f: (g: Graph | null) => void): void => {
+    if (broken) return;
+    try { f(graph); } catch { broken = true; const g = graph; graph = null; g?.close(); }
+  };
+  const state = (): void => run(g => g?.state(paused, muted));
+  return {
+    get muted() { return muted; },
+    start() {
+      if (!started) { started = true; voice = createVoice(options.speech !== undefined ? options.speech : browserSpeech()); }
+      run(() => {
+        if (graph) return;
+        const ctx = options.context !== undefined ? options.context?.() ?? null : browserContext();
+        if (ctx) graph = buildGraph(ctx);
+      });
+      state();
+    },
+    pause(on) { paused = on; if (on) voice?.stop(); state(); },
+    mute(on) { muted = on; if (on) voice?.stop(); state(); },
+    reset() { mixer.reset(); voice?.stop(); paused = false; state(); },
+    update(car, env, dt, events) {
+      if (!started || paused) return;
+      let mix: Mix;
+      try { mix = mixer.step(car, env, dt, events); } catch { return; }
+      if (!muted && mix.calls.length) voice?.say(mix.calls.join(', '));
+      run(g => g?.apply(mix));
+    },
+  };
+}
+
+function browserContext(): BaseAudioContext | null {
+  const g = globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+  const C = g.AudioContext ?? g.webkitAudioContext;
+  return C ? new C({ latencyHint: 'interactive' }) : null;
+}
+const browserSpeech = (): SpeechSynthesis | null => (globalThis as { speechSynthesis?: SpeechSynthesis }).speechSynthesis ?? null;
+
+// ---- the co-driver ----
+
+interface Voice { say(text: string): void; stop(): void }
+
+
+function createVoice(synth: SpeechSynthesis | null): Voice {
+  let broken = !synth, chosen: SpeechSynthesisVoice | null | undefined;
+  const Utterance = (globalThis as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance;
+  if (!Utterance) broken = true;
+  return {
+    say(text) {
+      if (broken || !synth || !Utterance) return;
+      try {
+        // a call that waits behind the one being said when a new one comes is late, and so is the one being said:
+        // the co-driver stops and calls the newest. The browser keeps the queue (`pending`), so nothing here can
+        // miscount it when an engine says nothing, or reports the calls it cancelled.
+        if (synth.pending) synth.cancel();
+        if (chosen === undefined) {      // the voices come in late in some browsers: choose one once there are some
+          const all = synth.getVoices();
+          if (all.length) chosen = all.find(v => v.lang === 'en-GB') ?? all.find(v => v.lang.startsWith('en')) ?? null;
+        }
+        const u = new Utterance(text);
+        u.lang = 'en-GB'; u.rate = 1.15;
+        if (chosen) u.voice = chosen;
+        synth.speak(u);
+      } catch { broken = true; }
+    },
+    stop() {
+      if (!broken && synth) try { synth.cancel(); } catch { broken = true; }
+    },
+  };
+}
+
+// ---- the graph ----
+
+interface Graph {
+  apply(mix: Mix): void;
+  state(paused: boolean, muted: boolean): void;
+  close(): void;
+}
+
+/** The two ways of a source: what goes into `input` comes through the car and through the air. */
+interface Ways { input: GainNode; body: GainNode; air: GainNode }
+
+/** How each impact sounds: a thump that falls from f0 to f1 Hz, and a crack of noise in a band; τ is how fast each
+ *  dies away, s, and `crack` is the crack's share. */
+const STRIKES: Record<ImpactKind, { thump: [f0: number, f1: number, tau: number]; noise: [freq: number, q: number, tau: number]; crack: number }> = {
+  hit: { thump: [110, 45, 0.06], noise: [1800, 0.7, 0.03], crack: 0.65 },
+  scrape: { thump: [70, 40, 0.05], noise: [600, 0.5, 0.08], crack: 0.75 },
+  land: { thump: [85, 35, 0.08], noise: [300, 0.8, 0.03], crack: 0.35 },
+  shift: { thump: [150, 90, 0.035], noise: [900, 1, 0.012], crack: 0.35 },
+  click: { thump: [700, 600, 0.005], noise: [3200, 1.5, 0.004], crack: 0.5 },
+};
+
+function buildGraph(ctx: BaseAudioContext): Graph {
+  const nyquist = ctx.sampleRate / 2, top = nyquist * 0.9, sources: AudioScheduledSourceNode[] = [], last = new WeakMap<AudioParam, number>();
+  const hz = (f: number): number => clamp(f, 1, top);
+  /** Moves a parameter to a value, smoothly; a value that is not a number is left out, as WebAudio would throw. */
+  const set = (p: AudioParam, v: number, tau = 0.03): void => {
+    if (!Number.isFinite(v)) return;
+    const was = last.get(p);
+    if (was !== undefined && Math.abs(v - was) <= 1e-4 * Math.abs(was) + 1e-6) return;
+    last.set(p, v);
+    p.setTargetAtTime(v, ctx.currentTime, tau);
+  };
+  const gain = (value = 0): GainNode => { const g = ctx.createGain(); g.gain.value = value; return g; };
+  const filter = (type: BiquadFilterType, freq: number, q = Math.SQRT1_2): BiquadFilterNode => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz(freq); f.Q.value = q; return f; };
+
+  const master = gain(0), squeeze = ctx.createDynamicsCompressor();
+  squeeze.threshold.value = -18; squeeze.knee.value = 12; squeeze.ratio.value = 4; squeeze.attack.value = 0.005; squeeze.release.value = 0.25;
+  master.connect(squeeze).connect(ctx.destination);
+  const body = filter('lowpass', BODY_CUTOFF), shelf = filter('highshelf', 1000), airLow = filter('lowpass', TOP);
+  body.connect(master); shelf.connect(airLow).connect(master);
+  shelf.gain.value = 0;
+
+  const ways = (): Ways => {
+    const w = { input: gain(1), body: gain(), air: gain() };
+    w.input.connect(w.body).connect(body); w.input.connect(w.air).connect(shelf);
+    return w;
+  };
+  const setWays = (w: Ways, p: Paths, k = 1): void => { set(w.body.gain, p.body * k); set(w.air.gain, p.air * k); };
+
+  // white noise, two seconds of it, which each source loops from its own place
+  const noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate), data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const noiseSource = (): AudioBufferSourceNode => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; return s; };
+  /** Starts a source that runs as long as the sound does; noise from a place of its own in the buffer. */
+  const play = (s: AudioScheduledSourceNode, noisy = false): void => { if (noisy) (s as AudioBufferSourceNode).start(0, Math.random() * 2); else s.start(); sources.push(s); };
+  /** A band of noise passes power in proportion to its width: this makes up for it, so that a band's gain is its
+   *  loudness whatever its width. */
+  const makeUp = (freq: number, q: number): number => Math.min(30, Math.sqrt(nyquist / Math.max(1, Math.PI / 2 * freq / q)));
+  const band = (): ((b: Band) => void) => {
+    const s = noiseSource(), f = filter('bandpass', 1000), w = ways();
+    s.connect(f).connect(w.input); play(s, true);
+    return b => { set(f.frequency, hz(b.freq)); set(f.Q, b.q); setWays(w, b, makeUp(b.freq, b.q)); };
+  };
+  const tone = (wave?: PeriodicWave): { osc: OscillatorNode; w: Ways; apply: (t: Tone) => void } => {
+    const osc = ctx.createOscillator(), w = ways();
+    if (wave) osc.setPeriodicWave(wave);
+    osc.connect(w.input); play(osc);
+    return { osc, w, apply: t => { set(osc.frequency, hz(t.freq), 0.02); setWays(w, t); } };
+  };
+
+  // ---- the engine: the firing and its orders, rich under load and soft off it, through a low-pass that the load
+  // opens; and the grain of the combustion, noise about the fourth order of the firing ----
+  const engine = ways(), engineSum = gain(1), engineTone = filter('lowpass', 1000, 0.9);
+  engineSum.connect(engineTone).connect(engine.input);
+  const rich = ctx.createOscillator(), soft = ctx.createOscillator(), richGain = gain(), softGain = gain();
+  rich.connect(richGain).connect(engineSum); soft.connect(softGain).connect(engineSum);
+  const grain = noiseSource(), grainBand = filter('bandpass', 500, 1.2), grainGain = gain();
+  grain.connect(grainBand).connect(grainGain).connect(engineSum);
+  let cylinders = 0;
+
+  const turbo = tone();
+  // ---- the electric car: a whine for each motor, the inverter's tone and its two sidebands ----
+  const whine = motorWave(ctx), motors = [tone(whine), tone(whine)];
+  const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
+  carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
+  const squeal = band(), scrub = band(), grit = band(), roar = band(), rumble = band(), wind = band();
+  for (const s of [rich, soft, carrier, below, above]) play(s);
+  play(grain, true);
+
+  let ringing = 0;
+  const strike = (i: Impact): void => {
+    if (ringing >= IMPACTS_AT_ONCE) return;
+    const t = ctx.currentTime, s = STRIKES[i.kind], w = ways(), [f0, f1, tauT] = s.thump, [nf, nq, tauN] = s.noise;
+    w.body.gain.value = i.body; w.air.gain.value = i.air;
+    const thump = ctx.createOscillator(), thumpEnv = gain(), crack = noiseSource(), crackBand = filter('bandpass', nf, nq), crackEnv = gain();
+    thump.frequency.setValueAtTime(hz(f0), t); thump.frequency.exponentialRampToValueAtTime(hz(f1), t + 3 * tauT);
+    thumpEnv.gain.setValueAtTime(0, t); thumpEnv.gain.linearRampToValueAtTime(1 - s.crack, t + 0.003); thumpEnv.gain.setTargetAtTime(0, t + 0.003, tauT);
+    crackEnv.gain.setValueAtTime(0, t); crackEnv.gain.linearRampToValueAtTime(s.crack * makeUp(nf, nq), t + 0.002); crackEnv.gain.setTargetAtTime(0, t + 0.002, tauN);
+    thump.connect(thumpEnv).connect(w.input); crack.connect(crackBand).connect(crackEnv).connect(w.input);
+    const end = t + 0.01 + 7 * Math.max(tauT, tauN);
+    thump.start(t); thump.stop(end); crack.start(t, Math.random() * 1.5); crack.stop(end);
+    ringing++;
+    thump.onended = () => { ringing--; for (const n of [thump, thumpEnv, crack, crackBand, crackEnv, w.input, w.body, w.air]) n.disconnect(); };
+  };
+
+  return {
+    apply(mix) {
+      set(shelf.frequency, hz(mix.air.shelfHz)); set(shelf.gain, mix.air.shelfDb); set(airLow.frequency, hz(mix.air.cutoff));
+      const e = mix.engine;
+      if (e.cylinders !== cylinders) {
+        cylinders = e.cylinders;
+        if (cylinders > 0) { rich.setPeriodicWave(engineWave(ctx, cylinders, true)); soft.setPeriodicWave(engineWave(ctx, cylinders, false)); }
+      }
+      set(rich.frequency, hz(e.cycle), 0.015); set(soft.frequency, hz(e.cycle), 0.015);
+      set(richGain.gain, 0.25 + 0.75 * e.load); set(softGain.gain, 1 - 0.75 * e.load);
+      set(grainBand.frequency, hz(4 * e.fire)); set(grainGain.gain, 0.35 * e.load * makeUp(4 * e.fire, 1.2));
+      set(engineTone.frequency, hz(e.tone));
+      setWays(engine, e);
+      turbo.apply(mix.turbo);
+      motors[0]!.apply({ freq: mix.motors[0].whine, body: mix.motors[0].body, air: mix.motors[0].air });
+      motors[1]!.apply({ freq: mix.motors[1].whine, body: mix.motors[1].body, air: mix.motors[1].air });
+      const inv = mix.inverter;
+      set(carrier.frequency, hz(inv.carrier)); set(below.frequency, hz(inv.carrier - inv.spread)); set(above.frequency, hz(inv.carrier + inv.spread));
+      setWays(inverter, inv);
+      squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind);
+      for (const i of mix.impacts.slice(0, IMPACTS_PER_FRAME)) strike(i);
+    },
+    state(paused, muted) {
+      const live = ctx as AudioContext;
+      if (typeof live.close === 'function') (paused ? live.suspend() : live.resume()).catch(() => {});
+      set(master.gain, muted ? 0 : VOLUME, 0.05);
+    },
+    close() {
+      for (const s of sources) try { s.stop(); } catch { /* it had not started */ }
+      const live = ctx as AudioContext;
+      try { if (typeof live.close === 'function') live.close().catch(() => {}); } catch { /* closed already */ }
+    },
+  };
+}
+
+/** One cycle of a four-stroke engine with n cylinders, as the harmonics of rpm/120: each n-th is an order of the
+ *  firing, the strongest; the rest are there a little, as the cylinders are not quite alike. Rich is the engine
+ *  under load, with more of the high orders. */
+function engineWave(ctx: BaseAudioContext, n: number, rich: boolean): PeriodicWave {
+  const K = n * 24, real = new Float32Array(K + 1), imag = new Float32Array(K + 1);
+  for (let k = 1; k <= K; k++) {
+    const order = k / n, firing = k % n === 0;
+    const a = firing ? order ** (rich ? -0.6 : -1.6) : (rich ? 0.12 : 0.06) / Math.max(1, order);
+    const phase = firing ? 0 : k * 2.39996;      // the golden angle: phases that do not line up
+    real[k] = a * Math.cos(phase); imag[k] = a * Math.sin(phase);
+  }
+  return ctx.createPeriodicWave(real, imag);
+}
+
+/** A motor's whine, as the harmonics of its electrical frequency: the forces between the stator and the rotor at
+ *  twice it, the torque ripple of a three-phase drive at six and twelve times it, and a little of the rest. */
+function motorWave(ctx: BaseAudioContext): PeriodicWave {
+  const orders: Record<number, number> = { 1: 0.3, 2: 1, 3: 0.08, 4: 0.15, 6: 0.55, 12: 0.3, 18: 0.1, 24: 0.06 };
+  const K = 24, real = new Float32Array(K + 1), imag = new Float32Array(K + 1);
+  for (let k = 1; k <= K; k++) imag[k] = orders[k] ?? 0;
+  return ctx.createPeriodicWave(real, imag);
+}
