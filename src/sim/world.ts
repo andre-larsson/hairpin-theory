@@ -6,9 +6,9 @@
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
 import { buildStage, groundAt, roadAt, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
-const GRID = 5;            // metres per terrain cell
+export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road
-const CHUNK = 16;          // cells per chunk side (80 m)
+export const CHUNK = 16;   // cells per chunk side (80 m)
 
 // How thick the ferns and the brush grow. It decides how many random numbers the scenery draws, so it is part of
 // the stage, not of its look. (In Loose Gravel it sits in THEMES, with the colours.)

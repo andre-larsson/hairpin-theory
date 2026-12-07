@@ -39,6 +39,7 @@ export function fbm2(x: number, z: number, seed: number, oct: number): number {
 export const noise1 = (x: number, seed: number): number => noise2(x, 0.37, seed);
 
 // ---- vectors (arrays of 3) ----
+export const vadd = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const vsub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const vscale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
 export const vdot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

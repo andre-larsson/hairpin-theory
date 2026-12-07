@@ -1,0 +1,139 @@
+// The meshes of a stage: the land, the road ribbon and the gates. From Loose Gravel's 04-world.js; the code is the
+// same and the types are new. Typed arrays only: nothing here needs a browser, so the tests build them in Node and
+// hold them to the digests in the reference.
+
+import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
+import { DS, RIB, gridH, groundAt, ribbonProfile, roadAt, type Ground, type Stage } from '../sim/stage.ts';
+import { CHUNK, GRID } from '../sim/world.ts';
+import { MeshB, type MeshData } from './mesh.ts';
+import { L, THEMES } from './theme.ts';
+
+/** A part of a mesh that is drawn by itself: its indices, and a sphere around it. `key` is the chunk of the land. */
+export interface Chunk { key?: number; x: number; y: number; z: number; r: number; off: number; count: number }
+export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
+
+function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
+
+export function buildTerrainMesh(st: Stage): ChunkedMesh {
+  const g = st.grid, nx = g.nx, nz = g.nz, h = g.h, dm = g.dm, th = THEMES[st.def.surface];
+  const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1);
+  const H = (ix: number, iz: number, fb: number): number => { if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return fb; const v = h[ix + iz * nx]!; return v === v ? v : fb; };
+  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const o = ix + iz * nx, y = h[o]!; if (y !== y) continue;
+    const x = ix * GRID, z = iz * GRID;
+    let ax = (H(ix - 1, iz, y) - H(ix + 1, iz, y)) / (2 * GRID), az = (H(ix, iz - 1, y) - H(ix, iz + 1, y)) / (2 * GRID);
+    const l = Math.hypot(ax, 1, az), ny = 1 / l, t = terrainTint(st, x, z);
+    const rocky = smooth(0.86, 0.7, ny) * (0.6 + 0.4 * smooth(-0.3, 0.3, noise2(x / 31, z / 31, st.seed + 43)));
+    map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
+  }
+  const chunks: Chunk[] = [], cwid = st.chunkW, cht = Math.ceil(st.sizeZ / st.chunkSize) + 1;
+  for (let cz = 0; cz < cht; cz++) for (let cx = 0; cx < cwid; cx++) {
+    const start = mb.ni; let lo = Infinity, hi = -Infinity;
+    for (let iz = cz * CHUNK; iz < (cz + 1) * CHUNK && iz < nz - 1; iz++) for (let ix = cx * CHUNK; ix < (cx + 1) * CHUNK && ix < nx - 1; ix++) {
+      const o = ix + iz * nx, a = map[o]!, b = map[o + 1]!, c = map[o + nx + 1]!, d = map[o + nx]!;
+      if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+      if (dm[o]! < RIB - 2.5 && dm[o + 1]! < RIB - 2.5 && dm[o + nx]! < RIB - 2.5 && dm[o + nx + 1]! < RIB - 2.5) continue;   // under the road
+      mb.idx3(a, d, c); mb.idx3(a, c, b);
+      lo = Math.min(lo, h[o]!, h[o + nx + 1]!); hi = Math.max(hi, h[o]!, h[o + nx + 1]!);
+    }
+    if (mb.ni > start) chunks.push({ key: cx + cz * cwid, x: (cx + 0.5) * st.chunkSize, y: (lo + hi) / 2, z: (cz + 0.5) * st.chunkSize, r: st.chunkSize * 0.75 + (hi - lo) / 2 + 22, off: start, count: mb.ni - start });
+  }
+  return { mesh: mb.data(), chunks };
+}
+
+// The road ribbon: road surface, verges and ditches, following every road sample.
+const VERGE_E = [0, 0.5, 1, 1.5, 2.2, 3, 4.3];
+export function buildRoadMesh(st: Stage): ChunkedMesh {
+  const th = THEMES[st.def.surface], n = st.n, mb = new MeshB(1 << 16);
+  const NK = 25, pos = new Float32Array(n * NK * 3), dd = new Float32Array(NK);
+  for (let i = 0; i < n; i++) {
+    const hw = st.hw[i]!, cx = st.px[i]!, cz = st.pz[i]!, rx = -st.tz[i]!, rz = st.tx[i]!;
+    for (let k = 0; k < 7; k++) dd[9 + k] = hw * (k / 3 - 1);
+    for (let k = 0; k < 7; k++) { dd[8 - k] = -(hw + VERGE_E[k]!); dd[16 + k] = hw + VERGE_E[k]!; }
+    dd[1] = -RIB; dd[23] = RIB; dd[0] = -RIB - 0.3; dd[24] = RIB + 0.3;
+    for (let k = 0; k < NK; k++) {
+      const d = dd[k]!, x = cx + rx * d, z = cz + rz * d, o = (i * NK + k) * 3;
+      let y: number;
+      if (k === 0 || k === 24) y = pos[(i * NK + (k === 0 ? 1 : 23)) * 3 + 1]! - 1.6;
+      else {
+        const ad = Math.abs(d), e = ad - hw;
+        y = ribbonProfile(d, hw, st.py[i]!, st.bank[i]!, st.dl[i]!, st.dr[i]!);
+        if (e > 2.6) { const gh = gridH(st, x, z); if (gh === gh) y = lerp(y, gh, smooth(2.6, RIB - hw, e)); }
+      }
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+    }
+    // the left skirt is read before the left edge is written when k runs upward: fix it up
+    pos[i * NK * 3 + 1] = pos[(i * NK + 1) * 3 + 1]! - 1.6;
+  }
+  const P = (i: number, k: number): number => (clamp(i, 0, n - 1) * NK + clamp(k, 1, 23)) * 3;
+  const emit = (i: number, k: number, layerA: number, layerB: number, blend: number, u: number, v: number, tint: number): number => {
+    const o = (i * NK + k) * 3, a = P(i, k - 1), b = P(i, k + 1), c = P(i - 1, k), d = P(i + 1, k);
+    const ex = pos[b]! - pos[a]!, ey = pos[b + 1]! - pos[a + 1]!, ez = pos[b + 2]! - pos[a + 2]!;      // across, to the right
+    const fx = pos[d]! - pos[c]!, fy = pos[d + 1]! - pos[c + 1]!, fz = pos[d + 2]! - pos[c + 2]!;      // along, forward
+    let nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx; const l = Math.hypot(nx, ny, nz) || 1;
+    return mb.vert(pos[o]!, pos[o + 1]!, pos[o + 2]!, nx / l, ny / l, nz / l, u, v, tint, tint, tint, 1, layerA, layerB, blend, 0);
+  };
+  const rows: number[] = [];        // per sample: vertex index of each of the 3 strips' first vertex
+  for (let i = 0; i < n; i++) {
+    const s = i * DS, hw = st.hw[i]!, wear = 0.9 + 0.1 * noise1(s / 37, st.seed + 51);
+    const first = mb.n;
+    for (let k = 0; k <= 8; k++) {       // left verge, from the skirt in to the road edge
+      const o = (i * NK + k) * 3, e = (k <= 1 ? RIB : hw + VERGE_E[8 - k]!) - hw;
+      const t = terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e));
+      emit(i, k, th.shoulder, th.ground, smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
+    }
+    for (let k = 9; k <= 15; k++) {      // road
+      const q = (k - 12) / 3, edge = 1 - 0.1 * q * q;
+      emit(i, k, th.road, th.road, 0, (k - 9) / 6, s / 6.4, wear * edge);
+    }
+    for (let k = 16; k <= 24; k++) {     // right verge
+      const o = (i * NK + k) * 3, e = (k >= 23 ? RIB : hw + VERGE_E[k - 16]!) - hw;
+      const t = terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e));
+      emit(i, k, th.shoulder, th.ground, smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
+    }
+    rows.push(first);
+  }
+  const chunks: Chunk[] = [], SEG = 24;
+  for (let i0 = 0; i0 < n - 1; i0 += SEG) {
+    const start = mb.ni, i1 = Math.min(n - 1, i0 + SEG);
+    for (let i = i0; i < i1; i++) {
+      const a = rows[i]!, b = rows[i + 1]!;
+      for (let k = 0; k < NK - 1; k++) {
+        if (k === 8 || k === 15) continue;     // strips do not share vertices
+        mb.idx3(a + k, a + k + 1, b + k); mb.idx3(a + k + 1, b + k + 1, b + k);
+      }
+    }
+    const m = Math.min(n - 1, i0 + SEG / 2);
+    chunks.push({ x: st.px[m]!, y: st.py[m]!, z: st.pz[m]!, r: SEG * DS / 2 + RIB + 8, off: start, count: mb.ni - start });
+  }
+  return { mesh: mb.data(), chunks };
+}
+
+// Start and finish gates: two posts and a banner over the road, plus tape along the verge.
+export function buildGateMesh(st: Stage): MeshData {
+  const mb = new MeshB(1024);
+  for (const gt of st.gates) {
+    const q = gt.q, rx = -q.tz, rz = q.tx, w = gt.w, top = Math.max(gt.yl, gt.yr, q.y) + 5.1;
+    const at = (d: number, y: number, f?: number): Vec3 => [q.x + rx * d + q.tx * (f || 0), y, q.z + rz * d + q.tz * (f || 0)];
+    mb.layer = L.WHITE; mb.col = [0.16, 0.2, 0.24];
+    mb.bar(at(-w, gt.yl - 0.3), at(-w, top), 0.2); mb.bar(at(w, gt.yr - 0.3), at(w, top), 0.2);
+    // banner: readable from the direction of travel and from behind
+    mb.layer = L.SIGNS; mb.col = [1, 1, 1];
+    const v0 = gt.kind === 'start' ? 0 : 0.25, v1 = v0 + 0.25, y0 = top - 1.25, y1 = top - 0.05;
+    mb.quad(at(-w, y0, -0.03), at(w, y0, -0.03), at(w, y1, -0.03), at(-w, y1, -0.03), 0, v1, 1, v0);
+    mb.quad(at(w, y0, 0.03), at(-w, y0, 0.03), at(-w, y1, 0.03), at(w, y1, 0.03), 0, v1, 1, v0);
+    // tape on short stakes before and after the gate
+    for (const sg of [-1, 1]) for (let k = -3; k < 3; k++) {
+      const s0 = gt.s + k * 5, a = roadAt(st, s0), b = roadAt(st, s0 + 5), d = sg * (a.hw + 1.0), d2 = sg * (b.hw + 1.0);
+      const tmp = {} as Ground; groundAt(st, a.x - a.tz * d, a.z + a.tx * d, a.i, tmp); const ya = tmp.h;
+      groundAt(st, b.x - b.tz * d2, b.z + b.tx * d2, b.i, tmp); const yb = tmp.h;
+      const pa: Vec3 = [a.x - a.tz * d, ya, a.z + a.tx * d], pb: Vec3 = [b.x - b.tz * d2, yb, b.z + b.tx * d2];
+      mb.layer = L.WHITE; mb.col = [0.2, 0.22, 0.24]; mb.bar(pa, vadd(pa, [0, 0.95, 0]), 0.06);
+      if (k === 2) mb.bar(pb, vadd(pb, [0, 0.95, 0]), 0.06);
+      mb.layer = L.SIGNS; mb.col = [1, 1, 1];
+      const ta = vadd(pa, [0, 0.9, 0]), tb = vadd(pb, [0, 0.9, 0]), ba = vadd(pa, [0, 0.74, 0]), bb = vadd(pb, [0, 0.74, 0]);
+      mb.quad(ba, bb, tb, ta, 0, 0.56, 5, 0.5); mb.quad(bb, ba, ta, tb, 0, 0.56, 5, 0.5);
+    }
+  }
+  return mb.data();
+}

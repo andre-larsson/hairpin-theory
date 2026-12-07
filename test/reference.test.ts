@@ -12,6 +12,8 @@ import { generateStage } from '../src/sim/world.ts';
 import { buildPace, type Pace } from '../src/sim/pace.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { STATE_SIZE, fullState } from './support.ts';
+import type { MeshData } from '../src/render/mesh.ts';
+import { buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from '../src/render/stage-mesh.ts';
 import { autoDrive, carShift, carStep, makeCar, placeCar, type CarEvent } from '../src/sim/physics.ts';
 
 type Row = (number | string | null)[];
@@ -35,7 +37,7 @@ interface RefStage {
     gates: Row[];
     instances: Record<string, { count: number; data: string; ranges: string }>;
   };
-  meshes: Record<string, { vertices: number; indices: number }>;
+  meshes: Record<'terrain' | 'road' | 'gates', { vertices: number; indices: number; verts: string; idx: string; chunks?: string }>;
   runs: RefRun[];
 }
 interface Reference {
@@ -173,6 +175,15 @@ for (const r of ref.stages) {
     assert.equal(h.digest('hex'), r.drive.digest, 'the whole state of the car and its wheels after every tick');
   });
 
+  test(`${r.id}: the meshes of the land, the road and the gates are the same`, () => {
+    const st = stage(r.id);
+    const mesh = (m: MeshData, chunks?: Chunk[]) => ({ vertices: m.nv, indices: m.ni, verts: digest(m.verts), idx: digest(m.idx), ...(chunks ? { chunks: digest(chunks.flatMap(c => [c.key ?? -1, c.x, c.y, c.z, c.r, c.off, c.count])) } : {}) });
+    const land = buildTerrainMesh(st), road = buildRoadMesh(st);
+    assert.deepEqual(mesh(land.mesh, land.chunks), r.meshes.terrain, 'the land');
+    assert.deepEqual(mesh(road.mesh, road.chunks), r.meshes.road, 'the road');
+    assert.deepEqual(mesh(buildGateMesh(st)), r.meshes.gates, 'the gates');
+  });
+
   for (const run of r.runs) test(`${r.id}: the run "${run.name}" is the same, tick for tick`, () => {
     const st = stage(r.id), opt = run.options, dt = 1 / ref.run.ticksPerSecond, at = st.startS - run.start.back;
     const c = makeCar(st, RALLY_CAR, EARTH); placeCar(c, at, 0);
@@ -212,4 +223,3 @@ test('a seed whose first layout crosses itself gives the road of the second try'
   assert.equal(textDigest(noteRows(road)), r.notes, 'every field of every note');
 });
 
-test.todo('the meshes of the land, the road and the gates have the digests in the reference: they come with the renderer');
