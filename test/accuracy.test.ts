@@ -12,7 +12,7 @@ import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
 import type { Car, Input, Options } from '../src/sim/physics.ts';
 import type { Stage, Surface } from '../src/sim/stage.ts';
-import { DEG, TAU, clamp } from '../src/sim/util.ts';
+import { DEG, TAU, clamp, type Vec3 } from '../src/sim/util.ts';
 import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, setUpFor, type CombustionVehicle, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
@@ -22,6 +22,10 @@ const AIRLESS = (gravity: number): Environment => ({ name: 'a test', id: 'no air
  *  the air does not touch (`dragless`), so that it drives as in no air. */
 const BREATHABLE = (gravity: number): Environment => ({ name: 'a test', id: 'breathable air, ' + gravity, gravity, airDensity: EARTH.airDensity, oxygen: EARTH.oxygen, temperature: EARTH.temperature, land: EARTH.land });
 const dragless = <V extends Vehicle>(v: V): V => ({ ...v, cdA: 0, clA: 0 });
+/** An engine that lies across the car. One that lies along it is a gyroscope that turns the car a little as it
+ *  pitches, and a car whose wheels slide, as when they lock or spin, does not come back from a turn: for a run that
+ *  must go straight with no one steering. */
+const ACROSS: Vec3 = [-1, 0, 0];
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false }, AIDED: Options = { aids: true, auto: false };
 const PADS: Record<Surface, Stage> = { gravel: makePad('gravel'), snow: makePad('snow'), tarmac: makePad('tarmac') };
@@ -83,9 +87,11 @@ for (const env of [MOON, AIRLESS(9.81), AIRLESS(24.79)]) test(`a thrown car flie
 
 test('a car that spins in the air turns through the angle that its spin and the time say', () => {
   // About its up axis and about its right axis: around each of them the car is balanced, so the spin stays as it is.
+  // Nothing spins inside it: an idling crankshaft is a gyroscope, and would turn the axis (see the next test).
+  const still: Vehicle = { ...RALLY_CAR, engineI: 0 };
   for (const axis of ['up', 'right'] as const) {
     const spin = 2.5, time = 2, turned = (h: number): number => {
-      const c = padCar(PADS.gravel, RALLY_CAR, AIRLESS(0));
+      const c = padCar(PADS.gravel, still, AIRLESS(0));
       c.pos[1] += 40;
       const about = c[axis].slice(), from = c.fwd.slice();
       c.w = [about[0]! * spin, about[1]! * spin, about[2]! * spin];
@@ -145,11 +151,65 @@ test('with locked wheels a car stops in the distance that its grip and the gravi
   }
 });
 
+/** The angular momentum of the car about its centre of mass, with what spins in it: the body's, the wheels' about
+ *  their axles (toward the car's left as they roll forward), and the crankshaft's about its axis. */
+function angularMomentum(c: Car): [number, number, number] {
+  // the car's axes as they are now: c.right, c.up and c.fwd are those of the start of the last substep
+  const sp = c.spec, I = sp.I, w = c.w, [x, y, z, q] = c.q;
+  const r: Vec3 = [1 - 2 * (y * y + z * z), 2 * (x * y + q * z), 2 * (x * z - q * y)], u: Vec3 = [2 * (x * y - q * z), 1 - 2 * (x * x + z * z), 2 * (y * z + q * x)], f: Vec3 = [-2 * (x * z + q * y), -2 * (y * z - q * x), -(1 - 2 * (x * x + y * y))];
+  const w1 = w[0] * r[0] + w[1] * r[1] + w[2] * r[2], w2 = w[0] * u[0] + w[1] * u[1] + w[2] * u[2], w3 = -(w[0] * f[0] + w[1] * f[1] + w[2] * f[2]);
+  const L = [0, 1, 2].map(k => I[0] * w1 * r[k]! + I[1] * w2 * u[k]! - I[2] * w3 * f[k]!);
+  const sa = Math.sin(c.steerAngle), ca = Math.cos(c.steerAngle);
+  c.wheel.forEach(wh => { for (let k = 0; k < 3; k++) L[k] = L[k]! + sp.wheelI * wh.omega * (wh.front ? f[k]! * sa - r[k]! * ca : -r[k]!); });
+  const s = sp.spinAxis, axle = (a: number): number => (c.wheel[a]!.omega + c.wheel[a + 1]!.omega) / 2;
+  const e = sp.powertrain === 'combustion' ? sp.engineI * c.rpm * TAU / 60 : (sp.front ? sp.front.inertia * sp.front.ratio * axle(0) : 0) + (sp.rear ? sp.rear.inertia * sp.rear.ratio * axle(2) : 0);
+  for (let k = 0; k < 3; k++) L[k] = L[k]! + e * (r[k]! * s[0] + u[k]! * s[1] - f[k]! * s[2]);
+  return L as [number, number, number];
+}
+
+test('in the air the car and what spins in it keep their angular momentum: throttle lifts the nose and the brake drops it', () => {
+  // Nothing outside acts on a car in the air with no air around it, so the motors and the brakes, which are on the
+  // body, can only move angular momentum between the body and the parts that they spin. Spun up, the wheels and the
+  // rotors take it from the body, which pitches back; stopped, they give it back, and the nose drops. With no air no
+  // engine runs, so this is the electric car, whose rotors turn as its wheels do.
+  for (const env of [AIRLESS(9.81), MOON]) {
+    const spinning = (c: Car): number => c.wheel.reduce((sum, w) => sum + ELECTRIC.wheelI * w.omega, 0) + ELECTRIC.front!.inertia * ELECTRIC.front!.ratio * (c.wheel[0].omega + c.wheel[1].omega) / 2 + ELECTRIC.rear!.inertia * ELECTRIC.rear!.ratio * (c.wheel[2].omega + c.wheel[3].omega) / 2;
+    const thrown = (h: number, input: Input, w: Vec3): { pitch: number; drift: number; gained: number } => {
+      const c = padCar(PADS.gravel, ELECTRIC, env);
+      c.pos[1] += 40; launch(c, 20); c.w = w.slice() as Vec3;      // thrown, its wheels rolling at 20 m/s
+      step(c, NOTHING, RAW, h);
+      const L0 = angularMomentum(c), spun = spinning(c), pitch = c.w[0] * c.right[0] + c.w[1] * c.right[1] + c.w[2] * c.right[2];
+      let drift = 0;
+      for (let n = 0; n < 0.5 / h; n++) {
+        step(c, input, RAW, h);
+        const L = angularMomentum(c); drift = Math.max(drift, Math.hypot(L[0] - L0[0], L[1] - L0[1], L[2] - L0[2]) / Math.hypot(...L0));
+      }
+      assert.equal(c.onGround, 0, 'it is still in the air');
+      return { pitch: c.w[0] * c.right[0] + c.w[1] * c.right[1] + c.w[2] * c.right[2] - pitch, drift, gained: spinning(c) - spun };
+    };
+    for (const h of STEPS) {
+      const GAS: Input = { steer: 0, throttle: 1, brake: 0, analog: true }, BRAKE: Input = { steer: 0, throttle: 0, brake: 1, analog: true };
+      // turning about every axis: the body's own spin, turned by Euler's equations one step at a time, keeps its angular
+      // momentum to the first order in the step
+      for (const [what, input] of [['coasting', NOTHING], ['on the throttle', GAS], ['on the brake', BRAKE]] as const) {
+        const { drift } = thrown(h, input, [0.3, 0.8, -0.2]);
+        assert.ok(drift < 2e-3 * h / STEPS[0], `${env.id}, ${what}: the angular momentum moved by ${drift}`);
+      }
+      // level: what the wheels and the rotors gain about their axles, toward the car's left, the body loses about its right axis
+      for (const [what, input] of [['the throttle lifts the nose', GAS], ['the brake drops it', BRAKE]] as const) {
+        const r = thrown(h, input, [0, 0, 0]);
+        assert.ok(Math.abs(r.gained) > 50 && Math.sign(r.pitch) === Math.sign(r.gained), `${env.id}: ${what} (${r.pitch} rad/s; the wheels gained ${r.gained} N m s)`);
+        within(r.pitch, r.gained / ELECTRIC.I[0], 1e-6, `${env.id}: ${what}, step ${h}`);
+      }
+    }
+  }
+});
+
 test('below what the tyres hold, a car slows as its brakes say: their torque over the wheel\'s radius, against the mass and the wheels\' inertia', () => {
   // m a = F and F R = T - I a / R at each wheel, so a = sum(T) / (R (m + sum(I) / R²)). No couplings between the
   // wheels, no engine, no rolling resistance, no air; the deceleration from 18 to 8 m/s, where the pedal is down.
   for (const surface of ['gravel', 'tarmac'] as const) for (const [env, pedal] of [[AIRLESS(9.81), 0.3], [AIRLESS(9.81), 0.15], [MOON, 0.05]] as const) {
-    const car = padVehicle({ ...RALLY_CAR, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 0, diffRMax: 0 }, surface, { road: { rr: 0 } });
+    const car = padVehicle({ ...RALLY_CAR, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 0, diffRMax: 0, spinAxis: ACROSS }, surface, { road: { rr: 0 } });
     const torque = 2 * pedal * (car.brakeF + car.brakeR), expected = torque / (car.R * (car.mass + 4 * car.wheelI / (car.R * car.R)));
     const decel = STEPS.map(h => {
       const c = rested(surface, car, env, h);
@@ -262,7 +322,9 @@ test('the reference speeds ask for no more in a corner than the car can do, on e
 test('in a steady corner the outer wheels carry what the springs and the anti-roll bars send them', () => {
   // The tyres push at the ground and the mass pushes outward at its height H, and it leans outward too: that takes
   // m a H / (1 - m g H / k) newton metres to hold, where a is the acceleration across the car and k is the roll stiffness. The front axle holds its share of
-  // k, the rear the rest. The tyres have no say in it, so this is Loose Gravel's car as it is.
+  // k, the rear the rest. The tyres have no say in it, so this is Loose Gravel's car as it is. The wheels spin as
+  // they roll, 4 I v / R about their axles, and the car turns them at a / v: as a gyroscope they lean it outward with
+  // 4 I a / R more, whatever the speed. (The crankshaft lies along the car, and turning it pitches the car instead.)
   const car = dragless(padVehicle(RALLY_CAR, 'gravel')), su = car.setups.gravel, t = car.track, rollF = su.kf + 2 * su.arbF, rollR = su.kr + 2 * su.arbR, h = STEPS[0];
   for (const env of [BREATHABLE(9.81), BREATHABLE(MOON.gravity)]) {
     const c = rested('gravel', car, env, h), k = Math.sqrt(9.81 / env.gravity), speed = 20 / k, n = Math.round(12 * k / h);
@@ -275,7 +337,7 @@ test('in a steady corner the outer wheels carry what the springs and the anti-ro
       a += ((c.vel[0] - vx) * c.right[0] + (c.vel[2] - vz) * c.right[2]) / h; front += c.wheel[0].load - c.wheel[1].load; rear += c.wheel[2].load - c.wheel[3].load;      // it turns right: the left wheels are the outer ones
     }
     a /= n / 2; front /= n / 2; rear /= n / 2;
-    const moved = car.mass * a * c.rideH / t / (1 - car.mass * env.gravity * c.rideH / (2 * t * t * (rollF + rollR)));
+    const moved = (car.mass * a * c.rideH + 4 * car.wheelI * a / car.R) / t / (1 - car.mass * env.gravity * c.rideH / (2 * t * t * (rollF + rollR)));
     assert.ok(a > 0.4 * env.gravity && a < 0.7 * env.gravity && c.wheel.every(w => w.load > 500 / k / k), env.id + ': a hard corner, with every wheel on the ground');
     within(front, moved * rollF / (rollF + rollR), 0.002, env.id + ': from the inner to the outer front wheel');
     within(rear, moved * rollR / (rollF + rollR), 0.002, env.id + ': from the inner to the outer rear wheel');
@@ -389,7 +451,7 @@ function topSpeed(v: CombustionVehicle, surface: Surface, env: Environment, gear
 test('in a gear the car is as fast as the air, the limiter or the grip lets it be', () => {
   // Air as thick as Titan's with as much oxygen in it as Earth's air has, under Earth's gravity and under Titan's.
   const thick: Environment = { name: 'a test', id: 'thick air', gravity: 9.81, airDensity: 5.4, oxygen: 5.4 * EARTH.oxygen / EARTH.airDensity, temperature: EARTH.temperature, land: EARTH.land }, titan: Environment = { ...thick, id: 'thick air, low gravity', gravity: TITAN.gravity };
-  const car = padVehicle(RALLY_CAR, 'gravel');
+  const car = padVehicle({ ...RALLY_CAR, spinAxis: ACROSS }, 'gravel');
   for (const [env, gear, by, rel] of [[EARTH, 5, 'limiter', 0.003], [thick, 5, 'air', 0.003], [thick, 4, 'air', 0.003], [BREATHABLE(MARS.gravity), 5, 'limiter', 0.003], [titan, 5, 'grip', 0.01]] as const) {
     const what = `${env.id}, gear ${gear}`, guess = topSpeed(car, 'gravel', env, gear, car.setups.gravel.cgH);
     const runs = STEPS.map(h => settledSpeed('gravel', car, env, gear, h, guess.v * 0.85)), expected = topSpeed(car, 'gravel', env, gear, runs[0]!.H);

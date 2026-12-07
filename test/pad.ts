@@ -59,3 +59,11 @@ export function step(c: Car, input: Input, opt: Options, h: number): void {
   carStep(c, input, h, opt);
   c.events.length = 0;
 }
+
+/** The steering that holds a car on the pad's road, which runs north: what a driver does to keep it straight. A car
+ *  whose wheels spin or lock does not come back from a turn by itself, and what spins in it (the crankshaft of an
+ *  engine that lies along the car) turns it a little as it pitches. */
+export function straight(c: Car): number {
+  const heading = Math.atan2(c.fwd[0], -c.fwd[2]), yaw = c.w[0] * c.up[0] + c.w[1] * c.up[1] + c.w[2] * c.up[2];
+  return Math.max(-1, Math.min(1, -2 * heading + 0.3 * yaw));
+}

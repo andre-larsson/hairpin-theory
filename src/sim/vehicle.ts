@@ -59,7 +59,13 @@ interface Body {
   /** The body against trees, rocks and posts, seen from above: three circles of radius bumperR, bumperStep apart
    *  along the car, touching at height bumperY. */
   bumperR: number; bumperStep: number; bumperY: number;
+  /** The inertia of each wheel with its tyre, its hub and its brake disc about its axle, kg m². */
   wheelI: number;
+  /** The axis about which the engine's crankshaft, or the electric motors' rotors, turn, in car axes, pointing the way
+   *  of their spin (right-handed) when they drive the car forward: [0, 0, 1] for an engine that lies along the car and
+   *  turns clockwise as seen from the front, [-1, 0, 0] for one that lies across it and turns as the wheels do. What
+   *  speeds them up or slows them down turns the body the other way, as it does for the wheels. */
+  spinAxis: Vec3;
   /** The differential of each axle, with a viscous coupling across it: between the front wheels (F) and between the
    *  rear wheels (R). N m per rad/s of difference in speed, and the most that the coupling passes, N m. Nothing for
    *  an open differential, and for one that the car does not have. */
@@ -175,7 +181,7 @@ export const RALLY_CAR: CombustionVehicle = {
     [-0.62, 0.84, -0.35], [0.62, 0.84, -0.35], [-0.62, 0.82, 1.05], [0.62, 0.82, 1.05]],
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.3, engineI: 0.16, engineBrake: 25, engineBrakeRpm: 0.011,
+  wheelI: 1.3, spinAxis: [0, 0, 1], engineI: 0.16, engineBrake: 25, engineBrakeRpm: 0.011,
   torque: [[1000, 150], [2000, 215], [3000, 285], [4000, 325], [5000, 330], [6000, 310], [7000, 265], [7600, 215], [9000, 120]], turbo: 0.4, oxygen: EARTH_OXYGEN,
   idle: 1000, redline: 7400,
   shiftUp: 6900, shiftDown: 3700, shiftDownTo: 6500,
@@ -209,7 +215,7 @@ export const CLASSIC: CombustionVehicle = {
   hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.1, engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
+  wheelI: 1.1, spinAxis: [0, 0, 1], engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
   torque: [[1000, 105], [2000, 140], [3000, 168], [4000, 188], [5000, 203], [6000, 214], [7000, 218], [8000, 208], [8600, 192], [10000, 110]], turbo: 0, oxygen: EARTH_OXYGEN,
   idle: 1100, redline: 8900,
   shiftUp: 8400, shiftDown: 4600, shiftDownTo: 8000,
@@ -242,7 +248,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
   hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.1, engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
+  wheelI: 1.1, spinAxis: [-1, 0, 0], engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
   torque: [[1000, 110], [2000, 150], [3000, 180], [4000, 200], [5000, 215], [6000, 225], [7000, 222], [8000, 205], [8800, 185], [10000, 110]], turbo: 0, oxygen: EARTH_OXYGEN,
   idle: 1000, redline: 8600,
   shiftUp: 8200, shiftDown: 4500, shiftDownTo: 7800,
@@ -275,7 +281,7 @@ export const ELECTRIC: ElectricVehicle = {
   hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.3,
+  wheelI: 1.3, spinAxis: [-1, 0, 0],
   front: { torque: 190, power: 95000, maxRpm: 16000, ratio: 9, inertia: 0.04, regenTorque: 40, regenPower: 30000, efficiency: 0.93,
     heat: { cap: 30000, hA: 160, still: 8, eA: 0.3, ...WINDINGS } },
   rear: { torque: 240, power: 125000, maxRpm: 16000, ratio: 9, inertia: 0.05, regenTorque: 50, regenPower: 40000, efficiency: 0.93,

@@ -274,6 +274,7 @@ function spinLimit(u: number, v: number, dir: number, kp: number, floor: number)
 
 const _ct = [{}, {}, {}, {}] as [Contact, Contact, Contact, Contact];
 const _braked = new Float64Array(4);      // the heat that each wheel's brake took in this substep, J
+const _om0 = new Float64Array(4);         // each wheel's spin at the start of the substep, rad/s
 function carSub(c: Car, dt: number, opt: Options): void {
   const st = c.st, P = c.pos, V = c.vel, W = c.w, su = c.su, sp = c.spec, env = c.env;
   carBasis(c);
@@ -283,6 +284,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
 
   // ---- engine or motors ----
   const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2;
+  const rpm0 = c.rpm;      // for the spinning parts, below
+  let locked = 0;          // the ratio from the crankshaft to the wheels while the clutch holds, else 0
+  for (let i = 0; i < 4; i++) _om0[i] = wh[i]!.omega;
   let Tf = 0, Tr = 0, reflF = 0, reflR = 0;      // the torque that reaches each axle, and the inertia of the engine or a motor as each front and each rear wheel feels it
   let shaftF = 0, shaftR = 0;                     // the torque on the shaft of the front and of the rear motor in this substep, N m
   // with aids, the drive is held to the wheelspin at which the tyres grip best (see spinLimit)
@@ -302,7 +306,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     if (engaged) {
       const rpmLock = wEng * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
       if (rpmLock >= slipRpm) {
-        c.rpm = rpmLock; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
+        c.rpm = rpmLock; locked = ratio; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
         Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power * tc - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
       } else {              // the clutch slips: pulling away, or the wheels are too slow for this gear
         c.rpm += (slipRpm - c.rpm) * Math.min(1, dt * 10);
@@ -423,6 +427,39 @@ function carSub(c: Car, dt: number, opt: Options): void {
     c.slide += sl * 0.25; c.spin += Math.abs(om * sp.R - vlong) * 0.25;
   }
 
+  // ---- the spinning parts: the wheels, and the engine's crankshaft or the motors' rotors ----
+  // The engine, the motors and the brakes are on the body, and the angular momentum of what they spin up or slow down
+  // is taken from the body, which turns the other way; the tyres' forces above act on it besides. So in the air,
+  // where nothing else acts, throttle that spins the wheels up lifts the nose, and the brake that stops them drops it;
+  // on the ground the wheels' spin-up squats the car a little more than its tyres do. A part that spins about an axis
+  // of the body as the body turns also pushes on it as a gyroscope does: the body gets -(w x L). Each wheel turns
+  // about its axle (a steered wheel's turned with it), toward the car's left when it rolls forward.
+  {
+    let Lx = 0, Ly = 0, Lz = 0, Jx = 0, Jy = 0, Jz = 0;      // L: their angular momentum; J: what it gained in this substep
+    for (let i = 0; i < 4; i++) {
+      const w = wh[i]!, ax = w.front ? fx * sa - rx * ca : -rx, ay = w.front ? fy * sa - ry * ca : -ry, az = w.front ? fz * sa - rz * ca : -rz;
+      const l = sp.wheelI * w.omega, j = sp.wheelI * (w.omega - _om0[i]!);
+      Lx += l * ax; Ly += l * ay; Lz += l * az; Jx += j * ax; Jy += j * ay; Jz += j * az;
+    }
+    const s = sp.spinAxis, ex = rx * s[0] + ux * s[1] - fx * s[2], ey = ry * s[0] + uy * s[1] - fy * s[2], ez = rz * s[0] + uz * s[1] - fz * s[2];
+    let l = 0, j = 0;      // about the engine's or the motors' axis
+    if (sp.powertrain === 'combustion') {
+      // While the clutch holds, the crankshaft turns with the wheels, as the wheels' step took it to. Where it takes hold
+      // the revs are set to the wheels' at once, which is how the model has the clutch take up the difference: that jump
+      // is no work of the body's, and is left out. While it slips or is let out, the revs go their own way.
+      l = sp.engineI * c.rpm * TAU / 60;
+      if (locked) { const f = sp.driveFront; j = sp.engineI * locked * (f * (wh[0].omega + wh[1].omega) / 2 + (1 - f) * (wh[2].omega + wh[3].omega) / 2 - (f * wF + (1 - f) * wR)); }
+      else j = sp.engineI * (c.rpm - rpm0) * TAU / 60;
+    }
+    else {
+      const nF = (wh[0].omega + wh[1].omega) / 2, nR = (wh[2].omega + wh[3].omega) / 2;
+      if (sp.front) { l += sp.front.inertia * sp.front.ratio * nF; j += sp.front.inertia * sp.front.ratio * (nF - wF); }
+      if (sp.rear) { l += sp.rear.inertia * sp.rear.ratio * nR; j += sp.rear.inertia * sp.rear.ratio * (nR - wR); }
+    }
+    Lx += l * ex; Ly += l * ey; Lz += l * ez; Jx += j * ex; Jy += j * ey; Jz += j * ez;
+    Tx -= Jx / dt + (W[1] * Lz - W[2] * Ly); Ty -= Jy / dt + (W[2] * Lx - W[0] * Lz); Tz -= Jz / dt + (W[0] * Ly - W[1] * Lx);
+  }
+
   // ---- heat: the brakes and the motors warm with the work they do, and the air and radiation cool them ----
   const flow = airFlow(env.airDensity, speed), rise = airRise(env.airDensity, env.gravity);
   for (let i = 0; i < 4; i++) { const w = wh[i]!; w.brakeTemp = warm(w.brakeTemp, _braked[i]!, w.front ? sp.brakeHeatF : sp.brakeHeatR, flow, rise, env, dt); }
@@ -518,8 +555,11 @@ export function autoDrive(c: Car, pace: Pace, skill: number): Input {
   const ang = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
   const lock = steerLock(c, v);
   const i = clamp(Math.round((c.s + 3 + v * (0.2 / k)) / DS), 0, st.n - 1), vt = pace.vref[i]! * skill;
+  // Asking for more than full lock, the car is not turning as the road does: the tyres are spending their grip on
+  // the throttle. A driver lifts, so that they have grip to turn with: all of it at twice full lock.
+  const want = ang / lock * 1.3, lift = clamp(2 - Math.abs(want), 0, 1);
   return {
-    steer: clamp(ang / lock * 1.3, -1, 1), analog: true, handbrake: false,
-    throttle: clamp((vt - v) * (0.6 / k), 0, 1), brake: v > vt + 0.5 * k ? clamp((v - vt) * (0.3 / k), 0, 1) : 0,
+    steer: clamp(want, -1, 1), analog: true, handbrake: false,
+    throttle: clamp((vt - v) * (0.6 / k), 0, 1) * lift, brake: v > vt + 0.5 * k ? clamp((v - vt) * (0.3 / k), 0, 1) : 0,
   };
 }

@@ -9,7 +9,7 @@ import { STAGES, type GroundZone, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
 import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, setUpFor, type CombustionVehicle, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
+import { launch, makePad, padCar, padVehicle, step, straight } from './pad.ts';
 import { autopilot, runRace } from './support.ts';
 
 const SURFACES: Surface[] = ['gravel', 'snow', 'tarmac'], H = 1 / 240;
@@ -20,7 +20,7 @@ function pullAway(vehicle: Vehicle, opt: Options, seconds: number, each?: (c: Ca
   c.hold = true;
   for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H);
   c.hold = false;
-  for (let i = 0; i < seconds / H; i++) { step(c, { steer: 0, throttle: 1, brake: 0, analog: true }, opt, H); each?.(c); }
+  for (let i = 0; i < seconds / H; i++) { step(c, { steer: straight(c), throttle: 1, brake: 0, analog: true }, opt, H); each?.(c); }
   return c;
 }
 
@@ -210,7 +210,7 @@ function shifts(vehicle: CombustionVehicle, surface: Surface, env: Environment, 
   for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H);
   c.hold = false;
   for (let i = 0, gear = c.gear; i < seconds / H; i++) {
-    step(c, { steer: 0, throttle: 1, brake: 0, analog: false }, opt, H);
+    step(c, { steer: straight(c), throttle: 1, brake: 0, analog: false }, opt, H);
     if (c.gear !== gear) { gear = c.gear; out.push([gear, c.speedF]); }
   }
   return out;
