@@ -76,6 +76,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       if (car) { scene.remove(car.group); car.dispose(); }
       const L = lightAt(PLACES[place] ?? PLACES.earth!, SUN, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
       world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
+      world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
       world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;
       sky.uHorizon.value.fromArray(L.horizon); sky.uZenith.value.fromArray(L.zenith); sky.uSunDir.value.fromArray(L.sunDir); sky.uSunR.value = L.sunRadius;
       sky.uDisc.value.fromArray(L.disc); sky.uAureole.value.fromArray(L.aureole); sky.uG.value = L.g; sky.uClouds.value = L.clouds ? 1 : 0;

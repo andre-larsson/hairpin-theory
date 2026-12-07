@@ -8,6 +8,7 @@ import { groundAt, type Ground } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { NO_SHADOW_LAYER, meshGeometry, worldMaterial, type World } from './gl.ts';
+import { PAINT_GLOSS } from './brdf.ts';
 import { buildBrakeGlow, buildCarBody, buildWheel } from './models.ts';
 import { L } from './theme.ts';
 
@@ -24,7 +25,7 @@ export interface CarView {
 export function createCarView(vehicle: Vehicle, world: World, skyShare: number): CarView {
   const group = new Group(), body = new Group(), owned: (BufferGeometry | Material)[] = [];
   const keep = <T extends BufferGeometry | Material>(o: T): T => { owned.push(o); return o; };
-  body.add(new Mesh(keep(meshGeometry(buildCarBody(vehicle))), keep(worldMaterial(world, { spec: 0.45 }))));
+  body.add(new Mesh(keep(meshGeometry(buildCarBody(vehicle))), keep(worldMaterial(world, { gloss: PAINT_GLOSS }))));
   const glow = new Mesh(keep(meshGeometry(buildBrakeGlow())), keep(worldMaterial(world, { amb: new Vector3(1.5, 1.5, 1.5), sunCol: new Vector3(0, 0, 0) })));
   glow.layers.set(NO_SHADOW_LAYER); body.add(glow);
   const wheelG = keep(meshGeometry(buildWheel(vehicle))), wheelM = keep(worldMaterial(world));      // one of each, for the four wheels

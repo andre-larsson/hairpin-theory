@@ -36,8 +36,8 @@ in vec4 inst0;      // instance position, scale
 in vec4 inst1;      // instance cos, sin, tint, y scale
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix, uShadowM;
 uniform vec3 uSun, uSunCol, uAmb, uGround, uEye;
-uniform float uSpec, uTime, uCurv, uShadowTexel;      // uShadowTexel: one texel of the sun's map, m
-out vec2 vUV; out vec4 vColor; out vec3 vSunC; out vec3 vSpec; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow;
+uniform float uTime, uCurv, uShadowTexel;      // uShadowTexel: one texel of the sun's map, m
+out vec2 vUV; out vec4 vColor; out vec3 vAlbedo, vN, vV; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow;
 void main() {
   vec3 p = vec3(position.x, position.y * inst1.w, position.z);
   p = vec3(p.x * inst1.x + p.z * inst1.y, p.y, p.z * inst1.x - p.x * inst1.y) * inst0.w + inst0.xyz;
@@ -55,12 +55,12 @@ void main() {
   wp.y -= dot(across, across) * uCurv;      // the world bends away
   vec3 albedo = pow(color.rgb * inst1.z, vec3(2.2));
   vColor = vec4(albedo * (uAmb * (0.5 + 0.5 * wn.y) + uGround * (0.5 - 0.5 * wn.y)), color.a);
-  vSunC = albedo * uSunCol * max(dot(wn, uSun), 0.0);
+  vAlbedo = albedo; vN = wn;      // the sun and the gloss are lit for each pixel (brdf.ts)
   // where the sun's map sees this point: pushed out along the normal by a texel and a half, against acne
   vShadow = (uShadowM * vec4(wp.xyz + wn * (1.5 * uShadowTexel), 1.0)).xyz;
   vec3 toEye = uEye - wp.xyz;
   vDist = length(toEye);
-  vSpec = uSpec * uSunCol * pow(max(dot(reflect(-uSun, wn), toEye / vDist), 0.0), 18.0);
+  vV = toEye / vDist;      // a direction, not the way to the eye: a medium float does not hold 20 km
   vUV = uv; vLayer = misc.xy; vBlend = misc.z / 255.0;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
@@ -71,7 +71,10 @@ precision highp sampler2DShadow;
 // the haze's terms are highp: a medium float holds neither 20 km nor an extinction of 1e-5 per metre
 uniform vec3 uFogCol; uniform highp vec3 uExt; uniform int uAlpha;
 uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
-in vec2 vUV; in vec4 vColor; in vec3 vSunC; in vec3 vSpec; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow;
+// highp, as the vertex shader has them: a uniform that both stages declare must have one precision, or nothing links
+uniform highp vec3 uSun, uSunCol, uGround; uniform vec3 uZenith, uHorizon;
+uniform float uF0, uRough;      // the gloss (brdf.ts): Fresnel's reflectance at normal incidence (0: none), roughness
+in vec2 vUV; in vec4 vColor; in vec3 vAlbedo, vN, vV; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow;
 out vec4 o;
 void main() {
   vec4 a = texture(uTex, vec3(vUV, vLayer.x));
@@ -90,10 +93,27 @@ void main() {
       sun = mix(1.0, lit, edge);
     }
   }
-  vec3 t = pow(a.rgb, vec3(2.2));
-  vec4 c = vec4(t * (vColor.rgb + vSunC * sun), a.a * vColor.a);
+  vec3 t = pow(a.rgb, vec3(2.2)), n = normalize(vN), v = normalize(vV);
+  float nl = max(dot(n, uSun), 0.0);
+  vec4 c = vec4(t * (vColor.rgb + vAlbedo * uSunCol * (nl * sun)), a.a * vColor.a);
   if (uAlpha == 0) { if (c.a < 0.5) discard; c.a = 1.0; }
-  c.rgb += vSpec * sun;
+  if (uF0 > 0.0) {
+    // the gloss (brdf.ts): what it lets through lights the paint under it; it mirrors the sky or the ground, by the
+    // share that its lobe sends back (Karis), and glints with the sun (GGX, Smith, Schlick), in highp: α⁴ is 1e-4
+    highp float nv = max(dot(n, v), 1e-4), al = uRough * uRough, a2 = al * al, k = al * 0.5;
+    vec3 r = reflect(-v, n);
+    vec3 env = r.y < 0.0 ? uGround : mix(uHorizon, uZenith, pow(clamp(r.y / max(length(r.xz), 1e-4) * 1.6, 0.0, 1.0), 0.6));
+    vec4 q = uRough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y, share = uF0 * (-1.04 * a004 + q.z) + (1.04 * a004 + q.w);
+    c.rgb = c.rgb * (1.0 - share) + env * share;
+    if (nl > 0.0) {
+      highp vec3 h = normalize(uSun + v);
+      highp float nh = max(dot(n, h), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
+      highp float spec = a2 / (3.14159265 * d * d) * (nl / (nl * (1.0 - k) + k)) * (nv / (nv * (1.0 - k) + k))
+        * (uF0 + (1.0 - uF0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) / (4.0 * nl * nv);
+      c.rgb += uSunCol * (3.14159265 * spec * nl * sun);
+    }
+  }
   vec3 kept = exp(-uExt * vDist);      // highp, as its terms are
   c.rgb = c.rgb * kept + uFogCol * (1.0 - kept);
   o = vec4(pow(clamp(c.rgb, 0.0, 1.0), vec3(1.0 / 2.2)), c.a);
@@ -140,6 +160,8 @@ void main() {
 /** The uniforms that every material of the world shares: the light, the fog, the eye, the time and the textures. */
 export interface World {
   uSun: IUniform<Vector3>; uSunCol: IUniform<Vector3>; uAmb: IUniform<Vector3>; uGround: IUniform<Vector3>; uEye: IUniform<Vector3>;
+  /** The sky's radiance at the zenith and at the horizon, as the sky draws it: what a gloss mirrors. */
+  uZenith: IUniform<Vector3>; uHorizon: IUniform<Vector3>;
   uFogCol: IUniform<Vector3>; uExt: IUniform<Vector3>; uCurv: IUniform<number>; uTime: IUniform<number>; uTex: IUniform<DataArrayTexture>;
   /** The sun's depth map: from a point of the world to the map, the map, one texel of it in metres and in the map's
    *  units, and whether there is one (1) or the sun casts no shadow here (0). */
@@ -169,14 +191,14 @@ export function noiseTexture(t: Textures): DataTexture {
 export function createWorld(tex: DataArrayTexture): World {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
   return {
-    uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
+    uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uZenith: v(), uHorizon: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
     uShadowM: { value: new Matrix4() }, uShadow: { value: null }, uShadowTexel: { value: 0 }, uShadowOn: { value: 0 },
   };
 }
 
 export interface MaterialOptions {
-  /** How strongly the sun glints on it. */
-  spec?: number;
+  /** A gloss over it (brdf.ts): Fresnel's reflectance at normal incidence, and its roughness. */
+  gloss?: { f0: number; roughness: number };
   /** Blended by its alpha, laid over what is drawn already. Without it, alpha cuts holes. */
   blend?: boolean;
   /** Lit by this and not by the world's light: for lamps. `amb` lights it from every side, unless `ground` is given. */
@@ -188,7 +210,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
     glslVersion: GLSL3, vertexShader: VS, fragmentShader: FS,
     uniforms: {
       ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uGround: o.ground ? { value: o.ground } : o.amb ? { value: o.amb } : w.uGround,
-      uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uSpec: { value: o.spec ?? 0 }, uAlpha: { value: o.blend ? 1 : 0 },
+      uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uF0: { value: o.gloss?.f0 ?? 0 }, uRough: { value: o.gloss?.roughness ?? 1 }, uAlpha: { value: o.blend ? 1 : 0 },
     },
     side: FrontSide,
     transparent: !!o.blend, depthWrite: !o.blend,
@@ -202,7 +224,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
 export function depthMaterial(w: World): RawShaderMaterial {
   const m = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader: VS, fragmentShader: DEPTH_FS,
-    uniforms: { ...w, uSpec: { value: 0 } }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+    uniforms: { ...w }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
   return m;
