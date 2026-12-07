@@ -13,8 +13,8 @@ export interface Pace {
   refTime: number;
 }
 
-// Shares of the grip that the reference speeds use in a corner, on the brakes and on the throttle.
-const LATERAL = 0.86, BRAKING = 0.72, TRACTION = 0.62;
+// Shares of the grip that the reference speeds use in a corner and on the brakes. The share under power is the vehicle's.
+const LATERAL = 0.86, BRAKING = 0.72;
 // The speed over a crest that throws the car, and over one that does not, under CALIBRATION_GRAVITY.
 const JUMP_SPEED = 30, CREST_SPEED = 36;
 
@@ -26,8 +26,8 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * aBrake * DS));
-  v[0] = Math.min(v[0]!, 3);
-  for (let i = 1; i < n; i++) { const a = Math.min(mu * g * TRACTION, vehicle.pacePower / (vehicle.mass * Math.max(v[i - 1]!, 6))); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
+  v[0] = Math.min(v[0]!, 3 * crest);
+  for (let i = 1; i < n; i++) { const a = Math.min(mu * g * vehicle.paceTraction, vehicle.pacePower / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest))); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
   let t = 0;
   for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
   return { vref: v, refTime: t };

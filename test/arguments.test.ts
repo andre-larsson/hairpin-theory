@@ -11,7 +11,7 @@ import { DS, STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/si
 import { generateStage } from '../src/sim/world.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { autoDrive, carShift, carStep, makeCar, placeCar, steerLock, type Car, type Input, type Options } from '../src/sim/physics.ts';
-import { RALLY_CAR, type Vehicle } from '../src/sim/vehicle.ts';
+import { RALLY_CAR, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { fullState } from './support.ts';
 
 const st: Stage = generateStage(STAGES[0]!);      // north-cut: gravel
@@ -112,6 +112,12 @@ test('what helps the driver acts at the speeds that the gravity gives', () => {
   assert.equal(car(EARTH).speedScale, 1); assert.equal(car(EARTH).brakeRelease, 0.2);
   near(car(MOON).brakeRelease, 0.2 * MOON.gravity / EARTH.gravity, 1e-12, 'the share of the brake that the aid leaves on a locking wheel');
   assert.equal(car({ ...EARTH, gravity: 60 }).brakeRelease, 1, 'it never adds to the brake');
+  // and with no gravity at all there is no such speed, but every answer is still a number
+  const none: Environment = { id: 'none', gravity: 0, airDensity: 0 }, floating = carAt(RALLY_CAR, none, 60);
+  carStep(floating, { steer: 0.5, throttle: 1, brake: 0, analog: false }, STEP, { aids: true, auto: true });
+  const drive = autoDrive(floating, buildPace(st, RALLY_CAR, none), 0.9);
+  for (const x of [floating.steerAngle, drive.steer, drive.throttle, drive.brake, ...floating.pos, ...floating.vel, ...floating.w]) assert.ok(Number.isFinite(x), 'with no gravity: ' + x);
+  assert.throws(() => setUpFor(RALLY_CAR, 0), RangeError);
 });
 
 // ---- the reference speeds ----

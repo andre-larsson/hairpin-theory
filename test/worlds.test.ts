@@ -1,14 +1,16 @@
-// Other worlds: the list of them, a car set up for a world's gravity, and that a stage can be driven there.
+// Other worlds: the list of them, a car set up for a world's gravity, and that a stage can be driven there, by the
+// autopilot and with keys.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEP } from '../src/game/stepper.ts';
-import { createRace, raceStep, type Race } from '../src/game/race.ts';
+import { createRace } from '../src/game/race.ts';
 import { EARTH, MARS, MOON, TITAN, WORLDS, type Environment } from '../src/sim/environment.ts';
-import { autoDrive, type Input, type Options } from '../src/sim/physics.ts';
+import { buildPace } from '../src/sim/pace.ts';
+import type { Input, Options } from '../src/sim/physics.ts';
 import { STAGES } from '../src/sim/stage.ts';
-import { RALLY_CAR, setUpFor } from '../src/sim/vehicle.ts';
+import { CLASSIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { makePad, padCar, step } from './pad.ts';
+import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
+import { autopilot, keysDriver, runRace } from './support.ts';
 
 const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false };
@@ -32,9 +34,19 @@ test('a car set up for another gravity rests as high, with as much travel left, 
     assert.deepEqual([own.kf / su.kf, own.kr / su.kr, own.arbF / su.arbF, own.arbR / su.arbR].map(x => +x.toFixed(12)), [r, r, r, r].map(x => +x.toFixed(12)), 'springs and bars by the gravity');
     assert.deepEqual([own.cb / su.cb, own.cr / su.cr].map(x => +x.toFixed(12)), [Math.sqrt(r), Math.sqrt(r)].map(x => +x.toFixed(12)), 'dampers by its square root');
     assert.deepEqual([own.cgH, own.bump], [su.cgH, su.bump]);
+    // the driveline: as much of what the tyres hold as before, in the same gears at the same revs
+    const near = (a: number, b: number, what: string): void => assert.ok(Math.abs(a / b - 1) < 1e-12, `${env.id}: ${what}: ${a}, not ${b}`);
+    car.torque.forEach(([rpm, nm], i) => { assert.equal(rpm, RALLY_CAR.torque[i]![0]); near(nm, RALLY_CAR.torque[i]![1] * r ** 1.5, 'torque'); });
+    near(car.final, RALLY_CAR.final / Math.sqrt(r), 'final drive'); near(car.engineI, RALLY_CAR.engineI * r, 'engine inertia');
+    near(car.brakeF, RALLY_CAR.brakeF * r, 'brakes'); near(car.brakeR, RALLY_CAR.brakeR * r, 'brakes'); near(car.handbrake, RALLY_CAR.handbrake * r, 'handbrake');
+    near(car.diffC, RALLY_CAR.diffC * Math.sqrt(r), 'coupling'); near(car.diffCMax, RALLY_CAR.diffCMax * r, 'coupling limit'); near(car.diffR, RALLY_CAR.diffR * Math.sqrt(r), 'coupling'); near(car.diffFMax, RALLY_CAR.diffFMax * r, 'coupling limit');
+    near(car.pacePower, RALLY_CAR.pacePower * r ** 1.5, 'the pace\'s power'); near(car.paceTop, RALLY_CAR.paceTop * Math.sqrt(r), 'the pace\'s top speed');
+    // what is what it is
+    assert.deepEqual([car.mass, car.I, car.hull, car.tyres, car.gears, car.bumpStop, car.wheelI, car.redline, car.shiftUp, car.cdA], [RALLY_CAR.mass, RALLY_CAR.I, RALLY_CAR.hull, RALLY_CAR.tyres, RALLY_CAR.gears, RALLY_CAR.bumpStop, RALLY_CAR.wheelI, RALLY_CAR.redline, RALLY_CAR.shiftUp, RALLY_CAR.cdA]);
     const c = padCar(pad, car, env), earth = padCar(pad, RALLY_CAR, EARTH);
     assert.equal(c.rideH, su.cgH, env.id + ': it rests at the height of the setup');
     c.wheel.forEach((w, i) => assert.ok(Math.abs(w.rest - earth.wheel[i]!.rest) < 1e-12 && Math.abs(w.cmax - earth.wheel[i]!.cmax) < 1e-12, env.id + ': the springs are pressed in as far as on Earth'));
+    assert.equal(c.brakeRelease, earth.brakeRelease, env.id + ': its brakes are for this gravity, so the brake aid lets go as on Earth');
     c.hold = true;
     for (let i = 0; i < 4 * 240; i++) step(c, NOTHING, RAW, 1 / 240);
     assert.ok(Math.abs(c.pos[1] - su.cgH) < 0.002 && c.onGround === 4, env.id + ': and there it stays, at ' + c.pos[1]);
@@ -70,29 +82,63 @@ test('set up for the Moon, a car answers a push as it does on Earth, in the Moon
   assert.ok(low > Math.min(...earth) * 0.6, 'with Earth\'s springs it sinks ' + -low + ' m, not ' + -Math.min(...earth));
 });
 
-/** A whole race by the autopilot. */
-function drive(race: Race): { ticks: number; resets: number } {
-  const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
-  let ticks = 0, resets = 0;
-  while (race.phase !== 'done' && ticks < 120000) {
-    raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, 0.9) : IDLE, STEP); ticks++;
-    for (const e of race.events) if (e.type === 'reset') resets++;
-    race.events.length = 0;
+test('set up for the Moon, a car that is let go in gear slows as it does on Earth, in the Moon\'s own time', () => {
+  // What the engine holds back with the throttle closed is a torque like the one it gives, and the setup must scale
+  // it alike: left as it is on Earth, it would stop the Moon's car like a brake, and on two driven wheels spin it.
+  const pad = makePad('gravel'), k = Math.sqrt(MOON.gravity / EARTH.gravity), h = 1 / 480, noAir: Environment = { ...EARTH, id: 'earth with no air', airDensity: 0 };
+  const speeds = (vehicle: Vehicle, env: Environment, scale: number, gear: number): number[] => {
+    const c = padCar(pad, padVehicle(vehicle, 'gravel'), env), out: number[] = [];
+    c.hold = true;
+    for (let i = 0; i < 2400; i++) step(c, NOTHING, RAW, h / scale);
+    c.hold = false;
+    launch(c, 25 * scale); c.gear = gear;
+    for (let i = 0; i < 1440; i++) { step(c, NOTHING, RAW, h / scale); out.push(c.speedF / scale); }      // three seconds of Earth's
+    return out;
+  };
+  for (const car of VEHICLES) {
+    const earth = speeds(car, noAir, 1, 3), moon = speeds(setUpFor(car, MOON.gravity), MOON, k, 3), coast = speeds(car, noAir, 1, 0), stock = speeds(car, MOON, k, 3);
+    const lost = 25 - earth.at(-1)!;
+    assert.ok(lost > 1.5 * (25 - coast.at(-1)!), `${car.id}: in gear it loses ${lost} m/s in three seconds, out of gear ${25 - coast.at(-1)!}`);
+    earth.forEach((v, i) => assert.ok(Math.abs(moon[i]! - v) < 0.005 * lost, `${car.id}, step ${i}: ${moon[i]} on the Moon, ${v} on Earth`));
+    assert.ok(25 - stock.at(-1)! > 2 * lost, `${car.id}: as it is on Earth, the engine stops it on the Moon like a brake`);
   }
-  return { ticks, resets };
-}
+});
 
-// One stage on each world, and each surface once. (All nine have been driven by hand of the same function: see AGENTS.md.)
-for (const [env, stage] of [[MOON, 0], [MARS, 1], [TITAN, 2]] as const) test(`on ${env.id} the autopilot drives ${STAGES[stage]!.id} to the finish, in the time that the gravity gives`, () => {
-  const st = generateStage(STAGES[stage]!), race = createRace(st, setUpFor(RALLY_CAR, env.gravity), env, { aids: true, auto: true });
-  const { resets } = drive(race), result = race.result;
+test('the pace of a car set up for a world is its pace on Earth, slower by the square root of the gravity ratio', () => {
+  // At every sample of the road, and for a car with so little power that the power sets its pace from the start.
+  const st = generateStage(STAGES[0]!), weak: Vehicle = { ...RALLY_CAR, pacePower: 20000 };
+  for (const car of [...VEHICLES, weak]) {
+    const earth = buildPace(st, car, EARTH).vref;
+    assert.ok(car !== weak || earth[3]! < buildPace(st, RALLY_CAR, EARTH).vref[3]! * 0.9, 'the weak car is slower away');
+    for (const env of [MOON, MARS, TITAN]) {
+      const k = Math.sqrt(env.gravity / EARTH.gravity), there = buildPace(st, setUpFor(car, env.gravity), env).vref;
+      earth.forEach((v, i) => assert.ok(Math.abs(there[i]! - v * k) < 1e-5 * v * k, `${car.id} on ${env.id}, sample ${i}: ${there[i]} m/s, and ${v} m/s on Earth`));
+    }
+  }
+});
+
+// One stage on each world, each surface once, and the second car once. (Every stage on every world has been driven
+// by the same function in both cars: see AGENTS.md.)
+for (const [env, stage, car] of [[MOON, 0, RALLY_CAR], [MARS, 1, CLASSIC], [TITAN, 2, RALLY_CAR]] as const) test(`on ${env.id} the autopilot drives ${STAGES[stage]!.id} to the finish in the ${car.id}, in the time that the gravity gives`, () => {
+  const st = generateStage(STAGES[stage]!), race = createRace(st, setUpFor(car, env.gravity), env, { aids: true, auto: true });
+  const { resets } = runRace(race, autopilot(0.9)), result = race.result;
   assert.ok(result && race.phase === 'done', 'it finishes');
   assert.equal(resets, 0, 'it stays on the road');
   assert.equal(race.car.damage, 0, 'and hits nothing hard');
   const place = result.standings.findIndex(s => s.you) + 1;
   assert.ok(place >= 2 && place <= 4, 'among the rivals as on Earth: place ' + place);
-  // the pace is slower by the square root of the gravity ratio at most, and the autopilot keeps to it as on Earth
-  const earth = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }).pace.refTime, slower = Math.sqrt(EARTH.gravity / env.gravity);
-  assert.ok(race.pace.refTime > earth * slower * 0.9 && race.pace.refTime < earth * slower * 1.001, `the pace: ${race.pace.refTime} s, and ${earth} s on Earth`);
-  assert.ok(result.time > race.pace.refTime * 1.1 && result.time < race.pace.refTime * 1.22, `${result.time} s against a pace of ${race.pace.refTime} s`);
+  // the pace is slower by the square root of the gravity ratio, and the autopilot keeps to it as on Earth
+  const earth = createRace(st, car, EARTH, { aids: true, auto: true }).pace.refTime, slower = Math.sqrt(EARTH.gravity / env.gravity);
+  assert.ok(race.pace.refTime > earth * slower * 0.995 && race.pace.refTime < earth * slower * 1.005, `the pace: ${race.pace.refTime} s, and ${earth} s on Earth`);
+  assert.ok(result.time > race.pace.refTime * 1.1 && result.time < race.pace.refTime * 1.18, `${result.time} s against a pace of ${race.pace.refTime} s`);
+});
+
+test('with keys, where every input is all or nothing, a car set up for the Moon is driven to the finish there', () => {
+  // The engine of a car set up for the Moon gives what the Moon's grip can use. As it is on Earth, the same car
+  // spins its wheels in every gear there: measured, the same driver needs 15 resets and 2.8 times the pace.
+  const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(RALLY_CAR, MOON.gravity), MOON, { aids: true, auto: true });
+  const { resets } = runRace(race, keysDriver(0.85)), result = race.result;
+  assert.ok(result && race.phase === 'done', 'it finishes');
+  assert.ok(resets <= 1, 'with at most one reset: ' + resets);
+  assert.ok(result.time < race.pace.refTime * 1.4, `${result.time} s against a pace of ${race.pace.refTime} s`);
 });

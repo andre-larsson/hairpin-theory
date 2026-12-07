@@ -2,7 +2,8 @@
 //
 //   ?stage=1        the second stage (0 to 2)
 //   ?world=moon     another world: earth, moon, mars or titan
-//   ?setup=earth    on another world, the car keeps the springs and dampers it has on Earth
+//   ?car=classic    the rear-wheel-drive car (rally-car is the four-wheel-drive one)
+//   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
@@ -10,7 +11,7 @@ import { EARTH, WORLDS } from './sim/environment.ts';
 import { autoDrive } from './sim/physics.ts';
 import { STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
-import { RALLY_CAR, setUpFor } from './sim/vehicle.ts';
+import { VEHICLES, setUpFor } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
 import { createStepper } from './game/stepper.ts';
@@ -29,8 +30,9 @@ function byId(id: string): HTMLElement {
 
 function boot(query: URLSearchParams): void {
   const env = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
-  // a car for another world has springs and dampers for its gravity, unless the address keeps Earth's
-  const vehicle = query.get('setup') === 'earth' ? RALLY_CAR : setUpFor(RALLY_CAR, env.gravity);
+  const base = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!;
+  // a car for another world is set up for its gravity, unless the address keeps it as it is on Earth
+  const vehicle = query.get('setup') === 'earth' ? base : setUpFor(base, env.gravity);
   showEnvironment(byId('env'), env);
   let view: View;
   try {
@@ -48,6 +50,7 @@ function boot(query: URLSearchParams): void {
   showChoices(byId('choose'), [
     ['stage', STAGES.map((s, i) => ({ name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }))],
     ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === env }))],
+    ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base }))],
   ]);
   view.show(stage, vehicle);
   byId('status').textContent = `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'

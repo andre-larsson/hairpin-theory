@@ -26,7 +26,8 @@ export interface Car {
   /** The sideways acceleration that full steering lock is sized for, and the height of the centre of mass at rest. */
   lockAcc: number; rideH: number;
   /** For what helps the driver: a speed that was chosen on Earth times this is the speed at which the car does the
-   *  same thing here, and the brake aid lets a locking wheel keep this share of the brake. */
+   *  same thing here, and the brake aid lets a locking wheel keep this share of the brake (less where the gravity is
+   *  less than the one that the vehicle's brakes are for). */
   speedScale: number; brakeRelease: number;
   pos: Vec3; q: Quat; vel: Vec3; w: Vec3;
   right: Vec3; up: Vec3; fwd: Vec3;
@@ -45,8 +46,9 @@ interface Contact { on: boolean; S: TyreGrip; drag: number; nx: number; ny: numb
 
 const SUB = 1 / 240;
 const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, LOCK_SLIP = 0.62, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
+const MIN_SPEED_SCALE = 0.05;      // with next to no gravity nothing drives; the scale of the driver's speeds stops here, so that what divides by it stays finite
 const LOCK_ACC = 10;       // m/s² sideways that full lock is sized for, under CALIBRATION_GRAVITY
-const BRAKE_RELEASE = 0.2; // of the brake, what the aid leaves on a locking wheel, under CALIBRATION_GRAVITY
+const BRAKE_RELEASE = 0.2; // of the brake, what the aid leaves on a locking wheel, under the gravity that the vehicle's brakes are for
 
 function torqueAt(sp: Vehicle, rpm: number): number {
   const T = sp.torque;
@@ -63,7 +65,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   const restF = sp.mass * env.gravity * (sp.b / L) / 2 / su.kf, restR = sp.mass * env.gravity * (sp.a / L) / 2 / su.kr;
   const c: Car = {
     st, spec: sp, env, su, tyre: sp.tyres[st.def.surface], ground: GROUND[st.def.surface],
-    speedScale: Math.sqrt(env.gravity / CALIBRATION_GRAVITY), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / CALIBRATION_GRAVITY)),
+    speedScale: Math.max(Math.sqrt(env.gravity / CALIBRATION_GRAVITY), MIN_SPEED_SCALE), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / sp.setupGravity)),
     lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
@@ -180,33 +182,34 @@ function carSub(c: Car, dt: number, opt: Options): void {
   const addForce = (px: number, py: number, pz: number, ax: number, ay: number, az: number): void => { Fx += ax; Fy += ay; Fz += az; Tx += py * az - pz * ay; Ty += pz * ax - px * az; Tz += px * ay - py * ax; };
 
   // ---- engine and gearbox ----
-  const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2, wAvg = (wF + wR) / 2;
+  // the engine turns with the axles in the shares that they get of its torque
+  const wh = c.wheel, wF = (wh[0].omega + wh[1].omega) / 2, wR = (wh[2].omega + wh[3].omega) / 2, front = sp.driveFront, wEng = front * wF + (1 - front) * wR;
   const ratio = c.gear > 0 ? sp.gears[c.gear - 1]! * sp.final : c.gear < 0 ? -sp.reverse * sp.final : 0;
   const thr = c.throttle, engaged = ratio !== 0 && c.shiftT <= 0 && !c.handbrake && !c.hold;
   const power = 0.9 * (1 - 0.35 * c.damage);
   const boostT = thr * smooth(2000, 3800, c.rpm);
   c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
-  let Te = 0, refl = 0;
+  let Te = 0, reflF = 0, reflR = 0;      // the engine's inertia, as each front and each rear wheel feels it
   if (engaged) {
-    const rpmLock = wAvg * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
+    const rpmLock = wEng * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
     if (rpmLock >= slipRpm) {
-      c.rpm = rpmLock; refl = sp.engineI * ratio * ratio / 4;
-      Te = c.rpm > sp.redline ? -(25 + c.rpm * 0.011) : thr * torqueAt(sp, c.rpm) * (0.6 + 0.4 * c.boost) * power - (1 - thr) * (25 + c.rpm * 0.011);
+      c.rpm = rpmLock; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
+      Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
     } else {              // the clutch slips: pulling away, or the wheels are too slow for this gear
       c.rpm += (slipRpm - c.rpm) * Math.min(1, dt * 10);
-      Te = thr * torqueAt(sp, c.rpm) * (0.6 + 0.4 * c.boost) * power;
+      Te = thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power;
     }
   } else if (c.shiftT > 0 && ratio !== 0 && !c.hold) {      // between gears: the revs go to where the next gear will have them
-    c.rpm += (Math.max(sp.idle, wAvg * ratio * 60 / TAU) - c.rpm) * Math.min(1, dt * 14);
+    c.rpm += (Math.max(sp.idle, wEng * ratio * 60 / TAU) - c.rpm) * Math.min(1, dt * 14);
   } else {
     const free = sp.idle + thr * 6000;
     c.rpm += (free - c.rpm) * Math.min(1, dt * (free > c.rpm ? 6 : 3.5));
   }
   const Tw = Te * ratio * 0.9;
-  // differentials: fixed split, with a viscous coupling across each
+  // differentials: a fixed split between the axles and an even one across each, with a viscous coupling across all three
   const cc = c.handbrake ? 0 : clamp(sp.diffC * (wF - wR), -sp.diffCMax, sp.diffCMax);
   const lf = clamp(sp.diffF * (wh[0].omega - wh[1].omega), -sp.diffFMax, sp.diffFMax), lr = clamp(sp.diffR * (wh[2].omega - wh[3].omega), -sp.diffRMax, sp.diffRMax);
-  const Tf = Tw * 0.5 - cc, Tr = Tw * 0.5 + cc;
+  const Tf = Tw * front - cc, Tr = Tw * (1 - front) + cc;
   const drive0 = Tf / 2 - lf, drive1 = Tf / 2 + lf, drive2 = Tr / 2 - lr, drive3 = Tr / 2 + lr;
 
   // ---- pass 1: where each wheel meets the ground ----
@@ -255,7 +258,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const w = wh[i]!, ct = _ct[i]!;
     const drive = i === 0 ? drive0 : i === 1 ? drive1 : i === 2 ? drive2 : drive3;
     let brakeT = c.hold ? 4000 : w.front ? c.brake * sp.brakeF : c.brake * sp.brakeR + (c.handbrake ? sp.handbrake : 0);
-    const I = sp.wheelI + refl;
+    const I = sp.wheelI + (w.front ? reflF : reflR);
     if (!ct.on) {            // in the air: the wheel spins freely
       w.omega += dt * drive / I;
       const db = dt * brakeT / I; w.omega = Math.abs(w.omega) <= db ? 0 : w.omega - Math.sign(w.omega) * db;
@@ -366,15 +369,16 @@ function collideObstacles(c: Car): void {
   }
 }
 
-// A driver for the tests, the menu and the run-off after the finish.
+// A driver for the tests, the menu and the run-off after the finish. Its times and its speeds were chosen on Earth:
+// here it looks as far ahead, and answers a speed that is as wrong for the gravity as hard, as it does there.
 export function autoDrive(c: Car, pace: Pace, skill: number): Input {
-  const st = c.st, v = Math.max(0, c.speedF), q = roadAt(st, c.s + 7 + v * 0.42);
+  const st = c.st, k = c.speedScale, v = Math.max(0, c.speedF), q = roadAt(st, c.s + 7 + v * (0.42 / k));
   const dx = q.x - c.pos[0], dz = q.z - c.pos[2];
   const ang = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
   const lock = steerLock(c, v);
-  const i = clamp(Math.round((c.s + 3 + v * 0.2) / DS), 0, st.n - 1), vt = pace.vref[i]! * skill;
+  const i = clamp(Math.round((c.s + 3 + v * (0.2 / k)) / DS), 0, st.n - 1), vt = pace.vref[i]! * skill;
   return {
     steer: clamp(ang / lock * 1.3, -1, 1), analog: true, handbrake: false,
-    throttle: clamp((vt - v) * 0.6, 0, 1), brake: v > vt + 0.5 ? clamp((v - vt) * 0.3, 0, 1) : 0,
+    throttle: clamp((vt - v) * (0.6 / k), 0, 1), brake: v > vt + 0.5 * k ? clamp((v - vt) * (0.3 / k), 0, 1) : 0,
   };
 }

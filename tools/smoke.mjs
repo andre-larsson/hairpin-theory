@@ -75,10 +75,10 @@ try {
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log('shot   ' + shot); }
   for (const l of loaded) console.log('loaded ' + l);
-  // the links to the other stages and worlds: each stays on the site, and the Moon's is the Moon
+  // the links to the other stages, worlds and cars: each stays on the site, and the Moon's is the Moon
   if (!query) {
     const links = await evaluate(`[...document.querySelectorAll('#choose a')].map(a => [a.textContent, a.href])`);
-    if (links.length !== 5) problems.push('the page has ' + links.length + ' links to other stages and worlds, not 5');
+    if (links.length !== 6) problems.push('the page has ' + links.length + ' links to other stages, worlds and cars, not 6');
     for (const [name, href] of links) if (!href.startsWith(site)) problems.push('the link to ' + name + ' leaves the site: ' + href);
     await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'moon').click()`);
     const world = await until('the Moon after its link', async () => { const t = await evaluate(`document.documentElement.dataset.state === 'running' && document.querySelector('#env').textContent`); return /^moon/.test(t) && t; }, 100);

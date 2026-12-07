@@ -6,7 +6,8 @@ import type { Vehicle } from '../sim/vehicle.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
-const CAR_COLOR: Vec3 = [0.77, 0.875, 0.32];     // lime
+// The paint of each vehicle, by its id. One that is not here is lime.
+const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88] };      // lime, and an old white
 /** Model heights are from the ground; the car's origin is its centre of mass. */
 export const CG = 0.5;
 type UV = [u: number, v: number];
@@ -23,7 +24,7 @@ function triF(mb: MeshB, a: Vec3, b: Vec3, c: Vec3, dir: Vec3, ta: UV, tb: UV, t
 function shiftMesh(mb: MeshB, dx: number, dy: number, dz: number): MeshB { for (let i = 0; i < mb.n; i++) { mb.f[i * 8]! += dx; mb.f[i * 8 + 1]! += dy; mb.f[i * 8 + 2]! += dz; } return mb; }
 
 export function buildCarBody(car: Vehicle): MeshData {
-  const mb = new MeshB(4096), C = CAR_COLOR;
+  const mb = new MeshB(4096), C = PAINT[car.id] ?? PAINT['rally-car']!;
   const paint = (k?: number): void => { mb.layer = L.PAINT; mb.col = k ? [C[0] * k, C[1] * k, C[2] * k] : C; };
   const flat = (r: number, g?: number, b?: number): void => { mb.layer = L.WHITE; mb.col = [r, g == null ? r * 1.04 : g, b == null ? r * 1.1 : b]; };
   const glass = (): void => { mb.layer = L.GLASS; mb.col = [1, 1, 1]; };

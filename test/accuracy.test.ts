@@ -13,7 +13,7 @@ import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environme
 import type { Car, Input, Options } from '../src/sim/physics.ts';
 import type { Stage, Surface } from '../src/sim/stage.ts';
 import { DEG, TAU, clamp } from '../src/sim/util.ts';
-import { RALLY_CAR, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, RALLY_CAR, setUpFor, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const STEPS = [STEP / 4, STEP / 8] as const;      // the substep of the game, and half of it
@@ -132,12 +132,12 @@ function lockedForce(v: Vehicle, surface: Surface, weight: number, H: number): n
 }
 
 test('with locked wheels a car stops in the distance that its grip and the gravity give', () => {
-  const car = padVehicle(RALLY_CAR, 'gravel'), v0 = 30, v1 = 5;
-  for (const env of [AIRLESS(9.81), AIRLESS(3.71), MOON]) {
+  const v0 = 30, v1 = 5;
+  for (const car of [padVehicle(RALLY_CAR, 'gravel'), padVehicle(CLASSIC, 'gravel')]) for (const env of [AIRLESS(9.81), AIRLESS(3.71), MOON]) {
     const runs = STEPS.map(h => { const c = rested('gravel', car, env, h); return { ...brakingDistance(c, RAW, h, v0, v1), H: c.rideH }; });
     const F = lockedForce(car, 'gravel', car.mass * env.gravity, runs[0]!.H), expected = car.mass * (v0 * v0 - v1 * v1) / (2 * F);      // v² = v0² - 2 (F / m) d
-    for (const r of runs) { assert.ok(r.locked, env.id + ': the wheels stay locked'); within(r.d, expected, 0.001, env.id); }
-    within(runs[1]!.d, runs[0]!.d, 0.001, env.id + ': with half the step');
+    for (const r of runs) { assert.ok(r.locked, `${car.id}, ${env.id}: the wheels stay locked`); within(r.d, expected, 0.001, `${car.id}, ${env.id}`); }
+    within(runs[1]!.d, runs[0]!.d, 0.001, `${car.id}, ${env.id}: with half the step`);
   }
 });
 
@@ -172,6 +172,10 @@ test('the brake aid stops a car sooner than locked wheels do, on any world, and 
     assert.ok(aided < locked.d * 0.96, `${what}: ${aided} m with the aid, ${locked.d} m without`);
     assert.ok(aided > (v0 * v0 - v1 * v1) / (2 * (1.1 * g.mu + g.rr) * env.gravity), what + ': no sooner than the most that the tyres hold');
   }
+  // and a car set up for the Moon, whose brakes are a sixth as strong
+  const car = padVehicle(setUpFor(RALLY_CAR, MOON.gravity), 'gravel'), h = STEPS[0], k = Math.sqrt(MOON.gravity / 9.81);
+  const aided = brakingDistance(rested('gravel', car, MOON, h), AIDED, h, 30 * k, 6 * k).d, locked = brakingDistance(rested('gravel', car, MOON, h), RAW, h, 30 * k, 6 * k);
+  assert.ok(locked.locked && aided < locked.d * 0.96, `set up for the Moon: ${aided} m with the aid, ${locked.d} m without`);
 });
 
 // ---- cornering ----
@@ -190,9 +194,10 @@ function corneringLimit(surface: Surface, vehicle: Vehicle, env: Environment, h:
     step(c, { steer: Math.min(1, n * h / ramp), throttle: clamp(0.5 * (speed - c.speed) * k * k, 0, 1), brake: 0, analog: true }, opt, h);
     const a = (vx * (c.vel[2] - vz) - vz * (c.vel[0] - vx)) / h / Math.hypot(vx, vz), i = n % span;      // across the path
     sumA += a - as[i]!; as[i] = a; sumSteer += c.steerAngle - steers[i]!; steers[i] = c.steerAngle;
-    if (n >= span && sumA / span > best.a) best = { a: sumA / span, steer: sumSteer / span, H: c.rideH };
+    // only while the car holds its speed on its wheels: past its limit a car may spin, and that is no cornering
+    if (n >= span && sumA / span > best.a && c.up[1] > 0.99 && Math.abs(c.speed - speed) < 0.06 * speed) best = { a: sumA / span, steer: sumSteer / span, H: c.rideH };
   }
-  assert.ok(c.up[1] > 0.99 && Math.abs(c.speed - speed) < 0.06 * speed, 'the car stays on its wheels and holds its speed');
+  assert.ok(best.a > 0, 'the car corners');
   return best;
 }
 
@@ -217,8 +222,9 @@ test('a car corners as hard as its front tyres hold, under any gravity', () => {
 });
 
 test('the reference speeds ask for no more in a corner than the car can do, on every surface and on other worlds', () => {
-  for (const surface of ['gravel', 'snow', 'tarmac'] as const) for (const env of [EARTH, MOON, MARS, TITAN]) {
-    const car = padVehicle(RALLY_CAR, surface), tyre = car.tyres[surface], { a } = corneringLimit(surface, car, env, STEPS[0]), what = `${surface}, ${env.id}: ${(a / env.gravity).toFixed(3)} g`;
+  const cases: [Vehicle, Environment][] = [[RALLY_CAR, EARTH], [RALLY_CAR, MOON], [RALLY_CAR, MARS], [RALLY_CAR, TITAN], [CLASSIC, EARTH], [setUpFor(RALLY_CAR, MOON.gravity), MOON], [setUpFor(CLASSIC, MARS.gravity), MARS]];
+  for (const surface of ['gravel', 'snow', 'tarmac'] as const) for (const [base, env] of cases) {
+    const car = padVehicle(base, surface), tyre = car.tyres[surface], { a } = corneringLimit(surface, car, env, STEPS[0]), what = `${car.id} set up for ${car.setupGravity} m/s², ${surface}, ${env.id}: ${(a / env.gravity).toFixed(3)} g`;
     assert.ok(a >= LATERAL * tyre.pace * env.gravity, what + ', and the pace asks for ' + (LATERAL * tyre.pace).toFixed(3) + ' g');
     assert.ok(a < 1.1 * tyre.grip[0].mu * env.gravity, what + ' is less than the most that the tyres hold');
   }
