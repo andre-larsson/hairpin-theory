@@ -137,7 +137,9 @@ function run(r: Race, input: Input, dt: number): void {
   if (along < -0.35 && car.speedF > 3) r.wrongT += dt; else r.wrongT = 0;
   r.flipT = car.up[1] < 0.2 ? r.flipT + dt : 0;
   r.idleT = car.speed < 0.7 && (Math.abs(car.d) > q.hw + 0.8 || car.throttle > 0.5) ? r.idleT + dt : 0;      // off the road, or pushing against something
-  if (r.flipT > ROLLED_AFTER || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, r.flipT > ROLLED_AFTER ? 'rolled' : 'off-road');
+  // a car upside down is put back once it lies on the ground: under a low gravity it can fly upside down for longer
+  const rolled = r.flipT > ROLLED_AFTER && car.bodyOnGround > 0;
+  if (rolled || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
   r.wrongWay = r.wrongT > WRONG_WAY_AFTER; r.stuck = r.idleT > STUCK_AFTER;
   if (car.s >= st.finishS) finish(r);
 }

@@ -36,6 +36,8 @@ export interface Car {
   gear: number; shiftT: number; rpm: number; boost: number; hold: boolean;
   damage: number; pull: number;
   s: number; d: number; hint: number; zone: number; speed: number; speedF: number; slide: number; spin: number; air: number; onGround: number;
+  /** How many points of the body were in the ground in the last substep. */
+  bodyOnGround: number;
   events: CarEvent[];
 }
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
@@ -73,7 +75,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false,
     gear: 1, shiftT: 0, rpm: sp.idle, boost: 0, hold: false,
     damage: 0, pull: 0,
-    s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4,
+    s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
     events: [],
   };
   for (let i = 0; i < 4; i++) {
@@ -300,16 +302,19 @@ function carSub(c: Car, dt: number, opt: Options): void {
   const down = 0.5 * env.airDensity * sp.clA * speed * speed; Fx -= ux * down; Fy -= uy * down; Fz -= uz * down;
 
   // ---- body against the ground ----
+  let touching = 0;
   for (let i = 0; i < sp.hull.length; i++) {
     const p = sp.hull[i]!, px = rx * p[0] + ux * p[1] - fx * p[2], py = ry * p[0] + uy * p[1] - fy * p[2], pz = rz * p[0] + uz * p[1] - fz * p[2];
     const gh = groundAt(st, P[0] + px, P[2] + pz, c.hullHint[i]!, _g).h; c.hullHint[i] = _g.i;
     const pen = gh - (P[1] + py);
     if (!(pen > 0)) continue;
+    touching++;
     const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
     const Fn = Math.max(0, sp.hullK * Math.min(pen, 0.5) - sp.hullC * vy), vt = Math.hypot(vx, vz), k = sp.hullMu * Fn / (vt + 0.4);
     addForce(px, py, pz, -k * vx, Fn, -k * vz);
     if (vy < -3 && pen < 0.06) { c.events.push({ type: 'hit', v: -vy * 0.6, ground: true }); if (vy < -6) c.damage = Math.min(1, c.damage + clamp((-vy - 6) * 0.004, 0, 0.03)); }      // bottoming out: loud, and it only hurts when it is hard
   }
+  c.bodyOnGround = touching;
 
   // ---- integrate ----
   const im = dt / sp.mass;

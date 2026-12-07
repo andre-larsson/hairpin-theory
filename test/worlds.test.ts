@@ -2,11 +2,13 @@
 // autopilot and with keys.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRace } from '../src/game/race.ts';
+import { createRace, raceStep } from '../src/game/race.ts';
+import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MARS, MOON, TITAN, WORLDS, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import type { Input, Options } from '../src/sim/physics.ts';
-import { STAGES } from '../src/sim/stage.ts';
+import { STAGES, roadAt } from '../src/sim/stage.ts';
+import { qFromHeading } from '../src/sim/util.ts';
 import { CLASSIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
@@ -141,4 +143,20 @@ test('with keys, where every input is all or nothing, a car set up for the Moon 
   assert.ok(result && race.phase === 'done', 'it finishes');
   assert.ok(resets <= 1, 'with at most one reset: ' + resets);
   assert.ok(result.time < race.pace.refTime * 1.4, `${result.time} s against a pace of ${race.pace.refTime} s`);
+});
+
+test('on the Moon, a car that flies upside down is put back on the road when it lands, not in the air', () => {
+  const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(RALLY_CAR, MOON.gravity), MOON, { aids: true, auto: true }), car = race.car;
+  while (race.phase === 'countdown') raceStep(race, NOTHING, STEP);
+  const q = roadAt(st, car.s);
+  car.q = qFromHeading(Math.atan2(q.tx, -q.tz), [0, -1, 0]); car.pos[1] += 6;      // 6 m up, upside down: on the Moon it falls for 2.7 s
+  race.events.length = 0;
+  let ticks = 0, landed = 0;
+  while (!race.events.some(e => e.type === 'reset') && ticks < 900) {
+    raceStep(race, NOTHING, STEP); ticks++;
+    if (!landed && car.bodyOnGround > 0) landed = ticks;
+  }
+  assert.ok(landed * STEP > 2.4, `it falls for ${landed * STEP} s, longer than a rolled car waits`);
+  assert.deepEqual(race.events.filter(e => e.type === 'reset'), [{ type: 'reset', why: 'rolled' }], 'it is put back because it rolled');
+  assert.ok(ticks >= landed, `not before it lands (tick ${ticks}, landed on tick ${landed})`);
 });
