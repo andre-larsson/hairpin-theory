@@ -1,0 +1,157 @@
+// One run of a stage against the clock: the countdown, the clock, the pacenote calls, the splits, the resets and
+// their penalties, the finish and the result. From Loose Gravel's 12-main.js, without its display and its sound:
+// the race says what happened as events, and whoever shows the race reads them.
+//
+// The page and the tests step the same race: raceStep once per tick of the fixed step.
+
+import type { Environment } from '../sim/environment.ts';
+import { buildPace, type Pace } from '../sim/pace.ts';
+import { autoDrive, carShift, carStep, makeCar, placeCar, type Car, type CarEvent, type Input, type Options } from '../sim/physics.ts';
+import { roadAt, type Note, type Stage } from '../sim/stage.ts';
+import { clamp } from '../sim/util.ts';
+import type { Vehicle } from '../sim/vehicle.ts';
+
+export const COUNTDOWN = 4.7;            // seconds from the start of a race to GO
+export const START_BACK = 4.5;           // metres before the start line where the car waits
+export const RESET_PENALTY = 5;          // seconds for being put back on the road
+export const RUN_OFF = 3;                // seconds from the finish line to the result
+export const PAR = 1.12;                 // a rival's time is the pace's time * PAR * the rival's factor
+export const RIVALS: readonly (readonly [name: string, factor: number])[] = [['E. HALLGREN', 0.97], ['M. VIRTASALO', 1.02], ['P. DUNMORE', 1.07], ['R. CASTELLAN', 1.12], ['L. AKERVIK', 1.18], ['D. FORSMARK', 1.26], ['T. KALLIOMAA', 1.36]];
+const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, OFF_ROAD = 38, FALLEN = 40;
+
+export type RacePhase = 'countdown' | 'run' | 'finish' | 'done';
+export type ResetReason = 'driver' | 'rolled' | 'off-road';
+export type RaceEvent =
+  | { type: 'count'; n: number }                          // 3, 2, 1
+  | { type: 'go' }
+  | { type: 'note'; note: Note }                          // the co-driver calls it
+  | { type: 'split'; index: number; time: number }        // index 1 or 2; the time has the penalties in it
+  | { type: 'reset'; why: ResetReason }
+  | { type: 'finish'; time: number }
+  | { type: 'done' }                                      // the car has run off and the result can be shown
+  | CarEvent;
+export interface Standing { name: string; time: number; you: boolean }
+export interface RaceResult { time: number; penalty: number; splits: number[]; standings: Standing[] }
+export interface Race {
+  st: Stage; car: Car; pace: Pace; opt: Options;
+  phase: RacePhase;
+  /** Seconds to GO. At or below 0 once the race runs. */
+  count: number;
+  /** Seconds driven since GO, without the penalties, and the penalties. */
+  time: number; penalty: number;
+  /** The next pacenote to call, and the notes that are called and not yet passed, in the order of the road. */
+  noteI: number; called: Note[];
+  /** The time, penalties included, at one third and at two thirds of the stage. */
+  splits: number[];
+  /** For how long the car has been on its side or roof, standing where it should not, and going the wrong way. */
+  flipT: number; idleT: number; wrongT: number;
+  /** True while the car has gone the wrong way, or has stood stuck, for long enough to tell the driver. */
+  wrongWay: boolean; stuck: boolean;
+  finishT: number;
+  /** What happened, oldest first. Whoever shows the race reads them and empties the list. */
+  events: RaceEvent[];
+  /** Set at the finish line. */
+  result: RaceResult | null;
+}
+
+/** A race on the stage, with the car waiting before the start line and the countdown about to run. */
+export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options): Race {
+  const car = makeCar(st, vehicle, env);
+  placeCar(car, st.startS - START_BACK, 0); car.hold = true;
+  return {
+    st, car, pace: buildPace(st, vehicle, env), opt,
+    phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [],
+    flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], result: null,
+  };
+}
+
+/** The clock as the driver sees it: the time driven and the penalties. */
+export const raceTime = (r: Race): number => r.result ? r.result.time : r.time + r.penalty;
+/** How far along the stage the car is, 0 at the start line and 1 at the finish line. */
+export const raceProgress = (r: Race): number => (r.car.s - r.st.startS) / (r.st.finishS - r.st.startS);
+
+function carEvents(r: Race): void {
+  for (const e of r.car.events) r.events.push(e);
+  r.car.events.length = 0;
+}
+
+function reset(r: Race, why: ResetReason): void {
+  const st = r.st, car = r.car;
+  placeCar(car, clamp(car.s - 2, st.startS - 4, st.finishS + 100), 0);
+  car.hold = false; r.penalty += RESET_PENALTY; r.flipT = 0; r.idleT = 0;
+  r.events.push({ type: 'reset', why });
+}
+
+/** The driver asks to be put back on the road. It costs the penalty. Only while the race runs. */
+export function raceReset(r: Race): boolean {
+  if (r.phase !== 'run') return false;
+  reset(r, 'driver');
+  return true;
+}
+
+/** The driver shifts by hand, up (1) or down (-1). Only with the manual gearbox, in the countdown and in the race. */
+export function raceShift(r: Race, dir: number): boolean {
+  if (r.opt.auto || (r.phase !== 'run' && r.phase !== 'countdown')) return false;
+  return carShift(r.car, dir);
+}
+
+/** The rivals' times and the driver's, fastest first. */
+export function standings(pace: Pace, time: number): Standing[] {
+  return RIVALS.map(([name, f]): Standing => ({ name, time: pace.refTime * PAR * f, you: false })).concat([{ name: 'YOU', time, you: true }]).sort((a, b) => a.time - b.time);
+}
+
+/** One tick of the race. `input` is what the driver does; in the countdown only the throttle is taken, and after
+ *  the finish line the car brakes by itself. */
+export function raceStep(r: Race, input: Input, dt: number): void {
+  if (r.phase === 'countdown') countdown(r, input, dt);
+  else if (r.phase === 'run') run(r, input, dt);
+  else if (r.phase === 'finish') runOff(r, dt);
+  else { carStep(r.car, { steer: 0, throttle: 0, brake: 1 }, dt, r.opt); r.car.events.length = 0; }      // parked
+}
+
+function countdown(r: Race, input: Input, dt: number): void {
+  const car = r.car, before = Math.ceil(r.count);
+  r.count -= dt;
+  carStep(car, { ...input, brake: 0, steer: 0 }, dt, r.opt); carEvents(r);
+  const now = Math.ceil(r.count);
+  if (r.count <= 3 && r.count > 0 && now !== before) r.events.push({ type: 'count', n: now });
+  if (r.count <= 0) { r.phase = 'run'; car.hold = false; r.events.push({ type: 'go' }); }
+}
+
+function run(r: Race, input: Input, dt: number): void {
+  const st = r.st, car = r.car;
+  carStep(car, input, dt, r.opt); carEvents(r);
+  r.time += dt;
+  // pacenotes: called earlier the faster the car goes
+  const notes = st.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175);
+  while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
+  while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
+  // splits
+  const len = st.finishS - st.startS, frac = (car.s - st.startS) / len;
+  if (r.splits.length < 2 && frac >= (r.splits.length + 1) / 3) {
+    const t = r.time + r.penalty;
+    r.splits.push(t); r.events.push({ type: 'split', index: r.splits.length, time: t });
+  }
+  // trouble
+  const q = roadAt(st, car.s), along = car.fwd[0] * q.tx + car.fwd[2] * q.tz;
+  if (along < -0.35 && car.speedF > 3) r.wrongT += dt; else r.wrongT = 0;
+  r.flipT = car.up[1] < 0.2 ? r.flipT + dt : 0;
+  r.idleT = car.speed < 0.7 && (Math.abs(car.d) > q.hw + 0.8 || car.throttle > 0.5) ? r.idleT + dt : 0;      // off the road, or pushing against something
+  if (r.flipT > ROLLED_AFTER || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, r.flipT > ROLLED_AFTER ? 'rolled' : 'off-road');
+  r.wrongWay = r.wrongT > WRONG_WAY_AFTER; r.stuck = r.idleT > STUCK_AFTER;
+  if (car.s >= st.finishS) finish(r);
+}
+
+function finish(r: Race): void {
+  const time = r.time + r.penalty;
+  r.result = { time, penalty: r.penalty, splits: r.splits.slice(), standings: standings(r.pace, time) };
+  r.phase = 'finish'; r.finishT = 0; r.wrongWay = false; r.stuck = false;
+  r.events.push({ type: 'finish', time });
+}
+
+function runOff(r: Race, dt: number): void {
+  const car = r.car, a = autoDrive(car, r.pace, 0.5);
+  a.throttle = 0; a.brake = car.speedF > 1 ? 0.55 : 1;
+  carStep(car, a, dt, r.opt); carEvents(r);
+  if ((r.finishT += dt) > RUN_OFF) { r.phase = 'done'; r.events.push({ type: 'done' }); }
+}

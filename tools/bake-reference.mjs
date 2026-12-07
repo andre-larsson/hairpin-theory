@@ -1,7 +1,8 @@
-// Bakes the reference that the simulation must reproduce: Loose Gravel's three stages on Earth. For each stage:
-// the road, the pacenotes, the land and the scenery, the drive by its own autopilot, a few short scripted runs
-// that do what the drive does not (hit a post, steer with keys, pull the handbrake, shift by hand, land on the
-// roof), and digests of the three meshes. It runs Loose Gravel's headless sources as they are and writes one file.
+// Bakes the reference that the simulation and the race rules must reproduce: Loose Gravel's three stages on Earth.
+// For each stage: the road, the pacenotes, the land and the scenery, the drive by its own autopilot, a few short
+// scripted runs that do what the drive does not (hit a post, steer with keys, pull the handbrake, shift by hand,
+// land on the roof), digests of the three meshes, and whole races under Loose Gravel's own rules (bake-race.mjs).
+// It runs Loose Gravel's sources as they are and writes one file.
 //
 //   node tools/bake-reference.mjs <loose-gravel folder>            write test/fixtures/loose-gravel-earth.json
 //   node tools/bake-reference.mjs <loose-gravel folder> --check    bake again and fail if the file would change
@@ -14,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RACE_FILE, bakeRaces } from './bake-race.mjs';
 
 const FILES = ['01-util.js', '02-mesh.js', '03-stage.js', '04-world.js', '05-physics.js'];
 // The same drive as Loose Gravel's tools/sim.mjs.
@@ -53,7 +55,7 @@ if (!from || (args.includes('--tape') && (!tapeAt || tapeAt === from))) {
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'test', 'fixtures', 'loose-gravel-earth.json');
 
 const sha = data => createHash('sha256').update(data).digest('hex');
-const sources = FILES.map(f => readFileSync(join(from, 'src', f), 'utf8'));
+const sources = FILES.map(f => readFileSync(join(from, 'src', f), 'utf8')), raceSource = readFileSync(join(from, 'src', RACE_FILE), 'utf8');
 const literal = (re, what) => { const m = sources.join('\n').match(re); if (!m) throw new Error('Loose Gravel has no ' + what); return +m[1]; };
 
 const baked = new Function('RUN', 'SCRIPTS', 'RETRY', 'N_STATE', 'sha', 'createHash', sources.join('\n') + `
@@ -188,8 +190,8 @@ const baked = new Function('RUN', 'SCRIPTS', 'RETRY', 'N_STATE', 'sha', 'createH
   return { stages, tape, retry };`)(RUN, SCRIPTS, RETRY, STATE.length, sha, createHash);
 
 const reference = {
-  about: 'Loose Gravel on Earth: its stages, a drive by its own autopilot and a few scripted runs. Written by tools/bake-reference.mjs; do not edit by hand.',
-  source: { files: Object.fromEntries(FILES.map((f, i) => [f, sha(sources[i])])), node: process.version, v8: process.versions.v8 },
+  about: 'Loose Gravel on Earth: its stages, a drive by its own autopilot, a few scripted runs, and races under its own rules. Written by tools/bake-reference.mjs; do not edit by hand.',
+  source: { files: Object.fromEntries([...FILES.map((f, i) => [f, sha(sources[i])]), [RACE_FILE, sha(raceSource)]]), node: process.version, v8: process.versions.v8 },
   environment: { gravity: literal(/const GRAV = ([\d.]+)/, 'GRAV'), airDensity: literal(/0\.5 \* ([\d.]+) \* CAR\.cdA/, 'air density') },
   run: RUN,
   columns: {
@@ -205,8 +207,13 @@ const reference = {
     runInputs: ['steer', 'throttle', 'brake', 'analog', 'handbrake', 'shift'],
     runCheckpoints: ['tick', 'x', 'y', 'z', 'qx', 'qy', 'qz', 'qw', 'vx', 'vy', 'vz', 'wx', 'wy', 'wz', 'damage', 'pull', 'gear', 'rpm', 'steerAngle'],
     digestState: STATE,
+    raceState: ['phase', 'count', 'time', 'penalty', 'nextNote', 'splits', 'flipT', 'idleT', 'wrongT', 'finishT', '...the notes that are called, by their place in the list'],
+    raceCheckpoints: ['tick', 'phase', 'count', 'time', 'penalty', 'nextNote', 'splits', 'flipT', 'idleT', 'wrongT', 'finishT', 's', 'd', 'speed', 'gear'],
+    raceActions: ['tick', 'what', '...'],
+    raceEvents: ['tick', 'type', '...'],
+    standings: ['name', 'time'],
   },
-  stages: baked.stages,
+  stages: baked.stages.map(s => ({ ...s, races: bakeRaces(s.id, [...sources, raceSource], STATE.length) })),
   retry: baked.retry,
 };
 
@@ -216,6 +223,7 @@ const text = JSON.stringify(reference, null, 2).replace(plain, (_, row) => '[' +
 
 for (const s of reference.stages) {
   console.log(s.id.padEnd(11), 'finish tick', s.drive.finishTick, ' events in the drive', s.drive.events.length, ' obstacles', s.world.obstacles.count);
+  for (const r of s.races) console.log('  race ' + r.name.padEnd(10), 'GO at tick', r.goTick + ', finish at', r.finishTick + ', result at', r.doneTick + ', time', r.time.toFixed(3), '+', r.penalty, 's, splits', r.splits.map(x => x.toFixed(2)).join(' '), ' events', r.events.length);
   for (const r of s.runs) console.log('  ' + r.name.padEnd(13), r.ticks + ' ticks,', r.events.filter(e => e[1] === 'hit' && !e[3]).length, 'obstacle hits,', r.events.filter(e => e[1] === 'hit' && e[3]).length, 'ground hits,', r.events.filter(e => e[1] === 'shift').length, 'shifts, damage', r.checkpoints.at(-1)[14].toFixed(3));
 }
 console.log('retry      ', reference.retry.stage, 'with seed', reference.retry.seed, 'is built from layout', reference.retry.layoutSeed);

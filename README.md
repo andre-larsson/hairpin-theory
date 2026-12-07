@@ -4,9 +4,10 @@ A rally simulator for the browser, with gravity and air as settings. Point-to-po
 co-driver and a clock, as in Loose Gravel, the prototype it follows. The aim is to drive the same stages on
 other worlds and in other vehicles.
 
-**State: the simulation runs, the game does not.** Stages, pacenotes, the car and the autopilot are ported from
-Loose Gravel and tested against it. The car and the world (gravity, air density) are inputs of the simulation.
-The page still shows a placeholder picture and there is nothing to drive yet.
+**State: the simulation and the race run, with nothing to see or drive yet.** Stages, pacenotes, the car, the
+autopilot and the race rules are ported from Loose Gravel and tested against it. The car and the world (gravity,
+air density) are inputs of the simulation. The page runs a race by the autopilot and shows its clock, speed, gear
+and pacenote calls over a placeholder picture.
 
 Live at https://a403.space/hairpin-theory/.
 
@@ -31,7 +32,7 @@ built from modules.
 | `npm test` | Runs the tests in Node, with no browser |
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error. Needs `google-chrome` |
+| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, then runs a whole race there and says how far it is from the reference. Needs `google-chrome` |
 | `npm run bake -- <loose-gravel folder>` | Writes the reference again from Loose Gravel's sources. With `--check` it only compares |
 
 ## Source
@@ -39,9 +40,9 @@ built from modules.
 | Folder | What is in it | May import |
 | --- | --- | --- |
 | `src/sim/` | The environment, the vehicle, the stage, the land around it, the physics of the car, the autopilot and its pace | Itself |
-| `src/game/` | The race rules and the clock. Today: the fixed-step clock | `sim` |
+| `src/game/` | The race rules (countdown, clock, pacenote calls, splits, resets, finish, standings) and the fixed step | `sim` |
 | `src/render/` | The picture, with three.js. Today: a placeholder | `sim`, `game`, three.js |
-| `src/ui/` | Menus and the driving display. Today: one readout | `sim`, `game` |
+| `src/ui/` | Menus and the driving display. Today: a readout of the race | `sim`, `game` |
 | `src/audio/`, `src/input/` | Not there yet | `sim`, `game` |
 | `src/main.ts` | Puts the layers together and runs the frame loop | All of them |
 
@@ -51,10 +52,12 @@ them in a browser. `npm run check` and `test/layers.test.ts` hold them to that.
 ## The reference
 
 `test/fixtures/loose-gravel-earth.json` is Loose Gravel's three stages, with its car, on Earth: each road, every pacenote, the
-land and the scenery, a drive by the autopilot, and a few short runs that do what the drive does not (into a
-gate post, with keys and the handbrake, with the manual gearbox, onto the roof). The simulation here reproduces
-it tick for tick and to the last bit, and `npm test` holds it to that. The numbers hold on the Node version
-that baked them, which the file records.
+land and the scenery, a drive by the autopilot, a few short runs that do what the drive does not (into a
+gate post, with keys and the handbrake, with the manual gearbox, onto the roof), and whole races under Loose
+Gravel's own rules, one of them with every kind of reset and warning. The simulation and the race rules here
+reproduce it tick for tick and to the last bit, and `npm test` holds them to that. The numbers hold on the Node
+version that baked them, which the file records; Chrome computes a few last bits differently and still drives
+the same race to the same tick.
 
 ## Credits
 

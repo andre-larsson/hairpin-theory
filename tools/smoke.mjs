@@ -1,11 +1,13 @@
 // Loads the built site in headless Chrome, at the path it has on the web, and fails on any error:
 // a script error, a console error, a file that did not load, or a file asked for outside the site's path.
+// Then it loads the page with ?check, which runs one whole race by the autopilot, and says how far that race is
+// from the one in the reference, which Node baked.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png]
 //
 // Needs google-chrome on the path, or CHROME=<binary>. No dependencies: it speaks the DevTools protocol.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +61,28 @@ try {
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log('shot   ' + shot); }
   for (const l of loaded) console.log('loaded ' + l);
+  // the race, in this browser
+  const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'loose-gravel-earth.json'), 'utf8'));
+  await send('Page.navigate', { url: site + '?check' });
+  const got = JSON.parse(await until('the race in the browser', () => evaluate('document.documentElement.dataset.check'), 400));
+  const want = reference.stages.find(s => s.id === got.stage).races.find(r => r.name === 'autopilot');
+  const version = await send('Browser.getVersion');
+  console.log(`race   ${got.stage} by the autopilot in ${version.product} (V8 ${version.jsVersion}): GO at tick ${got.goTick}, finish at ${got.finishTick}, result at ${got.doneTick}, time ${got.time}`);
+  if (!got.done) problems.push('the race in the browser came to no result');
+  // Another engine need not compute to the same last bit (see AGENTS.md, Determinism), so this measures and
+  // reports. It fails only when the race is another race: a finish more than a second away.
+  const ticks = ['goTick', 'finishTick', 'doneTick'].filter(k => got[k] !== want[k]).map(k => `${k} ${got[k]}, not ${want[k]}`);
+  if (got.every !== want.checkpointEvery) problems.push('the page and the reference do not sample the race alike');
+  // where the car is every ten seconds: tick, s, d and speed are columns 0, 11, 12 and 13 of a checkpoint
+  const where = want.checkpoints.map(c => [c[0], c[11], c[12], c[13]]), n = Math.min(where.length, got.rows.length);
+  let first = -1, far = 0, farAt = 0;
+  for (let i = 0; i < n; i++) {
+    if (first < 0 && JSON.stringify(where[i]) !== JSON.stringify(got.rows[i])) first = i;
+    const d = Math.hypot(got.rows[i][1] - where[i][1], got.rows[i][2] - where[i][2]); if (d > far) { far = d; farAt = where[i][0]; }
+  }
+  if (first < 0 && !ticks.length && got.time === want.time) console.log(`race   the same as the reference to the last bit, at each of ${n} samples`);
+  else console.log(`race   not the same bits as the reference (baked by Node ${reference.source.node}, V8 ${reference.source.v8}): ${ticks.join('; ') || 'the same ticks'}; the first sample that differs is at tick ${first < 0 ? 'none' : where[first][0]}; at the samples the car is at most ${far.toExponential(2)} m from the reference, along and across the road (at tick ${farAt})`);
+  if (Math.abs(got.finishTick - want.finishTick) > 60) problems.push(`the race in the browser is not the reference race: it finishes at tick ${got.finishTick}, not ${want.finishTick}`);
 } catch (e) { problems.push(e.message); }
 finally { try { ws && ws.close(); } catch (e) { /* closing */ } chrome.kill(); server.kill(); }
 

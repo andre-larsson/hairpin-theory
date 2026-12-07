@@ -16,5 +16,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: var(--ink)
 main { position: fixed; left: 2rem; top: 2rem; max-width: calc(100% - 4rem); padding: 1.2rem 1.6rem 1.3rem; background: var(--slate); border-left: 0.35rem solid var(--lime); }
 h1 { font-size: 2.6rem; line-height: 1; text-transform: uppercase; }
 #status { margin-top: 0.7rem; font-weight: 600; color: var(--quiet); }
+#race { display: flex; flex-wrap: wrap; gap: 0.5rem 1.8rem; margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); }
+#race:empty { display: none; }
+#race div { display: flex; flex-direction: column; min-width: 4.2rem; }
+#race span { font-size: 0.75rem; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
+#race b { font-size: 1.5rem; line-height: 1.25; font-variant-numeric: tabular-nums; text-transform: uppercase; white-space: nowrap; }
 #env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
 #env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }
