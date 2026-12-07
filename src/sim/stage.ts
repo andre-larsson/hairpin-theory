@@ -15,12 +15,14 @@ export interface StageDef {
   id: string; name: string; surface: Surface; label: string; km: number; seed: number; hw: number;
   relief: number; A1: number; L1: number; A2: number; L2: number; climb: number;
   sev: number[]; straight: number; crests: number; trees: number; birch: number; rocks: number;
+  /** A course under a dome: the radius of the dome, in m. Its road stays inside, DOME_WALL from the wall. */
+  dome?: number;
 }
 export interface Straight { type: 's'; len: number; s0: number; s1: number }
 export interface Corner { type: 'c'; sev: number; dir: number; ang: number; rad: number; k0: number; k1: number; shape: '' | 't' | 'o'; len: number; s0: number; s1: number; crest?: boolean }
 export type Seg = Straight | Corner;
 type Unplaced = Omit<Straight, 's0' | 's1'> | Omit<Corner, 's0' | 's1'>;
-interface Layout { segs: Seg[]; total: number; startS: number; finishS: number }
+interface Layout { segs: Seg[]; total: number; startS: number; finishS: number; /** The middle of the dome, from where the road begins. */ dome?: [x: number, z: number] }
 interface Trace { n: number; k: Float32Array; x: Float64Array; z: Float64Array; phi: Float64Array }
 export interface Crest { s: number; h: number; w: number; jump?: boolean; corner?: Corner }
 export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
@@ -45,6 +47,8 @@ export interface Road {
   crests: Crest[]; heading0: number;
   hcell: number; hw_: number; hash: Map<number, number[]>;
   notes: Note[];
+  /** A course under a dome: the middle of the dome and its radius. */
+  dome?: { x: number; z: number; r: number };
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
@@ -77,6 +81,23 @@ export const STAGES: StageDef[] = [
     relief: 22, A1: 24, L1: 640, A2: 2, L2: 120, climb: 0.012,
     sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2 },
 ];
+
+/** Courses under a dome: short, as a domed crater holds them. A 10 to 30 km stage is too long for one dome; these are
+ *  a few kilometres in one 1.1 to 1.2 km across. The road is sealed, or gravel kept wet, because dust in air settles
+ *  slowly and lunar dust is harmful to breathe. There is no forest: a crater's floor, its boulders and planted verges. */
+export const DOME_STAGES: StageDef[] = [
+  { id: 'crater-ring', name: 'CRATER RING', surface: 'tarmac', label: 'SEALED ROAD', km: 2.6, seed: 43, hw: 3.4,
+    relief: 7, A1: 4, L1: 320, A2: 1.4, L2: 85, climb: 0,
+    sev: [0.7, 1.4, 2.4, 2.8, 2.2, 1.2, 0.4], straight: 135, crests: 3, trees: 0, birch: 0, rocks: 1.4, dome: 600 },
+  { id: 'basalt-yard', name: 'BASALT YARD', surface: 'gravel', label: 'GRAVEL', km: 2.2, seed: 53, hw: 3.1,
+    relief: 6, A1: 3, L1: 280, A2: 1.6, L2: 70, climb: 0,
+    sev: [1, 1.8, 2.6, 2.6, 1.6, 0.7, 0.2], straight: 125, crests: 2, trees: 0, birch: 0, rocks: 1.8, dome: 560 },
+];
+/** How far the road under a dome keeps from the dome's wall. A car is put back on the road 38 m from it (OFF_ROAD in
+ *  race.ts), so it never comes near the wall: a car that hits it endangers everyone inside. */
+export const DOME_WALL = 70;
+const DOME_APART = 28;     // two parts of the road under a dome keep this far apart where they come back (traceLayout: 25)
+const DOME_RUN_OFF = 120;  // road after the finish line: the car brakes by itself for 3 s there
 
 // Corner grades: 0 is a hairpin, then 1 (slowest) to 6 (fastest). Radius in metres, angle range in degrees.
 const CORNER = [
@@ -114,6 +135,75 @@ function layoutStage(def: StageDef, seed: number): Layout {
   return { segs, total, startS, finishS };
 }
 
+// The layout of a course under a dome. Corners and straights as in layoutStage, without its rule that the road
+// keeps going north: here each piece is walked before it is laid, and it must stay inside the dome and away from the
+// road laid before it. Near the wall the road turns toward the middle. Returns null when it runs into a corner of
+// its own making, and buildStage tries the next seed.
+interface Walk { x: number; z: number; h: number; s: number; pts: number[] }
+function layoutDome(def: StageDef, seed: number): Layout | null {
+  const R = rng(seed), room = def.dome! - DOME_WALL, startS = 40, finishS = startS + def.km * 1000, total = finishS + DOME_RUN_OFF;
+  const mz = -room, cell = 32, cells = new Map<number, number[]>(), laid: number[] = [];      // the start is at the edge of the room, heading north to the middle
+  const key = (x: number, z: number): number => (Math.floor(x / cell) + 1024) + 2048 * (Math.floor(z / cell) + 1024);
+  // walks a piece from where `w` ends, a metre at a time as traceLayout does, and keeps a point every 4 m
+  const walk = (w: Walk, g: Unplaced): Walk | null => {
+    const n = Math.max(1, Math.round(g.len)), ds = g.len / n, out: Walk = { x: w.x, z: w.z, h: w.h, s: w.s, pts: [] };
+    for (let i = 0; i < n; i++) {
+      const k = g.type === 'c' ? g.dir * lerp(g.k0, g.k1, (i + 0.5) / n) / g.rad : 0, m = out.h + k * ds * 0.5;
+      out.x += Math.sin(m) * ds; out.z -= Math.cos(m) * ds; out.h += k * ds; out.s += ds;
+      if ((i & 3) !== 3) continue;
+      if (out.x * out.x + (out.z - mz) * (out.z - mz) > room * room) return null;
+      const cx = Math.floor(out.x / cell), cz = Math.floor(out.z / cell);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const l = cells.get(key((cx + a) * cell, (cz + b) * cell)); if (!l) continue;
+        for (const j of l) if (out.s - laid[j + 2]! > 120 && Math.hypot(out.x - laid[j]!, out.z - laid[j + 1]!) < DOME_APART) return null;
+      }
+      out.pts.push(out.x, out.z, out.s);
+    }
+    return out;
+  };
+  const keep = (w: Walk): Walk => {
+    for (let i = 0; i < w.pts.length; i += 3) { const k = key(w.pts[i]!, w.pts[i + 1]!); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(laid.length); laid.push(w.pts[i]!, w.pts[i + 1]!, w.pts[i + 2]!); }
+    return w;
+  };
+  const segs: Seg[] = []; let len = 0;
+  const push = (u: Unplaced): void => { const g = u as Seg; g.s0 = len; len += g.len; g.s1 = len; segs.push(g); };
+  const first: Unplaced = { type: 's', len: startS + 50 + R() * 40 };
+  const start = walk({ x: 0, z: 0, h: 0, s: 0, pts: [] }, first);
+  if (!start) return null;
+  let at: Walk = keep(start); push(first);
+  const wsum = def.sev.reduce((a, b) => a + b, 0);
+  let lastDir = R() < 0.5 ? -1 : 1, misses = 0;
+  for (let guard = 0; guard < 600 && misses < 12; guard++) {
+    let x = R() * wsum, sev = 0;
+    while (sev < 6 && (x -= def.sev[sev]!) > 0) sev++;
+    const c = CORNER[sev]!, ang = (c.a0 + R() * (c.a1 - c.a0)) * DEG;
+    const rad = c.r * (sev === 0 ? 0.96 + R() * 0.12 : 0.9 + R() * 0.22);
+    let k0 = 1, k1 = 1, shape: Corner['shape'] = '';
+    const q = R();
+    if (sev >= 2 && sev <= 5 && q < 0.14) { k0 = 0.6; shape = 't'; } else if (sev >= 2 && sev <= 5 && q < 0.24) { k1 = 0.6; shape = 'o'; }
+    const clen = ang * rad / ((k0 + k1) / 2);
+    let sl = R() < 0.26 ? 6 : 18 + Math.pow(R(), 1.8) * def.straight;
+    if (len + clen + sl > finishS - 60) { if (finishS - 60 - len < 90) break; sl = finishS - 60 - len - clen; if (sl < 6) continue; }
+    // out near the wall, toward the middle; else mostly the other way from the last corner
+    const far = Math.hypot(at.x, at.z - mz) > room * 0.4, side = -at.x * Math.cos(at.h) + (mz - at.z) * Math.sin(at.h);
+    const dir = far ? (side > 0 ? 1 : -1) : R() < 0.6 ? -lastDir : lastDir;
+    let done = false;
+    for (const [d, l] of [[dir, sl], [dir, 6], [-dir, sl], [-dir, 6]] as const) {
+      const corner: Unplaced = { type: 'c', sev, dir: d, ang, rad, k0, k1, shape, len: clen }, straight: Unplaced = { type: 's', len: l };
+      const a = walk(at, corner), b: Walk | null = a && walk(a, straight);
+      if (!a || !b) continue;
+      keep(a); keep(b); push(corner); push(straight); at = b; lastDir = d; done = true;
+      break;
+    }
+    misses = done ? 0 : misses + 1;
+  }
+  if (finishS - 60 - len >= 90) return null;      // it ran into a corner before the stage was long enough
+  const last: Unplaced = { type: 's', len: total - len };
+  if (!walk(at, last)) return null;
+  push(last);
+  return { segs, total, startS, finishS, dome: [0, mz] };
+}
+
 // Follows the layout metre by metre. Returns null if the road comes too close to itself.
 function traceLayout(lay: Layout): Trace | null {
   const n = Math.ceil(lay.total) + 1, k = new Float32Array(n);
@@ -144,13 +234,29 @@ function traceLayout(lay: Layout): Trace | null {
   return { n, k, x, z, phi };
 }
 
+// The road as traced, if it stays DOME_WALL inside the dome: traceLayout smooths the corners, and the road moves a
+// little from where layoutDome walked it.
+function insideDome(tr: Trace | null, [mx, mz]: [number, number], r: number): Trace | null {
+  if (!tr) return null;
+  for (let i = 0; i < tr.n; i++) if (Math.hypot(tr.x[i]! - mx, tr.z[i]! - mz) > r - DOME_WALL) return null;
+  return tr;
+}
+
 export function buildStage(def: StageDef): Road {
   let lay: Layout | undefined, tr: Trace | null = null, seed = 0;
-  for (let attempt = 0; attempt < 500 && !tr; attempt++) { seed = def.seed * 1000 + attempt; lay = layoutStage(def, seed); tr = traceLayout(lay); }
+  for (let attempt = 0; attempt < 500 && !tr; attempt++) {
+    seed = def.seed * 1000 + attempt;
+    if (def.dome) { lay = layoutDome(def, seed) ?? undefined; tr = lay ? insideDome(traceLayout(lay), lay.dome!, def.dome) : null; }
+    else { lay = layoutStage(def, seed); tr = traceLayout(lay); }
+  }
   if (!tr || !lay) throw new Error('no layout for ' + def.id);
   const R = rng(seed + 5), n = Math.floor(lay.total / DS) + 1, margin = 190;
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
   for (let i = 0; i < tr.n; i++) { minX = Math.min(minX, tr.x[i]!); maxX = Math.max(maxX, tr.x[i]!); minZ = Math.min(minZ, tr.z[i]!); maxZ = Math.max(maxZ, tr.z[i]!); }
+  if (lay.dome && def.dome) {      // the land is built under the whole dome
+    const [mx, mz] = lay.dome, r = def.dome;
+    minX = Math.min(minX, mx - r); maxX = Math.max(maxX, mx + r); minZ = Math.min(minZ, mz - r); maxZ = Math.max(maxZ, mz + r);
+  }
   const st = {
     def, seed, n, length: (n - 1) * DS, startS: lay.startS, finishS: lay.finishS, segs: lay.segs,
     sizeX: maxX - minX + margin * 2, sizeZ: maxZ - minZ + margin * 2,
@@ -188,6 +294,7 @@ export function buildStage(def: StageDef): Road {
     else { const k = def.surface === 'tarmac' ? 0.36 : 0.5; st.dl[i] = k * a; st.dr[i] = k * b; }
   }
   st.heading0 = tr.phi[Math.round(st.startS)]!;
+  if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
 
   // lookup grid for "which road sample is near this point"
   st.hcell = 20; st.hw_ = Math.ceil(st.sizeX / st.hcell) + 1; st.hash = new Map();

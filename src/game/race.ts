@@ -17,7 +17,8 @@ export const RESET_PENALTY = 5;          // seconds for being put back on the ro
 export const RUN_OFF = 3;                // seconds from the finish line to the result
 export const PAR = 1.12;                 // a rival's time is the pace's time * PAR * the rival's factor
 export const RIVALS: readonly (readonly [name: string, factor: number])[] = [['E. HALLGREN', 0.97], ['M. VIRTASALO', 1.02], ['P. DUNMORE', 1.07], ['R. CASTELLAN', 1.12], ['L. AKERVIK', 1.18], ['D. FORSMARK', 1.26], ['T. KALLIOMAA', 1.36]];
-const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, OFF_ROAD = 38, FALLEN = 40;
+export const OFF_ROAD = 38;              // metres from the road where a car is put back on it
+const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, FALLEN = 40;
 
 export type RacePhase = 'countdown' | 'run' | 'finish' | 'done';
 export type ResetReason = 'driver' | 'rolled' | 'off-road';

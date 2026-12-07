@@ -1,10 +1,10 @@
 import type { Environment } from '../sim/environment.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
 
-/** Writes the world's name and its numbers into an element. */
-export function showEnvironment(el: HTMLElement, env: Environment): void {
+/** Writes where the car is and the numbers of that place into an element. */
+export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
   const name = document.createElement('b');
-  name.textContent = env.id;
+  name.textContent = place;
   el.replaceChildren(name, ` gravity ${env.gravity} m/s² · air ${env.airDensity} kg/m³`);
 }
 

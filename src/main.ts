@@ -1,6 +1,6 @@
 // The page: puts the layers together and runs the frame loop.
 //
-//   ?stage=1        the second stage (0 to 2)
+//   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air
 //   ?world=moon     another world: earth, moon, mars or titan
 //   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
@@ -8,9 +8,9 @@
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
-import { EARTH, WORLDS } from './sim/environment.ts';
+import { EARTH, WORLDS, underDome } from './sim/environment.ts';
 import { autoDrive, engineRuns } from './sim/physics.ts';
-import { STAGES } from './sim/stage.ts';
+import { DOME_STAGES, STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
 import { VEHICLES, setUpFor, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
@@ -30,15 +30,20 @@ function byId(id: string): HTMLElement {
   return el;
 }
 
+const COURSES = [...STAGES, ...DOME_STAGES];
+
 function boot(query: URLSearchParams): void {
-  const env = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
+  const world = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
+  const def = COURSES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, COURSES.length - 1)]!;
+  // under a dome, the world's gravity and the dome's air
+  const env = def.dome ? underDome(world) : world;
   // a car for another world is set up for its gravity, unless the address keeps it as it is on Earth
   const setUp = (v: Vehicle): Vehicle => query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity);
   const runs = (v: Vehicle): boolean => engineRuns(setUp(v), env);
   // a car whose engine cannot burn its fuel in this air is not driven here: the first car that can is
   const asked = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!, base = runs(asked) ? asked : VEHICLES.find(runs)!;
-  const vehicle = setUp(base), place = env.id[0]!.toUpperCase() + env.id.slice(1);
-  showEnvironment(byId('env'), env);
+  const vehicle = setUp(base), place = world.id[0]!.toUpperCase() + world.id.slice(1);
+  showEnvironment(byId('env'), world.id + (def.dome ? ' · under a dome' : ''), env);
   let view: View;
   try {
     view = createView(byId('view') as HTMLCanvasElement);
@@ -47,20 +52,20 @@ function boot(query: URLSearchParams): void {
     byId('status').textContent = 'The graphics did not start. This game needs WebGL 2.';
     return;
   }
-  const def = STAGES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, STAGES.length - 1)]!;
   const skill = query.has('auto') ? +(query.get('auto') ?? 0) || 0.9 : 0, manual = query.get('gearbox') === 'manual';
   const stage = generateStage(def), readout = createRaceReadout(byId('race'));
   // links to the other stages and worlds: the address with one thing changed
   const link = (key: string, value: string): string => { const q = new URLSearchParams(query); if (value) q.set(key, value); else q.delete(key); const text = q.toString(); return text ? '?' + text : location.pathname; };
   showChoices(byId('choose'), [
     ['stage', STAGES.map((s, i) => ({ name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }))],
-    ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === env }))],
+    ['dome', DOME_STAGES.map((s, i) => ({ name: s.name, href: link('stage', String(STAGES.length + i)), current: s === def }))],
+    ['world', WORLDS.map(w => ({ name: w.id, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
   ]);
   view.show(stage, vehicle);
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
-    : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. `;
-  byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()} · ` + (skill ? 'the autopilot is driving'
+    : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. Under a dome every car runs. `;
+  byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause; or a gamepad`);
 
   const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });

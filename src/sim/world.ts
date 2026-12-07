@@ -7,7 +7,9 @@ import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
 import { buildStage, groundAt, roadAt, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
-const REACH = 170;         // terrain is built this far from the road
+const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
+// Under a dome, land far from the road takes the road's mean height: this weight is nothing beside the road's near it.
+const FAR_WEIGHT = 1e-10;
 export const CHUNK = 16;   // cells per chunk side (80 m)
 
 // How thick the ferns and the brush grow. It decides how many random numbers the scenery draws, so it is part of
@@ -19,7 +21,9 @@ function buildTerrain(st: Stage): void {
   const h = new Float32Array(nx * nz).fill(NaN), dm = new Float32Array(nx * nz).fill(1e6);
   const C = 60, cw = Math.ceil(st.sizeX / C) + 1, ch = Math.ceil(st.sizeZ / C) + 1, cells: (number[] | undefined)[] = new Array(cw * ch);
   for (let i = 0; i < st.n; i += 3) { const k = Math.floor(st.px[i]! / C) + Math.floor(st.pz[i]! / C) * cw; (cells[k] || (cells[k] = [])).push(i); }
-  const R2 = 180 * 180, px = st.px, py = st.py, pz = st.pz;
+  const R2 = 180 * 180, px = st.px, py = st.py, pz = st.pz, dome = st.dome;
+  let mean = 0;
+  if (dome) { for (let i = 0; i < st.n; i++) mean += py[i]!; mean /= st.n; }
   for (let iz = 0; iz < nz; iz++) {
     const z = iz * GRID, cz = Math.floor(z / C);
     for (let ix = 0; ix < nx; ix++) {
@@ -37,11 +41,12 @@ function buildTerrain(st: Stage): void {
           }
         }
       }
-      if (best > REACH * REACH) continue;
+      const under = !!dome && (x - dome.x) * (x - dome.x) + (z - dome.z) * (z - dome.z) < (dome.r + GRID * 2) * (dome.r + GRID * 2);
+      if (best > REACH * REACH && !under) continue;
       const d = Math.sqrt(best), o = ix + iz * nx;
       dm[o] = d;
       const N = def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23);
-      h[o] = sy / sw + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
+      h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
     }
   }
   st.grid = { nx, nz, cell: GRID, h, dm };
