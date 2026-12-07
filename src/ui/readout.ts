@@ -1,6 +1,7 @@
 import type { Environment } from '../sim/environment.ts';
 import type { Best } from '../game/best.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
+import { heatOf } from './heat.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
@@ -40,6 +41,9 @@ export function formatDelta(seconds: number): string {
   return (tenths < 0 ? '\u2212' : '+') + (Math.abs(tenths) / 10).toFixed(1);
 }
 
+/** "215" or "−179": a temperature in whole degrees, with the minus sign. */
+const degrees = (c: number): string => { const r = Math.round(c); return (r < 0 ? '\u2212' : '') + Math.abs(r); };
+
 const PLACES = ['1st', '2nd', '3rd'];
 const place = (n: number): string => PLACES[n - 1] ?? n + 'th';
 
@@ -49,7 +53,7 @@ export interface RaceReadout {
 }
 
 /** A row of numbers for a race: the clock, the speed, the gear, how far along the stage the car is, the last split
- *  against the best run's, and the best time. */
+ *  against the best run's, the best time, and the hottest brake and motor. */
 export function createRaceReadout(el: HTMLElement): RaceReadout {
   const cell = (label: string): HTMLElement => {
     const box = document.createElement('div'), name = document.createElement('span'), value = document.createElement('b');
@@ -57,7 +61,8 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
     return value;
   };
   el.replaceChildren();
-  const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), split = cell('split'), best = cell('best'), note = cell('call'), msg = cell('');
+  const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), split = cell('split'), best = cell('best');
+  const brakes = cell('brakes °C'), motor = cell('motor °C'), note = cell('call'), msg = cell('');
   msg.parentElement!.className = 'message'; note.parentElement!.className = 'call'; split.parentElement!.className = 'split';
   const set = (at: HTMLElement, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   return {
@@ -71,6 +76,9 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
       const i = race.splits.length, at = result ? result.time : race.splits[i - 1], than = result ? record?.time : record?.splits[i - 1];
       set(split, at === undefined ? '–' : than === undefined ? formatTime(at) : `${formatTime(at)} ${formatDelta(at - than)}`);
       set(best, record ? formatTime(record.time) : '–');
+      const heat = heatOf(car);
+      set(brakes, degrees(heat.brake)); brakes.classList.toggle('hot', heat.fading);
+      set(motor, heat.motor === null ? '–' : degrees(heat.motor)); motor.classList.toggle('hot', heat.held);
       // the call that the car is coming to, and the one after it: a note that is called later must not hide an earlier one
       const calls = race.called.slice(0, 2).map(n => n.sub ? `${n.text} · ${n.sub}` : n.text).join('  →  ');
       set(note, result ? `${place(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : calls || '–');

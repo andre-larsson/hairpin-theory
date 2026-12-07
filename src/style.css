@@ -4,7 +4,7 @@
 
 :root {
   --ink: #0c1820; --slate: #15232f; --slate3: #2a4152;
-  --frost: #e4edf2; --quiet: #9db0bc; --lime: #c5df51;
+  --frost: #e4edf2; --quiet: #9db0bc; --lime: #c5df51; --hot: #ff8a4c;
   font-size: clamp(12px, 1.45vh + 0.22vw, 24px);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -24,6 +24,7 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #race span { font-size: 0.75rem; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 #race .message { flex-basis: 100%; }
 #race .message b { color: var(--lime); min-height: 1.25em; }
+#race b.hot { color: var(--hot); }      /* a brake that fades, a motor that is held back */
 #race b { font-size: 1.5rem; line-height: 1.25; font-variant-numeric: tabular-nums; text-transform: uppercase; white-space: nowrap; }
 #env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
 #env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }

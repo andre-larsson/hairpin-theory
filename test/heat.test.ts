@@ -322,3 +322,20 @@ test('on Earth the autopilot\'s brakes stay far below where they fade, on the st
   runRace(race, r => { hottest = Math.max(hottest, ...r.car.wheel.map(w => w.brakeTemp)); return drive(r); });
   assert.ok(race.result && hottest > EARTH.temperature + 150 && hottest < RALLY_CAR.brakeHeatF.hot - 250, `ridge-road: the brakes peaked at ${(hottest - 273.15).toFixed(0)} °C`);
 });
+
+test('the page reads the heat: the hottest brake and motor in °C, and a warning only when heat takes from them', async () => {
+  const { heatOf, heatWarning } = await import('../src/ui/heat.ts');
+  const { makeCar } = await import('../src/sim/physics.ts');
+  const { STAGES } = await import('../src/sim/stage.ts');
+  const { generateStage } = await import('../src/sim/world.ts');
+  const { EARTH } = await import('../src/sim/environment.ts');
+  const { RALLY_CAR, ELECTRIC } = await import('../src/sim/vehicle.ts');
+  const st = generateStage(STAGES[0]!);
+  const gas = makeCar(st, RALLY_CAR, EARTH), ev = makeCar(st, ELECTRIC, EARTH);
+  assert.equal(heatOf(gas).motor, null);
+  assert.ok(Math.abs(heatOf(ev).brake - 14.85) < 1e-9 && Math.abs(heatOf(ev).motor! - 14.85) < 1e-9);
+  assert.equal(heatWarning(ev), '');
+  ev.wheel[2].brakeTemp = RALLY_CAR.brakeHeatR.hot - 1; assert.equal(heatWarning(ev), '');
+  ev.wheel[2].brakeTemp = ELECTRIC.brakeHeatR.hot + 1; assert.match(heatWarning(ev), /brakes are fading/);
+  ev.wheel[2].brakeTemp = 300; ev.motorTemp[1] = ELECTRIC.rear!.heat.hot + 1; assert.match(heatWarning(ev), /motors are held back/);
+});

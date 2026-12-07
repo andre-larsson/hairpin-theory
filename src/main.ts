@@ -21,6 +21,7 @@ import { createKeys } from './input/keys.ts';
 import { createPad, type Button, type PadLike } from './input/pad.ts';
 import { CAMERAS } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
+import { heatWarning } from './ui/heat.ts';
 import { createRaceReadout, formatDelta, formatTime, showChoices, showEnvironment } from './ui/readout.ts';
 
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
@@ -139,7 +140,7 @@ function boot(query: URLSearchParams): void {
     view.draw({ car, dt: paused ? 0 : frameSeconds, time: seconds, camera: CAMERAS[camera]!, brake: car.brake > 0.05 || car.hold, snap });
     snap = false;
     readout.show(race, paused ? 'Paused · P to go on · Enter to start again'
-      : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : ''), best);
+      : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : heatWarning(race.car)), best);
     if (!running && ticks > 0) { running = true; document.documentElement.dataset.state = 'running'; }      // tools/smoke.mjs waits for this
   };
   window.addEventListener('resize', () => view.resize());
