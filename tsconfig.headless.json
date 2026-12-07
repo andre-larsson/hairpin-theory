@@ -5,5 +5,5 @@
     "lib": ["es2024"],
     "types": []
   },
-  "include": ["src/sim", "src/game"]
+  "include": ["src/sim", "src/game", "src/audio/air.ts", "src/audio/voices.ts", "src/audio/mix.ts"]
 }

@@ -16,7 +16,8 @@ import { clamp } from './sim/util.ts';
 import { VEHICLES, setUpFor, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
 import { bestKey, createBestTimes, type Store } from './game/best.ts';
-import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type ResetReason } from './game/race.ts';
+import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { createSound } from './audio/sound.ts';
 import { createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
 import { createPad, type Button, type PadLike } from './input/pad.ts';
@@ -75,7 +76,7 @@ function boot(query: URLSearchParams): void {
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
     : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. Under a dome every car runs. `;
   byId('status').textContent = refused + `${def.name} · ${def.km} km of ${stage.def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
-    : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause; or a gamepad`);
+    : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause, M for the sound; or a gamepad`);
 
   // the best time of this course, world, car and setup; a run of the autopilot is no one's
   const bests = createBestTimes(storage()), key = bestKey(def.id, env.id, base.id, query.get('setup') !== 'earth');
@@ -83,16 +84,22 @@ function boot(query: URLSearchParams): void {
   let race = start(), best = bests.get(key), message = '', messageFor = 0, snap = true, paused = false;
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
-  const again = (): boolean => { race = start(); best = bests.get(key); message = ''; snap = true; paused = false; keys.release(); return true; };
+  // the sound: what the driver hears (src/audio/). It starts on the first key or click, as browsers ask, and it is
+  // handed the race's events of each frame, which tick() gathers before it empties the list.
+  const sound = createSound(), heard: RaceEvent[] = [];
+  const again = (): boolean => { race = start(); best = bests.get(key); message = ''; snap = true; paused = false; keys.release(); heard.length = 0; sound.reset(); return true; };
   // A race pauses before GO and while it runs; the clock, the car and the countdown stop, and the picture holds.
   // Keys that were held when it paused count as let go when it goes on.
   const pause = (on: boolean): boolean => {
     if (on === paused || (on && race.phase !== 'countdown' && race.phase !== 'run')) return false;
     paused = on;
+    sound.pause(on);
     if (!on) keys.release();
     return true;
   };
   const press = (code: string): boolean => {
+    sound.start();
+    if (code === 'KeyM') { sound.mute(!sound.muted); return true; }
     if (code === 'KeyP' || code === 'Escape') return pause(!paused);
     if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; return true; }
     if (code === 'Enter' && (paused || race.phase === 'done')) return again();
@@ -110,6 +117,9 @@ function boot(query: URLSearchParams): void {
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
   window.addEventListener('blur', () => pause(true));
+  // a hidden page is silent, even after the finish, where the race does not pause
+  document.addEventListener('visibilitychange', () => sound.pause(document.hidden || paused));
+  window.addEventListener('pointerdown', () => sound.start());
 
   // One tick of the fixed step: the same raceStep that the tests run. A gamepad that is touched drives; else the keys do.
   let padInput: ReturnType<typeof pad.poll>['input'] = null;
@@ -125,6 +135,7 @@ function boot(query: URLSearchParams): void {
       }
       else if (e.type === 'done') say('Enter: drive it again', 1e9);
     }
+    heard.push(...race.events);
     race.events.length = 0;
     if (messageFor > 0 && (messageFor -= dt) <= 0) message = '';
   };
@@ -140,6 +151,8 @@ function boot(query: URLSearchParams): void {
     for (const b of polled.pressed) { const code = PAD_KEYS[b]?.(); if (code) press(code); }
     const ticks = paused ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
     const car = race.car;
+    sound.update(car, env, paused ? 0 : frameSeconds, heard);
+    heard.length = 0;
     view.draw({ car, dt: paused ? 0 : frameSeconds, time: seconds, camera: CAMERAS[camera]!, brake: car.brake > 0.05 || car.hold, snap });
     snap = false;
     readout.show(race, paused ? 'Paused · P to go on · Enter to start again'
