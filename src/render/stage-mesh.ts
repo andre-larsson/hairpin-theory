@@ -15,7 +15,7 @@ export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
 
 export function buildTerrainMesh(st: Stage): ChunkedMesh {
-  const g = st.grid, nx = g.nx, nz = g.nz, h = g.h, dm = g.dm, th = themeOf(st.def);
+  const g = st.grid, nx = g.nx, nz = g.nz, h = g.h, dm = g.dm, th = themeOf(st.def, st.land);
   const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1);
   const H = (ix: number, iz: number, fb: number): number => { if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return fb; const v = h[ix + iz * nx]!; return v === v ? v : fb; };
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
@@ -44,7 +44,7 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
 // The road ribbon: road surface, verges and ditches, following every road sample.
 const VERGE_E = [0, 0.5, 1, 1.5, 2.2, 3, 4.3];
 export function buildRoadMesh(st: Stage): ChunkedMesh {
-  const th = themeOf(st.def), n = st.n, mb = new MeshB(1 << 16);
+  const th = themeOf(st.def, st.land), n = st.n, mb = new MeshB(1 << 16);
   const NK = 25, pos = new Float32Array(n * NK * 3), dd = new Float32Array(NK);
   for (let i = 0; i < n; i++) {
     const hw = st.hw[i]!, cx = st.px[i]!, cz = st.pz[i]!, rx = -st.tz[i]!, rz = st.tx[i]!;

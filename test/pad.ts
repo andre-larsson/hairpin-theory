@@ -6,6 +6,7 @@
 // of zeros is exactly zero). Its road is three samples at the west edge that nothing drives on.
 
 import type { Environment } from '../src/sim/environment.ts';
+import { EARTH_LAND } from '../src/sim/land.ts';
 import { carStep, makeCar, placeCar, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { DS, STAGES, type GroundZone, type Stage, type Surface } from '../src/sim/stage.ts';
 import type { Tyre, TyreGrip, Vehicle } from '../src/sim/vehicle.ts';
@@ -18,7 +19,7 @@ export function makePad(surface: Surface): Stage {
   const n = 3, f = (v: number[]): Float32Array => new Float32Array(v), zeros = (): Float32Array => new Float32Array(n);
   return {
     def: { ...STAGES[0]!, id: 'pad', name: 'PAD', surface, label: 'PAD' }, seed: 0, n, length: (n - 1) * DS, startS: 0, finishS: (n - 1) * DS, segs: [],
-    sizeX: PAD, sizeZ: PAD,
+    sizeX: PAD, sizeZ: PAD, land: EARTH_LAND,
     px: zeros(), py: zeros(), pz: f([PAD / 2, PAD / 2 - DS, PAD / 2 - 2 * DS]), tx: zeros(), tz: f([-1, -1, -1]),      // the road runs north
     kap: zeros(), bank: zeros(), hw: f([3, 3, 3]), dl: zeros(), dr: zeros(),
     crests: [], heading0: 0, hcell: 20, hw_: 1, hash: new Map(), notes: [],

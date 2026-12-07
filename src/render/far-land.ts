@@ -49,7 +49,7 @@ export function buildFarLand(st: Stage): ChunkedMesh | null {
     }
     known.set(next); corr.set(add);
   }
-  const th = themeOf(def), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz);
+  const th = themeOf(def, st.land), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz);
   const H = (i: number, j: number): number => { const o = i + j * nx; return near[o] === near[o] ? near[o]! - UNDER : h[o]! + corr[o]!; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * C, z = z0 + j * C, y = H(i, j);

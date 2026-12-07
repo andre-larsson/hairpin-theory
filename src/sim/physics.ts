@@ -9,7 +9,7 @@
 import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
-import { DS, GROUND, groundAt, projectStage, roadAt, type Ground, type GroundZone, type Stage } from './stage.ts';
+import { DS, groundAt, groundOf, projectStage, roadAt, type Ground, type GroundZone, type Stage } from './stage.ts';
 import { breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
@@ -72,7 +72,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   const builtF = sp.mass * sp.setupGravity * (sp.b / L) / 2 / su.kf, builtR = sp.mass * sp.setupGravity * (sp.a / L) / 2 / su.kr;
   const restF = sp.mass * env.gravity * (sp.b / L) / 2 / su.kf, restR = sp.mass * env.gravity * (sp.a / L) / 2 / su.kr;
   const c: Car = {
-    st, spec: sp, env, su, tyre: sp.tyres[st.def.surface], ground: GROUND[st.def.surface],
+    st, spec: sp, env, su, tyre: sp.tyres[st.def.surface], ground: groundOf(st),
     speedScale: Math.max(Math.sqrt(env.gravity / CALIBRATION_GRAVITY), MIN_SPEED_SCALE), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / sp.setupGravity)),
     breath: breath(sp, env.oxygen),
     lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,

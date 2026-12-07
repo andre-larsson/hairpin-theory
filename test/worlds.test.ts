@@ -57,7 +57,7 @@ test('an engine that burns its fuel in the air runs only where the air has the o
 test('a car set up for another gravity rests as high, with as much travel left, as it does on the gravity it was made for', () => {
   assert.equal(setUpFor(RALLY_CAR, RALLY_CAR.setupGravity), RALLY_CAR, 'for its own gravity it is itself');
   const before = JSON.stringify(RALLY_CAR), pad = makePad('gravel'), su = RALLY_CAR.setups.gravel;
-  for (const env of [MOON, MARS, { id: 'heavy', gravity: 19.62, airDensity: 0, oxygen: 0, temperature: EARTH.temperature }]) {
+  for (const env of [MOON, MARS, { id: 'heavy', gravity: 19.62, airDensity: 0, oxygen: 0, temperature: EARTH.temperature, land: EARTH.land }]) {
     const car = setUpFor(RALLY_CAR, env.gravity), r = env.gravity / EARTH.gravity, own = car.setups.gravel;
     assert.equal(car.setupGravity, env.gravity);
     assert.deepEqual([own.kf / su.kf, own.kr / su.kr, own.arbF / su.arbF, own.arbR / su.arbR].map(x => +x.toFixed(12)), [r, r, r, r].map(x => +x.toFixed(12)), 'springs and bars by the gravity');

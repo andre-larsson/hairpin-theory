@@ -12,7 +12,9 @@ export interface BestTimes {
   offer(key: string, result: RaceResult): boolean;
 }
 
-const PREFIX = 'hairpin-theory/best/v1/';
+// v2: the brake in the implicit step (f3d7396) changed the driving everywhere, and the bare land of the other worlds
+// their courses (no trees to hit, snow only on Mars): a time from before is not a time on these.
+const PREFIX = 'hairpin-theory/best/v2/';
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for
  *  the world's gravity or is as it is on Earth. A time in one is not a time in another. */

@@ -8,6 +8,7 @@
 // The road is a row of samples every DS metres. A point near it has a station s (metres along) and an
 // offset d (metres to the right of the centre line).
 
+import type { Land } from './land.ts';
 import { DEG, clamp, lerp, noise1, rng, smooth } from './util.ts';
 
 export type Surface = 'gravel' | 'snow' | 'tarmac';
@@ -53,6 +54,8 @@ export interface Road {
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
   grid: Grid; gates: Gate[]; obst: Obstacles; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
+  /** The land it is built on (land.ts). */
+  land: Land;
 }
 
 export const DS = 2;              // metres between road samples
@@ -69,6 +72,13 @@ export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: 
   snow: [{ kind: 'snow', rough: 0.007, drag: 0 }, { kind: 'snow', rough: 0.02, drag: 40 }, { kind: 'deepsnow', rough: 0.04, drag: 260 }],
   tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0 }, { kind: 'gravel', rough: 0.02, drag: 8 }, { kind: 'grass', rough: 0.05, drag: 45 }],
 };
+
+/** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
+ *  grass: as rough and as deep as Earth's grass, until the world's ground is measured (an assumption). */
+export function groundOf(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone] {
+  const g = GROUND[st.def.surface];
+  return st.land.plants || g[2].kind !== 'grass' ? g : [g[0], g[1], { ...g[2], kind: 'gravel' }];
+}
 
 export const STAGES: StageDef[] = [
   { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1,

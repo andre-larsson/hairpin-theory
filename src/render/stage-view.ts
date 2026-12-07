@@ -4,7 +4,7 @@
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { InstanceKind, Stage } from '../sim/stage.ts';
 import { chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
-import { buildBirch, buildFern, buildRock, buildSpruce, buildTuft } from './models.ts';
+import { buildBirch, buildFern, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
@@ -22,7 +22,7 @@ export interface StageView {
 }
 
 export function createStageView(st: Stage, world: World): StageView {
-  const th = themeOf(st.def), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
+  const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   const solid = worldMaterial(world);
   owned.push(solid);
@@ -60,7 +60,8 @@ export function createStageView(st: Stage, world: World): StageView {
   // scenery: each kind is one model, drawn once for every instance in a chunk of the land
   const models: Record<InstanceKind, BufferGeometry> = {
     spruce: keep(meshGeometry(buildSpruce(th, 0))), birch: keep(meshGeometry(buildBirch(th))), rock: keep(meshGeometry(buildRock(th, 3))),
-    fern: keep(meshGeometry(buildFern(th))), tuft: keep(meshGeometry(buildTuft(th))),
+    // what lies on the ground near the road: ferns and grass where they grow, else stones (sim/world.ts)
+    fern: keep(meshGeometry(st.land.plants ? buildFern(th) : buildStone(th, 5))), tuft: keep(meshGeometry(st.land.plants ? buildTuft(th) : buildStone(th, 9))),
   };
   const spruceLo = keep(meshGeometry(buildSpruce(th, 1)));
   for (const kind of Object.keys(st.inst) as InstanceKind[]) {

@@ -186,10 +186,23 @@ export function buildRock(th: Theme, seed: number): MeshData {
   const snow = th.rock === L.SNOWROCK;
   for (const [a, b, c] of f2) {
     const n = vnorm(vcross(vsub(v[b]!, v[a]!), vsub(v[c]!, v[a]!))), up = smooth(0.35, 0.8, n[1]), k = 0.82 + R() * 0.18;
-    mb.layer = snow && up > 0.5 ? L.SNOW : L.ROCK;
-    mb.col = snow ? [k, k, k] : [lerp(k, 0.62, up), lerp(k, 0.78, up), lerp(k, 0.5, up)];       // moss on top
+    mb.layer = snow && up > 0.5 ? L.SNOW : snow ? L.ROCK : th.rock;
+    mb.col = snow || !th.moss ? [k, k, k] : [lerp(k, 0.62, up), lerp(k, 0.78, up), lerp(k, 0.5, up)];       // moss on top, where it grows
     const uv = (p: Vec3): [number, number] => Math.abs(n[1]) > 0.6 ? [p[0] * 0.5, p[2] * 0.5] : Math.abs(n[0]) > Math.abs(n[2]) ? [p[2] * 0.5, p[1] * 0.5] : [p[0] * 0.5, p[1] * 0.5];
     triF(mb, v[a]!, v[b]!, v[c]!, n, uv(v[a]!), uv(v[b]!), uv(v[c]!));
+  }
+  return mb.data();
+}
+/** A stone or a cobble: an icosahedron, its corners pushed in and out, of the land's rock. 20 faces: there are many. */
+export function buildStone(th: Theme, seed: number): MeshData {
+  const mb = new MeshB(64), R = rng(seed), t = (1 + Math.sqrt(5)) / 2;
+  const v = ([[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]] as Vec3[]).map(p => vscale(vnorm(p), 0.75 + R() * 0.5));
+  const f: [number, number, number][] = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  mb.layer = th.rock;
+  for (const [a, b, c] of f) {
+    const n = vnorm(vcross(vsub(v[b]!, v[a]!), vsub(v[c]!, v[a]!))), k = 0.82 + R() * 0.18;
+    mb.col = [k, k, k];
+    triF(mb, v[a]!, v[b]!, v[c]!, n, [v[a]![0] * 0.5, v[a]![2] * 0.5], [v[b]![0] * 0.5, v[b]![2] * 0.5], [v[c]![0] * 0.5, v[c]![2] * 0.5]);
   }
   return mb.data();
 }

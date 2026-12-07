@@ -1,3 +1,5 @@
+import { EARTH_LAND, MARS_LAND, MOON_LAND, TITAN_LAND, type Land } from './land.ts';
+
 /** The physical world a stage is driven in. The simulation takes it as an input and must not assume Earth. */
 export interface Environment {
   readonly id: string;
@@ -10,11 +12,14 @@ export interface Environment {
   /** Temperature, in K, of the air, and of what a hot part of the car gives its heat to by radiation. Where there is
    *  no air, it is the temperature that the part's surroundings come to: half the sky and half the ground. */
   readonly temperature: number;
+  /** The land where nothing is built (land.ts): what grows on it, whether snow lies on it, what lies on it. Under a
+   *  dome it is the land outside; the floor under the dome is planted. */
+  readonly land: Land;
 }
 
 /** Gravity and air are the values Loose Gravel has as literals, which `test/reference.test.ts` holds to the
  *  reference. Oxygen is 23.1% of the mass of dry air. */
-export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288 });
+export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, land: EARTH_LAND });
 
 /** Other places to drive: the gravity at the ground and the density of the air there. The Moon has no air, the air
  *  of Mars is a sixtieth of Earth's, and Titan's is four and a half times as thick under a seventh of the gravity.
@@ -24,9 +29,9 @@ export const EARTH: Environment = Object.freeze({ id: 'earth', gravity: 9.81, ai
  *  by day the ground is at about 390 K, and a part under the car that sees half of it and half of the black sky
  *  gives off its heat as to surroundings at 330 K. Mars's air by day near the equator is at about 250 K, and Titan's
  *  is at 94 K by day and by night. */
-export const MOON: Environment = Object.freeze({ id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330 });
-export const MARS: Environment = Object.freeze({ id: 'mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250 });
-export const TITAN: Environment = Object.freeze({ id: 'titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94 });
+export const MOON: Environment = Object.freeze({ id: 'moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, land: MOON_LAND });
+export const MARS: Environment = Object.freeze({ id: 'mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, land: MARS_LAND });
+export const TITAN: Environment = Object.freeze({ id: 'titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, land: TITAN_LAND });
 export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN];
 
 /** The air of a dome, which the dome keeps at 20 °C whatever the world outside it does. */

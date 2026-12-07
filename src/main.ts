@@ -61,7 +61,8 @@ function boot(query: URLSearchParams): void {
     return;
   }
   const skill = query.has('auto') ? +(query.get('auto') ?? 0) || 0.9 : 0, manual = query.get('gearbox') === 'manual';
-  const stage = generateStage(def), readout = createRaceReadout(byId('race'));
+  // the course on the world's land: nothing of Earth's grows outside a dome, and snow lies only where it can
+  const stage = generateStage(def, world.land), readout = createRaceReadout(byId('race'));
   // links to the other stages and worlds: the address with one thing changed
   const link = (key: string, value: string): string => { const q = new URLSearchParams(query); if (value) q.set(key, value); else q.delete(key); const text = q.toString(); return text ? '?' + text : location.pathname; };
   showChoices(byId('choose'), [
@@ -73,7 +74,7 @@ function boot(query: URLSearchParams): void {
   view.show(stage, vehicle, world.id);
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
     : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. Under a dome every car runs. `;
-  byId('status').textContent = refused + `${def.name} · ${def.km} km of ${def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
+  byId('status').textContent = refused + `${def.name} · ${def.km} km of ${stage.def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause; or a gamepad`);
 
   // the best time of this course, world, car and setup; a run of the autopilot is no one's

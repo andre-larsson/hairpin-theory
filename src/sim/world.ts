@@ -1,8 +1,10 @@
 // Ported from Loose Gravel's 04-world.js. The code is the same; the types are new. The three mesh builders are
 // not here: they come with the renderer, and the reference holds the digests they must reproduce.
 //
-// The land around the road: a height grid and the scenery on it.
+// The land around the road: a height grid and the scenery on it, as the world's land has them (land.ts). On Earth's
+// land, the default, the stage is Loose Gravel's to the last bit.
 
+import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
 import { buildStage, groundAt, roadAt, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
@@ -16,7 +18,38 @@ export const CHUNK = 16;   // cells per chunk side (80 m)
 // the stage, not of its look. (In Loose Gravel it sits in THEMES, with the colours.)
 const FERNS: Record<Surface, number> = { gravel: 1, snow: 0.35, tarmac: 0.8 };
 
-function buildTerrain(st: Stage): void {
+/** Small craters over the stage's land, as many as the land has (land.ts): a bowl that is deep when it is fresh and
+ *  shallow when it is worn (most are worn), and a rim that falls away to nothing at twice its radius. Returns the
+ *  height that they add at a point, or null where the land has none. */
+function craterField(st: Stage, land: Land): ((x: number, z: number) => number) | null {
+  if (!(land.craters > 0)) return null;
+  const R = rng(st.seed + 61), lo = CRATER_MIN ** -2, hi = land.craterMax ** -2;
+  const count = Math.round(land.craters * EQUILIBRIUM * (lo - hi) * st.sizeX * st.sizeZ);
+  const C = 64, cw = Math.ceil(st.sizeX / C) + 1, cells = new Map<number, number[]>();      // x, z, radius, depth, rim
+  for (let k = 0; k < count; k++) {
+    const x = R() * st.sizeX, z = R() * st.sizeZ, D = (lo - R() * (lo - hi)) ** -0.5, fresh = R() * R();
+    const key = Math.floor(x / C) + Math.floor(z / C) * cw;
+    let l = cells.get(key); if (!l) cells.set(key, l = []);
+    l.push(x, z, D / 2, D * (0.03 + 0.17 * fresh), D * 0.04 * fresh);
+  }
+  return (x, z) => {
+    const cx = Math.floor(x / C), cz = Math.floor(z / C);
+    let y = 0;
+    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) {
+      const l = cells.get(a + b * cw); if (!l) continue;
+      for (let i = 0; i < l.length; i += 5) {
+        const r = Math.hypot(x - l[i]!, z - l[i + 1]!), Rc = l[i + 2]!;
+        if (r < Rc) { const u = r / Rc; y += l[i + 3]! * (u * u - 1) + l[i + 4]!; }
+        else if (r < 2 * Rc) { const u = 2 - r / Rc; y += l[i + 4]! * u * u; }
+      }
+    }
+    return y;
+  };
+}
+// Craters stay this far from the road: the road was built across land that was levelled.
+const CRATER_CLEAR: [from: number, to: number] = [10, 28];
+
+function buildTerrain(st: Stage, land: Land): void {
   const def = st.def, seed = st.seed, nx = Math.ceil(st.sizeX / GRID) + 1, nz = Math.ceil(st.sizeZ / GRID) + 1;
   const h = new Float32Array(nx * nz).fill(NaN), dm = new Float32Array(nx * nz).fill(1e6);
   const C = 60, cw = Math.ceil(st.sizeX / C) + 1, ch = Math.ceil(st.sizeZ / C) + 1, cells: (number[] | undefined)[] = new Array(cw * ch);
@@ -24,6 +57,7 @@ function buildTerrain(st: Stage): void {
   const R2 = 180 * 180, px = st.px, py = st.py, pz = st.pz, dome = st.dome;
   let mean = 0;
   if (dome) { for (let i = 0; i < st.n; i++) mean += py[i]!; mean /= st.n; }
+  const craters = craterField(st, land);
   for (let iz = 0; iz < nz; iz++) {
     const z = iz * GRID, cz = Math.floor(z / C);
     for (let ix = 0; ix < nx; ix++) {
@@ -47,18 +81,51 @@ function buildTerrain(st: Stage): void {
       dm[o] = d;
       const N = def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23);
       h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
+      if (craters) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d);
     }
   }
   st.grid = { nx, nz, cell: GRID, h, dm };
 }
 
-function buildScenery(st: Stage): void {
+/** The scenery of land where nothing grows: boulders strewn over it (a boulder of half a metre or more within 45 m of
+ *  the road stops a car), and stones too small to, near the road (`fern`: what lies on the ground there). */
+function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceKind, number[]>, obstacles: number[],
+  put: (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => void): void {
+  const def = st.def, g = st.grid, nx = g.nx, dm = g.dm, tmp = {} as Ground;
+  const near = (): number => tmp.i >= 0 ? Math.abs(tmp.d) - st.hw[tmp.i]! : 99;
+  for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
+    const o = ix + iz * nx, d0 = dm[o]!, d1 = dm[o + 1]!, d2 = dm[o + nx]!, d3 = dm[o + nx + 1]!;
+    if (d0 > 1e5 || d1 > 1e5 || d2 > 1e5 || d3 > 1e5) continue;
+    const dc = (d0 + d1 + d2 + d3) / 4, x0 = ix * GRID, z0 = iz * GRID;
+    // boulders, as many far from the road as near it
+    if (dc > 5 && R() < 0.012 * def.rocks * land.boulders) {
+      const x = x0 + R() * GRID, z = z0 + R() * GRID, r = 0.35 + R() * R() * 1.1;
+      groundAt(st, x, z, -1, tmp);
+      if (near() > 1.9 + r && tmp.h === tmp.h) {
+        put(inst.rock, x, tmp.h - r * 0.35, z, r, 0.8 + R() * 0.2, (0.7 + R() * 0.4) * (0.5 + 0.5 * land.flat));
+        if (r >= 0.5 && dc < 45) obstacles.push(x, z, r * 0.85);
+      }
+    }
+    // stones and cobbles near the road
+    if (dc < 40) {
+      const cnt = Math.floor(R() * land.stones);
+      for (let k = 0; k < cnt; k++) {
+        const x = x0 + R() * GRID, z = z0 + R() * GRID, r = 0.05 + R() * R() * 0.2;
+        groundAt(st, x, z, -1, tmp);
+        if (near() > 0.6 && tmp.h === tmp.h) put(inst.fern, x, tmp.h - r * 0.3, z, r, 0.75 + R() * 0.25, land.flat * (0.8 + R() * 0.4));
+      }
+    }
+  }
+}
+
+function buildScenery(st: Stage, land: Land): void {
   const R = rng(st.seed + 77), def = st.def, g = st.grid, nx = g.nx, dm = g.dm, ferns = FERNS[def.surface];
   const inst: Record<InstanceKind, number[]> = { spruce: [], birch: [], rock: [], fern: [], tuft: [] };      // x, y, z, scale, rot, tint, sy
   const obstacles: number[] = [];                                                    // x, z, r
   const tmp = {} as Ground;
   const put = (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => list.push(x, y, z, scale, R() * TAU, tint, sy == null ? 1 : sy);
-  for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
+  if (!land.plants) bareLand(st, land, R, inst, obstacles, put);
+  else for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
     const o = ix + iz * nx, d0 = dm[o]!, d1 = dm[o + 1]!, d2 = dm[o + nx]!, d3 = dm[o + nx + 1]!;
     if (d0 > 1e5 || d1 > 1e5 || d2 > 1e5 || d3 > 1e5) continue;
     const dc = (d0 + d1 + d2 + d3) / 4, x0 = ix * GRID, z0 = iz * GRID;
@@ -118,8 +185,15 @@ function buildScenery(st: Stage): void {
       }
     }
   }
-  // grass along the verges
-  if (def.surface !== 'snow') for (let i = 0; i < st.n - 1; i++) for (const sg of [-1, 1]) {
+  // grass along the verges; where nothing grows, stones (`tuft` is what lies by the road, whatever it is)
+  if (!land.plants) for (let i = 0; i < st.n - 1; i++) for (const sg of [-1, 1]) {
+    if (R() > land.verge) continue;
+    const d = sg * (st.hw[i]! + 0.4 + R() * 2.4), t = R(), x = lerp(st.px[i]!, st.px[i + 1]!, t) - st.tz[i]! * d, z = lerp(st.pz[i]!, st.pz[i + 1]!, t) + st.tx[i]! * d;
+    groundAt(st, x, z, i, tmp);
+    const r = 0.04 + R() * R() * 0.14;
+    put(inst.tuft, x, tmp.h - r * 0.3, z, r, 0.75 + R() * 0.25, land.flat * (0.8 + R() * 0.4));
+  }
+  else if (def.surface !== 'snow') for (let i = 0; i < st.n - 1; i++) for (const sg of [-1, 1]) {
     if (R() > 0.55) continue;
     const d = sg * (st.hw[i]! + 0.25 + R() * 2.6), t = R(), x = lerp(st.px[i]!, st.px[i + 1]!, t) - st.tz[i]! * d, z = lerp(st.pz[i]!, st.pz[i + 1]!, t) + st.tx[i]! * d;
     groundAt(st, x, z, i, tmp);
@@ -159,10 +233,20 @@ function buildScenery(st: Stage): void {
   }
 }
 
-// Everything a stage needs that is not a mesh.
-export function generateStage(def: StageDef): Stage {
-  const st = buildStage(def) as Stage;      // the road; the two calls below add what makes it a Stage
-  buildTerrain(st);
-  buildScenery(st);
+/** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same
+ *  road; and it is called by what it is on. */
+export function landStage(def: StageDef, land: Land): StageDef {
+  if (def.dome || def.surface !== 'snow') return def.surface === 'gravel' && !land.plants ? { ...def, label: land.looseName } : def;
+  return land.snow ? (land.snowName === def.label ? def : { ...def, label: land.snowName }) : { ...def, surface: 'gravel', label: land.looseName };
+}
+
+/** Everything a stage needs that is not a mesh, on a world's land. Under a dome the floor is planted, whatever is
+ *  outside. With Earth's land, the default, the stage is the reference's. */
+export function generateStage(def: StageDef, world: Land = EARTH_LAND): Stage {
+  const land = def.dome ? DOME_FLOOR : world;
+  const st = buildStage(landStage(def, land)) as Stage;      // the road; the calls below add what makes it a Stage
+  st.land = land;
+  buildTerrain(st, land);
+  buildScenery(st, land);
   return st;
 }

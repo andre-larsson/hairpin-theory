@@ -190,6 +190,40 @@ export function makeTextures(): Textures {
     const c = add([236, 238, 236], (pn(x, y, 8, 84) - 0.5) * 10 + (grain(x >> 1, y >> 1, 85) - 0.5) * 5);
     return cable < 1.2 ? mix(c, [120, 126, 132], 0.7) : c;
   });
+  // ---- the land of other worlds (sim/land.ts), as it reflects light: light.ts lights it ----
+  // a road graded from the ground: two tracks pressed into it, looser stuff in the middle and at its edges
+  const graded = (base: RGB, track: RGB, edge: RGB, seed: number) => (x: number, y: number): RGB => {
+    const t = Math.abs(x / S - 0.5), tr = Math.exp(-Math.pow((t - 0.2) / 0.075, 2));
+    let c = mix(base, track, tr);
+    c = add(c, (grain(x >> 1, y >> 1, seed) - 0.5) * 26 * (1 - 0.6 * tr) + (pn(x, y, 8, seed + 1) - 0.5) * 16);
+    if (grain(x >> 1, y >> 1, seed + 2) > 0.95 - 0.05 * (1 - tr)) c = add(c, grain(x >> 1, y >> 1, seed + 3) > 0.5 ? -30 : 22);
+    return mix(c, edge, smooth(0.4, 0.5, t + (pn(x, y, 16, seed + 4) - 0.5) * 0.09) * 0.8);
+  };
+  // loose ground: dust and sand, with pale stones and dark pits in it
+  const loose = (a: RGB, b: RGB, seed: number, stones: number) => (x: number, y: number): RGB => {
+    let c = mix(a, b, pn(x, y, 4, seed) * 0.55 + pn(x, y, 16, seed + 1) * 0.45);
+    c = add(c, (grain(x >> 1, y >> 1, seed + 2) - 0.5) * 18);
+    const g = grain(x >> 1, y >> 1, seed + 3);
+    return g > 1 - stones ? add(c, 30) : g < stones * 0.8 ? add(c, -26) : c;
+  };
+  const stone = (dark: RGB, light: RGB, seed: number, crack: RGB) => (x: number, y: number): RGB => {
+    let c = mix(dark, light, pn(x, y, 4, seed) * 0.65 + pn(x, y, 16, seed + 1) * 0.35);
+    if (Math.abs(pn(x, y, 8, seed + 2) - 0.5) < 0.03) c = mix(c, crack, 0.6);
+    return add(c, (grain(x >> 1, y >> 1, seed + 3) - 0.5) * 14);
+  };
+  // The Moon: grey regolith (L.REGOLITH), a road graded from it whose tracks are pressed darker
+  px(L.MOON_ROAD, graded([110, 109, 106], [94, 93, 91], [102, 101, 99], 90));
+  px(L.MOON_SHOULDER, loose([94, 94, 94], [116, 115, 112], 95, 0.06));
+  // Mars: ochre dust and soil over dark basalt
+  px(L.MARS, loose([136, 90, 60], [168, 116, 80], 100, 0.05));
+  px(L.MARS_ROAD, graded([152, 106, 74], [126, 88, 62], [146, 98, 66], 104));
+  px(L.MARS_SHOULDER, loose([128, 86, 58], [158, 108, 74], 108, 0.09));
+  px(L.MARS_ROCK, stone([78, 64, 58], [124, 96, 78], 112, [52, 42, 38]));
+  // Titan: dark sand of organic grains, and cobbles of water ice
+  px(L.TITAN, loose([90, 78, 64], [116, 102, 84], 120, 0.04));
+  px(L.TITAN_ROAD, graded([104, 92, 76], [86, 76, 64], [96, 84, 70], 124));
+  px(L.TITAN_SHOULDER, loose([94, 82, 68], [118, 104, 86], 128, 0.1));
+  px(L.ICE, stone([164, 162, 156], [204, 202, 196], 132, [140, 138, 134]));
   px(L.TREAD, (x, y) => {
     const groove = (y % 16 < 3) || ((x + (y >> 4) * 11) % 22 < 3);
     return add(groove ? [16, 16, 18] : [44, 44, 47], (grain(x >> 1, y >> 1, 63) - 0.5) * 10);
