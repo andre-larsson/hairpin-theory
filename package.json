@@ -14,7 +14,7 @@
     "check": "tsc -p tsconfig.headless.json && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "node --test \"test/**/*.test.ts\"",
     "smoke": "node tools/smoke.mjs",
-    "bake": "node tools/bake-reference.mjs"
+    "record": "node tools/record.ts"
   },
   "repository": {
     "type": "git",

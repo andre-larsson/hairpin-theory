@@ -1,6 +1,6 @@
 // For tools/smoke.mjs: with ?check in the address, the page drives no picture. It runs one whole race by the
 // autopilot as fast as it can and writes down how it went, so that the tool can compare this browser's race with
-// the reference that Node baked.
+// the reference that Node recorded.
 import { EARTH } from './sim/environment.ts';
 import { autoDrive, type Input } from './sim/physics.ts';
 import { STAGES } from './sim/stage.ts';

@@ -5,6 +5,6 @@
     "lib": ["es2024"],
     "types": ["node"]
   },
-  "include": ["test", "vite.config.ts"],
+  "include": ["test", "tools/record.ts", "vite.config.ts"],
   "exclude": ["test/fixtures"]
 }

@@ -1,7 +1,7 @@
 // Loads the built site in headless Chrome, at the path it has on the web, and fails on any error:
 // a script error, a console error, a file that did not load, or a file asked for outside the site's path.
 // Then it loads the page with ?check, which runs one whole race by the autopilot, and says how far that race is
-// from the one in the reference, which Node baked.
+// from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000]
 //
@@ -89,7 +89,7 @@ try {
     console.log('links  ' + links.map(l => l[0]).join(', ') + '; the Moon: "' + world + '", in the ' + moonCars.on + ' car');
   }
   // the race, in this browser
-  const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'loose-gravel-earth.json'), 'utf8'));
+  const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));
   await send('Page.navigate', { url: site + '?check' });
   const got = JSON.parse(await until('the race in the browser', () => evaluate('document.documentElement.dataset.check'), 400));
   const want = reference.stages.find(s => s.id === got.stage).races.find(r => r.name === 'autopilot');
@@ -108,7 +108,7 @@ try {
     const d = Math.hypot(got.rows[i][1] - where[i][1], got.rows[i][2] - where[i][2]); if (d > far) { far = d; farAt = where[i][0]; }
   }
   if (first < 0 && !ticks.length && got.time === want.time) console.log(`race   the same as the reference to the last bit, at each of ${n} samples`);
-  else console.log(`race   not the same bits as the reference (baked by Node ${reference.source.node}, V8 ${reference.source.v8}): ${ticks.join('; ') || 'the same ticks'}; the first sample that differs is at tick ${first < 0 ? 'none' : where[first][0]}; at the samples the car is at most ${far.toExponential(2)} m from the reference, along and across the road (at tick ${farAt})`);
+  else console.log(`race   not the same bits as the reference (recorded by Node ${reference.source.node}, V8 ${reference.source.v8}): ${ticks.join('; ') || 'the same ticks'}; the first sample that differs is at tick ${first < 0 ? 'none' : where[first][0]}; at the samples the car is at most ${far.toExponential(2)} m from the reference, along and across the road (at tick ${farAt})`);
   if (Math.abs(got.finishTick - want.finishTick) > 60) problems.push(`the race in the browser is not the reference race: it finishes at tick ${got.finishTick}, not ${want.finishTick}`);
 } catch (e) { problems.push(e.message); }
 finally { try { ws && ws.close(); } catch (e) { /* closing */ } chrome.kill(); server.kill(); }

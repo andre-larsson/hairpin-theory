@@ -1,84 +1,24 @@
-// The race rules against the reference: whole races under Loose Gravel's own rules, as tools/bake-race.mjs
-// recorded them from its 12-main.js. The car and the race must be the same after every tick, to the last bit.
+// The race rules against the reference: whole races, as tools/record.ts recorded them with raceOf in record.ts.
+// The car and the race must be the same after every tick, to the last bit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { COUNTDOWN, RESET_PENALTY, createRace, raceProgress, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent } from '../src/game/race.ts';
-import { qFromHeading } from '../src/sim/util.ts';
-import { STAGES, roadAt, type Stage } from '../src/sim/stage.ts';
-import { generateStage } from '../src/sim/world.ts';
-import { autoDrive, placeCar, type Input } from '../src/sim/physics.ts';
+import { COUNTDOWN, RESET_PENALTY, createRace, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
-import { fullState } from './support.ts';
+import { FILE, raceOf, stageOf, type Reference, type Row } from './record.ts';
 
-type Row = (number | string | null)[];
-interface RefRace {
-  name: string; options: { aids: boolean; auto: boolean }; skill: number; ticks: number; checkpointEvery: number;
-  actions: Row[]; goTick: number; finishTick: number; doneTick: number;
-  time: number; penalty: number; splits: number[]; standings: [name: string, time: number][];
-  events: Row[]; checkpoints: Row[]; digest: string;
-}
-const ref: { stages: { id: string; races: RefRace[] }[] } = JSON.parse(readFileSync(new URL('./fixtures/loose-gravel-earth.json', import.meta.url), 'utf8'));
+const ref: Reference = JSON.parse(readFileSync(FILE, 'utf8'));
+const stage = stageOf;
 
-const PHASE = { countdown: 0, run: 1, finish: 2, done: 3 };
-/** The numbers of the race, in the order of columns.raceState in the reference. */
-const raceState = (r: Race): number[] => [PHASE[r.phase], r.count, r.time, r.penalty, r.noteI, r.splits.length, r.flipT, r.idleT, r.wrongT, r.finishT, ...r.called.map(n => r.st.notes.indexOf(n))];
-const eventRow = (t: number, e: RaceEvent): Row =>
-  e.type === 'count' ? [t, 'count', e.n] : e.type === 'note' ? [t, 'note', e.note.spoken] : e.type === 'hit' ? [t, 'hit', e.v] : e.type === 'reset' ? [t, 'reset', e.why]
-    : e.type === 'split' ? [t, 'split', e.index, e.time] : e.type === 'finish' ? [t, 'finish', e.time] : [t, e.type];
 function sameRows(actual: Row[], expected: Row[], what: string): void {
   for (let i = 0; i < expected.length; i++) assert.deepEqual(actual[i], expected[i], `${what}, row ${i} (it starts with ${expected[i]![0]})`);
   assert.equal(actual.length, expected.length, what + ': the number of rows');
 }
 
-const built = new Map<string, Stage>();
-function stage(id: string): Stage {
-  let st = built.get(id);
-  if (!st) { st = generateStage(STAGES.find(d => d.id === id)!); built.set(id, st); }
-  return st;
-}
-
-/** Runs a race of the reference here: the same actions before the same ticks. */
-function replay(st: Stage, run: RefRace): { race: Race; events: Row[]; checkpoints: Row[]; digest: string; goTick: number; finishTick: number; doneTick: number } {
-  const race = createRace(st, RALLY_CAR, EARTH, run.options), car = race.car;
-  let keys = [0, 0, 0, 0, 0];      // up, down, left, right, space
-  const fromKeys = (): Input => ({ steer: keys[3]! - keys[2]!, throttle: keys[0]!, brake: keys[1]!, handbrake: !!keys[4], analog: false });
-  const act = (a: Row): void => {
-    const heading = (): number => { const q = roadAt(st, car.s); return Math.atan2(q.tx, -q.tz); };
-    if (a[1] === 'keys') keys = a.slice(2) as number[];
-    else if (a[1] === 'key') { if (a[2] === 'KeyR') raceReset(race); else raceShift(race, a[2] === 'KeyE' ? 1 : -1); }
-    else if (a[1] === 'place') placeCar(car, a[2] as number, a[3] as number);
-    else if (a[1] === 'roof') { car.q = qFromHeading(heading(), [0, -1, 0]); car.pos[1] += 1.2; }
-    else if (a[1] === 'turn') car.q = qFromHeading(heading() + (a[2] as number), [0, 1, 0]);
-    else assert.fail('no such action: ' + a[1]);
-  };
-  const h = createHash('sha256'), update = (): void => { h.update(fullState(car)); h.update(new Uint8Array(Float64Array.from(raceState(race)).buffer)); };
-  const row = (t: number): Row => [t, ...raceState(race).slice(0, 10), car.s, car.d, car.speed, car.gear];
-  update();
-  const events: Row[] = [], checkpoints = [row(0)], todo = run.actions.slice();
-  let wrong = false, stuck = false, goTick = 0, finishTick = 0, doneTick = 0;
-  for (let t = 1; t <= run.ticks; t++) {
-    while (todo.length && todo[0]![0] === t) act(todo.shift()!);
-    // the autopilot drives the race itself; before GO, and with no autopilot, the keys do
-    raceStep(race, run.skill && race.phase === 'run' ? autoDrive(car, race.pace, run.skill) : fromKeys(), STEP);
-    for (const e of race.events) {
-      events.push(eventRow(t, e));
-      if (e.type === 'go') goTick = t; else if (e.type === 'finish') finishTick = t; else if (e.type === 'done') doneTick = t;
-    }
-    race.events.length = 0;
-    if (race.wrongWay !== wrong) { wrong = race.wrongWay; events.push([t, 'wrong-way', wrong ? 1 : 0]); }
-    if (race.stuck !== stuck) { stuck = race.stuck; events.push([t, 'stuck', stuck ? 1 : 0]); }
-    update();
-    if (t % run.checkpointEvery === 0) checkpoints.push(row(t));
-  }
-  return { race, events, checkpoints, digest: h.digest('hex'), goTick, finishTick, doneTick };
-}
-
 for (const r of ref.stages) for (const run of r.races) test(`${r.id}: the race "${run.name}" is the same, tick for tick`, () => {
-  const got = replay(stage(r.id), run), race = got.race;
+  const { race, ref: got } = raceOf(stage(r.id), run);
   sameRows(got.checkpoints, run.checkpoints, 'the race every ' + run.checkpointEvery + ' ticks');      // first, because it says where a difference starts
   sameRows(got.events, run.events, 'what happened');
   assert.deepEqual([got.goTick, got.finishTick, got.doneTick], [run.goTick, run.finishTick, run.doneTick], 'the ticks of GO, the finish and the result');

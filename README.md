@@ -48,7 +48,7 @@ built from modules.
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
 | `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, follows the link to the Moon (where only the electric car is offered), then runs a whole race on Earth by the autopilot and says how far it is from the reference. Needs `google-chrome` |
-| `npm run bake -- <loose-gravel folder>` | Writes the reference again from Loose Gravel's sources. With `--check` it only compares |
+| `npm run record` | Records the reference again from this code. With `-- --check` it only compares |
 
 ## Source
 
@@ -67,13 +67,15 @@ them in a browser. `npm run check` and `test/layers.test.ts` hold them to that.
 
 ## The reference
 
-`test/fixtures/loose-gravel-earth.json` is Loose Gravel's three stages, with its car, on Earth: each road, every pacenote, the
-land and the scenery, a drive by the autopilot, a few short runs that do what the drive does not (into a
-gate post, with keys and the handbrake, with the manual gearbox, onto the roof), and whole races under Loose
-Gravel's own rules, one of them with every kind of reset and warning. The simulation and the race rules here
-reproduce it tick for tick and to the last bit, and `npm test` holds them to that. The numbers hold on the Node
-version that baked them, which the file records; Chrome computes a few last bits differently and still drives
-the same race to the same tick.
+`test/fixtures/reference-earth.json` is what this code does with the four-wheel-drive car on Earth, on the three
+stages: each road, every pacenote, the land and the scenery, a drive by the autopilot, a few short runs that do
+what the drive does not (into a gate post, with keys and the handbrake, with the manual gearbox, onto the roof),
+and whole races, one of them with every kind of reset and warning. `npm test` holds the code to it tick for tick
+and to the last bit, so a change that is not meant to change the driving cannot. A change that is meant to is
+recorded again with `npm run record`, in its own commit. The file began as Loose Gravel's, baked from its sources,
+and this code reproduced it exactly before it was recorded from here. The numbers hold on the Node version that
+recorded them, which the file records; Chrome computes a few last bits differently and still drives the same race
+to the same tick.
 
 ## Credits
 

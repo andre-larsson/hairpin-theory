@@ -1,14 +1,6 @@
 {
-  "about": "Loose Gravel on Earth: its stages, a drive by its own autopilot, a few scripted runs, and races under its own rules. Written by tools/bake-reference.mjs; do not edit by hand.",
+  "about": "The three stages on Earth with the four-wheel-drive car, as this simulation and these race rules drove them: the roads, the land, the meshes, a drive by the autopilot, a few scripted runs, and races. Written by tools/record.ts; do not edit by hand.",
   "source": {
-    "files": {
-      "01-util.js": "f16ac32bdb044e66b3ebe33edbcb92696389bfa64d6571f38773f1d86484ef91",
-      "02-mesh.js": "b669f1206ff39ccc00cdfb739654e4ff88c7db6c8b4adf1576aca9ff852f74af",
-      "03-stage.js": "a6ad35bee93af959b92f17c02b24db84bf16490ccc608c808cc85a069137f0b8",
-      "04-world.js": "b26fed5373b5e3238edc3ae9361e62e8e695f3bfad19f14536bbee6018965312",
-      "05-physics.js": "2f479f555de2fc60fb474468cc9376bbe32dfcd915b3be8d4cd39915e2a23821",
-      "12-main.js": "111090a5f8277e621afe79310f665b051b43e9c96217597dde9675d39ef8fd53"
-    },
     "node": "v24.16.0",
     "v8": "13.6.233.17-node.49"
   },
