@@ -72,6 +72,12 @@ export function makeTextures(): Textures {
     return add(c, (grain(x >> 1, y >> 1, seed + 3) - 0.5) * 18);
   };
   px(L.ROCK, (x, y) => rock(x, y, 16));
+  px(L.REGOLITH, (x, y) => {                  // a crater's floor: dark basalt dust, pale pebbles and small dark pits
+    let c = mix([84, 84, 86], [118, 117, 114], pn(x, y, 4, 80) * 0.55 + pn(x, y, 16, 81) * 0.45);
+    c = add(c, (grain(x >> 1, y >> 1, 82) - 0.5) * 20);
+    const g = grain(x >> 1, y >> 1, 83);
+    return g > 0.95 ? add(c, 34) : g < 0.04 ? add(c, -30) : c;
+  });
   px(L.SNOWROAD, (x, y) => {
     const t = Math.abs(x / S - 0.5), track = Math.exp(-Math.pow((t - 0.2) / 0.07, 2));
     let c = mix([222, 228, 236], [172, 181, 192], track * (0.75 + 0.25 * pn(x, y, 8, 20)));
@@ -177,6 +183,13 @@ export function makeTextures(): Textures {
     g.fillStyle = '#c3c7ca'; g.beginPath(); g.arc(64, 64, 9, 0, TAU); g.fill();
   }, false, 12);
   px(L.WHITE, () => [255, 255, 255]);
+  px(L.DOME, (x, y) => {                      // one panel of the dome: frosted glass in a frame of ribs, crossed by two cables
+    const e = Math.min(x, y, S - 1 - x, S - 1 - y), cable = Math.min(Math.abs(x - y), Math.abs(x + y - (S - 1)));
+    if (e < 3) return [70, 76, 82];
+    if (e < 5) return [150, 156, 160];
+    const c = add([236, 238, 236], (pn(x, y, 8, 84) - 0.5) * 10 + (grain(x >> 1, y >> 1, 85) - 0.5) * 5);
+    return cable < 1.2 ? mix(c, [120, 126, 132], 0.7) : c;
+  });
   px(L.TREAD, (x, y) => {
     const groove = (y % 16 < 3) || ((x + (y >> 4) * 11) % 22 < 3);
     return add(groove ? [16, 16, 18] : [44, 44, 47], (grain(x >> 1, y >> 1, 63) - 0.5) * 10);

@@ -1,14 +1,14 @@
 // A stage as three.js objects: the land and the road in chunks, the gates, and the scenery as instances. From
 // uploadStage and the world part of renderFrame in Loose Gravel's 09-render.js.
 
-import { Group, Mesh, type BufferGeometry, type Material } from 'three';
+import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { InstanceKind, Stage } from '../sim/stage.ts';
 import { chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { buildBirch, buildFern, buildRock, buildSpruce, buildTuft } from './models.ts';
-import { buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
-import { THEMES } from './theme.ts';
+import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
+import { themeOf } from './theme.ts';
 
-const DRAW_DIST = 430;      // metres; the fog has hidden everything by then
+const DRAW_DIST = 430;      // metres; the fog has hidden everything by then. Under a dome the air is clear, and all of it is drawn
 const NEAR = 150;           // ferns and grass are drawn this far, and the spruces with all their sides
 
 interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean }
@@ -21,7 +21,8 @@ export interface StageView {
 }
 
 export function createStageView(st: Stage, world: World): StageView {
-  const th = THEMES[st.def.surface], group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
+  const th = themeOf(st.def), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
+  const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   const solid = worldMaterial(world);
   owned.push(solid);
   const keep = <T extends BufferGeometry>(g: T): T => { owned.push(g); return g; };
@@ -38,6 +39,13 @@ export function createStageView(st: Stage, world: World): StageView {
   // tape is two sheets in one place, one facing each way: with both faces drawn, the two fight for every pixel.
   const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
+  // the dome's panels spread the light that comes through them: lit evenly, by nothing else
+  const shell = buildDomeMesh(st);
+  if (shell) {
+    const glow = worldMaterial(world, { amb: new Vector3(1, 1, 1), sunCol: new Vector3(0, 0, 0) });
+    const dome = new Mesh(keep(meshGeometry(shell)), glow); dome.frustumCulled = false; dome.matrixAutoUpdate = false;
+    owned.push(glow); group.add(dome);
+  }
 
   // scenery: each kind is one model, drawn once for every instance in a chunk of the land
   const models: Record<InstanceKind, BufferGeometry> = {
@@ -60,7 +68,7 @@ export function createStageView(st: Stage, world: World): StageView {
     update(eyeX, eyeZ) {
       for (const p of parts) {
         const d = Math.hypot(p.chunk.x - eyeX, p.chunk.z - eyeZ);
-        p.mesh.visible = d <= DRAW_DIST + p.chunk.r && (!p.near || d <= NEAR) && (!p.far || d > NEAR);
+        p.mesh.visible = d <= reach + p.chunk.r && (!p.near || d <= NEAR) && (!p.far || d > NEAR);
       }
     },
     dispose() { for (const o of owned) o.dispose(); },

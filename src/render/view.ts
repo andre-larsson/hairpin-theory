@@ -10,10 +10,10 @@ import { createCarView, type CarView } from './car-view.ts';
 import { arrayTexture, createSky, createWorld, noiseTexture } from './gl.ts';
 import { createStageView, type StageView } from './stage-view.ts';
 import { makeTextures } from './textures.ts';
-import { THEMES } from './theme.ts';
+import { themeOf } from './theme.ts';
 
 const SUN = vnorm([0.42, 0.78, 0.46]);
-const FAR = 900;
+const FAR = 900;            // metres; under a dome, as far as the far side of the dome
 
 export interface Frame {
   car: Car;
@@ -52,7 +52,8 @@ export function createView(canvas: HTMLCanvasElement): View {
     show(st, vehicle) {
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
-      const th = THEMES[st.def.surface];
+      const th = themeOf(st.def);
+      camera.far = st.dome ? Math.max(FAR, st.dome.r * 2.6) : FAR; camera.updateProjectionMatrix();
       world.uSunCol.value.fromArray(th.sun); world.uAmb.value.fromArray(th.amb); world.uFogCol.value.fromArray(th.fog); world.uFogD.value = th.fogD;
       sky.uHorizon.value.fromArray(th.fog); sky.uZenith.value.fromArray(th.zenith); sky.uRidge.value.set(0.3, 0.38, 0.4);
       stage = createStageView(st, world); car = createCarView(vehicle, world);

@@ -9,6 +9,7 @@ import { engineRuns } from '../src/sim/physics.ts';
 import { DOME_STAGES, DOME_WALL, STAGES, gridH, type Stage } from '../src/sim/stage.ts';
 import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
+import { DOME_RISE, buildDomeMesh } from '../src/render/stage-mesh.ts';
 import { autopilot, keysDriver, runRace, type Driver } from './support.ts';
 
 const built = new Map<string, Stage>();
@@ -82,5 +83,20 @@ test('with keys, under a dome on the Moon, every car gets to the finish', () => 
   for (const car of VEHICLES) {
     const { race: r, resets } = race('basalt-yard', car, MOON, keysDriver(0.85));
     assert.ok(r.result && resets <= 1, `${car.id}: ${r.result ? 'finished' : 'did not finish'}, ${resets} resets`);
+  }
+});
+
+test('the shell of a dome stands on its rim at the wall, rises over the course, and goes down into the land', () => {
+  assert.equal(buildDomeMesh(generateStage(STAGES[0]!)), null, 'an open stage has none');
+  for (const def of DOME_STAGES) {
+    const st = course(def.id), d = st.dome!, m = buildDomeMesh(st)!, f = new Float32Array(m.verts.buffer, m.verts.byteOffset, m.nv * 8);
+    let lowest = Infinity, highest = -Infinity, widest = 0, lowLand = Infinity, highRoad = -Infinity;
+    for (let i = 0; i < m.nv; i++) { const y = f[i * 8 + 1]!; lowest = Math.min(lowest, y); highest = Math.max(highest, y); widest = Math.max(widest, Math.hypot(f[i * 8]! - d.x, f[i * 8 + 2]! - d.z)); }
+    for (let a = 0; a < 360; a++) lowLand = Math.min(lowLand, gridH(st, d.x + Math.cos(a * Math.PI / 180) * d.r, d.z + Math.sin(a * Math.PI / 180) * d.r));
+    for (let i = 0; i < st.n; i++) highRoad = Math.max(highRoad, st.py[i]!);
+    assert.ok(Math.abs(widest - d.r) < 0.01, def.id + ': as wide as the dome');
+    assert.ok(lowest < lowLand - 30, def.id + ': the skirt goes into the land');
+    assert.ok(Math.abs(highest - (lowLand - 2 + d.r * DOME_RISE)) < 0.01 && highest > highRoad + 100, `${def.id}: its top is ${highest - highRoad} m over the highest road`);
+    assert.ok(m.ni > 0 && m.ni % 3 === 0);
   }
 });

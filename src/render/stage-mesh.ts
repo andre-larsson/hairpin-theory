@@ -6,7 +6,7 @@ import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/uti
 import { DS, RIB, gridH, groundAt, ribbonProfile, roadAt, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { MeshB, type MeshData } from './mesh.ts';
-import { L, THEMES } from './theme.ts';
+import { L, themeOf } from './theme.ts';
 
 /** A part of a mesh that is drawn by itself: its indices, and a sphere around it. `key` is the chunk of the land. */
 export interface Chunk { key?: number; x: number; y: number; z: number; r: number; off: number; count: number }
@@ -15,7 +15,7 @@ export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
 
 export function buildTerrainMesh(st: Stage): ChunkedMesh {
-  const g = st.grid, nx = g.nx, nz = g.nz, h = g.h, dm = g.dm, th = THEMES[st.def.surface];
+  const g = st.grid, nx = g.nx, nz = g.nz, h = g.h, dm = g.dm, th = themeOf(st.def);
   const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1);
   const H = (ix: number, iz: number, fb: number): number => { if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return fb; const v = h[ix + iz * nx]!; return v === v ? v : fb; };
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
@@ -44,7 +44,7 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
 // The road ribbon: road surface, verges and ditches, following every road sample.
 const VERGE_E = [0, 0.5, 1, 1.5, 2.2, 3, 4.3];
 export function buildRoadMesh(st: Stage): ChunkedMesh {
-  const th = THEMES[st.def.surface], n = st.n, mb = new MeshB(1 << 16);
+  const th = themeOf(st.def), n = st.n, mb = new MeshB(1 << 16);
   const NK = 25, pos = new Float32Array(n * NK * 3), dd = new Float32Array(NK);
   for (let i = 0; i < n; i++) {
     const hw = st.hw[i]!, cx = st.px[i]!, cz = st.pz[i]!, rx = -st.tz[i]!, rz = st.tx[i]!;
@@ -134,6 +134,33 @@ export function buildGateMesh(st: Stage): MeshData {
       const ta = vadd(pa, [0, 0.9, 0]), tb = vadd(pb, [0, 0.9, 0]), ba = vadd(pa, [0, 0.74, 0]), bb = vadd(pb, [0, 0.74, 0]);
       mb.quad(ba, bb, tb, ta, 0, 0.56, 5, 0.5); mb.quad(bb, ba, ta, tb, 0, 0.56, 5, 0.5);
     }
+  }
+  return mb.data();
+}
+
+/** How high a dome rises over its rim, for its radius. A shallow cap: its skin carries the pressure as tension. */
+export const DOME_RISE = 0.32;
+const DOME_RINGS = 10, DOME_RIBS = 48;
+
+/** The shell of a course under a dome, seen from inside: a cap of panels in rings and ribs, its rim on the lowest
+ *  ground at the wall, and a skirt that goes down into the land. Lit evenly, as panels that spread the light are. */
+export function buildDomeMesh(st: Stage): MeshData | null {
+  const d = st.dome; if (!d) return null;
+  let low = Infinity;
+  for (let j = 0; j < 180; j++) { const a = j / 180 * 2 * Math.PI, y = gridH(st, d.x + Math.cos(a) * d.r, d.z + Math.sin(a) * d.r); if (y === y) low = Math.min(low, y); }
+  if (low === Infinity) low = 60;
+  const rise = d.r * DOME_RISE, R = (d.r * d.r + rise * rise) / (2 * rise), cy = low - 2 + rise - R, top = Math.asin(d.r / R);
+  const mb = new MeshB(1 << 12), ring: number[][] = [];
+  const v = (x: number, y: number, z: number, u: number, w: number): number => mb.vert(x, y, z, 0, 1, 0, u, w, 1, 1, 1, 1, L.DOME, L.DOME, 0, 0);
+  // rings from the skirt's foot (k = -1) and the rim (k = 0) to the top; each rib its own column of texture, so a panel is one tile
+  for (let k = -1; k <= DOME_RINGS; k++) {
+    const th = top * (1 - Math.max(0, k) / DOME_RINGS), rr = R * Math.sin(th), y = k < 0 ? low - 40 : cy + R * Math.cos(th), row: number[] = [];
+    for (let j = 0; j <= DOME_RIBS; j++) { const a = j / DOME_RIBS * 2 * Math.PI; row.push(v(d.x + Math.cos(a) * rr, y, d.z + Math.sin(a) * rr, j, k < 0 ? -0.6 : k)); }
+    ring.push(row);
+  }
+  for (let k = 0; k < ring.length - 1; k++) for (let j = 0; j < DOME_RIBS; j++) {
+    const a = ring[k]![j]!, b = ring[k]![j + 1]!, c = ring[k + 1]![j + 1]!, e = ring[k + 1]![j]!;
+    mb.idx3(a, b, c); mb.idx3(a, c, e);       // facing in
   }
   return mb.data();
 }
