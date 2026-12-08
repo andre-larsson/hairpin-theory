@@ -3,8 +3,8 @@
 
 import type { RaceResult } from './race.ts';
 
-/** The part of the browser's Storage that this needs. */
-export interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void }
+/** The part of the browser's Storage that this needs, and that the ghosts need (ghost.ts): they also take things out. */
+export interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem?(key: string): void }
 export interface Best { time: number; splits: number[] }
 export interface BestTimes {
   get(key: string): Best | null;
@@ -19,7 +19,8 @@ export interface BestTimes {
 // each world off the road, and the tyres' temperature in every car but the four-wheel-drive one (2026-12-08). v5: the
 // battery's pack has a temperature, so the electric car has less power in a cold world, and a night is colder than its
 // day (2026-12-08).
-const PREFIX = 'hairpin-theory/best/v5/';
+export const BEST_VERSION = 'v5';
+const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for
  *  the world's gravity or is as it is on Earth. A time in one is not a time in another. */

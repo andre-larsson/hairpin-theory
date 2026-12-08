@@ -2,8 +2,8 @@
 // throttle and the left one the brake, A is the handbrake, the bumpers shift (right up, left down), Y changes
 // the camera, Back puts the car back on the road (or, paused, starts the stage again) and Start pauses. In the menu
 // the d-pad, A and B choose (src/main.ts).
-// As in Loose Gravel's pollPad: a dead zone in the middle of the stick, and a curve that gives fine steering
-// near it.
+// A dead zone in the middle of the stick, and a curve that gives fine steering near it. The right stick looks: the
+// way it is pushed is the way the driver looks, to the sides and, pulled back, behind.
 //
 // Nothing here touches the browser: the page hands in what navigator.getGamepads() gives, so the tests can hand
 // in a pad of their own.
@@ -39,10 +39,18 @@ export function padInput(pad: PadLike): Input | null {
   return { steer, throttle, brake, handbrake, analog: true };
 }
 
+/** The right stick pushed less than this far looks nowhere. */
+export const LOOK_ZONE = 0.3;
+/** Where the right stick says to look, rad to the right of straight ahead (pulled back: behind), or null if it is at rest. */
+export function padLook(pad: PadLike): number | null {
+  const x = pad.axes[2] ?? 0, y = pad.axes[3] ?? 0;
+  return Math.hypot(x, y) < LOOK_ZONE ? null : Math.atan2(x, -y);
+}
+
 export interface Pad {
-  /** Reads the first pad that is connected: what the driver does with it (null if nothing), and the buttons that
-   *  went down since the last poll, each once. */
-  poll(pads: readonly (PadLike | null)[]): { input: Input | null; pressed: Button[] };
+  /** Reads the first pad that is connected: what the driver does with it (null if nothing), the buttons that
+   *  went down since the last poll, each once, and where its right stick looks (null if nowhere). */
+  poll(pads: readonly (PadLike | null)[]): { input: Input | null; pressed: Button[]; look: number | null };
 }
 
 export function createPad(): Pad {
@@ -50,11 +58,11 @@ export function createPad(): Pad {
   return {
     poll(pads) {
       const pad = pads.find(p => p && p.connected !== false) ?? null;
-      if (!pad) { was = new Set(); return { input: null, pressed: [] }; }
+      if (!pad) { was = new Set(); return { input: null, pressed: [], look: null }; }
       const now = new Set((Object.keys(BUTTONS) as Button[]).filter(b => pad.buttons[BUTTONS[b]]?.pressed));
       const pressed = [...now].filter(b => !was.has(b));
       was = now;
-      return { input: padInput(pad), pressed };
+      return { input: padInput(pad), pressed, look: padLook(pad) };
     },
   };
 }

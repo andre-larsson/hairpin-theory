@@ -10,7 +10,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import type { Environment } from '../sim/environment.ts';
-import type { Car } from '../sim/physics.ts';
+import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
 import { BODY_CUTOFF, createMixer, type Band, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
@@ -22,7 +22,7 @@ export interface Sound {
   pause(on: boolean): void;
   /** Each frame: the car, the environment it drives in (under a dome, the dome's air), the seconds since the last
    *  frame, and the race's events since the last frame. It reads the events and leaves the list as it is. */
-  update(car: Car, env: Environment, dt: number, events: readonly RaceEvent[]): void;
+  update(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[]): void;
   mute(on: boolean): void;
   readonly muted: boolean;
   /** For a new race: the co-driver stops, and if the sound was paused it goes on. */

@@ -4,12 +4,17 @@
 // The bare address opens on the menu: it drives the first choice with Enter, then the keys and a gamepad, then
 // chooses the Moon and a course under a dome in the menu with the keys, and changes the stage ten times to see that
 // what a stage holds on the graphics card is freed. Then a rally, driven by the autopilot from just before each
-// stage's finish (?at): its tyres, its service and its result. Then it loads the page with ?check, which runs one whole race by
+// stage's finish (?at): its tyres, its service and its result. Then the cockpit and a look behind, and a replay: a run
+// from just before the finish, shown again with V, through its cameras, stopped, jumped back and left. With
+// --ghost-shot, a ghost too: a small driver in the page drives a short stage of the driver's own with a made-up
+// gamepad to a best time, and the next run has that run's car beside it (some minutes; it is not run without the
+// option). Then it loads the page with ?check, which runs one whole race by
 // the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
 //                                         [--service-shot out/service.png] [--split-shot out/split.png]
 //                                         [--setup-shot out/setup.png] [--own-shot out/own.png]
+//                                         [--replay-shot out/replay.png] [--ghost-shot out/ghost.png]
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
 // window's (1280x720 if not given).
@@ -25,7 +30,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot'), ownShot = arg('--own-shot');
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot'), ownShot = arg('--own-shot'), replayShot = arg('--replay-shot'), ghostShot = arg('--ghost-shot');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -199,14 +204,14 @@ try {
       await keysIn('Enter');
     };
     await keysIn('ArrowDown', 'ArrowRight', 'Enter');      // two spares
-    await stage(1, 'Enter: the next stage');
-    await stage(2, 'Enter: to service');
+    await stage(1, 'Enter: the next stage · V: see it again');
+    await stage(2, 'Enter: to service · V: see it again');
     const service = await until('the service', async () => { const m = await menu(); return m.open && /^Service/.test(m.about) && m; }, 100);
     await keysIn('Enter');
     const second = await until('the second loop\'s tyres', async () => { const m = await menu(); return m.open && /loop 2 of 2/.test(m.about) && m; }, 40);
     await keysIn('ArrowRight', 'Enter');      // tarmac
-    await stage(3, 'Enter: the next stage');
-    await stage(4, 'Enter: the result');
+    await stage(3, 'Enter: the next stage · V: see it again');
+    await stage(4, 'Enter: the result · V: see it again');
     const result = await until('the result', async () => { const m = await menu(); return m.open && m.rows.length === 0 && m; }, 100);
     const lines = await evaluate(`[...document.querySelectorAll('#menu .line')].map(l => l.textContent).join(' | ')`);
     // the stages' times, and the standings: the driver and the seven rivals, each with a time or out
@@ -231,12 +236,12 @@ try {
     const fitted = await until('F to fit the spare', async () => { const m = await message(); return /^Spare fitted/.test(m) && m; }, 20);
     if (await car('c.parts.flat[2]') !== 0 || !/no spare/.test(await text('status'))) problems.push('F did not fit the spare: ' + await text('status'));
     await car('c.parts.damper[0] = 0.5');
-    await toFinish('Enter: the next stage');
+    await toFinish('Enter: the next stage · V: see it again');
     await keysIn('Enter');
     await until('stage 2 to start', async () => (await text('status')).includes('stage 2 of 4'), 100);
     const carried = await car('c.parts.damper[0]');
     if (carried !== 0.5) problems.push('the second stage\'s car has not the damper the first broke: ' + carried);
-    await toFinish('Enter: to service');
+    await toFinish('Enter: to service · V: see it again');
     await keysIn('Enter');
     await until('the service', async () => { const m = await menu(); return m.open && /^Service/.test(m.about); }, 100);
     await keysIn('ArrowRight');
@@ -309,6 +314,68 @@ try {
     if (ownAddress !== '?auto=0.9&car=electric&track=tarmac&km=4&corners=2&gravity=5&air=2&temperature=250&mass=1.2&power=1.5') problems.push('the address of the driver\'s own things is not as it should be: ' + ownAddress);
     console.log(`own    "${ownEnv}"; "${longer.about}"; ${track.rows.map(r => r.label).join(', ')}; gravity ${planet.rows[0].on[0]}, air ${planet.rows[1].on[0]}, temperature ${planet.rows[2]?.on[0]}; ${build.rows.map(r => r.label + ' ' + r.on[0]).join(', ')}; the address ${ownAddress}`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
+  }
+  if (!query) {
+    const cell = label => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '${label}')?.lastChild.textContent`);
+    const picture = async file => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+    const replay = async () => JSON.parse(await evaluate('JSON.stringify(window.hairpin.replay())'));
+    // the driver's seat, looking behind: the cabin is drawn with no error of the graphics card
+    await send('Page.navigate', { url: site + '?stage=3&camera=cockpit&look=180&auto=0.9&at=99999' });
+    // a replay: the autopilot from 10 m before the finish to the result, then V
+    const done = await until('the result of a run from just before the finish', async () => { const m = await cell(''); return /V: see it again/.test(m) && m; }, 400);
+    if (await replay()) problems.push('a replay is shown before V');
+    await press('KeyV', 86);
+    const first = await until('V to show the run again', async () => { const r = await replay(); return r && /^Replay · trackside · 1×/.test(await cell('')) && r; }, 40);
+    const said = await cell('');
+    await until('the replay to go on', async () => (await replay()).tick > first.tick + 30, 200);
+    if (replayShot) await picture(replayShot);      // from beside the road
+    if (await evaluate(`document.querySelector('#race').classList.contains('replay')`) !== true) problems.push('the readout does not put away what a replay does not keep');
+    const cameras = [];
+    for (let i = 0; i < 4; i++) { await press('KeyC', 67); cameras.push((await until('C in a replay', async () => { const m = /^Replay · (\w+) ·/.exec(await cell('')); return m && m[1] !== cameras.at(-1) && (i || m[1] !== 'trackside') && m[1]; }, 40))); if (i === 1 && replayShot) await picture(replayShot.replace(/(\.\w+)$/, '-cockpit$1')); }
+    if (cameras.join() !== 'chase,cockpit,bonnet,trackside') problems.push('C in a replay does not go through its cameras: ' + cameras.join());
+    await press('ArrowUp', 38);
+    await until('↑ to speed the replay up', async () => /· 2×/.test(await cell('')), 40);
+    await press('Space', 32);
+    const held = await until('Space to stop the replay', async () => { const r = await replay(); return r.stopped && r; }, 40);
+    await sleep(600);
+    if ((await replay()).tick !== held.tick) problems.push('a stopped replay went on');
+    await press('ArrowLeft', 37);
+    const back = await replay();
+    if (!(back.tick < held.tick) && held.tick > 0) problems.push(`← did not take the replay back: tick ${held.tick}, then ${back.tick}`);
+    await press('Space', 32);
+    const end = await until('the replay to reach its end and stop there', async () => { const r = await replay(); return r.stopped && r.tick === r.last && r; }, 400);
+    await press('Escape', 27);
+    await until('Esc to leave the replay, back to the result\'s line', async () => !(await replay()) && await cell('') === done, 40);
+    await press('KeyV', 86); await until('V again', replay, 40);
+    await press('Enter', 13);
+    const again = await until('Enter in a replay to drive again', async () => { const t = await cell('time'); return !(await replay()) && /^(ready|\d)$/.test(t) && t; }, 40);
+    console.log(`replay "${done}"; V: "${said.slice(0, 40)}…", ${end.last + 1} ticks kept; C: ${cameras.join(', ')}; stopped, taken back, run to its end, left with Esc; Enter drives again: "${again}"`);
+    if (ghostShot) {
+      // a ghost: a best time needs a driver who is not the autopilot, so a small one in the page steers a made-up gamepad
+      // at the road ahead and holds 15 m/s, on the shortest stage of the driver's own; the run after it has the ghost
+      await send('Page.navigate', { url: site + '?track=tarmac&km=1.5&corners=-2&hills=-1&crests=-1&trees=2' });
+      await until('the stage for the ghost', async () => (await text('status')).startsWith('OWN STAGE · 1.5 km of tarmac'), 100);
+      await evaluate(`(() => { const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+        navigator.getGamepads = () => [pad]; window.__speed = 15;
+        setInterval(() => { const c = window.hairpin.car(), st = c.st, ds = st.length / (st.n - 1), i = Math.min(st.n - 1, Math.round(c.s / ds) + 6);
+          const dx = st.px[i] - c.pos[0], dz = st.pz[i] - c.pos[2], turn = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
+          pad.axes[0] = Math.max(-1, Math.min(1, turn * 2.5)); pad.buttons[7] = { pressed: c.speed < window.__speed, value: c.speed < window.__speed ? 1 : 0 }; }, 30); })()`);
+      if (await evaluate('window.hairpin.ghost()')) problems.push('there is a ghost before any best time');
+      const best = await until('a best time by the driver in the page', async () => { const m = await cell(''); return /V: see it again/.test(m) && await cell('time'); }, 6000);
+      await evaluate('window.__speed = 9');
+      await press('Enter', 13);
+      await until('the run after the best time, with its ghost', async () => /^(ready|\d)$/.test(await cell('time')) && await evaluate('window.hairpin.ghost()'), 40);
+      const kept = await evaluate(`Object.keys(localStorage).filter(k => k.startsWith('hairpin-theory/ghost/')).map(k => k.split('/').slice(0, 3).join('/') + ' ' + localStorage.getItem(k).length).join(', ')`);
+      // the slower driver falls behind the ghost: 7 s into the run it is some 40 m ahead
+      await until('the ghost to pull ahead', async () => /^00:0[7-9]/.test(await cell('time')), 400);
+      await picture(ghostShot);
+      // the next visit has it too: the page loaded again reads the ghost from the store
+      await send('Page.navigate', { url: site + '?track=tarmac&km=1.5&corners=-2&hills=-1&crests=-1&trees=2' });
+      await until('the stage again', async () => (await text('status')).startsWith('OWN STAGE · 1.5 km of tarmac') && /^(ready|\d)$/.test(await cell('time')), 100);
+      const next = await evaluate('window.hairpin.ghost()'), bestNext = await cell('best');
+      if (!next || bestNext !== best) problems.push(`the page loaded again does not have the best time and its ghost: best ${bestNext}, not ${best}; ghost ${next}`);
+      console.log(`ghost  a best time of ${best} by a driver with a gamepad; the next run has its ghost (${kept}), and so has the page loaded again; picture in ${ghostShot}`);
+    }
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));

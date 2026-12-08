@@ -1,0 +1,147 @@
+// The record of a run and its replay: what the replay shows of the car at a tick is what the car was at that tick,
+// the race's clock and events come back with it, and nothing joins the two sides of a reset.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { RESET_PENALTY, createRace, raceReset, raceStep, raceTime, type Race, type RaceEvent } from '../src/game/race.ts';
+import { clockAt, createRecording, createReplay, cutAt, record, type Recording } from '../src/game/replay.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { EARTH } from '../src/sim/environment.ts';
+import type { Car, Input, Seen } from '../src/sim/physics.ts';
+import { DOME_STAGES, type Stage } from '../src/sim/stage.ts';
+import { ELECTRIC } from '../src/sim/vehicle.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { autopilot } from './support.ts';
+
+const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
+let ring: Stage | undefined;
+const stage = (): Stage => ring ??= generateStage(DOME_STAGES.find(d => d.id === 'crater-ring')!);
+
+/** What the picture and the sound read of a car, copied as it is now. */
+const seen = (c: Car): Seen => structuredClone({
+  pos: c.pos, q: c.q, vel: c.vel, right: c.right, up: c.up, fwd: c.fwd, steerAngle: c.steerAngle, throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, gear: c.gear, shiftT: c.shiftT,
+  rpm: c.rpm, boost: c.boost, hold: c.hold, damage: c.damage, hint: c.hint, s: c.s, speed: c.speed, speedF: c.speedF, air: c.air, onGround: c.onGround, motorTemp: c.motorTemp, charge: c.charge,
+  packTemp: c.packTemp, rideH: c.rideH, parts: { flat: c.parts.flat, rearToe: c.parts.rearToe, coolant: c.parts.coolant },
+  wheel: c.wheel.map(w => ({ lx: w.lx, lz: w.lz, front: w.front, free: w.free, rest: w.rest, comp: w.comp, angle: w.angle, omega: w.omega, load: w.load, contact: w.contact, zone: w.zone, slip: w.slip,
+    slipX: w.slipX, slipY: w.slipY, cpx: w.cpx, cpy: w.cpy, cpz: w.cpz })),
+}) as unknown as Seen;
+
+/** A whole race by the autopilot with its record; `resetAt` are the ticks before which the driver asks to be put back. */
+function drive(resetAt: number[] = []): { race: Race; rec: Recording; cars: Map<number, Seen>; clocks: number[]; events: RaceEvent[] } {
+  const race = createRace(stage(), ELECTRIC, EARTH, { aids: true, auto: true }), rec = createRecording(race.car), driver = autopilot(0.9);
+  const cars = new Map<number, Seen>(), clocks: number[] = [], events: RaceEvent[] = [];
+  for (let tick = 0; race.phase !== 'done' && tick < 40000; tick++) {
+    if (resetAt.includes(tick)) raceReset(race);
+    raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP);
+    record(rec, race);
+    if (tick % 97 === 0 || resetAt.some(r => Math.abs(tick - r) < 3)) cars.set(tick, seen(race.car));
+    clocks.push(race.phase === 'countdown' ? -race.count : raceTime(race));
+    events.push(...race.events); race.events.length = 0;
+  }
+  return { race, rec, cars, clocks, events };
+}
+let whole: ReturnType<typeof drive> | undefined;
+const run = (): ReturnType<typeof drive> => whole ??= drive();
+const near = (a: number, b: number, by: number, what: string): void => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b} (within ${by})`);
+
+test('a replay shows the car as it was at each tick', () => {
+  const { race, rec, cars } = run(), replay = createReplay(rec);
+  assert.equal(race.phase, 'done');
+  assert.equal(rec.full, false);
+  assert.ok(cars.size > 50);
+  for (const [tick, was] of cars) {
+    replay.seek(tick);
+    const c = replay.car, at = `tick ${tick}`;
+    for (let k = 0; k < 3; k++) {
+      near(c.pos[k]!, was.pos[k]!, 2e-3, at + ' pos');      // a float holds a place 10 km out to a millimetre
+      near(c.vel[k]!, was.vel[k]!, 1e-4, at + ' vel');
+      // the car's own axes are those of the start of its last substep (AGENTS.md, Accuracy); the replay's are the tick's
+      near(c.fwd[k]!, was.fwd[k]!, 0.02, at + ' fwd'); near(c.up[k]!, was.up[k]!, 0.02, at + ' up'); near(c.right[k]!, was.right[k]!, 0.02, at + ' right');
+    }
+    for (let k = 0; k < 4; k++) near(c.q[k]!, was.q[k]!, 1e-6, at + ' q');
+    for (const k of ['steerAngle', 'throttle', 'brake', 'boost', 'shiftT', 'damage', 'air', 'packTemp'] as const) near(c[k], was[k], 1e-4, `${at} ${k}`);
+    near(c.rpm, was.rpm, 0.01, at + ' rpm'); near(c.s, was.s, 2e-3, at + ' s'); near(c.charge / was.charge, 1, 1e-6, at + ' charge');
+    near(c.speed, was.speed, 1e-4, at + ' speed'); near(c.speedF, Math.hypot(...was.vel) < 1 ? c.speedF : was.speedF, 0.3 + 0.02 * was.speed, at + ' speedF');
+    assert.deepEqual([c.gear, c.onGround, c.hint, c.hold, c.handbrake], [was.gear, was.onGround, was.hint, was.hold, was.handbrake], at);
+    near(c.motorTemp[0], was.motorTemp[0], 1e-3, at + ' motor'); near(c.motorTemp[1], was.motorTemp[1], 1e-3, at + ' motor');
+    assert.deepEqual(c.parts, was.parts, at);
+    c.wheel.forEach((w, i) => {
+      const x = was.wheel[i]!, name = `${at} wheel ${i}`;
+      assert.deepEqual([w.lx, w.lz, w.front, w.free, w.rest, w.contact, w.zone], [x.lx, x.lz, x.front, x.free, x.rest, x.contact, x.zone], name);
+      near(w.comp, x.comp, 1e-6, name + ' comp'); near(w.angle, x.angle, 5e-3, name + ' angle'); near(w.load / (x.load || 1), x.load ? 1 : 0, 1e-5, name + ' load');
+      near(w.slip, x.slip, 1e-4 * (1 + Math.abs(x.slip)), name + ' slip'); near(w.slipX, x.slipX, 1e-4 * (1 + Math.abs(x.slipX)), name + ' slipX'); near(w.slipY, x.slipY, 1e-4 * (1 + Math.abs(x.slipY)), name + ' slipY');
+      // it turns as fast as its angle changes over the tick that follows: the wheel's speed, but for what it gains in a tick
+      near(w.omega, x.omega, 3 + 0.05 * Math.abs(x.omega), name + ' omega');
+      // where it meets the ground: the record keeps no such point, and the replay puts it under the hub
+      if (x.contact) near(Math.hypot(w.cpx - x.cpx, w.cpy - x.cpy, w.cpz - x.cpz), 0, 0.3, name + ' contact point');
+    });
+  }
+  // what a run does not change is the car's own
+  assert.equal(replay.car.st, race.car.st); assert.equal(replay.car.spec, race.car.spec); assert.equal(replay.car.tyre, race.car.tyre); assert.equal(replay.car.ground, race.car.ground);
+});
+
+test('between two ticks the car is part of the way from one to the next', () => {
+  const { rec } = run(), replay = createReplay(rec), tick = rec.goTick + 1500;
+  replay.seek(tick); const a = [...replay.car.pos], sa = replay.car.steerAngle;
+  replay.seek(tick + 1); const b = [...replay.car.pos], sb = replay.car.steerAngle;
+  replay.seek(tick + 0.25);
+  for (let k = 0; k < 3; k++) near(replay.car.pos[k]!, a[k]! + (b[k]! - a[k]!) * 0.25, 1e-3, 'pos');
+  near(replay.car.steerAngle, sa + (sb - sa) * 0.25, 1e-6, 'steerAngle');
+  assert.ok(Math.hypot(b[0]! - a[0]!, b[2]! - a[2]!) > 0.1, 'the car was moving');
+  near(Math.hypot(...replay.car.q), 1, 1e-9, 'a quaternion of length 1');
+});
+
+test('the race\'s clock, its phases and its events come back with the replay', () => {
+  const { race, rec, clocks, events } = run(), replay = createReplay(rec);
+  assert.equal(rec.ticks, clocks.length);
+  assert.equal(rec.events.length, events.length);
+  assert.equal(rec.events[rec.goTick >= 0 ? rec.events.findIndex(e => e.event.type === 'go') : 0]!.tick, rec.goTick);
+  assert.equal(replay.tick, rec.goTick - 60, 'it starts a second before GO');
+  assert.equal(replay.last, rec.ticks - 1);
+  for (const tick of [0, 100, rec.goTick - 1, rec.goTick, rec.goTick + 1000, rec.finishTick - 1, rec.finishTick, rec.ticks - 1]) {
+    assert.equal(clockAt(rec, tick), tick >= rec.finishTick ? race.result!.time : clocks[tick]!, `the clock at tick ${tick}`);
+    const m = replay.seek(tick);
+    assert.equal(m.phase, tick < rec.goTick ? 'countdown' : tick < rec.finishTick ? 'run' : tick < rec.ticks - 1 ? 'finish' : 'done', `tick ${tick}`);
+    assert.equal(m.snap, true); assert.deepEqual(m.events, []);
+    if (tick < rec.goTick) assert.equal(m.count, -clocks[tick]!, 'the seconds to GO'); else assert.equal(m.count, 0);
+    assert.equal(m.result, tick >= rec.finishTick ? race.result!.time : null);
+  }
+  assert.deepEqual(replay.seek(rec.ticks - 1).splits, race.result!.splits);
+  // the clock is the race's own number at every tick, so the readout shows the tenth that the race showed: a float of
+  // half the size has 64.1 s as 64.09999, a tenth less on the screen
+  for (let tick = 0; tick < rec.ticks; tick++) assert.equal(clockAt(rec, tick), tick >= rec.finishTick ? race.result!.time : clocks[tick]!);
+  assert.equal(replay.seek(rec.finishTick).clock, race.result!.time); assert.equal(replay.seek(rec.finishTick).result, race.result!.time);
+  assert.notEqual(Math.fround(64.1), 64.1);
+  near(replay.seek(rec.finishTick).progress, 1, 0.01, 'at the line');
+  // played from its start to its end in uneven steps, it hands on every event once, in order
+  let m = replay.seek(0);
+  const heard: RaceEvent[] = [];
+  for (let i = 0; replay.tick < replay.last && i < 1e6; i++) { m = replay.play(i % 3 ? 0.021 : 0.0049); heard.push(...m.events); assert.equal(m.snap, false); }
+  assert.deepEqual(heard, events.slice(rec.events.findIndex(e => e.tick > 0)));
+  assert.equal(replay.tick, replay.last, 'it stops at its end');
+  assert.equal(replay.play(1).events.length, 0);
+});
+
+test('a reset is a cut: nothing joins the place before it and the place after', () => {
+  const at = 283 + 1200, { rec, cars, clocks } = drive([at]), replay = createReplay(rec);
+  assert.ok(cutAt(rec, at) && !cutAt(rec, at - 1) && !cutAt(rec, at + 1));
+  near(clocks[at]! - clocks[at - 1]!, RESET_PENALTY + STEP, 1e-9, 'the clock takes the penalty');
+  const before = cars.get(at - 1)!, after = cars.get(at)!;
+  assert.ok(Math.hypot(after.pos[0] - before.pos[0], after.pos[2] - before.pos[2]) > 0.5, 'the car was put somewhere else');
+  replay.seek(at - 0.5);
+  for (let k = 0; k < 3; k++) near(replay.car.pos[k]!, before.pos[k]!, 2e-3, 'half a tick before the reset, the car is where it was');
+  // playing across it says so, and hands on the reset
+  replay.seek(at - 2);
+  const m = replay.play(4 * STEP);
+  assert.equal(m.snap, true);
+  assert.deepEqual(m.events.filter(e => e.type === 'reset'), [{ type: 'reset', why: 'driver' }]);
+  for (const w of replay.car.wheel) assert.ok(Number.isFinite(w.omega));
+});
+
+test('a record of a run with no GO starts at its first tick, and an empty one holds nothing', () => {
+  const race = createRace(stage(), ELECTRIC, EARTH, { aids: true, auto: true }), rec = createRecording(race.car);
+  assert.equal(createReplay(rec).last, 0);
+  for (let i = 0; i < 30; i++) { raceStep(race, IDLE, STEP); record(rec, race); race.events.length = 0; }
+  const replay = createReplay(rec);
+  assert.deepEqual([replay.tick, replay.last, rec.goTick, rec.finishTick], [0, 29, -1, -1]);
+  assert.equal(replay.seek(1e9).phase, 'countdown');
+});

@@ -1,33 +1,32 @@
 # Hairpin Theory
 
-A rally simulator for the browser, with gravity and air as settings. Point-to-point stages, pacenotes from a
-co-driver and a clock, as in Loose Gravel, the prototype it follows. The aim is to drive the same stages on
-other worlds and in other vehicles.
+A rally simulator for the browser, with gravity and air as settings. Point-to-point stages against the clock,
+with pacenotes from a co-driver, on Earth, the Moon, Mars, Titan and a super-Earth, and under domes that hold
+Earth's air.
 
-**State: three stages can be driven with keys, on Earth, the Moon, Mars and Titan, in four cars.** Stages,
-pacenotes, the four-wheel-drive car, the autopilot and the race rules began as Loose Gravel's, and the picture is
-Loose Gravel's look drawn with three.js. The car and the world (gravity, air density, the oxygen in the air) are
-inputs of the simulation, and the simulation is tested against answers that physics gives without it. The cars:
-four-wheel drive with a turbo, rear-wheel drive, front-wheel drive, and electric with a motor on each axle. The
-physics is meant to be real: a car may be built of materials or in ways that do not exist yet, but nothing that
-nature forbids. So an engine that burns its fuel in the air runs only where the air has the oxygen for it, which
-of these worlds is only Earth, and on the Moon, Mars and Titan only the electric car runs. On another world a car
-is set up for its gravity: springs, dampers, engine or motors and brakes, so that it drives there as it does on
-Earth, only slower. The land and the sky are still Earth's. There are no menus, no sound and no replays
-yet.
+**State: a game that can be played.** A menu chooses the stage, the world, the car, the weather and the hour.
+There are rallies with a service and a choice of tyres, rivals, a setup for the driver, each stage the other way,
+a stage of the day, and stages, worlds and cars of the driver's own. The car and the world (gravity, air density,
+the oxygen in the air, the temperature) are inputs of the simulation, and the simulation is tested against answers
+that physics gives without it. The cars: four-wheel drive with a turbo, rear-wheel drive, front-wheel drive, and
+electric with a motor on each axle. The physics is meant to be real: a car may be built of materials or in ways
+that do not exist yet, but nothing that nature forbids. So an engine that burns its fuel in the air runs only
+where the air has the oxygen for it: on Earth and under a dome. Each world has its own land, light and sound. The
+brakes, the motors, the tyres and the battery have their heat, and a hit breaks the part it lands on.
 
 ## Drive
 
-Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s), C for the camera, P or
-Escape to pause (and, paused, Enter to start the stage again), Enter to drive the stage again after the finish.
-The race pauses by itself when the page is hidden or loses the keyboard. A gamepad drives too: the left stick
-steers, the triggers are the pedals, A is the handbrake, the bumpers shift, Y is the camera, Back gets back on the
-road (paused, it starts again) and Start pauses. The gamepad is tested with a pad made up in the browser, not yet
-with a real one. The panel has links to the stages, the worlds and the cars. The address
-chooses the rest: `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot, `?setup=earth` to
-drive a car on another world as it is on Earth (its motors spin the wheels on the Moon). The electric car has one
-gear: D, and R when you hold the brake at a standstill. The cars have traction control, and the automatic gearbox
-goes by the speed of the car, so wheelspin does not shift it.
+Arrows or WASD to drive, Space for the handbrake, R to get back on the road (5 s), P to pause, Esc for the menu,
+M for the sound. C changes the camera: behind the car, in the driver's seat, over the bonnet. Z and X look to the
+left and the right while held, and both together look behind; the mouse, dragged over the picture, looks anywhere,
+and its wheel moves the camera behind the car nearer or further off. After the finish, Enter drives the stage
+again and V shows the run again: Space stops it, ← and → jump ten seconds, ↑ and ↓ change its speed, C its camera.
+The car of your best run drives beside you as a ghost; G turns it off.
+
+A gamepad drives too: the left stick steers, the triggers are the pedals, A is the handbrake, the bumpers shift,
+Y is the camera, the right stick looks, Back gets back on the road and Start pauses. It is tested with a pad made
+up in the browser, not yet with a real one. The address chooses a run as the menu does (`?stage=1&world=moon`),
+and more: `?gearbox=manual` to shift with E and Q, `?auto=0.9` to watch the autopilot, `?camera=cockpit`.
 
 Live at https://a403.space/hairpin-theory/.
 
@@ -52,7 +51,7 @@ built from modules.
 | `npm test` | Runs the tests in Node, with no browser |
 | `npm run build` | Writes the site to `dist/` |
 | `npm run preview` | Serves `dist/` |
-| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys, pauses and starts again, drives with a gamepad made up in the page, follows the link to the Moon (where only the electric car is offered), then runs a whole race on Earth by the autopilot and says how far it is from the reference. Needs `google-chrome` |
+| `npm run smoke` | After a build: loads `dist/` in headless Chrome and fails on any error, drives the car with the keys and a gamepad made up in the page, goes through the menu, a rally and a replay, then runs a whole race on Earth by the autopilot and says how far it is from the reference. Needs `google-chrome` |
 | `npm run record` | Records the reference again from this code. With `-- --check` it only compares |
 
 ## Source
@@ -60,11 +59,11 @@ built from modules.
 | Folder | What is in it | May import |
 | --- | --- | --- |
 | `src/sim/` | The environment, the vehicle, the stage, the land around it, the physics of the car, the autopilot and its pace | Itself |
-| `src/game/` | The race rules (countdown, clock, pacenote calls, splits, resets, finish, standings) and the fixed step | `sim` |
+| `src/game/` | The race rules, the fixed step, best times, the menu's choices, rallies, rivals, the record of a run, its replay and the ghost | `sim` |
 | `src/render/` | The picture, with three.js: the meshes, the textures, the shader, the stage, the car and the cameras | `sim`, `game`, three.js |
-| `src/ui/` | Menus and the driving display. Today: a readout of the race | `sim`, `game` |
-| `src/input/` | The keyboard and the gamepad | `sim`, `game` |
-| `src/audio/` | Not there yet | `sim`, `game` |
+| `src/ui/` | The menu's screens and the readout of the race | `sim`, `game` |
+| `src/input/` | The keyboard, the gamepad and the mouse | `sim`, `game` |
+| `src/audio/` | The sound, made with WebAudio and no files | `sim`, `game` |
 | `src/main.ts` | Puts the layers together and runs the frame loop | All of them |
 
 `sim` and `game` have no browser and no Node in them, so the tests can run them in Node and the page can run

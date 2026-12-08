@@ -7,12 +7,12 @@ import {
   OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import type { Environment } from '../sim/environment.ts';
-import type { Car } from '../sim/physics.ts';
+import type { Seen } from '../sim/physics.ts';
 import type { Stage } from '../sim/stage.ts';
-import type { Vec3 } from '../sim/util.ts';
+import type { Quat, Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
-import { createChaser, type CameraMode } from './camera.ts';
-import { createCarView, type CarView } from './car-view.ts';
+import { createChaser, type CameraMode, type Look } from './camera.ts';
+import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial } from './gl.ts';
 import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, stepDust, type DustAir, type Grain } from './dust.ts';
 import { createRain, stepRain } from './rain.ts';
@@ -31,10 +31,14 @@ const SHADOW_SIZE = 2048, SHADOW_HALF = 110, SHADOW_AHEAD = 70, SHADOW_DEPTH = 1
 const TO_MAP = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 export interface Frame {
-  car: Car;
+  car: Seen;
   /** Seconds since the last frame, and seconds in all (for the wind and the clouds). */
   dt: number; time: number;
   camera: CameraMode;
+  /** Where the driver looks, from straight ahead (camera.ts). */
+  look: Look;
+  /** Where the best run's car is now, if it is shown. */
+  ghost: { pos: Vec3; q: Quat } | null;
   /** The brake lamps are lit. */
   brake: boolean;
   /** Put the camera straight behind the car: at a start and after a reset. */
@@ -89,7 +93,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   scene.add(dustMesh);
   let grain: Grain = STONE, air: DustAir = { density: 0, viscosity: 0, path: Infinity, gravity: 0 };
   let wet = false, shown: Stage | null = null;
-  let stage: StageView | null = null, car: CarView | null = null;
+  let stage: StageView | null = null, car: CarView | null = null, ghost: GhostView | null = null;
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
 
   return {
@@ -99,6 +103,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
+      if (ghost) { scene.remove(ghost.group); ghost.dispose(); }
       const L = lightIn(placeOf(planet), st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
       world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
       world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
@@ -119,19 +124,22 @@ export function createView(canvas: HTMLCanvasElement): View {
       wet = !st.dome && conditions?.weather === 'rain';
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare);
-      scene.add(stage.group, car.group);
+      stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare); ghost = createGhostView(vehicle, world);
+      scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {
-      if (!stage || !car) return;
-      chaser.follow(camera, f.car, f.camera, f.dt, f.snap);
+      if (!stage || !car || !ghost) return;
+      const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap);
+      camera.position.set(shot.eye[0], shot.eye[1], shot.eye[2]); camera.up.set(shot.up[0], shot.up[1], shot.up[2]); camera.lookAt(shot.at[0], shot.at[1], shot.at[2]);
+      if (camera.fov !== shot.fov || camera.near !== shot.near) { camera.fov = shot.fov; camera.near = shot.near; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
       camera.matrixWorld.extractBasis(right, up, back);
       const tan = Math.tan(camera.fov * Math.PI / 360);
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
       world.uEye.value.copy(camera.position); world.uTime.value = f.time;
       stage.update(camera.position.x, camera.position.z);
-      car.update(f.car, f.brake, true);
+      car.update(f.car, f.brake, true, f.camera === 'cockpit');
+      ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down
         const c = f.car, F = c.fwd, U = c.up, R = c.right, lift = LAMP_HEIGHT - c.rideH, ahead = c.spec.a + 0.8, ca = Math.cos(LAMP_AIM), sa = Math.sin(LAMP_AIM);

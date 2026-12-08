@@ -13,7 +13,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import { EARTH, type Environment } from '../sim/environment.ts';
-import { batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Car } from '../sim/physics.ts';
+import { batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Seen } from '../sim/physics.ts';
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
@@ -122,7 +122,7 @@ export function windLevel(air: Air, speed: number): number {
 }
 
 /** The continuous sources of a car in an environment: everything but the impacts and the calls. */
-export function voicesOf(car: Car, env: Environment): Omit<Mix, 'impacts' | 'calls'> {
+export function voicesOf(car: Seen, env: Environment): Omit<Mix, 'impacts' | 'calls'> {
   const air = airOf(env), filter = airFilter(air), level = air.level;
   const { engine, turbo } = engineSound(car, env, level);
   const { motors, inverter } = motorSound(car, level);
@@ -139,7 +139,7 @@ function runs(sp: Vehicle, env: Environment): boolean {
   return on;
 }
 
-function engineSound(car: Car, env: Environment, level: number): { engine: EngineSound; turbo: Tone } {
+function engineSound(car: Seen, env: Environment, level: number): { engine: EngineSound; turbo: Tone } {
   const sp = car.spec, cylinders = cylindersOf(sp);
   // an engine that cannot burn its fuel in this air does not turn, and makes no sound
   if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { cylinders, cycle: 0, fire: 0, load: 0, tone: 0, body: 0, air: 0 }, turbo: SILENT_TONE };
@@ -167,7 +167,7 @@ function motorVoice(m: Motor | null, w: number, on: boolean, throttle: number, t
   return { whine: rpm / 60 * ms.polePairs, drive: drive / m.torque, regen: regen / m.torque, body: MOTOR_BODY * a, air: MOTOR_AIR * a * level };
 }
 
-function motorSound(car: Car, level: number): { motors: [MotorVoice, MotorVoice]; inverter: Inverter } {
+function motorSound(car: Seen, level: number): { motors: [MotorVoice, MotorVoice]; inverter: Inverter } {
   const sp = car.spec;
   if (sp.powertrain !== 'electric') return { motors: [SILENT_MOTOR, SILENT_MOTOR], inverter: { carrier: 0, spread: 0, body: 0, air: 0 } };
   const ms = motorSoundOf(sp), wh = car.wheel, thr = clamp(car.throttle, 0, 1);
@@ -182,7 +182,7 @@ function motorSound(car: Car, level: number): { motors: [MotorVoice, MotorVoice]
   return { motors: [front, rear], inverter: { carrier: ms.carrier, spread, body: INVERTER_BODY * e, air: INVERTER_AIR * e * level } };
 }
 
-function tyreSound(car: Car, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble'> {
+function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble'> {
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5);      // vden: as the tyre model measures the slip
   let squeal = 0, scrub = 0, grit = 0, gritF = 0, roar = 0, roarF = 0, rumble = 0, rumbleL = 0, loadSum = 0;
   for (const w of car.wheel) {
@@ -216,7 +216,7 @@ function tyreSound(car: Car, level: number): Pick<Mix, 'squeal' | 'scrub' | 'gri
   };
 }
 
-function windSound(car: Car, air: Air): Band {
+function windSound(car: Seen, air: Air): Band {
   const u = car.speed;      // the air stands still: there is no weather yet
   return { freq: clamp(40 * u, 80, 5000), q: 0.5, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
 }
@@ -230,7 +230,7 @@ const LAND_AFTER = 0.2;
 export interface Mixer {
   /** The mix for this frame: the car, the environment it is in, the seconds since the last frame, and the race's
    *  events since then, which the page hands in (the mixer never empties a list). */
-  step(car: Car, env: Environment, dt: number, events: readonly RaceEvent[]): Mix;
+  step(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[]): Mix;
   /** Forgets the last car: for a new race. */
   reset(): void;
 }

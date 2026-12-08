@@ -1,5 +1,4 @@
-// Low-polygon models, built in code: the car and its wheels, trees, rocks and ground cover. From Loose Gravel's
-// 08-models.js. The cockpit (interior, steering wheel, rev needle) is not ported yet.
+// Low-polygon models, built in code: the car, its cabin and its wheels, trees, rocks and ground cover.
 
 import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vlerp, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
@@ -135,6 +134,166 @@ export function buildWheel(car: Vehicle): MeshData {
   }
   return mb.data();
 }
+
+// ---- the cabin ----
+// What the driver sees from the seat (camera.ts: the cockpit). The body's panels are drawn from outside only, so from
+// inside there is nothing of them: the cabin is its own shell, the panels' inner faces with their windows open, and in
+// it the dashboard, the cage, the seats and the levers. The steering wheel, the dials' needles and the gear's digit are
+// meshes of their own, which the car's view turns and switches (car-view.ts). Every measure is chosen.
+
+/** Where the steering wheel's hub is in the car (from the ground, as the models are), and how far its column leans
+ *  back from level, rad: the wheel faces the driver's chest. */
+export const WHEEL_HUB: Vec3 = [-0.36, 0.81, -0.21];
+export const WHEEL_LEAN = 0.42;
+/** The middle of the instruments' panel, and how far it leans back. The dials lie in its plane, x to the driver's
+ *  right and y up, each a circle of `DIAL_R` at `DIALS`; the gear's digit is between them. */
+export const PANEL_AT: Vec3 = [-0.36, 0.955, -0.47];
+export const PANEL_LEAN = 0.3;
+export const DIAL_R = 0.043;
+export const DIALS: readonly [revs: number, speed: number] = [-0.1, 0.1];
+/** A dial's needle at a share of its scale: from lower left, clockwise through three quarters of a turn; rad from the
+ *  panel's x axis, anticlockwise. */
+export const needleAngle = (share: number): number => (225 - 270 * Math.min(1, Math.max(0, share))) * TAU / 360;
+/** The speed at the end of the speed dial's scale, m/s (252 km/h). */
+export const DIAL_SPEED = 70;
+
+export function buildCockpit(car: Vehicle): MeshData {
+  const mb = new MeshB(2048);
+  const flat = (r: number, g?: number, b?: number): void => { mb.layer = L.WHITE; mb.col = [r, g == null ? r * 1.04 : g, b == null ? r * 1.1 : b]; };
+  const A: Vec3 = [0.75, 0.84, -0.8], D: Vec3 = [0.62, 1.33, -0.28], E: Vec3 = [0.62, 1.345, 1.02], B: Vec3 = [0.75, 0.9, 1.7];      // the greenhouse, as buildCarBody has it
+  const mx = (p: Vec3): Vec3 => [-p[0], p[1], p[2]];
+  // a panel seen from inside: the quad p00, p10, p11, p01 cut into cells at `ss` and `ts`, less the cells that are glass
+  const frame = (p00: Vec3, p10: Vec3, p11: Vec3, p01: Vec3, ss: number[], ts: number[], glass: (i: number, j: number) => boolean, dir: Vec3): void => {
+    const P = (s: number, t: number): Vec3 => vlerp(vlerp(p00, p10, s), vlerp(p01, p11, s), t);
+    for (let i = 0; i + 1 < ss.length; i++) for (let j = 0; j + 1 < ts.length; j++) {
+      if (!glass(i, j)) quadF(mb, P(ss[i]!, ts[j]!), P(ss[i + 1]!, ts[j]!), P(ss[i + 1]!, ts[j + 1]!), P(ss[i]!, ts[j + 1]!), dir);
+    }
+  };
+  const IN: Vec3 = [-1, 0, 0], UP: Vec3 = [0, 1, 0], DOWN: Vec3 = [0, -1, 0], BACK: Vec3 = [0, 0, 1], FWD: Vec3 = [0, 0, -1];
+  for (const m of [false, true]) {
+    mb.mirror = m;
+    flat(0.34);
+    frame(B, A, D, E, [0, 0.13, 0.42, 0.47, 0.9, 1], [0, 0.1, 0.87, 1], (i, j) => j === 1 && (i === 1 || i === 3), IN);      // the side and its two windows
+    flat(0.28);
+    quadF(mb, [0.75, 0.3, -0.8], [0.75, 0.3, 1.7], B, A, IN);                                    // the door, below the windows
+    flat(0.4); mb.box(0.69, 0.6, -0.5, 0.75, 0.66, 0.4, 0, 'r');                                // its armrest
+    flat(0.24); mb.box(0.54, 0.3, car.b - 0.44, 0.75, 0.74, Math.min(1.7, car.b + 0.44), 0, 'ru');             // the tub over the rear wheel, which else shows in the cabin
+    // the cage: up the screen's pillar, along the roof, the hoop behind the seats, a stay to the tail, a cross in the door
+    flat(0.8, 0.81, 0.82);
+    mb.bar([0.68, 0.3, -0.72], [0.585, 1.3, -0.27], 0.04); mb.bar([0.585, 1.3, -0.27], [0.57, 1.31, 0.62], 0.04);
+    mb.bar([0.66, 0.3, 0.62], [0.57, 1.31, 0.62], 0.04); mb.bar([0.57, 1.31, 0.62], [0.6, 0.55, 1.62], 0.04);
+    mb.bar([0.67, 0.42, -0.68], [0.65, 0.78, 0.62], 0.035); mb.bar([0.675, 0.78, -0.6], [0.655, 0.42, 0.62], 0.035);
+  }
+  mb.mirror = false;
+  flat(0.34);
+  frame(A, mx(A), mx(D), D, [0, 0.05, 0.95, 1], [0, 0.04, 0.93, 1], (i, j) => i === 1 && j === 1, [0, -0.5, 1]);            // the screen's frame
+  frame(mx(B), B, E, mx(E), [0, 0.09, 0.91, 1], [0, 0.14, 0.9, 1], (i, j) => i === 1 && j === 1, [0, -0.5, -1]);            // the hatch's
+  flat(0.5); quadF(mb, mx(E), E, D, mx(D), DOWN);                                                // the roof's lining
+  flat(0.2);
+  quadF(mb, [-0.75, 0.3, -0.8], [0.75, 0.3, -0.8], [0.75, 0.3, 1.7], [-0.75, 0.3, 1.7], UP);     // the floor
+  quadF(mb, [-0.75, 0.3, -0.8], [0.75, 0.3, -0.8], [0.75, 0.84, -0.8], [-0.75, 0.84, -0.8], BACK);      // under the dashboard
+  quadF(mb, [-0.75, 0.3, 1.7], [0.75, 0.3, 1.7], [0.75, 0.9, 1.7], [-0.75, 0.9, 1.7], FWD);      // behind the load space
+  flat(0.8, 0.81, 0.82);
+  mb.bar([-0.585, 1.3, -0.27], [0.585, 1.3, -0.27], 0.04); mb.bar([-0.57, 1.31, 0.62], [0.57, 1.31, 0.62], 0.04);          // the cage across, at the screen and at the hoop
+  mb.bar([-0.64, 0.5, 0.62], [0.58, 1.22, 0.62], 0.035);                                         // and the hoop's diagonal
+  // the dashboard: a top that falls toward the driver, and its face
+  flat(0.3);
+  quadF(mb, [-0.75, 0.855, -0.8], [0.75, 0.855, -0.8], [0.75, 0.89, -0.44], [-0.75, 0.89, -0.44], UP);
+  flat(0.26);
+  quadF(mb, [-0.75, 0.89, -0.44], [0.75, 0.89, -0.44], [0.75, 0.62, -0.4], [-0.75, 0.62, -0.4], [0, -0.2, 1]);
+  quadF(mb, [-0.75, 0.62, -0.4], [0.75, 0.62, -0.4], [0.75, 0.62, -0.8], [-0.75, 0.62, -0.8], DOWN);
+  // the instruments' hood, open to the driver, and the panel in it (the dials are a mesh of their own, lit by themselves)
+  const cp = Math.cos(PANEL_LEAN), sp = Math.sin(PANEL_LEAN), at = (x: number, y: number, out: number): Vec3 => [PANEL_AT[0] + x, PANEL_AT[1] + y * cp + out * sp, PANEL_AT[2] - y * sp + out * cp];
+  flat(0.1); quadF(mb, at(-0.17, -0.065, -0.004), at(0.17, -0.065, -0.004), at(0.17, 0.058, -0.004), at(-0.17, 0.058, -0.004), [0, sp, cp]);
+  flat(0.24);
+  quadF(mb, at(-0.18, 0.062, -0.09), at(0.18, 0.062, -0.09), at(0.18, 0.062, 0.03), at(-0.18, 0.062, 0.03), UP);
+  quadF(mb, at(-0.18, 0.062, -0.09), at(0.18, 0.062, -0.09), at(0.18, 0.062, 0.03), at(-0.18, 0.062, 0.03), DOWN);
+  for (const x of [-0.18, 0.18]) for (const dir of [IN, [1, 0, 0] as Vec3]) quadF(mb, at(x, -0.07, -0.09), at(x, 0.062, -0.09), at(x, 0.062, 0.03), at(x, -0.07, 0.02), dir);
+  // the steering column, from the dashboard to the wheel's hub
+  flat(0.2); mb.bar([WHEEL_HUB[0], WHEEL_HUB[1] - 0.08, -0.42], [WHEEL_HUB[0], WHEEL_HUB[1], WHEEL_HUB[2] - 0.01], 0.07);
+  // the tunnel between the seats, the gear lever and the tall handbrake
+  flat(0.25); mb.box(-0.13, 0.3, -0.62, 0.13, 0.5, 1.0, 0, 'u');
+  flat(0.55, 0.55, 0.57); mb.bar([0.0, 0.5, -0.12], [-0.03, 0.76, -0.17], 0.022); mb.bar([0.1, 0.5, 0.06], [0.09, 0.88, -0.02], 0.022);
+  flat(0.12); mb.box(-0.055, 0.75, -0.195, -0.005, 0.8, -0.145, 0);
+  flat(0.55, 0.12, 0.08); mb.box(0.07, 0.86, -0.045, 0.115, 0.95, 0.0, 0);
+  // the seats: the co-driver's, a bucket with wings at the head, and the driver's own, whose back stays under the eye
+  const seat = (x: number, top: number, head: boolean): void => {
+    flat(0.22);
+    mb.box(x - 0.21, 0.36, -0.08, x + 0.21, 0.5, 0.44, 0, 'u');
+    mb.box(x - 0.21, 0.5, 0.36, x + 0.21, top, 0.48, 0, 'u');
+    flat(0.18);
+    for (const s of [-1, 1]) {
+      mb.box(x + s * 0.21 - 0.03, 0.5, -0.02, x + s * 0.21 + 0.03, 0.6, 0.4, 0, 'u');
+      if (head) mb.box(x + s * 0.17 - 0.03, 0.98, 0.26, x + s * 0.17 + 0.03, top, 0.4, 0);
+    }
+  };
+  seat(-SEAT_X, 1.2, true); seat(SEAT_X, 0.98, false);
+  flat(0.15); mb.box(-0.075, 1.245, -0.33, 0.075, 1.285, -0.315, 0);                                  // the mirror on the screen
+  return shiftMesh(mb, 0, -CG, 0).data();
+}
+/** How far the seats are from the car's middle: the driver's on the left. */
+export const SEAT_X = -0.36;
+
+/** The steering wheel, in its own plane: x to the driver's right, y up, z toward the driver, its hub at the origin.
+ *  A mark at the top says how far it is turned. */
+export function buildSteeringWheel(): MeshData {
+  const mb = new MeshB(512), R = 0.165, n = 16;
+  mb.layer = L.WHITE; mb.col = [0.16, 0.16, 0.17];
+  const at = (a: number, r = R): Vec3 => [r * Math.sin(a), r * Math.cos(a), 0];
+  for (let i = 0; i < n; i++) mb.bar(at(i / n * TAU), at((i + 1) / n * TAU), 0.03);
+  mb.col = [0.38, 0.38, 0.4];
+  for (const a of [TAU / 4, TAU / 2, 3 * TAU / 4]) mb.bar([0, 0, -0.012], vadd(at(a, R - 0.01), [0, 0, 0]), 0.026);
+  mb.box(-0.045, -0.045, -0.03, 0.045, 0.045, 0.012, 0);
+  mb.col = [0.85, 0.78, 0.2];
+  mb.bar(at(-0.05, R), at(0.05, R), 0.032);
+  return mb.data();
+}
+
+/** The dials' faces and scales, in the panel's plane (x to the driver's right, y up, z toward the driver): the revs on
+ *  the left, red from the redline (`red`, as a share of the scale), and the speed on the right. */
+export function buildDials(red: number): MeshData {
+  const mb = new MeshB(512), Z: Vec3 = [0, 0, 1];
+  mb.layer = L.WHITE;
+  const dial = (cx: number, ticks: number, redFrom: number): void => {
+    mb.col = [0.035, 0.04, 0.045];
+    for (let i = 0; i < 20; i++) {
+      const a = i / 20 * TAU, b = (i + 1) / 20 * TAU;
+      triF(mb, [cx, 0, 0], [cx + DIAL_R * Math.cos(a), DIAL_R * Math.sin(a), 0], [cx + DIAL_R * Math.cos(b), DIAL_R * Math.sin(b), 0], Z, [0, 0], [1, 0], [1, 1]);
+    }
+    for (let i = 0; i <= ticks; i++) {
+      const share = i / ticks, a = needleAngle(share), c = Math.cos(a), s = Math.sin(a), w = i % 2 ? 0.0012 : 0.002, r0 = DIAL_R * (i % 2 ? 0.8 : 0.7), r1 = DIAL_R * 0.94;
+      mb.col = share >= redFrom ? [0.95, 0.2, 0.14] : [0.86, 0.9, 0.92];
+      quadF(mb, [cx + r0 * c + w * s, r0 * s - w * c, 0.001], [cx + r1 * c + w * s, r1 * s - w * c, 0.001], [cx + r1 * c - w * s, r1 * s + w * c, 0.001], [cx + r0 * c - w * s, r0 * s + w * c, 0.001], Z);
+    }
+  };
+  dial(DIALS[0], 16, red); dial(DIALS[1], 14, 2);
+  return mb.data();
+}
+
+/** A dial's needle, pointing along x from the dial's middle. */
+export function buildNeedle(): MeshData {
+  const mb = new MeshB(16), Z: Vec3 = [0, 0, 1];
+  mb.layer = L.WHITE; mb.col = [1, 0.42, 0.12];
+  quadF(mb, [-0.008, -0.0022, 0.003], [DIAL_R * 0.86, -0.0009, 0.003], [DIAL_R * 0.86, 0.0009, 0.003], [-0.008, 0.0022, 0.003], Z);
+  return mb.data();
+}
+
+/** The gear's digit: its seven segments, each a mesh, in the panel's plane about the digit's middle. In the usual
+ *  order: the top, the two on the right from the top, the bottom, the two on the left from the bottom, the middle. */
+export function buildSegments(): MeshData[] {
+  const w = 0.011, h = 0.02, t = 0.0045, Z: Vec3 = [0, 0, 1], lift = 0.012;      // a little above the dials' middles, clear of the wheel's rim
+  const bar = (x0: number, y0: number, x1: number, y1: number): MeshData => {
+    const mb = new MeshB(8); mb.layer = L.WHITE; mb.col = [0.77, 0.875, 0.32];
+    quadF(mb, [x0, y0 + lift, 0.001], [x1, y0 + lift, 0.001], [x1, y1 + lift, 0.001], [x0, y1 + lift, 0.001], Z);
+    return mb.data();
+  };
+  const across = (y: number): MeshData => bar(-w + t / 2, y - t / 2, w - t / 2, y + t / 2), up = (x: number, y0: number): MeshData => bar(x - t / 2, y0 + t / 2, x + t / 2, y0 + h - t / 2);
+  return [across(h), up(w, 0), up(w, -h), across(-h), up(-w, -h), up(-w, 0), across(0)];
+}
+/** Which segments are lit for each gear: 1 to 8, and r, n and d as such a digit can write them. */
+export const SEGMENTS: Record<string, string> = { 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', R: 'eg', N: 'ceg', D: 'bcdeg' };
+/** What the gear's digit shows. */
+export const gearSign = (gear: number, electric: boolean): string => gear < 0 ? 'R' : gear === 0 ? 'N' : electric ? 'D' : String(Math.min(8, gear));
 
 // ---- scenery ----
 function coneTier(mb: MeshB, yb: number, yt: number, rb: number, rt: number, n: number, cap: boolean, shade: number, twist: number): void {

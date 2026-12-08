@@ -1,4 +1,6 @@
 import type { Environment } from '../sim/environment.ts';
+import type { Seen } from '../sim/physics.ts';
+import type { Moment } from '../game/replay.ts';
 import type { Best } from '../game/best.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
 import { damageText } from './damage.ts';
@@ -43,6 +45,9 @@ export function formatGap(g: { place: number; ahead: { name: string; gap: number
 export interface RaceReadout {
   /** Shows the race as it is now. `message` is what the driver must know now; `best` is the best before this run. */
   show(race: Race, message: string, best: Best | null): void;
+  /** Shows a moment of a replay: the clock, the speed, the gear, how far along the stage the car is and the last split,
+   *  as they were then. The cells for what the record does not keep are put away. */
+  replay(moment: Moment, car: Seen, message: string): void;
 }
 
 /** A row of numbers for a race: the clock, the speed, the gear, how far along the stage the car is, the last split
@@ -58,13 +63,16 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
   const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), split = cell('split'), best = cell('best');
   const brakes = cell('brakes °C'), motor = cell('motor °C'), tyres = cell('tyres °C'), battery = cell('battery'), note = cell('call'), hurt = cell('damage'), msg = cell('');
   msg.parentElement!.className = 'message'; note.parentElement!.className = 'call'; split.parentElement!.className = 'split'; hurt.parentElement!.className = 'damage';
+  for (const live of [best, brakes, motor, tyres, battery, note, hurt]) live.parentElement!.classList.add('live');
+  const gearOf = (car: Seen): string => car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear);
   const set = (at: HTMLElement, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   return {
     show(race, message, record) {
       const car = race.car, result = race.result;
+      el.classList.remove('replay');
       set(time, race.phase === 'countdown' ? (race.count > 3 ? 'ready' : String(Math.ceil(race.count))) : formatTime(raceTime(race)));
       set(speed, String(Math.round(Math.abs(car.speedF) * 3.6)));
-      set(gear, car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear));
+      set(gear, gearOf(car));
       set(stage, Math.round(100 * Math.min(1, Math.max(0, raceProgress(race)))) + ' %');
       // the last split, or at the finish the time, against the same point of the best run
       const i = race.splits.length, at = result ? result.time : race.splits[i - 1], than = result ? record?.time : record?.splits[i - 1];
@@ -83,6 +91,16 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
       const calls = race.called.slice(0, 2).map(n => n.sub ? `${n.text} · ${n.sub}` : n.text).join('  →  ');
       set(note, result ? `${place(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : calls || '–');
       set(hurt, damageText(car) || '–');
+      set(msg, message);
+    },
+    replay(m, car, message) {
+      el.classList.add('replay');
+      set(time, m.phase === 'countdown' ? (m.count > 3 ? 'ready' : String(Math.ceil(m.count))) : formatTime(m.clock));
+      set(speed, String(Math.round(Math.abs(car.speedF) * 3.6)));
+      set(gear, gearOf(car));
+      set(stage, Math.round(100 * Math.min(1, Math.max(0, m.progress))) + ' %');
+      const at = m.result ?? m.splits[m.splits.length - 1];
+      set(split, at === undefined ? '–' : formatTime(at));
       set(msg, message);
     },
   };

@@ -26,7 +26,7 @@
 // puff's grains spread by their own velocities and land as stones do.
 
 import type { Environment } from '../sim/environment.ts';
-import type { Car } from '../sim/physics.ts';
+import type { Seen } from '../sim/physics.ts';
 import { groundAt, type Ground, type Stage } from '../sim/stage.ts';
 import { rng, type Vec3 } from '../sim/util.ts';
 
@@ -158,7 +158,7 @@ export const puffDepth = (g: Grain, mass: number, sigma: number): number => 3 * 
 
 const _g = {} as Ground;
 /** What the wheels raise in dt: on loose ground (gravel, snow, a soil), dry, and in contact. */
-export function raiseDust(d: Dust, car: Car, wet: boolean, dt: number): void {
+export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
   if (dt <= 0) return;
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5), V = car.vel, U = car.up;
   car.wheel.forEach((w, i) => {

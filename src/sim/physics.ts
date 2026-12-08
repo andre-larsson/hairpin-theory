@@ -1,4 +1,4 @@
-// From Loose Gravel's 05-physics.js. The numbers of the car are in vehicle.ts and those of the world in
+// The car and how it moves. The numbers of the car are in vehicle.ts and those of the world in
 // environment.ts: both come in as arguments of makeCar.
 //
 // The car: a rigid body on four sprung wheels, with a tyre model that knows slip, an engine with a turbo,
@@ -95,6 +95,13 @@ export interface Car {
   wet: [road: number, verge: number, off: number, other?: number];
   events: CarEvent[];
 }
+/** What the picture and the sound read of a car, and no more: a car that drives is one, and so is a car that a replay
+ *  shows from its record (game/replay.ts), which must fill every field here. What draws or sounds a car takes this, so
+ *  that a field it starts to read has to be named here, and the replay has to say where it gets it. */
+export type SeenWheel = Pick<Wheel, 'lx' | 'lz' | 'front' | 'free' | 'rest' | 'comp' | 'angle' | 'omega' | 'load' | 'contact' | 'zone' | 'slip' | 'slipX' | 'slipY' | 'cpx' | 'cpy' | 'cpz'>;
+export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos' | 'q' | 'vel' | 'right' | 'up' | 'fwd' | 'steerAngle' | 'throttle' | 'brake' | 'handbrake'
+  | 'gear' | 'shiftT' | 'rpm' | 'boost' | 'hold' | 'damage' | 'hint' | 's' | 'speed' | 'speedF' | 'air' | 'onGround' | 'motorTemp' | 'charge' | 'packTemp'>
+  & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant'> };
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
 export interface Options { aids: boolean; auto: boolean }
@@ -346,7 +353,7 @@ export function tyreShare(t: number, base: number, w: TyreWindow): number {
 /** Of its current, the share that the battery lets a motor draw: all of it while it holds `low` of its capacity or
  *  more, and less in a straight line to none when it is empty (chosen: a battery's voltage falls as it empties, and its
  *  management keeps it from going flat). Exactly 1 where the car has no battery. */
-export function batteryGive(c: Car): number {
+export function batteryGive(c: Pick<Car, 'spec' | 'charge'>): number {
   const b = c.spec.powertrain === 'electric' ? c.spec.battery : undefined;
   if (!b) return 1;
   const low = b.low * b.capacity;
@@ -354,7 +361,7 @@ export function batteryGive(c: Car): number {
 }
 /** Of what the motors would take back, the share that the battery takes: all of it while it holds `high` of its
  *  capacity or less, and less in a straight line to none when it is full. Exactly 1 where the car has no battery. */
-export function batteryTake(c: Car): number {
+export function batteryTake(c: Pick<Car, 'spec' | 'charge'>): number {
   const b = c.spec.powertrain === 'electric' ? c.spec.battery : undefined;
   if (!b) return 1;
   const high = b.high * b.capacity;
@@ -364,11 +371,11 @@ export function batteryTake(c: Car): number {
 /** Of its current, the share that the pack gives a motor at the temperature it is at (packGives in vehicle.ts): cold
  *  cells give less, and ones too hot are held back. And of what the motors would take back, the share that it takes
  *  (packTakes). Exactly 1 where the pack's heat is not followed. */
-export function packGive(c: Car): number {
+export function packGive(c: Pick<Car, 'spec' | 'packTemp'>): number {
   const h = c.spec.powertrain === 'electric' ? c.spec.battery?.heat : undefined;
   return h ? packGives(h, c.packTemp) : 1;
 }
-export function packTake(c: Car): number {
+export function packTake(c: Pick<Car, 'spec' | 'packTemp'>): number {
   const h = c.spec.powertrain === 'electric' ? c.spec.battery?.heat : undefined;
   return h ? packTakes(h, c.packTemp) : 1;
 }

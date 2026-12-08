@@ -1,11 +1,12 @@
 // The keyboard: the keys that are held become what the driver does, and a key that goes down is handed on once.
-// From readInput and the key listeners in Loose Gravel's 12-main.js.
 
 import type { Input } from '../sim/physics.ts';
 
 export interface Keys {
   /** What the driver does now: arrows or WASD, and Space for the handbrake. */
   read(): Input;
+  /** Whether a key is held now: for the keys that look to the sides. */
+  held(code: string): boolean;
   /** Lets go of every key: when the page loses the keyboard, and when a race starts. */
   release(): void;
 }
@@ -27,6 +28,7 @@ export function createKeys(press: (code: string) => boolean): Keys {
   const on = (a: string, b: string): number => held.has(a) || held.has(b) ? 1 : 0;
   return {
     read: () => ({ steer: on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), throttle: on('ArrowUp', 'KeyW'), brake: on('ArrowDown', 'KeyS'), handbrake: held.has('Space'), analog: false }),
+    held: code => held.has(code),
     release: () => held.clear(),
   };
 }
