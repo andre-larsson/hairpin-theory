@@ -384,3 +384,26 @@ Tests: `test/pack.test.ts` (7), `test/conditions.test.ts` (the hours of every wo
 `test/own.test.ts` (the own temperature, the dome, the address, the planet's rows). Two tests of
 `test/worlds.test.ts` held the pace to the gravity alone: they now take the pack at Earth's temperature for that,
 and hold the cold pace within 3% of it.
+
+## A car whose numbers went wrong was put back for ever
+
+Found on 2026-12-08 while measuring setups: `node tools/drive.ts --world earth --cars electric --stages mill-race
+--drivers keys --ride -2` never finished. At 5431 m the car left the road where the land falls 6 m to the stream and
+slid down the bank with its rear wheels on it. The ground under them was far inside their travel, and the bump stop's
+force has no limit: they threw the car 54 m/s up, tumbling at 13 rad/s. In 5.9 s in the air the spin grew until the
+terms w × Iw of Euler's equations overflowed, and the car's numbers were NaN. The race put the car back; but a reset
+keeps the heat and the charge, which were NaN, so the first step after it made everything NaN again: 167,580 resets in
+200,000 ticks.
+
+Fixed: `placeCar` puts back every number of the car that is not finite, wherever it is, as `makeCar` makes it (the
+world's temperature, a stage's starting charge, a whole part), and leaves every finite one. A reset still costs time
+and mends nothing of a car whose numbers are finite, so no run that finished before drives differently: the reference
+is unchanged, and the best times' version stays. The command above now finishes in 585.1 s with 7 resets.
+`test/reset.test.ts` holds it.
+
+Not done: why the spin grows. The substep takes the body's spin along a straight line, which adds to the angular
+momentum's square a share that grows with the spin; on the ground the tyres take out far more, in a long flight
+nothing does. A substep by the implicit midpoint rule where that share is large keeps the momentum and the energy; it
+is written, with its tests, on the branch `worktree-wf_2466fe59-bdf-2` (commit 592ad93), and is not on `main`: it
+changes how crashes drive from there on, so it needs the best times' version raised and its effect measured over every
+car, course and world first. The bump stop's force without a limit, which threw the car, is also as it was.

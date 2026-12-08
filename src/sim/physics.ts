@@ -190,7 +190,11 @@ function groundNormal(st: Stage, x: number, z: number, hint: number, h0: number)
   return vnorm([(h0 - hx) / e, 1, (h0 - hz) / e]);
 }
 
-// Put the car on the road at station s, d metres right of the centre, standing still.
+// Put the car on the road at station s, d metres right of the centre, standing still. What it has used and suffered
+// stays as it was (the heat, the charge, the damage and the parts: a reset costs time, and mends nothing), but a number
+// that is not finite is no state of the car's, and one that stayed would make the car wrong again in its first step
+// and after every reset (a car whose spin had overflowed was put back 167,580 times in one race). Every such number,
+// wherever it is in the car, is put back as the car was made; a finite one is left as it is.
 export function placeCar(c: Car, s: number, d: number): void {
   const st = c.st, q = roadAt(st, s), x = q.x - q.tz * (d || 0), z = q.z + q.tx * (d || 0);
   const h = groundAt(st, x, z, q.i, _g).h, n = groundNormal(st, x, z, q.i, h);
@@ -201,6 +205,17 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
   c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.air = 0;
   carBasis(c);
+  mend(c, makeCar(st, c.spec, c.env));
+}
+/** Puts back, from `made`, every number of `o` that is not finite, and in the arrays and objects of `o` the same; those
+ *  that `made` shares with it (the stage, the vehicle, the world) are not the car's own, and are left. */
+function mend(o: object, made: object): void {
+  const to = o as Record<string, unknown>;
+  for (const [k, m] of Object.entries(made)) {
+    const v = to[k];
+    if (typeof m === 'number') { if (typeof v === 'number' && !Number.isFinite(v)) to[k] = m; }
+    else if (m !== v && typeof m === 'object' && m !== null && typeof v === 'object' && v !== null) mend(v, m);
+  }
 }
 function carBasis(c: Car): void {
   const q = c.q, x = q[0], y = q[1], z = q[2], w = q[3];
