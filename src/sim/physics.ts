@@ -9,7 +9,7 @@
 import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
-import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
+import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, wetShares, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
@@ -87,6 +87,9 @@ export interface Car {
    *  it is made for, K: the world's (under a dome the dome's), as a team fits tyres for the world's cold or heat as it
    *  sets the car up for its gravity. None where the vehicle's tyres have no tyreHeat. */
   tyreWindow: TyreWindow | undefined; tyreBase: number;
+  /** Of each zone's dry grip, the share that the weather leaves (wetShares in stage.ts): exactly 1 where it is dry. The
+   *  tyre's grip (`tyre`) has it already; the surface map's damp shade needs it apart. */
+  wet: [road: number, verge: number, off: number];
   events: CarEvent[];
 }
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
@@ -136,8 +139,9 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   // the setup's gravity. `built` is how far they are pressed in there, `rest` how far they are pressed in here.
   const builtF = sp.mass * sp.setupGravity * (sp.b / L) / 2 / su.kf, builtR = sp.mass * sp.setupGravity * (sp.a / L) / 2 / su.kr;
   const restF = sp.mass * env.gravity * (sp.b / L) / 2 / su.kf, restR = sp.mass * env.gravity * (sp.a / L) / 2 / su.kr;
+  const wet = wetShares(groundOf(st), env.conditions?.weather === 'rain');
   const c: Car = {
-    st, spec: sp, env, su, tyre: tyreOn(sp, st), ground: groundOf(st),
+    st, spec: sp, env, su, tyre: tyreOn(sp, st, wet), ground: groundOf(st), wet,
     speedScale: Math.max(Math.sqrt(env.gravity / CALIBRATION_GRAVITY), MIN_SPEED_SCALE), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / sp.setupGravity)),
     breath: breath(sp, env.oxygen),
     lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
@@ -229,12 +233,14 @@ export function carShift(c: Car, dir: number): boolean {
 // at which the front tyres grip best on the stage's road.
 /** The car's tyres on a stage: those for its surface. Off the road the ground, not the tyre, sets the grip (every
  *  tyre grips the same on grass, and on deep snow), so where the land's loose ground is snow, off a sealed road the
- *  tyres grip as on a snow course's verge and ground (groundOf in stage.ts). */
-function tyreOn(sp: Vehicle, st: Stage): Tyre {
-  const t = sp.tyres[st.def.surface];
-  if (!st.land.looseSnow || st.def.surface === 'snow') return t;
-  const snow = sp.tyres.snow.grip;
-  return { ...t, grip: [t.grip[0], snow[1], snow[2]] };
+ *  tyres grip as on a snow course's verge and ground (groundOf in stage.ts). In the rain each zone grips its wet share
+ *  of that (`wet`); dry, the tyre is the vehicle's own. */
+function tyreOn(sp: Vehicle, st: Stage, wet: readonly [number, number, number]): Tyre {
+  let t = sp.tyres[st.def.surface];
+  if (st.land.looseSnow && st.def.surface !== 'snow') { const snow = sp.tyres.snow.grip; t = { ...t, grip: [t.grip[0], snow[1], snow[2]] }; }
+  if (wet[0] === 1 && wet[1] === 1 && wet[2] === 1) return t;
+  const g = t.grip;
+  return { ...t, grip: [{ ...g[0], mu: g[0].mu * wet[0] }, { ...g[1], mu: g[1].mu * wet[1] }, { ...g[2], mu: g[2].mu * wet[2] }] };
 }
 export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(c.tyre.grip[0].tanAp)); }
 
@@ -462,7 +468,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       groundAt(st, gx, gz, _g.i, _g);
       const zone = _g.zone, ground = c.ground[zone]!;
       // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)
-      const under = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under) : null;
+      const under = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under, c.wet[zone]) : null;
       let gh = under ? _g.h - under.dip + (ground.rough + under.rough) * noise2(gx * 0.8, gz * 0.8, 9) : _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
       // soft ground: the wheel sinks by its load (that of the last substep), and sinks in as it rolls over the tyre's
       // radius, as the tread relaxes; it does not sink into any other

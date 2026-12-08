@@ -3,7 +3,7 @@
 // From Loose Gravel's 03-stage.js (buildSpeedProfile).
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
-import { DS, lineGrip, type Road } from './stage.ts';
+import { DS, GROUND, WET, lineGrip, type Road } from './stage.ts';
 import { breath, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
@@ -19,12 +19,14 @@ const LATERAL = 0.86, BRAKING = 0.72;
 const JUMP_SPEED = 30, CREST_SPEED = 36;
 
 export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
-  const n = st.n, v = new Float32Array(n), mu = vehicle.tyres[st.def.surface].pace, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen);
+  // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
+  const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
+  const n = st.n, v = new Float32Array(n), mu = wet === 1 ? vehicle.tyres[st.def.surface].pace : vehicle.tyres[st.def.surface].pace * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen);
   const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
   // On a road with a surface map, the grip that is left on the swept line at each sample (stage.ts: lineGrip).
-  const p = st.patch, f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu)) : null;
+  const p = st.patch, f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
   for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));

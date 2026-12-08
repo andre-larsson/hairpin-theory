@@ -1,0 +1,108 @@
+// The weather and the hour (sim/environment.ts: inConditions, notOffered; stage.ts: WET, wetShares): in the rain a
+// tyre grips its wet share of what it grips dry, the pace counts on that, and a clear day is the world as it was.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRace, raceStep } from '../src/game/race.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { EARTH, MOON, inConditions, notOffered, underDome, type Environment } from '../src/sim/environment.ts';
+import { buildPace } from '../src/sim/pace.ts';
+import { makeCar, type Car } from '../src/sim/physics.ts';
+import { DS, GROUND, MOUNTAIN_STAGES, STAGES, WET, underfoot, type PatchMap, type Underfoot } from '../src/sim/stage.ts';
+import { RALLY_CAR, type Vehicle } from '../src/sim/vehicle.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { autopilot } from './support.ts';
+import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
+
+const H = 1 / 240, RAW = { aids: false, auto: false }, IDLE = { steer: 0, throttle: 0, brake: 0, analog: true };
+const RAIN = { weather: 'rain', hour: 'day' } as const;
+
+test('a world in some weather and at some hour has its own id; a clear day is the world itself', () => {
+  assert.equal(inConditions(EARTH, { weather: 'clear', hour: 'day' }), EARTH);
+  assert.equal(inConditions(EARTH, RAIN).id, 'earth-rain');
+  assert.equal(inConditions(EARTH, { weather: 'fog', hour: 'night' }).id, 'earth-fog-night');
+  assert.equal(inConditions(EARTH, { weather: 'clear', hour: 'low' }).id, 'earth-low');
+  const wet = inConditions(EARTH, RAIN);
+  assert.equal(wet.gravity, EARTH.gravity); assert.equal(wet.temperature, EARTH.temperature); assert.deepEqual(wet.conditions, RAIN);
+  // offered on Earth's open courses only, and no rain on snow
+  assert.equal(notOffered(EARTH, 'gravel', false, 'rain', 'night'), '');
+  assert.match(notOffered(EARTH, 'snow', false, 'rain', 'day'), /slush/);
+  assert.equal(notOffered(EARTH, 'snow', false, 'fog', 'low'), '');
+  assert.match(notOffered(MOON, 'gravel', false, 'clear', 'night'), /Earth only/);
+  assert.match(notOffered(EARTH, 'tarmac', true, 'fog', 'day'), /dome/);
+  assert.equal(notOffered(MOON, 'gravel', true, 'clear', 'day'), '');
+  assert.equal(underDome(MOON).conditions, undefined);
+});
+
+test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of its grip', () => {
+  const st = generateStage(STAGES[0]!), c = makeCar(st, RALLY_CAR, EARTH);
+  assert.equal(c.tyre, RALLY_CAR.tyres.gravel); assert.deepEqual(c.wet, [1, 1, 1]);
+  const f = makeCar(st, RALLY_CAR, inConditions(EARTH, { weather: 'fog', hour: 'night' }));
+  assert.equal(f.tyre, RALLY_CAR.tyres.gravel, 'fog leaves the road dry');
+  const r = makeCar(st, RALLY_CAR, inConditions(EARTH, RAIN));
+  assert.deepEqual(r.wet, [WET.gravel, WET.gravel, WET.grass]);
+  r.tyre.grip.forEach((g, i) => assert.equal(g.mu, RALLY_CAR.tyres.gravel.grip[i]!.mu * r.wet[i]!));
+});
+
+/** How much speed a car on locked wheels loses in a second on the pad, m/s, and the wet share of the zone it stands in
+ *  (the pad's car stands off its road, far from it: on its land, grass, with the road's tyre grip; test/pad.ts). */
+function lockedStop(surface: 'tarmac' | 'gravel', env: Environment): [number, number] {
+  const v: Vehicle = padVehicle({ ...RALLY_CAR, spinAxis: [-1, 0, 0] }, surface, { road: { rr: 0 } });
+  const c: Car = padCar(makePad(surface), v, env);
+  c.hold = true;
+  for (let i = 0; i < 2 / H; i++) step(c, IDLE, RAW, H);
+  c.hold = false; launch(c, 20); c.gear = 0;
+  for (const w of c.wheel) w.omega = 0;
+  for (let i = 0; i < 0.3 / H; i++) step(c, { ...IDLE, brake: 1 }, RAW, H);
+  const v0 = c.speed;
+  for (let i = 0; i < 1 / H; i++) step(c, { ...IDLE, brake: 1 }, RAW, H);
+  assert.ok(c.speed > 1, 'still sliding');
+  assert.ok(c.wheel.every(w => w.zone === c.wheel[0].zone && w.slip > 4), 'every wheel on one ground, sliding');
+  return [v0 - c.speed, c.wet[c.wheel[0].zone]!];
+}
+
+test('in the rain a car on locked wheels slows by the wet share of its dry grip', () => {
+  const airless: Environment = { ...EARTH, id: 'no air', airDensity: 0 };
+  for (const surface of ['tarmac', 'gravel'] as const) {
+    const [dry] = lockedStop(surface, airless), [wet, share] = lockedStop(surface, inConditions(airless, RAIN));
+    assert.equal(share, WET.grass);
+    assert.ok(Math.abs(wet / dry / share - 1) < 0.01, `${surface}: ${(wet / dry).toFixed(4)} against ${share}`);
+  }
+});
+
+test('the pace in the rain takes each corner slower by the square root of the wet share', () => {
+  for (const def of [STAGES[0]!, STAGES[2]!]) {
+    const st = generateStage(def), dry = buildPace(st, RALLY_CAR, EARTH), wet = buildPace(st, RALLY_CAR, inConditions(EARTH, RAIN));
+    // the slowest corner, away from the start, where the pace starts from rest
+    const from = Math.round(st.startS / DS) + 100;
+    let i = from;
+    for (let k = from; k < st.n; k++) if (dry.vref[k]! < dry.vref[i]!) i = k;
+    const share = WET[GROUND[def.surface][0].kind];
+    assert.ok(Math.abs(wet.vref[i]! / dry.vref[i]! / Math.sqrt(share) - 1) < 1e-5, `${def.id}: the slowest corner ${(wet.vref[i]! / dry.vref[i]!).toFixed(5)} against ${Math.sqrt(share).toFixed(5)}`);
+    assert.ok(wet.refTime > dry.refTime * 1.05, `${def.id}: the pace ${wet.refTime.toFixed(1)} s against ${dry.refTime.toFixed(1)} s`);
+  }
+});
+
+test('in the rain a damp shade takes no more grip than the rain has taken already', () => {
+  const n = 4, zero = new Float32Array(n), shade = new Float32Array(n).fill(1);
+  const p: PatchMap = { line: zero, ice: zero, mud: zero, shade, loose: 0, damp: 0.15, ruts: 0 }, out = {} as Underfoot;
+  assert.equal(underfoot(p, 1, 0, 0, 0, 1, 1, out).grip, 0.85);
+  assert.equal(underfoot(p, 1, 0, 0, 0, 0.65, 1, out, 0.65).grip, 1, 'wet tarmac: the shade adds nothing');
+  assert.ok(Math.abs(underfoot(p, 1, 0, 0, 0, 0.9, 1, out, 0.9).grip - 0.85 / 0.9) < 1e-12, 'a light wet share: the shade takes the rest');
+});
+
+test('the autopilot drives the mountain stage in the rain, over its ice, with no reset and no damage, slower than dry', () => {
+  const st = generateStage(MOUNTAIN_STAGES[0]!);
+  const run = (env: Environment): number => {
+    const race = createRace(st, RALLY_CAR, env, { aids: true, auto: true }), drive = autopilot(0.9);
+    let resets = 0;
+    for (let t = 0; t < 100000 && race.phase !== 'done'; t++) {
+      raceStep(race, race.phase === 'run' ? drive(race) : IDLE, STEP);
+      for (const e of race.events) if (e.type === 'reset') resets++;
+      race.events.length = 0;
+    }
+    assert.ok(race.result && resets === 0 && race.car.damage === 0, `${env.id}: ${resets} resets, damage ${race.car.damage}`);
+    return race.result.time;
+  };
+  const dry = run(EARTH), wet = run(inConditions(EARTH, RAIN));
+  assert.ok(wet > dry * 1.05, `${wet.toFixed(1)} s in the rain against ${dry.toFixed(1)} s dry`);
+});

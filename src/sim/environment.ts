@@ -17,6 +17,36 @@ export interface Environment {
   /** The land where nothing is built (land.ts): what grows on it, whether snow lies on it, what lies on it. Under a
    *  dome it is the land outside; the floor under the dome is planted. */
   readonly land: Land;
+  /** The weather and the hour (the plan's step 8), on Earth's open stages; with none, a clear day with the sun at 51°. */
+  readonly conditions?: Conditions;
+}
+
+/** The weather: clear, rain (a wet road: `WET` in stage.ts, and an overcast sky), or fog (the light only: the road
+ *  stays dry). */
+export type Weather = 'clear' | 'rain' | 'fog';
+/** The hour: day (the sun at 51°), a low sun (7°), or night (the moon, and the car's lamps). */
+export type Hour = 'day' | 'low' | 'night';
+export interface Conditions { readonly weather: Weather; readonly hour: Hour }
+export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog'];
+export const HOURS: readonly Hour[] = ['day', 'low', 'night'];
+
+/** A world in some weather and at some hour: a new id (`earth-rain-night`), so that a best time in the rain is kept
+ *  apart from a dry one. A clear day is the world itself. The air's temperature stays the world's (a mild night, a
+ *  warm rain: chosen). */
+export function inConditions(world: Environment, c: Conditions): Environment {
+  if (c.weather === 'clear' && c.hour === 'day') return world;
+  const id = [world.id, c.weather === 'clear' ? '' : c.weather, c.hour === 'day' ? '' : c.hour].filter(Boolean).join('-');
+  return Object.freeze({ ...world, id, conditions: c });
+}
+/** Why a weather or an hour is not offered on a course, or '' where it is. Earth's weather and the hours are Earth's
+ *  (on the other worlds the hour would change what the ground and the sky are at, which is not modelled); under a
+ *  dome the light is the panels' and there is no weather; and rain on snow is slush, which is not modelled. */
+export function notOffered(world: Environment, surface: string, dome: boolean, w: Weather, h: Hour): string {
+  if (w === 'clear' && h === 'day') return '';
+  if (dome) return 'Under a dome there is no weather, and the light is the panels\'.';
+  if (world.id !== 'earth') return 'Weather and the hours are modelled on Earth only.';
+  if (w === 'rain' && surface === 'snow') return 'Rain on snow is slush, which is not modelled.';
+  return '';
 }
 
 /** Gravity and air are the values Loose Gravel has as literals, which `test/reference.test.ts` holds to the

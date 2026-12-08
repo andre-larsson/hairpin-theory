@@ -55,8 +55,8 @@ const lineAt = (p: PatchMap, i: number, t: number): number => p.line[i]! + ((p.l
 const at = (a: Float32Array, i: number, t: number): number => a[i]! + ((a[i + 1] ?? a[i]!) - a[i]!) * t;
 
 /** The surface map at the point (i, t, d) of the road, in `zone`, for a tyre that grips `mu` on that zone and
- *  `verge` on the verge. */
-export function underfoot(p: PatchMap, i: number, t: number, d: number, zone: number, mu: number, verge: number, out: Underfoot): Underfoot {
+ *  `verge` on the verge, with `wet` of its dry grip there in the rain (wetShares). */
+export function underfoot(p: PatchMap, i: number, t: number, d: number, zone: number, mu: number, verge: number, out: Underfoot, wet = 1): Underfoot {
   let f = 1;
   out.drag = 0; out.rough = 0; out.heap = 0; out.dip = 0; out.dipSlope = 0;
   if (zone === ZONE_ROAD && p.ruts) {
@@ -72,15 +72,17 @@ export function underfoot(p: PatchMap, i: number, t: number, d: number, zone: nu
     const ice = at(p.ice, i, t), mud = at(p.mud, i, t), shade = at(p.shade, i, t);
     if (ice) f *= 1 + ice * (Math.min(1, MU_ICE / mu) - 1);
     if (mud) { f *= 1 + mud * (Math.min(1, MU_MUD / mu) - 1); out.drag = MUD_DRAG * mud; out.rough = MUD_ROUGH * mud; out.heap = Math.max(out.heap, MUD_HEAP * mud); }
-    if (shade) f *= 1 - p.damp * shade;
+    // in the rain all of the road is wet (`mu` is the wet grip already), and the shade takes no more than its damp
+    // would: the lower of the two, not both (with no rain, wet is 1 and this is 1 - damp · shade)
+    if (shade) f *= Math.min(1, (1 - p.damp * shade) / wet);
   }
   out.grip = f;
   return out;
 }
 /** Of a tyre's grip on the road, the share that the surface map leaves it on the swept line at road sample i: what the
  *  pace counts on. */
-export function lineGrip(p: PatchMap, i: number, mu: number): number {
-  return underfoot(p, i, 0, p.line[i]!, ZONE_ROAD, mu, mu, _u).grip;
+export function lineGrip(p: PatchMap, i: number, mu: number, wet = 1): number {
+  return underfoot(p, i, 0, p.line[i]!, ZONE_ROAD, mu, mu, _u, wet).grip;
 }
 const _u = {} as Underfoot;
 
@@ -180,6 +182,19 @@ export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: 
   snow: [{ kind: 'snow', rough: 0.007, drag: 0, heap: 0.18 }, { kind: 'snow', rough: 0.02, drag: 40, heap: 0.36 }, { kind: 'deepsnow', rough: 0.04, drag: 260, heap: 0.36 }],
   tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0, heap: 0 }, { kind: 'gravel', rough: 0.02, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 45, heap: 0 }],
 };
+
+/** Of a tyre's grip on dry ground, the share it keeps on the same ground wet (the plan's step 8). The average peak
+ *  adhesion of a tyre on asphalt is 0.8 to 0.9 dry and 0.5 to 0.6 wet, and on an earth road 0.68 dry and 0.55 wet: the
+ *  table of average values in Wong's Theory of Ground Vehicles, as a reproduction of it gives it
+ *  (https://www.scribd.com/doc/273091975/Theory-of-Ground-Vehicles; not checked against the book). Tarmac takes the
+ *  ratio of the middles (0.55 / 0.85); gravel and grass take the earth road's (0.81: the table has no wet gravel, so
+ *  this is chosen); snow keeps its grip, as rain is not offered on snow. A soil (the other worlds) has no rain. */
+export const WET: Record<GroundZone['kind'], number> = { tarmac: 0.65, gravel: 0.81, grass: 0.81, snow: 1, deepsnow: 1 };
+/** The share of its grip that each zone keeps: in rain the wet share of its ground, and exactly 1 where it is dry. */
+export function wetShares(zones: readonly GroundZone[], rain: boolean): [road: number, verge: number, off: number] {
+  const w = (z: GroundZone | undefined): number => rain && z && !z.soil ? WET[z.kind] : 1;
+  return [w(zones[0]), w(zones[1]), w(zones[2])];
+}
 
 /** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
  *  grass, and where the land has a soil (soil.ts) it is that soil: as rough as Earth's grass (an assumption), with no
