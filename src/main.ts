@@ -28,6 +28,7 @@
 //   ?camera=bonnet  start with the bonnet camera (C changes it)
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
+//   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { autoDrive, placeCar } from './sim/physics.ts';
 import { COURSES, type Stage, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
@@ -405,4 +406,5 @@ function boot(query: URLSearchParams): void {
 
 const query = new URLSearchParams(location.search);
 if (query.has('check')) void import('./check.ts').then(m => m.check());
+else if (query.has('film')) void import('./film.ts').then(m => m.film(query));
 else boot(query);

@@ -4,7 +4,7 @@
 
 import {
   BufferAttribute, BufferGeometry, DepthTexture, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
-  OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer,
+  OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, type Quaternion,
 } from 'three';
 import type { Environment } from '../sim/environment.ts';
 import type { Car } from '../sim/physics.ts';
@@ -39,6 +39,10 @@ export interface Frame {
   brake: boolean;
   /** Put the camera straight behind the car: at a start and after a reset. */
   snap: boolean;
+  /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
+   *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
+   *  that would otherwise move on its own. */
+  eye?: { position: Vector3; quaternion: Quaternion; fov: number; near: number };
 }
 export interface View {
   /** Builds the picture of a stage and of the car that drives it, in the light of the world (`placeOf` in light.ts;
@@ -124,7 +128,10 @@ export function createView(canvas: HTMLCanvasElement): View {
     },
     draw(f) {
       if (!stage || !car) return;
-      chaser.follow(camera, f.car, f.camera, f.dt, f.snap);
+      if (f.eye) {
+        camera.position.copy(f.eye.position); camera.quaternion.copy(f.eye.quaternion);
+        if (camera.fov !== f.eye.fov || camera.near !== f.eye.near) { camera.fov = f.eye.fov; camera.near = f.eye.near; camera.updateProjectionMatrix(); }
+      } else chaser.follow(camera, f.car, f.camera, f.dt, f.snap);
       camera.updateMatrixWorld();
       camera.matrixWorld.extractBasis(right, up, back);
       const tan = Math.tan(camera.fov * Math.PI / 360);

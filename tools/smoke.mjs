@@ -4,7 +4,8 @@
 // The bare address opens on the menu: it drives the first choice with Enter, then the keys and a gamepad, then
 // chooses the Moon and a course under a dome in the menu with the keys, and changes the stage ten times to see that
 // what a stage holds on the graphics card is freed. Then a rally, driven by the autopilot from just before each
-// stage's finish (?at): its tyres, its service and its result. Then it loads the page with ?check, which runs one whole race by
+// stage's finish (?at): its tyres, its service and its result. Then a short film (?film: src/film.ts), three of its frames.
+// Then it loads the page with ?check, which runs one whole race by
 // the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
@@ -309,6 +310,20 @@ try {
     if (ownAddress !== '?auto=0.9&car=electric&track=tarmac&km=4&corners=2&gravity=5&air=2&temperature=250&mass=1.2&power=1.5') problems.push('the address of the driver\'s own things is not as it should be: ' + ownAddress);
     console.log(`own    "${ownEnv}"; "${longer.about}"; ${track.rows.map(r => r.label).join(', ')}; gravity ${planet.rows[0].on[0]}, air ${planet.rows[1].on[0]}, temperature ${planet.rows[2]?.on[0]}; ${build.rows.map(r => r.label + ' ' + r.on[0]).join(', ')}; the address ${ownAddress}`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
+  }
+  if (!query) {
+    // a short film (src/film.ts, tools/film.mjs), small: a frame of its first shot, of its second and of its title, each a PNG
+    await send('Page.navigate', { url: site + '?film&size=480x270&fps=30&scenes=earth,moon&seconds=2&title=6' });
+    const film = await until('the film\'s scenes', async () => JSON.parse(await evaluate('window.film ? JSON.stringify({ ...window.film, frame: 0, piece: 0 }) : ""') || 'null'), 200);
+    if (film.error) throw new Error('the film: ' + film.error);
+    // in each shot clear of its flash (a black or white frame is a few kB), and the title over the last
+    const shots = [40, 90, 160], got = [];
+    for (let i = film.first; i < film.count; i++) {
+      const length = await evaluate(`window.film.frame(${i}, ${shots.includes(i)})`);
+      if (shots.includes(i)) got.push(length > 40000 && (await evaluate(`window.film.piece(0, 12)`)) === 'iVBORw0KGgoA' ? length : 0);
+    }
+    if (got.some(n => !n)) problems.push('the film did not give a picture of 30 kB or more for each of frames ' + shots.join(', ') + ': ' + got.join(', '));
+    console.log(`film   ${film.about}; ${film.count} frames; frames ${shots.join(', ')} are PNGs of ${got.map(n => (n * 0.75 / 1000).toFixed(0)).join(', ')} kB`);
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));
