@@ -10,6 +10,29 @@ export const EQUILIBRIUM = 10 ** -1.1;
 /** The smallest crater that the land's 5 m grid draws, across, m. */
 export const CRATER_MIN = 12;
 
+import type { Soil } from './soil.ts';
+
+/** The lunar soil that the Lunar Roving Vehicle was designed for, and that matched it best on Apollo 15 (Soil Type B):
+ *  the Lunar Sourcebook's recommended trafficability parameters (Carrier, Olhoeft & Mendell 1991, table 9.14, p. 529,
+ *  as W. D. Carrier, "Lunar soil simulation and trafficability parameters", 2006, gives them: cb 0.017 N/cm²,
+ *  φb 35°, n 1, kc 0.14 N/cm², kφ 0.82 N/cm³). They hold under the Moon's gravity. Not measured on the Moon itself:
+ *  they come from Surveyor and were checked against the rover's performance. */
+export const LUNAR_SOIL: Soil = Object.freeze({ n: 1, kc: 1400, kphi: 820e3, g: 1.62, c: 170, phi: 35 * Math.PI / 180 });
+/** Dry sand as J. Y. Wong tabulates it (n 1.1, kc 0.99 kN/m^(n+1), kφ 1528.43 kN/m^(n+2), c 1.04 kPa, φ 28°; as NASA
+ *  TM-20250006958 and others quote it), measured on Earth. */
+export const DRY_SAND: Soil = Object.freeze({ n: 1.1, kc: 990, kphi: 1528.43e3, g: 9.81, c: 1040, phi: 28 * Math.PI / 180 });
+/** Mars's soil: no plate has pressed it, so it sinks as Earth's dry sand does (an assumption); its cohesion and
+ *  friction are those that Spirit and Opportunity measured with their wheels in seven trenches, 0 to 2 kPa and 30 to
+ *  37° (Sullivan et al. 2011, J. Geophys. Res. 116, E02006, as its abstract is summarised; not read in full): the
+ *  middle of each. */
+export const MARS_SOIL: Soil = Object.freeze({ ...DRY_SAND, c: 1000, phi: 33.5 * Math.PI / 180 });
+/** Titan's ground where Huygens landed: sand of grains about 2 mm across, damp with methane and wetter with depth
+ *  (Atkinson et al. 2010, Icarus 210, 843), bearing 50 to 500 kPa under the penetrometer's 1 to 2 cm² tip (Zarnecki et
+ *  al. 2005, Nature 438, 792); how much it grips cannot be told from the probe's slide (Lorenz et al., arXiv
+ *  1702.00667). Taken to be Earth's dry sand (chosen): under Titan's gravity it bears about 11 kPa 5 cm down under such
+ *  a tip, softer than the lowest of those, as damp sand is firmer than dry. */
+export const TITAN_SOIL: Soil = DRY_SAND;
+
 export interface Land {
   readonly id: 'earth' | 'moon' | 'mars' | 'titan' | 'lhs1140b' | 'dome';
   /** Trees, brush, ferns and grass grow on it: on Earth, and on the planted floor of a dome. */
@@ -28,6 +51,9 @@ export interface Land {
    *  the road and side), and out to 40 m from it (per 5 m cell); the largest, its radius in m; how flat they are
    *  (their height to their width). */
   readonly verge: number; readonly stones: number; readonly stoneMax: number; readonly flat: number;
+  /** The ground off the road, where it is soft (soil.ts): a wheel sinks into it, rolls through it, and it grips as it
+   *  shears. With none, the ground off the road is as on Earth. */
+  readonly soil?: Soil;
 }
 
 /** Earth's land: forest, brush, ferns and grass, and snow where a course is on snow. The stages as they were. */
@@ -40,20 +66,20 @@ export const DOME_FLOOR: Land = Object.freeze<Land>({ ...EARTH_LAND, id: 'dome' 
 /** The Moon: regolith, a dust of broken rock, with craters at equilibrium and boulders strewn from them. No snow: in
  *  sunlight ice sublimates in vacuum (water ice lasts only in craters near the poles that the sun never reaches). */
 export const MOON_LAND: Land = Object.freeze<Land>({
-  id: 'moon', plants: false, snow: false, snowName: 'SNOW', looseName: 'REGOLITH', looseSnow: false, boulders: 1, craters: 1, craterMax: 60, verge: 0.5, stones: 1.2, stoneMax: 0.25, flat: 0.8,
+  id: 'moon', plants: false, snow: false, snowName: 'SNOW', looseName: 'REGOLITH', looseSnow: false, boulders: 1, craters: 1, craterMax: 60, verge: 0.5, stones: 1.2, stoneMax: 0.25, flat: 0.8, soil: LUNAR_SOIL,
 });
 /** Mars: dust and soil over basalt, rocks everywhere (more than the Moon's plains have, as the landers saw; the 2.5 is
  *  a guess), and craters, worn down by the wind, far fewer than the Moon's (the 8% is a guess). Snow can lie: the
  *  seasonal caps are carbon dioxide snow and frost 1 to 2 m deep at the poles (Smith et al. 2001, Science 294, 2141,
  *  from Mars Global Surveyor's laser altimeter), Viking 2 saw water-ice frost at 48° N, and Phoenix saw snow fall. */
 export const MARS_LAND: Land = Object.freeze<Land>({
-  id: 'mars', plants: false, snow: true, snowName: 'FROST', looseName: 'DUST', looseSnow: false, boulders: 2.5, craters: 0.08, craterMax: 40, verge: 0.6, stones: 2, stoneMax: 0.25, flat: 0.7,
+  id: 'mars', plants: false, snow: true, snowName: 'FROST', looseName: 'DUST', looseSnow: false, boulders: 2.5, craters: 0.08, craterMax: 40, verge: 0.6, stones: 2, stoneMax: 0.25, flat: 0.7, soil: MARS_SOIL,
 });
 /** Titan: dark sand of organic grains, and rounded cobbles of water ice, 2 to 20 cm across, as Huygens saw where it
  *  landed (ESA's and JPL's captions of its pictures; they lay in a dry river bed). Few craters: the haze's rain and the
  *  wind bury them. No snow: water ice is Titan's rock, and its methane rains. */
 export const TITAN_LAND: Land = Object.freeze<Land>({
-  id: 'titan', plants: false, snow: false, snowName: 'SNOW', looseName: 'SAND', looseSnow: false, boulders: 0.25, craters: 0, craterMax: 0, verge: 0.9, stones: 3.5, stoneMax: 0.1, flat: 0.55,
+  id: 'titan', plants: false, snow: false, snowName: 'SNOW', looseName: 'SAND', looseSnow: false, boulders: 0.25, craters: 0, craterMax: 0, verge: 0.9, stones: 3.5, stoneMax: 0.1, flat: 0.55, soil: TITAN_SOIL,
 });
 /** LHS 1140 b (environment.ts): snow on ice, over an ocean frozen over. Nothing is known to grow there. Snow lies
  *  everywhere, so a course on loose ground is on snow, packed and groomed, and off a sealed road is snow. Blocks of

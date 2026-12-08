@@ -9,6 +9,7 @@
 // offset d (metres to the right of the centre line).
 
 import type { Land } from './land.ts';
+import type { Soil } from './soil.ts';
 import { DEG, clamp, lerp, noise1, rng, smooth } from './util.ts';
 
 export type Surface = 'gravel' | 'snow' | 'tarmac';
@@ -172,7 +173,7 @@ export const ZONE_ROAD = 0, ZONE_VERGE = 1, ZONE_OFF = 2;
  *  1999-01-1287), which 0.36 gives the four-wheel-drive car on the loose gravel of a verge here (test/tyre.test.ts).
  *  On a swept road there is about half as much loose stuff to push, and snow is taken to be as gravel: those numbers
  *  are chosen, not measured. */
-export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number }
+export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number; /** Soft ground (soil.ts): it sets the grip, the sinkage and the resistance to rolling. */ soil?: Soil }
 /** The ground of a stage, by its surface: road, verge, off the road. */
 export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: GroundZone]> = {
   gravel: [{ kind: 'gravel', rough: 0.010, drag: 0, heap: 0.18 }, { kind: 'gravel', rough: 0.022, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 45, heap: 0 }],
@@ -181,11 +182,14 @@ export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: 
 };
 
 /** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
- *  grass: as rough and as deep as Earth's grass, until the world's ground is measured (an assumption). Where the
- *  loose ground is snow, the verge and the ground off a sealed road are a snow course's. */
+ *  grass, and where the land has a soil (soil.ts) it is that soil: as rough as Earth's grass (an assumption), with no
+ *  drag of its own, for the soil sinks and holds the wheel by its load (off a course on snow or frost, the deep snow
+ *  stays). Where the loose ground is snow, the verge and
+ *  the ground off a sealed road are a snow course's. The road and its verge are graded and are as on Earth. */
 export function groundOf(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone] {
   const g = GROUND[st.def.surface];
   if (st.land.looseSnow && st.def.surface !== 'snow') return [g[0], GROUND.snow[1], GROUND.snow[2]];
+  if (st.land.soil && st.def.surface !== 'snow') return [g[0], g[1], { kind: 'gravel', rough: GROUND.gravel[2].rough, drag: 0, heap: 0, soil: st.land.soil }];
   return st.land.plants || g[2].kind !== 'grass' ? g : [g[0], g[1], { ...g[2], kind: 'gravel' }];
 }
 

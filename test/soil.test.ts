@@ -1,0 +1,130 @@
+// Soft ground (src/sim/soil.ts), with its laws written out again here, as test/accuracy.test.ts does: a change to the
+// model must change the test on purpose. Bekker's rigid wheel with Reece's pressure-sinkage relation (J. Y. Wong,
+// Journal of Terramechanics 49 (2012) 49-61, equations 3 to 10), and Mohr-Coulomb shear over the patch.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
+import { DRY_SAND, LUNAR_SOIL, MARS_LAND, MOON_LAND, TITAN_LAND } from '../src/sim/land.ts';
+import type { Car } from '../src/sim/physics.ts';
+import { TREAD, compaction, shear, sinkage, type Soil } from '../src/sim/soil.ts';
+import { groundOf, type GroundZone } from '../src/sim/stage.ts';
+import { ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { STAGES } from '../src/sim/stage.ts';
+import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
+
+const H = 1 / 240, RAW = { aids: false, auto: false }, IDLE = { steer: 0, throttle: 0, brake: 0, analog: true };
+const FRONT_GRIP = 0.96;      // physics.ts: a little less grip in front
+const near = (a: number, b: number, tol: number, what: string): void => assert.ok(Math.abs(a / b - 1) < tol, `${what}: ${a} against ${b}`);
+
+/** The laws, again. */
+const sinkOf = (s: Soil, g: number, W: number, D: number, b: number): number => {
+  const kphi = s.kphi * g / s.g;
+  return (3 * W / ((3 - s.n) * (s.kc + b * kphi) * Math.sqrt(D))) ** (2 / (2 * s.n + 1));
+};
+const pressOf = (s: Soil, g: number, z: number, b: number): number => (s.kc + b * s.kphi * g / s.g) * z ** (s.n + 1) / (s.n + 1);
+const shearOf = (s: Soil, W: number, z: number, D: number, b: number): number => b * Math.sqrt(D * z) * s.c + W * Math.tan(s.phi);
+
+test('the laws: sinkage, compaction and shear, and how the gravity changes the sinkage', () => {
+  const D = 0.66, W = 500;
+  for (const s of [LUNAR_SOIL, DRY_SAND]) for (const g of [1.62, 3.71, 9.81]) {
+    const z = sinkage(s, g, W, D, TREAD);
+    near(z, sinkOf(s, g, W, D, TREAD), 1e-12, 'sinkage');
+    near(compaction(s, g, z, TREAD), pressOf(s, g, z, TREAD), 1e-12, 'compaction');
+    near(shear(s, W, z, D, TREAD), shearOf(s, W, z, D, TREAD), 1e-12, 'shear');
+  }
+  // Wong's equation 10: on a ground with no cohesion, under the same load, the sinkage goes as (g_e / g_x)^(2/(2n+1));
+  // with the same mass, the load goes with the gravity, and the sinkage is the same under any gravity
+  const loose: Soil = { ...DRY_SAND, kc: 0, c: 0 };
+  near(sinkage(loose, MARS.gravity, W, D, TREAD) / sinkage(loose, EARTH.gravity, W, D, TREAD), (EARTH.gravity / MARS.gravity) ** (2 / (2 * loose.n + 1)), 1e-12, 'the same load');
+  near(sinkage(loose, MARS.gravity, W * MARS.gravity / EARTH.gravity, D, TREAD), sinkage(loose, EARTH.gravity, W, D, TREAD), 1e-12, 'the same mass');
+  // the cohesion holds a light wheel up a little more: on Mars a car sinks a little less than on Earth in the same sand
+  assert.ok(sinkage(DRY_SAND, MARS.gravity, W * MARS.gravity / EARTH.gravity, D, TREAD) < sinkage(DRY_SAND, EARTH.gravity, W, D, TREAD));
+});
+
+test('the ground off the road is the world\'s soil on the Moon, Mars and Titan, and on Earth as it was', () => {
+  for (const [land, env] of [[MOON_LAND, MOON], [MARS_LAND, MARS], [TITAN_LAND, TITAN]] as const) {
+    const st = generateStage(STAGES[0]!, land), g = groundOf(st);
+    assert.equal(g[2].soil, land.soil, env.id);
+    assert.equal(g[0].soil, undefined); assert.equal(g[1].soil, undefined);
+  }
+  for (const def of STAGES) assert.ok(groundOf(generateStage(def)).every(z => z.soil === undefined), def.id);
+  // a course on frost on Mars keeps its deep frost off the road
+  assert.equal(groundOf(generateStage(STAGES[1]!, MARS_LAND))[2].kind, 'deepsnow');
+});
+
+/** A car at rest on soft ground on the pad. */
+function resting(vehicle: Vehicle, env: Environment, soil: Soil): Car {
+  const ground: GroundZone = { kind: 'gravel', rough: 0, drag: 0, heap: 0, soil };
+  const c = padCar(makePad('gravel'), padVehicle(setUpFor(vehicle, env.gravity), 'gravel'), env);
+  c.ground = [ground, ground, ground];
+  c.hold = true;
+  for (let i = 0; i < 6 / H; i++) step(c, IDLE, RAW, H);      // the Moon's car settles slowly
+  return c;
+}
+
+test('a car at rest sinks by its load at each wheel, and the tyres stay rigid against the ground', () => {
+  for (const [env, soil] of [[MOON, LUNAR_SOIL], [MARS, MARS_LAND.soil!], [TITAN, TITAN_LAND.soil!], [EARTH, DRY_SAND]] as const) {
+    for (const vehicle of VEHICLES) {
+      const c = resting(vehicle, env, soil), D = 2 * c.spec.R;
+      for (const w of c.wheel) {
+        near(w.sink, sinkOf(soil, env.gravity, w.load, D, TREAD), 0.002, `${vehicle.id} on ${env.id}: the sinkage at its load`);
+        // the pressure under a rigid wheel is the load over the patch, b √(D z): below a tyre's 2 bar, so the tyre is as
+        // a rigid wheel to this ground (Wong)
+        const p = w.load / (TREAD * Math.sqrt(D * w.sink));
+        assert.ok(p < 200e3, `${vehicle.id} on ${env.id}: ${(p / 1000).toFixed(0)} kPa under the tyre`);
+      }
+    }
+  }
+  // the body sits lower than on firm ground by about what the wheels sank
+  const firm = padCar(makePad('gravel'), padVehicle(setUpFor(RALLY_CAR, MOON.gravity), 'gravel'), MOON);
+  firm.hold = true;
+  for (let i = 0; i < 6 / H; i++) step(firm, IDLE, RAW, H);
+  const soft = resting(RALLY_CAR, MOON, LUNAR_SOIL), sank = soft.wheel.reduce((a, w) => a + w.sink, 0) / 4;
+  near(firm.pos[1] - soft.pos[1], sank, 0.05, 'the body sits lower');
+});
+
+test('rolling through it, the car slows by the work of pressing its ruts', () => {
+  // in neutral on the Moon (no air): what slows the car is the tyres' rolling resistance and the compaction of the
+  // soil, against the car's mass and its wheels' inertia (the four-wheel-drive car, whose engine neutral leaves out)
+  for (const [env, soil] of [[MOON, LUNAR_SOIL], [MARS, MARS_LAND.soil!]] as const) {
+    const c = resting(RALLY_CAR, env, soil), sp = c.spec;
+    c.hold = false; c.gear = 0;
+    launch(c, 4);
+    for (let i = 0; i < 0.5 / H; i++) step(c, IDLE, RAW, H);     // the ruts settle at speed
+    const v0 = c.speed, t = 1;
+    let expected = 0;
+    for (let i = 0; i < t / H; i++) {
+      for (const w of c.wheel) expected += (c.tyre.grip[2].rr * w.load + compaction(soil, env.gravity, w.sink, TREAD)) * H;
+      step(c, IDLE, RAW, H);
+    }
+    const lost = v0 - c.speed, mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
+    // Mars's air, at 4 m/s, takes 0.01% of it
+    near(lost, expected / mass, 0.03, `${env.id}: the speed lost in ${t} s`);
+    assert.ok(lost > 0.1, `${env.id}: it slows (${lost.toFixed(3)} m/s in ${t} s)`);
+  }
+});
+
+test('on locked wheels it slows by what the soil holds as it shears', () => {
+  // Titan's gravity with its air taken away: its thick air would take 4% of what the soil does at this speed
+  for (const [env, soil] of [[MOON, LUNAR_SOIL], [{ ...TITAN, airDensity: 0 }, TITAN_LAND.soil!]] as const) {
+    const c = resting(ELECTRIC, env, soil), fall = c.tyre.grip[2].fall;
+    c.hold = false; c.gear = 0;
+    launch(c, 6);
+    for (const w of c.wheel) w.omega = 0;
+    for (let i = 0; i < 0.3 / H; i++) step(c, { ...IDLE, brake: 1 }, RAW, H);
+    const v0 = c.speed;
+    let expected = 0;
+    for (let i = 0; i < 0.5 / H; i++) {
+      // a locked wheel slides past its peak, where the tyre's law gives fall + (1 - fall) 2ρ/(1 + ρ²) of the most that
+      // the ground holds, at its slip ρ
+      for (const w of c.wheel) {
+        const rho = w.slip, share = fall + (1 - fall) * 2 * rho / (1 + rho * rho);
+        expected += ((w.front ? FRONT_GRIP : 1) * share * shearOf(soil, w.load, w.sink, 2 * c.spec.R, TREAD) + c.tyre.grip[2].rr * w.load + pressOf(soil, env.gravity, w.sink, TREAD)) * H;
+      }
+      step(c, { ...IDLE, brake: 1 }, RAW, H);
+    }
+    assert.ok(c.speed > 0.5, 'still sliding');
+    near(v0 - c.speed, expected / c.spec.mass, 0.03, `${env.id}: the speed lost on locked wheels`);
+  }
+});

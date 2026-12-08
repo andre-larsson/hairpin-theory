@@ -10,6 +10,7 @@ import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen,
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
+import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
@@ -21,6 +22,8 @@ export interface Wheel {
   lagY: number;
   /** How much of a full heap of loose ground the tyre is pushing in front of it, 0 to 1 (see "the heap"). */
   heap: number;
+  /** How deep the wheel has sunk into soft ground, m (see "soft ground"); 0 on any other. */
+  sink: number;
   nx: number; ny: number; nz: number; rx: number; ry: number; rz: number; fz: number; cpx: number; cpy: number; cpz: number;
   /** The temperature of the wheel's brake, K. */
   brakeTemp: number;
@@ -82,7 +85,7 @@ export interface Car {
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
 export interface Options { aids: boolean; auto: boolean }
 /** Where one wheel meets the ground, for the length of one substep. */
-interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
+interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
 const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, LOCK_SLIP = 0.62, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
@@ -145,7 +148,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     c.wheel.push({
       lx: (i & 1 ? 1 : -1) * sp.track, lz: front ? -sp.a : sp.b, front,
       k: front ? su.kf : su.kr, free: sp.top + su.cgH - sp.R + cs, cmax: cs + su.bump, rest,
-      omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0, lagY: 0, heap: 0,
+      omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0, lagY: 0, heap: 0, sink: 0,
       nx: 0, ny: 1, nz: 0, rx: 0, ry: 0, rz: 0, fz: 0, cpx: 0, cpy: 0, cpz: 0,
       brakeTemp: env.temperature,
     });
@@ -167,7 +170,7 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.pos = [x + n[0] * c.rideH, h + n[1] * c.rideH + 0.02, z + n[2] * c.rideH];
   c.q = qFromHeading(Math.atan2(q.tx, -q.tz), n);
   c.vel = [0, 0, 0]; c.w = [0, 0, 0];
-  for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; w.lagY = 0; w.heap = 0; }
+  for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; w.lagY = 0; w.heap = 0; w.sink = 0; }
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
   c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.air = 0;
   carBasis(c);
@@ -415,7 +418,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const zone = _g.zone, ground = c.ground[zone]!;
       // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)
       const under = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under) : null;
-      const gh = under ? _g.h - under.dip + (ground.rough + under.rough) * noise2(gx * 0.8, gz * 0.8, 9) : _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
+      let gh = under ? _g.h - under.dip + (ground.rough + under.rough) * noise2(gx * 0.8, gz * 0.8, 9) : _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
+      // soft ground: the wheel sinks by its load (that of the last substep), and sinks in as it rolls over the tyre's
+      // radius, as the tread relaxes; it does not sink into any other
+      const soil = ground.soil;
+      if (soil) {
+        const rolled = dt * Math.max(Math.hypot(V[0], V[1], V[2]), RELAX_FLOOR * c.speedScale) / sp.R;
+        w.sink += (sinkage(soil, c.env.gravity, w.load, 2 * sp.R, TREAD) - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
+        gh -= w.sink;
+      } else w.sink = 0;
       t = (wy - gh) / uy; w.hint = _g.i; w.zone = _g.zone;
       const comp = w.free + sp.R - FLAT_DROP * c.parts.flat[i]! - t;      // a flat tyre: the rim sits lower
       if (comp > 0 && gh === gh) {
@@ -424,7 +435,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         if (under && under.dipSlope) { nx -= under.dipSlope * st.tz[hint]!; nz += under.dipSlope * st.tx[hint]!; }      // a rut's sides, across the road
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1;
+        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1; ct.soil = soil;
         if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
@@ -454,7 +465,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     brakeT *= hotShare(w.brakeTemp, w.front ? sp.brakeHeatF : sp.brakeHeatR);      // hot pads fade
     const I = sp.wheelI + (w.front ? reflF : reflR);
     if (!ct.on) {            // in the air: the wheel spins freely, its tread springs straight and the heap is left behind
-      w.lagY = 0; w.heap = 0;
+      w.lagY = 0; w.heap = 0; w.sink = 0;
       w.omega += dt * drive / I;
       const spun = w.omega;
       const db = dt * brakeT / I; w.omega = Math.abs(w.omega) <= db ? 0 : w.omega - Math.sign(w.omega) * db;
@@ -471,7 +482,11 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx;      // to the wheel's right
     const vlong = ct.vx * dx + ct.vy * dy + ct.vz * dz, vlat = ct.vx * sx + ct.vy * sy + ct.vz * sz;
     const vden = Math.max(Math.abs(vlong), 2.5);
-    const flat = c.parts.flat[i]!, fmax = S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat) * ct.grip;      // a little less grip in front: at the limit the nose runs wide before the tail comes round
+    const flat = c.parts.flat[i]!, soil = ct.soil;
+    // a little less grip in front: at the limit the nose runs wide before the tail comes round. On soft ground the
+    // ground sets the grip, as it shears (soil.ts); the tyre's own law gives the shape of the slip curve.
+    const fmax = soil ? (w.front ? FRONT_GRIP : 1) * shear(soil, Fn, w.sink, 2 * sp.R, TREAD) * (1 - FLAT_GRIP * flat)
+      : S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat) * ct.grip;
     // relaxation: the sideways slip that the tread has built, which follows the slip of the ground under it
     const rolled = dt * Math.max(Math.hypot(vlong, vlat), RELAX_FLOOR * c.speedScale) / sp.R;
     w.lagY += (vlat / vden / S.tanAp - w.lagY) * Math.min(1, rolled / (1 + rolled / 2));
@@ -514,6 +529,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       w.heap = ct.heap ? w.heap + (s2 * s2 - w.heap) * Math.min(1, dt * moved / HEAP_BUILD) : 0;
     }
     Fl -= (S.rr + FLAT_RR * flat) * Fn * clamp(vlong, -1, 1);
+    if (soil) Fl -= compaction(soil, c.env.gravity, w.sink, TREAD) * clamp(vlong, -1, 1);      // pressing the rut
     // deep ground drags on the wheel whichever way it moves
     const tvx = ct.vx - nx * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvy = ct.vy - ny * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvz = ct.vz - nz * (ct.vx * nx + ct.vy * ny + ct.vz * nz);
     addForce(ct.px, ct.py, ct.pz, dx * Fl + sx * Fs + nx * Fn - ct.drag * tvx, dy * Fl + sy * Fs + ny * Fn - ct.drag * tvy, dz * Fl + sz * Fs + nz * Fn - ct.drag * tvz);
