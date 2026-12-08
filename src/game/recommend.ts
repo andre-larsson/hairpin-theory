@@ -80,25 +80,27 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, surface: Surf
   const b = basisOf(vehicle, env), g = env.gravity, setUp = vehicle.setupGravity === g, v = Math.round(b.reach);
   const share = Math.round(vehicle.brakeF / (vehicle.brakeF + vehicle.brakeR) * 100);
   const saves = wingSaves(b);
-  const wing = !(env.airDensity > 0) ? 'None: there is no air here (0 kg/m³), so a wing gives no grip.'
-    : saves < SPREAD ? `None: in ${n3(env.airDensity)} kg/m³ of air a wing at half saves ${pc(Math.max(0, saves))} at most, less than one run differs from the next.`
-    : `None: a wing at half saves ${pc(saves)} at most, at ${v} m/s, and loads only the rear wheels (${pc(b.rear)} more), so the car runs wide.`;
+  // each why is a sentence of its own, which names the setting and what is recommended for it, so that it can be read
+  // apart from the others (the menu's setup card lists them)
+  const wing = !(env.airDensity > 0) ? 'No rear wing: there is no air here (0 kg/m³), so a wing gives no grip.'
+    : saves < SPREAD ? `No rear wing: in ${n3(env.airDensity)} kg/m³ of air a wing at half saves ${pc(Math.max(0, saves))} at most, less than one run differs from the next.`
+    : `No rear wing: one at half saves ${pc(saves)} at most, at ${v} m/s, and loads only the rear wheels (${pc(b.rear)} more), so the car runs wide.`;
   const set = setUp ? `set for this gravity, ${n3(g)} m/s²` : `set for ${n3(vehicle.setupGravity)} m/s², not ${n3(g)}`;
   return {
     wing: -1, tune: { ...AS_BUILT },
     why: {
       wing,
-      ride: `As built: the centre of mass ${Math.round(vehicle.setups[surface].cgH * 100)} cm up; ${cm(1)} or ${cm(2)} cm higher or lower did not make both drivers quicker.`,
+      ride: `The ride height as built, the centre of mass ${Math.round(vehicle.setups[surface].cgH * 100)} cm up: ${cm(1)} or ${cm(2)} cm higher or lower did not make both drivers quicker.`,
       springs: setUp
-        ? `As built: the springs are ${set}; a step or two softer or stiffer did not make both drivers quicker.`
-        : `As built: the springs are ${set}; set the car up for this gravity first.`,
-      brakes: `As built: ${share}% of the braking at the front; ${pts(1)} or ${pts(2)} points either way did not make both drivers quicker.`,
+        ? `The springs as built, ${set}: a step or two softer or stiffer did not make both drivers quicker.`
+        : `The springs as built, ${set}: set the car up for this gravity first.`,
+      brakes: `The brakes as built, ${share}% of the braking at the front: ${pts(1)} or ${pts(2)} points either way did not make both drivers quicker.`,
       diff: setUp
-        ? `As built: the differentials are ${set}; tighter or looser did not make both drivers quicker.`
-        : `As built: the differentials are ${set}; set the car up for this gravity first.`,
+        ? `The differentials as built, ${set}: tighter or looser did not make both drivers quicker.`
+        : `The differentials as built, ${set}: set the car up for this gravity first.`,
       gearing: b.gears > b.reach * 1.01
-        ? `As built: the last gear reaches ${Math.round(b.gears)} m/s, past the ${v} m/s the car reaches here; shorter or longer did not help both drivers.`
-        : `As built: the last gear tops out at ${Math.round(b.gears)} m/s; shorter or longer did not make both drivers quicker.`,
+        ? `The gearing as built: the last gear reaches ${Math.round(b.gears)} m/s, past the ${v} m/s the car reaches here, and no other helped both drivers.`
+        : `The gearing as built: the last gear tops out at ${Math.round(b.gears)} m/s, and shorter or longer did not make both drivers quicker.`,
     },
   };
 }

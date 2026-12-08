@@ -212,7 +212,7 @@ function boot(query: URLSearchParams): void {
   const routeFor = (def: StageDef, land: Land): Route => {
     const ground = def.dome ? DOME_FLOOR : land, key = `${def.id}/${ground.id}`;
     let r = routes.get(key);
-    if (!r) { r = routeOf(stage.def.id === def.id && stage.land === ground ? stage : buildStage(landStage(def, ground)) as Stage); routes.set(key, r); }
+    if (!r) { r = routeOf(stage.def.id === def.id && stage.land === ground ? stage : buildStage(landStage(def, ground))); routes.set(key, r); }
     return r;
   };
   const context = (): MenuContext => ({

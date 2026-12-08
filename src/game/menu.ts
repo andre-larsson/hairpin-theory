@@ -22,12 +22,12 @@
 import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, type StageDef } from '../sim/stage.ts';
-import { BUILD_KEYS, TUNE_KEYS, VEHICLES, setUpFor, withBuild, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { BUILD_KEYS, TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldFacts } from './atlas.ts';
 import {
-  buildRows, buildWhy, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
-  stepRow, trackIn, trackRows, trackWhy, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
+  buildOf, buildRows, buildWhy, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
+  stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { FIRST_TRACK } from './own.ts';
@@ -93,8 +93,9 @@ export interface Card {
   route: Route | null;
   facts: Fact[];
   lines: string[];
-  /** A table, a row of cells each, with the driver's row marked; a row of one cell is a heading. */
-  table: { cells: string[]; mark: boolean }[];
+  /** A table, a row of cells each, with the driver's row marked; a row of one cell is a heading, and a row with `head`
+   *  names the columns. */
+  table: { cells: string[]; mark: boolean; head?: boolean }[];
   note: string;
 }
 /** A key and what it does here; "Enter/Esc" is two keys that do the same. */
@@ -120,6 +121,8 @@ export interface MenuResult { state: MenuState; act: MenuAct }
 
 /** "the Moon", "Mars". */
 const the = (w: Environment): string => w.id === 'moon' ? 'the Moon' : w.name;
+/** The world a choice runs on, in a sentence: "the Moon", or "this world" for a world of the driver's own. */
+const placeOf = (r: Run): string => r.world === r.home ? the(r.home) : 'this world';
 const changed = (c: Custom): boolean => !!c.gravity || c.air !== 1 || !!c.temperature;
 const customOf = (c: Choice): Custom => ({ world: c.world, gravity: c.gravity, air: c.air, temperature: c.temperature });
 const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.track, reverse: c.reverse });
@@ -133,7 +136,7 @@ const stagesIn = (x: RallyDef): number => x.loops.reduce((n, l) => n + l.length,
 /** A course as it is on a land: under a dome, on the dome's floor. */
 const onLand = (def: StageDef, land: Land): StageDef => landStage(def, def.dome ? DOME_FLOOR : land);
 const lengthOf = (def: StageDef, land: Land): string => `${def.km} km of ${onLand(def, land).label.toLowerCase()}`;
-const n3 = (x: number): number => +x.toPrecision(3);
+const n3 = (x: number): number => +x.toPrecision(3), n2 = (x: number): number => +x.toPrecision(2);
 /** "In the road" of "in the road". */
 const sentence = (s: string): string => s ? s[0]!.toUpperCase() + s.slice(1) : s;
 
@@ -182,15 +185,11 @@ const WORLD_LINES: Readonly<Record<string, string>> = {
   titan: 'A seventh of Earth\'s gravity under air four and a half times as thick: drag and downforce count for more than anywhere.',
   lhs1140b: 'Nearly twice Earth\'s gravity, on snow over a frozen ocean, under a red dwarf that stands still in the sky.',
 };
-/** What a world's ground is: "Regolith", "Gravel and snow". */
-function groundOf(land: Land): string {
-  const s = land.looseName + (land.snow && !land.looseSnow && land.snowName !== land.looseName ? ` and ${land.snowName}` : '');
-  return s[0]! + s.slice(1).toLowerCase();
-}
-/** The cars that run on a world's open stages: "Electric", "All four". */
-function carsOn(c: Choice): string {
-  const r = resolve({ ...c, rally: '', day: '', track: '', land: '', stage: 0 }), able = VEHICLES.filter(v => !r.refused.has(v.id));
-  return able.length === VEHICLES.length ? 'All four' : able.map(v => v.name).join(', ') || 'None';
+/** A world's facts for its card (atlas.ts: worldFacts), each once: what it is goes under the card's title, and the
+ *  line of how it drives is the card's own. The custom world is nowhere, even while it is a world as it is. */
+function factsOf(w: Environment, custom = false): { facts: Fact[]; driving: string } {
+  const all = worldFacts(w), apart = ['Body', 'Driving', ...(custom ? ['Distance'] : [])];
+  return { facts: all.filter(f => !apart.includes(f.label)), driving: all.find(f => f.label === 'Driving')?.value ?? '' };
 }
 
 // ---- the lines of a screen: a row and what the keys do on it ----
@@ -293,7 +292,7 @@ function stageItems(c: Choice, r: Run): StageItem[] {
 /** The stage item that a choice runs, by its id. */
 const stageId = (c: Choice): string => c.track ? 'own' : c.land && LAND_STAGES.some(d => d.id === c.land && d.world === c.world) ? 'land:' + c.land : 'course:' + COURSES[c.stage]!.id;
 
-const presetName = (p: Preset, r: Run): string => p === 'recommended' ? `Recommended for ${r.world === r.home ? the(r.home) : 'this world'}` : p === 'built' ? 'As built' : 'Your own';
+const presetName = (p: Preset, r: Run): string => p === 'recommended' ? `Recommended for ${placeOf(r)}` : p === 'built' ? 'As built' : 'Your own';
 /** The presets that the setup row steps through: your own only while there is one that is neither of the others. */
 function presets(s: MenuState): Preset[] {
   const rec = recommendedChoice(s.choice), own = s.preset === 'own' ? ownOf(s.choice) : s.own;
@@ -394,17 +393,16 @@ function mapLines(s: MenuState): Line[] {
     return line({
       id: b.id, label: b.name, value: w ? `${n3(w.gravity)} m/s²` : customText(s.custom), current: b.id === chosen,
       pick: t => withChoice(t, w ? worldChoice(t.choice, w.id) : { ...t.choice, ...t.custom }),
-      enter: () => w ? leave(s, true) : open(s, 'custom', 'based'), note: w ? WORLD_LINES[w.id] ?? '' : 'A world with a gravity, an air and a temperature of your own, based on one of the five. Enter sets it.',
+      enter: () => w ? leave(s, true) : open(s, 'custom', 'based'),
     });
   });
 }
+/** A world's card on the map: its name, what it is, its facts, and how it drives. */
 function mapCard(s: MenuState, l: Line): Card {
   const b = BODIES.find(x => x.id === l.id)!, custom = b.id === CUSTOM, c = custom ? { ...s.choice, ...s.custom } : worldChoice(s.choice, b.world);
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, w = custom ? ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature) : home;
-  return {
-    title: b.name, sub: custom ? customText(s.custom) || `Based on ${home.name}, as it is` : b.what, route: null,
-    facts: [...worldFacts(w), { label: 'Ground', value: groundOf(w.land) }, { label: 'Cars', value: carsOn(c) }], lines: [], table: [], note: l.note,
-  };
+  const { facts, driving } = factsOf(w, custom);
+  return { title: b.name, sub: custom ? customText(s.custom) || `Based on ${home.name}, as it is` : b.what, route: null, facts, lines: [], table: [], note: driving };
 }
 
 // The custom world.
@@ -425,12 +423,11 @@ function customLines(s: MenuState): Line[] {
     line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
   ];
 }
+/** The world that results: its facts and how it drives (the title is set in capitals, so what it is made of, with its
+ *  units, is in the facts), and what the row sets. */
 function customCard(s: MenuState, l: Line): Card {
-  const r = resolve(s.choice);
-  return {
-    title: customText(s.choice) || `${r.home.name} as it is`, sub: 'Custom world', route: null,
-    facts: [...worldFacts(r.world), { label: 'Cars', value: carsOn(s.choice) }], lines: [], table: [], note: l.note,
-  };
+  const r = resolve(s.choice), { facts, driving } = factsOf(r.world, true);
+  return { title: `${r.home.name}${changed(s.choice) ? ' · custom' : ' as it is'}`, sub: '', route: null, facts, lines: [driving], table: [], note: l.note };
 }
 
 // Stage.
@@ -456,11 +453,11 @@ function stageLines(s: MenuState): Line[] {
     }),
   ];
 }
-/** A stage's card: its route, its name, its length and ground, its climb and descent, and the best time with this car. */
+/** A stage's card: its route (which says the climb and the descent), its name, its length and ground, and the best time
+ *  with this car. */
 function courseCard(def: StageDef, land: Land, best: string, note: string, ctx: MenuContext): Card {
-  const route = ctx.route(def, land), facts: Fact[] = [{ label: 'Length', value: `${def.km} km` }, { label: 'Ground', value: onLand(def, land).label.toLowerCase() }];
-  if (route) facts.push({ label: 'Climb', value: `${Math.round(route.up)} m` }, { label: 'Descent', value: `${Math.round(route.down)} m` });
-  facts.push({ label: 'Best', value: best || 'No time yet with this car' });
+  const route = ctx.route(def, land);
+  const facts: Fact[] = [{ label: 'Length', value: `${def.km} km` }, { label: 'Ground', value: onLand(def, land).label.toLowerCase() }, { label: 'Best', value: best || 'No time yet with this car' }];
   return { title: onLand(def, land).name, sub: def.dome ? 'Under a dome' : def.form ? 'On this world\'s land' : def.reverse ? 'The other way' : '', route, facts, lines: [], table: [], note };
 }
 function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
@@ -505,7 +502,8 @@ function carCard(s: MenuState, l: Line): Card {
   const engine = v.powertrain === 'electric' ? (v.front && v.rear ? 'A motor on each axle' : 'One motor') : v.turbo > 0 ? 'Engine with a turbo' : 'Engine, no turbo';
   const here = c.setUp && v.setupGravity !== VEHICLES[0]!.setupGravity ? `As it runs here: set up for ${n3(r.env.gravity)} m/s², its power in proportion, so that the tyres get as much of what they can hold as on Earth.` : '';
   return {
-    title: VEHICLES.find(x => 'car:' + x.id === l.id)?.name ?? v.name, sub: drive + ' · ' + engine.toLowerCase(), route: null,
+    // the drive, where the car's name does not already say it
+    title: v.name, sub: v.name.toLowerCase().includes(drive.split(' ')[0]!.toLowerCase()) ? engine : drive + ' · ' + engine.toLowerCase(), route: null,
     facts: [
       { label: 'Power', value: `${Math.round(kw(v))} kW`, share: kw(v) / most(kw) },
       { label: 'Mass', value: `${Math.round(v.mass)} kg`, share: v.mass / most(x => x.mass) },
@@ -523,7 +521,7 @@ const WING_WHY = 'More grip in fast corners for more drag on the straights, in p
 const TUNE_LABELS: Record<keyof Tune, string> = { ride: 'Ride height', springs: 'Springs', brakes: 'Front brakes', diff: 'Differentials', gearing: 'Gearing' };
 
 function setupLines(s: MenuState): Line[] {
-  const c = s.choice, r = resolve(c), ps = presets(s), done = () => leave(s, true), rec = s.preset === 'recommended' ? recommendationOf(c) : null;
+  const c = s.choice, r = resolve(c), ps = presets(s), done = () => leave(s, true);
   const earth = Math.abs(r.env.gravity - r.base.setupGravity) < 1e-9;
   const wingAt = WING_NAMES.findIndex(([, x]) => x === c.wing);
   const tune = tuneRows(c), tuneNotes = tuneWhy(c), build = buildRows(c), buildNotes = buildWhy(c);
@@ -531,13 +529,13 @@ function setupLines(s: MenuState): Line[] {
   return [
     line({ id: 'preset', label: 'Preset', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: done, note: PRESET_NOTES[s.preset] }),
     line({
-      id: 'gravity', label: 'Set up', value: c.setUp ? `For ${the(r.home)}` : 'As on Earth', group: `The car on ${the(r.home)}`, step: () => withChoice(s, { ...c, setUp: !c.setUp }), enter: done,
+      id: 'gravity', label: 'Set up', value: c.setUp ? `For ${placeOf(r)}` : 'As on Earth', group: `The car on ${placeOf(r)}`, step: () => withChoice(s, { ...c, setUp: !c.setUp }), enter: done,
       off: earth ? 'The cars are built for Earth\'s gravity: here there is nothing to set them up for.' : '',
-      note: 'The springs, the engine or the motors and the brakes, set up for the gravity so that the car does here what it does on Earth; or as they are on Earth.',
+      note: `Set up for the gravity, the car is Earth's with every speed by the square root of the gravity's share (×${n2(Math.sqrt(r.env.gravity / r.base.setupGravity))}): its springs carry it at the same height, its brakes and its couplings hold the wheels as much, and its gears reach their limit at the same share of its top speed. The anti-roll bars change with the springs, and the rear with the front.`,
     }),
     line({
       id: 'wing', label: 'Rear wing', value: wingAt >= 0 ? WING_NAMES[wingAt]![0] : `${Math.round(c.wing * 100)}%`, group: 'Aero',
-      gauge: { steps: WING_NAMES.length, at: wingAt, built: 0 }, enter: done, note: [WING_WHY, rec?.why.wing ?? ''].filter(Boolean).join(' '),
+      gauge: { steps: WING_NAMES.length, at: wingAt, built: 0 }, enter: done, note: WING_WHY,
       // from a setting between the steps (an address's ?wing=0.6), to the step past it that way
       step: d => {
         const i = wingAt >= 0 ? wingAt + d : d > 0 ? WING_NAMES.findIndex(([, x]) => x > c.wing) : WING_NAMES.findLastIndex(([, x]) => x < c.wing);
@@ -547,8 +545,7 @@ function setupLines(s: MenuState): Line[] {
     ...TUNE_KEYS.map((k, i) => {
       const items = tune[i]!.items, at = items.findIndex(x => x.current);
       return line({
-        id: 'tune:' + k, label: TUNE_LABELS[k], value: items[at]?.name ?? String(c[k]), group: i ? '' : 'Setup', gauge: gaugeOf(items, 2), enter: done,
-        note: [tuneNotes[i]!, rec?.why[k] ?? ''].filter(Boolean).join(' '),
+        id: 'tune:' + k, label: TUNE_LABELS[k], value: items[at]?.name ?? String(c[k]), group: i ? '' : 'Setup', gauge: gaugeOf(items, 2), enter: done, note: tuneNotes[i]!,
         step: d => { const j = at < 0 ? -1 : at + d; return j < 0 || j >= items.length ? null : ownSetup(s, items[j]!.choice); },
       });
     }),
@@ -562,18 +559,46 @@ function setupLines(s: MenuState): Line[] {
     line({ id: 'done', label: 'Done', action: true, enter: done }),
   ];
 }
+/** What setting the car up for the world's gravity (vehicle.ts: setUpFor) changes on it, in its build and with the
+ *  driver's setup: a row for each thing, as on Earth and as set up, under a row that names the columns. The numbers
+ *  are the front's where the rear changes alike; the centre of mass rests where makeCar (physics.ts) puts it, as the
+ *  springs press in under the weight here. */
+function setUpTable(c: Choice, r: Run): Card['table'] {
+  const g = r.env.gravity, built = withBuild(r.base, buildOf(c)), surface = r.onLand.surface;
+  const cars = [withTune(built, tuneOf(c)), withTune(setUpFor(built, g), tuneOf(c))];
+  const rests = (v: Vehicle): number => {
+    const su = v.setups[surface], L = v.a + v.b, k = (v.setupGravity - g) * v.mass / 2 / L;
+    return su.cgH + (v.b * k * v.b / su.kf + v.a * k * v.a / su.kr) / L;
+  };
+  // the most that the differentials' couplings pass, of the one that passes most
+  const coupling = (v: Vehicle): number => Math.max(v.diffFMax, v.diffRMax, v.powertrain === 'combustion' ? v.diffCMax : 0);
+  const row = (label: string, f: (v: Vehicle) => string): Card['table'][number] => ({ cells: [label, ...cars.map(f)], mark: false });
+  return [
+    { cells: ['', 'As on Earth', `For ${placeOf(r)}`], mark: false, head: true },
+    row('Springs, front', v => `${n2(v.setups[surface].kf / 1000)} N/mm`),
+    row('Springs, rear', v => `${n2(v.setups[surface].kr / 1000)} N/mm`),
+    row('Dampers, front', v => `${n2(v.setups[surface].cb / 1000)} kN·s/m`),
+    row('Centre of mass', v => `${Math.round(rests(v) * 100)} cm up`),
+    row('Brakes, front', v => `${n2(v.brakeF)} N·m`),
+    row('Differentials', v => `${n2(coupling(v))} N·m`),
+    row('Power', v => `${Math.round(powerOf(v) / 1000)} kW`),
+    row('Geared for', v => `${Math.round(limitSpeed(v) * 3.6)} km/h`),
+    row('Tyres made for', v => `${n2(v.tyres[surface].load / 1000)} kN`),
+  ];
+}
+
 function setupCard(s: MenuState, l: Line): Card {
-  const c = s.choice, r = resolve(c), rec = recommendationOf(c), tune = tuneRows(c);
+  const c = s.choice, r = resolve(c), rec = recommendationOf(c), tune = tuneRows(c), card: Card = { title: l.label, sub: '', route: null, facts: [], lines: [], table: [], note: l.off || l.note };
   const recName = (k: keyof Tune): string => tune[TUNE_KEYS.indexOf(k)]!.items[rec.tune[k] + 2]?.name ?? String(rec.tune[k]);
-  const recWing = WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%`;
-  const facts: Fact[] = [];
-  if (l.id === 'wing') facts.push({ label: 'Recommended', value: recWing });
-  const k = l.id.startsWith('tune:') ? l.id.slice(5) as keyof Tune : null;
-  if (k) facts.push({ label: 'Recommended', value: recName(k) });
-  // on the preset's row, what the recommendation sets; why, on each row's own card
-  const table = l.id === 'preset'
-    ? [{ cells: ['Recommended'], mark: false }, { cells: ['Rear wing', recWing], mark: false }, ...TUNE_KEYS.map(q => ({ cells: [TUNE_LABELS[q], recName(q)], mark: false }))] : [];
-  return { title: l.id === 'done' ? 'Setup' : l.label, sub: l.id === 'done' ? `${r.base.name} on ${the(r.home)}` : l.value, route: null, facts, lines: [], table, note: l.off || l.note };
+  const k = l.id === 'wing' ? 'wing' : l.id.startsWith('tune:') ? l.id.slice(5) as keyof Tune : null;
+  // the preset's row: what is recommended here, each with its reason; each setting's row: what is recommended for it,
+  // with its reason while the preset is the recommendation
+  if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: (['wing', ...TUNE_KEYS] as const).map(q => rec.why[q]) };
+  if (k && s.preset === 'recommended') return { ...card, lines: [rec.why[k]] };
+  if (k) return { ...card, facts: [{ label: 'Recommended', value: k === 'wing' ? WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%` : recName(k) }] };
+  if (l.id === 'gravity' && !l.off) return { ...card, table: setUpTable(c, r) };
+  if (l.id === 'done') return { ...card, title: 'Setup', sub: `${r.base.name} on ${placeOf(r)}` };
+  return card;
 }
 
 // ---- the screens ----
@@ -600,7 +625,7 @@ const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event'
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'hub') return [MOVE, CHANGE, { key: 'Enter', does: 'choose' }, ...(ctx.running ? [{ key: 'Esc', does: 'back to the run' }] : [])];
-  if (s.screen === 'map') return [{ key: '← →', does: 'worlds' }, { key: '↑ ↓', does: 'custom world' }, { key: 'Enter', does: 'keep' }, { key: 'Esc', does: 'as it was' }];
+  if (s.screen === 'map') return [{ key: '← →', does: 'worlds' }, { key: '↑ ↓', does: 'custom world' }, { key: 'Enter', does: s.focus === CUSTOM ? 'set it' : 'keep' }, { key: 'Esc', does: 'as it was' }];
   // a rally's stages, to read
   if (s.screen === 'stage' && rallyOf(s.choice)) return [MOVE, { key: 'Enter/Esc', does: 'back' }];
   if (CHOOSE_ONE.includes(s.screen)) return [{ key: '↑ ↓', does: 'choose' }, ...(s.screen === 'stage' ? [CHANGE] : []), { key: 'Enter', does: 'keep' }, { key: 'Esc', does: 'as it was' }];

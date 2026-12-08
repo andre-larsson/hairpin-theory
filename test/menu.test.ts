@@ -147,7 +147,8 @@ test('the map: ← → in order of distance, ↑ to the custom world and back; E
   assert.equal(s.screen, 'custom');
   s = keys(s, ['down', 'right', 'right']).s;
   assert.ok(s.choice.gravity > 0);
-  assert.match(screen(s).card.title, /^Mars with \d/);
+  assert.equal(screen(s).card.title, 'Mars · custom');
+  assert.ok(screen(s).card.facts.some(f => f.label === 'Gravity' && f.value === `${s.choice.gravity} m/s²`), 'the card has the gravity that results');
   s = keys(s, ['back']).s;
   assert.equal(s.screen, 'map'); assert.equal(screen(s).chart!.chosen, 'custom'); assert.match(screen(s).chart!.custom, /^Mars with/);
   // to Earth and back up to the custom world: it is as it was set
@@ -167,6 +168,22 @@ test('the map: ← → in order of distance, ↑ to the custom world and back; E
   const m = keys(to(openMenu(FIRST_CHOICE, false), 'world'), ['enter']).s, once = pickBody(m, 'titan', idle).state;
   assert.equal(once.choice.world, 'titan'); assert.equal(once.screen, 'map');
   assert.equal(pickBody(once, 'titan', idle).state.screen, 'hub');
+});
+
+test('the cards say each thing once: a world\'s on the map, a stage\'s with its route', () => {
+  // a world: its name, what it is under it, its facts once each, and how it drives as the note
+  for (const id of ['earth', 'moon', 'mars', 'titan', 'lhs1140b', 'custom']) {
+    let s = keys(to(openMenu(FIRST_CHOICE, false), 'world'), ['enter']).s;
+    for (let i = 0; i < 6 && screen(s).chart!.focus !== id; i++) s = pressMenu(s, id === 'custom' ? 'up' : 'right', idle).state;
+    const card = screen(s).card, labels = card.facts.map(f => f.label);
+    assert.deepEqual(labels, id === 'custom' ? ['Gravity', 'Air', 'By day', 'Ground', 'Cars'] : ['Distance', 'Gravity', 'Air', 'By day', 'Ground', 'Cars'], id);
+    assert.ok(card.sub && !card.facts.some(f => f.value === card.sub), `${id}: what it is, once`);
+    assert.match(card.note, /^Corners /, id);
+  }
+  // a stage: the route says how far it climbs and descends, so the facts do not
+  const ctx: MenuContext = { ...idle, route: () => ({ up: 78, down: 70 }) as unknown as ReturnType<MenuContext['route']> };
+  const st = keys(to(openMenu(FIRST_CHOICE, false), 'stage', ctx), ['enter'], ctx).s, card = screen(st, ctx).card;
+  assert.ok(card.route); assert.deepEqual(card.facts.map(f => f.label), ['Length', 'Ground', 'Best']);
 });
 
 test('the setup: a new visit\'s choice is the recommendation, which follows the world; a change is your own until a preset is chosen', () => {
@@ -206,6 +223,34 @@ test('the setup: a new visit\'s choice is the recommendation, which follows the 
   // a click on a setting's row steps it, and the setup screen stays open
   const c = clickMenu(w, screen(w).rows.findIndex(r => r.id === 'tune:ride'), 0, idle).state;
   assert.equal(c.screen, 'setup'); assert.equal(c.choice.ride, named.ride + 1);
+});
+
+test('the setup\'s cards: what being set up for the gravity changes on the car, and each recommendation with its reason', () => {
+  const moon: Choice = { ...FIRST_CHOICE, world: 'moon', car: 'electric' }, s = keys(to(openMenu(moon, false, true), 'setup'), ['enter']).s;
+  // the preset's card: each of the six with its reason, a sentence that names it
+  const preset = screen(s).card, rec = recommendationOf(s.choice);
+  assert.equal(preset.title, 'Recommended for the Moon');
+  assert.deepEqual(preset.lines, [rec.why.wing, ...TUNE_KEYS.map(k => rec.why[k])]);
+  ['rear wing', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(preset.lines[i]!.toLowerCase().startsWith('the ' + name) || preset.lines[i]!.toLowerCase().startsWith('no ' + name), preset.lines[i]));
+  // the set up row: as on Earth and for the Moon, by the gravity's share and its square root (vehicle.ts: setUpFor)
+  const g = keys(s, ['down']).s, card = screen(g).card, r = 1.62 / 9.81, num = (cell: string): number => +cell.replace(/[^\d.]/g, '');
+  assert.equal(focused(g).id, 'gravity'); assert.deepEqual(card.table[0]!.cells, ['', 'As on Earth', 'For the Moon']);
+  const row = (label: string): string[] => card.table.find(t => t.cells[0] === label)!.cells;
+  const near = (got: number, want: number, label: string): void => assert.ok(Math.abs(got / want - 1) < 0.06, `${label}: ${got}, not ${want}`);
+  const ev = VEHICLES.find(v => v.id === 'electric')!;
+  near(num(row('Springs, front')[1]!), ev.setups.gravel.kf / 1000, 'springs as on Earth');
+  near(num(row('Springs, front')[2]!), ev.setups.gravel.kf / 1000 * r, 'springs set up');
+  near(num(row('Dampers, front')[2]!) / num(row('Dampers, front')[1]!), Math.sqrt(r), 'dampers');
+  near(num(row('Brakes, front')[2]!) / num(row('Brakes, front')[1]!), r, 'brakes');
+  near(num(row('Power')[2]!) / num(row('Power')[1]!), r * Math.sqrt(r), 'power');
+  near(num(row('Geared for')[2]!) / num(row('Geared for')[1]!), Math.sqrt(r), 'gearing');
+  // set up, the car rests where it rests on Earth; on Earth's springs it stands higher under the Moon's weight
+  assert.equal(row('Centre of mass')[2], `${Math.round(ev.setups.gravel.cgH * 100)} cm up`);
+  const L = ev.a + ev.b, lift = (9.81 - 1.62) * ev.mass / 2 / L * (ev.b ** 2 / ev.setups.gravel.kf + ev.a ** 2 / ev.setups.gravel.kr) / L;
+  assert.equal(row('Centre of mass')[1], `${Math.round((ev.setups.gravel.cgH + lift) * 100)} cm up`);
+  // on a setting's row with the preset the recommendation: its reason, and no figure that says it again
+  const ride = keys(s, ['down', 'down', 'down']).s;
+  assert.equal(focused(ride).id, 'tune:ride'); assert.deepEqual(screen(ride).card.lines, [rec.why.ride]); assert.deepEqual(screen(ride).card.facts, []);
 });
 
 test('a stage of your own: Enter on it opens its screen; its changes are kept, back to the stages and to the hub', () => {

@@ -192,6 +192,9 @@ test('a world\'s card says how far it is, its numbers, and the cars that the res
     assert.ok(fact(w, 'Ground').toLowerCase().startsWith(w.land.looseName.toLowerCase()), `${w.id}: ${fact(w, 'Ground')}`);
   }
   assert.equal(fact(MOON, 'Air'), 'None');
+  // below freezing, a minus sign (U+2212), not a hyphen: Titan's 94 K and a world of the driver's own at 50 K
+  assert.equal(fact(TITAN, 'By day'), '−179 °C');
+  assert.equal(fact(ownWorld(EARTH, EARTH.gravity, EARTH.airDensity, 50), 'By day'), '−223 °C');
   assert.equal(fact(EARTH, 'Cars'), 'Every car');
   assert.equal(fact(MARS, 'Cars'), 'Electric only; every car under a dome');
 });

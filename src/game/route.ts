@@ -2,7 +2,7 @@
 // it, where its ground changes, and its height along it, with the metres it climbs and descends. Numbers only;
 // src/ui/route.ts draws it.
 
-import { DS, type Stage, type Surface } from '../sim/stage.ts';
+import { DS, type Road, type Surface } from '../sim/stage.ts';
 
 export interface Route {
   /** The road's middle from the start line to the finish, seen from above with north (−z) up, fitted into a square
@@ -47,12 +47,13 @@ export function scaleBar(across: number): number {
   return [5, 2, 1].map(k => k * ten).find(m => m <= most) ?? ten;
 }
 
-/** The route of `stage` in `samples` samples, by default one every ROUTE_STEP m or less. */
-export function routeOf(stage: Stage, samples = Math.ceil((stage.finishS - stage.startS) / ROUTE_STEP) + 1): Route {
-  const { startS, finishS, px, py, pz, tx, tz } = stage, len = finishS - startS, count = Math.max(2, Math.round(samples));
+/** The route of a stage's road (stage.ts: buildStage gives it, without the land a whole stage has), in `samples`
+ *  samples, by default one every ROUTE_STEP m or less. */
+export function routeOf(road: Road, samples = Math.ceil((road.finishS - road.startS) / ROUTE_STEP) + 1): Route {
+  const { startS, finishS, px, py, pz, tx, tz } = road, len = finishS - startS, count = Math.max(2, Math.round(samples));
   // a number of the road at s m along it, between the two samples round it
   const at = (a: Float32Array, s: number): number => {
-    const f = s / DS, i = Math.min(Math.max(Math.floor(f), 0), stage.n - 2), t = f - i;
+    const f = s / DS, i = Math.min(Math.max(Math.floor(f), 0), road.n - 2), t = f - i;
     return a[i]! + (a[i + 1]! - a[i]!) * t;
   };
   const sOf = (k: number): number => startS + len * k / (count - 1);
@@ -75,7 +76,7 @@ export function routeOf(stage: Stage, samples = Math.ceil((stage.finishS - stage
   climb(at(py, finishS));
 
   const splits = SPLIT_SHARES.map(share => startS + len * share);
-  const change = stage.parts?.change;
+  const change = road.parts?.change;
   return {
     line, start: place(xs[0]!, zs[0]!), finish: place(xs[count - 1]!, zs[count - 1]!),
     splits: splits.map(s => place(at(px, s), at(pz, s))),

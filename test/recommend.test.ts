@@ -28,7 +28,7 @@ test('with no air there is no wing, for any car, gravity and ground', () => {
   for (const g of [1, 1.62, 3.71, 9.81, 25]) for (const world of [ownWorld(MOON, g, 0), ownWorld(EARTH, g, 0)]) for (const v of VEHICLES) for (const s of SURFACES) {
     const r = recommendedFor(setUpFor(v, g), world, s);
     assert.equal(r.wing, -1, `${world.id} ${v.id} ${s}`);
-    assert.match(r.why.wing, /^None/);
+    assert.match(r.why.wing, /^No rear wing/);
   }
 });
 

@@ -38,9 +38,9 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   foot.append(choice, keys);
   el.replaceChildren(head, body, foot);
   const atlas = createAtlas(chart, { pick: id => on.pick(id) });
-  // the card's parts
-  const route = make('div', 'route'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
-  card.append(route, cardTitle, cardSub, facts, lines, table, note);
+  // the card's parts: the figure holds a stage's route, which src/ui/route.ts draws in a box of its own
+  const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
+  card.append(figure, cardTitle, cardSub, facts, lines, table, note);
   let shownRoute: Card['route'] | undefined, was = '';
 
   const rowOf = (r: MenuRow, n: number, focus: boolean): HTMLButtonElement => {
@@ -66,8 +66,8 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   };
 
   const showCard = (c: Card): void => {
-    if (c.route !== shownRoute) { drawRoute(route, c.route); shownRoute = c.route; }
-    route.hidden = !c.route;
+    if (c.route !== shownRoute) { drawRoute(figure, c.route); shownRoute = c.route; }
+    figure.hidden = !c.route;
     cardTitle.textContent = c.title; cardSub.textContent = c.sub; cardSub.hidden = !c.sub;
     facts.replaceChildren(...c.facts.map(f => {
       const d = make('div', 'fact'), dt = make('dt', '', f.label), dd = make('dd', '', f.value);
@@ -76,13 +76,15 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       return d;
     }));
     lines.replaceChildren(...c.lines.map(t => make('p', '', t)));
-    // a row of one cell is a heading over those under it, as wide as the table
+    // a row of one cell is a heading over those under it, as wide as the table; a row that names the columns is the
+    // table's head, and then the columns after the first are figures, set to the right
     const columns = Math.max(1, ...c.table.map(r => r.cells.length));
     table.replaceChildren(...c.table.map(r => {
-      const head = r.cells.length === 1, tr = make('tr', [r.mark ? 'mark' : '', head ? 'heading' : ''].filter(Boolean).join(' '));
-      tr.append(...r.cells.map(t => { const td = make('td', '', t); if (head) td.colSpan = columns; return td; }));
+      const head = r.cells.length === 1, tr = make('tr', [r.mark ? 'mark' : '', head ? 'heading' : '', r.head ? 'head' : ''].filter(Boolean).join(' '));
+      tr.append(...r.cells.map(t => { const td = make(r.head ? 'th' : 'td', '', t); if (head) td.colSpan = columns; return td; }));
       return tr;
     }));
+    table.classList.toggle('columns', c.table.some(r => r.head));
     table.hidden = !c.table.length;
     note.textContent = c.note; note.hidden = !c.note;
   };
