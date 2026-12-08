@@ -8,6 +8,7 @@
 // the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
+//                                         [--service-shot out/service.png]
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
 // window's (1280x720 if not given).
@@ -23,7 +24,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number);
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -80,7 +81,7 @@ try {
   await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
   const key = (type, code, vk) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: vk });
   const press = async (code, vk) => { await key('rawKeyDown', code, vk); await key('keyUp', code, vk); };
-  const VK = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const VK = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyF: 70 };
   const keysIn = async (...codes) => { for (const c of codes) await press(c, VK[c]); };
   // the menu as the page shows it: whether it is open, its rows, the row the keys are on, and its lines
   const menu = () => evaluate(`JSON.stringify((() => { const m = document.querySelector('#menu'), rows = [...m.querySelectorAll('.row')];
@@ -195,6 +196,42 @@ try {
     const lines = await evaluate(`[...document.querySelectorAll('#menu .line')].map(l => l.textContent).join(' | ')`);
     if (!/^FOREST AND HILLS · \d\d:\d\d\.\d$/.test(result.about) || lines.split(' | ').length < 4) problems.push('the rally\'s result is not as it should be: ' + result.about + ' ' + lines);
     console.log(`rally  ${tyres.about}, two spares; service: "${service.about}"; ${second.about}, tarmac; the result: "${result.about}": ${lines}`);
+  }
+  // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
+  // broken on the first stage that the second still has, and that the service repairs in 8 of its 30 minutes
+  if (!query) {
+    await send('Page.navigate', { url: site + '?rally=forest-hills&at=99999' });
+    await until('the rally\'s first tyres', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'tyres'; }, 100);
+    await keysIn('Enter');
+    const car = expr => evaluate(`(() => { const c = window.hairpin.car(); return ${expr}; })()`);
+    const message = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`);
+    const toFinish = async next => {
+      await key('rawKeyDown', 'ArrowUp', 38);
+      try { await until(`the finish: "${next}"`, async () => (await message()) === next, 400); } finally { await key('keyUp', 'ArrowUp', 38); }
+    };
+    await until('stage 1 to start', async () => !(await menu()).open && (await text('status')).includes('stage 1 of 4'), 100);
+    await car('c.parts.flat[2] = 1');
+    await keysIn('KeyF');
+    const fitted = await until('F to fit the spare', async () => { const m = await message(); return /^Spare fitted/.test(m) && m; }, 20);
+    if (await car('c.parts.flat[2]') !== 0 || !/no spare/.test(await text('status'))) problems.push('F did not fit the spare: ' + await text('status'));
+    await car('c.parts.damper[0] = 0.5');
+    await toFinish('Enter: the next stage');
+    await keysIn('Enter');
+    await until('stage 2 to start', async () => (await text('status')).includes('stage 2 of 4'), 100);
+    const carried = await car('c.parts.damper[0]');
+    if (carried !== 0.5) problems.push('the second stage\'s car has not the damper the first broke: ' + carried);
+    await toFinish('Enter: to service');
+    await keysIn('Enter');
+    await until('the service', async () => { const m = await menu(); return m.open && /^Service/.test(m.about); }, 100);
+    await keysIn('ArrowRight');
+    const service = await menu();
+    if (service.rows[0]?.label !== 'front left damper' || service.rows[0].on[0] !== 'Repair · 8 min' || service.about !== 'Service · 8 of 30 min') problems.push('the service is not as it should be: ' + JSON.stringify(service));
+    if (serviceShot) { mkdirSync(dirname(serviceShot), { recursive: true }); writeFileSync(serviceShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+    await keysIn('Enter', 'Enter');
+    await until('stage 3 to start', async () => (await text('status')).includes('stage 3 of 4'), 100);
+    const repaired = await car('c.parts.damper[0]');
+    if (repaired !== 0) problems.push('the service did not repair the damper: ' + repaired);
+    console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));

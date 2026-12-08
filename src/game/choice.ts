@@ -107,6 +107,17 @@ export function resolve(c: Choice): Run {
   };
 }
 
+/** What a rally's best time is kept under: the rally, the world in the weather and at the hour that any of its
+ *  courses offers (a course that does not offer them is driven clear and by day), and the car. The same for each of
+ *  its stages, whichever is chosen now. */
+export function rallyKeyOf(c: Choice): string {
+  const x = RALLIES.find(y => y.id === c.rally);
+  if (!x) throw new RangeError('no rally: ' + c.rally);
+  const runs = x.loops.flat().map(id => resolve({ ...c, stage: COURSES.findIndex(s => s.id === id) })), first = runs[0]!;
+  const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
+  return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, first.base.id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`), c.setUp);
+}
+
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */
 export const aboutRun = (r: Run): string => `${r.def.name} · ${r.def.km} km of ${r.onLand.label.toLowerCase()}${r.def.dome ? ' under a dome of Earth\'s air' : ''}`;
 

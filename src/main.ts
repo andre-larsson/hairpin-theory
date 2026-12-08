@@ -24,8 +24,8 @@ import { autoDrive, placeCar } from './sim/physics.ts';
 import { COURSES, type Stage, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
-import { bestKey, createBestTimes, type Best, type Store } from './game/best.ts';
-import { CHOICE_KEYS, aboutRun, choiceOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice, type Run } from './game/choice.ts';
+import { createBestTimes, type Best, type Store } from './game/best.ts';
+import { CHOICE_KEYS, aboutRun, choiceOf, rallyKeyOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice, type Run } from './game/choice.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
@@ -131,7 +131,7 @@ function boot(query: URLSearchParams): void {
     const hint = (action: string, backTo: string): string => KEYS.replace('{action}', action).replace('{back}', backTo);
     if (screen === 'menu') {
       const rows = rowsOf(draft), r = resolve(draft), focused = rows[focus], x = RALLIES.find(y => y.id === draft.rally);
-      const b = bests.get(x ? rallyKey(draft) : r.key);
+      const b = bests.get(x ? rallyKeyOf(draft) : r.key);
       const about = (x ? `${x.name} · ${x.loops.map(l => l.length).join(' and ')} stages in ${x.loops.length} loops, with ${x.service} min of service between them` : aboutRun(r))
         + ' · ' + (b ? `best ${formatTime(b.time)} with this car` : 'no best time yet with this car');
       return {
@@ -181,7 +181,6 @@ function boot(query: URLSearchParams): void {
     };
   };
   let resultNote = '';
-  const rallyKey = (c: Choice): string => { const r = resolve(c); return bestKey('rally:' + c.rally, r.env.id, r.base.id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`), c.setUp); };
   const show = (): void => {
     const b = build();
     menu.show(b.screen);
@@ -232,7 +231,7 @@ function boot(query: URLSearchParams): void {
     if (r.phase === 'stage') beginRallyStage();
     else if (r.phase === 'service') { repairs = new Set(); open('service'); }
     else {
-      const total = rallyTime(r), key = rallyKey(run.choice), was = bests.get(key);
+      const total = rallyTime(r), key = rallyKeyOf(run.choice), was = bests.get(key);
       const fresh = !skill && !at && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] });
       resultNote = fresh ? (was ? `A new best · ${formatDelta(total - was.time)}` : 'A first best time') : was ? `Best ${formatTime(was.time)} · ${formatDelta(total - was.time)}` : '';
       open('result');
@@ -271,7 +270,7 @@ function boot(query: URLSearchParams): void {
     if (code === 'KeyF' && rally) {
       const flat = race.car.parts.flat.some(f => f > 0);
       if (fitSpare(rally, race)) { say(`Spare fitted · +${SPARE_TIME / 60} min`, 2.5); showStatus(); }
-      else say(!rally.spares ? 'No spare' : !flat ? 'No flat tyre' : 'Stop to fit the spare', 1.5);
+      else say(!rally.spares ? 'No spare' : !flat ? 'No flat tyre' : race.phase === 'run' || race.phase === 'countdown' ? 'Stop to fit the spare' : 'The stage is over', 1.5);
       return true;
     }
     return false;
@@ -343,8 +342,9 @@ function boot(query: URLSearchParams): void {
   };
   window.addEventListener('resize', () => view.resize());
   view.resize();
-  // for tools/smoke.mjs: that a stage that is replaced frees what it held on the graphics card
-  Object.assign(window, { hairpin: { memory: () => view.memory() } });
+  // for tools/smoke.mjs: that a stage that is replaced frees what it held on the graphics card, and the car, to break
+  // its parts as a hit would and see that a rally carries them and its service repairs them
+  Object.assign(window, { hairpin: { memory: () => view.memory(), car: () => race.car } });
   requestAnimationFrame(frame);
 }
 

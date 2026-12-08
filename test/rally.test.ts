@@ -85,8 +85,13 @@ test('a spare: fitted only with the car standing and a flat, in the place of the
   startLoop(r, 'gravel', 2);
   const race = createRace(generateStage(courseOf(r)), rallyVehicle(r, CLASSIC), EARTH, { aids: true, auto: true });
   startStage(r, race);
-  assert.equal(fitSpare(r, race), false, 'before GO');
+  assert.equal(fitSpare(r, race), false, 'before GO, with no flat');
+  // before GO, a flat the last stage left: the spare goes on, and the time goes on the clock
+  race.car.parts.flat[1] = 1;
+  assert.equal(fitSpare(r, race), true); assert.equal(race.time, SPARE_TIME); assert.equal(r.spares, 1);
   while (race.phase === 'countdown') raceStep(race, IDLE, STEP);
+  assert.ok(race.time >= SPARE_TIME, 'GO keeps it');
+  r.spares = 2;
   assert.equal(fitSpare(r, race), false, 'no flat');
   race.car.parts.flat[3] = 1;
   const t = race.time;

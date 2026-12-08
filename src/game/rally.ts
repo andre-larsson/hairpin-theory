@@ -106,11 +106,12 @@ export function endStage(r: Rally, race: Race): void {
   r.phase = r.loop < r.def.loops.length ? 'service' : 'done';
 }
 
-/** On a stage, with the car standing: the spare goes on in place of the flat tyre that is worst, and the clock runs
- *  on for the time that takes. False where there is no spare, no flat or the car is moving. */
+/** With the car standing, on a stage or at its start: the spare goes on in place of the flat tyre that is worst, and
+ *  the time that takes goes on the stage's clock (at the start, a flat that the last stage left: the time is counted
+ *  as the crew's lateness at the start would be). False where there is no spare, no flat or the car is moving. */
 export function fitSpare(r: Rally, race: Race): boolean {
   const c = race.car, flat = c.parts.flat, worst = flat.indexOf(Math.max(...flat));
-  if (r.phase !== 'stage' || race.phase !== 'run' || r.spares < 1 || !(flat[worst]! > 0) || c.speed > 0.5) return false;
+  if (r.phase !== 'stage' || (race.phase !== 'run' && race.phase !== 'countdown') || r.spares < 1 || !(flat[worst]! > 0) || c.speed > 0.5) return false;
   flat[worst] = 0; r.spares--; race.time += SPARE_TIME;
   return true;
 }

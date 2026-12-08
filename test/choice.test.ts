@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RALLIES } from '../src/game/rally.ts';
-import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice } from '../src/game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, rallyKeyOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice } from '../src/game/choice.ts';
 import { bestKey } from '../src/game/best.ts';
 import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome } from '../src/sim/environment.ts';
 import { engineRuns } from '../src/sim/physics.ts';
@@ -85,5 +85,11 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.ok(rally[0]!.items.every(i => !i.current) && rally[2]!.items[1]!.current);
   assert.equal(rally[0]!.items[0]!.choice.rally, '');
   assert.equal(choiceOf(new URLSearchParams(paramsOf(rally[2]!.items[0]!.choice))).rally, RALLIES[0]!.id);
+  // a rally's best time is kept under one key whichever of its stages is chosen: SNOW AND ICE in the rain, whose
+  // frost-line is driven clear (no rain on snow) and its other courses in the rain
+  for (const x of RALLIES) {
+    const c: Choice = { ...FIRST_CHOICE, rally: x.id, weather: 'rain' }, keys = new Set(COURSES.map((_, stage) => rallyKeyOf({ ...c, stage })));
+    assert.equal(keys.size, 1, x.id); assert.ok([...keys][0]!.includes('earth-rain'), [...keys][0]);
+  }
   assert.equal(aboutRun(resolve({ ...FIRST_CHOICE, stage: 1, world: 'moon' })), 'FROST LINE · 5.1 km of regolith');
 });
