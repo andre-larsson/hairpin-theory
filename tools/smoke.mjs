@@ -109,11 +109,11 @@ try {
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log('shot   ' + shot); }
   for (const l of loaded) console.log('loaded ' + l);
-  // the links to the other stages, the courses under a dome, the worlds, the cars and the wing's settings: each stays on
-  // the site, and the Moon's is the Moon
+  // the links to the other stages, the courses under a dome, the worlds, the cars, the wing's settings, the weather and
+  // the hours: each stays on the site, and the Moon's is the Moon
   if (!query) {
     const links = await evaluate(`[...document.querySelectorAll('#choose a')].map(a => [a.textContent, a.href])`);
-    if (links.length !== 15) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds, cars and wings, not 15');
+    if (links.length !== 19) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds, cars, wings, weathers and hours, not 19');
     // the row of the panel that a label names
     const row = label => `[...document.querySelectorAll('#choose p')].find(p => p.firstChild.textContent === '${label}')`;
     for (const [name, href] of links) if (!href.startsWith(site)) problems.push('the link to ' + name + ' leaves the site: ' + href);
@@ -123,6 +123,9 @@ try {
     const cars = await evaluate(`JSON.stringify({ on: ${row('car')}.querySelector('b')?.textContent, off: [...${row('car')}.querySelectorAll('s')].map(s => s.textContent), status: document.querySelector('#status').textContent })`);
     const moonCars = JSON.parse(cars);
     if (moonCars.on !== 'Electric' || moonCars.off.length !== 3 || !/oxygen/.test(moonCars.status)) problems.push('on the Moon the cars are not as they should be: ' + cars);
+    // the weather and the hours are Earth's: on the Moon they are shown but not offered
+    const moonSky = await evaluate(`[${row('weather')}, ${row('hour')}].map(r => r.querySelectorAll('s').length).join()`);
+    if (moonSky !== '2,2') problems.push('on the Moon the weather and the hours are offered: ' + moonSky);
     console.log('links  ' + links.map(l => l[0]).join(', ') + '; the Moon: "' + world + '", in the ' + moonCars.on + ' car');
     // under a dome on the Moon the air is Earth's, and every car is offered
     await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'CRATER RING').click()`);

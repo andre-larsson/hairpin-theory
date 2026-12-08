@@ -8,7 +8,8 @@
 // the ratios, of the sun to the sky, of the light from above to the light from below, of the sky's zenith to its
 // horizon, and the haze over a distance.
 
-import type { Vec3 } from '../sim/util.ts';
+import type { Conditions } from '../sim/environment.ts';
+import { DEG, vnorm, type Vec3 } from '../sim/util.ts';
 
 /** The wavelengths in µm that the red, green and blue channels stand for. */
 export const RGB_UM: Vec3 = [0.65, 0.55, 0.45];
@@ -127,6 +128,47 @@ export function starLight(kelvin: number, radius: number): Vec3 {
   return RGB_UM.map(um => planck(um, kelvin) / planck(um, SUN_TEMPERATURE) * radius * radius) as Vec3;
 }
 
+/** Where the sun stands by day on every world: 51° over the horizon, in the south-east of a road that runs north (-z). */
+export const SUN: Vec3 = vnorm([0.42, 0.78, 0.46]);
+const over = (elevation: number, from: Vec3): Vec3 => { const h = Math.hypot(from[0], from[2]); return [Math.cos(elevation) * from[0] / h, Math.sin(elevation), Math.cos(elevation) * from[2] / h]; };
+/** A low sun, 7° up where the sun stands by day (a winter morning: chosen), and the full moon at night, 40° up in the
+ *  south-west (chosen). */
+export const LOW_SUN: Vec3 = over(7 * DEG, SUN), MOON_DIR: Vec3 = over(40 * DEG, [-0.42, 0, 0.46]);
+/** A layer of water droplets over the place, a cloud or a fog: its optical depth, single-scattering albedo and
+ *  asymmetry, the same in every channel, as droplets far larger than the light's wavelength are grey. */
+export interface Layer { tau: number; w: number; g: number }
+/** Koschmieder's constant: a black object is seen against the horizon while its contrast is above 0.02, the eye's
+ *  threshold, which it falls to at the visibility V = ln(1/0.02) / β = 3.912 / β. */
+export const KOSCHMIEDER = Math.log(1 / 0.02);
+/** Water droplets scatter forward, with an asymmetry of about 0.85 (Mie, for cloud droplets), and absorb almost
+ *  nothing in the visible (taken as nothing). */
+export const DROPLET_G = 0.85;
+/** Rain's overcast: a raincloud of optical depth 30 (thick stratiform clouds are 10 to 100: chosen), and a visibility
+ *  of 3 km in the rain under it (moderate rain: chosen). */
+export const RAIN_CLOUD: Layer = { tau: 30, w: 1, g: DROPLET_G };
+export const RAIN_VISIBILITY = 3000;
+/** Fog: a visibility of 150 m (fog is under 1 km: this one is thick, chosen), in a layer 100 m deep (chosen). */
+export const FOG_VISIBILITY = 150, FOG_DEPTH = 100;
+/** Night: a full moon high in a clear sky gives about 0.05 to 0.3 lux (Wikipedia, "Moonlight", and Kyba et al. 2017,
+ *  Astronomy & Geophysics 58, 1.31): 0.1 here. An eye adapted to the road in the lamps' light takes a surface that
+ *  20 lux light as white (chosen): that is the picture's exposure at night. */
+export const MOON_LUX = 0.1, NIGHT_WHITE_LUX = 20;
+/** The car's lamps at night: two driving beams of 215,000 cd each, 430,000 cd together, the most that UN ECE
+ *  Regulation 48 lets the driving beams of a car give at once (its reference mark 100, at 4300 cd a mark; UN ECE
+ *  working documents TRANS/WP.29/GRE), as a rally car's lamps on a road event; each beam's intensity falls as a
+ *  Gaussian, with 7° across and 1.7° up and down as its standard deviations, aimed 0.5° down, 0.65 m over the road and
+ *  0.6 m to each side of the middle, at the front of the car: chosen. White. (With 2.5° and 1° down, the road 10 m
+ *  ahead took four times the light of a white surface.) */
+export const LAMP_CD = 215000, LAMP_SPREAD: [across: number, up: number] = [7 * DEG, 1.7 * DEG], LAMP_AIM = 0.5 * DEG;
+export const LAMP_HEIGHT = 0.65, LAMP_APART = 0.6;
+/** The light of one lamp at a point, lux, on a surface square to it, by its beam's shape: `ahead`, `across` and `up`
+ *  are the point's place from the lamp along its axis, across it and up from it, m. The shader (gl.ts) does the same. */
+export function lampLux(ahead: number, across: number, up: number): number {
+  if (ahead <= 0) return 0;
+  const h = across / ahead / Math.tan(LAMP_SPREAD[0]), v = up / ahead / Math.tan(LAMP_SPREAD[1]);
+  return LAMP_CD * Math.exp(-0.5 * (h * h + v * v)) / (ahead * ahead + across * across + up * up);
+}
+
 /** Two-stream transmission and reflection of a layer of optical depth `tau` for light that comes from all of a
  *  hemisphere (hemispheric mean; Meador & Weaver 1980, J. Atmos. Sci. 37, 630). */
 export function twoStream(tau: number, w: number, g: number): { t: number; r: number } {
@@ -158,11 +200,14 @@ export interface Lighting {
   clouds: boolean;
   /** The exposure that scaled the rest, from W/m². */
   exposure: number;
+  /** At night, what a lux of the car's lamps is in the picture (1 / NIGHT_WHITE_LUX); by day 0, where the lamps are
+   *  nothing against the sun. */
+  lamps: number;
 }
 
 /** The light at a place with the sun in `sunDir`. Under a dome the panels spread the outside light and no beam gets
  *  through; on Titan that is too little, and a dome is lit by lamps with sunlight's colour. */
-export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?: boolean; bare?: boolean } = {}): Lighting {
+export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lighting {
   const mu = Math.max(0.02, sunDir[1]), sunlight = SOLAR_CONSTANT / (place.au * place.au), air = place.air;
   const tint = place.star ? starLight(place.star.temperature, place.star.radius) : null;
   const ground = opt.snow ? SNOW_GROUND : place.ground;
@@ -171,7 +216,13 @@ export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?
   for (let c = 0; c < 3; c++) {
     const e0 = tint ? sunlight * tint[c]! : sunlight;
     if (!air) { beam.push(e0); diffuse.push(0); zenith.push(0); horizon.push(0); aureole.push(0); ext.push(0); continue; }
-    const tau = air.tau[c]!, w = air.albedo[c]!, gc = air.g[c]!;
+    let tau = air.tau[c]!, w = air.albedo[c]!, gc = air.g[c]!;
+    if (opt.layer) {
+      // a layer of droplets in the same column: the optical depths add, and the albedo and the asymmetry are the
+      // means weighted by what each scatters
+      const L = opt.layer, t = tau + L.tau, wt = (w * tau + L.w * L.tau) / t;
+      gc = (gc * w * tau + L.g * L.w * L.tau) / (wt * t); tau = t; w = wt;
+    }
     const direct = Math.exp(-tau / mu);                                    // Beer-Lambert along the slant path
     // all that gets down, from the two-stream with the slant depth for a hemisphere's mean path (μ̄ = 1/2)
     const down = Math.max(direct, twoStream(tau / (2 * mu), w, gc).t);
@@ -186,7 +237,7 @@ export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?
     zenith.push(d / Math.PI * 2 * a / (a + b)); horizon.push(d / Math.PI * 2 * b / (a + b));
     // light scattered once out of the beam, to the eye near the sun (Henyey-Greenstein's peak in the shader)
     aureole.push(e0 * w * (1 - Math.exp(-tau)) * direct);
-    ext.push(tau / air.height);
+    ext.push(air.tau[c]! / air.height + (opt.haze ?? 0));
     g = Math.max(g, gc);
   }
   let sun = beam as Vec3, sky = diffuse as Vec3, glowZenith = zenith as Vec3, glowHorizon = horizon as Vec3;
@@ -208,13 +259,35 @@ export function lightAt(place: Place, sunDir: Vec3, opt: { snow?: boolean; dome?
   const above: Vec3 = [0, 1, 2].map(c => sky[c]! * (1 - S) + below[c]! * S) as Vec3;
   // the exposure: a white level surface in full light at 1.0, or its brightest channel at 1.0 where that is more, as a
   // camera exposes so as not to burn a colour out (Titan's light is three parts red to one of green)
-  const k = 1 / Math.max(luminance(lit), lit[0], lit[1], lit[2]), s = (v: Vec3, f = 1): Vec3 => [v[0] * k * f, v[1] * k * f, v[2] * k * f];
+  const k = opt.exposure ?? 1 / Math.max(luminance(lit), lit[0], lit[1], lit[2]), s = (v: Vec3, f = 1): Vec3 => [v[0] * k * f, v[1] * k * f, v[2] * k * f];
   const discCol = s(sun), most = Math.max(discCol[0], discCol[1], discCol[2], 1e-9);
   return {
     sunDir, sun: s(sun), sky: s(above), ground: s(below), skyShare: luminance(above) / luminance(lit),
     // a radiance L is drawn as the level surface that would shine with it: π L, in the same exposure
     zenith: s(glowZenith, Math.PI), horizon: s(glowHorizon, Math.PI), aureole: s(glow), g,
     sunRadius: SUN_RADIUS_1AU * (place.star?.radius ?? 1) / place.au, disc: most > 1e-3 ? discCol.map(x => x / most) as Vec3 : [0, 0, 0],
-    extinction, curvature: 1 / (2 * place.radius), clouds: place.clouds && !opt.dome, exposure: k,
+    extinction, curvature: 1 / (2 * place.radius), clouds: place.clouds && !opt.dome && !opt.layer, exposure: k, lamps: 0,
   };
+}
+
+export interface LightOptions {
+  snow?: boolean; dome?: boolean; bare?: boolean;
+  /** A layer of droplets in the air (RAIN_CLOUD, a fog), and what it adds to the extinction near the ground, per metre. */
+  layer?: Layer; haze?: number;
+  /** The exposure, from W/m²; none: a white level surface in full light at 1.0. */
+  exposure?: number;
+}
+
+/** The light at a place in some weather and at some hour (sim/environment.ts: Conditions); with none, a clear day
+ *  with the sun at 51°, which is lightAt's. Rain is an overcast with its rain's haze; fog a layer of droplets with a
+ *  haze of its visibility (Koschmieder); a low sun is 7° up; night is the full moon's light, at the exposure of the
+ *  road in the lamps' light. The sky has no clouds of its own under an overcast or in fog. */
+export function lightIn(place: Place, c: Conditions | undefined, opt: LightOptions = {}): Lighting {
+  const dir = c?.hour === 'low' ? LOW_SUN : c?.hour === 'night' ? MOON_DIR : SUN;
+  const o: LightOptions = c?.weather === 'rain' ? { ...opt, layer: RAIN_CLOUD, haze: KOSCHMIEDER / RAIN_VISIBILITY }
+    : c?.weather === 'fog' ? { ...opt, layer: { tau: KOSCHMIEDER / FOG_VISIBILITY * FOG_DEPTH, w: 1, g: DROPLET_G }, haze: KOSCHMIEDER / FOG_VISIBILITY } : opt;
+  if (c?.hour !== 'night') return lightAt(place, dir, o);
+  // the moon's light is the sun's, as much less as a full moon gives: its level light in a clear sky is MOON_LUX
+  const clear = lightAt(place, dir, opt);
+  return { ...lightAt(place, dir, { ...o, exposure: clear.exposure * MOON_LUX / NIGHT_WHITE_LUX }), lamps: 1 / NIGHT_WHITE_LUX };
 }

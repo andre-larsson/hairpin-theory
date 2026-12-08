@@ -7,11 +7,12 @@
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
+//   ?weather=rain   rain or fog, and ?hour=low or night: on Earth's open courses (src/sim/environment.ts: notOffered)
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?camera=bonnet  start with the bonnet camera (C changes it)
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
-import { EARTH, WORLDS, underDome } from './sim/environment.ts';
+import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Hour, type Weather } from './sim/environment.ts';
 import { autoDrive, engineRuns } from './sim/physics.ts';
 import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
@@ -44,8 +45,11 @@ function byId(id: string): HTMLElement {
 function boot(query: URLSearchParams): void {
   const world = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
   const def = COURSES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, COURSES.length - 1)]!;
-  // under a dome, the world's gravity and the dome's air
-  const env = def.dome ? underDome(world) : world;
+  // the weather and the hour, where they are offered; under a dome, the world's gravity and the dome's air
+  const askedWeather = WEATHERS.find(w => w === query.get('weather')) ?? 'clear', askedHour = HOURS.find(h => h === query.get('hour')) ?? 'day';
+  const unoffered = notOffered(world, def.surface, !!def.dome, askedWeather, askedHour);
+  const conditions = unoffered ? { weather: 'clear', hour: 'day' } as const : { weather: askedWeather, hour: askedHour };
+  const env = def.dome ? underDome(world) : inConditions(world, conditions);
   // a car for another world is set up for its gravity, unless the address keeps it as it is on Earth
   const wing = query.has('wing') ? clamp(+(query.get('wing') || 1) || 0, 0, 1) : -1;
   const setUp = (v: Vehicle): Vehicle => withWing(query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity), wing);
@@ -75,11 +79,14 @@ function boot(query: URLSearchParams): void {
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
     ['wing', ([['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]] as const).map(([name, w]) => ({ name, href: link('wing', w < 0 ? '' : String(w)), current: w === wing }))],
+    // the weather and the hour: on Earth's open courses, and no rain on snow
+    ['weather', ([['Clear', 'clear'], ['Rain', 'rain'], ['Fog', 'fog']] as [string, Weather][]).map(([name, w]) => ({ name, href: link('weather', w === 'clear' ? '' : w), current: w === conditions.weather, off: notOffered(world, def.surface, !!def.dome, w, conditions.hour) }))],
+    ['hour', ([['Day', 'day'], ['Low sun', 'low'], ['Night', 'night']] as [string, Hour][]).map(([name, h]) => ({ name, href: link('hour', h === 'day' ? '' : h), current: h === conditions.hour, off: notOffered(world, def.surface, !!def.dome, conditions.weather, h) }))],
   ]);
-  view.show(stage, vehicle, world.id);
+  view.show(stage, vehicle, world.id, env.conditions);
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
     : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. Under a dome every car runs. `;
-  byId('status').textContent = refused + `${def.name} · ${def.km} km of ${stage.def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
+  byId('status').textContent = refused + (unoffered && (query.has('weather') || query.has('hour')) ? unoffered + ' ' : '') + `${def.name} · ${def.km} km of ${stage.def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}, P to pause, M for the sound; or a gamepad`);
 
   // the best time of this course, world, car and setup; a run of the autopilot is no one's. A car with the wing is

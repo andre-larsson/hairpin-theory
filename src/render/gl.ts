@@ -11,7 +11,12 @@
 //    horizon's colour. Loose Gravel's fog was exp(-(d/D)²) at 190 m, a thick fog that hid where the land ends;
 //  - the land bends away from the eye by d²/2R, the curvature of the world;
 //  - the sky: zenith and horizon from the air, the sun's disc and the light its haze scatters forward (Henyey-
-//    Greenstein), distant ridges seen through the haze, and clouds only where there are clouds.
+//    Greenstein), distant ridges seen through the haze, and clouds only where there are clouds;
+//  - at night the car's two lamps (light.ts: lampLux): a Gaussian beam each, by the inverse square of the distance and
+//    the cosine at the surface, through the haze on the way; they cast no shadow, and the light they scatter back from
+//    the fog and the rain is not drawn;
+//  - in the rain what faces up is wet: darker, and with water's gloss over it (Fresnel's 2% square on, for n = 1.33).
+//    How much darker (a third) and the water's roughness (0.25) are chosen.
 // The clouds' mask has its smoothstep edges in rising order (falling edges are undefined in GLSL). A vertex with no
 // normal is lit as level ground. The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
 // attributes that three.js wants, one type each.
@@ -37,7 +42,7 @@ in vec4 inst1;      // instance cos, sin, tint, y scale
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix, uShadowM;
 uniform vec3 uSun, uSunCol, uAmb, uGround, uEye;
 uniform float uTime, uCurv, uShadowTexel;      // uShadowTexel: one texel of the sun's map, m
-out vec2 vUV; out vec4 vColor; out vec3 vAlbedo, vN, vV; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow;
+out vec2 vUV; out vec4 vColor; out vec3 vAlbedo, vN, vV; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow; out highp vec3 vPos;
 void main() {
   vec3 p = vec3(position.x, position.y * inst1.w, position.z);
   p = vec3(p.x * inst1.x + p.z * inst1.y, p.y, p.z * inst1.x - p.x * inst1.y) * inst0.w + inst0.xyz;
@@ -61,7 +66,7 @@ void main() {
   vec3 toEye = uEye - wp.xyz;
   vDist = length(toEye);
   vV = toEye / vDist;      // a direction, not the way to the eye: a medium float does not hold 20 km
-  vUV = uv; vLayer = misc.xy; vBlend = misc.z / 255.0;
+  vUV = uv; vLayer = misc.xy; vBlend = misc.z / 255.0; vPos = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const FS = `
@@ -74,8 +79,20 @@ uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
 // highp, as the vertex shader has them: a uniform that both stages declare must have one precision, or nothing links
 uniform highp vec3 uSun, uSunCol, uGround; uniform vec3 uZenith, uHorizon;
 uniform float uF0, uRough;      // the gloss (brdf.ts): Fresnel's reflectance at normal incidence (0: none), roughness
-in vec2 vUV; in vec4 vColor; in vec3 vAlbedo, vN, vV; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow;
+uniform float uWet;      // 1 in the rain
+// the lamps: where each is, the beam's axis and its up, its intensity in the picture's units (0 by day) and the
+// tangents of its spread across and up
+uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
+in vec2 vUV; in vec4 vColor; in vec3 vAlbedo, vN, vV; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow; in highp vec3 vPos;
 out vec4 o;
+highp vec3 lamp(highp vec3 at, highp vec3 n) {
+  highp vec3 d = vPos - at; highp float r2 = max(dot(d, d), 1e-4), r = sqrt(r2);
+  highp float ahead = dot(d, uLampDir);
+  if (ahead <= 0.0) return vec3(0.0);
+  highp vec3 side = cross(uLampDir, uLampUp);
+  highp float h = dot(d, side) / ahead / uLampTan.x, v = dot(d, uLampUp) / ahead / uLampTan.y;
+  return vec3(uLampI * exp(-0.5 * (h * h + v * v)) * max(dot(n, -d / r), 0.0) / r2) * exp(-uExt * r);
+}
 void main() {
   vec4 a = texture(uTex, vec3(vUV, vLayer.x));
   if (vBlend > 0.004) {
@@ -95,22 +112,27 @@ void main() {
   }
   vec3 t = pow(a.rgb, vec3(2.2)), n = normalize(vN), v = normalize(vV);
   float nl = max(dot(n, uSun), 0.0);
-  vec4 c = vec4(t * (vColor.rgb + vAlbedo * uSunCol * (nl * sun)), a.a * vColor.a);
+  // in the rain a surface that faces up is wet: darker, under a film of water with its own gloss
+  float f0 = uF0, rough = uRough, wet = uWet * smoothstep(0.3, 0.8, n.y);
+  if (wet > 0.0 && f0 == 0.0) { t *= 1.0 - wet / 3.0; f0 = 0.02 * wet; rough = 0.25; }
+  highp vec3 lit = uSunCol * (nl * sun);
+  if (uLampI > 0.0) lit += lamp(uLampA, n) + lamp(uLampB, n);
+  vec4 c = vec4(t * (vColor.rgb + vAlbedo * lit), a.a * vColor.a);
   if (uAlpha == 0) { if (c.a < 0.5) discard; c.a = 1.0; }
-  if (uF0 > 0.0) {
+  if (f0 > 0.0) {
     // the gloss (brdf.ts): what it lets through lights the paint under it; it mirrors the sky or the ground, by the
     // share that its lobe sends back (Karis), and glints with the sun (GGX, Smith, Schlick), in highp: α⁴ is 1e-4
-    highp float nv = max(dot(n, v), 1e-4), al = uRough * uRough, a2 = al * al, k = al * 0.5;
+    highp float nv = max(dot(n, v), 1e-4), al = rough * rough, a2 = al * al, k = al * 0.5;
     vec3 r = reflect(-v, n);
     vec3 env = r.y < 0.0 ? uGround : mix(uHorizon, uZenith, pow(clamp(r.y / max(length(r.xz), 1e-4) * 1.6, 0.0, 1.0), 0.6));
-    vec4 q = uRough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
-    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y, share = uF0 * (-1.04 * a004 + q.z) + (1.04 * a004 + q.w);
+    vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y, share = f0 * (-1.04 * a004 + q.z) + (1.04 * a004 + q.w);
     c.rgb = c.rgb * (1.0 - share) + env * share;
     if (nl > 0.0) {
       highp vec3 h = normalize(uSun + v);
       highp float nh = max(dot(n, h), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
       highp float spec = a2 / (3.14159265 * d * d) * (nl / (nl * (1.0 - k) + k)) * (nv / (nv * (1.0 - k) + k))
-        * (uF0 + (1.0 - uF0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) / (4.0 * nl * nv);
+        * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) / (4.0 * nl * nv);
       c.rgb += uSunCol * (3.14159265 * spec * nl * sun);
     }
   }
@@ -166,6 +188,11 @@ export interface World {
   /** The sun's depth map: from a point of the world to the map, the map, one texel of it in metres and in the map's
    *  units, and whether there is one (1) or the sun casts no shadow here (0). */
   uShadowM: IUniform<Matrix4>; uShadow: IUniform<DepthTexture | null>; uShadowTexel: IUniform<number>; uShadowOn: IUniform<number>;
+  /** 1 in the rain: what faces up is wet. */
+  uWet: IUniform<number>;
+  /** The car's lamps: where each is, the beam's axis and its up, the intensity of each in the picture's units (0: off),
+   *  and the tangents of its spread across and up. */
+  uLampA: IUniform<Vector3>; uLampB: IUniform<Vector3>; uLampDir: IUniform<Vector3>; uLampUp: IUniform<Vector3>; uLampI: IUniform<number>; uLampTan: IUniform<Vector2>;
 }
 /** The layer of what the sun's depth map leaves out: the sky, the car's soft shadow, lamps. */
 export const NO_SHADOW_LAYER = 1;
@@ -193,6 +220,7 @@ export function createWorld(tex: DataArrayTexture): World {
   return {
     uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uZenith: v(), uHorizon: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
     uShadowM: { value: new Matrix4() }, uShadow: { value: null }, uShadowTexel: { value: 0 }, uShadowOn: { value: 0 },
+    uWet: { value: 0 }, uLampA: v(), uLampB: v(), uLampDir: v(), uLampUp: v(), uLampI: { value: 0 }, uLampTan: { value: new Vector2(1, 1) },
   };
 }
 
@@ -241,6 +269,38 @@ export function createSky(noise: DataTexture): { sky: Sky; material: RawShaderMa
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
   return { sky, material, geometry };
+}
+
+const RAIN_VS = `
+in vec3 position;
+uniform mat4 viewMatrix, projectionMatrix;
+uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
+uniform vec3 uCol;
+out vec3 vCol;
+// a drop in a lamp's beam: lit square on (gl.ts's lamp() with the cosine at 1)
+highp float lampOn(highp vec3 at, highp vec3 p) {
+  highp vec3 d = p - at; highp float r2 = max(dot(d, d), 1e-4), ahead = dot(d, uLampDir);
+  if (ahead <= 0.0) return 0.0;
+  highp float h = dot(d, cross(uLampDir, uLampUp)) / ahead / uLampTan.x, v = dot(d, uLampUp) / ahead / uLampTan.y;
+  return uLampI * exp(-0.5 * (h * h + v * v)) / r2;
+}
+void main() {
+  vCol = uCol;
+  if (uLampI > 0.0) vCol += vec3(0.3 * (lampOn(uLampA, position) + lampOn(uLampB, position)));
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}`;
+const RAIN_FS = `
+precision mediump float;
+in vec3 vCol; out vec4 o;
+void main() { o = vec4(pow(clamp(vCol, 0.0, 1.0), vec3(1.0 / 2.2)), 0.35); }`;
+/** The rain's streaks (rain.ts): as bright as the sky they show, and lit by the lamps at night (a drop sends back
+ *  about 0.3 of a lamp's light: chosen), at 0.35 of their colour over what is behind them. */
+export function rainMaterial(w: World, col: Vector3): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: RAIN_VS, fragmentShader: RAIN_FS,
+    uniforms: { uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan, uCol: { value: col } },
+    transparent: true, depthWrite: false,
+  });
 }
 
 /** A mesh from mesh.ts as a three.js geometry. */

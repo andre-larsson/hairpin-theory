@@ -1,28 +1,31 @@
-// The picture: a stage, the car and the sky, drawn with three.js in the light of the world (light.ts), with the
-// sun's shadows from a depth map that follows the eye (shadow-box.ts).
+// The picture: a stage, the car and the sky, drawn with three.js in the light of the world (light.ts) in its weather
+// and at its hour, with the sun's shadows from a depth map that follows the eye (shadow-box.ts), the car's lamps at
+// night and the rain (rain.ts).
 
 import {
-  DepthTexture, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, OrthographicCamera, PerspectiveCamera, Scene, Vector3,
-  WebGLRenderTarget, WebGLRenderer,
+  BufferAttribute, BufferGeometry, DepthTexture, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
+  OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
+import type { Conditions } from '../sim/environment.ts';
 import type { Car } from '../sim/physics.ts';
 import type { Stage } from '../sim/stage.ts';
-import { vnorm, type Vec3 } from '../sim/util.ts';
+import type { Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode } from './camera.ts';
 import { createCarView, type CarView } from './car-view.ts';
-import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, noiseTexture } from './gl.ts';
+import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, noiseTexture, rainMaterial } from './gl.ts';
+import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
 import { makeTextures } from './textures.ts';
-import { PLACES, lightAt, luminance } from './light.ts';
-
-const SUN = vnorm([0.42, 0.78, 0.46]);      // 51° over the horizon
+import { LAMP_AIM, LAMP_APART, LAMP_CD, LAMP_HEIGHT, LAMP_SPREAD, PLACES, lightIn, luminance } from './light.ts';
 const FAR = 20000;          // metres: the land far from the road reaches 6 km past the stage (far-land.ts)
 const RIDGES: [far: number, near: number] = [25000, 12000];      // how far away the sky's ridges stand, m
 // The sun's shadow map: 2048 texels a side over 220 m (11 cm a texel), its middle 70 m ahead of the eye, and deep
-// enough for the tallest trees and the steepest land in it. Past its edge the shadows fade out.
-const SHADOW_SIZE = 2048, SHADOW_HALF = 110, SHADOW_AHEAD = 70, SHADOW_DEPTH = 1200;
+// enough for the tallest trees and the steepest land in it. Past its edge the shadows fade out. A low sun looks along
+// the land, and its box is as deep as it takes to reach SHADOW_RISE over the car toward the sun (the mountain stage's
+// valley wall rises 700 m); its texels lie stretched on level ground by 1 / sin of its height (0.9 m at 7°).
+const SHADOW_SIZE = 2048, SHADOW_HALF = 110, SHADOW_AHEAD = 70, SHADOW_DEPTH = 1200, SHADOW_RISE = 800;
 // from the sun camera's clip space (−1..1) to the map's (0..1)
 const TO_MAP = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -38,8 +41,9 @@ export interface Frame {
 }
 export interface View {
   /** Builds the picture of a stage and of the car that drives it, in the light of the world (`PLACES` in light.ts;
-   *  under a dome, the dome's). It replaces the stage that was shown. */
-  show(st: Stage, vehicle: Vehicle, world: string): void;
+   *  under a dome, the dome's), in its weather and at its hour (none: a clear day). It replaces the stage that was
+   *  shown. */
+  show(st: Stage, vehicle: Vehicle, world: string, conditions?: Conditions): void;
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
@@ -66,15 +70,23 @@ export function createView(canvas: HTMLCanvasElement): View {
   // Cleared once now, so that the map is made with its comparison on: a shadow sampler bound to a texture that is not
   // made fails every draw, even where the shader does not read it (where the sun casts no shadow).
   renderer.setRenderTarget(shadowTarget); renderer.clear(); renderer.setRenderTarget(null);
-  let sunDir: Vec3 = SUN, shadows = false;
+  let sunDir: Vec3 = [0, 1, 0], shadows = false, shadowDepth = SHADOW_DEPTH;
+  // the rain: streaks around the eye, drawn only in the rain
+  const rain = createRain(2500), rainGeometry = new BufferGeometry(), rainColour = new Vector3();
+  const rainLines = new BufferAttribute(rain.lines, 3); rainLines.setUsage(DynamicDrawUsage); rainGeometry.setAttribute('position', rainLines);
+  const rainMesh = new LineSegments(rainGeometry, rainMaterial(world, rainColour));
+  rainMesh.frustumCulled = false; rainMesh.renderOrder = 2; rainMesh.layers.set(NO_SHADOW_LAYER); rainMesh.visible = false;
+  scene.add(rainMesh);
+  const eyeWas = new Vector3();
+  let lamps = 0;
   let stage: StageView | null = null, car: CarView | null = null;
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
 
   return {
-    show(st, vehicle, place) {
+    show(st, vehicle, place, conditions) {
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
-      const L = lightAt(PLACES[place] ?? PLACES.earth!, SUN, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
+      const L = lightIn(PLACES[place] ?? PLACES.earth!, st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
       world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
       world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
       world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;
@@ -87,6 +99,13 @@ export function createView(canvas: HTMLCanvasElement): View {
       sky.uRidgeFar.value.fromArray(ridge(RIDGES[0])); sky.uRidgeNear.value.fromArray(ridge(RIDGES[1]));
       // a sun that is too faint to see a shadow of casts none: Titan's, and none comes through a dome's panels
       sunDir = L.sunDir; shadows = luminance(L.sun) > 0.05; world.uShadowOn.value = 0;
+      shadowDepth = sunDir[1] > 0.5 ? SHADOW_DEPTH : 2 * SHADOW_RISE / sunDir[1];
+      sunCamera.far = shadowDepth; sunCamera.updateProjectionMatrix();
+      // at night the lamps, in the picture's units; in the rain a wet world, and drops as bright as the sky they show
+      lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
+      const wet = !st.dome && conditions?.weather === 'rain';
+      world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
+      rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
       stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare);
       scene.add(stage.group, car.group);
     },
@@ -100,10 +119,25 @@ export function createView(canvas: HTMLCanvasElement): View {
       world.uEye.value.copy(camera.position); world.uTime.value = f.time;
       stage.update(camera.position.x, camera.position.z);
       car.update(f.car, f.brake, true);
+      if (lamps > 0) {
+        // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down
+        const c = f.car, F = c.fwd, U = c.up, R = c.right, lift = LAMP_HEIGHT - c.rideH, ahead = c.spec.a + 0.8, ca = Math.cos(LAMP_AIM), sa = Math.sin(LAMP_AIM);
+        const at = (side: number): [number, number, number] => [0, 1, 2].map(k => c.pos[k]! + F[k]! * ahead + U[k]! * lift + R[k]! * side * LAMP_APART) as [number, number, number];
+        world.uLampA.value.fromArray(at(-1)); world.uLampB.value.fromArray(at(1));
+        world.uLampDir.value.set(F[0] * ca - U[0] * sa, F[1] * ca - U[1] * sa, F[2] * ca - U[2] * sa);
+        world.uLampUp.value.set(U[0] * ca + F[0] * sa, U[1] * ca + F[1] * sa, U[2] * ca + F[2] * sa);
+      }
+      if (rainMesh.visible) {
+        // the eye's velocity, from its move since the last frame (none at a snap, when it jumps)
+        const v: Vec3 = f.dt > 0 && !f.snap ? [(camera.position.x - eyeWas.x) / f.dt, (camera.position.y - eyeWas.y) / f.dt, (camera.position.z - eyeWas.z) / f.dt] : [0, 0, 0];
+        stepRain(rain, [camera.position.x, camera.position.y, camera.position.z], v, f.dt);
+        rainLines.needsUpdate = true;
+      }
+      eyeWas.copy(camera.position);
       if (shadows) {
         // the box: ahead of the eye, at the car's height
         const ax = -back.x, az = -back.z, l = Math.hypot(ax, az) || 1;
-        const b = shadowBox([camera.position.x + ax / l * SHADOW_AHEAD, f.car.pos[1], camera.position.z + az / l * SHADOW_AHEAD], sunDir, SHADOW_HALF, SHADOW_DEPTH, SHADOW_SIZE);
+        const b = shadowBox([camera.position.x + ax / l * SHADOW_AHEAD, f.car.pos[1], camera.position.z + az / l * SHADOW_AHEAD], sunDir, SHADOW_HALF, shadowDepth, SHADOW_SIZE);
         sunCamera.position.set(b.eye[0], b.eye[1], b.eye[2]); sunCamera.up.set(b.up[0], b.up[1], b.up[2]);
         sunCamera.lookAt(b.eye[0] + b.fwd[0], b.eye[1] + b.fwd[1], b.eye[2] + b.fwd[2]); sunCamera.updateMatrixWorld();
         scene.overrideMaterial = depthOnly;
