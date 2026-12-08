@@ -286,3 +286,25 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
   }
   assert.ok(drives > 0);
 });
+
+test('a struck row does not step, a number between the steps goes to the step past it, and more air on a world with none is not a custom world', () => {
+  // on Earth there is nothing to set the car up for: the row is struck, and ← →, a click and the keys leave it
+  const setup = keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter', 'down']).s;
+  assert.equal(focused(setup).id, 'gravity'); assert.ok(focused(setup).off); assert.equal(focused(setup).steps, false);
+  for (const k of ['left', 'right'] as const) assert.equal(pressMenu(setup, k, idle).state.choice.setUp, FIRST_CHOICE.setUp);
+  assert.equal(clickMenu(setup, screen(setup).focus, 'row', idle).state.choice.setUp, FIRST_CHOICE.setUp);
+  assert.equal(resolve(pressMenu(setup, 'left', idle).state.choice).key, resolve(FIRST_CHOICE).key, 'the best time stays under its key');
+  // an address's ?mass=1.1 is between 100% and 120%: the row says it, → is heavier and ← lighter
+  const mass = keys(to(openMenu({ ...FIRST_CHOICE, mass: 1.1 }, false), 'setup'), ['enter', 'up', 'up', 'up', 'up']).s;
+  assert.equal(focused(mass).id, 'build:mass'); assert.equal(focused(mass).value, '110%');
+  assert.equal(pressMenu(mass, 'right', idle).state.choice.mass, 1.2); assert.equal(pressMenu(mass, 'left', idle).state.choice.mass, 1);
+  // and ?gravity=4.2 is between 3.5 and 5
+  const world: Choice = { ...FIRST_CHOICE, world: 'mars', car: 'electric', gravity: 4.2 };
+  const custom = keys(to(openMenu(world, false), 'world'), ['enter', 'enter', 'down']).s;
+  assert.equal(custom.screen, 'custom'); assert.equal(focused(custom).id, 'gravity');
+  assert.equal(pressMenu(custom, 'right', idle).state.choice.gravity, 5); assert.equal(pressMenu(custom, 'left', idle).state.choice.gravity, 3.5);
+  // twice the air of the Moon, which has none, is the Moon as it is, and is named so
+  const moon = openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric', air: 2 }, false), hub = screen(to(moon, 'world'));
+  assert.equal(hub.rows[hub.focus]!.value, 'Moon'); assert.doesNotMatch(hub.footer, /custom/i);
+  assert.equal(screen(keys(to(moon, 'world'), ['enter']).s).chart!.chosen, 'moon');
+});

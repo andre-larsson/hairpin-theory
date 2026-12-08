@@ -130,16 +130,17 @@ test('measured: the time that the wing at half saves a driver who uses its grip 
   }
 });
 
-test('measured: the keys driver with the recommended setup is no slower than with the car as built (the electric car on Earth\'s ridge-road)', () => {
+test('measured: the keys driver is much slower with the steep wing that the recommendation turns down (the electric car on Earth\'s ridge-road)', () => {
   // Measured with tools/drive.ts on 2026-12-08: as built, 361.5 s with no reset, and 361.3 to 361.6 s at skills a
-  // ten-thousandth to three either side of 0.85; with the wing steep, 911.2 s and 22 resets.
+  // ten-thousandth to three either side of 0.85; with the wing steep, 911.2 s and 22 resets. The recommendation is
+  // the car as built, so it is the steep wing that is driven against it here.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, EARTH.land), r = recommendedFor(ELECTRIC, EARTH, 'tarmac');
   const run = (v: Vehicle): { time: number; resets: number } => {
     const race = createRace(st, v, EARTH, { aids: true, auto: true }), { resets } = runRace(race, keysDriver(0.85));
     assert.ok(race.result, 'it finishes');
     return { time: race.result.time, resets };
   };
-  const built = run(ELECTRIC), got = run(withTune(withWing(ELECTRIC, r.wing), r.tune));
-  assert.ok(Math.abs(built.time - 361.5) < 0.5 && built.resets === 0, `as built: ${built.time} s, ${built.resets} resets`);
-  assert.ok(got.time <= built.time * 1.001 && got.resets <= built.resets, `recommended: ${got.time} s, ${got.resets} resets`);
+  const got = run(withTune(withWing(ELECTRIC, r.wing), r.tune)), steep = run(withWing(ELECTRIC, 1));
+  assert.ok(Math.abs(got.time - 361.5) < 0.5 && got.resets === 0, `recommended: ${got.time} s, ${got.resets} resets`);
+  assert.ok(steep.time > got.time * 1.5 && steep.resets > 5, `steep: ${steep.time} s, ${steep.resets} resets`);
 });

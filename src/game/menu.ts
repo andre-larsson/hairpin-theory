@@ -123,7 +123,8 @@ export interface MenuResult { state: MenuState; act: MenuAct }
 const the = (w: Environment): string => w.id === 'moon' ? 'the Moon' : w.name;
 /** The world a choice runs on, in a sentence: "the Moon", or "this world" for a world of the driver's own. */
 const placeOf = (r: Run): string => r.world === r.home ? the(r.home) : 'this world';
-const changed = (c: Custom): boolean => !!c.gravity || c.air !== 1 || !!c.temperature;
+/** Whether a custom world is another than the world it is based on: more or less air on a world with none is not. */
+const changed = (c: Custom): boolean => !!c.gravity || !!c.temperature || c.air !== 1 && (WORLDS.find(w => w.id === c.world) ?? EARTH).airDensity > 0;
 const customOf = (c: Choice): Custom => ({ world: c.world, gravity: c.gravity, air: c.air, temperature: c.temperature });
 const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.track, reverse: c.reverse });
 const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
@@ -204,8 +205,9 @@ interface Line extends MenuRow {
   /** The card's note while it is focused. */
   note: string;
 }
+// a row that is struck does not step: ← →, a click and the gamepad leave it as it is
 const line = (l: Partial<Line> & { id: string; label: string }): Line =>
-  ({ value: '', steps: !!l.step, gauge: null, group: '', off: '', current: false, action: false, note: '', ...l });
+  ({ value: '', gauge: null, group: '', off: '', current: false, action: false, note: '', ...l, steps: !!l.step && !l.off, ...(l.off ? { step: undefined } : {}) });
 const none = (state: MenuState): MenuResult => ({ state, act: 'none' });
 
 /** The item `dir` steps to from the current one of a menu row (choice.ts: stepRow), as a choice; or null. */
@@ -213,6 +215,10 @@ function stepItems(items: readonly Item[], dir: 1 | -1): Choice | null {
   const i = stepRow(items, dir);
   return i < 0 ? null : items[i]!.choice;
 }
+/** In a row of numbers in rising order, from a number `x` that is between its steps (an address's ?mass=1.1), the
+ *  item past it that way; -1 where there is none. */
+const past = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature' | 'mass' | 'power' | 'grip', x: number, dir: 1 | -1): number =>
+  dir > 0 ? items.findIndex(i => !i.off && i.choice[key] > x) : items.findLastIndex(i => !i.off && i.choice[key] < x);
 /** Steps through a list round past its ends, from `at`. */
 const cycle = <T>(list: readonly T[], at: number, dir: 1 | -1): T => list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length]!;
 
@@ -409,16 +415,19 @@ function mapCard(s: MenuState, l: Line): Card {
 
 function customLines(s: MenuState): Line[] {
   const c = s.choice, home = WORLDS.find(w => w.id === c.world) ?? EARTH, [gravity, air, temperature] = planetRows(c), why = planetWhy(c), done = () => leave(leave(s, true).state, true);
-  const stepper = (items: readonly Item[]) => (d: 1 | -1): MenuState | null => { const n = stepItems(items, d); return n && withChoice(s, n); };
+  const stepper = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature') => (d: 1 | -1): MenuState | null => {
+    const n = items.some(i => i.current) ? stepItems(items, d) : items[past(items, key, c[key], d)]?.choice;
+    return n ? withChoice(s, n) : null;
+  };
   return [
     line({
       id: 'based', label: 'Based on', value: home.name, enter: done, note: 'The land, the sky and the gas are its; the gravity, the air and the temperature are what you set.',
       // the gravity, the air and the temperature stay what they are set to, on the other world
       step: d => { const w = cycle(WORLDS, WORLDS.indexOf(home), d).id; return withChoice(s, { ...c, world: w, land: LAND_STAGES.some(q => q.id === c.land && q.world === w) ? c.land : '' }); },
     }),
-    line({ id: 'gravity', label: 'Gravity', value: c.gravity ? `${c.gravity} m/s²` : 'As it is', step: stepper(gravity!.items), enter: done, note: why[0]! }),
-    line({ id: 'air', label: 'Air', value: home.airDensity > 0 ? air!.items.find(i => i.current)?.name ?? `×${c.air}` : 'None', step: stepper(air!.items), enter: done, note: [...reasonsOf(air!), why[1]!].join(' ') }),
-    line({ id: 'temperature', label: 'Temperature', value: c.temperature ? celsius(c.temperature) : 'As it is', step: stepper(temperature!.items), enter: done, note: why[2]! }),
+    line({ id: 'gravity', label: 'Gravity', value: c.gravity ? `${c.gravity} m/s²` : 'As it is', step: stepper(gravity!.items, 'gravity'), enter: done, note: why[0]! }),
+    line({ id: 'air', label: 'Air', value: home.airDensity > 0 ? air!.items.find(i => i.current)?.name ?? `×${c.air}` : 'None', step: stepper(air!.items, 'air'), enter: done, note: [...reasonsOf(air!), why[1]!].join(' ') }),
+    line({ id: 'temperature', label: 'Temperature', value: c.temperature ? celsius(c.temperature) : 'As it is', step: stepper(temperature!.items, 'temperature'), enter: done, note: why[2]! }),
     line({ id: 'reset', label: 'Reset', action: true, enter: () => none(withChoice({ ...s, custom: { ...s.custom, gravity: 0, air: 1, temperature: 0 } }, { ...c, gravity: 0, air: 1, temperature: 0 })), note: `${home.name} as it is.` }),
     line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
   ];
@@ -552,8 +561,8 @@ function setupLines(s: MenuState): Line[] {
     ...build.map((row, i) => {
       const items = row.items, at = items.findIndex(x => x.current);
       return line({
-        id: 'build:' + BUILD_KEYS[i], label: sentence(row.label), value: items[at]?.name ?? '', group: i ? '' : 'Build', gauge: gaugeOf(items, items.findIndex(x => x.name === 'Standard')), enter: done,
-        note: buildNotes[i] ?? '', step: d => { const j = at < 0 ? (d > 0 ? 0 : items.length - 1) : at + d; return j < 0 || j >= items.length ? null : withChoice(s, items[j]!.choice); },
+        id: 'build:' + BUILD_KEYS[i], label: sentence(row.label), value: items[at]?.name ?? `${Math.round(c[BUILD_KEYS[i]!] * 100)}%`, group: i ? '' : 'Build', gauge: gaugeOf(items, items.findIndex(x => x.name === 'Standard')), enter: done,
+        note: buildNotes[i] ?? '', step: d => { const j = at < 0 ? past(items, BUILD_KEYS[i]!, c[BUILD_KEYS[i]!], d) : at + d; return j < 0 || j >= items.length ? null : withChoice(s, items[j]!.choice); },
       });
     }),
     line({ id: 'done', label: 'Done', action: true, enter: done }),

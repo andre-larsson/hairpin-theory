@@ -83,8 +83,8 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, surface: Surf
   // each why is a sentence of its own, which names the setting and what is recommended for it, so that it can be read
   // apart from the others (the menu's setup card lists them)
   const wing = !(env.airDensity > 0) ? 'No rear wing: there is no air here (0 kg/m³), so a wing gives no grip.'
-    : saves < SPREAD ? `No rear wing: in ${n3(env.airDensity)} kg/m³ of air a wing at half saves ${pc(Math.max(0, saves))} at most, less than one run differs from the next.`
-    : `No rear wing: one at half saves ${pc(saves)} at most, at ${v} m/s, and loads only the rear wheels (${pc(b.rear)} more), so the car runs wide.`;
+    : saves < SPREAD ? `No rear wing: in ${n3(env.airDensity)} kg/m³ of air a wing at half saves about ${pc(Math.max(0, saves))}, less than one run differs from the next.`
+    : `No rear wing: one at half saves about ${pc(saves)}, at ${v} m/s, and loads only the rear wheels (${pc(b.rear)} more), so the car runs wide.`;
   const set = setUp ? `set for this gravity, ${n3(g)} m/s²` : `set for ${n3(vehicle.setupGravity)} m/s², not ${n3(g)}`;
   return {
     wing: -1, tune: { ...AS_BUILT },
