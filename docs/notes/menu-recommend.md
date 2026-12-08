@@ -1,0 +1,250 @@
+# The recommended setup
+
+What the menu offers as the recommended setup for a car on a world: the rear wing and the driver's five settings
+(`src/game/recommend.ts`: `recommendedFor(vehicle, environment, surface)`, with one line of why for each). Measured on
+2026-12-08. The answer is the car as built with no wing, on every world, under every dome and on worlds of the
+driver's own. Each why says the number that decides it.
+
+## How it was measured
+
+`node tools/drive.ts` drives whole races with the two drivers of the tests (`test/support.ts`): the autopilot at
+0.9 and the keys driver at 0.85, with the aids on, every car set up for the world's gravity as the page does. For
+this part it got the driver's setup (`--ride`, `--springs`, `--brakes`, `--diff`, `--gearing`, each a whole step from
+−2 to 2, put on after the setup for the gravity and the wing, as `choice.ts: resolve` does) and `--air-pace` (below).
+
+- Worlds: Earth, the Moon, Mars, Titan and LHS 1140 b, each with all of its courses (the open ones, its landform's,
+  and the two under a dome), every car that runs there: on the Moon, Mars, Titan and LHS 1140 b only the electric car
+  outside the domes, as an engine needs oxygen.
+- Settings: as built, the wing flat, at half and steep, and each step of each of the five settings, one at a time:
+  30 runs of every race in all. One run each.
+- Noise: the as-built car six more times, at skills a ten-thousandth to three either side (0.8997 to 0.9003 and
+  0.8497 to 0.8503). The two drivers react to the car, so a ten-thousandth is enough to send a run down another path.
+- A race is quicker (↑) or slower (↓) where its time moved more than twice the spread of the seven as-built runs
+  (the spread taken as at least 0.02%). A setting is a gain on a world where, for both drivers, no race was slower,
+  at least half were quicker, and the resets in all were no more than the as-built runs' mean and twice their spread.
+
+### The noise
+
+| world | races (autopilot, keys) | autopilot: spread of a race, median and most | keys: median | keys: races with a reset in some run as built | keys: resets in all, as built |
+| --- | --- | --- | --- | --- | --- |
+| Earth | 32, 32 | 0.02%, 0.05% | 0.05% | 11 of 32 | 22 ± 8 |
+| Moon | 15, 15 | 0.02%, 0.03% | 0.05% | 4 of 15 | 3 ± 1 |
+| Mars | 14, 14 | 0.02%, 0.03% | 0.09% | 3 of 14 | 3 ± 1 |
+| Titan | 15, 15 | 0.02%, 0.10% | 0.04% | 2 of 15 | 2 ± 1 |
+| LHS 1140 b | 14, 14 | 0.03%, 0.05% | 0.07% | 1 of 14 | 0 ± 1 |
+
+The autopilot's runs differ by about 0.02%; the keys driver's by 0.04% to 0.09% where it stays on the road, and by
+tens of percent where a run goes off. On Earth, 11 of 32 races went off in at least one of the seven as-built runs.
+
+## The driver's setup
+
+Each cell is the races quicker ↑ and slower ↓, the autopilot's and then (after ·) the keys driver's; R, where the
+keys driver reset more than the as-built runs' mean and twice their spread, is its resets against that mean. ✓
+would mark a gain. There is none.
+
+| setting | Earth | Moon | Mars | Titan | LHS 1140 b |
+| --- | --- | --- | --- | --- | --- |
+| ride −2 | 2↑ 1↓ · 1↑ 2↓ R167596/22 | 2↑ 2↓ · 3↑ 1↓ | 2↑ 2↓ · 2↑ 3↓ | 2↑ 2↓ · 4↑ 3↓ | 1↑ 1↓ · 0↑ 1↓ |
+| ride −1 | 0↑ 0↓ · 1↑ 2↓ | 1↑ 1↓ · 1↑ 2↓ R6/3 | 0↑ 1↓ · 0↑ 1↓ | 2↑ 2↓ · 2↑ 3↓ | 0↑ 1↓ · 1↑ 0↓ |
+| ride +1 | 1↑ 0↓ · 1↑ 1↓ | 1↑ 2↓ · 1↑ 2↓ | 1↑ 0↓ · 0↑ 1↓ R5/3 | 2↑ 2↓ · 2↑ 3↓ | 0↑ 2↓ · 0↑ 3↓ |
+| ride +2 | 2↑ 4↓ · 0↑ 7↓ | 2↑ 2↓ · 1↑ 4↓ R9/3 | 2↑ 2↓ · 0↑ 0↓ | 3↑ 2↓ · 1↑ 5↓ | 0↑ 1↓ · 2↑ 0↓ |
+| springs −2 | 3↑ 0↓ · 3↑ 1↓ | 1↑ 2↓ · 1↑ 2↓ | 2↑ 1↓ · 0↑ 1↓ | 2↑ 1↓ · 2↑ 2↓ | 1↑ 0↓ · 0↑ 2↓ R3/0 |
+| springs −1 | 0↑ 0↓ · 3↑ 1↓ | 1↑ 2↓ · 1↑ 1↓ | 2↑ 0↓ · 0↑ 0↓ R5/3 | 1↑ 1↓ · 1↑ 0↓ | 2↑ 0↓ · 0↑ 3↓ |
+| springs +1 | 0↑ 1↓ · 0↑ 2↓ | 1↑ 1↓ · 1↑ 2↓ | 0↑ 0↓ · 2↑ 2↓ R6/3 | 1↑ 1↓ · 2↑ 1↓ | 0↑ 1↓ · 0↑ 0↓ |
+| springs +2 | 1↑ 3↓ · 0↑ 4↓ | 1↑ 2↓ R1/0 · 4↑ 1↓ | 1↑ 1↓ · 2↑ 0↓ | 1↑ 2↓ · 0↑ 1↓ | 0↑ 4↓ · 1↑ 2↓ |
+| brakes −2 | 0↑ 0↓ · 2↑ 3↓ | 0↑ 0↓ · 1↑ 0↓ | 0↑ 0↓ · 1↑ 0↓ | 0↑ 0↓ · 0↑ 0↓ | 0↑ 0↓ · 0↑ 2↓ |
+| brakes −1 | 0↑ 0↓ · 1↑ 0↓ | 0↑ 0↓ · 1↑ 3↓ R5/3 | 0↑ 0↓ · 1↑ 1↓ | 0↑ 0↓ · 0↑ 0↓ | 0↑ 0↓ · 0↑ 1↓ |
+| brakes +1 | 0↑ 0↓ · 2↑ 0↓ | 0↑ 0↓ · 1↑ 1↓ | 0↑ 0↓ · 0↑ 3↓ | 0↑ 0↓ · 0↑ 1↓ | 1↑ 0↓ · 0↑ 1↓ R2/0 |
+| brakes +2 | 0↑ 0↓ · 0↑ 2↓ R49/22 | 0↑ 0↓ · 0↑ 1↓ | 0↑ 0↓ · 0↑ 3↓ | 0↑ 0↓ · 0↑ 1↓ | 1↑ 0↓ · 0↑ 1↓ |
+| diff −2 | 0↑ 11↓ · 0↑ 2↓ | 0↑ 9↓ · 1↑ 3↓ | 0↑ 7↓ · 0↑ 2↓ | 0↑ 8↓ · 0↑ 5↓ | 0↑ 6↓ · 1↑ 2↓ |
+| diff −1 | 0↑ 7↓ · 0↑ 1↓ | 0↑ 6↓ · 1↑ 2↓ | 0↑ 4↓ · 1↑ 4↓ | 0↑ 7↓ · 0↑ 0↓ | 0↑ 5↓ · 0↑ 0↓ |
+| diff +1 | 5↑ 0↓ · 0↑ 3↓ | 4↑ 1↓ · 0↑ 1↓ | 3↑ 0↓ · 2↑ 2↓ | 6↑ 1↓ · 1↑ 4↓ | 2↑ 1↓ · 1↑ 2↓ |
+| diff +2 | 5↑ 9↓ · 2↑ 4↓ | 5↑ 1↓ · 2↑ 1↓ | 5↑ 1↓ · 2↑ 3↓ | 6↑ 2↓ · 2↑ 2↓ | 3↑ 4↓ · 0↑ 3↓ |
+| gearing −2 | 7↑ 6↓ · 12↑ 2↓ | 0↑ 7↓ · 3↑ 3↓ | 0↑ 11↓ · 3↑ 5↓ R7/3 | 0↑ 13↓ · 1↑ 6↓ | 2↑ 9↓ · 2↑ 4↓ R2/0 |
+| gearing −1 | 3↑ 4↓ · 9↑ 6↓ | 0↑ 6↓ · 2↑ 5↓ | 0↑ 9↓ · 2↑ 3↓ | 0↑ 11↓ · 0↑ 4↓ | 1↑ 6↓ · 2↑ 3↓ R2/0 |
+| gearing +1 | 1↑ 4↓ · 3↑ 10↓ | 5↑ 0↓ · 2↑ 3↓ | 5↑ 0↓ · 0↑ 3↓ R8/3 | 10↑ 0↓ · 4↑ 2↓ R4/2 | 3↑ 2↓ · 2↑ 2↓ |
+| gearing +2 | 1↑ 12↓ · 1↑ 9↓ | 6↑ 2↓ · 2↑ 6↓ | 10↑ 0↓ · 2↑ 3↓ | 13↑ 0↓ · 2↑ 5↓ | 5↑ 4↓ · 1↑ 4↓ |
+
+- Set up for the gravity (`setUpFor`), the car is Earth's car with every speed by the square root of the gravity: its
+  springs carry it at the same height, its couplings bind the wheels as much and its gears reach their limit at the
+  same share of its top speed. What is best on Earth is best on each world, and on Earth the car is built for its
+  stages. So no world needed another step.
+- The largest moves were small and did not agree between the drivers. A step tighter in the differentials made the
+  autopilot 0.03% to 0.08% quicker under most domes and the keys driver no quicker. Shorter gears made the autopilot
+  0.04% to 0.11% quicker on the Moon, Mars, Titan and LHS 1140 b's open stages, and the keys driver slower on more
+  races than they made it quicker (under the Moon's dome and Titan's, 1 quicker and 5 slower). Longer gears made the
+  keys driver quicker on 10 of Earth's open races (median 0.17%) and the autopilot slower on 3.
+- Taken ground by ground (gravel, snow, tarmac, the domes), one passed the rule: on Mars's gravel (two races, the electric car), the gears two steps shorter, while one
+  step shorter made the keys driver 7% slower with 6 resets. Nine runs each of the keys driver (0.8496 to 0.8504):
+  on north-cut, as built 1.216 of the pace (median) with a reset in 4 runs, shorter 1.193 with none; on mill-race,
+  as built 1.259 with a reset in 6, shorter 1.268 with resets in 8. Not a gain across the stages.
+- The ride height 4 cm lower once sent the electric car on Earth's mill-race into numbers that are not numbers, and it
+  was reset every tick from then (R167596 in the table; see Limits).
+
+## The wing
+
+### With the game's drivers
+
+The reference speeds that the autopilot, the keys driver and the rivals go by (`pace.ts: buildPace`) know no air: they
+are the same with a wing or without. So these drivers take every corner as fast with the wing as without, and its
+grip only adds a margin that they do not use, while its drag slows them on the straights. Nothing was gained:
+
+| wing | Earth | Moon | Mars | Titan | LHS 1140 b |
+| --- | --- | --- | --- | --- | --- |
+| flat | 0↑ 0↓ · 0↑ 0↓ | 0↑ 0↓ · 0↑ 0↓ | 0↑ 0↓ · 0↑ 5↓ R6/3 | 0↑ 0↓ · 1↑ 0↓ | 0↑ 1↓ · 0↑ 0↓ |
+| half | 0↑ 0↓ · 1↑ 0↓ | 1↑ 2↓ · 1↑ 1↓ | 0↑ 0↓ · 3↑ 2↓ | 1↑ 3↓ · 4↑ 2↓ | 0↑ 0↓ · 0↑ 1↓ |
+| steep | 1↑ 3↓ · 3↑ 4↓ R44/22 | 2↑ 2↓ · 1↑ 2↓ | 1↑ 3↓ · 2↑ 3↓ | 1↑ 10↓ · 4↑ 3↓ | 0↑ 3↓ · 0↑ 3↓ |
+
+Steep, the keys driver went off more on Earth's open stages (44 resets against 22 ± 8), and on Earth's ridge-road in
+the electric car took 911.2 s with 22 resets against 361.5 s with none.
+
+### With drivers that know the air
+
+A driver who takes each corner as fast as the wing's grip allows gains more. `--air-pace` has both drivers go by
+reference speeds with the air in them: the downforce of the body and the wing adds to the weight that the tyres grip
+with in a corner and under the brakes, and the drag slows the car under the brakes and takes from its push under
+power. Wherever there was air, the wing at half made their reference time 0.2% to 0.4% shorter, and on Titan 1%:
+
+| where | car | reference time saved, measured | `wingSaves` |
+| --- | --- | --- | --- |
+| Earth, open stages (mean of 6) | rally car | 0.31% | 0.29% |
+| Earth, open stages | classic | 0.33% | 0.32% |
+| Earth, open stages | front-wheel drive | 0.34% | 0.30% |
+| Earth, open stages | electric | 0.27% | 0.30% |
+| every dome (crater-ring, basalt-yard) | rally car | 0.28% | 0.29% |
+| every dome | classic | 0.29% | 0.32% |
+| every dome | front-wheel drive | 0.30% | 0.30% |
+| every dome | electric | 0.24% | 0.30% |
+| LHS 1140 b, open stages (mean of 6) | electric | 0.25% | 0.29% |
+| Titan, open stages (mean of 7) | electric | 0.99% | 0.85% |
+| Mars, open stages | electric | 0.00% | 0.004% |
+
+Driven, with one run each, the wing at half made these drivers quicker on most races, and steep more so. Taken world
+by world it did not pass the rule above; taken ground by ground it passed under three of the domes (the Moon's,
+Mars's and Titan's; not Earth's or LHS 1140 b's, which are the same air and the same car at another speed) and on a
+few open grounds (Earth's tarmac, Titan's snow and tarmac, LHS 1140 b's gravel and snow, of one to twelve races each).
+With nine runs a race (the keys driver at 0.8496 to 0.8504; `--keys` and `--air-pace`), it went off more with the
+wing on Earth's and LHS 1140 b's tarmac, was slower and went off more on Titan's gravel and snow, and was quicker with
+no more resets only under the Moon's and Mars's domes, on Titan's tarmac and in 5.4 kg/m³ at Earth's gravity:
+
+| world: stages | wing | runs each | the game's speeds: runs with a reset, resets, median time against none | speeds with the air: the same |
+| --- | --- | --- | --- | --- |
+| Earth: col-descent, crater-ring, ridge-road, switchbacks | none | 144 | 3, 3 | 5, 6 |
+| Earth: col-descent, crater-ring, ridge-road, switchbacks | half | 144 | 8, 33, +0.00% | 8, 64, −0.25% |
+| Earth: col-descent, crater-ring, ridge-road, switchbacks | steep | 144 | 15, 115, −0.01% | 18, 72, −0.46% |
+| LHS 1140 b: col-descent, crater-ring, ridge-road, switchbacks | none | 63 | 0, 0 | 3, 3 |
+| LHS 1140 b: col-descent, crater-ring, ridge-road, switchbacks | half | 63 | 2, 2, −0.02% | 2, 30, −0.20% |
+| LHS 1140 b: col-descent, crater-ring, ridge-road, switchbacks | steep | 63 | 1, 1, −0.02% | 4, 26, −0.37% |
+| Titan: col-descent, crater-ring, ridge-road, switchbacks | none | 63 | 7, 7 | 5, 5 |
+| Titan: col-descent, crater-ring, ridge-road, switchbacks | half | 63 | 0, 0, +0.00% | 5, 5, −0.23% |
+| Titan: col-descent, crater-ring, ridge-road, switchbacks | steep | 63 | 0, 0, +0.02% | 24, 48, −0.11% |
+| the Moon: crater-ring | none | 36 | 0, 0 | 0, 0 |
+| the Moon: crater-ring | half | 36 | 0, 0, −0.01% | 0, 0, −0.26% |
+| the Moon: crater-ring | steep | 36 | 0, 0, −0.00% | 0, 0, −0.48% |
+| Mars: crater-ring | none | 36 | 0, 0 | 0, 0 |
+| Mars: crater-ring | half | 36 | 0, 0, +0.09% | 0, 0, −0.25% |
+| Mars: crater-ring | steep | 36 | 0, 0, +0.07% | 8, 8, −0.12% |
+| Titan: dune-corridor, frost-line, mill-race, north-cut | none | 36 | 6, 6 | 19, 20 |
+| Titan: dune-corridor, frost-line, mill-race, north-cut | half | 36 | 7, 8, −0.42% | 29, 31, +1.16% |
+| Titan's gravity, 1.35 kg/m³: col-descent, ridge-road, switchbacks | none | 27 | 3, 3 | 8, 8 |
+| Titan's gravity, 1.35 kg/m³: col-descent, ridge-road, switchbacks | half | 27 | 9, 9, +0.00% | 9, 9, −0.19% |
+| Titan's gravity, 21.6 kg/m³: col-descent, ridge-road, switchbacks | none | 27 | 0, 0 | 5, 5 |
+| Titan's gravity, 21.6 kg/m³: col-descent, ridge-road, switchbacks | half | 27 | 0, 0, +0.20% | 16, 25, +0.83% |
+| 9.81 m/s², 5.4 kg/m³: col-descent, ridge-road, switchbacks | none | 27 | 2, 2 | 2, 2 |
+| 9.81 m/s², 5.4 kg/m³: col-descent, ridge-road, switchbacks | half | 27 | 0, 0, +0.00% | 0, 0, −0.69% |
+| 4 m/s², 4.8 kg/m³: col-descent, ridge-road, switchbacks | none | 108 | 5, 7 | 0, 0 |
+| 4 m/s², 4.8 kg/m³: col-descent, ridge-road, switchbacks | half | 108 | 0, 0, −0.00% | 23, 27, −0.92% |
+
+The keys driver alone, nine runs a race at skills from 0.8496 to 0.8504, every car that runs there: outside a dome on
+Titan, LHS 1140 b and the worlds of the driver's own made from them, the electric car only; at 4 m/s² and 4.8 kg/m³,
+made from Earth, the air has oxygen and all four run. The median is over the races, of the median of each race's
+runs.
+
+The wing kit sits 1.55 m behind the centre of mass, behind the rear axle of every car. Its downforce goes to the rear
+wheels and lifts the front: at Earth's 47 m/s, at half, the rally car's rear axle carries 8.8% more and its front
+0.6% less. The car runs wide in a fast corner where it did not before. To see whether that is why, the same nine
+runs were driven (the game's keys driver, Earth's ridge-road, col-descent and switchbacks, four cars, 108 runs) with
+the wing's downforce put where the body's is (at the centre of mass for a car with no aero), so that it adds to both
+axles alike (a copy of the vehicle with the wing's `z` and `y` moved, in a script that was not kept):
+
+| wing | runs with a reset | resets |
+| --- | --- | --- |
+| none | 3 | 3 |
+| half, behind the rear axle (the kit) | 8 | 33 |
+| steep, behind the rear axle | 15 | 115 |
+| half, where the body's downforce acts | 7 | 8 |
+| steep, where the body's downforce acts | 1 | 1 |
+
+So it is the balance. A wing that pushes on both axles, as a front splitter with the rear wing would, is not in the
+game.
+
+### Worlds of the driver's own
+
+Five worlds of the driver's own (`--gravity`, `--air`), on north-cut, frost-line, ridge-road, col-descent and the
+two domes, with the game's drivers, four more as-built runs for the noise, and the settings that the air would most
+likely move: the wing, and the gears two steps longer or shorter (where the drag holds the car back, the last gear
+is never reached).
+
+| world | gears two steps longer | gears two steps shorter | wing at half | wing steep |
+| --- | --- | --- | --- | --- |
+| 4 m/s², 4.8 kg/m³ (from Earth) | 3↑ 6↓ · 7↑ 7↓ | 6↑ 5↓ · 3↑ 6↓ | 1↑ 7↓ · 5↑ 2↓ | 1↑ 15↓ · 5↑ 5↓ |
+| Titan with 21.6 kg/m³ | 0↑ 11↓ · 1↑ 8↓ | 10↑ 0↓ · 3↑ 5↓ | 1↑ 6↓ · 2↑ 5↓ | 1↑ 7↓ · 2↑ 6↓ |
+| Mars with 0.08 kg/m³ | 0↑ 10↓ · 3↑ 4↓ | 9↑ 0↓ · 0↑ 5↓ | 1↑ 1↓ · 5↑ 1↓ | 2↑ 3↓ · 2↑ 4↓ |
+| LHS 1140 b at 9.81 m/s², 5.4 kg/m³ | 0↑ 7↓ · 3↑ 3↓ | 5↑ 2↓ · 0↑ 5↓ | 0↑ 4↓ · 4↑ 0↓ | 1↑ 7↓ · 2↑ 3↓ |
+| 20 m/s², 0.6 kg/m³ (from Earth) | 5↑ 7↓ · 5↑ 3↓ | 3↑ 11↓ · 4↑ 8↓ | 0↑ 2↓ · 1↑ 4↓ | 0↑ 6↓ · 1↑ 3↓ |
+
+No gain. As on the five worlds, shorter gears made the autopilot a little quicker (0.05% to 0.14% where it was) and
+not the keys driver; the wing, which these drivers do not use, mostly made them slower, by up to 1% steep in
+Titan's air four times over.
+
+## The formula
+
+`basisOf(vehicle, environment)` works out, from the car's own numbers, the gravity and the air:
+
+- reach, the fastest the car goes there: its top speed, or where its body's drag takes all of its power (½ ρ v³ cdA =
+  power), if that is less. The wing does its work at speed, so this is where it is weighed.
+- grip, of the car's weight, what the wing at half pushes down with at that speed: ½ ρ v² A cl / m g. A corner taken
+  as fast as the grip allows goes √(1 + grip) as fast.
+- drag, of the car's power, what the wing at half takes at that speed: ½ ρ v³ A cd / power, with cd its profile's
+  0.04 and the drag that its downforce induces, cl² / (π 0.85 · 4.5). A top speed is (1 − drag)^⅓ as high.
+- rear and front, what the downforce adds to each axle's load at rest: grip (a + z) / a and grip (b − z) / b, with
+  z = 1.55 m behind the centre of mass and a, b the centre of mass to the axles. A lever shares the load.
+- gears, the speed at which the last gear or the motors reach their limit (`limitSpeed`).
+
+`wingSaves` = 0.2 (grip / 2 − drag / 3): if all of a stage's time were spent at the reach speed, half of it in
+corners, the corners would be grip / 2 quicker and the straights drag / 3 slower; the measured savings were about a
+fifth of that (0.15 to 0.27 over every world and car), as most of the time is spent slower, where the wing does
+little. It holds the measured cases above to a fifth.
+
+The wing's why: with no air, it gives no grip. Where it would save less than one run differs from the next (0.05%,
+the keys driver's median spread), it says so with the number. Elsewhere it says what it saves at most, at what speed,
+and what it adds to the rear wheels' load, the reason that the drivers went off more with it. Gravity cancels out of
+grip and drag for a car set up for its world under a dome: the reach speed goes with √g and so ½ ρ v² A cl / m g is
+the same, and every dome gets Earth's numbers.
+
+The five settings' whys say the number each one is: the centre of mass's height on that ground, the gravity the
+springs and the differentials are set for, the front's share of the braking, and the speed of the last gear against
+the speed the car reaches. A car not set up for the world's gravity (`tools/drive.ts --setup earth`; the page always
+sets it up) is told to be set up first.
+
+`test/recommend.test.ts` holds: no wing where there is no air; every setting one that the menu offers, with one line
+of why that has a number; the same answer for a world of the driver's own with a world's gravity and air; the
+basis written out again from the laws; as built with no wing on every world and dome, as measured; the savings
+above; and, driven in the test, the keys driver on Earth's ridge-road in the electric car as recommended no slower
+than as built (361.5 s) with no more resets.
+
+## Limits
+
+- The game's own drivers and the rivals go by `buildPace`, which knows no air, so for them a wing can only cost. A
+  player who uses its grip saves up to 0.3% in Earth's air (0.4 s on crater-ring) and up to 1% in Titan's, and goes
+  off more. If the pace learns the air, measure the wing again: `--air-pace` in `tools/drive.ts` is a copy of
+  `buildPace` with the air in it, as `pace.ts` was on 2026-12-08, and does not follow a change there.
+- One run per setting, the noise from seven. A gain smaller than 0.02% for the autopilot, or than a race's spread for
+  the keys driver, would not have been seen.
+- Not measured: rain, fog, night, the stages the other way, a rally (tyres that wear), a build of the driver's own,
+  and two settings moved at once. The worlds of the driver's own measured are the five above, on six stages.
+- The ride height 4 cm lower (`--ride -2`) with the keys driver at 0.85 sent the electric car on Earth's mill-race
+  through the air for 5.9 s; at tick 32 427 (5420 m) its charge, its pack's, motors' and brakes' heat and its speed
+  became NaN, and from then it was reset every tick for being off the road (167 580 resets in 200 000 ticks) and did
+  not finish. A reset does not clear the NaN. Not looked into here (`src/sim/` is the reference's and was not
+  changed).
