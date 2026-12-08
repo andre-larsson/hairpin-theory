@@ -50,7 +50,7 @@ test('in air a fine grain stops within milliseconds and falls at its settling sp
 
 test('the mean free path of Earth\'s air and Cunningham\'s correction, which Mars\'s thin air makes large', () => {
   const earth = dustAir(EARTH), mars = dustAir(MARS);
-  // about 0.066 µm at 20 °C and 1 atm (Hinds, Aerosol Technology); here 288 K and 1.2 kg/m³
+  // about 0.066 µm at 20 °C and 1 atm (Hinds, Aerosol Technology, as quoted from memory); here 288 K and 1.2 kg/m³
   close(earth.path, 0.066e-6, 0.05, 'Earth\'s mean free path');
   close(cunningham(10e-6, earth.path), 1.017, 0.003, 'a 10 µm grain on Earth');
   // on Mars a grain of its dust, 3 µm, is about its gas's mean free path across, and falls four and a half times as
@@ -89,4 +89,7 @@ test('the wheels raise dust on dry loose ground, and none on tarmac or in the ra
   assert.equal(run(STAGES[0]!, true), 0, 'in the rain');
   assert.equal(run(STAGES[2]!, false), 0, 'on tarmac, on the road');
   assert.equal(dustOf(generateStage(STAGES[1]!), EARTH).rho, 917, 'snow throws ice');
+  // frost-line on the Moon is laid on its regolith, and on Mars on frost of carbon dioxide
+  assert.equal(dustOf(generateStage(STAGES[1]!, MOON.land), MOON).rho, 3100, 'the Moon\'s frost-line throws regolith');
+  assert.equal(dustOf(generateStage(STAGES[1]!, MARS.land), MARS).rho, 1560, 'Mars\'s frost-line throws frost');
 });

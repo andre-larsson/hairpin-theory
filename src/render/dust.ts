@@ -72,7 +72,8 @@ export function dustOf(st: Stage, env: Environment): Grain {
   }
 }
 
-/** Cunningham's correction for a grain of diameter d in a gas whose mean free path is λ (Davies 1945's constants). */
+/** Cunningham's correction for a grain of diameter d in a gas whose mean free path is λ (Davies 1945's constants, 1.257,
+ *  0.400 and 1.10, as aerosol textbooks give them: quoted from memory, not read in the paper). */
 export function cunningham(d: number, path: number): number {
   const kn = 2 * path / d;
   return 1 + kn * (1.257 + 0.4 * Math.exp(-1.1 / kn));
@@ -129,7 +130,7 @@ export interface Dust {
    *  speed, m/s. */
   puff: Float32Array; wake: Float32Array; mass: Float32Array; age: Float32Array; thrown: Float32Array; puffs: number;
   stone: Float32Array; stoneAge: Float32Array; stones: number;
-  /** For the picture: each puff's middle and size (2σ), and its optical depth at its middle; the same for each stone. */
+  /** For the picture: each puff's middle and size (3σ), and its optical depth at its middle; the same for each stone. */
   draw: Float32Array; tau: Float32Array; drawn: number;
   /** What each wheel has raised since its last puff, kg, and how far its tread has moved, m. */
   raised: Float64Array; moved: Float64Array;
@@ -208,7 +209,7 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
       continue;
     }
     d.age[k] = age;
-    d.draw[n * 4] = d.puff[o]!; d.draw[n * 4 + 1] = d.puff[o + 1]!; d.draw[n * 4 + 2] = d.puff[o + 2]!; d.draw[n * 4 + 3] = 2 * sigma; d.tau[n] = tau; n++;
+    d.draw[n * 4] = d.puff[o]!; d.draw[n * 4 + 1] = d.puff[o + 1]!; d.draw[n * 4 + 2] = d.puff[o + 2]!; d.draw[n * 4 + 3] = 3 * sigma; d.tau[n] = tau; n++;
   }
   const still: Vec3 = [0, 0, 0];
   for (let k = 0; k < d.stones; k++) {

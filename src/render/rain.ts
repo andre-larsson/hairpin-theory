@@ -5,7 +5,8 @@
 import { rng, type Vec3 } from '../sim/util.ts';
 
 /** A drop of 2 mm falls at 6.5 m/s in Earth's air at sea level (Gunn & Kinzer 1949, "The terminal velocity of fall for
- *  water droplets in stagnant air", J. Meteor. 6, 243): every drop here is one. */
+ *  water droplets in stagnant air", J. Meteor. 6, 243, whose drops of 0.1 to 5.3 mm are the standard; the 6.5 m/s is
+ *  quoted from memory: its table was not found): every drop here is one. */
 export const DROP_FALL = 6.5;
 /** How long the eye takes a moving point in, s: a drop is drawn as the streak it makes in that time (chosen). */
 export const SHUTTER = 1 / 40;

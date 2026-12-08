@@ -140,8 +140,8 @@ export interface Layer { tau: number; w: number; g: number }
 /** Koschmieder's constant: a black object is seen against the horizon while its contrast is above 0.02, the eye's
  *  threshold, which it falls to at the visibility V = ln(1/0.02) / β = 3.912 / β. */
 export const KOSCHMIEDER = Math.log(1 / 0.02);
-/** Water droplets scatter forward, with an asymmetry of about 0.85 (Mie, for cloud droplets), and absorb almost
- *  nothing in the visible (taken as nothing). */
+/** Water droplets scatter forward, with an asymmetry of about 0.85 (Mie, for cloud droplets: quoted from memory, not
+ *  looked up), and absorb almost nothing in the visible (taken as nothing). */
 export const DROPLET_G = 0.85;
 /** Rain's overcast: a raincloud of optical depth 30 (thick stratiform clouds are 10 to 100: chosen), and a visibility
  *  of 3 km in the rain under it (moderate rain: chosen). */
@@ -149,13 +149,14 @@ export const RAIN_CLOUD: Layer = { tau: 30, w: 1, g: DROPLET_G };
 export const RAIN_VISIBILITY = 3000;
 /** Fog: a visibility of 150 m (fog is under 1 km: this one is thick, chosen), in a layer 100 m deep (chosen). */
 export const FOG_VISIBILITY = 150, FOG_DEPTH = 100;
-/** Night: a full moon high in a clear sky gives about 0.05 to 0.3 lux (Wikipedia, "Moonlight", and Kyba et al. 2017,
- *  Astronomy & Geophysics 58, 1.31): 0.1 here. An eye adapted to the road in the lamps' light takes a surface that
+/** Night: a full moon high in a clear sky gives about 0.05 to 0.3 lux (as Wikipedia's "Moonlight" and Kyba et al. 2017,
+ *  Astronomy & Geophysics 58, 1.31, are remembered: neither was read for this): 0.1 here. An eye adapted to the road in the lamps' light takes a surface that
  *  20 lux light as white (chosen): that is the picture's exposure at night. */
 export const MOON_LUX = 0.1, NIGHT_WHITE_LUX = 20;
 /** The car's lamps at night: two driving beams of 215,000 cd each, 430,000 cd together, the most that UN ECE
- *  Regulation 48 lets the driving beams of a car give at once (its reference mark 100, at 4300 cd a mark; UN ECE
- *  working documents TRANS/WP.29/GRE), as a rally car's lamps on a road event; each beam's intensity falls as a
+ *  Regulation 48 lets a car's main-beam headlamps give at once (Revision 7, 17 January 2013, paragraph 6.1.9.1: "The
+ *  aggregate maximum intensity of the main-beam headlamps which can be switched on simultaneously shall not exceed
+ *  430,000 cd, which corresponds to a reference value of 100", read in the text), as a rally car's lamps on a road event; each beam's intensity falls as a
  *  Gaussian, with 7° across and 1.7° up and down as its standard deviations, aimed 0.5° down, 0.65 m over the road and
  *  0.6 m to each side of the middle, at the front of the car: chosen. White. (With 2.5° and 1° down, the road 10 m
  *  ahead took four times the light of a white surface.) */

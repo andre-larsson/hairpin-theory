@@ -305,7 +305,7 @@ export function rainMaterial(w: World, col: Vector3): RawShaderMaterial {
 
 const DUST_VS = `
 in vec3 position;      // a corner of the quad, −1..1 (z is 0)
-in vec4 inst; in float depth;      // the middle and the size (2σ), and the optical depth at the middle (−1: a stone)
+in vec4 inst; in float depth;      // the middle and the size (3σ), and the optical depth at the middle (−1: a stone)
 uniform mat4 viewMatrix, projectionMatrix;
 uniform highp vec3 uSun, uSunCol, uAmb, uEye;
 uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
@@ -336,8 +336,8 @@ in vec2 vAt; in float vTau; in vec3 vCol; in vec3 vKept; out vec4 o;
 void main() {
   float r2 = dot(vAt, vAt);
   if (r2 > 1.0) discard;
-  // a stone is a dot; a puff a Gaussian, 2σ to its edge, that takes out 1 − e^(−τ) of the light through it
-  float a = vTau < 0.0 ? 1.0 : 1.0 - exp(-vTau * exp(-2.0 * r2));
+  // a stone is a dot; a puff a Gaussian, 3σ to its edge, that takes out 1 − e^(−τ) of the light through it
+  float a = vTau < 0.0 ? 1.0 : 1.0 - exp(-vTau * exp(-4.5 * r2));
   vec3 c = vCol * vKept + uFogCol * (1.0 - vKept);
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), a);
 }`;

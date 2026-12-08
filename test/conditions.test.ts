@@ -41,6 +41,10 @@ test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of i
   const r = makeCar(st, RALLY_CAR, inConditions(EARTH, RAIN));
   assert.deepEqual(r.wet, [WET.gravel, WET.gravel, WET.grass]);
   r.tyre.grip.forEach((g, i) => assert.equal(g.mu, RALLY_CAR.tyres.gravel.grip[i]!.mu * r.wet[i]!));
+  // on a sealed road the road's zone is tarmac's, the wettest share
+  const t = makeCar(generateStage(STAGES[2]!), RALLY_CAR, inConditions(EARTH, RAIN));
+  assert.equal(t.wet[0], WET.tarmac);
+  assert.equal(t.tyre.grip[0].mu, RALLY_CAR.tyres.tarmac.grip[0].mu * 0.65);
 });
 
 /** How much speed a car on locked wheels loses in a second on the pad, m/s, and the wet share of the zone it stands in
