@@ -1,0 +1,32 @@
+/* The chart of the worlds (src/ui/atlas.ts): ink ground, thin orbits, each world a disc in its own colour ringed by its
+   sky, names in frost, the world the keys are on ringed in lime with its name lit. Its lettering is sized in --rem,
+   the page's rem in the chart's units, which the chart sets as it is drawn: so a name is as large on the screen at
+   any size of the chart. Lines keep their width on the screen (non-scaling-stroke). */
+.atlas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); --rem: 24px;
+  font-family: "Chakra Petch", "Arial Narrow", "Liberation Sans Narrow", sans-serif; font-weight: 700; user-select: none; -webkit-user-select: none; }
+.atlas circle, .atlas ellipse, .atlas path { vector-effect: non-scaling-stroke; }
+.atlas text { font-size: var(--rem); letter-spacing: 0.06em; text-transform: uppercase; fill: var(--frost);
+  paint-order: stroke; stroke: var(--ink); stroke-width: 0.3em; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+
+.atlas .orbits circle { fill: none; stroke: var(--slate3); stroke-width: 1px; }
+.atlas .gap path { fill: none; stroke: var(--quiet); stroke-width: 1.5px; }
+.atlas .gap text, .atlas .note { font-size: calc(var(--rem) * 0.75); fill: var(--quiet); text-transform: none; letter-spacing: 0.02em; }
+
+/* the bodies that are there to find the others by: small, and named small */
+.atlas .quiet .name { font-size: calc(var(--rem) * 0.75); fill: var(--quiet); }
+.atlas .rings { fill: none; stroke: var(--quiet); stroke-width: 1.5px; }
+.atlas .sky { fill: none; }
+.atlas .hit { fill: transparent; }
+
+/* the custom world: off the chart, no orbit, a dashed outline; its lines under its name are quiet */
+.atlas .custom .disc { fill: var(--slate); stroke: var(--quiet); stroke-width: 1.5px; stroke-dasharray: 5 4; }
+.atlas .name .line { font-size: calc(var(--rem) * 0.75); fill: var(--quiet); text-transform: none; letter-spacing: 0.02em; }
+
+/* what can be chosen: the ring is there when it is chosen (frost, thin) or the keys are on it (lime) */
+.atlas .pick { cursor: pointer; }
+.atlas .ring { fill: none; stroke: none; stroke-width: 3px; }
+.atlas .pick:hover .ring { stroke: var(--quiet); stroke-width: 1.5px; }
+.atlas .chosen .ring { stroke: var(--frost); stroke-width: 1.5px; }
+.atlas .focus .ring { stroke: var(--lime); stroke-width: 3px; }
+.atlas .focus .name, .atlas .focus .name .line { fill: var(--lime); }
+.atlas .custom.focus .disc { stroke: var(--lime); }
