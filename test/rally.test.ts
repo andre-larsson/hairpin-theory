@@ -71,7 +71,7 @@ test('service: the minutes past the budget are a penalty, a minute or part of on
   r.phase = 'service';
   const car = makeCar(generateStage(STAGES[0]!), ELECTRIC, EARTH);
   car.parts.damper = [1, 1, 1, 0]; car.parts.gearbox = 0.5; car.charge = ELECTRIC.battery!.capacity * 0.2;
-  r.carried = { damage: 0, pull: 0, parts: car.parts, charge: car.charge };
+  r.carried = { damage: 0, pull: 0, parts: car.parts, charge: car.charge, pack: car.packTemp };
   const all = repairsOf(r.carried, ELECTRIC), charge = all.find(x => x.id === 'charge')!;
   assert.equal(charge.minutes, Math.ceil(ELECTRIC.battery!.capacity * (ELECTRIC.battery!.start - 0.2) / 50e3 / 60));
   const minutes = serve(r, all.map(x => x.id), ELECTRIC);

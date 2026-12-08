@@ -5,7 +5,7 @@
 
 import { type Car, type Parts } from '../sim/physics.ts';
 import { COURSES, type StageDef, type Surface } from '../sim/stage.ts';
-import { withSpares, type Vehicle } from '../sim/vehicle.ts';
+import { packStart, withSpares, type Vehicle } from '../sim/vehicle.ts';
 import type { Race, Standing } from './race.ts';
 import { totalStandings } from './rivals.ts';
 
@@ -38,13 +38,17 @@ export const LATE_PER_MINUTE = 10;
 export const CHARGER = 50e3;
 
 /** What a stage leaves on the car for the next: the bodywork, the steering's pull, the broken parts and the battery's
- *  charge. The brakes and the tyres cool on the road between stages, to the air's temperature. */
-export interface Carried { damage: number; pull: number; parts: Parts; charge: number }
+ *  charge, with its pack's temperature (the pack is heavy and in a case: it keeps what a stage left it, within what it
+ *  is held at while the car stands). The brakes and the tyres cool on the road between stages, to the air's temperature. */
+export interface Carried { damage: number; pull: number; parts: Parts; charge: number; pack: number }
 
 const copyParts = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe] });
-export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull, parts: copyParts(c.parts), charge: c.charge });
+export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull, parts: copyParts(c.parts), charge: c.charge, pack: c.packTemp });
 /** Puts what a stage left on the car into a car that is about to start the next. */
-export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = k.charge; }
+export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = k.charge;
+  const h = c.spec.powertrain === 'electric' ? c.spec.battery?.heat : undefined;
+  if (h) c.packTemp = packStart(h, k.pack);
+}
 
 /** A stage's time with its penalties, and each rival's (Infinity for one who retired). */
 export interface StageTime { course: string; time: number; penalty: number; rivals: (readonly [name: string, time: number])[] }

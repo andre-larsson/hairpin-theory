@@ -11,7 +11,7 @@ import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, wetShares, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
-import { OTHER_SURFACE, WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, WING_E, breath, packGives, packStart, packTakes, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -83,6 +83,9 @@ export interface Car {
   motorTemp: [front: number, rear: number];
   /** What the battery holds, J: 0 where the vehicle has none. It stays through a reset, as the parts do. */
   charge: number;
+  /** The temperature of the battery's pack, K: the world's where the car has none, or one whose heat is not followed.
+   *  It stays through a reset. */
+  packTemp: number;
   /** How the tyres' compound grips by its temperature (TyreWindow), for the surface they are fitted for, and the air
    *  it is made for, K: the world's (under a dome the dome's), as a team fits tyres for the world's cold or heat as it
    *  sets the car up for its gravity. None where the vehicle's tyres have no tyreHeat. */
@@ -156,6 +159,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
     motorTemp: [env.temperature, env.temperature],
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
+    packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
     tyreWindow: sp.tyreHeat?.window[sp.fitted ?? st.def.surface], tyreBase: env.temperature,
     events: [],
   };
@@ -357,6 +361,18 @@ export function batteryTake(c: Car): number {
   return c.charge <= high ? 1 : Math.max(0, (b.capacity - c.charge) / (b.capacity - high));
 }
 
+/** Of its current, the share that the pack gives a motor at the temperature it is at (packGives in vehicle.ts): cold
+ *  cells give less, and ones too hot are held back. And of what the motors would take back, the share that it takes
+ *  (packTakes). Exactly 1 where the pack's heat is not followed. */
+export function packGive(c: Car): number {
+  const h = c.spec.powertrain === 'electric' ? c.spec.battery?.heat : undefined;
+  return h ? packGives(h, c.packTemp) : 1;
+}
+export function packTake(c: Car): number {
+  const h = c.spec.powertrain === 'electric' ? c.spec.battery?.heat : undefined;
+  return h ? packTakes(h, c.packTemp) : 1;
+}
+
 /** The energy, J, that a motor draws from its battery in dt seconds, as its shaft gives `shaft` N m at w rad/s of the
  *  axle: its work over its efficiency when it drives, and less its work times its efficiency, given back, when it brakes. */
 function drawn(m: Motor, shaft: number, w: number, dt: number): number {
@@ -455,7 +471,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // a motor on each driven axle, turning with it through its reduction gear: no clutch, so nothing slips but the
     // tyres. Neutral, a change of direction and the hold leave the motors idle, and the handbrake the rear one.
     // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
-    const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear, give = batteryGive(c), take = batteryTake(c);
+    const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear, give = batteryGive(c) * packGive(c), take = batteryTake(c) * packTake(c);
     c.boost = 0;
     if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[0], mF.heat), give, take); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
     if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[1], mR.heat), give, take); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
@@ -649,8 +665,17 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // the battery: it gives what a driving motor draws, its work over its efficiency, and takes back what a braking one
     // gives, its work times its efficiency, at the same speeds as its heat
     if (sp.battery) {
-      if (sp.front) c.charge -= drawn(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt);
-      if (sp.rear) c.charge -= drawn(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt);
+      const eF = sp.front ? drawn(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt) : 0;
+      const eR = sp.rear ? drawn(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt) : 0;
+      c.charge -= eF; c.charge -= eR;
+      // the pack: its resistance warms it with a share of what goes through it, either way, and while it is cold its
+      // heater does, from its charge; its case loses little to the world
+      const h = sp.battery.heat;
+      if (h) {
+        const heater = c.packTemp < h.take[1] && c.charge > 0 ? h.heater * dt : 0;
+        c.charge -= heater;
+        c.packTemp = warm(c.packTemp, h.loss * (Math.abs(eF) + Math.abs(eR)) + heater, h, flow, rise, env, dt);
+      }
     }
   }
 

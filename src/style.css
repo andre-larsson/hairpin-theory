@@ -26,7 +26,7 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #race .message { flex-basis: 100%; }
 #race .message b { color: var(--lime); min-height: 1.25em; }
 #race b.hot { color: var(--hot); }      /* a brake that fades, a motor that is held back, tyres too hot, a low battery */
-#race b.cold { color: var(--cold); }      /* tyres that are still cold */
+#race b.cold { color: var(--cold); }      /* tyres that are still cold, a cold battery */
 #race b { font-size: 1.5rem; line-height: 1.25; font-variant-numeric: tabular-nums; text-transform: uppercase; white-space: nowrap; }
 #env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
 #env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }

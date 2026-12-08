@@ -16,8 +16,10 @@ export interface BestTimes {
 // their courses (no trees to hit, snow only on Mars): a time from before is not a time on these. v3: what spins in the
 // car turns its body, the tyres build their side force over a distance, and loose ground heaps up in front of a sliding
 // tyre, which the brake aid uses (2026-12-08). v4: damage by part, grip that changes along the road, the soil of
-// each world off the road, and the tyres' temperature in every car but the four-wheel-drive one (2026-12-08).
-const PREFIX = 'hairpin-theory/best/v4/';
+// each world off the road, and the tyres' temperature in every car but the four-wheel-drive one (2026-12-08). v5: the
+// battery's pack has a temperature, so the electric car has less power in a cold world, and a night is colder than its
+// day (2026-12-08).
+const PREFIX = 'hairpin-theory/best/v5/';
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for
  *  the world's gravity or is as it is on Earth. A time in one is not a time in another. */

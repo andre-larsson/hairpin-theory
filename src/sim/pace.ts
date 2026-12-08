@@ -4,7 +4,7 @@
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import { DIP_LOAD, DS, GROUND, WET, liftSpeed, lineGrip, type Road } from './stage.ts';
-import { OTHER_SURFACE, breath, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, breath, packPace, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
   /** The reference speed at each road sample, m/s. */
@@ -33,7 +33,7 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
   // tyres made for another surface than the road's grip it less by a tenth (Vehicle.fitted; physics.ts: tyreOn)
   const fitted = vehicle.fitted ?? st.def.surface, own = fitted === st.def.surface ? vehicle.tyres[st.def.surface].pace : vehicle.tyres[st.def.surface].pace * OTHER_SURFACE;
-  const n = st.n, v = new Float32Array(n), mu = wet === 1 ? own : own * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen);
+  const n = st.n, v = new Float32Array(n), mu = wet === 1 ? own : own * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen) * packPace(vehicle, env.temperature);
   const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);

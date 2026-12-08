@@ -1,7 +1,7 @@
 // What the page shows of the heat of the brakes, the motors and the tyres, and of the battery's charge
 // (sim/physics.ts warms and cools them, and draws on it). No DOM here, so the tests can run it.
 
-import { batteryGive, hotShare, tyreShare, type Car } from '../sim/physics.ts';
+import { batteryGive, hotShare, packGive, packTake, tyreShare, type Car } from '../sim/physics.ts';
 
 export interface Heat {
   /** The hottest brake, °C, and whether a brake fades. */
@@ -14,6 +14,9 @@ export interface Heat {
   /** Of the battery's capacity, the share it holds, and whether it is low enough to give the motors less; null in a
    *  car with no battery. */
   charge: number | null; low: boolean;
+  /** The battery's pack, °C, and whether it gives or takes less for being cold, or for being too hot; null where the
+   *  pack's heat is not followed. */
+  pack: number | null; packCold: boolean; packHot: boolean;
 }
 
 /** The hottest brake and, in an electric car, the hottest motor, in °C, the tyres and the battery, and whether heat
@@ -31,19 +34,25 @@ export function heatOf(car: Car): Heat {
     }
     tyres = [cool - 273.15, hot - 273.15];
   }
-  const out: Heat = { brake: brake - 273.15, fading, motor: null, held: false, tyres, tyreCold, tyreHot, charge: null, low: false };
+  const out: Heat = { brake: brake - 273.15, fading, motor: null, held: false, tyres, tyreCold, tyreHot, charge: null, low: false, pack: null, packCold: false, packHot: false };
   if (sp.powertrain !== 'electric') return out;
   let motor = -Infinity, held = false;
   if (sp.front) { motor = Math.max(motor, car.motorTemp[0]); if (hotShare(car.motorTemp[0], sp.front.heat) < 1) held = true; }
   if (sp.rear) { motor = Math.max(motor, car.motorTemp[1]); if (hotShare(car.motorTemp[1], sp.rear.heat) < 1) held = true; }
   out.motor = motor - 273.15; out.held = held;
   if (sp.battery) { out.charge = car.charge / sp.battery.capacity; out.low = batteryGive(car) < 1; }
+  if (sp.battery?.heat) {
+    const less = packGive(car) < 1 || packTake(car) < 1;
+    out.pack = car.packTemp - 273.15; out.packHot = less && car.packTemp > sp.battery.heat.hot; out.packCold = less && !out.packHot;
+  }
   return out;
 }
 /** What the driver must know of the heat and the charge: that the brakes fade, that the motors are held back, that the
- *  battery is low, or that the tyres are too hot. (Cold tyres, at the start of every stage, the readout shows.) */
+ *  battery is low or too hot, or that the tyres are too hot. (Cold tyres, at the start of every stage, and a cold
+ *  battery, in a cold world, the readout shows.) */
 export function heatWarning(car: Car): string {
   const h = heatOf(car);
   return h.fading ? 'The brakes are fading: they are too hot' : h.held ? 'The motors are held back: they are too hot'
-    : h.low ? 'The battery is low: the motors give less' : h.tyreHot ? 'The tyres are too hot: they grip less' : '';
+    : h.low ? 'The battery is low: the motors give less' : h.packHot ? 'The battery is too hot: the motors give less'
+    : h.tyreHot ? 'The tyres are too hot: they grip less' : '';
 }

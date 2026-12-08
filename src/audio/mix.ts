@@ -13,7 +13,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import { EARTH, type Environment } from '../sim/environment.ts';
-import { batteryGive, batteryTake, coolantShare, engineRuns, hotShare, type Car } from '../sim/physics.ts';
+import { batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Car } from '../sim/physics.ts';
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
@@ -173,7 +173,7 @@ function motorSound(car: Car, level: number): { motors: [MotorVoice, MotorVoice]
   const ms = motorSoundOf(sp), wh = car.wheel, thr = clamp(car.throttle, 0, 1);
   // neutral, a change of direction and the hold leave the motors idle, and the handbrake the rear one
   const on = car.gear !== 0 && car.shiftT <= 0 && !car.hold;
-  const give = batteryGive(car), take = batteryTake(car);
+  const give = batteryGive(car) * packGive(car), take = batteryTake(car) * packTake(car);
   const front = motorVoice(sp.front, (wh[0].omega + wh[1].omega) / 2, on, thr, car.motorTemp[0], give, take, ms, level);
   const rear = motorVoice(sp.rear, (wh[2].omega + wh[3].omega) / 2, on && !car.handbrake, thr, car.motorTemp[1], give, take, ms, level);
   // an inverter switches while its motor carries a current, and the tone grows with the current

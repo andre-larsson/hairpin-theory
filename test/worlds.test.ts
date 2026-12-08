@@ -151,9 +151,10 @@ test('the pace of a car set up for a world is its pace on Earth, slower by the s
   for (const car of [...VEHICLES, weak]) {
     const earth = buildPace(st, car, EARTH).vref;
     assert.ok(car !== weak || earth[3]! < buildPace(st, RALLY_CAR, EARTH).vref[3]! * 0.9, 'the weak car is slower away');
-    // an engine that breathes needs a dome of Earth's air there
+    // an engine that breathes needs a dome of Earth's air there; and the electric car's pack is at Earth's temperature:
+    // a cold one gives the motors less (test/pack.test.ts), which is not the gravity's doing
     for (const world of [MOON, MARS, TITAN]) {
-      const env = car.powertrain === 'electric' ? world : { ...world, id: world.id + ' under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+      const env = car.powertrain === 'electric' ? { ...world, temperature: EARTH.temperature } : { ...world, id: world.id + ' under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
       const k = Math.sqrt(env.gravity / EARTH.gravity), there = buildPace(st, setUpFor(car, env.gravity), env).vref;
       earth.forEach((v, i) => assert.ok(Math.abs(there[i]! - v * k) < 1e-5 * v * k, `${car.id} on ${env.id}, sample ${i}: ${there[i]} m/s, and ${v} m/s on Earth`));
     }
@@ -171,9 +172,12 @@ for (const [env, stage, car] of [[MOON, 0, ELECTRIC], [MARS, 1, ELECTRIC], [TITA
   const place = result.standings.findIndex(s => s.you) + 1;
   // first where the rival who is faster made a mistake (src/game/rivals.ts)
   assert.ok(place >= 1 && place <= 4, 'among the rivals as on Earth: place ' + place);
-  // the pace is slower by the square root of the gravity ratio, and the autopilot keeps to it as on Earth
+  // the pace is slower by the square root of the gravity ratio (with the pack at Earth's temperature: a cold one gives
+  // the motors less, and the pace is slower for it), and the autopilot keeps to it as on Earth
   const earth = createRace(st, car, EARTH, { aids: true, auto: true }).pace.refTime, slower = Math.sqrt(EARTH.gravity / env.gravity);
-  assert.ok(race.pace.refTime > earth * slower * 0.995 && race.pace.refTime < earth * slower * 1.005, `the pace: ${race.pace.refTime} s, and ${earth} s on Earth`);
+  const warm = buildPace(st, setUpFor(car, env.gravity), { ...env, temperature: EARTH.temperature }).refTime;
+  assert.ok(warm > earth * slower * 0.995 && warm < earth * slower * 1.005, `the pace: ${warm} s, and ${earth} s on Earth`);
+  assert.ok(race.pace.refTime >= warm && race.pace.refTime < warm * 1.03, `the pace with the pack as cold as it is there: ${race.pace.refTime} s, and ${warm} s`);
   assert.ok(result.time > race.pace.refTime * 1.1 && result.time < race.pace.refTime * 1.18, `${result.time} s against a pace of ${race.pace.refTime} s`);
 });
 

@@ -189,7 +189,42 @@ export interface ElectricVehicle extends Body {
 }
 /** A battery: what it holds, J; the share of that below which it gives less than all its power, and above which it
  *  takes back less than all the motors offer; and the share it holds at the start. */
-export interface Battery { capacity: number; low: number; high: number; start: number }
+export interface Battery {
+  capacity: number; low: number; high: number; start: number;
+  /** The pack as a part that heat goes into, and what it does by its temperature; with none, its temperature is not
+   *  followed, and it gives and takes all whatever the world's is. */
+  heat?: BatteryHeat;
+}
+/** A battery's pack, all its cells at one temperature, in its insulated case.
+ *  cap, hA, still, eA: as a Thermal's: what gets through the case to the world.
+ *  loss: of the power that goes through the pack, out or in, the share that its resistance turns to heat in it. (The
+ *    charge is counted where the motors draw it: this heat is not taken from it.)
+ *  heater: W that its heater draws from the charge and warms the cells with, while they are colder than `take[1]`.
+ *  hold: K, the coldest and the warmest that the pack is when a stage starts: while the car stands it is plugged in,
+ *    and its management warms or cools it.
+ *  give: K, where a cold pack gives the motors no current, and from where up it gives all; in between, in a straight
+ *    line. take: the same for what it takes back from them: cold cells take a charge worse than they give one.
+ *  hot, limit: K above which it gives and takes less, and at which nothing. */
+export interface BatteryHeat {
+  cap: number; hA: number; still: number; eA: number; loss: number; heater: number;
+  hold: readonly [coldest: number, warmest: number]; give: readonly [none: number, all: number]; take: readonly [none: number, all: number]; hot: number; limit: number;
+}
+const packShare = (h: BatteryHeat, t: number, w: readonly [number, number]): number =>
+  (t >= w[1] ? 1 : t <= w[0] ? 0 : (t - w[0]) / (w[1] - w[0])) * (t <= h.hot ? 1 : t >= h.limit ? 0 : (h.limit - t) / (h.limit - h.hot));
+/** Of the current that the motors ask for, the share that a pack at t K gives; and of what they offer back, the share
+ *  that it takes. Exactly 1 from `give[1]` (`take[1]`) to `hot`. */
+export const packGives = (h: BatteryHeat, t: number): number => packShare(h, t, h.give);
+export const packTakes = (h: BatteryHeat, t: number): number => packShare(h, t, h.take);
+/** The temperature of the pack when a stage starts in a world at `temperature` K: the world's, within what the pack
+ *  is held at while the car stands. */
+export const packStart = (h: BatteryHeat, temperature: number): number => Math.min(h.hold[1], Math.max(h.hold[0], temperature));
+/** Of its motors' power, the share that a car has as it starts in a world at `temperature` K: what its pack gives at
+ *  the temperature it starts at. 1 for a car with an engine, and for a pack whose temperature is not followed. The
+ *  pace takes it, as it takes an engine's breath. */
+export function packPace(vehicle: Vehicle, temperature: number): number {
+  const h = vehicle.powertrain === 'electric' ? vehicle.battery?.heat : undefined;
+  return h ? packGives(h, packStart(h, temperature)) : 1;
+}
 
 export type Vehicle = CombustionVehicle | ElectricVehicle;
 
@@ -335,6 +370,14 @@ export const FRONT_DRIVE: CombustionVehicle = {
   pacePower: 155000, paceTop: 44, paceTraction: 0.42,
 };
 
+/** The electric car's pack. All chosen, from what is commonly said of electric cars' packs, none of it from a measured
+ *  cell: 40 kWh at 160 Wh/kg is 250 kg of cells, of about 1000 J/(kg K); an insulated case of 2 m² loses little (6 W/K
+ *  in moving air, 2 W/K in still, and radiates as 0.2 m² of black); 3% of the power through it becomes heat in it; a
+ *  heater of 5 kW; held at −10 to 40 °C while the car stands. It gives all its current from 10 °C up, two thirds at
+ *  −10 °C, half at −20 °C and none at −50 °C; it takes back all from 15 °C up, half at 0 °C, a sixth at −10 °C and
+ *  nothing at −15 °C (charging cold cells plates their lithium); above 45 °C it is held back, to nothing at 60 °C. */
+export const PACK: BatteryHeat = Object.freeze<BatteryHeat>({ cap: 250e3, hA: 6, still: 2, eA: 0.2, loss: 0.03, heater: 5000, hold: [263, 313], give: [223, 283], take: [258, 288], hot: 318, limit: 333 });
+
 /** An electric rally car with a motor on each axle, 95 kW in front and 125 kW at the back, about the power of the four-wheel-drive car. Its battery makes it
  *  heavier than the others and puts its weight low and in the middle. It needs no air, so it can be driven on any world. */
 export const ELECTRIC: ElectricVehicle = {
@@ -366,7 +409,7 @@ export const ELECTRIC: ElectricVehicle = {
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 1.05 },
   },
   tyreHeat: TYRE_HEAT,
-  battery: { capacity: 40 * 3.6e6, low: 0.1, high: 0.95, start: 0.9 },      // 40 kWh, chosen: about a small electric car's
+  battery: { capacity: 40 * 3.6e6, low: 0.1, high: 0.95, start: 0.9, heat: PACK },      // 40 kWh, chosen: about a small electric car's
   pacePower: 220000, paceTop: 52, paceTraction: 0.62,
 };
 
