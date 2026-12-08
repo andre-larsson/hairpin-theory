@@ -261,6 +261,13 @@ try {
     const way = await until('the menu on the other way', async () => { const m = await menu(); return m.open && m; }, 20);
     if (row(way, 'way').on[0] !== 'Reverse' || !/^NORTH CUT REVERSE/.test(way.about)) problems.push('the way is not in the menu: ' + JSON.stringify(way));
     console.log(`way    "${way.about}"`);
+    // the stage of a day, from the address, and the menu's stage row offers today's
+    await send('Page.navigate', { url: site + '?day=2026-12-08&auto=0.9' });
+    const daily = await until('the stage of the day', async () => { const t = await text('status'); return / · the stage of 2026-12-08 · /.test(t) && t; }, 100);
+    await keysIn('Escape');
+    const dayMenu = await until('the menu on the stage of the day', async () => { const m = await menu(); return m.open && m; }, 20);
+    if (row(dayMenu, 'stage').on.length !== 1 || row(dayMenu, 'stage').n !== 7 || !dayMenu.about.includes('the stage of 2026-12-08')) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayMenu));
+    console.log(`day    "${daily.split(' · the autopilot')[0]}"; the stage row: ${row(dayMenu, 'stage').on[0]} of ${row(dayMenu, 'stage').n}`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

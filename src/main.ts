@@ -40,6 +40,7 @@ import { heatWarning } from './ui/heat.ts';
 import { createMenu, type Screen, type ScreenRow } from './ui/menu.ts';
 import { createRaceReadout, formatDelta, formatGap, formatTime, ordinal, showEnvironment } from './ui/readout.ts';
 import { gapAt } from './game/rivals.ts';
+import { dayOf } from './game/daily.ts';
 
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
 const KEYS = '↑ ↓ to pick a row, ← → to choose · Enter: {action} · Esc: {back} · on a gamepad, the d-pad, A and B';
@@ -142,7 +143,8 @@ function boot(query: URLSearchParams): void {
   const build = (): { screen: Screen; pick: (row: number, item: number) => void; act: () => void } => {
     const hint = (action: string, backTo: string): string => KEYS.replace('{action}', action).replace('{back}', backTo);
     if (screen === 'menu') {
-      const rows = rowsOf(draft), r = resolve(draft), focused = rows[focus], x = RALLIES.find(y => y.id === draft.rally);
+      // the stage row offers the stage of the day: today's, in UTC, so that everyone has the same
+      const rows = rowsOf(draft, dayOf(new Date())), r = resolve(draft), focused = rows[focus], x = RALLIES.find(y => y.id === draft.rally);
       const b = bests.get(x ? rallyKeyOf(draft) : r.key);
       const about = (x ? `${x.name} · ${x.loops.map(l => l.length).join(' and ')} stages in ${x.loops.length} loops, with ${x.service} min of service between them` : aboutRun(r))
         + ' · ' + (b ? `best ${formatTime(b.time)} with this car` : 'no best time yet with this car');
