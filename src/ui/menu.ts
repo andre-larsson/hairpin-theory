@@ -1,56 +1,124 @@
-// The menu's screens: a row for each thing to choose, with the row that the arrow keys are on marked; a line about
-// what is chosen, and lines under it; why something cannot be chosen, or what a choice costs; and one action. The
-// page builds a screen for each step (src/main.ts): the run and the rally to choose, a rally's tyres for a loop, its
-// service and its result. It is handed what to show and says what the driver clicked: the keys and the gamepad are
-// read by the page, and it knows nothing of the race.
+// The menu's screens, drawn: a header with the game's name and the screen's title; the list of rows on the left, the
+// row that the keys are on lit by a bar that moves to it; the card on the right, with a stage's route or the chart of
+// the worlds where the screen has one; and a line at the foot with the whole choice and the screen's keys. It is handed
+// a screen (src/game/menu.ts: Screen) and says what the driver clicked: it knows nothing of choices, and the keys and
+// the gamepad are read by the page.
 
-export interface ScreenItem { name: string; current: boolean; /** Why it cannot be chosen, if it cannot. */ off: string }
-export interface ScreenRow { label: string; items: ScreenItem[] }
-export interface Screen {
-  rows: ScreenRow[];
-  /** The row that the arrow keys are on. */
-  focus: number;
-  /** What is chosen, and lines under it. */
-  about: string; lines: string[];
-  /** Why what is struck in the focused row cannot be chosen, or what a choice costs. */
-  why: string;
-  /** The action, and the keys. */
-  action: string; keys: string;
-  /** The width of the rows' labels, where they are long: the service's parts. */
-  label?: string;
-}
-export interface ScreenActions {
-  /** Item `item` of row `row` was clicked. */
-  pick(row: number, item: number): void;
-  act(): void;
+import type { Card, MenuRow, Screen } from '../game/menu.ts';
+import { createAtlas } from './atlas.ts';
+import { drawRoute } from './route.ts';
+
+export interface MenuActions {
+  /** Row `row` was clicked: on its ◂ (−1) or its ▸ (1), or elsewhere (0). */
+  click(row: number, part: -1 | 0 | 1): void;
+  /** A body on the chart of the worlds was clicked. */
+  pick(id: string): void;
+  /** The back button: as Esc. */
+  back(): void;
 }
 export interface Menu { show(screen: Screen): void }
 
-export function createMenu(el: HTMLElement, on: ScreenActions): Menu {
-  const line = (className: string, text: string): HTMLElement => { const p = document.createElement('p'); p.className = className; p.textContent = text; return p; };
+const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text) e.textContent = text;
+  return e;
+};
+
+export function createMenu(el: HTMLElement, on: MenuActions): Menu {
+  // the parts that stay from screen to screen: the bar keeps its place, so that it can move to the next row
+  const head = make('header', 'head'), game = make('p', 'game', 'Hairpin Theory'), title = make('h2', 'title'), sub = make('p', 'sub'), back = make('button', 'back', '◂ Back');
+  const body = make('div', 'body'), list = make('div', 'list'), bar = make('div', 'bar'), rows = make('div', 'rows'), chart = make('div', 'chart'), card = make('aside', 'card');
+  const foot = make('footer', 'foot'), choice = make('p', 'choice'), keys = make('p', 'keys');
+  back.type = 'button';
+  back.addEventListener('click', () => { back.blur(); on.back(); });
+  head.append(game, title, sub, back);
+  list.append(bar, rows);
+  body.append(chart, list, card);
+  foot.append(choice, keys);
+  el.replaceChildren(head, body, foot);
+  const atlas = createAtlas(chart, { pick: id => on.pick(id) });
+  // the card's parts
+  const route = make('div', 'route'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
+  card.append(route, cardTitle, cardSub, facts, lines, table, note);
+  let shownRoute: Card['route'] | undefined, was = '';
+
+  const rowOf = (r: MenuRow, n: number, focus: boolean): HTMLButtonElement => {
+    const b = make('button', ['row', focus ? 'focus' : '', r.current ? 'current' : '', r.off ? 'off' : '', r.action ? 'action' : ''].filter(Boolean).join(' '));
+    b.type = 'button';
+    const value = make('span', 'value'), arrows = focus && r.steps && !r.off;
+    if (arrows) value.append(make('span', 'step', '◂'));
+    if (r.gauge) {
+      const g = make('span', 'gauge');
+      for (let k = 0; k < r.gauge.steps; k++) g.append(make('i', [k === r.gauge.at ? 'lit' : '', k === r.gauge.built ? 'built' : ''].filter(Boolean).join(' ')));
+      value.append(g);
+    }
+    value.append(make('span', 'text', r.value));
+    if (arrows) value.append(make('span', 'step', '▸'));
+    b.append(make('span', 'label', r.label), value);
+    if (r.off) b.title = r.off;
+    b.addEventListener('click', e => {
+      b.blur();
+      const step = (e.target as HTMLElement).closest('.step');
+      on.click(n, step ? (step.textContent === '◂' ? -1 : 1) : 0);
+    });
+    return b;
+  };
+
+  const showCard = (c: Card): void => {
+    if (c.route !== shownRoute) { drawRoute(route, c.route); shownRoute = c.route; }
+    route.hidden = !c.route;
+    cardTitle.textContent = c.title; cardSub.textContent = c.sub; cardSub.hidden = !c.sub;
+    facts.replaceChildren(...c.facts.map(f => {
+      const d = make('div', 'fact'), dt = make('dt', '', f.label), dd = make('dd', '', f.value);
+      d.append(dt, dd);
+      if (f.share !== undefined) { const s = make('span', 'share'); s.style.setProperty('--share', String(Math.max(0, Math.min(1, f.share)))); d.append(s); }
+      return d;
+    }));
+    lines.replaceChildren(...c.lines.map(t => make('p', '', t)));
+    // a row of one cell is a heading over those under it, as wide as the table
+    const columns = Math.max(1, ...c.table.map(r => r.cells.length));
+    table.replaceChildren(...c.table.map(r => {
+      const head = r.cells.length === 1, tr = make('tr', [r.mark ? 'mark' : '', head ? 'heading' : ''].filter(Boolean).join(' '));
+      tr.append(...r.cells.map(t => { const td = make('td', '', t); if (head) td.colSpan = columns; return td; }));
+      return tr;
+    }));
+    table.hidden = !c.table.length;
+    note.textContent = c.note; note.hidden = !c.note;
+  };
+
   return {
     show(s) {
-      el.style.setProperty('--label', s.label ?? '5.2em');
-      const rows = s.rows.map((r, n) => {
-        const row = document.createElement('p'), name = document.createElement('span'), items = document.createElement('span');
-        row.className = n === s.focus ? 'row focus' : 'row';
-        name.textContent = r.label; items.className = 'items';
-        row.append(name, items);
-        items.append(...r.items.map((item, k) => {
-          const b = document.createElement('button');
-          b.type = 'button'; b.textContent = item.name;
-          b.setAttribute('aria-pressed', String(item.current));
-          // what cannot be chosen stays where it is, struck, with the reason on it and under the rows
-          if (item.off) { b.setAttribute('aria-disabled', 'true'); b.title = item.off; }
-          b.addEventListener('click', () => { b.blur(); if (!item.off) on.pick(n, k); });
-          return b;
-        }));
-        return row;
-      });
-      const act = document.createElement('button');
-      act.type = 'button'; act.className = 'drive'; act.textContent = s.action;
-      act.addEventListener('click', () => { act.blur(); on.act(); });
-      el.replaceChildren(...rows, line('about', s.about), ...s.lines.map(t => line('line', t)), line('why', s.why), act, line('keys', s.keys));
+      // a new screen: the bar goes to its row at once; on the same screen it moves there
+      const fresh = s.id !== was;
+      was = s.id;
+      el.dataset.screen = s.id;
+      el.classList.toggle('chart', !!s.chart);
+      title.textContent = s.title; sub.textContent = s.sub; sub.hidden = !s.sub; back.hidden = !s.back;
+      rows.replaceChildren(...s.rows.flatMap((r, n) => {
+        const row = rowOf(r, n, n === s.focus);
+        return r.group ? [make('p', 'group', r.group), row] : [row];
+      }));
+      chart.hidden = !s.chart;
+      if (s.chart) atlas.show(s.chart);
+      showCard(s.card);
+      choice.textContent = s.footer;
+      keys.replaceChildren(...s.keys.map(k => {
+        const span = make('span');
+        k.key.split('/').forEach((key, i) => span.append(...(i ? ['/'] : []), make('kbd', '', key)));
+        span.append(' ' + k.does);
+        return span;
+      }));
+      // the bar under the focused row, which is kept in view (on the chart's screen the list shows on a narrow screen only)
+      const lit = rows.querySelector<HTMLElement>('.row.focus');
+      bar.hidden = !lit;
+      if (lit) {
+        if (fresh) bar.classList.add('jump');
+        bar.style.transform = `translateY(${lit.offsetTop}px)`; bar.style.height = `${lit.offsetHeight}px`;
+        if (fresh) { void bar.offsetWidth; bar.classList.remove('jump'); }
+        lit.scrollIntoView({ block: 'nearest' });
+      }
+      if (fresh) { list.scrollTop = 0; body.scrollTop = 0; lit?.scrollIntoView({ block: 'nearest' }); }
     },
   };
 }

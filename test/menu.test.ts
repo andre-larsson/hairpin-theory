@@ -1,0 +1,243 @@
+// The menu (src/game/menu.ts), driven with keys: every screen's rows, a list to choose one from that chooses as the
+// keys move and puts back on Esc, the screens where the driver sets things, the presets of the setup, and a long walk
+// of random keys after which every state still makes sense.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { clickMenu, openMenu, pickBody, pressMenu, screenOf, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { FIRST_CHOICE, choiceOf, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
+import { RALLIES } from '../src/game/rally.ts';
+import { WORLDS } from '../src/sim/environment.ts';
+import { DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
+import { TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
+import { rng } from '../src/sim/util.ts';
+
+const idle: MenuContext = { today: '2026-12-08', running: false, best: () => '', route: () => null };
+const busy: MenuContext = { ...idle, running: true };
+
+/** Presses the keys one after the other; the acts that were asked for, in order. */
+function keys(s: MenuState, list: MenuKey[], ctx = idle): { s: MenuState; acts: string[] } {
+  const acts: string[] = [];
+  for (const k of list) { const r = pressMenu(s, k, ctx); s = r.state; if (r.act !== 'none') acts.push(r.act); }
+  return { s, acts };
+}
+const down = (n: number): MenuKey[] => Array<MenuKey>(n).fill('down');
+const screen = (s: MenuState, ctx = idle) => screenOf(s, ctx);
+const focused = (s: MenuState, ctx = idle) => { const v = screen(s, ctx); return v.rows[v.focus]!; };
+/** Moves the keys on the hub to a row, by its id. */
+function to(s: MenuState, id: string, ctx = idle): MenuState {
+  for (let i = 0; i < 20 && focused(s, ctx).id !== id; i++) s = pressMenu(s, 'down', ctx).state;
+  assert.equal(focused(s, ctx).id, id);
+  return s;
+}
+
+test('the hub: its rows, START or RESUME first, and what Enter and Esc ask the page to do', () => {
+  const s = openMenu(FIRST_CHOICE, false), v = screen(s);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Weather', 'Time of day']);
+  assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action);
+  assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
+  assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the hub goes nowhere');
+  assert.equal(v.back, false);
+  // a run paused behind the menu: RESUME first and focused; Esc goes back to it as it was
+  const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
+  assert.equal(w.rows.length, 9); assert.equal(w.rows[w.focus]!.id, 'resume');
+  assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
+  assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['drive']);
+  // when the run has ended, RESUME is gone and the keys are on START
+  assert.equal(focused(p, idle).id, 'start');
+  // ↑ ↓ go round past the ends
+  assert.equal(focused(keys(s, ['up']).s).id, 'hour');
+  assert.equal(focused(keys(s, down(8)).s).id, 'start');
+});
+
+test('the hub steps each row: the five worlds round, the cars past those that cannot run, the weather past what is not offered', () => {
+  let s = to(openMenu(FIRST_CHOICE, false), 'world');
+  const seen: string[] = [];
+  for (let i = 0; i < WORLDS.length; i++) { seen.push(focused(s).value); s = pressMenu(s, 'right', idle).state; }
+  assert.deepEqual(seen, WORLDS.map(w => w.name)); assert.equal(s.choice.world, 'earth');
+  // on Mars only the electric car runs: the car row has nothing to step to
+  s = keys(s, ['right', 'right']).s;
+  assert.equal(s.choice.world, 'mars'); s = to(s, 'car');
+  assert.equal(focused(s).value, 'Electric');
+  assert.equal(pressMenu(s, 'right', idle).state.choice.car, s.choice.car);
+  // on Earth, the cars in their order; the weather goes Clear, Rain, Fog and back, past dust, which is struck here
+  let e = to(openMenu(FIRST_CHOICE, false), 'car');
+  assert.deepEqual([0, 1, 2, 3].map(() => { const v = focused(e).value; e = pressMenu(e, 'right', idle).state; return v; }), VEHICLES.map(v => v.name));
+  e = to(e, 'weather');
+  assert.deepEqual([0, 1, 2, 3].map(() => { const v = focused(e).value; e = pressMenu(e, 'right', idle).state; return v; }), ['Clear', 'Rain', 'Fog', 'Clear']);
+  // Enter on a row that only steps does what → does
+  assert.equal(keys(to(openMenu(FIRST_CHOICE, false), 'hour'), ['enter']).s.choice.hour, 'low');
+});
+
+test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; what cannot be chosen chooses nothing', () => {
+  // the stages: the direction, the seven open stages and this world's landforms, two under a dome, and your own
+  const moon: Choice = { ...FIRST_CHOICE, world: 'moon', car: 'electric' }, hub = to(openMenu(moon, false), 'stage');
+  let s = keys(hub, ['enter']).s;
+  const v = screen(s), open = [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES];
+  assert.equal(v.id, 'stage');
+  assert.equal(v.rows.length, 1 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1);
+  assert.deepEqual(v.rows.filter(r => r.group).map(r => r.group), ['Stages', 'Under a dome', 'Your own']);
+  assert.equal(v.rows[v.focus]!.label, 'NORTH CUT'); assert.ok(v.rows[v.focus]!.current);
+  s = keys(s, ['down', 'down']).s;
+  assert.equal(resolve(s.choice).def.id, open[2]!.id, 'moving chose it');
+  assert.equal(screen(s).footer.split(' · ')[1], open[2]!.name, 'and the foot of the screen says so');
+  const put = keys(s, ['back']).s;
+  assert.equal(put.screen, 'hub'); assert.equal(focused(put).id, 'stage'); assert.equal(resolve(put.choice).def.id, 'north-cut');
+  const kept = keys(s, ['enter']).s;
+  assert.equal(kept.screen, 'hub'); assert.equal(resolve(kept.choice).def.id, open[2]!.id);
+  // the direction steps, and the stage stays: Esc puts that back too
+  const back = keys(hub, ['enter', 'up', 'right']).s;
+  assert.equal(focused(back).value, 'Reverse'); assert.equal(resolve(back.choice).def.id, 'north-cut-reverse');
+  assert.equal(keys(back, ['back']).s.choice.reverse, false);
+  // under a dome every car runs: the note says so
+  const dome = keys(hub, ['enter', ...down(open.length + 1)]).s;
+  assert.equal(resolve(dome.choice).def.id, 'crater-ring'); assert.match(screen(dome).card.note, /every car runs/);
+  // the cars on the Moon: three struck with the reason; moving to one chooses nothing and the card says why
+  let car = keys(to(openMenu(moon, false), 'car'), ['enter']).s;
+  const cars = screen(car);
+  assert.deepEqual(cars.rows.map(r => !!r.off), VEHICLES.map(x => x.id !== 'electric'));
+  assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
+  car = keys(car, ['down']).s;
+  assert.equal(focused(car).id, 'car:rally-car'); assert.equal(car.choice.car, 'electric');
+  assert.match(screen(car).card.note, /oxygen/);
+  assert.equal(keys(car, ['enter']).s.screen, 'car', 'Enter on what cannot be chosen does nothing');
+  // the car's card: power, mass and power per tonne, each with a bar against the largest of the four
+  const earth = keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s, facts = screen(earth).card.facts;
+  assert.deepEqual(facts.map(f => f.label), ['Power', 'Mass', 'Per tonne']);
+  assert.match(facts[2]!.value, /^\d+ kW$/);
+  assert.ok(facts.every(f => f.share! > 0 && f.share! <= 1));
+  assert.equal(Math.max(...VEHICLES.map((_, i) => screen(keys(earth, down(i)).s).card.facts[1]!.share!)), 1);
+});
+
+test('the event: a rally keeps the time trial\'s stage for when it comes back; the stage of the day is today\'s, and its stage row is struck', () => {
+  let s = to(openMenu({ ...FIRST_CHOICE, stage: 2, reverse: true }, false), 'event');
+  s = keys(s, ['enter']).s;
+  const v = screen(s);
+  assert.deepEqual(v.rows.map(r => r.id), ['trial', ...RALLIES.map(x => 'rally:' + x.id), 'day']);
+  s = keys(s, ['down']).s;
+  assert.equal(s.choice.rally, RALLIES[0]!.id); assert.equal(s.choice.reverse, false);
+  assert.ok(screen(s).card.lines.length === RALLIES[0]!.loops.length && screen(s).card.facts.some(f => f.label === 'Rivals'));
+  s = keys(s, ['up', 'enter']).s;
+  assert.deepEqual([s.choice.rally, s.choice.stage, s.choice.reverse], ['', 2, true]);
+  // the stage of the day
+  const day = keys(to(openMenu(FIRST_CHOICE, false), 'event'), ['enter', 'up', 'enter']).s;
+  assert.equal(day.choice.day, '2026-12-08');
+  const st = to(day, 'stage');
+  assert.match(focused(st).off, /same for everyone/); assert.equal(screen(st).card.note, focused(st).off);
+  assert.equal(keys(st, ['enter']).s.screen, 'hub', 'Enter on a struck row does nothing');
+  // a rally's stages are there to read: moving chooses nothing
+  const rally = keys(to(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false), 'stage'), ['enter']).s, rv = screen(rally);
+  assert.equal(rv.rows.length, RALLIES[0]!.loops.flat().length);
+  assert.deepEqual(rv.rows.filter(r => r.group).map(r => r.group), RALLIES[0]!.loops.map((_, i) => `Loop ${i + 1}`));
+  assert.ok(sameChoice(keys(rally, ['down', 'down']).s.choice, rally.choice));
+});
+
+test('the map: ← → in order of distance, ↑ to the custom world and back; Enter keeps or sets the custom world, Esc leaves the world as it was', () => {
+  let s = keys(to(openMenu(FIRST_CHOICE, false), 'world'), ['enter']).s;
+  assert.equal(screen(s).chart!.focus, 'earth');
+  const order: string[] = [];
+  for (let i = 0; i < 5; i++) { order.push(s.choice.world); s = pressMenu(s, 'right', idle).state; }
+  assert.deepEqual(order, ['earth', 'moon', 'mars', 'titan', 'lhs1140b']);
+  assert.equal(s.choice.world, 'lhs1140b', 'the chart ends there');
+  s = keys(s, ['left', 'left']).s;
+  assert.equal(s.choice.world, 'mars');
+  // the custom world: based on Mars, a gravity of your own; back on the map it is what is chosen
+  s = keys(s, ['up']).s;
+  assert.equal(screen(s).chart!.focus, 'custom'); assert.equal(s.choice.world, 'mars');
+  s = keys(s, ['enter']).s;
+  assert.equal(s.screen, 'custom');
+  s = keys(s, ['down', 'right', 'right']).s;
+  assert.ok(s.choice.gravity > 0);
+  assert.match(screen(s).card.title, /^Mars with \d/);
+  s = keys(s, ['back']).s;
+  assert.equal(s.screen, 'map'); assert.equal(screen(s).chart!.chosen, 'custom'); assert.match(screen(s).chart!.custom, /^Mars with/);
+  // to Earth and back up to the custom world: it is as it was set
+  const g = s.choice.gravity;
+  s = keys(s, ['down']).s;
+  assert.equal(s.choice.gravity, 0);
+  s = keys(s, ['up']).s;
+  assert.equal(s.choice.gravity, g);
+  assert.equal(keys(s, ['enter', 'back', 'down', 'enter']).s.choice.gravity, 0, 'Enter on a world keeps it as it is');
+  // Enter in the custom world keeps it and goes on back to the hub, on the world's row
+  const kept = keys(s, ['enter', 'enter']).s;
+  assert.equal(kept.screen, 'hub'); assert.equal(focused(kept).id, 'world'); assert.equal(focused(kept).value, 'Mars · custom'); assert.equal(kept.choice.gravity, g);
+  assert.equal(kept.opened.length, 0);
+  assert.equal(keys(s, ['back']).s.choice.world, 'earth', 'Esc leaves the world as it was');
+  assert.equal(keys(s, ['back']).s.choice.gravity, 0);
+  // a click on a world chooses it; a second click keeps it
+  const m = keys(to(openMenu(FIRST_CHOICE, false), 'world'), ['enter']).s, once = pickBody(m, 'titan', idle).state;
+  assert.equal(once.choice.world, 'titan'); assert.equal(once.screen, 'map');
+  assert.equal(pickBody(once, 'titan', idle).state.screen, 'hub');
+});
+
+test('the setup: a new visit\'s choice is the recommendation, which follows the world; a change is your own until a preset is chosen', () => {
+  const rec = (c: Choice) => { const r = recommendationOf(c); return [r.wing, ...TUNE_KEYS.map(k => r.tune[k])]; };
+  const set = (c: Choice) => [c.wing, ...TUNE_KEYS.map(k => c[k])];
+  let s = openMenu(FIRST_CHOICE, false, true);
+  assert.equal(s.preset, 'recommended'); assert.deepEqual(set(s.choice), rec(s.choice));
+  for (const w of ['moon', 'mars', 'titan', 'lhs1140b']) {
+    s = pressMenu(to(s, 'world'), 'right', idle).state;
+    assert.equal(s.choice.world, w); assert.deepEqual(set(s.choice), rec(s.choice), w);
+  }
+  // an address means what it names: the menu opens on it as it is, and says what it is
+  const named = choiceOf(new URLSearchParams('springs=2&wing=0.6'));
+  assert.ok(sameChoice(openMenu(named, false).choice, named)); assert.equal(openMenu(named, false).preset, presetOf(named));
+  // the setup's screen: a steep wing makes it your own, and it stays so on another world: on the Moon, where with no
+  // air a wing does nothing and cannot be the recommendation
+  let u = keys(to(openMenu(FIRST_CHOICE, false, true), 'setup'), ['enter']).s;
+  assert.deepEqual(screen(u).rows.filter(r => r.group).map(r => r.group), ['The car on Earth', 'Aero', 'Setup', 'Build']);
+  assert.match(focused(keys(u, ['down']).s).off, /built for Earth/, 'on Earth there is no other gravity to set the car up for');
+  u = keys(u, ['down', 'down', 'right', 'right', 'right', 'right']).s;
+  assert.equal(focused(u).id, 'wing'); assert.equal(u.choice.wing, 1, 'the gauge stops at its end'); assert.equal(u.preset, 'own');
+  u = keys(u, ['enter']).s;
+  assert.equal(u.screen, 'hub'); assert.equal(focused(u).value, 'Your own');
+  u = keys(u, ['up', 'up', 'up', 'right']).s;
+  assert.equal(u.choice.world, 'moon'); assert.equal(u.choice.wing, 1, 'your own stays on another world');
+  // the presets step round: the recommendation, as built, and your own again
+  u = to(u, 'setup');
+  const all = [u, ...[1, 2, 3].map(n => keys(u, Array<MenuKey>(n).fill('right')).s)];
+  assert.deepEqual(all.map(x => x.preset), ['own', 'recommended', 'built', 'own']);
+  assert.deepEqual(set(all[1]!.choice), rec(all[1]!.choice));
+  assert.deepEqual(set(all[2]!.choice), [-1, 0, 0, 0, 0, 0]);
+  assert.equal(all[3]!.choice.wing, 1);
+  // the wing's gauge: four steps, None as built, from a setting between steps to the next step that way
+  const w = keys(to(openMenu(named, false), 'setup'), ['enter', 'down', 'down']).s;
+  assert.equal(focused(w).id, 'wing'); assert.deepEqual(focused(w).gauge, { steps: 4, at: -1, built: 0 });
+  assert.equal(pressMenu(w, 'right', idle).state.choice.wing, 1); assert.equal(pressMenu(w, 'left', idle).state.choice.wing, 0.5);
+  // a click on a setting's row steps it, and the setup screen stays open
+  const c = clickMenu(w, screen(w).rows.findIndex(r => r.id === 'tune:ride'), 0, idle).state;
+  assert.equal(c.screen, 'setup'); assert.equal(c.choice.ride, named.ride + 1);
+});
+
+test('a stage of your own: Enter on it opens its screen; its changes are kept, back to the stages and to the hub', () => {
+  const routes: string[] = [];
+  const ctx: MenuContext = { ...idle, route: def => { routes.push(def.id); return null; } };
+  let s = keys(to(openMenu(FIRST_CHOICE, false), 'stage', ctx), ['enter'], ctx).s;
+  s = keys(s, ['up', 'up', 'enter'], ctx).s;
+  assert.equal(s.screen, 'own'); assert.equal(s.choice.track, 'gravel');
+  s = keys(s, ['down', 'right'], ctx).s;
+  assert.equal(focused(s, ctx).label, 'Length'); assert.equal(s.choice.km, 6);
+  screen(s, ctx);
+  assert.ok(routes.includes(resolve(s.choice).def.id), 'the card asks for the route of the stage that results');
+  s = keys(s, ['back'], ctx).s;
+  assert.equal(s.screen, 'stage'); assert.equal(focused(s, ctx).id, 'own');
+  s = keys(s, ['enter', 'enter'], ctx).s;
+  assert.equal(s.screen, 'hub'); assert.equal(focused(s, ctx).value, 'Own stage'); assert.equal(resolve(s.choice).def.km, 6);
+});
+
+test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {
+  const R = rng(17), all: MenuKey[] = ['up', 'down', 'left', 'right', 'enter', 'back'];
+  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, custom: 2, own: 2 } as const;
+  let s = openMenu(FIRST_CHOICE, false, true), drives = 0, ctx = idle;
+  for (let i = 0; i < 1500; i++) {
+    if (i % 400 === 0) ctx = ctx === idle ? busy : idle;
+    const v = screenOf(s, ctx);
+    assert.ok(v.focus >= 0 && v.focus < v.rows.length, `${i}: ${v.id}`);
+    assert.equal(s.opened.length, depth[s.screen], `${i}: ${s.screen}`);
+    assert.doesNotThrow(() => resolve(s.choice));
+    if (s.preset === 'recommended') assert.ok(sameChoice(s.choice, recommendedChoice(s.choice)), `${i}: the recommendation followed`);
+    const r = R() < 0.1 ? clickMenu(s, Math.floor(R() * v.rows.length), (Math.floor(R() * 3) - 1) as -1 | 0 | 1, ctx) : pressMenu(s, all[Math.floor(R() * all.length)]!, ctx);
+    if (r.act === 'drive') drives++;
+    s = r.state;
+  }
+  assert.ok(drives > 0);
+});

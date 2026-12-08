@@ -1,0 +1,126 @@
+# The menu
+
+The menu as it was made again on 2026-12-08, over the whole page: a hub and the screens it opens, the rally's own
+screens in the same frame, and the picture of the choice behind it. The choice itself, its address and its rows are
+in `game.md` (The menu, Own); the chart of the worlds and a stage's route have parts of their own
+(`src/game/atlas.ts`, `src/game/route.ts`), and so has the recommended setup (`src/game/recommend.ts`).
+
+## The frame
+
+Every screen has the same frame (`src/ui/menu.ts`, the CSS in `src/style.css` under "The menu"): a header with the
+game's name and the screen's title (on the hub, the name alone and larger, with "Rally stages on five worlds."); the
+list of rows on the left on a scrim, the one gradient on the page; a card on the right with what the focused row is
+(a stage's route, facts with a bar for a share where there is one, a table, a note); and a line at the foot with the
+whole choice ("EARTH · NORTH CUT · 6.4 km of gravel · FOUR-WHEEL DRIVE · rain, night") and the screen's keys. A row
+is its label in capitals on the left and its value on the right, in the case it is written, so that its units are
+right (km, kW, m/s²); the names of stages are written in capitals. The row the keys are on is lit by a lime bar cut at
+a slant, the one mark of focus, which moves to the next row in 90 ms (at once for a driver who asks for less
+motion); a row that steps shows ◂ ▸ round its value while it is lit; what is chosen is lime; what cannot be chosen is
+struck, with its reason on the card. The setup's rows have a gauge of their steps, with the car as built marked
+under its step. A "◂ Back" button in the corner does what Esc does, for a finger.
+
+The type keeps five sizes (2.6, 2, 1.35, 1, 0.85 and 0.75 rem) and the space five steps (0.25, 0.5, 1, 1.5 and
+2.5 rem); the root's size follows the window (`clamp(12px, 1.45vh + 0.22vw, 24px)`), so the frame is the same at
+1280×720 and at 2560×1440. Below 700 px wide it is one column: the card under the list and scrolling with it, the
+picture dimmed whole, and the keys left out of the foot. The race's panel, top left while driving, is as it was.
+
+## The screens
+
+- The hub: RESUME (while a run is in progress), START, then Event, World, Stage, Car, Setup, Weather and Time of
+  day, each with what is chosen. ← → step through each where that makes sense (the five worlds as they are, a time
+  trial's stages, the cars, the presets of the setup, the weather and the hours); Enter opens the row's screen. The
+  card is the stage: its route, its length and ground, the car, the best time with it, and the world in one line.
+- Event: the time trial, the rallies, the stage of the day. The card says what each is.
+- World: the chart of the worlds fills the screen, with the card over its right side. ← → go through the worlds by
+  their distance, ↑ ↓ to the custom world and back; a click on a body focuses it and a second click is Enter. On a
+  narrow screen the chart is small, so its rows are drawn under it as well, to read and to tap.
+- Custom world: the world it is based on, gravity, air, temperature, Reset and Done.
+- Stage: the direction, the stages, those under a dome, and the stage of your own (which opens its screen). The
+  card has the route, the length, the ground, the climb and the descent, and the best time. In a rally its stages,
+  by loop, to read.
+- Own stage: its surface, length, layout, corners, width, hills, crests, what is in the road and the trees.
+- Car: the four cars with their power. The card has power, mass and power per tonne as the car runs here (in the
+  driver's build, and set up for the gravity when the choice says so), each with a bar against the largest of the
+  four.
+- Setup: the preset (recommended for this world, as built, or your own), whether the car is set up for the world's
+  gravity, the rear wing, the setup's five and the build's three. The preset's card has what the recommendation
+  sets; each row's card has why.
+- A rally's tyres for a loop (START LOOP first, then the tyres and the spares), its service (a row for each repair,
+  Leave or Repair, then DONE, with the minutes as a bar against the budget), and its result (the stage times and
+  the standings as a table, the driver's row marked). They are built in `src/main.ts` as the same `Screen` and drawn
+  in the same frame.
+
+## How the menu is made
+
+The menu is a pure state machine in `src/game/menu.ts`, so the tests run it in Node: `openMenu(choice, running,
+fresh)` gives a state, `pressMenu(state, key, context)`, `clickMenu` and `pickBody` give the next state and what the
+page is to do (nothing, drive, resume, back), and `screenOf(state, context)` says what to draw: the title, the rows
+(an id, a label, a value, whether it steps, a gauge, a group, a reason it is struck, whether it is chosen, whether it
+is an action), the focused row, the card, the chart's state, the foot and the keys. The context is what the page
+knows and the menu does not: today, whether something is behind the menu, the best times, and the route of a stage.
+`src/ui/menu.ts` draws a `Screen` and says what was clicked; it knows nothing of choices.
+
+The state keeps the choice, the preset, the driver's own setup, the custom world and the time trial's stage, and a
+stack of these as they were when each screen was opened. On a screen where the driver chooses one thing (event,
+world, stage, car) Enter keeps it and Esc leaves it as it was. On a screen where the driver sets things (custom
+world, own stage, setup) every change is kept; Enter there (and DONE) goes back to the hub, and Esc goes back one
+screen. A click on a row that steps steps it; a click elsewhere is Enter.
+
+The page joins it (`src/main.ts`): the keys (arrows or WASD, Enter, Esc) and the gamepad's d-pad, A and B go to the
+open screen; START drives the choice and writes it into the address as before. A run is in progress when the driver
+started it (START, or an address that names a run) and it has not reached its result, or while a rally is under way.
+With one in progress, or with a rally's screen behind the menu, the hub has RESUME and Esc: RESUME goes on, Esc goes
+back to the run as it was, paused, or to that rally screen. `window.hairpin.menu()` gives the open screen as data
+(its id, title, focused row, rows, card, foot and keys; null with none open) for `tools/smoke.mjs`.
+
+## Choosing, and the picture behind
+
+With nothing in progress behind the menu, the picture follows the choice: 350 ms after the choice last changed, the
+stage, the world, the weather, the hour and the car of it are built (`begin`), and nothing starts. With a run in
+progress the picture is that run, paused, and it is not touched until START. Behind the menu with nothing in
+progress, the camera swings slowly from one side of the car to the other behind it (the chase camera with a look of
+±1.1 rad, about 40 s a swing, a little above the car and a little nearer), and stands still for a driver who asks for
+less motion. It does not go all the way round: in front of the car the banner at the start fills the picture. All
+these numbers were chosen, as they looked.
+
+A route on a card is made from the road alone (`buildStage` on the course on the world's land, or on a dome's
+floor), which is far quicker than the whole stage, and kept for each course and ground.
+
+## The recommended setup, as the menu holds it
+
+`recommendedChoice(choice)` in `src/game/choice.ts` is the choice with the wing and the setup that
+`recommendedFor` gives for its car, world and ground (for a rally, its first stage's), and `presetOf(choice)` says
+whether a choice's wing and setup are that recommendation, the car as built, or the driver's own. A bare address
+opens on the recommendation for its choice, and a fresh menu holds it: while the preset is "recommended", it follows
+the world, the stage and the car as they change. A change to the wing or the setup makes the preset "own" and is
+kept, so that stepping the preset goes own, recommended, as built and back. An address that names a run keeps what
+it names: the address's meaning (`choiceOf`, `paramsOf`, `resolve`) is as it was.
+
+## Tests and what was seen
+
+`test/menu.test.ts`: the hub's rows and what Enter and Esc do with and without a run behind; stepping the worlds,
+the cars and the weather from the hub; the lists to choose one from (stages, domes, the cars on the Moon, the car
+card's bars); the event screen, the time trial's stage kept through a rally, the stage of the day struck where it
+cannot be driven, and a rally's stages to read only; the map's order and the custom world; the setup's presets, the
+recommendation that follows the world, an address that keeps a steep wing as the driver's own on the Moon, and the
+wing's gauge; a stage of your own; and 1500 random keys and clicks, after each of which the screen has its focus on
+one of its rows, the stack is as deep as the screen, the choice resolves, and a recommended preset is the
+recommendation.
+
+Seen in headless Chrome (`tools/shot.mjs`), at 1280×720 and 390×844: the hub, the event, the map, the custom world,
+the stage, the stage of your own, the car, the setup, a rally's tyres (`?rally=forest-hills`) and a paused run's hub
+(`?stage=0` and Esc); a rally's service and its result, driven there with `?rally=forest-hills&at=9000&auto=1`
+(each stage starts 10 m before its finish; headless Chrome runs the race many times slower than the clock, so each
+stage was given 60 s); and the swing of the camera at its two ends. Going back was checked with the page's hook: Esc
+then RESUME on a rally's tyres comes back to them with the focus kept, RESUME on a paused run's hub goes on and Esc
+leaves it paused, and START writes the choice into the address. Not seen: a real graphics card, Firefox, Safari, a
+real gamepad and a finger on a real phone.
+
+## Not done
+
+- The chart of the worlds, a stage's route and the recommendation are drawn or worked out by their own parts; when
+  this was written they were stubs, so the map was seen with grey circles, and the setup's recommendation was the
+  car as built everywhere.
+- The service was seen with nothing to repair only: its rows of repairs are the same rows as the tyres', but were
+  not seen with a damaged car.
+- A choose-one screen chooses on the first tap, so on a phone a card is read only after the choice.

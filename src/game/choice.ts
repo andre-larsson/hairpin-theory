@@ -15,6 +15,7 @@ import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
 import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
 import { RALLIES } from './rally.ts';
+import { recommendedFor, type Recommended } from './recommend.ts';
 
 export interface Choice {
   /** The course: its place in COURSES, which old addresses number it by. */
@@ -188,6 +189,28 @@ export function rallyKeyOf(c: Choice): string {
   const runs = x.loops.flat().map(id => resolve({ ...c, stage: COURSES.findIndex(s => s.id === id) })), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
   return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, carKey(first.base.id, c), c.setUp);
+}
+
+/** What is recommended for a choice (recommend.ts): for the car that it runs, in the driver's build and set up for the
+ *  world if the choice says so, with no wing and as built; in the air it is driven in; on the ground of its stage on
+ *  the world's land. For a rally, on the ground of its first stage, and that holds for the whole rally. */
+export function recommendationOf(c: Choice): Recommended {
+  const x = RALLIES.find(y => y.id === c.rally), first = x ? { stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) } : {};
+  const r = resolve({ ...c, ...first, wing: -1, ...AS_BUILT });
+  return recommendedFor(r.vehicle, r.env, r.onLand.surface);
+}
+/** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
+export function recommendedChoice(c: Choice): Choice {
+  const r = recommendationOf(c);
+  return { ...c, wing: r.wing, ...tuneOf(r.tune) };
+}
+/** What the wing and the setup of a choice are: the recommendation, the car as built, or the driver's own. Where the
+ *  recommendation is the car as built, it is the recommendation. */
+export type Preset = 'recommended' | 'built' | 'own';
+export function presetOf(c: Choice): Preset {
+  const r = recommendationOf(c);
+  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k])) return 'recommended';
+  return c.wing < 0 && asBuilt(c) ? 'built' : 'own';
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */

@@ -1,10 +1,11 @@
-// The page: puts the layers together and runs the frame loop. A bare address opens on the menu (src/ui/menu.ts),
-// where the driver chooses the stage, the world, the car, the wing, the weather and the hour; an address that names
-// any of them, or asks for the autopilot or a place, starts that run at once. Esc opens the menu at any time, and a
-// choice made there is written into the address, so that it can be kept and sent. A rally (src/game/rally.ts) runs its
-// stages one after the other, with a screen for each loop's tyres and spares, one for the service between the loops,
-// and one for its result. After a stage, V shows it again from its record (src/game/replay.ts), and the best run's
-// car drives beside the driver's as a ghost (src/game/ghost.ts).
+// The page: puts the layers together and runs the frame loop. A bare address opens on the menu (src/game/menu.ts, drawn
+// by src/ui/menu.ts over the whole page), where the driver chooses the event, the world, the stage, the car, its setup,
+// the weather and the hour, with the picture of the choice behind it; an address that names any of them, or asks for
+// the autopilot or a place, starts that run at once. Esc opens the menu at any time, and START writes the choice into
+// the address, so that it can be kept and sent. A rally (src/game/rally.ts) runs its stages one after the other, with a
+// screen for each loop's tyres and spares, one for the service between the loops, and one for its result, in the
+// menu's frame. After a stage, V shows it again from its record (src/game/replay.ts), and the best run's car drives
+// beside the driver's as a ghost (src/game/ghost.ts).
 //
 //   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
@@ -30,17 +31,19 @@
 //   ?look=90        look that many degrees to the right of straight ahead (180: behind), for a picture
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
+import { DOME_FLOOR, type Land } from './sim/land.ts';
 import { autoDrive, placeCar } from './sim/physics.ts';
-import { COURSES, type Stage, type Surface } from './sim/stage.ts';
+import { COURSES, buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
+import { CHOICE_KEYS, aboutRun, choiceOf, paramsOf, rallyKeyOf, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  CHOICE_KEYS, aboutRun, buildRows, buildWhy, choiceOf, paramsOf, planetRows, planetWhy, rallyKeyOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, trackRows, trackWhy, tuneRows, tuneWhy,
-  type Choice, type Row, type Run,
-} from './game/choice.ts';
+  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
+} from './game/menu.ts';
+import { routeOf, type Route } from './game/route.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
@@ -53,19 +56,27 @@ import { createPad, type Button, type PadLike } from './input/pad.ts';
 import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type Look } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
-import { createMenu, type Screen, type ScreenRow } from './ui/menu.ts';
+import { createMenu } from './ui/menu.ts';
 import { createRaceReadout, formatDelta, formatGap, formatTime, ordinal, showEnvironment } from './ui/readout.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
 
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
-const KEYS = '↑ ↓ to pick a row, ← → to choose · Enter: {action} · Esc: {back} · on a gamepad, the d-pad, A and B';
 const TYRES: readonly [Surface, string][] = [['gravel', 'Gravel'], ['tarmac', 'Tarmac'], ['snow', 'Snow']];
 const SPARES = ['None', 'One', 'Two'];
 /** How fast a replay can run, and how far the arrow keys jump in it, s. */
 const REPLAY_SPEEDS = [0.25, 0.5, 1, 2, 4], REPLAY_JUMP = 10;
 /** A ghost this near the car is not drawn: it would stand in the car, m. */
 const GHOST_CLEAR = 4;
+/** The keys on a screen. */
+const SCREEN_KEYS: Readonly<Record<string, MenuKey>> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'enter', Escape: 'back' };
+/** How long after the menu's choice last changed the picture is built for it, ms. */
+const FOLLOW = 350;
+/** Behind the menu with no run in progress, the camera swings slowly round the car from one side to the other: the
+ *  chase camera with a look that turns this far either way from behind, rad, at this rate, rad/s of the swing's phase
+ *  (one swing in about 40 s), from this phase; a little above the car and a little nearer. It stays behind the car: in
+ *  front of it the banner at the start stands in the way. All chosen, as they looked. */
+const SWING = 1.1, SWING_RATE = 0.15, SWING_FROM = 0.7, ORBIT_PITCH = -0.1, ORBIT_ZOOM = 0.9;
 
 /** The browser's storage, if the page may use it. */
 function storage(): Store | null {
@@ -81,17 +92,8 @@ function byId(id: string): HTMLElement {
 /** The world as the panel names it: that the driver changed it, if so, and under a dome, that it is. */
 const placeOf = (r: Run): string => r.world.name + (r.world === r.home ? '' : ' · changed') + (r.def.dome ? ' · under a dome' : '');
 
-/** The screens that the menu's rows open, each on the row of its name: what the driver sets there, a line for each
- *  row, and the width of the rows' labels. The first item of such a row is the thing as it is; the second opens the
- *  screen. */
-const OWN: Record<'track' | 'planet' | 'build' | 'setup', { rows(c: Choice): Row[]; why(c: Choice): string[]; about(r: Run): string; label: string; hint: string }> = {
-  track: { rows: trackRows, why: trackWhy, about: r => `A stage of your own · ${aboutRun(r)}`, label: '6.4em', hint: 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees.' },
-  planet: { rows: planetRows, why: planetWhy, about: r => `${r.home.name}, with a gravity, an air and a temperature of your own`, label: '7em', hint: 'The world with a gravity, an air and a temperature of your own.' },
-  build: { rows: buildRows, why: buildWhy, about: r => `Build of the ${r.base.name.toLowerCase()} car`, label: '6.4em', hint: 'The car lighter or heavier, with more or less power and grip. The rivals drive the same build.' },
-  setup: { rows: tuneRows, why: tuneWhy, about: r => `Setup of the ${r.base.name.toLowerCase()} car`, label: '7.4em', hint: 'The ride height, the springs, the brake balance, the differentials and the gearing. The rivals drive the car as built.' },
-};
-type Own = keyof typeof OWN;
-const isOwn = (label: string | null | undefined): label is Own => !!label && label in OWN;
+/** A row of a rally's screen. */
+const row = (id: string, label: string, value = '', more: Partial<MenuRow> = {}): MenuRow => ({ id, label, value, steps: false, gauge: null, group: '', off: '', current: false, action: false, ...more });
 
 function boot(query: URLSearchParams): void {
   let view: View;
@@ -191,132 +193,193 @@ function boot(query: URLSearchParams): void {
     return true;
   };
 
-  // The screens, shown in the panel in place of the race's numbers: the menu, which holds a choice of its own until
-  // Drive; a rally's tyres for a loop, its service, and its result. Esc from the menu goes back to where it was opened
-  // from, the race as it was (paused) or a rally's screen; Esc from a rally's screen opens the menu. While one is open
-  // nothing moves.
-  type Kind = 'menu' | Own | 'tyres' | 'service' | 'result';
-  let screen: Kind | null = null, back: Kind | null = null, draft: Choice = choiceOf(query), focus = 0;
-  let tyres: Surface = 'gravel', spares = 1, repairs = new Set<string>();
+  // The screens, over the whole page in place of the race's panel: the menu (src/game/menu.ts), which holds a choice of
+  // its own until START; and a rally's tyres for a loop, its service and its result, built here in the same frame. Esc
+  // from a rally's screen opens the menu, and Esc on the menu's hub goes back to where it was opened from: the run as it
+  // was (paused) or that screen. While one is open nothing moves.
+  type RallyKind = 'tyres' | 'service' | 'result';
+  let screen: 'menu' | RallyKind | null = null, menuState: MenuState | null = null, from: RallyKind | null = null, focus = 0, drawn: Screen | null = null;
+  let tyres: Surface = 'gravel', spares = 1, repairs = new Set<string>(), resultNote = '';
+  /** A run is in progress when the driver started it (START, or an address that names one) and it has not reached its
+   *  result, or while a rally is under way. The countdown that a bare address builds behind the first menu is not one. */
+  let started = false;
+  const inProgress = (): boolean => (started && race.phase !== 'done') || (!!rally && rally.phase !== 'done');
+  /** Whether there is something behind the menu to go back to: a run in progress, or a rally's screen. */
+  const behind = (): boolean => inProgress() || from !== null;
+  // The routes of the stages on the menu's cards, from the road alone, which is built far quicker than the whole stage
+  // (route.ts reads the road's middle and its heights), and kept.
+  const routes = new Map<string, Route>();
+  const routeFor = (def: StageDef, land: Land): Route => {
+    const ground = def.dome ? DOME_FLOOR : land, key = `${def.id}/${ground.id}`;
+    let r = routes.get(key);
+    if (!r) { r = routeOf(stage.def.id === def.id && stage.land === ground ? stage : buildStage(landStage(def, ground)) as Stage); routes.set(key, r); }
+    return r;
+  };
+  const context = (): MenuContext => ({
+    // the stage of the day: today's, in UTC, so that everyone has the same
+    today: dayOf(new Date()), running: behind(), best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, route: routeFor,
+  });
+
   const loopCourses = (r: Rally): string[] => r.def.loops[r.loop]!.map(id => { const d = landStage(COURSES.find(x => x.id === id)!, run.world.land); return `${d.name} · ${d.km} km of ${d.label.toLowerCase()}`; });
   const soFar = (r: Rally): string[] => {
     if (!r.times.length) return [];
     const st = rallyStandings(r), i = st.findIndex(s => s.you);
     return [`After ${r.times.length} of ${stagesOf(r)} stages · ${formatTime(rallyTime(r))}${r.late ? ` (${r.late} s of it for lateness)` : ''} · ${ordinal(i + 1)} of ${st.length}`];
   };
-  /** The rally's standings, a line for each: "2 · M. VIRTASALO · 10:02.3 · +4.1" (a minute or more behind,
-   *  "+01:12.0"), "out" for one who retired. */
-  const standingLines = (r: Rally): string[] => {
-    const st = rallyStandings(r), first = st[0]!.time, behind = (t: number): string => t < 59.95 ? formatDelta(t) : '+' + formatTime(t);
-    return st.map((s, i) => Number.isFinite(s.time) ? `${i + 1} · ${s.name} · ${formatTime(s.time)}${i ? ' · ' + behind(s.time - first) : ''}` : `– · ${s.name} · out`);
+  /** The rally's result as a table: each stage's time, then the standings, "2 · M. VIRTASALO · 10:02.3 · +4.1" (a minute
+   *  or more behind, "+01:12.0"; "out" for one who retired), the driver's row marked. */
+  const resultTable = (r: Rally): Card['table'] => {
+    const st = rallyStandings(r), first = st[0]!.time, gap = (t: number): string => t < 59.95 ? formatDelta(t) : '+' + formatTime(t);
+    return [
+      { cells: ['Stage times'], mark: false },
+      ...r.times.map((t, i) => ({ cells: [String(i + 1), COURSES.find(c => c.id === t.course)!.name, formatTime(t.time), t.penalty ? `+${t.penalty} s` : ''], mark: false })),
+      ...(r.late ? [{ cells: ['', 'Lateness at service', `+${r.late} s`, ''], mark: false }] : []),
+      { cells: ['Standings'], mark: false },
+      ...st.map((s, i) => ({ cells: Number.isFinite(s.time) ? [String(i + 1), s.name, formatTime(s.time), i ? gap(s.time - first) : ''] : ['–', s.name, 'out', ''], mark: s.you })),
+    ];
   };
-  /** What each screen shows, and what each of its items does. */
-  const build = (): { screen: Screen; pick: (row: number, item: number) => void; act: () => void } => {
-    const hint = (action: string, backTo: string): string => KEYS.replace('{action}', action).replace('{back}', backTo);
-    if (screen === 'menu') {
-      // the stage row offers the stage of the day: today's, in UTC, so that everyone has the same
-      const rows = rowsOf(draft, dayOf(new Date())), r = resolve(draft), focused = rows[focus], x = RALLIES.find(y => y.id === draft.rally);
-      const b = bests.get(x ? rallyKeyOf(draft) : r.key);
-      const about = (x ? `${x.name} · ${x.loops.map(l => l.length).join(' and ')} stages in ${x.loops.length} loops, with ${x.service} min of service between them` : aboutRun(r))
-        + ' · ' + (b ? `best ${formatTime(b.time)} with this car` : 'no best time yet with this car');
-      return {
-        screen: { rows, focus, about, lines: [], why: !focused ? '' : isOwn(focused.label) ? OWN[focused.label].hint + ' \u2192 opens its screen.' : reasonsOf(focused).join(' '), action: 'Drive', keys: hint('drive', 'go back') },
-        // the rows of the driver's own things (OWN): the second item makes its choice and opens its screen, which
-        // works on the menu's choice
-        pick: (row, item) => { const label = rows[row]!.label; draft = rows[row]!.items[item]!.choice; if (isOwn(label) && item === 1) { screen = label; focus = 0; } },
-        act: () => drive(),
-      };
-    }
-    if (isOwn(screen)) {
-      const own = OWN[screen], rows = own.rows(draft), focused = rows[focus];
-      return {
-        screen: { rows, focus, about: own.about(resolve(draft)), lines: [], why: [...(focused ? reasonsOf(focused) : []), own.why(draft)[focus] ?? ''].join(' '), label: own.label, action: 'Done', keys: hint('back to the menu', 'back to the menu') },
-        pick: (row, item) => { draft = rows[row]!.items[item]!.choice; },
-        act: () => toMenu(),
-      };
-    }
+  /** A rally's screen, and what ← → and Enter do on its rows. */
+  const rallyScreen = (kind: RallyKind): { screen: Screen; step(row: number, dir: 1 | -1): void; act(row: number): void } => {
     const r = rally!;
-    if (screen === 'tyres') {
-      const rows: ScreenRow[] = [
-        { label: 'tyres', items: TYRES.map(([s, name]) => ({ name, current: s === tyres, off: '' })) },
-        { label: 'spares', items: SPARES.map((name, n) => ({ name, current: n === spares, off: '' })) },
-      ];
+    const frame = (title: string, rows: MenuRow[], card: Partial<Card>, enter: string): Screen => {
+      // the keys that do something here: Esc, where Enter does not already go to the menu
+      const keys: KeyHint[] = [...(rows.length > 1 ? [{ key: '↑ ↓', does: 'move' }] : []), ...(rows.some(x => x.steps) ? [{ key: '← →', does: 'change' }] : []),
+        { key: 'Enter', does: enter }, ...(enter === 'the menu' ? [] : [{ key: 'Esc', does: 'the menu' }])];
       return {
-        screen: {
-          rows, focus, about: `${r.def.name} · loop ${r.loop + 1} of ${r.def.loops.length}`, lines: [...loopCourses(r), ...soFar(r)],
-          why: focus === 0 ? 'Tyres made for another surface than the road grip it less by a tenth, and warm as their own compound does.'
-            : `A spare weighs ${SPARE_MASS} kg. On a stage, with the car standing, F fits it in place of a flat tyre: ${SPARE_TIME / 60} minutes on the clock.`,
-          action: `Start loop ${r.loop + 1}`, keys: hint(`start loop ${r.loop + 1}`, 'the menu'),
-        },
-        pick: (row, item) => { if (row === 0) tyres = TYRES[item]![0]; else spares = Math.min(MOST_SPARES, item); },
-        act: () => { startLoop(r, tyres, spares); close(); beginRallyStage(); },
+        id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
+        chart: null, footer: choiceLine(run.choice), keys, back: true,
+      };
+    };
+    if (kind === 'tyres') {
+      const t = Math.max(0, TYRES.findIndex(([s]) => s === tyres));
+      const notes = ['', 'Tyres made for another surface than the road grip it less by a tenth, and warm as their own compound does.',
+        `A spare weighs ${SPARE_MASS} kg. On a stage, with the car standing, F fits it in place of a flat tyre: ${SPARE_TIME / 60} minutes on the clock.`];
+      return {
+        screen: frame('Tyres', [row('start', `Start loop ${r.loop + 1}`, '', { action: true }), row('tyres', 'Tyres', TYRES[t]![1], { steps: true }), row('spares', 'Spares', SPARES[spares] ?? '', { steps: true })],
+          { title: r.def.name, sub: `Loop ${r.loop + 1} of ${r.def.loops.length}`, lines: [...loopCourses(r), ...soFar(r)], note: notes[focus] ?? '' }, `start loop ${r.loop + 1}`),
+        step: (i, d) => { if (i === 1) tyres = TYRES[(t + d + TYRES.length) % TYRES.length]![0]; else if (i === 2) spares = (spares + d + MOST_SPARES + 1) % (MOST_SPARES + 1); },
+        act: i => { if (i === 0) { startLoop(r, tyres, spares); close(); beginRallyStage(); } },
       };
     }
-    if (screen === 'service') {
+    if (kind === 'service') {
       const all = repairsOf(r.carried!, run.vehicle), used = all.filter(x => repairs.has(x.id)).reduce((m, x) => m + x.minutes, 0), over = Math.ceil(Math.max(0, used - r.def.service));
       return {
-        screen: {
-          rows: all.map(x => ({ label: x.name, items: [{ name: 'Leave', current: !repairs.has(x.id), off: '' }, { name: `Repair · ${x.minutes} min`, current: repairs.has(x.id), off: '' }] })),
-          focus, about: `Service · ${used} of ${r.def.service} min`, lines: [...(all.length ? [] : ['Nothing to repair.']), ...soFar(r)],
-          why: over ? `${over} min past the budget: +${over * LATE_PER_MINUTE} s` : `Past the budget, ${LATE_PER_MINUTE} s for each minute or part of one.`,
-          action: 'Done', keys: hint('done', 'the menu'), label: '11em',
-        },
-        pick: (row, item) => { const id = all[row]!.id; if (item) repairs.add(id); else repairs.delete(id); },
-        act: () => { serve(r, [...repairs], run.vehicle); tyres = r.tyres; open('tyres'); },
+        screen: frame('Service', [...all.map(x => row('repair:' + x.id, x.name, repairs.has(x.id) ? `Repair · ${x.minutes} min` : 'Leave', { steps: true })), row('done', 'Done', '', { action: true })], {
+          title: r.def.name, sub: `Service after loop ${r.loop} of ${r.def.loops.length}`, facts: [{ label: 'Minutes', value: `${used} of ${r.def.service}`, share: Math.min(1, used / r.def.service) }],
+          lines: [...(all.length ? [] : ['Nothing to repair.']), ...soFar(r)],
+          note: over ? `${over} min past the budget: +${over * LATE_PER_MINUTE} s.` : `Past the budget, ${LATE_PER_MINUTE} s for each minute or part of one.`,
+        }, 'done'),
+        step: i => { const x = all[i]; if (x && !repairs.delete(x.id)) repairs.add(x.id); },
+        act: i => { if (i === all.length) { serve(r, [...repairs], run.vehicle); tyres = r.tyres; openRally('tyres'); } },
       };
     }
-    // the result
+    const st = rallyStandings(r);
     return {
-      screen: {
-        rows: [], focus: 0, about: `${r.def.name} · ${formatTime(rallyTime(r))} · ${ordinal(rallyStandings(r).findIndex(x => x.you) + 1)} of ${rallyStandings(r).length}`,
-        lines: [...r.times.map(t => `${COURSES.find(c => c.id === t.course)!.name} · ${formatTime(t.time)}${t.penalty ? ` (+${t.penalty} s)` : ''}`), ...(r.late ? [`Lateness at service · +${r.late} s`] : []), ...standingLines(r)],
-        why: resultNote, action: 'Back to the menu', keys: hint('the menu', 'the menu'),
-      },
-      pick: () => {}, act: () => { rally = null; open('menu'); },
+      screen: frame('Result', [row('menu', 'Back to the menu', '', { action: true })],
+        { title: r.def.name, sub: `${formatTime(rallyTime(r))} · ${ordinal(st.findIndex(x => x.you) + 1)} of ${st.length}`, table: resultTable(r), note: resultNote }, 'the menu'),
+      step: () => {}, act: () => { rally = null; showMenu(); },
     };
   };
-  let resultNote = '';
+
   const show = (): void => {
-    const b = build();
-    menu.show(b.screen);
-    if (screen === 'menu' || isOwn(screen)) showEnv(resolve(draft));
+    drawn = screen === 'menu' ? screenOf(menuState!, context()) : screen ? rallyScreen(screen).screen : null;
+    if (drawn) menu.show(drawn);
   };
-  const open = (kind: Kind): void => {
+  const enter = (kind: 'menu' | RallyKind): void => {
     pause(true);
-    if (kind === 'menu') draft = run.choice;
-    screen = kind; focus = 0;
+    screen = kind;
     panel.classList.add('menu'); menuEl.hidden = false;
     keys.release(); hush();
     show();
   };
+  /** The menu, on a choice: on a new visit, the recommendation for it. Opened with Esc from a rally's screen (`back`),
+   *  RESUME and Esc on its hub go back there. */
+  const showMenu = (fresh = false, choice: Choice = run.choice, back: RallyKind | null = null): void => {
+    from = back;
+    menuState = openMenu(choice, behind(), fresh);
+    enter('menu');
+  };
+  const openRally = (kind: RallyKind, again = false): void => {
+    from = null; menuState = null;
+    if (!again) focus = 0;
+    enter(kind);
+  };
+  let following = 0;
   const close = (): void => {
-    screen = null; back = null;
+    screen = null; from = null; menuState = null; drawn = null; clearTimeout(following);
     panel.classList.remove('menu'); menuEl.hidden = true;
     keys.release(); hush();
     showEnv(run);
   };
-  /** From a screen of the driver's own things back to the menu, on its row, with the choice as the screen left it. */
-  const toMenu = (): void => { const from = screen; screen = 'menu'; focus = Math.max(0, rowsOf(draft).findIndex(r => r.label === from)); show(); };
-  const menu = createMenu(menuEl, { pick: (row, item) => { focus = row; build().pick(row, item); show(); }, act: () => build().act() });
+  /** From the menu back to what is behind it: a rally's screen, or the run as it was, or going on. */
+  const backToRun = (go: boolean): void => {
+    if (from) { openRally(from, true); return; }
+    close();
+    if (go) pause(false);
+  };
+  /** The picture follows the menu's choice: with nothing behind the menu, a moment after the choice last changed, the
+   *  stage, the world and the car of it are built, and nothing starts. */
+  const follow = (): void => {
+    clearTimeout(following);
+    if (behind() || !menuState || sameChoice(menuState.choice, run.choice)) return;
+    following = window.setTimeout(() => {
+      if (screen !== 'menu' || !menuState || behind() || sameChoice(menuState.choice, run.choice)) return;
+      // begin leaves the race to go: under the menu it waits, paused, as at the first visit
+      begin(menuState.choice); started = false; pause(true);
+      show();
+    }, FOLLOW);
+  };
+  const after = ({ state, act }: MenuResult): void => {
+    menuState = state;
+    if (act === 'drive') drive(state.choice);
+    else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
+    else { show(); follow(); }
+  };
+  const rallyKey = (k: MenuKey): void => {
+    const b = rallyScreen(screen as RallyKind), n = b.screen.rows.length;
+    if (k === 'up' || k === 'down') focus = (focus + (k === 'up' ? n - 1 : 1)) % n;
+    else if (k === 'left' || k === 'right') b.step(focus, k === 'left' ? -1 : 1);
+    // Enter on a row that steps does what → does
+    else if (k === 'enter' && b.screen.rows[focus]?.steps) b.step(focus, 1);
+    else if (k === 'enter') { b.act(focus); return; }
+    else { showMenu(false, run.choice, screen as RallyKind); return; }
+    show();
+  };
+  const screenKey = (code: string): boolean => {
+    const k = SCREEN_KEYS[code];
+    if (!k) return false;
+    if (screen === 'menu') after(pressMenu(menuState!, k, context()));
+    else rallyKey(k);
+    return true;
+  };
+  const menu = createMenu(menuEl, {
+    click: (n, part) => {
+      if (screen === 'menu') after(clickMenu(menuState!, n, part, context()));
+      else if (screen) { focus = n; rallyKey(part < 0 ? 'left' : part > 0 ? 'right' : 'enter'); }
+    },
+    pick: id => { if (screen === 'menu') after(pickBody(menuState!, id, context())); },
+    back: () => { screenKey('Escape'); },
+  });
 
-  /** Drives what the menu holds: one stage, or a rally from its start; the address then names it. A run that the
-   *  address names keeps its place along the stage (?at); one chosen in the menu starts at the start. */
-  const drive = (fromAddress = false): void => {
-    const x = RALLIES.find(y => y.id === draft.rally), c = x ? { ...draft, stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) } : draft;
+  /** Drives a choice: one stage, or a rally from its start; the address then names it. A run that the address names
+   *  keeps its place along the stage (?at); one chosen in the menu starts at the start. */
+  const drive = (c: Choice, fromAddress = false): void => {
+    const x = RALLIES.find(y => y.id === c.rally), d = x ? { ...c, stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) } : c;
     close();
     if (!fromAddress) at = 0;
+    started = true; look = AHEAD;
     if (x) {
       // a rally starts with its first loop's tyres: those for the first course on the world's land
       rally = null;
-      begin(c);
+      begin(d);
       rally = createRally(x, landStage(run.def, run.world.land).surface);
       tyres = rally.tyres; spares = 1;
-      open('tyres');
-    } else if (!rally && sameChoice(c, run.choice)) again();
-    else { rally = null; begin(c); }
+      openRally('tyres');
+    } else if (!rally && sameChoice(d, run.choice)) again();
+    else { rally = null; begin(d); }
     const q = new URLSearchParams(location.search);
     for (const k of [...CHOICE_KEYS, 'at', 'check']) q.delete(k);
-    for (const [k, v] of paramsOf(x ? { ...c, stage: 0 } : c)) q.set(k, v);
+    for (const [k, v] of paramsOf(x ? { ...d, stage: 0 } : d)) q.set(k, v);
     const text = q.toString();
     history.replaceState(null, '', text ? '?' + text : location.pathname);
   };
@@ -326,34 +389,13 @@ function boot(query: URLSearchParams): void {
     const r = rally!;
     endStage(r, race);
     if (r.phase === 'stage') beginRallyStage();
-    else if (r.phase === 'service') { repairs = new Set(); open('service'); }
+    else if (r.phase === 'service') { repairs = new Set(); openRally('service'); }
     else {
       const total = rallyTime(r), key = rallyKeyOf(run.choice), was = bests.get(key);
       const fresh = !skill && !at && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] });
       resultNote = fresh ? (was ? `A new best · ${formatDelta(total - was.time)}` : 'A first best time') : was ? `Best ${formatTime(was.time)} · ${formatDelta(total - was.time)}` : '';
-      open('result');
+      openRally('result');
     }
-    return true;
-  };
-  const screenKey = (code: string): boolean => {
-    const b = build(), rows = b.screen.rows, left = code === 'ArrowLeft' || code === 'KeyA';
-    if (code === 'ArrowUp' || code === 'KeyW') { if (rows.length) focus = (focus + rows.length - 1) % rows.length; }
-    else if (code === 'ArrowDown' || code === 'KeyS') { if (rows.length) focus = (focus + 1) % rows.length; }
-    else if (left || code === 'ArrowRight' || code === 'KeyD') {
-      // on a row of the driver's own things, → on what is the driver's own opens its screen again
-      const row = rows[focus], again = screen === 'menu' && !left && row && isOwn(row.label) && row.items[1]?.current;
-      const i = again ? 1 : row ? stepRow(row.items, left ? -1 : 1) : -1;
-      if (i >= 0) b.pick(focus, i);
-    }
-    else if (code === 'Enter') { b.act(); return true; }
-    else if (code === 'Escape') {
-      if (isOwn(screen)) toMenu();
-      else if (screen === 'menu') { const to = back; if (to) { back = null; open(to); } else close(); }
-      else { const from = screen; open('menu'); back = from; }
-      return true;
-    }
-    else return false;
-    show();
     return true;
   };
 
@@ -362,7 +404,7 @@ function boot(query: URLSearchParams): void {
     if (code === 'KeyM') { sound.mute(!sound.muted); return true; }
     if (screen) return screenKey(code);
     if (replay) return replayKey(replay, code);
-    if (code === 'Escape') { open('menu'); return true; }
+    if (code === 'Escape') { showMenu(); return true; }
     if (code === 'KeyP') return pause(!paused);
     if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; looks.ahead(); return true; }
     if (code === 'KeyV') return showReplay();
@@ -399,11 +441,13 @@ function boot(query: URLSearchParams): void {
   document.addEventListener('visibilitychange', hush);
   window.addEventListener('pointerdown', () => sound.start());
 
-  // a bare address opens on the menu; one that names a rally opens on its first loop's tyres; one that names a run,
-  // the autopilot or a place starts it
-  begin({ ...draft, rally: '' });
-  if (draft.rally) drive(true);
-  else if (![...CHOICE_KEYS, 'auto', 'at'].some(k => query.has(k))) open('menu');
+  // a bare address opens on the menu, on the recommendation for its choice; one that names a rally opens on its first
+  // loop's tyres; one that names a run, the autopilot or a place starts it, as it names it
+  const named = [...CHOICE_KEYS, 'auto', 'at'].some(k => query.has(k)), first = named ? choiceOf(query) : recommendedChoice(choiceOf(query));
+  begin({ ...first, rally: '' });
+  if (first.rally) drive(first, true);
+  else if (named) started = true;
+  else showMenu(true, first);
 
   // One tick of the fixed step: the same raceStep that the tests run. A gamepad that is touched drives; else the keys do.
   let padInput: ReturnType<typeof pad.poll>['input'] = null;
@@ -430,8 +474,8 @@ function boot(query: URLSearchParams): void {
     race.events.length = 0;
     if (messageFor > 0 && (messageFor -= dt) <= 0) message = '';
   };
-  const stepper = createStepper();
-  let seconds = 0, last = 0, running = false;
+  const stepper = createStepper(), calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let seconds = 0, last = 0, running = false, swing = SWING_FROM;
   const ghostPlace: Parameters<typeof ghostAt>[2] = { pos: [0, 0, 0], q: [0, 0, 0, 1] };
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
@@ -441,8 +485,11 @@ function boot(query: URLSearchParams): void {
     const polled = pad.poll((navigator.getGamepads?.() ?? []) as readonly (PadLike | null)[]);
     padInput = polled.input;
     for (const b of polled.pressed) { const code = PAD_KEYS[b]?.(); if (code) press(code); }
-    // where the driver looks: a look that the mouse left stays while nothing is driven
-    look = easeLook(look, looks.read(!screen && keys.held('KeyZ'), !screen && keys.held('KeyX'), screen ? null : polled.look ?? fixedLook, paused || !!replay || race.phase === 'done'), frameSeconds);
+    // behind a screen with no run in progress, the camera goes round the car (still, for a driver who asks for less
+    // motion); else it is where the driver looks: a look that the mouse left stays while nothing is driven
+    const round = !!screen && !inProgress();
+    if (round) { if (!calm.matches) swing += frameSeconds * SWING_RATE; look = { yaw: SWING * Math.sin(swing), pitch: ORBIT_PITCH, zoom: ORBIT_ZOOM }; }
+    else look = easeLook(look, looks.read(!screen && keys.held('KeyZ'), !screen && keys.held('KeyX'), screen ? null : polled.look ?? fixedLook, paused || !!replay || race.phase === 'done'), frameSeconds);
     let ticks = 0;
     if (replay) {
       // the replay goes on by the record's own clock, at the speed chosen, and stops at its end
@@ -460,7 +507,7 @@ function boot(query: URLSearchParams): void {
       sound.update(car, run.env, still ? 0 : frameSeconds, heard);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      view.draw({ car, dt: still ? 0 : frameSeconds, time: seconds, camera: CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap });
+      view.draw({ car, dt: still ? 0 : frameSeconds, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap });
       if (!screen) readout.show(race, paused ? (rally ? 'Paused · P to go on · Esc for the menu' : 'Paused · P to go on · Enter to start again · Esc for the menu')
         : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : heatWarning(race.car)), best);
     }
@@ -472,8 +519,18 @@ function boot(query: URLSearchParams): void {
   window.addEventListener('resize', () => view.resize());
   view.resize();
   // for tools/smoke.mjs: that a stage that is replaced frees what it held on the graphics card, and the car, to break
-  // its parts as a hit would and see that a rally carries them and its service repairs them
-  Object.assign(window, { hairpin: { memory: () => view.memory(), car: () => race.car, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost } });
+  // its parts as a hit would and see that a rally carries them and its service repairs them; and the screen that is
+  // open, as data (null with none): its id, its title, the focused row's id, each row, the card and the foot
+  const menuData = (s: Screen) => ({
+    id: s.id, title: s.title, focus: s.rows[s.focus]?.id ?? '', running: behind(),
+    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge })),
+    card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
+    chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
+  });
+  Object.assign(window, { hairpin: {
+    memory: () => view.memory(), car: () => race.car, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
+    menu: () => screen && drawn ? menuData(drawn) : null,
+  } });
   requestAnimationFrame(frame);
 }
 
