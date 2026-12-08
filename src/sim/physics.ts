@@ -16,6 +16,11 @@ export interface Wheel {
   lx: number; lz: number; front: boolean;
   k: number; free: number; cmax: number; rest: number;
   omega: number; angle: number; comp: number; load: number; contact: boolean; hint: number; zone: number; slip: number; slipX: number; slipY: number;
+  /** The sideways slip that the tyre has built up, as slipY is measured: it follows the slip of the ground under it
+   *  over the tyre's relaxation length (see "relaxation"). */
+  lagY: number;
+  /** How much of a full heap of loose ground the tyre is pushing in front of it, 0 to 1 (see "the heap"). */
+  heap: number;
   nx: number; ny: number; nz: number; rx: number; ry: number; rz: number; fz: number; cpx: number; cpy: number; cpz: number;
   /** The temperature of the wheel's brake, K. */
   brakeTemp: number;
@@ -50,13 +55,35 @@ export interface Car {
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
 export interface Options { aids: boolean; auto: boolean }
 /** Where one wheel meets the ground, for the length of one substep. */
-interface Contact { on: boolean; S: TyreGrip; drag: number; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
+interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
 const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, LOCK_SLIP = 0.62, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
 const MIN_SPEED_SCALE = 0.05;      // with next to no gravity nothing drives; the scale of the driver's speeds stops here, so that what divides by it stays finite
 const LOCK_ACC = 10;       // m/s² sideways that full lock is sized for, under CALIBRATION_GRAVITY
 const BRAKE_RELEASE = 0.2; // of the brake, what the aid leaves on a locking wheel, under the gravity that the vehicle's brakes are for
+const AID_STRAIGHT = 0.1;  // of full steering, below which the brake aid lets the front wheels lock on loose ground
+// Relaxation: a tyre's side force does not follow its slip at once. The tread in the contact patch is bent sideways as
+// the wheel rolls, and builds the force over a rolling distance, the relaxation length, by which it reaches 63% of the
+// force at a new slip. Measured lengths are of the order of the wheel's radius (Pacejka, Tyre and Vehicle Dynamics),
+// 0.12 to 0.45 m; this takes the radius. In a substep in which the tyre rolls a share x of that length, the slip goes
+// the share x / (1 + x/2) of the way to the ground's, which is 1 - e^-x to the third order in x (and needs no exp,
+// which is not the same to the last bit in every browser). At low speed the slip is measured against 2.5 m/s and not
+// the speed (vden), so that there the side force is a damper on the car's sideways motion, and lagged, it rings: with
+// the tread building its force at 2.5 m/s at least, a car shoved sideways below 5 m/s changed the way it slid about
+// three times as often as without the lag, and by more than twice as much. So below RELAX_FLOOR m/s (times the speed
+// scale: that damper is stiffer under more gravity) the tread builds the force as fast as at that speed, within 0.03 s,
+// and the car rocks about as it did.
+const RELAX_FLOOR = 10;
+// The heap: a tyre that slides over loose ground pushes it up in front of itself (GroundZone.heap). The heap builds as
+// the tyre's patch slides forward or sideways over the ground, and is left behind as the tread rolls on: of the patch's
+// motion over the ground, sliding and rolling, take the share that slides; the heap comes to the fourth power of it,
+// over HEAP_BUILD metres of that motion (chosen: a few tenths of a second under hard braking). So a locked wheel pushes
+// a whole heap, and one that anti-lock brakes hold at the slip where it grips best (about a third of its motion) rolls
+// over what it would push and builds 2% of one: anti-lock brakes keep a wedge from forming to any significant degree,
+// which is why they stop longer on gravel. (With the square, they built 14%, and no heap gave the measured 27%.) The
+// heap pushes against the slide, and fades in below HEAP_SLIP m/s of it, so that it stops a car smoothly.
+const HEAP_BUILD = 1, HEAP_SLIP = 0.5;
 
 function torqueAt(sp: CombustionVehicle, rpm: number): number {
   const T = sp.torque;
@@ -91,7 +118,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     c.wheel.push({
       lx: (i & 1 ? 1 : -1) * sp.track, lz: front ? -sp.a : sp.b, front,
       k: front ? su.kf : su.kr, free: sp.top + su.cgH - sp.R + cs, cmax: cs + su.bump, rest,
-      omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0,
+      omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0, lagY: 0, heap: 0,
       nx: 0, ny: 1, nz: 0, rx: 0, ry: 0, rz: 0, fz: 0, cpx: 0, cpy: 0, cpz: 0,
       brakeTemp: env.temperature,
     });
@@ -113,7 +140,7 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.pos = [x + n[0] * c.rideH, h + n[1] * c.rideH + 0.02, z + n[2] * c.rideH];
   c.q = qFromHeading(Math.atan2(q.tx, -q.tz), n);
   c.vel = [0, 0, 0]; c.w = [0, 0, 0];
-  for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; }
+  for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; w.lagY = 0; w.heap = 0; }
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
   c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.air = 0;
   carBasis(c);
@@ -356,7 +383,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         let nx = (_g.h - h1) / e, ny = 1, nz = (_g.h - h2) / e; if (nx !== nx || nz !== nz) { nx = 0; nz = 0; }
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.nx = nx; ct.ny = ny; ct.nz = nz;
+        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
         const vn = ct.vx * nx + ct.vy * ny + ct.vz * nz;
@@ -384,7 +411,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     let brakeT = c.hold ? 4000 : w.front ? c.brake * sp.brakeF : c.brake * sp.brakeR + (c.handbrake ? sp.handbrake : 0);
     brakeT *= hotShare(w.brakeTemp, w.front ? sp.brakeHeatF : sp.brakeHeatR);      // hot pads fade
     const I = sp.wheelI + (w.front ? reflF : reflR);
-    if (!ct.on) {            // in the air: the wheel spins freely
+    if (!ct.on) {            // in the air: the wheel spins freely, its tread springs straight and the heap is left behind
+      w.lagY = 0; w.heap = 0;
       w.omega += dt * drive / I;
       const spun = w.omega;
       const db = dt * brakeT / I; w.omega = Math.abs(w.omega) <= db ? 0 : w.omega - Math.sign(w.omega) * db;
@@ -401,10 +429,26 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const vlong = ct.vx * dx + ct.vy * dy + ct.vz * dz, vlat = ct.vx * sx + ct.vy * sy + ct.vz * sz;
     const vden = Math.max(Math.abs(vlong), 2.5);
     const fmax = S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn;      // a little less grip in front: at the limit the nose runs wide before the tail comes round
-    const sY = vlat / vden / S.tanAp;
-    const flong = (om: number): number => { const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY); if (rho < 1e-6) return 0; const b = 2 * rho / (1 + rho * rho); return fmax * (rho < 1 ? b : S.fall + (1 - S.fall) * b) * sX / rho; };
+    // relaxation: the sideways slip that the tread has built, which follows the slip of the ground under it
+    const rolled = dt * Math.max(Math.hypot(vlong, vlat), RELAX_FLOOR * c.speedScale) / sp.R;
+    w.lagY += (vlat / vden / S.tanAp - w.lagY) * Math.min(1, rolled / (1 + rolled / 2));
+    const sY = w.lagY;
+    // the heap: against the patch's slide forward (the way the wheel goes) and sideways, up to heapF newtons
+    const way = vlong >= 0 ? 1 : -1, heapF = ct.heap * Fn * w.heap;
+    const heapLong = (om: number): number => {
+      const push = Math.max(0, (vlong - om * sp.R) * way), u = Math.hypot(push, vlat);
+      return u > 1e-9 ? -way * heapF * Math.min(1, u / HEAP_SLIP) * push / u : 0;
+    };
+    const flong = (om: number): number => {
+      const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY), pile = heapF ? heapLong(om) : 0;
+      if (rho < 1e-6) return pile;
+      const b = 2 * rho / (1 + rho * rho); return fmax * (rho < 1 ? b : S.fall + (1 - S.fall) * b) * sX / rho + pile;
+    };
     // wheel spin: the tyre force is stiff in omega, so step it implicitly
-    if (opt.aids && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (1 - 1.7 * S.kp)) brakeT *= c.brakeRelease;      // the brake lets go of a locking wheel
+    // The brake lets go of a locking wheel. On loose ground, where a locked wheel pushes up a heap and stops the car
+    // shorter, it lets the front wheels lock while the driver does not steer, and lets go of them as soon as they do;
+    // the rear wheels it keeps rolling, since locked rear wheels let the tail come round.
+    if (opt.aids && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (1 - 1.7 * S.kp) && !(w.front && ct.heap > 0 && Math.abs(c.steer) < AID_STRAIGHT)) brakeT *= c.brakeRelease;
     // The tyre answers a change in the wheel's speed within the substep: `stiff` is by how much it resists one. The
     // drive and the brake are both answered so, so that at a steady pull or a steady stop the tyre pushes the car
     // with the torque that the drive or the brake puts on the wheel, and no more.
@@ -418,6 +462,14 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY);
     let Fl = 0, Fs = 0;
     if (rho > 1e-6) { const b = 2 * rho / (1 + rho * rho), g = fmax * (rho < 1 ? b : S.fall + (1 - S.fall) * b) / rho; Fl = g * sX; Fs = -g * sY; }
+    {
+      const push = Math.max(0, (vlong - om * sp.R) * way), u = Math.hypot(push, vlat);
+      if (heapF && u > 1e-9) { const g = heapF * Math.min(1, u / HEAP_SLIP) / u; Fl -= way * g * push; Fs -= g * vlat; }
+      // the heap comes to the share of the patch's motion that slides, over HEAP_BUILD metres
+      const moved = u + Math.abs(om * sp.R);
+      const share = moved > 1e-9 ? u / moved : 0, s2 = share * share;
+      w.heap = ct.heap ? w.heap + (s2 * s2 - w.heap) * Math.min(1, dt * moved / HEAP_BUILD) : 0;
+    }
     Fl -= S.rr * Fn * clamp(vlong, -1, 1);
     // deep ground drags on the wheel whichever way it moves
     const tvx = ct.vx - nx * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvy = ct.vy - ny * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvz = ct.vz - nz * (ct.vx * nx + ct.vy * ny + ct.vz * nz);

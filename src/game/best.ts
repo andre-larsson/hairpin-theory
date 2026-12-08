@@ -13,8 +13,10 @@ export interface BestTimes {
 }
 
 // v2: the brake in the implicit step (f3d7396) changed the driving everywhere, and the bare land of the other worlds
-// their courses (no trees to hit, snow only on Mars): a time from before is not a time on these.
-const PREFIX = 'hairpin-theory/best/v2/';
+// their courses (no trees to hit, snow only on Mars): a time from before is not a time on these. v3: what spins in the
+// car turns its body, the tyres build their side force over a distance, and loose ground heaps up in front of a sliding
+// tyre, which the brake aid uses (2026-12-08).
+const PREFIX = 'hairpin-theory/best/v3/';
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for
  *  the world's gravity or is as it is on Earth. A time in one is not a time in another. */

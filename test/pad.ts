@@ -13,7 +13,7 @@ import type { Tyre, TyreGrip, Vehicle } from '../src/sim/vehicle.ts';
 
 export const PAD = 40000;
 /** Ground with no bumps and no drag. The pad's cars stand on it whatever the zone. */
-const LEVEL: GroundZone = { kind: 'tarmac', rough: 0, drag: 0 };
+const LEVEL: GroundZone = { kind: 'tarmac', rough: 0, drag: 0, heap: 0 };
 
 export function makePad(surface: Surface): Stage {
   const n = 3, f = (v: number[]): Float32Array => new Float32Array(v), zeros = (): Float32Array => new Float32Array(n);

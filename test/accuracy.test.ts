@@ -399,7 +399,9 @@ test('a car spun on locked wheels stops turning as its yaw inertia and the frict
         if (w > to && c.w[1] <= to) { assert.ok(Math.hypot(c.pos[0] - x, c.pos[2] - z) < 0.05, 'it turns on the spot'); return (n - 1 + (w - to) / (w - c.w[1])) * h - start; }
       }
     });
-    within(runs[0]!, expected, 0.001, env.id);
+    // The tyre's sideways slip follows the ground's over its relaxation length, and its slip along the wheel does not
+    // lag: as the spin slows, the force turns a little behind the way the patch slides, which takes 0.17% longer.
+    within(runs[0]!, expected, 0.0025, env.id);
     within(runs[1]!, runs[0]!, 0.001, env.id + ': with half the step');
   }
 });

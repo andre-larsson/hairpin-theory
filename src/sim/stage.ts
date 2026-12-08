@@ -73,13 +73,20 @@ const CROWN = 0.05;        // the middle of the road stands this much higher tha
 export const ZONE_ROAD = 0, ZONE_VERGE = 1, ZONE_OFF = 2;
 
 /** What the ground of one zone is like, whatever drives on it.
- *  kind: for the sound and the dust.  rough: bump height in m.  drag: N per m/s per wheel (deep stuff). */
-export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number }
+ *  kind: for the sound and the dust.  rough: bump height in m.  drag: N per m/s per wheel (deep stuff).
+ *  heap: loose ground that a sliding tyre pushes up in front of itself pushes back: with a full heap, by this share
+ *  of the wheel's load, on top of what the tyre grips (see physics.ts, "the heap"). So on loose gravel a car stops
+ *  shorter on locked wheels than with wheels held at the slip where the tyre grips best: on 5 cm of loose crushed
+ *  limestone, nine cars with anti-lock brakes stopped 27% longer on average than with their wheels locked (SAE
+ *  1999-01-1287), which 0.36 gives the four-wheel-drive car on the loose gravel of a verge here (test/tyre.test.ts).
+ *  On a swept road there is about half as much loose stuff to push, and snow is taken to be as gravel: those numbers
+ *  are chosen, not measured. */
+export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number }
 /** The ground of a stage, by its surface: road, verge, off the road. */
 export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: GroundZone]> = {
-  gravel: [{ kind: 'gravel', rough: 0.010, drag: 0 }, { kind: 'gravel', rough: 0.022, drag: 8 }, { kind: 'grass', rough: 0.05, drag: 45 }],
-  snow: [{ kind: 'snow', rough: 0.007, drag: 0 }, { kind: 'snow', rough: 0.02, drag: 40 }, { kind: 'deepsnow', rough: 0.04, drag: 260 }],
-  tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0 }, { kind: 'gravel', rough: 0.02, drag: 8 }, { kind: 'grass', rough: 0.05, drag: 45 }],
+  gravel: [{ kind: 'gravel', rough: 0.010, drag: 0, heap: 0.18 }, { kind: 'gravel', rough: 0.022, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 45, heap: 0 }],
+  snow: [{ kind: 'snow', rough: 0.007, drag: 0, heap: 0.18 }, { kind: 'snow', rough: 0.02, drag: 40, heap: 0.36 }, { kind: 'deepsnow', rough: 0.04, drag: 260, heap: 0.36 }],
+  tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0, heap: 0 }, { kind: 'gravel', rough: 0.02, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 45, heap: 0 }],
 };
 
 /** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
