@@ -137,6 +137,10 @@ const RELAX_FLOOR = 10;
 // which is why they stop longer on gravel. (With the square, they built 14%, and no heap gave the measured 27%.) The
 // heap pushes against the slide, and fades in below HEAP_SLIP m/s of it, so that it stops a car smoothly.
 const HEAP_BUILD = 1, HEAP_SLIP = 0.5;
+// The body's spin: of the square of its angular momentum, the share that a substep along a straight line may add to it
+// before the substep is taken at the midpoint (see "integrate"). Chosen: the reference reaches 7.9e-5, on the ground; the
+// accuracy test's 0.2% in half a second is about 3e-5 a substep.
+const SPIN_GAIN = 1e-4;
 
 function torqueAt(sp: CombustionVehicle, rpm: number): number {
   const T = sp.torque;
@@ -748,7 +752,29 @@ function carSub(c: Car, dt: number, opt: Options): void {
   let w1 = W[0] * rx + W[1] * ry + W[2] * rz, w2 = W[0] * ux + W[1] * uy + W[2] * uz, w3 = -(W[0] * fx + W[1] * fy + W[2] * fz);
   const t1 = Tx * rx + Ty * ry + Tz * rz, t2 = Tx * ux + Ty * uy + Tz * uz, t3 = -(Tx * fx + Ty * fy + Tz * fz);
   const a1 = (t1 - w2 * w3 * (I[2] - I[1])) / I[0], a2 = (t2 - w3 * w1 * (I[0] - I[2])) / I[1], a3 = (t3 - w1 * w2 * (I[1] - I[0])) / I[2];
-  w1 += a1 * dt; w2 += a2 * dt; w3 += a3 * dt;
+  // The body's own spin (the terms of w × Iw above) turns its angular momentum L about the centre of mass in the car's
+  // axes and does nothing else: no work, and no change to the momentum's size. The step above, along a straight line,
+  // makes the momentum's square grow by the share g = (dt |L × w| / |L|)², and the energy with it. On the ground the
+  // tyres and the body take out far more than that; in the air nothing does, and g grows with the spin, so that in a
+  // long tumble the spin fed itself until it overflowed (docs/notes/driving.md, "A spin that fed itself"). Where g is
+  // more than SPIN_GAIN, the substep takes the spin by the implicit midpoint rule, which keeps both the momentum's
+  // size and the energy: m, the momentum with the torques' impulse, turned by the mean spin over the substep to n. The
+  // turn solves n = m + (m + n) × a, a = dt/2 times the mean spin I⁻¹ (m + n) / 2: for a given a it is the rotation
+  // n = ((1 − |a|²) m − 2 a × m + 2 a (a·m)) / (1 + |a|²), which keeps the size whatever a is, and it is taken again
+  // with the new n until n stops moving. Elsewhere the step is the one above, as it was.
+  const l1 = I[0] * w1, l2 = I[1] * w2, l3 = I[2] * w3, g1 = l2 * w3 - l3 * w2, g2 = l3 * w1 - l1 * w3, g3 = l1 * w2 - l2 * w1;
+  if (dt * dt * (g1 * g1 + g2 * g2 + g3 * g3) > SPIN_GAIN * (l1 * l1 + l2 * l2 + l3 * l3)) {
+    const m1 = l1 + t1 * dt, m2 = l2 + t2 * dt, m3 = l3 + t3 * dt, mm = m1 * m1 + m2 * m2 + m3 * m3;
+    let n1 = m1, n2 = m2, n3 = m3;
+    for (let k = 0; k < 30; k++) {
+      const b1 = dt / 4 * (m1 + n1) / I[0], b2 = dt / 4 * (m2 + n2) / I[1], b3 = dt / 4 * (m3 + n3) / I[2], bb = b1 * b1 + b2 * b2 + b3 * b3, bm = b1 * m1 + b2 * m2 + b3 * m3;
+      const x1 = ((1 - bb) * m1 - 2 * (b2 * m3 - b3 * m2) + 2 * b1 * bm) / (1 + bb), x2 = ((1 - bb) * m2 - 2 * (b3 * m1 - b1 * m3) + 2 * b2 * bm) / (1 + bb), x3 = ((1 - bb) * m3 - 2 * (b1 * m2 - b2 * m1) + 2 * b3 * bm) / (1 + bb);
+      const moved = (x1 - n1) * (x1 - n1) + (x2 - n2) * (x2 - n2) + (x3 - n3) * (x3 - n3);
+      n1 = x1; n2 = x2; n3 = x3;
+      if (moved <= 1e-24 * mm) break;
+    }
+    w1 = n1 / I[0]; w2 = n2 / I[1]; w3 = n3 / I[2];
+  } else { w1 += a1 * dt; w2 += a2 * dt; w3 += a3 * dt; }
   W[0] = rx * w1 + ux * w2 - fx * w3; W[1] = ry * w1 + uy * w2 - fy * w3; W[2] = rz * w1 + uz * w2 - fz * w3;
 
   collideObstacles(c);

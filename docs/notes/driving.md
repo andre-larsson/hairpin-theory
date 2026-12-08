@@ -398,12 +398,43 @@ keeps the heat and the charge, which were NaN, so the first step after it made e
 Fixed: `placeCar` puts back every number of the car that is not finite, wherever it is, as `makeCar` makes it (the
 world's temperature, a stage's starting charge, a whole part), and leaves every finite one. A reset still costs time
 and mends nothing of a car whose numbers are finite, so no run that finished before drives differently: the reference
-is unchanged, and the best times' version stays. The command above now finishes in 585.1 s with 7 resets.
+is unchanged, and this alone left the best times' version as it was. The command above then finished in 585.1 s with
+7 resets.
 `test/reset.test.ts` holds it.
 
-Not done: why the spin grows. The substep takes the body's spin along a straight line, which adds to the angular
-momentum's square a share that grows with the spin; on the ground the tyres take out far more, in a long flight
-nothing does. A substep by the implicit midpoint rule where that share is large keeps the momentum and the energy; it
-is written, with its tests, on the branch `worktree-wf_2466fe59-bdf-2` (commit 592ad93), and is not on `main`: it
-changes how crashes drive from there on, so it needs the best times' version raised and its effect measured over every
-car, course and world first. The bump stop's force without a limit, which threw the car, is also as it was.
+## A spin that fed itself
+
+Why the spin of the car above grew: the body's own spin turns its angular momentum about the centre of mass in the
+car's axes and does nothing else; the momentum keeps its size and the energy of turning stays. The substep, along a
+straight line, makes the momentum's square grow by g = (dt |L × w| / |L|)² of it, and the energy with it, and g grows
+with the spin. On the ground the tyres and the body take out far more. In the air nothing does, and the spin feeds
+itself: from the same state at the launch, with a substep ten times smaller, it stayed between 11 and 15 rad/s. In no
+air and no gravity a car tumbling at 13 rad/s went to NaN after 15 s, and one at 5.4 rad/s gained 58% of its momentum
+in 30 s.
+
+The fix (`SPIN_GAIN`, in `carSub`), on `main` since 2026-12-08 as the user asked: where g is more than 1e-4, the
+substep takes the spin by the implicit midpoint rule, which keeps the momentum's size and the energy (it keeps every
+quadratic invariant: Hairer, Lubich and Wanner, Geometric Numerical Integration, from memory): the torques' impulse,
+then a Cayley rotation by the mean spin, taken again until it stops moving (6 to 12 times). Elsewhere the substep is
+the old one, to the last bit. 1e-4 is chosen: the reference reaches 7.9e-5 (on the ground) and is unchanged; the
+accuracy test's 0.2% in half a second is about 3e-5 a substep. Below it the old error of the first order is left, and
+no longer feeds itself: a tumble that turns slowly enough for the old substep still gains 8 to 11% of its momentum
+in 30 s, where before it gained 58 to 280% or went to NaN. The command above now finishes in 594.3 s with 5 resets
+(585.1 s with 7 with the reset's mending alone): the midpoint first acts at 3092 m, in a crash with the body on the
+ground, and from there the race goes another way.
+
+`test/tumble.test.ts`: tumbles of 30 s in no air and no gravity keep the momentum's size and the energy to 1e-9
+where every substep is the midpoint's, and never gain more than 1e-4 of the square a substep; a fast tumble with the
+wheels rolling, on the throttle and on the brake, keeps the angular momentum of the car with its wheels and rotors to
+an error of the first order. With `SPIN_GAIN` at 1e9, so that the midpoint is never taken, it fails.
+
+What it changes: the reference is unchanged. A crash in which the body tumbles fast goes another way from there, so
+the best times' version is raised to v6 (`best.ts`): the best times and ghosts kept before it are dropped at the next
+visit after it is published. Postponed, by the user on 2026-12-08: measuring how many races it changes (every car on
+every course each way with both drivers on the five worlds, before and after, by a digest of the car after every
+tick), which would say whether the version needed raising at all.
+
+Not done: the bump stop has no limit, so a wheel whose ground is far inside its travel, as on a bank that a car slides
+down sideways, pushes with all of it: that threw the car. A limit (the body counts at most 0.5 m of its own) would
+change how a car lands, and is a change of the driving of its own, as is the midpoint in every substep, which would
+take out the error of the first order that is left.

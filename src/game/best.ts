@@ -18,8 +18,9 @@ export interface BestTimes {
 // tyre, which the brake aid uses (2026-12-08). v4: damage by part, grip that changes along the road, the soil of
 // each world off the road, and the tyres' temperature in every car but the four-wheel-drive one (2026-12-08). v5: the
 // battery's pack has a temperature, so the electric car has less power in a cold world, and a night is colder than its
-// day (2026-12-08).
-export const BEST_VERSION = 'v5';
+// day (2026-12-08). v6: a body that tumbles fast takes its spin by the implicit midpoint rule, so a crash in which the car
+// tumbles goes another way from there (2026-12-08; how many races it changes is not measured yet: driving.md).
+export const BEST_VERSION = 'v6';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for
