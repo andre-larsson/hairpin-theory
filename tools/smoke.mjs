@@ -8,7 +8,7 @@
 // the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
-//                                         [--service-shot out/service.png]
+//                                         [--service-shot out/service.png] [--split-shot out/split.png]
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
 // window's (1280x720 if not given).
@@ -24,7 +24,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot');
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -194,7 +194,8 @@ try {
     await stage(4, 'Enter: the result');
     const result = await until('the result', async () => { const m = await menu(); return m.open && m.rows.length === 0 && m; }, 100);
     const lines = await evaluate(`[...document.querySelectorAll('#menu .line')].map(l => l.textContent).join(' | ')`);
-    if (!/^FOREST AND HILLS · \d\d:\d\d\.\d$/.test(result.about) || lines.split(' | ').length < 4) problems.push('the rally\'s result is not as it should be: ' + result.about + ' ' + lines);
+    // the stages' times, and the standings: the driver and the seven rivals, each with a time or out
+    if (!/^FOREST AND HILLS · \d\d:\d\d\.\d · \d\w\w of 8$/.test(result.about) || lines.split(' | ').length !== 12 || lines.split(' | ').filter(l => / · (\d\d:\d\d\.\d|out)/.test(l) && /^[–\d] · /.test(l)).length !== 8) problems.push('the rally\'s result is not as it should be: ' + result.about + ' ' + lines);
     console.log(`rally  ${tyres.about}, two spares; service: "${service.about}"; ${second.about}, tarmac; the result: "${result.about}": ${lines}`);
   }
   // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
@@ -231,6 +232,13 @@ try {
     await until('stage 3 to start', async () => (await text('status')).includes('stage 3 of 4'), 100);
     const repaired = await car('c.parts.damper[0]');
     if (repaired !== 0) problems.push('the service did not repair the damper: ' + repaired);
+    // the first split, from just before it: the time, the place among the rivals and the gap to the one ahead or behind
+    await send('Page.navigate', { url: site + '?auto=0.9&at=2120' });
+    const said = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`);
+    const split = await until('the first split', async () => { const m = await said(); return /^Split 1/.test(m ?? '') && m; }, 600);
+    if (!/^Split 1 · \d\d:\d\d\.\d · \d\w\w, \d+\.\d s (behind|ahead of) [A-Z]\. [A-Z]+$/.test(split)) problems.push('the split does not say the place and the gap: ' + split);
+    if (splitShot) { mkdirSync(dirname(splitShot), { recursive: true }); writeFileSync(splitShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+    console.log(`split  "${split}"`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

@@ -28,7 +28,7 @@ import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { CHOICE_KEYS, aboutRun, choiceOf, rallyKeyOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice, type Run } from './game/choice.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
-  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
+  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
 } from './game/rally.ts';
 import { createSound } from './audio/sound.ts';
 import { createStepper } from './game/stepper.ts';
@@ -38,7 +38,8 @@ import { CAMERAS } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
 import { createMenu, type Screen, type ScreenRow } from './ui/menu.ts';
-import { createRaceReadout, formatDelta, formatTime, showEnvironment } from './ui/readout.ts';
+import { createRaceReadout, formatDelta, formatGap, formatTime, ordinal, showEnvironment } from './ui/readout.ts';
+import { gapAt } from './game/rivals.ts';
 
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
 const KEYS = '↑ ↓ to pick a row, ← → to choose · Enter: {action} · Esc: {back} · on a gamepad, the d-pad, A and B';
@@ -80,7 +81,8 @@ function boot(query: URLSearchParams): void {
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
   const start = (): Race => {
-    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids: true, auto: !manual });
+    // in a rally the rivals drive the car without the driver's tyres and spares
+    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids: true, auto: !manual }, run.vehicle);
     if (rally?.phase === 'stage') startStage(rally, r);
     if (at) placeCar(r.car, Math.min(stage.startS + at, stage.finishS - 10), 0);
     return r;
@@ -125,7 +127,17 @@ function boot(query: URLSearchParams): void {
   let screen: Kind | null = null, back: Kind | null = null, draft: Choice = choiceOf(query), focus = 0;
   let tyres: Surface = 'gravel', spares = 1, repairs = new Set<string>();
   const loopCourses = (r: Rally): string[] => r.def.loops[r.loop]!.map(id => { const d = landStage(COURSES.find(x => x.id === id)!, run.world.land); return `${d.name} · ${d.km} km of ${d.label.toLowerCase()}`; });
-  const soFar = (r: Rally): string[] => r.times.length ? [`After ${r.times.length} of ${stagesOf(r)} stages · ${formatTime(rallyTime(r))}${r.late ? ` (${r.late} s of it for lateness)` : ''}`] : [];
+  const soFar = (r: Rally): string[] => {
+    if (!r.times.length) return [];
+    const st = rallyStandings(r), i = st.findIndex(s => s.you);
+    return [`After ${r.times.length} of ${stagesOf(r)} stages · ${formatTime(rallyTime(r))}${r.late ? ` (${r.late} s of it for lateness)` : ''} · ${ordinal(i + 1)} of ${st.length}`];
+  };
+  /** The rally's standings, a line for each: "2 · M. VIRTASALO · 10:02.3 · +4.1" (a minute or more behind,
+   *  "+01:12.0"), "out" for one who retired. */
+  const standingLines = (r: Rally): string[] => {
+    const st = rallyStandings(r), first = st[0]!.time, behind = (t: number): string => t < 59.95 ? formatDelta(t) : '+' + formatTime(t);
+    return st.map((s, i) => Number.isFinite(s.time) ? `${i + 1} · ${s.name} · ${formatTime(s.time)}${i ? ' · ' + behind(s.time - first) : ''}` : `– · ${s.name} · out`);
+  };
   /** What each screen shows, and what each of its items does. */
   const build = (): { screen: Screen; pick: (row: number, item: number) => void; act: () => void } => {
     const hint = (action: string, backTo: string): string => KEYS.replace('{action}', action).replace('{back}', backTo);
@@ -173,8 +185,8 @@ function boot(query: URLSearchParams): void {
     // the result
     return {
       screen: {
-        rows: [], focus: 0, about: `${r.def.name} · ${formatTime(rallyTime(r))}`,
-        lines: [...r.times.map(t => `${COURSES.find(c => c.id === t.course)!.name} · ${formatTime(t.time)}${t.penalty ? ` (+${t.penalty} s)` : ''}`), ...(r.late ? [`Lateness at service · +${r.late} s`] : [])],
+        rows: [], focus: 0, about: `${r.def.name} · ${formatTime(rallyTime(r))} · ${ordinal(rallyStandings(r).findIndex(x => x.you) + 1)} of ${rallyStandings(r).length}`,
+        lines: [...r.times.map(t => `${COURSES.find(c => c.id === t.course)!.name} · ${formatTime(t.time)}${t.penalty ? ` (+${t.penalty} s)` : ''}`), ...(r.late ? [`Lateness at service · +${r.late} s`] : []), ...standingLines(r)],
         why: resultNote, action: 'Back to the menu', keys: hint('the menu', 'the menu'),
       },
       pick: () => {}, act: () => { rally = null; open('menu'); },
@@ -305,7 +317,7 @@ function boot(query: URLSearchParams): void {
     for (const e of race.events) {
       if (e.type === 'go') say('Go', 0.9);
       else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
-      else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` · ${formatDelta(e.time - best.splits[e.index - 1]!)}`), 2.5);
+      else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
       else if (e.type === 'finish') {
         const fresh = !skill && !at && !rally && bests.offer(run.key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than, 3);

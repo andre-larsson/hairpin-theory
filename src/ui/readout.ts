@@ -31,6 +31,14 @@ const degrees = (c: number): string => { const r = Math.round(c); return (r < 0 
 
 const PLACES = ['1st', '2nd', '3rd'];
 const place = (n: number): string => PLACES[n - 1] ?? n + 'th';
+export { place as ordinal };
+
+/** "3rd, 1.2 s behind M. VIRTASALO", or in first place "1st, 2.3 s ahead of E. HALLGREN": where a time stands among
+ *  the rivals' (rivals.ts: Gap). */
+export function formatGap(g: { place: number; ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null }): string {
+  const s = (t: number): string => (Math.round(t * 10) / 10).toFixed(1) + ' s';
+  return place(g.place) + (g.ahead ? `, ${s(g.ahead.gap)} behind ${g.ahead.name}` : g.behind ? `, ${s(g.behind.gap)} ahead of ${g.behind.name}` : '');
+}
 
 export interface RaceReadout {
   /** Shows the race as it is now. `message` is what the driver must know now; `best` is the best before this run. */

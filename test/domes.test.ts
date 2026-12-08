@@ -67,7 +67,7 @@ test('under a dome on the Moon, Mars and Titan, the autopilot drives every combu
     assert.equal(resets, 0); assert.equal(r.car.damage, 0);
     assert.equal(res.splits.length, 2);
     const k = res.time / r.pace.refTime, place = res.standings.findIndex(s => s.you) + 1;
-    assert.ok(k > 1.08 && k < 1.2 && place >= 2 && place <= 4, `${car.id} under a dome on ${world.id}, ${id}: ${k.toFixed(3)} times the pace, ${place} of 8`);
+    assert.ok(k > 1.08 && k < 1.2 && place >= 1 && place <= 4, `${car.id} under a dome on ${world.id}, ${id}: ${k.toFixed(3)} times the pace, ${place} of 8`);
   }
 });
 

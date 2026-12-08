@@ -98,7 +98,8 @@ for (const def of STAGES) for (const [car, from, to] of PACE) test(`the autopilo
   assert.equal(resets, 0, 'it stays on the road');
   assert.equal(race.car.damage, 0, 'and hits nothing hard');
   const place = result.standings.findIndex(s => s.you) + 1, pace = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }).pace.refTime;
-  assert.ok(place >= 2 && place <= 4, 'among its rivals as the other car is among its own: place ' + place);
+  // first where the rival who is faster made a mistake (src/game/rivals.ts)
+  assert.ok(place >= 1 && place <= 4, 'among its rivals as the other car is among its own: place ' + place);
   assert.ok(race.pace.refTime > pace * from && race.pace.refTime < pace * to, `its pace is ${race.pace.refTime} s, the four-wheel-drive car's ${pace} s`);
   assert.ok(result.time > race.pace.refTime * 1.1 && result.time < race.pace.refTime * 1.2, `${result.time} s against a pace of ${race.pace.refTime} s`);
 });

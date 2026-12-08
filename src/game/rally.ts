@@ -6,7 +6,8 @@
 import { type Car, type Parts } from '../sim/physics.ts';
 import { COURSES, type StageDef, type Surface } from '../sim/stage.ts';
 import { withSpares, type Vehicle } from '../sim/vehicle.ts';
-import type { Race } from './race.ts';
+import type { Race, Standing } from './race.ts';
+import { totalStandings } from './rivals.ts';
 
 export interface RallyDef {
   id: string; name: string;
@@ -45,7 +46,8 @@ export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull,
 /** Puts what a stage left on the car into a car that is about to start the next. */
 export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = k.charge; }
 
-export interface StageTime { course: string; time: number; penalty: number }
+/** A stage's time with its penalties, and each rival's (Infinity for one who retired). */
+export interface StageTime { course: string; time: number; penalty: number; rivals: (readonly [name: string, time: number])[] }
 export type RallyPhase = 'tyres' | 'stage' | 'service' | 'done';
 
 export interface Rally {
@@ -80,6 +82,8 @@ export const rallyVehicle = <V extends Vehicle>(r: Rally, v: V): V => withSpares
 /** The time of the rally: the stages' with their penalties, and the lateness at service. */
 export const rallyTime = (r: Rally): number => r.times.reduce((t, s) => t + s.time, 0) + r.late;
 export const stagesOf = (r: Rally): number => r.def.loops.reduce((n, l) => n + l.length, 0);
+/** The rally's standings after the stages driven: a rival who retired from a stage is out of the rally. */
+export const rallyStandings = (r: Rally): Standing[] => totalStandings(r.times.map(t => t.rivals), rallyTime(r));
 
 /** Fits the tyres and the spares for the loop that comes, and goes on to its first stage. A new set has no flat. */
 export function startLoop(r: Rally, tyres: Surface, spares: number): void {
@@ -99,7 +103,7 @@ export function startStage(r: Rally, race: Race): void {
  *  or its end. */
 export function endStage(r: Rally, race: Race): void {
   if (r.phase !== 'stage' || !race.result) throw new Error('the stage has no result');
-  r.times.push({ course: courseOf(r).id, time: race.result.time, penalty: race.result.penalty });
+  r.times.push({ course: courseOf(r).id, time: race.result.time, penalty: race.result.penalty, rivals: race.rivals.map(x => [x.name, x.time] as const) });
   r.carried = carriedOf(race.car);
   if (++r.leg < r.def.loops[r.loop]!.length) return;
   r.loop++; r.leg = 0;

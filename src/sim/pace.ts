@@ -20,6 +20,14 @@ const LATERAL = 0.86, BRAKING = 0.72;
 // The speed over a jump, and the most over a crest, under CALIBRATION_GRAVITY (Loose Gravel's).
 export const JUMP_SPEED = 30, CREST_SPEED = 36;
 
+/** The time from the start line to `s` at the pace's speeds: at the finish line, its refTime to the last bit. */
+export function paceTime(pace: Pace, st: Road, s: number): number {
+  const v = pace.vref;
+  let t = 0;
+  for (let i = Math.round(st.startS / DS); i < Math.round(Math.min(s, st.finishS) / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
+  return t;
+}
+
 export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;

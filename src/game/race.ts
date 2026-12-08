@@ -10,13 +10,12 @@ import { autoDrive, carShift, carStep, engineRuns, makeCar, placeCar, type Car, 
 import { roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
+import { rivalRuns, type RivalRun } from './rivals.ts';
 
 export const COUNTDOWN = 4.7;            // seconds from the start of a race to GO
 export const START_BACK = 4.5;           // metres before the start line where the car waits
 export const RESET_PENALTY = 5;          // seconds for being put back on the road
 export const RUN_OFF = 3;                // seconds from the finish line to the result
-export const PAR = 1.12;                 // a rival's time is the pace's time * PAR * the rival's factor
-export const RIVALS: readonly (readonly [name: string, factor: number])[] = [['E. HALLGREN', 0.97], ['M. VIRTASALO', 1.02], ['P. DUNMORE', 1.07], ['R. CASTELLAN', 1.12], ['L. AKERVIK', 1.18], ['D. FORSMARK', 1.26], ['T. KALLIOMAA', 1.36]];
 export const OFF_ROAD = 38;              // metres from the road where a car is put back on it
 const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, FALLEN = 40;
 
@@ -31,6 +30,7 @@ export type RaceEvent =
   | { type: 'finish'; time: number }
   | { type: 'done' }                                      // the car has run off and the result can be shown
   | CarEvent;
+/** A place: a rival who retired has an infinite time, and is last. */
 export interface Standing { name: string; time: number; you: boolean }
 export interface RaceResult { time: number; penalty: number; splits: number[]; standings: Standing[] }
 export interface Race {
@@ -43,6 +43,8 @@ export interface Race {
   /** The pacenotes as this car is called them (callsOf), the next one to call, and the notes that are called and not yet
    *  passed, in the order of the road. */
   notes: Note[]; noteI: number; called: Note[];
+  /** The rivals' times at each split and at the finish (rivals.ts), worked out when the race is made. */
+  rivals: RivalRun[];
   /** The time, penalties included, at one third and at two thirds of the stage. */
   splits: number[];
   /** For how long the car has been on its side or roof, standing where it should not, and going the wrong way. */
@@ -57,13 +59,14 @@ export interface Race {
 }
 
 /** A race on the stage, with the car waiting before the start line and the countdown about to run. There is none for
- *  a car whose engine cannot run in the world's air: see `engineRuns`. */
-export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options): Race {
+ *  a car whose engine cannot run in the world's air: see `engineRuns`. The rivals drive `rivalCar`: the driver's
+ *  car, or in a rally that car without the tyres and the spare wheels the driver fitted, which do not slow them. */
+export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options, rivalCar: Vehicle = vehicle): Race {
   if (!engineRuns(vehicle, env)) throw new RangeError(`the engine of the ${vehicle.name.toLowerCase()} car cannot run in the air of ${env.id}`);
   const car = makeCar(st, vehicle, env), pace = buildPace(st, vehicle, env);
   placeCar(car, st.startS - START_BACK, 0); car.hold = true;
   return {
-    st, car, pace, opt, notes: callsOf(st.notes, pace),
+    st, car, pace, opt, notes: callsOf(st.notes, pace), rivals: rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
     phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [],
     flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], result: null,
   };
@@ -108,9 +111,9 @@ export function raceShift(r: Race, dir: number): boolean {
   return carShift(r.car, dir);
 }
 
-/** The rivals' times and the driver's, fastest first. */
-export function standings(pace: Pace, time: number): Standing[] {
-  return RIVALS.map(([name, f]): Standing => ({ name, time: pace.refTime * PAR * f, you: false })).concat([{ name: 'YOU', time, you: true }]).sort((a, b) => a.time - b.time);
+/** The rivals' times and the driver's, fastest first, at split `at` (1 or 2) or at the finish (3). */
+export function standings(rivals: readonly RivalRun[], time: number, at = 3): Standing[] {
+  return rivals.map((x): Standing => ({ name: x.name, time: at < 3 ? x.splits[at - 1]! : x.time, you: false })).concat([{ name: 'YOU', time, you: true }]).sort((a, b) => a.time - b.time);
 }
 
 /** One tick of the race. `input` is what the driver does; in the countdown only the throttle is taken, and after
@@ -164,7 +167,7 @@ function run(r: Race, input: Input, dt: number): void {
 
 function finish(r: Race): void {
   const time = r.time + r.penalty;
-  r.result = { time, penalty: r.penalty, splits: r.splits.slice(), standings: standings(r.pace, time) };
+  r.result = { time, penalty: r.penalty, splits: r.splits.slice(), standings: standings(r.rivals, time) };
   r.phase = 'finish'; r.finishT = 0; r.wrongWay = false; r.stuck = false;
   r.events.push({ type: 'finish', time });
 }

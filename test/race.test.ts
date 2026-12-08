@@ -7,7 +7,7 @@ import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { COUNTDOWN, RESET_PENALTY, createRace, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
-import { FILE, raceOf, stageOf, type Reference, type Row } from './record.ts';
+import { FILE, raceOf, stageOf, standingRows, type Reference, type Row } from './record.ts';
 
 const ref: Reference = JSON.parse(readFileSync(FILE, 'utf8'));
 const stage = stageOf;
@@ -23,7 +23,7 @@ for (const r of ref.stages) for (const run of r.races) test(`${r.id}: the race "
   sameRows(got.events, run.events, 'what happened');
   assert.deepEqual([got.goTick, got.finishTick, got.doneTick], [run.goTick, run.finishTick, run.doneTick], 'the ticks of GO, the finish and the result');
   assert.deepEqual({ time: race.time, penalty: race.penalty, splits: race.splits }, { time: run.time, penalty: run.penalty, splits: run.splits });
-  assert.deepEqual(race.result!.standings.map(s => [s.name, s.time]), run.standings, 'the standings');
+  assert.deepEqual(standingRows(race.result!.standings), run.standings, 'the standings');
   assert.equal(got.digest, run.digest, 'the car and the race after every tick');
   // a penalty is in a split, in the result and in the driver's place in the standings, once
   assert.equal(race.result!.time, run.time + run.penalty);

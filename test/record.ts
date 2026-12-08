@@ -28,7 +28,8 @@ export interface RefRun {
 export interface RefRace {
   name: string; options: { aids: boolean; auto: boolean }; skill: number; ticks: number; checkpointEvery: number;
   actions: Row[]; goTick: number; finishTick: number; doneTick: number;
-  time: number; penalty: number; splits: number[]; standings: [name: string, time: number][];
+  /** A rival who retired has no time (null; Infinity in the race). */
+  time: number; penalty: number; splits: number[]; standings: [name: string, time: number | null][];
   events: Row[]; checkpoints: Row[]; digest: string;
 }
 export interface RefDrive { finishTick: number | null; end: Row; checkpoints: Row[]; events: Row[]; digest: string }
@@ -318,11 +319,14 @@ export function raceOf(st: Stage, def: RaceDef | RefRace): Raced {
     ref: {
       name: def.name, options: 'options' in def ? def.options : { aids: def.aids, auto: def.auto }, skill: def.skill, ticks: t, checkpointEvery: def.checkpointEvery,
       actions, goTick, finishTick, doneTick, time: race.time, penalty: race.penalty, splits: race.splits.slice(),
-      standings: result ? result.standings.map(s => [s.name, s.time]) : [],
+      standings: result ? standingRows(result.standings) : [],
       events, checkpoints, digest: h.digest('hex'),
     },
   };
 }
+
+/** The standings as the reference keeps them: a rival who retired, with an infinite time, has null. */
+export const standingRows = (st: readonly { name: string; time: number }[]): [string, number | null][] => st.map(s => [s.name, Number.isFinite(s.time) ? s.time : null]);
 
 // ---- the whole reference ----
 

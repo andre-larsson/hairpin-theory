@@ -169,7 +169,8 @@ for (const [env, stage, car] of [[MOON, 0, ELECTRIC], [MARS, 1, ELECTRIC], [TITA
   assert.equal(resets, 0, 'it stays on the road');
   assert.equal(race.car.damage, 0, 'and hits nothing hard');
   const place = result.standings.findIndex(s => s.you) + 1;
-  assert.ok(place >= 2 && place <= 4, 'among the rivals as on Earth: place ' + place);
+  // first where the rival who is faster made a mistake (src/game/rivals.ts)
+  assert.ok(place >= 1 && place <= 4, 'among the rivals as on Earth: place ' + place);
   // the pace is slower by the square root of the gravity ratio, and the autopilot keeps to it as on Earth
   const earth = createRace(st, car, EARTH, { aids: true, auto: true }).pace.refTime, slower = Math.sqrt(EARTH.gravity / env.gravity);
   assert.ok(race.pace.refTime > earth * slower * 0.995 && race.pace.refTime < earth * slower * 1.005, `the pace: ${race.pace.refTime} s, and ${earth} s on Earth`);
