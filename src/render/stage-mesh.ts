@@ -3,7 +3,7 @@
 // hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, LINE_HALF, RIB, gridH, groundAt, ribbonProfile, roadAt, type Ground, type Stage } from '../sim/stage.ts';
+import { DS, LINE_HALF, RIB, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, themeOf } from './theme.ts';
@@ -24,7 +24,11 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     let ax = (H(ix - 1, iz, y) - H(ix + 1, iz, y)) / (2 * GRID), az = (H(ix, iz - 1, y) - H(ix, iz + 1, y)) / (2 * GRID);
     const l = Math.hypot(ax, 1, az), ny = 1 / l, t = terrainTint(st, x, z);
     const rocky = smooth(0.86, 0.7, ny) * (0.6 + 0.4 * smooth(-0.3, 0.3, noise2(x / 31, z / 31, st.seed + 43)));
-    map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
+    // a side road (stage.ts: RoadParts) is drawn as the road, fading out over 4 m beyond its edge; the vertices within
+    // 10 m of it take the road as their second layer, so that every triangle that touches it does
+    const side = st.parts?.side.length ? sideRoadEdge(st.parts, x, z) : Infinity;
+    if (side < 10) map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
+    else map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
   }
   const chunks: Chunk[] = [], cwid = st.chunkW, cht = Math.ceil(st.sizeZ / st.chunkSize) + 1;
   for (let cz = 0; cz < cht; cz++) for (let cx = 0; cx < cwid; cx++) {

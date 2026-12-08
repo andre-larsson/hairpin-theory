@@ -3,7 +3,7 @@
 // From Loose Gravel's 03-stage.js (buildSpeedProfile).
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
-import { DS, GROUND, WET, lineGrip, type Road } from './stage.ts';
+import { DIP_LOAD, DS, GROUND, WET, lineGrip, type Road } from './stage.ts';
 import { breath, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
@@ -29,6 +29,11 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   const p = st.patch, f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
   for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
+  // a dip, whose bottom bends the road up by κ = h π² / 2w²: no faster than adds DIP_LOAD times the gravity to the load
+  if (st.parts) for (const d of st.parts.dips) {
+    const i = Math.round(d.s / DS), most = Math.sqrt(DIP_LOAD * g * 2 * d.w * d.w / (d.h * Math.PI * Math.PI));
+    for (let j = i - 4; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
+  }
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));
   v[0] = Math.min(v[0]!, 3 * crest);
   for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }

@@ -113,7 +113,7 @@ try {
   // the hours: each stays on the site, and the Moon's is the Moon
   if (!query) {
     const links = await evaluate(`[...document.querySelectorAll('#choose a')].map(a => [a.textContent, a.href])`);
-    if (links.length !== 19) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds, cars, wings, weathers and hours, not 19');
+    if (links.length !== 21) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds, cars, wings, weathers and hours, not 21');
     // the row of the panel that a label names
     const row = label => `[...document.querySelectorAll('#choose p')].find(p => p.firstChild.textContent === '${label}')`;
     for (const [name, href] of links) if (!href.startsWith(site)) problems.push('the link to ' + name + ' leaves the site: ' + href);

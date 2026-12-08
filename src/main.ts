@@ -11,10 +11,11 @@
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?camera=bonnet  start with the bonnet camera (C changes it)
+//   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Hour, type Weather } from './sim/environment.ts';
-import { autoDrive, engineRuns } from './sim/physics.ts';
-import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, STAGES } from './sim/stage.ts';
+import { autoDrive, engineRuns, placeCar } from './sim/physics.ts';
+import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from './sim/stage.ts';
 import { clamp } from './sim/util.ts';
 import { VEHICLES, setUpFor, withWing, type Vehicle } from './sim/vehicle.ts';
 import { generateStage } from './sim/world.ts';
@@ -73,7 +74,7 @@ function boot(query: URLSearchParams): void {
   const link = (key: string, value: string): string => { const q = new URLSearchParams(query); if (value) q.set(key, value); else q.delete(key); const text = q.toString(); return text ? '?' + text : location.pathname; };
   showChoices(byId('choose'), [
     // the mountain stage is among the stages, numbered after the courses under a dome, so that old addresses hold
-    ['stage', [...STAGES, ...MOUNTAIN_STAGES].map(s => { const i = COURSES.indexOf(s); return { name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }; })],
+    ['stage', [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(s => { const i = COURSES.indexOf(s); return { name: s.name, href: link('stage', i ? String(i) : ''), current: s === def }; })],
     ['dome', DOME_STAGES.map((s, i) => ({ name: s.name, href: link('stage', String(STAGES.length + i)), current: s === def }))],
     ['world', WORLDS.map(w => ({ name: w.name, href: link('world', w === EARTH ? '' : w.id), current: w === world }))],
     ['car', VEHICLES.map((v, i) => ({ name: v.name, href: link('car', i ? v.id : ''), current: v === base, off: runs(v) ? '' : `Its engine needs oxygen in the air, and the air of ${place} has too little.` }))],
@@ -92,7 +93,8 @@ function boot(query: URLSearchParams): void {
   // the best time of this course, world, car and setup; a run of the autopilot is no one's. A car with the wing is
   // another car, at each setting.
   const bests = createBestTimes(storage()), key = bestKey(def.id, env.id, base.id + (wing < 0 ? '' : `+wing${Math.round(wing * 100)}`), query.get('setup') !== 'earth');
-  const start = (): Race => createRace(stage, vehicle, env, { aids: true, auto: !manual });
+  const at = Math.max(0, +(query.get('at') ?? 0) || 0);
+  const start = (): Race => { const r = createRace(stage, vehicle, env, { aids: true, auto: !manual }); if (at) placeCar(r.car, Math.min(stage.startS + at, stage.finishS - 10), 0); return r; };
   let race = start(), best = bests.get(key), message = '', messageFor = 0, snap = true, paused = false;
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
@@ -142,7 +144,7 @@ function boot(query: URLSearchParams): void {
       else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` · ${formatDelta(e.time - best.splits[e.index - 1]!)}`), 2.5);
       else if (e.type === 'finish') {
-        const fresh = !skill && bests.offer(key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
+        const fresh = !skill && !at && bests.offer(key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than, 3);
       }
       else if (e.type === 'done') say('Enter: drive it again', 1e9);

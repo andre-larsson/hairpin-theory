@@ -6,7 +6,7 @@
 
 import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DS, buildStage, groundAt, projectStage, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DS, buildStage, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -87,6 +87,55 @@ function buildTerrain(st: Stage, land: Land): void {
     }
   }
   st.grid = { nx, nz, cell: GRID, h, dm };
+  if (st.parts) partsTerrain(st);
+}
+
+/** What the parts of a road (stage.ts: RoadParts) make of the land: a gully under each bridge, running across the road
+ *  and fading out 80 to 120 m from it; the land falling away beside a corner with a drop, from 2 to 14 m off the road's
+ *  edge, and coming back up 90 to 150 m from it, so that the far land meets it; and each side road levelled, from the
+ *  road's height at a grade of 8% at most toward the land at its end. A point takes a part's shape only where that
+ *  part of the road is the nearest road to it. */
+function partsTerrain(st: Stage): void {
+  const p = st.parts!, g = st.grid, h = g.h, dm = g.dm;
+  const region = (s0: number, s1: number, reach: number, at: (o: number, s: number, d: number) => void): void => {
+    const i0 = Math.max(0, Math.floor(s0 / DS)), i1 = Math.min(st.n - 1, Math.ceil(s1 / DS));
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = i0; i <= i1; i++) { x0 = Math.min(x0, st.px[i]!); x1 = Math.max(x1, st.px[i]!); z0 = Math.min(z0, st.pz[i]!); z1 = Math.max(z1, st.pz[i]!); }
+    for (let iz = Math.max(0, Math.floor((z0 - reach) / GRID)); iz <= Math.min(g.nz - 1, Math.ceil((z1 + reach) / GRID)); iz++)
+      for (let ix = Math.max(0, Math.floor((x0 - reach) / GRID)); ix <= Math.min(g.nx - 1, Math.ceil((x1 + reach) / GRID)); ix++) {
+        const o = ix + iz * g.nx; if (h[o] !== h[o]) continue;
+        const x = ix * GRID, z = iz * GRID; let bi = -1, bd = Infinity;
+        for (let i = i0; i <= i1; i++) { const dx = x - st.px[i]!, dz = z - st.pz[i]!, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; bi = i; } }
+        if (bi < 0 || Math.sqrt(bd) > dm[o]! + 2 * DS || Math.sqrt(bd) > reach) continue;      // another part of the road is nearer
+        at(o, bi * DS, (x - st.px[bi]!) * -st.tz[bi]! + (z - st.pz[bi]!) * st.tx[bi]!);
+      }
+  };
+  for (const b of p.bridges) {
+    const mid = (b.s0 + b.s1) / 2, half = (b.s1 - b.s0) / 2;
+    region(b.s0 - 20, b.s1 + 20, 120, (o, s, d) => { h[o] = h[o]! - b.depth * (1 - smooth(half - 2, half + 8, Math.abs(s - mid))) * (1 - smooth(80, 120, Math.abs(d))); });
+  }
+  for (const dr of p.drops) region(dr.s0 - 15, dr.s1 + 15, 150, (o, s, d) => {
+    if (d * dr.side <= 0) return;
+    const hw = st.hw[Math.round(s / DS)]!, ad = Math.abs(d);
+    h[o] = h[o]! - dr.depth * smooth(dr.s0 - 15, dr.s0, s) * (1 - smooth(dr.s1, dr.s1 + 15, s)) * smooth(hw + 2, hw + 14, ad) * (1 - smooth(90, 150, ad));
+  });
+  for (const r of p.side) {
+    const end = gridH(st, r.x + r.tx * r.len, r.z + r.tz * r.len), slope = end === end ? Math.max(-0.08, Math.min(0.08, (end - r.y) / r.len)) : 0;
+    for (let iz = 0; iz < g.nz; iz++) {
+      const z = iz * GRID; if (Math.abs(z - r.z - r.tz * r.len / 2) > r.len / 2 + 20) continue;
+      for (let ix = 0; ix < g.nx; ix++) {
+        const o = ix + iz * g.nx, x = ix * GRID; if (h[o] !== h[o]) continue;
+        const dx = x - r.x, dz = z - r.z, a = dx * r.tx + dz * r.tz, c = Math.abs(dx * r.tz - dz * r.tx);
+        if (a < -5 || a > r.len + 10 || c > r.hw + 6) continue;
+        const w = (1 - smooth(r.hw + 1, r.hw + 6, c)) * (1 - smooth(r.len, r.len + 10, a)) * smooth(-5, 5, a);
+        h[o] = lerp(h[o]!, r.y + slope * Math.max(0, a) - 0.05, w);
+      }
+    }
+  }
+}
+function gridH(st: Stage, x: number, z: number): number {
+  const g = st.grid, ix = Math.round(x / GRID), iz = Math.round(z / GRID);
+  return ix < 0 || iz < 0 || ix >= g.nx || iz >= g.nz ? NaN : g.h[ix + iz * g.nx]!;
 }
 
 /** The scenery of land where nothing grows: boulders strewn over it (a boulder of half a metre or more within 45 m of
@@ -208,6 +257,8 @@ function buildScenery(st: Stage, land: Land): void {
     for (const sg of [-1, 1]) { const x = q.x - q.tz * sg * gt.w, z = q.z + q.tx * sg * gt.w; groundAt(st, x, z, q.i, tmp); gt[sg < 0 ? 'yl' : 'yr'] = tmp.h; obstacles.push(x, z, 0.14); }
   }
 
+  if (st.parts) partsScenery(st, inst, obstacles, put);
+
   // obstacle lookup: cells of 8 m
   const oc = 8, ow = Math.ceil(st.sizeX / oc) + 1, omap = new Map<number, number[]>();
   for (let i = 0; i < obstacles.length; i += 3) {
@@ -232,6 +283,33 @@ function buildScenery(st: Stage, land: Land): void {
       if (r) r[1]++; else ranges.set(key, [k, 1]);
     }
     st.inst[type as InstanceKind] = { data, ranges, count: n };
+  }
+}
+
+/** The scenery of the parts of a road: nothing stands on a side road; a bridge has parapets of stones 0.34 m across,
+ *  one every metre along each edge, that stop a car; a corner called "don't cut" has its rock at the apex. */
+function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles: number[],
+  put: (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => void): void {
+  const p = st.parts!, tmp = {} as Ground, R = rng(st.seed * 23 + 103);
+  if (p.side.length) {
+    for (const kind in inst) {
+      const a = inst[kind as InstanceKind], kept: number[] = [];
+      for (let i = 0; i < a.length; i += 7) if (onSideRoad(p, a[i]!, a[i + 2]!, 1.5) < 0) for (let k = 0; k < 7; k++) kept.push(a[i + k]!);
+      inst[kind as InstanceKind] = kept;
+    }
+    const kept: number[] = [];
+    for (let i = 0; i < obstacles.length; i += 3) if (onSideRoad(p, obstacles[i]!, obstacles[i + 1]!, 1.5) < 0) kept.push(obstacles[i]!, obstacles[i + 1]!, obstacles[i + 2]!);
+    obstacles.length = 0; obstacles.push(...kept);
+  }
+  for (const b of p.bridges) for (let s = b.s0 - 2; s <= b.s1 + 2; s += 1) for (const sg of [-1, 1]) {
+    const q = roadAt(st, s), d = sg * (q.hw + 0.45), x = q.x - q.tz * d, z = q.z + q.tx * d;
+    groundAt(st, x, z, q.i, tmp);
+    put(inst.rock, x, tmp.h - 0.08, z, 0.34, 0.85 + 0.15 * R(), 1.1); obstacles.push(x, z, 0.3);
+  }
+  for (let k = 0; k < p.apex.length; k += 3) {
+    const x = p.apex[k]!, z = p.apex[k + 1]!, r = p.apex[k + 2]!;
+    groundAt(st, x, z, -1, tmp);
+    put(inst.rock, x, tmp.h - r * 0.3, z, r, 0.8 + 0.2 * R(), 0.9); obstacles.push(x, z, r * 0.85);
   }
 }
 

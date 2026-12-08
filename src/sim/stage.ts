@@ -24,7 +24,47 @@ export interface StageDef {
   valley?: { grade: number; height: number };
   /** A road whose surface changes along it and across it (see PatchDef). With none, it is the same everywhere. */
   patches?: PatchDef;
+  /** More in the road (see RoadDef): dips, bumps, narrow places, bridges, drops, junctions, corners to cut and not to,
+   *  and hairpins up a slope. With none, the road is as the layout and its crests make it. */
+  road?: RoadDef;
 }
+/** How many of each part a road has (the plan's step 9). They are placed from a random stream of their own, after the
+ *  road's own, so a stage without them is as it was.
+ *  dips: dips on the straights, which the pace takes at a speed where the dip adds no more than the gravity to the load.
+ *  bumps: stretches of short bumps.  narrows: narrow places.  bridges: narrow bridges with stone parapets over a gully.
+ *  drops: corners where the land falls away on the outside.  junctions: corners at a junction, where a side road goes
+ *  on straight.  cuts: of the corners of grades 2 to 5, the share called "cut" (the inside is level, with no ditch) or
+ *  "don't cut" (a rock at the apex), half and half.  lacets: a stack of `hairpins` hairpins up a slope at `at` of the
+ *  stage's length, with legs of `leg` m between them, the road climbing at `grade` all the way up. */
+export interface RoadDef {
+  dips?: number; bumps?: number; narrows?: number; bridges?: number; drops?: number; junctions?: number; cuts?: number;
+  lacets?: { at: number; hairpins: number; leg: number; grade: number };
+}
+/** Where the parts of a road are (buildParts). Every s is in m along the road. */
+export interface RoadParts {
+  /** A dip: its bottom, its depth and its half-length (shaped as a crest upside down). */
+  dips: { s: number; h: number; w: number }[];
+  /** A stretch of bumps, each of height h and half-length w, one every `every` m. */
+  bumps: { s0: number; s1: number; h: number; w: number; every: number }[];
+  /** A narrow place or a bridge's deck: the road's half-width there. A bridge spans a gully `depth` m deep. */
+  narrows: { s0: number; s1: number; hw: number; bridge?: boolean }[];
+  bridges: { s0: number; s1: number; hw: number; depth: number }[];
+  /** Where the land falls away beside the road: on its left (side −1) or right (1), by `depth` m. */
+  drops: { s0: number; s1: number; side: number; depth: number }[];
+  /** A side road at a junction: from (x, z) on the road straight on along (tx, tz) for `len` m, `hw` m to each side,
+   *  from the road's height `y`. */
+  side: { x: number; z: number; tx: number; tz: number; len: number; hw: number; y: number }[];
+  /** A rock at the apex of each corner called "don't cut": x, z, its radius. */
+  apex: number[];
+  /** Where the road climbs a slope: from s0 to s1 at `grade`. */
+  climbs: { s0: number; s1: number; grade: number }[];
+}
+// The parts' numbers, all chosen. A dip is 0.5 to 0.9 m deep over 32 to 44 m; the pace takes it where it adds no more than
+// DIP_LOAD times the gravity to the load. Bumps 8 to 14 cm high over 6 m, one every 10 to 13 m, over 40 to 70 m. A narrow
+// place is NARROW_HW m to each side over 30 to 70 m, tapering over 12 m; a bridge BRIDGE_HW over 16 to 26 m, tapering
+// over 8, over a gully 4 to 7 m deep. A drop falls 10 to 16 m beside a corner. A side road is 70 m long, SIDE_HW to each
+// side. A rock at an apex is 0.7 to 1 m across, its edge APEX_GAP m off the road.
+export const DIP_LOAD = 1, NARROW_HW = 2.3, BRIDGE_HW = 2.5, SIDE_HW = 2.5, APEX_GAP = 0.25, LACET_R = 16;
 /** How a road's surface changes along it and across it. Each is a share, from 0 (none) to 1.
  *  loose: beside the line that the cars sweep clean lies loose stuff, as loose as a verge's at 1.
  *  ice: of the road's length, the share under patches of ice.  mud: of the dips in the road, the share that hold mud.
@@ -121,13 +161,20 @@ export function valleyWall(v: { grade: number; height: number }, d: number): num
   return v.height * (1 - Math.exp(-v.grade * u * u / (u + 30) / v.height));
 }
 export interface Straight { type: 's'; len: number; s0: number; s1: number }
-export interface Corner { type: 'c'; sev: number; dir: number; ang: number; rad: number; k0: number; k1: number; shape: '' | 't' | 'o'; len: number; s0: number; s1: number; crest?: boolean }
+export interface Corner {
+  type: 'c'; sev: number; dir: number; ang: number; rad: number; k0: number; k1: number; shape: '' | 't' | 'o'; len: number; s0: number; s1: number; crest?: boolean;
+  /** The parts of a road (RoadDef): called "cut" or "don't cut", at a junction, with a drop on the outside. */
+  cut?: 'cut' | 'dont'; junction?: boolean; drop?: boolean;
+}
 export type Seg = Straight | Corner;
 type Unplaced = Omit<Straight, 's0' | 's1'> | Omit<Corner, 's0' | 's1'>;
-interface Layout { segs: Seg[]; total: number; startS: number; finishS: number; /** The middle of the dome, from where the road begins. */ dome?: [x: number, z: number] }
+interface Layout {
+  segs: Seg[]; total: number; startS: number; finishS: number; /** The middle of the dome, from where the road begins. */ dome?: [x: number, z: number];
+  /** A stack of hairpins up a slope: where it climbs, and its corners. */ lacets?: { s0: number; s1: number; grade: number; corners: Corner[] };
+}
 interface Trace { n: number; k: Float32Array; x: Float64Array; z: Float64Array; phi: Float64Array }
 export interface Crest { s: number; h: number; w: number; jump?: boolean; corner?: Corner }
-export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
+export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish' | 'dip' | 'bumps' | 'narrow' | 'bridge'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
 /** A point of the road: where it is, which way it runs, how wide it is, and the sample before it. */
 export interface RoadPoint { x: number; y: number; z: number; tx: number; tz: number; hw: number; i: number }
 /** What projectStage writes: the road sample before the point (below 0: nowhere near), how far to the next, the offset to the right, the station. */
@@ -153,6 +200,8 @@ export interface Road {
   dome?: { x: number; z: number; r: number };
   /** The surface map of a road whose StageDef asks for one. */
   patch?: PatchMap;
+  /** The parts of a road whose StageDef asks for them. */
+  parts?: RoadParts;
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
@@ -248,8 +297,23 @@ export const MOUNTAIN_STAGES: StageDef[] = [
     sev: [1.6, 1.5, 2.2, 2.4, 1.8, 1.1, 0.5], straight: 110, crests: 1, trees: 0.5, birch: 0.05, rocks: 2.6,
     valley: { grade: 0.45, height: 700 }, patches: { ice: 0.05, damp: 0.15 } },
 ];
-/** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage. */
-export const COURSES: readonly StageDef[] = [...STAGES, ...DOME_STAGES, ...MOUNTAIN_STAGES];
+/** Stages with more in the road (the plan's step 9; RoadDef). `mill-race`, gravel through a forest along a stream: dips,
+ *  bumps, narrow places, bridges over the stream's gullies, junctions, and corners to cut and not to. `switchbacks`,
+ *  tarmac up a hillside: a stack of eight hairpins climbing at 9%, drops beside its corners, a narrow place, dips, a
+ *  bridge, and corners to cut and not to. Not in STAGES; the page numbers them after the mountain stage. */
+export const ROAD_STAGES: StageDef[] = [
+  { id: 'mill-race', name: 'MILL RACE', surface: 'gravel', label: 'GRAVEL', km: 5.6, seed: 71, hw: 3.0,
+    relief: 11, A1: 12, L1: 520, A2: 2, L2: 95, climb: 0,
+    sev: [0.4, 1, 2.2, 3, 3, 2.2, 1.4], straight: 160, crests: 3, trees: 1, birch: 0.35, rocks: 1,
+    road: { dips: 4, bumps: 3, narrows: 2, bridges: 3, junctions: 3, cuts: 0.35 } },
+  { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC', km: 5.2, seed: 83, hw: 3.1,
+    relief: 18, A1: 14, L1: 600, A2: 1.6, L2: 110, climb: 0.008,
+    sev: [0.8, 1.4, 2.4, 2.8, 2.2, 1.4, 0.8], straight: 120, crests: 2, trees: 0.6, birch: 0.1, rocks: 2,
+    road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 } } },
+];
+/** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage, the stages with
+ *  more in the road. */
+export const COURSES: readonly StageDef[] = [...STAGES, ...DOME_STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES];
 
 /** How far the road under a dome keeps from the dome's wall. A car is put back on the road 38 m from it (OFF_ROAD in
  *  race.ts), so it never comes near the wall: a car that hits it endangers everyone inside. */
@@ -264,7 +328,8 @@ const CORNER = [
 ];
 
 function layoutStage(def: StageDef, seed: number): Layout {
-  const R = rng(seed), startS = 40, finishS = startS + def.km * 1000, total = finishS + 170;
+  const R = rng(seed), startS = 40, finishS = startS + def.km * 1000, total = finishS + 170, stack = def.road?.lacets;
+  let lacets: ReturnType<typeof layLacets> | null = null;
   const segs: Seg[] = []; let len = 0, heading = 0, lastDir = R() < 0.5 ? -1 : 1;
   const push = (u: Unplaced) => { const g = u as Seg; g.s0 = len; len += g.len; g.s1 = len; segs.push(g); return g; };
   push({ type: 's', len: startS + 70 + R() * 80 });
@@ -288,9 +353,38 @@ function layoutStage(def: StageDef, seed: number): Layout {
     push({ type: 'c', sev, dir, ang, rad, k0, k1, shape, len: clen });
     push({ type: 's', len: sl });
     heading += dir * ang; lastDir = dir;
+    if (stack && !lacets && len > startS + stack.at * def.km * 1000) { lacets = layLacets(stack, seed, heading, push, () => len); heading = lacets.heading; lastDir = lacets.lastDir; }
   }
   push({ type: 's', len: total - len });
-  return { segs, total, startS, finishS };
+  return { segs, total, startS, finishS, lacets: lacets ?? undefined };
+}
+
+/** A stack of hairpins up a slope, laid where the road has come to: a corner that turns it to run across the slope (east
+ *  or west, whichever is nearer), then legs joined by hairpins of LACET_R m that turn it back and forth, each turning
+ *  through north, so the stack climbs northward as the road does; then a corner back to the north. From a random
+ *  stream of its own. */
+function layLacets(stack: NonNullable<RoadDef['lacets']>, seed: number, heading: number, push: (u: Unplaced) => Seg, len: () => number):
+  { s0: number; s1: number; grade: number; corners: Corner[]; heading: number; lastDir: number } {
+  const R = rng(seed * 13 + 89), corners: Corner[] = [], across = heading >= 0 ? 90 * DEG : -90 * DEG;
+  let lastDir = 1;
+  const turn = (ang: number, rad: number, sev: number): void => {
+    if (Math.abs(ang) < 5 * DEG) return;
+    const g = push({ type: 'c', sev, dir: Math.sign(ang), ang: Math.abs(ang), rad, k0: 1, k1: 1, shape: '', len: Math.abs(ang) * rad });
+    corners.push(g as Corner); heading += ang; lastDir = Math.sign(ang);
+  };
+  turn(across - heading, 25, 2);
+  push({ type: 's', len: 40 });
+  const s0 = len();
+  let dir = -Math.sign(across);
+  for (let k = 0; k < stack.hairpins; k++) {
+    if (k > 0) push({ type: 's', len: stack.leg * (0.85 + 0.3 * R()) });
+    turn(dir * Math.PI, LACET_R, 0); dir = -dir;
+  }
+  const s1 = len();
+  push({ type: 's', len: 40 });
+  turn(-heading, 25, 2);
+  push({ type: 's', len: 60 });
+  return { s0, s1, grade: stack.grade, corners, heading, lastDir };
 }
 
 // The layout of a course under a dome. Corners and straights as in layoutStage, without its rule that the road
@@ -434,9 +528,11 @@ export function buildStage(def: StageDef): Road {
   crests.sort((a, b) => a.s - b.s);
   st.crests = crests;
 
+  const parts = def.road ? buildParts(def.road, lay, crests, seed) : undefined;
   const elev = (s: number): number => {
     let y = def.A1 * noise1(s / def.L1, seed + 11) + def.A2 * noise1(s / def.L2, seed + 12) + 0.45 * noise1(s / 31, seed + 13) + def.climb * s;
     for (const c of crests) { const u = (s - c.s) / c.w; if (u > -1 && u < 1) { const q = Math.cos(u * Math.PI / 2); y += c.h * q * q; } }
+    if (parts) y += partsHeight(parts, s);
     return y;
   };
   const y0 = elev(0), snow = def.surface === 'snow';
@@ -451,6 +547,7 @@ export function buildStage(def: StageDef): Road {
     if (snow) { st.dl[i] = -(0.3 + 0.4 * a); st.dr[i] = -(0.3 + 0.4 * b); }
     else { const k = def.surface === 'tarmac' ? 0.36 : 0.5; st.dl[i] = k * a; st.dr[i] = k * b; }
   }
+  if (parts) partsRoad(st, parts, lay.segs);
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
 
@@ -462,8 +559,102 @@ export function buildStage(def: StageDef): Road {
   }
 
   if (def.patches) st.patch = buildPatches(st, def.patches);
+  if (parts) { partsPlaced(st, parts, lay.segs); st.parts = parts; }
   buildNotes(st);
   return st;
+}
+
+/** Where the parts of a road go, from a random stream of their own: dips, bumps, narrow places and bridges each on a
+ *  straight of its own (one with no crest, and none in the stack of hairpins); junctions at corners of grades 1 to 3
+ *  after a straight of 40 m or more, drops at corners of grades 2 to 4, and the corners to cut and not to. */
+function buildParts(def: RoadDef, lay: Layout, crests: Crest[], seed: number): RoadParts {
+  const R = rng(seed * 17 + 97), p: RoadParts = { dips: [], bumps: [], narrows: [], bridges: [], drops: [], side: [], apex: [], climbs: [] };
+  const stack = lay.lacets, inStack = (g: Seg): boolean => !!stack && g.s1 > stack.s0 - 80 && g.s0 < stack.s1 + 80;
+  if (stack) p.climbs.push({ s0: stack.s0, s1: stack.s1, grade: stack.grade });
+  const shuffle = <T>(a: T[]): T[] => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = a[i]!; a[i] = a[j]!; a[j] = t; } return a; };
+  const straights = shuffle(lay.segs.filter((g, i) => g.type === 's' && g.len >= 80 && i > 1 && i < lay.segs.length - 1 && g.s0 > lay.startS + 60
+    && g.s1 < lay.finishS - 40 && !inStack(g) && !crests.some(c => c.s > g.s0 - 30 && c.s < g.s1 + 30)));
+  const take = (n = 0): Seg[] => straights.splice(0, n);
+  for (const g of take(def.dips)) { const w = 16 + 6 * R(); p.dips.push({ s: g.s0 + g.len * (0.35 + 0.3 * R()), h: 0.5 + 0.4 * R(), w }); }
+  for (const g of take(def.bumps)) { const l = Math.min(g.len - 30, 40 + 30 * R()), s0 = g.s0 + 15 + (g.len - 30 - l) * R(); p.bumps.push({ s0, s1: s0 + l, h: 0.08 + 0.06 * R(), w: 3, every: 10 + 3 * R() }); }
+  for (const g of take(def.narrows)) { const l = Math.min(g.len - 40, 30 + 40 * R()), s0 = g.s0 + 20 + (g.len - 40 - l) * R(); p.narrows.push({ s0, s1: s0 + l, hw: NARROW_HW }); }
+  for (const g of take(def.bridges)) {
+    const l = Math.min(g.len - 40, 16 + 10 * R()), s0 = g.s0 + 20 + (g.len - 40 - l) * R();
+    p.bridges.push({ s0, s1: s0 + l, hw: BRIDGE_HW, depth: 4 + 3 * R() }); p.narrows.push({ s0: s0 - 4, s1: s0 + l + 4, hw: BRIDGE_HW, bridge: true });
+  }
+  const corners = lay.segs.map((g, i) => [g, lay.segs[i - 1]] as const).filter((x): x is readonly [Corner, Seg] =>
+    x[0].type === 'c' && !inStack(x[0]) && !x[0].crest && x[0].s0 > lay.startS + 60 && x[0].s1 < lay.finishS - 40 && !!x[1]);
+  for (const [c] of shuffle(corners.filter(([c, before]) => c.sev >= 1 && c.sev <= 3 && before.type === 's' && before.len >= 40)).slice(0, def.junctions ?? 0)) c.junction = true;
+  for (const [c] of shuffle(corners.filter(([c]) => c.sev >= 2 && c.sev <= 4 && !c.junction)).slice(0, def.drops ?? 0)) c.drop = true;
+  if (def.cuts) for (const [c] of corners) if (c.sev >= 2 && c.sev <= 5 && !c.junction && R() < def.cuts) c.cut = R() < 0.5 ? 'cut' : 'dont';
+  return p;
+}
+/** What the parts add to the road's height at s: dips, bumps, and the climb of a stack of hairpins. */
+function partsHeight(p: RoadParts, s: number): number {
+  let y = 0;
+  for (const d of p.dips) { const u = (s - d.s) / d.w; if (u > -1 && u < 1) { const q = Math.cos(u * Math.PI / 2); y -= d.h * q * q; } }
+  for (const b of p.bumps) if (s > b.s0 - b.w && s < b.s1 + b.w) {
+    const k = Math.round((s - b.s0) / b.every), at = b.s0 + k * b.every, u = (s - at) / b.w;
+    if (at <= b.s1 && u > -1 && u < 1) { const q = Math.cos(u * Math.PI / 2); y += b.h * q * q; }
+  }
+  for (const c of p.climbs) y += c.grade * (clamp(s, c.s0, c.s1) - c.s0);
+  return y;
+}
+/** What the parts make of the road's width and its ditches: narrow at a narrow place and a bridge; no ditch on a
+ *  bridge, on the outside where a drop is or a side road leaves, or on the inside of a corner called "cut". */
+function partsRoad(st: Road, p: RoadParts, segs: Seg[]): void {
+  const ditch = (s0: number, s1: number, side: number): void => {
+    for (let i = Math.max(0, Math.floor(s0 / DS)); i <= Math.min(st.n - 1, Math.ceil(s1 / DS)); i++) {
+      const f = 1 - smooth(s0, s0 + 4, i * DS) * (1 - smooth(s1 - 4, s1, i * DS));
+      if (side <= 0) st.dl[i] = st.dl[i]! * f;
+      if (side >= 0) st.dr[i] = st.dr[i]! * f;
+    }
+  };
+  for (const w of p.narrows) {
+    const taper = w.bridge ? 8 : 12;
+    for (let i = Math.max(0, Math.floor((w.s0 - taper) / DS)); i <= Math.min(st.n - 1, Math.ceil((w.s1 + taper) / DS)); i++) {
+      const s = i * DS; st.hw[i] = lerp(st.hw[i]!, Math.min(st.hw[i]!, w.hw), smooth(w.s0 - taper, w.s0, s) * (1 - smooth(w.s1, w.s1 + taper, s)));
+    }
+  }
+  for (const b of p.bridges) ditch(b.s0 - 8, b.s1 + 8, 0);
+  for (const g of segs) if (g.type === 'c') {
+    if (g.drop) { p.drops.push({ s0: g.s0 - 10, s1: g.s1 + 10, side: -g.dir, depth: 0 }); ditch(g.s0 - 14, g.s1 + 14, -g.dir); }
+    if (g.junction) ditch(g.s0 - 6, g.s0 + 30, -g.dir);
+    if (g.cut === 'cut') ditch(g.s0 - 4, g.s1 + 4, g.dir);
+  }
+}
+/** The parts that need the road laid: a drop's depth, a side road's line, a rock at an apex (from a random stream of
+ *  their own). */
+function partsPlaced(st: Road, p: RoadParts, segs: Seg[]): void {
+  const R = rng(st.seed * 19 + 101);
+  for (const d of p.drops) d.depth = 10 + 6 * R();
+  for (const g of segs) if (g.type === 'c') {
+    if (g.junction) { const q = roadAt(st, g.s0); p.side.push({ x: q.x, z: q.z, tx: q.tx, tz: q.tz, len: 70, hw: SIDE_HW, y: q.y }); }
+    if (g.cut === 'dont') {
+      const q = roadAt(st, (g.s0 + g.s1) / 2), r = 0.35 + 0.15 * R(), d = g.dir * (q.hw + APEX_GAP + r);
+      p.apex.push(q.x - q.tz * d, q.z + q.tx * d, r);
+    }
+  }
+}
+/** Where a point is on a side road: how far along it, m, or −1 where it is not on one (within its half-width, and
+ *  `edge` m more). */
+export function onSideRoad(p: RoadParts, x: number, z: number, edge = 0): number {
+  for (const r of p.side) {
+    const dx = x - r.x, dz = z - r.z, a = dx * r.tx + dz * r.tz;
+    if (a < 0 || a > r.len) continue;
+    if (Math.abs(dx * r.tz - dz * r.tx) < r.hw + edge) return a;
+  }
+  return -1;
+}
+/** How far a point is from the edge of the nearest side road beside it, m (below 0: on it); Infinity where it is beside
+ *  none. */
+export function sideRoadEdge(p: RoadParts, x: number, z: number): number {
+  let best = Infinity;
+  for (const r of p.side) {
+    const dx = x - r.x, dz = z - r.z, a = dx * r.tx + dz * r.tz;
+    if (a >= 0 && a <= r.len) best = Math.min(best, Math.abs(dx * r.tz - dz * r.tx) - r.hw);
+  }
+  return best;
 }
 
 // ---- pacenotes ----
@@ -479,6 +670,9 @@ function buildNotes(st: Road): void {
     if (g.shape === 't') sub.push('TIGHTENS'); else if (g.shape === 'o') sub.push('OPENS');
     if (g.len > 85 && g.sev >= 2) sub.push('LONG');
     if (g.crest) sub.push('OVER CREST');
+    if (g.cut) sub.push(g.cut === 'cut' ? 'CUT' : 'DON\'T CUT');
+    if (g.junction) sub.push('AT JUNCTION');
+    if (g.drop) sub.push('CARE DROP');
     const prev = corners[i - 1], next = corners[i + 1];
     const link = !!prev && g.s0 - prev.s1 < 22;
     const gap = (next ? next.s0 : st.finishS) - g.s1;
@@ -488,6 +682,14 @@ function buildNotes(st: Road): void {
     notes.push({ s: g.s0, s1: g.s1, kind: 'turn', dir: g.dir, sev: g.sev, text, sub: sub.join(' · '), dist, link, icon, spoken: (link ? 'into ' : '') + spoken });
   });
   for (const c of st.crests) if (!c.corner) notes.push({ s: c.s - c.w * 0.9, s1: c.s + c.w * 0.5, kind: 'crest', dir: 0, text: c.jump ? 'JUMP' : 'CREST', sub: '', dist: 0, icon: 'crest', spoken: c.jump ? 'jump' : 'crest' });
+  const p = st.parts;
+  if (p) {
+    const part = (s: number, s1: number, kind: Note['kind'], text: string, spoken: string): void => { notes.push({ s, s1, kind, dir: 0, text, sub: '', dist: 0, icon: kind, spoken }); };
+    for (const d of p.dips) part(d.s - d.w * 1.2, d.s + d.w * 0.5, 'dip', 'DIP', 'dip');
+    for (const b of p.bumps) part(b.s0 - 5, b.s1, 'bumps', 'BUMPS', 'bumps');
+    for (const w of p.narrows) if (!w.bridge) part(w.s0 - 12, w.s1, 'narrow', 'NARROWS', 'narrows');
+    for (const b of p.bridges) part(b.s0 - 12, b.s1, 'bridge', 'OVER BRIDGE', 'over bridge');
+  }
   notes.push({ s: st.finishS - 2, s1: st.finishS, kind: 'finish', dir: 0, text: 'FINISH', sub: '', dist: 0, icon: 'finish', spoken: 'finish' });
   notes.sort((a, b) => a.s - b.s);
   st.notes = notes;
@@ -547,7 +749,7 @@ export function gridH(st: Stage, x: number, z: number): number {
 export function groundAt(st: Stage, x: number, z: number, hint: number, out: Ground): Ground {
   projectStage(st, x, z, hint, out);
   const ad = Math.abs(out.d);
-  if (out.i < 0 || ad >= RIB) { out.h = gridH(st, x, z); out.zone = ZONE_OFF; return out; }
+  if (out.i < 0 || ad >= RIB) { out.h = gridH(st, x, z); out.zone = st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0 ? ZONE_ROAD : ZONE_OFF; return out; }
   const i = out.i, t = out.t;
   const hw = st.hw[i]! + (st.hw[i + 1]! - st.hw[i]!) * t, yc = st.py[i]! + (st.py[i + 1]! - st.py[i]!) * t;
   const bank = st.bank[i]! + (st.bank[i + 1]! - st.bank[i]!) * t;
@@ -557,6 +759,7 @@ export function groundAt(st: Stage, x: number, z: number, hint: number, out: Gro
   if (e > 2.6) { const g = gridH(st, x, z); if (g === g) h = lerp(h, g, smooth(2.6, RIB - hw, e)); }
   out.h = h;
   out.zone = e < -0.05 ? ZONE_ROAD : e < ((out.d < 0 ? dl : dr) < 0 ? 0.15 : 0.7) ? ZONE_VERGE : ZONE_OFF;
+  if (out.zone !== ZONE_ROAD && st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0) out.zone = ZONE_ROAD;
   return out;
 }
 

@@ -16,7 +16,7 @@ const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false 
 
 test('the mountain stage is its own: the reference\'s stages and the domes keep their numbers in the address', () => {
   assert.deepEqual(STAGES.map(s => s.id), ['north-cut', 'frost-line', 'ridge-road']);
-  assert.deepEqual(COURSES, [...STAGES, ...DOME_STAGES, ...MOUNTAIN_STAGES]);
+  assert.deepEqual(COURSES.slice(0, 6), [...STAGES, ...DOME_STAGES, ...MOUNTAIN_STAGES]);
   assert.equal(COURSES.indexOf(def), 5);
 });
 
