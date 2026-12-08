@@ -56,7 +56,8 @@ export interface RaceReadout {
 }
 
 /** A row of numbers for a race: the clock, the speed, the gear, how far along the stage the car is, the last split
- *  against the best run's, the best time, the hottest brake and motor, the call and what is broken. */
+ *  against the best run's, the best time, the hottest brake and motor, the tyres, the battery, the call and what is
+ *  broken. */
 export function createRaceReadout(el: HTMLElement): RaceReadout {
   const cell = (label: string): HTMLElement => {
     const box = document.createElement('div'), name = document.createElement('span'), value = document.createElement('b');
@@ -65,7 +66,7 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
   };
   el.replaceChildren();
   const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), split = cell('split'), best = cell('best');
-  const brakes = cell('brakes °C'), motor = cell('motor °C'), note = cell('call'), hurt = cell('damage'), msg = cell('');
+  const brakes = cell('brakes °C'), motor = cell('motor °C'), tyres = cell('tyres °C'), battery = cell('battery'), note = cell('call'), hurt = cell('damage'), msg = cell('');
   msg.parentElement!.className = 'message'; note.parentElement!.className = 'call'; split.parentElement!.className = 'split'; hurt.parentElement!.className = 'damage';
   const set = (at: HTMLElement, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   return {
@@ -82,6 +83,10 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
       const heat = heatOf(car);
       set(brakes, degrees(heat.brake)); brakes.classList.toggle('hot', heat.fading);
       set(motor, heat.motor === null ? '–' : degrees(heat.motor)); motor.classList.toggle('hot', heat.held);
+      // the coolest and the hottest tyre; cold ones grip less until they warm, and so do ones too hot
+      set(tyres, heat.tyres === null ? '–' : `${degrees(heat.tyres[0])}–${degrees(heat.tyres[1])}`);
+      tyres.classList.toggle('cold', heat.tyreCold); tyres.classList.toggle('hot', heat.tyreHot);
+      set(battery, heat.charge === null ? '–' : Math.round(100 * heat.charge) + ' %'); battery.classList.toggle('hot', heat.low);
       // the call that the car is coming to, and the one after it: a note that is called later must not hide an earlier one
       const calls = race.called.slice(0, 2).map(n => n.sub ? `${n.text} · ${n.sub}` : n.text).join('  →  ');
       set(note, result ? `${place(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : calls || '–');

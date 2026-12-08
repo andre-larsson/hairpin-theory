@@ -42,6 +42,7 @@ export function padVehicle<V extends Vehicle>(vehicle: V, surface: Surface, tyre
 /** A car at rest in the middle of the pad, its nose to the north (-Z). */
 export function padCar(pad: Stage, vehicle: Vehicle, env: Environment): Car {
   const c = makeCar(pad, vehicle, env);
+  c.tyreWindow = undefined;      // the tyres grip as their law says, as warm tyres do (test/tyre-heat.test.ts holds the rest)
   c.ground = [LEVEL, LEVEL, LEVEL];
   placeCar(c, 0, PAD / 2);
   return c;

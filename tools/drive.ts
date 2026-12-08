@@ -23,7 +23,7 @@ import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
 interface Job { world: Environment; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number }
-interface Result { job: Job; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; seconds: number }
+interface Result { job: Job; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; seconds: number }
 
 
 function drive(job: Job): Result {
@@ -32,19 +32,20 @@ function drive(job: Job): Result {
   const env = def.dome ? underDome(job.world) : job.world;
   let race;
   try { race = createRace(generateStage(def, job.world.land), job.setup ? setUpFor(base, job.world.gravity) : base, env, { aids: true, auto: true }); }
-  catch (e) { return { job, refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, seconds: 0 }; }
+  catch (e) { return { job, refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, seconds: 0 }; }
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
   const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
-  let ticks = 0, resets = 0, hits = 0, brake = 0, motor = 0, top = 0;
+  let ticks = 0, resets = 0, hits = 0, brake = 0, motor = 0, top = 0, tyre = race.car.wheel[0].tyreTemp;
+  const charge = race.car.charge;
   while (race.phase !== 'done' && ticks < 200000) {
     raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP); ticks++;
     for (const e of race.events) { if (e.type === 'reset') resets++; else if (e.type === 'hit' && !e.ground) hits++; }
     race.events.length = 0;
     const c = race.car;
-    for (const w of c.wheel) brake = Math.max(brake, w.brakeTemp);
+    for (const w of c.wheel) { brake = Math.max(brake, w.brakeTemp); tyre = Math.max(tyre, w.tyreTemp); }
     motor = Math.max(motor, c.motorTemp[0], c.motorTemp[1]); top = Math.max(top, c.speed);
   }
-  return { job, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, seconds: (performance.now() - started) / 1000 };
+  return { job, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, seconds: (performance.now() - started) / 1000 };
 }
 
 if (!isMainThread) {
@@ -75,11 +76,12 @@ if (!isMainThread) {
   })));
   const C = (k: number): string => (k - 273.15).toFixed(0).padStart(4) + ' °C';
   results.sort((a, b) => jobs.indexOf(jobs.find(j => j.car === a.job.car && j.stage === a.job.stage && j.driver === a.job.driver)!) - jobs.indexOf(jobs.find(j => j.car === b.job.car && j.stage === b.job.stage && j.driver === b.job.driver)!));
-  console.log('car        course       driver      time / pace  resets  hits  damage  hottest brake  motor  top speed');
+  console.log('car        course       driver      time / pace  resets  hits  damage  hottest brake  motor  top speed  hottest tyre  battery used');
   for (const r of results) {
     if (r.refused) { console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), 'does not run here'].join('  ')); continue; }
     console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), (r.time === null ? 'no finish' : (r.time / r.pace).toFixed(3)).padStart(11),
-      String(r.resets).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10)].join('  '));
+      String(r.resets).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10), C(r.tyre).padStart(12),
+      (r.job.car === 'electric' ? r.used.toFixed(2) + ' kWh' : '–').padStart(12)].join('  '));
   }
   console.log(`${((performance.now() - started) / 1000).toFixed(1)} s, against ${results.reduce((t, r) => t + r.seconds, 0).toFixed(0)} s one after another`);
 }

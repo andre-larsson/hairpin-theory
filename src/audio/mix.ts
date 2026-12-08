@@ -13,7 +13,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import { EARTH, type Environment } from '../sim/environment.ts';
-import { coolantShare, engineRuns, hotShare, type Car } from '../sim/physics.ts';
+import { batteryGive, batteryTake, coolantShare, engineRuns, hotShare, type Car } from '../sim/physics.ts';
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
@@ -155,13 +155,14 @@ function engineSound(car: Car, env: Environment, level: number): { engine: Engin
 }
 
 /** One motor, as physics.ts's motorTorque drives it (without the inverter's hold on wheelspin and without damage):
- *  its revs, and the torque it gives or takes back, which is its current; a hot motor is held back as it is there.
+ *  its revs, and the torque it gives or takes back, which is its current; a hot motor, a low battery and a full one
+ *  hold it back as they do there.
  *  The whine is there with no current too, from the magnets, and grows with the current. */
-function motorVoice(m: Motor | null, w: number, on: boolean, throttle: number, temperature: number, ms: MotorSound, level: number): MotorVoice {
+function motorVoice(m: Motor | null, w: number, on: boolean, throttle: number, temperature: number, give: number, take: number, ms: MotorSound, level: number): MotorVoice {
   if (!m) return SILENT_MOTOR;
   const wm = Math.abs(w * m.ratio), rpm = wm * 60 / TAU, hot = hotShare(temperature, m.heat);
-  const drive = on ? throttle * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * hot : 0;
-  const regen = on ? (1 - throttle) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE) * hot : 0;
+  const drive = on ? throttle * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * hot * give : 0;
+  const regen = on ? (1 - throttle) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE) * hot * take : 0;
   const current = Math.min(1, Math.abs(drive - regen) / m.torque), a = (Math.min(rpm, m.maxRpm) / m.maxRpm) ** 0.75 * (0.25 + 0.75 * current);
   return { whine: rpm / 60 * ms.polePairs, drive: drive / m.torque, regen: regen / m.torque, body: MOTOR_BODY * a, air: MOTOR_AIR * a * level };
 }
@@ -172,8 +173,9 @@ function motorSound(car: Car, level: number): { motors: [MotorVoice, MotorVoice]
   const ms = motorSoundOf(sp), wh = car.wheel, thr = clamp(car.throttle, 0, 1);
   // neutral, a change of direction and the hold leave the motors idle, and the handbrake the rear one
   const on = car.gear !== 0 && car.shiftT <= 0 && !car.hold;
-  const front = motorVoice(sp.front, (wh[0].omega + wh[1].omega) / 2, on, thr, car.motorTemp[0], ms, level);
-  const rear = motorVoice(sp.rear, (wh[2].omega + wh[3].omega) / 2, on && !car.handbrake, thr, car.motorTemp[1], ms, level);
+  const give = batteryGive(car), take = batteryTake(car);
+  const front = motorVoice(sp.front, (wh[0].omega + wh[1].omega) / 2, on, thr, car.motorTemp[0], give, take, ms, level);
+  const rear = motorVoice(sp.rear, (wh[2].omega + wh[3].omega) / 2, on && !car.handbrake, thr, car.motorTemp[1], give, take, ms, level);
   // an inverter switches while its motor carries a current, and the tone grows with the current
   const switching = (v: MotorVoice): number => v.drive > 0 || v.regen > 0 ? 0.3 + 0.7 * Math.min(1, Math.abs(v.drive - v.regen)) : 0;
   const e = Math.hypot(switching(front), switching(rear)) / Math.SQRT2, spread = 2 * (sp.rear ? rear.whine : front.whine);

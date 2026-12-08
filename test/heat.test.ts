@@ -338,4 +338,16 @@ test('the page reads the heat: the hottest brake and motor in °C, and a warning
   ev.wheel[2].brakeTemp = RALLY_CAR.brakeHeatR.hot - 1; assert.equal(heatWarning(ev), '');
   ev.wheel[2].brakeTemp = ELECTRIC.brakeHeatR.hot + 1; assert.match(heatWarning(ev), /brakes are fading/);
   ev.wheel[2].brakeTemp = 300; ev.motorTemp[1] = ELECTRIC.rear!.heat.hot + 1; assert.match(heatWarning(ev), /motors are held back/);
+  // the tyres: the reference's car has no tyre heat; the others' start cold, at the air's temperature
+  assert.equal(heatOf(gas).tyres, null);
+  ev.motorTemp[1] = 300;
+  assert.deepEqual(heatOf(ev).tyres!.map(t => +t.toFixed(2)), [14.85, 14.85]); assert.ok(heatOf(ev).tyreCold && !heatOf(ev).tyreHot);
+  assert.equal(heatWarning(ev), '', 'cold tyres are shown, not warned of');
+  for (const w of ev.wheel) w.tyreTemp = ev.tyreBase + ev.tyreWindow!.warm;
+  assert.ok(!heatOf(ev).tyreCold);
+  ev.wheel[0].tyreTemp = ev.tyreBase + ev.tyreWindow!.hot + 1; assert.ok(heatOf(ev).tyreHot); assert.match(heatWarning(ev), /tyres are too hot/);
+  // the battery: its share, and a warning when it is low
+  assert.equal(heatOf(gas).charge, null);
+  assert.equal(heatOf(ev).charge, ELECTRIC.battery!.start);
+  ev.charge = ELECTRIC.battery!.capacity * ELECTRIC.battery!.low / 2; assert.match(heatWarning(ev), /battery is low/);
 });

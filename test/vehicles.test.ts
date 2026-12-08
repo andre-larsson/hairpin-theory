@@ -30,7 +30,7 @@ test('there are four vehicles, and each has every number that a vehicle with its
   const shape = (o: unknown): unknown => Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort().map(([k, x]) => [k, shape(x)])) : typeof o;
   const numbers = (o: unknown): number[] => typeof o === 'number' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(numbers) : [];
   // where the air pushes on the body and a wing are a vehicle's own: with none, the air acts at the centre of mass
-  const core = ({ aero: _a, wing: _w, ...rest }: Vehicle): object => rest;
+  const core = ({ aero: _a, wing: _w, tyreHeat: _t, ...rest }: Vehicle): object => rest;
   for (const v of VEHICLES) {
     const like = v.powertrain === 'combustion' ? RALLY_CAR : ELECTRIC;
     assert.deepEqual(Object.keys(core(v)).sort(), Object.keys(core(like)).sort(), `${v.id}: the same fields as the ${like.id}`);

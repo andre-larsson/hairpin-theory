@@ -177,8 +177,11 @@ for (const [env, stage, car] of [[MOON, 0, ELECTRIC], [MARS, 1, ELECTRIC], [TITA
 });
 
 test('with keys, where every input is all or nothing, a car set up for the Moon is driven to the finish there', () => {
-  // The motors of a car set up for the Moon give what the Moon's grip can use.
+  // The motors of a car set up for the Moon give what the Moon's grip can use. Its tyres start warm: in vacuum cold
+  // ones take ten minutes to warm, and the driver, at its share of a pace made for warm tyres, leaves the road into the
+  // soil (test/tyre-heat.test.ts holds the tyres' warmth).
   const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(ELECTRIC, MOON.gravity), MOON, { aids: true, auto: true });
+  for (const w of race.car.wheel) w.tyreTemp = race.car.tyreBase + race.car.tyreWindow!.warm;
   const { resets } = runRace(race, keysDriver(0.85)), result = race.result;
   assert.ok(result && race.phase === 'done', 'it finishes');
   assert.ok(resets <= 1, 'with at most one reset: ' + resets);

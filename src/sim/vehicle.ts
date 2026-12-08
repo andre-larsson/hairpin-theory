@@ -34,6 +34,14 @@ export interface Setup { cgH: number; kf: number; kr: number; cb: number; cr: nu
  *  hot: K above which the part does less; limit: K at which it does least, and least: what it does there, as a share
  *    of what it does cold. A brake's pads lose their friction (fade); a motor's inverter gives it less current. */
 export interface Thermal { cap: number; hA: number; still: number; eA: number; hot: number; limit: number; least: number }
+/** A tyre's tread as a part that heat goes into, as a Thermal's first four numbers say, with the share of the heat of
+ *  its sliding that goes into it (the rest goes into the ground), and for each surface's compound, how it grips by its
+ *  temperature (TyreWindow). */
+export interface TyreHeat { cap: number; hA: number; still: number; eA: number; slide: number; window: Record<Surface, TyreWindow> }
+/** How a compound grips by its temperature, in kelvin above the air it is made for: all of its grip from `warm` up to
+ *  `hot`; below `warm` less, in a straight line to `cold` of it at the air's temperature; above `hot` less, in a
+ *  straight line to `least` of it at `limit`. */
+export interface TyreWindow { warm: number; cold: number; hot: number; limit: number; least: number }
 
 /** Where the air pushes on the body, when that is not at the centre of mass. */
 export interface Aero {
@@ -108,6 +116,9 @@ interface Body {
   setupGravity: number;
   setups: Record<Surface, Setup>;
   tyres: Record<Surface, Tyre>;
+  /** The tyres' treads as parts that heat goes into, and how each compound grips by its temperature; with none, the
+   *  tyres' temperature is not followed (RALLY_CAR, which the reference holds). */
+  tyreHeat?: TyreHeat;
   // ---- for the reference speeds ----
   /** The power, in W, and the top speed, in m/s, that the reference speeds count on, and the share of the tyres'
    *  pace grip that they count on under power: less for a car that drives one axle. */
@@ -165,7 +176,12 @@ export interface ElectricVehicle extends Body {
   powertrain: 'electric';
   /** The motor of each axle, or null for an axle that no motor drives. */
   front: Motor | null; rear: Motor | null;
+  /** The battery that the motors draw from and give back to; with none, its charge is not followed. */
+  battery?: Battery;
 }
+/** A battery: what it holds, J; the share of that below which it gives less than all its power, and above which it
+ *  takes back less than all the motors offer; and the share it holds at the start. */
+export interface Battery { capacity: number; low: number; high: number; start: number }
 
 export type Vehicle = CombustionVehicle | ElectricVehicle;
 
@@ -193,6 +209,21 @@ const disc = (kg: number, area: number, vented: boolean): Thermal => ({
  *  gives none. Its temperature here is that of the motor and its coolant as one; the windings are hotter at full
  *  power, which this does not show. */
 const WINDINGS = { hot: 423, limit: 453, least: 0 };
+/** The tyres' treads: about 4 kg of rubber that the heat of the tread reaches in a stage, at 1.9 kJ/(kg K) (rubber's
+ *  heat capacity; the mass is chosen); about 0.85 m² of tread and sidewall, cooled by the air at about 70 W/(m² K)
+ *  turning at 30 m/s and 5 W/(m² K) still (chosen), and radiating as rubber does (emissivity 0.95). Half of the heat of
+ *  its sliding goes into the tread (chosen). The heat that goes into the ground under the patch is left out. The
+ *  windows are chosen from the temperatures that the cars' tyres reached with them not yet in force (on Earth their
+ *  hottest rose 24 to 37 K above the air on tarmac and 24 to 139 K on gravel and snow): a tarmac compound wants more
+ *  warmth and loses more grip cold than a gravel one, and a snow one least. */
+const TYRE_HEAT: TyreHeat = {
+  cap: 4 * 1900, hA: 0.85 * 70, still: 0.85 * 5, eA: 0.85 * 0.95, slide: 0.5,
+  window: {
+    gravel: { warm: 20, cold: 0.95, hot: 100, limit: 150, least: 0.85 },
+    snow: { warm: 10, cold: 0.97, hot: 60, limit: 110, least: 0.85 },
+    tarmac: { warm: 30, cold: 0.9, hot: 90, limit: 140, least: 0.8 },
+  },
+};
 
 /** Loose Gravel's car: a four-wheel-drive rally car with a turbo. `test/reference.test.ts` holds it to the reference. */
 export const RALLY_CAR: CombustionVehicle = {
@@ -258,6 +289,7 @@ export const CLASSIC: CombustionVehicle = {
     snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 2600, pace: 0.56 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
   },
+  tyreHeat: TYRE_HEAT,
   pacePower: 150000, paceTop: 45, paceTraction: 0.36,
 };
 /** A front-wheel-drive rally car: light, nose-heavy, with a high-revving engine with no turbo, a limited-slip
@@ -291,6 +323,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
     snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 2600, pace: 0.56 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
   },
+  tyreHeat: TYRE_HEAT,
   pacePower: 155000, paceTop: 44, paceTraction: 0.42,
 };
 
@@ -324,6 +357,8 @@ export const ELECTRIC: ElectricVehicle = {
     snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 3300, pace: 0.58 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 1.05 },
   },
+  tyreHeat: TYRE_HEAT,
+  battery: { capacity: 40 * 3.6e6, low: 0.1, high: 0.95, start: 0.9 },      // 40 kWh, chosen: about a small electric car's
   pacePower: 220000, paceTop: 52, paceTraction: 0.62,
 };
 
