@@ -1,5 +1,4 @@
 // The frame loop's clock. The simulation always moves in steps of the same length, whatever the frame rate.
-// Ported from the accumulator in Loose Gravel's frame().
 
 /** Seconds per simulation tick. */
 export const STEP = 1 / 60;

@@ -1,4 +1,4 @@
-// Texture layers and the look of each surface, on each world's land. From Loose Gravel's 04-world.js.
+// Texture layers and the look of each surface, on each world's land.
 
 import { EARTH_LAND, type Land } from '../sim/land.ts';
 import type { StageDef, Surface } from '../sim/stage.ts';

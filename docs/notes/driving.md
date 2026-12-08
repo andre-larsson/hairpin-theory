@@ -1,0 +1,386 @@
+# The car and the ground
+
+The parts of the simulation that were added after the first car drove: the tyre's lag and the heap, what spins in
+the car, the air, damage, grip along the road, soil, the tyres' heat and the battery, the brakes' and motors' heat,
+and cold.
+
+These are the notes that were in AGENTS.md until 2026-12-08, as they were written when each part was made: what it
+does, where its numbers come from, what was measured and what is not done. Add to the part you change; AGENTS.md
+has only the rules and where things are.
+
+Where a note says "the plan's step" or "see", it means a section of these notes. The plan of 2026-12-08 had twelve
+steps: 1 tyre lag and the heap, 2 reaction torque, 3 the centre of pressure and the wing, 4 damage by part, 5 grip
+along the road, 6 the soils, 7 tyres and energy (all in `driving.md`, with Heat and Cold and the hours); 8
+conditions (`picture-and-sound.md`, with Light, Land and Sound); 9 more in the road, and of 12 the stages the other
+way, the stage of the day and the courses on a world's land (`stages.md`, with the domes and the mountain stage);
+the menu, 10 a rally, 11 the rivals, and of 12 the driver's setup (`game.md`). Environment and vehicle, Vehicles,
+Other worlds and cars, Super-Earth and Own are in `cars-and-worlds.md`; the Reference, Determinism and Accuracy in
+`reference.md`.
+
+## Tyre lag and braking on loose ground
+
+(1) Tyre lag and braking on loose ground: done, on 2026-12-08, recorded again. Relaxation: a tyre's sideways slip
+(`wheel.lagY`) follows the ground's over a rolling distance of the wheel's radius (measured lengths are of that
+order, 0.12 to 0.45 m: Pacejka), with a third-order step (x / (1 + x/2) of the way, no `exp`); the slip along the
+wheel does not lag, since the wheel's implicit step needs the force to answer within the substep. Below 10 m/s times
+the speed scale, the tread builds its force as fast as at that speed: at low speed the model measures the slip
+against 2.5 m/s, its side force is a damper, and lagged at the real rate it rang (a car shoved sideways below 5 m/s
+changed the way it slid about three times as often, by more than twice as much; with the floor, about as before).
+The heap: on loose ground a tyre that slides forward or sideways pushes up a heap in front of it, which pushes back
+with up to `GroundZone.heap` of the wheel's load (`wheel.heap`, 0 to 1: of the patch's motion over the ground, the
+fourth power of the share that slides, reached over 1 m of that motion; it fades in below 0.5 m/s of sliding, and is
+left behind in the air). So on loose gravel a locked wheel stops the car shorter than one held at its best slip:
+nine cars with anti-lock brakes stopped 27% longer on 5 cm of loose crushed limestone (SAE 1999-01-1287), which a
+heap of 0.36 gives the four-wheel-drive car on a verge's gravel from 25 m/s (`test/tyre.test.ts`; with the square in
+place of the fourth power, a wheel held at its best slip built 14% of a heap and no heap gave 27%). A swept road has
+0.18, and snow is taken to be as gravel; tarmac and grass have none (chosen). A wheel that spins under power pushes
+up none. The brake aid knows the ground: on loose ground it lets the front wheels lock while the driver steers less
+than a tenth of full lock, and lets go of them once they steer; it keeps the rear wheels rolling, though in the
+four-wheel-drive car the centre coupling drags them down with the locked front ones. The pace knows nothing of the
+heap. `test/tyre.test.ts` holds that the side force reaches 1 − 1/e of its value after the tyre has rolled its
+radius and 1 − 1/e² after twice that, to 2%, at 8 to 30 m/s on Earth and the Moon (a rig that holds the body to its
+path); the 27%, to 3%, and the same on the Moon at the speed by the square root of its gravity; that with no heap
+locked wheels stop longer; the brake aid's front lock, and that a spinning wheel builds no heap. The spin on locked
+wheels in `test/accuracy.test.ts` now takes 0.17% longer than its closed form (the lagged sideways slip turns the
+force a little behind the slide), and its tolerance is 0.25%. Recorded again: the drive's finish ticks went from
+17800, 16806 and 21240 to 17800, 16808 and 21241; the races 296.600 s to 296.617 s, 280.033 s to 280.067 s and
+353.950 s to 353.967 s; `trouble` and `post` have the same events, and the scripted runs end within 3 m of where
+they did; the best times' key went to v3 (`src/game/best.ts`), since steps 2 and 1 changed the driving everywhere.
+Measured with `node tools/drive.ts` on the five worlds, before and after: the autopilot finishes everything with no
+reset, no hit and no damage, its times within 0.009 of the pace (the electric car on basalt-yard the most); the
+driver with keys has 0 or 1 reset more or fewer here and there.
+
+## Reaction torque in flight
+
+(2) Reaction torque in flight: done, on 2026-12-08. What the engine, the motors and the brakes spin up or slow down
+takes its angular momentum from the body, which turns the other way (the section "the spinning parts" in `carSub`):
+each wheel about its axle (`wheelI`; a steered wheel's axle turned with it), and the crankshaft or the rotors about
+`vehicle.spinAxis` (along the car, turning clockwise from the front, for `RALLY_CAR` and `CLASSIC`; across it,
+turning as the wheels do, for `FRONT_DRIVE` and the electric motors). While the clutch holds, the crankshaft's
+change is the wheels' times the ratio; where it takes hold, the model sets the revs at once, and that jump is left
+out. A part that spins also pushes on the body as a gyroscope does, −(ω × L). So in the air throttle lifts the nose
+and the brake drops it, by exactly what the wheels and rotors gain or lose over the pitch inertia
+(`test/accuracy.test.ts`, with the electric car in no air: the angular momentum of the body and what spins in it is
+kept to 0.2% at the game's step, an error of the first order, as the body's own spin already had). On the ground,
+the wheels lean the car outward in a corner by 4 I a / R more (2.8% of what the springs carry), and a car whose
+engine lies along it yaws a little as it pitches: a car whose wheels spin or lock no longer goes straight by itself,
+so the tests that pull away or brake with no one steering either steer to hold the line (`straight` in
+`test/pad.ts`) or have an engine across the car. The autopilot lifts when it asks for more than full lock (all of
+the throttle off at twice full lock): on the Moon the electric car at full throttle with traction control held its
+wheels at the slip of best pull, its tyres had no grip left to turn with, and it ran wide off a straight at
+frost-line's 1750 m (on Earth no time changed by more than 0.001 of the pace). Recorded again: the drive's finish
+ticks went from 17795, 16806 and 21238 to 17800, 16806 and 21240; north-cut's race 296.533 s to 296.600 s,
+ridge-road's 353.933 s to 353.950 s; `trouble` has the same events (35.550 s to 35.567 s); the scripted runs end
+within 2 m of where they did, `keys-no-aids` on north-cut with one hit more. Measured with `node tools/drive.ts` on
+Earth, the Moon, Mars and Titan, before and after: the autopilot finishes everything as before, with no reset and no
+damage; the driver with keys has 0 or 1 reset more or fewer here and there, as small changes do to it.
+
+## Air with a centre of pressure, and a wing
+
+(3) Air with a centre of pressure: done, on 2026-12-08, additive. `vehicle.aero` says where the air pushes on the
+body: the drag along a line `dragY` above the centre of mass (about the middle of the frontal area: it pitches the
+nose up and takes load off the front), and the share of the body's downforce that the front axle carries
+(`downFront`). With no `aero` and no wing the air acts at the centre of mass as before, which `RALLY_CAR` keeps so
+that the reference holds; `CLASSIC`, `FRONT_DRIVE` and `ELECTRIC` have one (giving the four-wheel-drive car one is a
+change that records again). `vehicle.wing` is a rear wing (`WING_KIT`: 1.5 m by 0.33 m with end plates, lift
+coefficient up to 1.3, profile drag 0.04 and the drag that its lift induces, cl²/(π e AR) with e = 0.85), fitted at
+a setting from 0 to 1 by `withWing(vehicle, setting)`; it pushes down with the air that comes at it from in front,
+along the car's up axis, at 0.85 m above and 1.55 m behind the centre of mass. The driver fits it from the menu's
+"wing" row or the address (`?wing=0.5`; a best time with a wing is kept apart for each setting), and `tools/drive.ts
+--wing 1` fits it to every car; the car is drawn with it (`buildCarBody`). Its mass is left out (about 10 kg). The
+pace knows nothing of the air, so the autopilot and the rivals do not use the grip that a wing gives.
+`test/aero.test.ts` holds, in closed forms: the deceleration and the pitch that the air gives a car thrown with no
+gravity (each to 0.1% and 2%); the loads on the axles at a steady speed (the weight and the downforce to 0.3%, the
+front axle's share, with the tyres' push at the ground against the drag, to 1%); and that the wing's downforce over
+the car's weight on Titan is 4.5 times Earth's at speeds by the square root of the gravity (to 2%), and nothing on
+the Moon. With the autopilot at 1.08 of the pace, over the limit, the electric car finished north-cut and
+basalt-yard on Titan with the wing at 1 and did not without it; at 0.9 of the pace the cars' times with their new
+centres of pressure changed by at most 0.001 of the pace on Earth and 0.007 on Titan, and on Earth, Mars, Titan and
+LHS 1140 b the autopilot had no reset and no damage.
+
+## Damage by part
+
+(4) Damage by part: done, on 2026-12-08; it records again only the scripted runs that take damage. `car.damage`
+stays the summary and is the bodywork: every hard hit adds to it as before, and it adds up to 30% to the drag;
+nothing breaks below the hits that raise it (2.5 m/s on an obstacle, 6 m/s on the ground), so `damage === 0` still
+means nothing is broken. The rest is `car.parts` (`Parts` in `physics.ts`, one plain object that stays through a
+reset, for step 10 to carry from stage to stage and repair part by part). A hit on an obstacle lands somewhere on
+the car (`struck`): on the nose between the wheels it holes the radiator; within 0.6 m of a wheel along the car, on
+its side, it bends that wheel's arm (a front one is the steering: `car.pull`, as before, which no longer comes from
+a hit anywhere; a rear one toes that wheel, `rearToe`, up to 6°), above 4 m/s it blows its damper (`damper`, the
+share of damping lost) and above 6 m/s it punctures its tyre (`flat`: the corner sits 5 cm lower on the rim, the
+tyre loses half its grip and drags with a tenth of its load; its rolling radius is kept, so that traction control,
+the brake aid and the gearbox do not see slip that is not there). A landing that bottoms out (`landed`) wears the
+dampers of that end and the gearbox: as the wear passes each third, the gear in use loses its teeth (`lost`), the
+car is put in the next gear down, and the gearboxes, the automatic and the driver's shifts, pass over lost gears;
+the last forward gear is never lost. A holed radiator lets an engine's coolant out (all of it in 40 s at 1), and an
+engine with less than half its coolant gives less power, half with none (`coolantShare`); it cools the electric
+motors' coolant less, so they get hot sooner, and in no air it changes nothing. The 35% that the damage took from an
+engine's or a motor's power is gone; the engine's sound follows the coolant. Every number of the damage is chosen,
+not measured. The readout has a "damage" row (`src/ui/damage.ts`), and the car is drawn with its flat tyres on their
+rims and its rear wheels toed. `test/damage.test.ts` holds a closed form for each part (the flat's drag to 1%, the
+blown damper's push to 1%, the toed wheel's slip to 0.2%, the coolant to 1e-9 and the engine's push with a quarter
+of it to 0.5%, the motors in air and in none, the lost gears), which hit breaks what, and the readout's words. The
+reference was recorded in two steps: first with the parts not hashed, where every entry with no damage (the three
+drives, the autopilot's races, `trouble`, `manual`, frost-line's and ridge-road's `keys` and `keys-no-aids`, with
+ridge-road's `keys` that bottoms out once at less than 6 m/s) came out the same to the last bit, and the runs that
+take damage (`post` on all three stages, north-cut's `keys`, `keys-no-aids` and `roof`) end within 0.22 m of where
+they did, with the same events; then with the parts in the hashed state (108 numbers), which changes every digest
+and nothing else. Measured with `node tools/drive.ts` on the five worlds against step 1: the autopilot is the same
+everywhere; the driver with keys finishes everything, but on north-cut on Earth, where it takes hits, its first
+puncture now costs it dearly, since it drives on at its pace (the four-wheel-drive car 1.25 of the pace became 2.22,
+with 6 resets; the electric car 1.33 became 2.61).
+
+## Grip that changes along the road
+
+(5) Grip that changes along the road: done, on 2026-12-08, additive. A `StageDef` may ask for a surface map
+(`patches`, a `PatchDef`); the three stages do not, so with no map nothing in the physics, the pace or the meshes
+runs another way, and the reference holds. The map (`PatchMap` on the road, `buildPatches` in `stage.ts`, from a
+random stream of its own) has, sample by sample: the swept line (`line`, the offset that the curvature over 15 m
+each way asks for, cutting the inside of a corner, short of the edge); beside it, from `LINE_HALF` (1.1 m) out and
+fully a metre further, loose stuff that grips as the verge does and heaps as a verge's gravel (`loose`, its share);
+two ruts along the line, `RUT_APART` (0.75 m) either side of it, of a depth `ruts`, shaped (1 − u²)², whose sides
+tilt the wheel's contact; patches of ice 8 to 30 m long (`ice`, the share of the road's length), where the tyres
+grip `MU_ICE` (0.2) whatever they grip elsewhere; mud in the dips 0.2 m deeper than 20 m either side (`mud`, the
+share of such dips), with `MU_MUD` (0.35), the drag of a snow course's verge, more roughness and a heap; and damp
+under the trees (`damp`, the grip lost in full shade; the shade is counted from the trees within 12 m of the road
+once they stand, `shadeOf` in `world.ts`). Ice lies only on land where snow can lie, mud only where plants grow,
+shade only where trees stand. Rubber on ice grips about 0.1 near melting and up to about 0.3 colder, mud about 0.3
+to 0.4: the two numbers are chosen within those, and the rest of the map's numbers are chosen. `underfoot` gives a
+wheel what is under it (a share of its grip, added drag, roughness and heap, and the rut's depth and slope); the
+physics takes it into the tyre's grip and the contact. The pace counts on the grip that is left on the swept line
+(`lineGrip`), and the autopilot keeps to that line. The courses that ask: `col-descent` has ice on 5% of its length
+(536 m of 10 km) and is damp under its trees (15%), as the Turini is in January; `crater-ring` has a little grit
+beside its line (0.3); `basalt-yard` has loose gravel beside its line (0.7), ruts of 4 cm and mud in half of its
+dips (84 m), as the dome's floor is watered for its plants. Mud's drag, as a deep ground's, is in N per m/s and
+holds a light car more (no pressure-sinkage set for mud could be checked in step 6). The road is drawn lighter
+beside the swept line, darker on it, pale on ice and dark in mud and in damp shade (`patchTint` in `stage-mesh.ts`,
+which leaves the road of the three stages as it was); the ruts are narrower than the ribbon's vertices and are not
+drawn, and the co-driver does not call the ice. `test/patches.test.ts` holds the map's arithmetic, the ruts' shape
+(their slope against the difference of their depth) and that a car standing in them sits lower by their depth at its
+wheels (to 5%), that a car braking on locked wheels on the mountain stage's ice slows by the grips' ratio (0.191
+against 0.190, held to 1%), that the pace is slower over the ice, that none lies on the Moon, that the autopilot
+keeps within 0.5 m of the line on average on basalt-yard, and that it drives the mountain stage and basalt-yard with
+no reset and no damage. `test/mountain.test.ts` holds the brakes on the descent without its map: over the ice the
+pace is slower, and the rear-wheel-drive car's hottest brake stayed at 297 °C, under the 300 °C the test asks.
+Measured with `node tools/drive.ts` on the five worlds against step 4, on the three courses with a map: no reset, no
+hit and no damage for any car or driver (the driver with keys had one reset here and there on basalt-yard before);
+the autopilot, which now takes the line and cuts the corners, on crater-ring in 1.08 to 1.15 times the pace (1.11 to
+1.13 before), on col-descent as before (up to 1.12), and on basalt-yard in 1.12 to 1.24 (1.14 to 1.16): the
+front-wheel-drive car on the Moon, Mars and Titan runs wide onto the loose gravel (on Titan 1.21 with the ruts
+alone, 1.23 with the mud alone, 1.24 with both); the driver with keys in 1.15 to 1.17 on crater-ring and col-descent
+and 1.19 to 1.28 on basalt-yard (1.19 to 1.35 before). Checked in headless Chrome by eye at the start of basalt-yard
+and col-descent.
+
+## The ground of each world, as physics
+
+(6) The ground of each world, as physics: done, on 2026-12-08, additive. Off the road, the Moon, Mars and Titan have
+a soil (`Land.soil`, `src/sim/soil.ts`), which `groundOf` puts in the zone off the road (the road and its verge are
+graded, and are as on Earth; off a course on frost on Mars the deep frost stays). The laws are terramechanics', for
+a rigid wheel: Bekker's sinkage with Reece's pressure-sinkage relation, p = (kc / b + kφ g / g_soil) zⁿ, in which
+the ground's own weight holds it up, so that the frictional modulus goes with the gravity (J. Y. Wong, Journal of
+Terramechanics 49 (2012) 49-61, equations 3 to 10, read in full); the compaction resistance, (kc + b kφ') z^(n+1) /
+(n + 1), as a force against the wheel's rolling, by the load and not by the speed; and the most the ground holds as
+it shears, A c + W tan φ over the patch b √(D z), which sets the tyre's grip there (the tyre's own law gives the
+shape of the slip curve). A wheel sinks by its load of the last substep, over a rolling distance of its radius, as
+the tread relaxes (`wheel.sink`; the same at 1/240 s and 1/480 s); it rises at once off the soil and in the air. The
+tread is 0.2 m wide for every car (`TREAD`, chosen). A tyre is a rigid wheel to a ground while the pressure under it
+is below its inflation pressure (Wong): under 27 kPa on these grounds, against 2 bar. What was looked up: the Moon's
+is the Lunar Roving Vehicle's design soil, Soil Type B, which matched it best on Apollo 15 (Lunar Sourcebook table
+9.14, as W. D. Carrier's "Lunar soil simulation and trafficability parameters", 2006, gives it, read in full: n 1,
+kc 1.4 kN/m², kφ 820 kN/m³ under the Moon's gravity, c 0.17 kPa, φ 35°); it comes from Surveyor, not from a plate
+pressed on the Moon. Mars has no measured pressure-sinkage set, so it sinks as Earth's dry sand (Wong's table: n
+1.1, kc 0.99 kN/m^2.1, kφ 1528.43 kN/m^3.1, c 1.04 kPa, φ 28°, as NASA TM-20250006958 and a paper in J. Phys. Conf.
+Ser. quote it), with the cohesion and friction that Spirit and Opportunity measured in seven wheel trenches, 0 to 2
+kPa and 30 to 37° (Sullivan et al. 2011, J. Geophys. Res. 116, E02006, from a summary of its abstract): 1 kPa and
+33.5°. Titan's ground where Huygens landed was sand of grains about 2 mm, damp and wetter with depth (Atkinson et
+al. 2010, Icarus 210, 843), bearing 50 to 500 kPa under the penetrometer (Zarnecki et al. 2005, Nature 438, 792),
+and how much it grips cannot be told from the probe's slide (arXiv 1702.00667); it is taken as Earth's dry sand
+(chosen), which under Titan's gravity is softer than the lowest of those. What it does: at rest the cars sink 2.5 to
+3.4 cm on the Moon and 6.6 to 9.1 cm on Mars and Titan; rolling through, the ground takes about a sixth of a wheel's
+load on the Moon and a quarter on Mars. The plan said a wheel would sink less under a low gravity: Reece's law says
+otherwise, as Wong shows: in a ground with no cohesion, a car of the same mass sinks the same under any gravity,
+since the ground is held up by its own weight; only the cohesion holds a light car up a little more. No
+pressure-sinkage set for snow could be checked (the numbers that are quoted for Wong's snow were found in no
+source), so LHS 1140 b's snow stays a snow course's, with the drag of deep snow in N per m/s; nor for mud
+(basalt-yard's mud keeps its drag in N per m/s, step 5). `test/soil.test.ts` holds the laws written out again,
+Wong's equation 10 (to 1e-12), that the ground off the road is each world's soil and Earth's as it was, that every
+car at rest sinks by its load at each wheel (to 0.2%) and sits lower by it (5%), with the pressure under the tyre
+below 2 bar, that a car rolling in neutral slows by the rolling resistance and the compaction (to 3%, the Moon and
+Mars), and that on locked wheels it slows by what the soil holds as it shears (to 3%, the Moon and Titan's gravity
+without its air). Measured with `node tools/drive.ts` on the Moon, Mars and Titan against step 5: the autopilot
+finishes everything as before, with no reset and no damage, the same or up to 0.006 of the pace faster (on the Moon,
+where the grass's drag had held a light car hard when a wheel left the road); the driver with keys, who leaves the
+road, has a reset in 4 of its 12 races on the open courses where it had none (it sinks and is stuck beside the
+road), and on Mars's north-cut 0.83 of damage where it had 0.12, with 2 hits in both (not traced: a hit that lands
+elsewhere breaks other parts).
+
+## Tyres and energy
+
+(7) Tyres and energy: done, on 2026-12-08, additive (the four-wheel-drive car has neither). The tyres' temperature:
+`vehicle.tyreHeat` (`TyreHeat` in `vehicle.ts`: `CLASSIC`, `FRONT_DRIVE` and `ELECTRIC`; `RALLY_CAR` has none, so
+that the reference holds, as with its centre of pressure) makes each tread a part that heat goes into
+(`wheel.tyreTemp`), cooled as the brakes are (`warm` in `physics.ts`: by the moving and the still air, and by
+radiation, so in vacuum by radiation alone, and in Titan's thick air at 94 K hardly warming at all). The heat into a
+tread is `slide` (half, chosen) of the work of its sliding, the tyre law's force against the patch's slip, and all
+of the work of its rolling resistance; on soft ground the sliding is the ground's shearing and is left out, and the
+heat that goes into the ground under the patch is left out. The numbers: 4 kg of rubber at 1.9 kJ/(kg K), 0.85 m² of
+tread and sidewall at 70 W/(m² K) at 30 m/s and 5 still, emissivity 0.95 (rubber's heat capacity and emissivity; the
+rest chosen). How a compound grips by its temperature (`TyreWindow`, one for each surface, `tyreShare`): all of its
+grip between `warm` and `hot` kelvin above the air it is made for, less below in a straight line to `cold` of it at
+the air's temperature, and less above to `least` at `limit` (tarmac: 30 K, 0.9, 90 K, 140 K, 0.8; gravel: 20 K,
+0.95, 100 K, 150 K, 0.85; snow: 10 K, 0.97, 60 K, 110 K, 0.85; chosen from the temperatures that the tyres reached
+with the window not yet in force). The compound is made for the world's air (`car.tyreBase`, the environment's
+temperature, under a dome the dome's), as a team fits tyres for the cold or the heat as it sets the car up for the
+gravity; `?setup=earth` keeps the world's compound. The tyres start a stage at the air's temperature, cold, and a
+reset keeps their temperature. The battery: `ElectricVehicle.battery` (40 kWh, chosen: about a small electric
+car's), whose charge (`car.charge`, J, which stays through a reset, as the parts do, for step 10) gives what a
+driving motor draws, its work over its efficiency, and takes back what a braking one gives, its work times its
+efficiency (`drawn`, with the same work as the motors' heat, `motorLoss`); below 10% of its capacity it lets the
+motors draw less, in a straight line to none when empty (`batteryGive`), and above 95% it takes back less, to
+nothing when full (`batteryTake`): both exactly 1 between, and the car starts each stage at 90% (all chosen). The
+sound follows both (`motorVoice`). The readout shows the coolest and the hottest tyre (blue while cold) and the
+battery's share, and warns of tyres too hot and of a low battery (`src/ui/heat.ts`). Built in two phases: with the
+tyres and the battery followed and every share at exactly 1, every race of `node tools/drive.ts` on the five worlds
+came out as at step 6; then with the shares, the battery's alone changed none (it never leaves the band in a stage).
+What was measured with the window not yet in force: the hottest tyre on Earth rose 24 to 37 K above the air on
+tarmac and up to 139 K on gravel (the driver with keys on north-cut, sliding most); in the Moon's vacuum 10 to 17 K
+above its 330 K; on Mars up to 58 K; on Titan 1 to 2 K; on LHS 1140 b, under 1.87 g, up to 129 K. A stage takes 0.3
+to 1.1 kWh from the battery on the Moon and Titan, 0.7 to 2.2 kWh on Mars, 1.7 to 7.6 kWh on Earth and up to 13 kWh
+on LHS 1140 b (col-descent). With the window in force: the autopilot's times change by less than 0.02 of the pace on
+every world, with no new reset, hit or damage; the driver with keys, at its share of a pace that counts on warm
+tyres, loses on cold ones at the start, most on tarmac: a reset or a hit more here and there (on Earth the
+rear-wheel-drive car on north-cut 1.46 of the pace became 1.67 with 5 resets, the front-wheel-drive and the electric
+car on ridge-road one reset each; on LHS 1140 b's north-cut the electric car 1.23 became 1.49; on the Moon's
+north-cut the electric car had 3 resets where it had 1, on Titan's 2 where it had 1). `test/worlds.test.ts`'s driver
+with keys on the Moon starts on warm tyres: under the Moon's gravity a car does little work at its tyres, and cold
+ones reached the window only at about 630 s of a 635 s pace, while the driver left the road and was held by the
+grass of Earth's land, on which that test builds the stage (1.68 of the pace); Titan's tyres never reach it. Checked
+before step 10's choice of tyres, on 2026-12-08: a compound's window scaled by the gravity (`warm`, `hot` and
+`limit`, which `setUpFor` now scales as it scales the rest; chosen: a compound made for the heat that the car's load
+puts into its tyres there) gives a cold start on the Moon and Titan at most one reset. The driver with keys at 0.85,
+from cold, on each world's land, on north-cut, frost-line and ridge-road: on the Moon 1, 1 and 0 resets (with
+Earth's compound 2, 0 and 1; the tyres never reached its window), on Titan 0, 0 and 1 (2, 1 and 0; in Titan's cold
+thick air they reach neither window). `test/worlds.test.ts`'s run on the Moon now starts cold, and
+`test/tyre-heat.test.ts` holds the scaling and a cold start on Titan's north-cut. Earth is unchanged (the reference
+is). Over all courses on the four other worlds the autopilot's races are within 0.01 of the pace as before, but for
+mill-race on Mars and Titan, where it now stops off the road once and is put back (1.17 and 1.16 of the pace,
+against 1.14 and 1.15): the autopilot already left mill-race there with Earth's compound (by 4.2 m beyond the edge
+on Mars and 3.2 m on the Moon, at s 255, and on Mars again by 1.4 m at s 1130, in the right-hander at 1044 to 1114;
+by 0.9 m on Titan at s 1139), and came back; with the new compound, which grips a few per cent more, it came back
+too far and stopped in the soil. Looked at: the first excursion is at the end of mill-race's long left-hander (145
+to 250 m, 123 m across), where the pace slows the car for the right-hander at 269 m; the car drifts out without
+sliding, on a steady lock that the autopilot does not add to, and it is the air, not the gravity, that holds it in:
+on Titan it drifts out by 2.0 m with its thick air and by 7.3 m without it, on the Moon by 5.8 m, and by 5.3 m with
+Earth's air. Where no drag slows the car, its motors do, in the corner; the autopilot steers at a point ahead with
+no correction for how far off the line it is. Its line where there is little air is a limit to look at; the tests'
+autopilot (`test/support.ts`) now presses R after four seconds of going nowhere, as the driver with keys does, so
+that `tools/drive.ts` counts such a stop as a reset and not as an hour at a standstill. On the mountain stage from
+15% of its charge, the electric car with its motors taking back gets down in 524 s, and with motors that take back
+nothing in 541 s, with less left; from 90% the car that takes back nothing is quicker (502 s against 512 s), with
+its brakes at 582 °C against 395 °C. The pace knows neither. `test/tyre-heat.test.ts` holds that the heat into the
+tyres is the energy the car loses at their patches (sliding on locked wheels to 0.5%, rolling to 1%), cooling by
+radiation alone in vacuum (to 1e-6), Titan's tyres within 3 K of its air, the window and that the compound is made
+for the world's air, that the battery's charge and the motors' heat close (to 1e-9, driving and braking), the
+battery's shares, that an empty battery moves nothing and a full one takes back nothing, and the mountain stage from
+a low charge. The pad (`test/pad.ts`) keeps every car's tyres at their law, as warm tyres. The best times' key went
+to v4 (`src/game/best.ts`): steps 4 to 7 changed the driving.
+
+## Heat of the brakes and the motors
+
+Heat, as the user asked on 2026-12-07. `Environment.temperature` (K) is the air's, or with no air that of what a
+part sees: Earth 288, the Moon 330 (by day: half the 390 K ground, half the black sky), Mars 250, Titan 94, LHS 1140
+b 250 (an assumption); `underDome(world)` keeps its air at `DOME_TEMPERATURE` (293 K). Each brake disc
+(`brakeHeatF`, `brakeHeatR`) and each electric motor (`heat`, `efficiency`) is a `Thermal` (`vehicle.ts`) with `cap`
+(J/K), `hA` (forced convection in air of 1.2 kg/m³ at 30 m/s, scaled by (ρv)^0.8), `still` (natural convection,
+scaled by √ρ·g^¼), `eA` (radiation against the world's temperature), and `hot`, `limit` and `least` (`hotShare` in
+`physics.ts`: exactly 1 up to `hot`, falling in a straight line to `least` at `limit`). A brake takes in the work of
+its friction; a motor (1/η − 1) of the power it drives with and (1 − η) of the power it takes back. There is no
+engine heat. `setUpFor` leaves the heat parts as they are. Pads fade from 923 K to 0.6 of their torque at 1073 K
+(the pedal, the handbrake and the start-line hold); a motor's inverter holds back its current, driving and
+regenerating, from 423 K to nothing at 453 K (windings of class H; the motor and its coolant are one temperature).
+The Doc gives the law of cooling (convection by density to the power 0.8, then radiation alone in vacuum), not these
+limits. The state is `wheel.brakeTemp` and `car.motorTemp` (`[front, rear]`, the world's temperature in a combustion
+car); a reset keeps it. The tyres are a `Thermal` of the same kind with a grip window in place of `hotShare` (the
+plan's step 7). Measured on 2026-12-07 (the autopilot at 0.9 and the driver with keys at 0.85, whole races, each car
+set up for the world): no brake came near fading and no motor near being held back. The hottest brake: 325 °C on
+ridge-road on Earth (the electric car), 177 °C on the Moon in vacuum, 247 °C on Mars, −167 °C on Titan, 62 °C under
+the Moon's dome; the hottest motor 75 °C. With no air the brakes cool only by radiation, but a car under a low
+gravity is slower by the square root of the gravity, and each stop has much less to lose; a car set up for Earth
+hardly warms its brakes on the Moon, because its engine or its motors brake it. Why no brake fades on these stages,
+measured on 2026-12-07: they do not ask for it. They are nearly flat (north-cut falls 70 m in all, at most 19 m in a
+kilometre; ridge-road 41 m and 8 m) and slower than a real stage (the autopilot at 0.9 on Earth: top speeds of 120
+to 147 km/h, means of 65 to 78 km/h, the largest slowing 16 to 22 m/s, one of more than 10 m/s every 12 to 23 s).
+The model can fade: on the flat pad with the road's grip under every wheel, a full stop from 45 to 15 m/s every 10
+to 13 s takes the front discs to 574 °C (`RALLY_CAR`), 586 °C (`CLASSIC`) and 637 °C (`ELECTRIC`) in four minutes,
+just short of the 650 °C where the pads fade; on gravel 424 °C. A disc has one temperature, so the face that the
+pads touch, hotter than the mean in a hard stop, is not modelled, and every car has the same discs on every surface
+(about 300 mm, a gravel rally car's; on tarmac rally cars fit 370 mm discs). `test/heat.test.ts` holds Newton
+cooling, cooling by (ρv)^0.8, radiation alone as 1/T³, brake heat as the energy of motion lost, a motor's loss by
+its efficiency, the fade, the derating and the page's reading of them; 25 of 25 errors put in on purpose failed a
+test.
+
+## Cold and the hours
+
+Cold and the hours, as the user asked on 2026-12-08 ("With heat simulation, can cold and heating from star also
+affect performance", then "Implement 1-3" of what was offered: the battery's temperature, the temperature by hour,
+and a temperature of the driver's own). Earth by day and every dome drive as before, to the last digit that
+`tools/drive.ts` prints (and the reference is unchanged); elsewhere the electric car's times are new, so the best
+times' keys are `v5`.
+
+The battery's pack (`BatteryHeat`, `PACK` in `vehicle.ts`; `Car.packTemp`, `packGive`, `packTake` in `physics.ts`):
+a thermal part as the brakes are (`cap` 250 kJ/K, an insulated case), warmed by 3% of the power through it either
+way (not taken from the charge, which is counted where the motors draw it: chosen, so that Earth by day is as it
+was) and by a 5 kW heater from the charge while it is below 15 °C. It starts a stage at the world's temperature
+within what it is held at while the car stands, −10 to 40 °C (`packStart`); a rally carries it from stage to stage
+within that (`Carried.pack`), and a reset keeps it. Cold cells give the motors less current (all from 10 °C, 2/3 at
+−10 °C, none at −50 °C) and take back less (all from 15 °C, 1/6 at −10 °C, none at −15 °C); above 45 °C both fall,
+to nothing at 60 °C. All chosen from what is commonly said of electric cars, none from a measured cell. The pace
+takes the share that the pack gives as it starts (`packPace`, as it takes an engine's `breath`), so the rivals and
+the autopilot's target are slower with it (in a rally the pace takes the standing share on every stage, though the
+pack that is carried is warmer: the driver gains a little on the rivals there). The readout shows the pack's
+temperature after the charge, blue while it is cold and orange when too hot, and the driver is warned only of a hot
+one. No radiator for the pack in a stage, and no engine heat: a car with an engine feels the temperature only in how
+its brakes and tyres cool.
+
+Measured (the autopilot at 0.9; `node tools/drive.ts`, which now prints the time, the pack from start to end and the
+least it gave; `--pack none` drives the car as it was): on Mars, Titan and LHS 1140 b the pack starts at −10 °C and
+ends a stage at −3 to 8 °C; times are within −2.3% to +1.6% of before (the pace is slower too, and little of a stage
+is set by power under a low gravity), top speeds 2 to 9% lower, and the brakes hotter for the lost regeneration (LHS
+1140 b north-cut 158 to 334 °C, col-descent 674 to 699 °C, past the fade as before). On the flat with no air the
+cold car gains two thirds of the energy of motion that the warm one gains (`test/pack.test.ts`). The Moon by day
+holds 40 °C and gives all; in Titan's air the case loses less than the heater gives.
+
+The hours (`Environment.hours`, `inConditions`, `notOffered`, `offered`): a low sun and a night on every world that
+turns under its star, each with its temperature: Earth 283 and 278 K (chosen), the Moon 194 and 80 K (what a part
+sees, half ground and half sky, with the ground at 95 K before sunrise, Diviner, and at 230 K under a sun 7° up, in
+balance with it), Mars 210 and 203 K (Curiosity's REMS: 0 °C by day to −70 °C at night; the morning chosen), Titan
+94 K at every hour. LHS 1140 b has one hour (it keeps one face to its star) and a dome none. The weather stays
+Earth's as it is. Of a weather and an hour asked for, each is offered by itself (`offered`): a night stays a night
+where it cannot rain (before, rain on snow at night was driven as a clear day). Rain and fog leave the temperature.
+The night's light (`Place.night` in `light.ts`): Earth's full moon as it was; the Moon's is the full Earth, 45 full
+moons from a disc 3.67 times as wide ("Earthshine as an illumination source at the Moon", arXiv:1904.00236, gives 43
+to 55 times, of power, not weighed by the eye; read as a search's summary); Mars has the stars, 0.0002 lux, and
+Titan a tenth of that through its haze (chosen), neither with a disc, so there the lamps are all the light. Looked
+at in headless Chrome: the Moon and Mars at night and with a low sun, Titan with a low sun (deep red then, which was
+the old formula's fault: since `beamThrough`, 2026-12-08, it is the orange of Titan's day, see Light; and on the
+Moon a low sun burns out what faces it, as the exposure is the level ground's).
+
+A temperature of the driver's own (`?temperature`, K, 50 to 400, `OWN_TEMPERATURE`; the third row of the planet's
+screen, in °C; `ownWorld`'s fourth argument, id `earth-t250`): the day's; the other hours keep their share of it
+(`hours` scaled). Under a dome the air is the dome's 20 °C, also on an Earth with a temperature of its own
+(`underDome`). The world's line in the panel shows the temperature now. Measured on Earth (electric and
+four-wheel-drive, four stages each at 50, 263, 273, 330, 350 and 400 K): all finish with no reset; at 400 K the
+motors reach 144 °C (held back from 150 °C) and the pack 46 °C, giving 0.93 at the end of col-descent. The corners,
+in the electric car on every course: LHS 1140 b at 400 K (the motors to 157 °C and held back, the pack to 50 °C,
+giving 0.66 at the end of col-descent, the brakes to 756 °C) and Titan at 50 K in air four times as thick, under its
+own gravity and under 25 m/s² (the heater holds the pack at −9 to −11 °C): all finish with no reset. Limits: the
+swing between the hours is the home world's whatever air the driver gives it (an Earth with no air keeps Earth's
+mild night); the tyres' compound is made for the world's temperature, so cold costs them nothing; nothing freezes,
+melts or boils with the temperature (the snow, the land and the air's density stay).
+
+Tests: `test/pack.test.ts` (7), `test/conditions.test.ts` (the hours of every world, `offered`),
+`test/conditions-light.test.ts` (finite light on every world at every hour, the Moon's earthlight),
+`test/own.test.ts` (the own temperature, the dome, the address, the planet's rows). Two tests of
+`test/worlds.test.ts` held the pace to the gravity alone: they now take the pack at Earth's temperature for that,
+and hold the cold pace within 3% of it.

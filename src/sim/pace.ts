@@ -1,6 +1,5 @@
 // The reference speeds: a fast, tidy speed for every road sample. The autopilot drives to them, and the rivals'
 // times come from the time they give. They depend on the stage, the vehicle and the environment together.
-// From Loose Gravel's 03-stage.js (buildSpeedProfile).
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import { DIP_LOAD, DS, GROUND, WET, liftSpeed, lineGrip, type Road } from './stage.ts';
@@ -17,7 +16,7 @@ export interface Pace {
 
 // Shares of the grip that the reference speeds use in a corner and on the brakes. The share under power is the vehicle's.
 const LATERAL = 0.86, BRAKING = 0.72;
-// The speed over a jump, and the most over a crest, under CALIBRATION_GRAVITY (Loose Gravel's).
+// The speed over a jump, and the most over a crest, under CALIBRATION_GRAVITY (chosen there).
 export const JUMP_SPEED = 30, CREST_SPEED = 36;
 
 /** The time from the start line to `s` at the pace's speeds: at the finish line, its refTime to the last bit. */

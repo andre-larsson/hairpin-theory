@@ -1,4 +1,4 @@
-// From Loose Gravel's 03-stage.js. The reference speeds are not here: they depend on the car and on the
+// The stages: their roads, their pacenotes and the ground. The reference speeds are not here: they depend on the car and on the
 // environment as well, so they are in pace.ts.
 //
 // Stage layout: the road's centre line, its height, width, banking, ditches and pacenotes.

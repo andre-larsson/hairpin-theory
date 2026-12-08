@@ -1,5 +1,4 @@
-// A stage as three.js objects: the land and the road in chunks, the gates, and the scenery as instances. From
-// uploadStage and the world part of renderFrame in Loose Gravel's 09-render.js.
+// A stage as three.js objects: the land and the road in chunks, the gates, and the scenery as instances.
 
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { InstanceKind, Stage } from '../sim/stage.ts';
@@ -45,8 +44,8 @@ export function createStageView(st: Stage, world: World): StageView {
   for (const c of [...land.chunks.map(c => chunkGeometry(landG, c)), ...road.chunks.map(c => chunkGeometry(roadG, c))]) {
     const m = new Mesh(keep(c), solid); m.matrixAutoUpdate = false; group.add(m);
   }
-  // The gates are seen from their front faces only, like the rest. Loose Gravel draws both faces of them, and the
-  // tape is two sheets in one place, one facing each way: with both faces drawn, the two fight for every pixel.
+  // The gates are seen from their front faces only, like the rest: the tape is two sheets in one place, one facing
+  // each way, and with both faces drawn the two fight for every pixel.
   const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
   // the dome's panels spread the light that comes through them: they shine as brightly as they light the floor

@@ -1,0 +1,270 @@
+# Stages
+
+The courses besides the reference's three: under a dome, the mountain stage, more in the road and jumps, each stage
+the other way, a stage of the day, and courses on a world's landforms.
+
+These are the notes that were in AGENTS.md until 2026-12-08, as they were written when each part was made: what it
+does, where its numbers come from, what was measured and what is not done. Add to the part you change; AGENTS.md
+has only the rules and where things are.
+
+Where a note says "the plan's step" or "see", it means a section of these notes. The plan of 2026-12-08 had twelve
+steps: 1 tyre lag and the heap, 2 reaction torque, 3 the centre of pressure and the wing, 4 damage by part, 5 grip
+along the road, 6 the soils, 7 tyres and energy (all in `driving.md`, with Heat and Cold and the hours); 8
+conditions (`picture-and-sound.md`, with Light, Land and Sound); 9 more in the road, and of 12 the stages the other
+way, the stage of the day and the courses on a world's land (`stages.md`, with the domes and the mountain stage);
+the menu, 10 a rally, 11 the rivals, and of 12 the driver's setup (`game.md`). Environment and vehicle, Vehicles,
+Other worlds and cars, Super-Earth and Own are in `cars-and-worlds.md`; the Reference, Determinism and Accuracy in
+`reference.md`.
+
+## Courses under a dome
+
+Courses under a dome: `DOME_STAGES` in `stage.ts`: `crater-ring`, 2.6 km of sealed road in a dome of 600 m radius,
+and `basalt-yard`, 2.2 km of gravel in one of 560 m. The user asked for them to give more choice on the other
+worlds, and they follow the Doc "Rallying and Car Engineering at Different Gravity": a 10 to 30 km stage is too long
+for one dome, but a domed crater holds a short course. They are not in `STAGES`, which stays the reference's three,
+and the page numbers them after it (`COURSES` in `stage.ts` is every course, in the page's order).
+`underDome(world)` is the world's gravity with Earth's air at sea level, and `underDome(EARTH)` is `EARTH`. Every
+engine runs there, so on the Moon, Mars and Titan the combustion cars can be driven only under a dome. `layoutDome`
+lays a course with the corners and straights of `layoutStage`, but without its rule that the road keeps going north.
+Each piece is walked before it is laid: it must stay `DOME_WALL` (70 m) inside the dome, and 28 m from road laid 120
+m or more before it. Near the wall the road turns toward the middle. A layout that boxes itself in is dropped, and
+the next seed is tried (crater-ring took 2 tries, basalt-yard 27). The traced road is held to the same wall. A car
+is put back on the road 38 m from it (`OFF_ROAD` in `race.ts`), so it never reaches the wall, and the wall is not in
+the simulation. Under a dome, land is built over the whole floor; far from the road it takes the road's mean height
+(`FAR_WEIGHT` in `world.ts`). The open stages are built as before, and the reference holds. There is no forest and
+no snow. Measured on 2026-12-07, with each car set up for the world (`test/domes.test.ts` holds a part of it). Under
+a dome on every world, the autopilot at 0.9 finishes both courses in every car with no reset and no damage, 2nd or
+3rd of 8, in 1.11 to 1.16 times the pace. With keys at 0.85, every car finishes in 1.15 to 1.32 times the pace with
+no reset, except for one each: the rear-wheel-drive car on basalt-yard on Earth, and the front-wheel-drive car under
+Titan's dome. The pace under a dome is Earth's pace, slower by the square root of the gravity ratio, as in the open
+air. Drawn: the shell (`buildDomeMesh`), a shallow cap (it rises a third of its radius) of 10 rings and 48 ribs of
+frosted panels crossed by cables. Its rim is on the lowest land at the wall, with a skirt that goes 40 m into the
+land, and it is lit evenly, as panels that spread the light are. Under it, a floor of basalt dust (`L.REGOLITH`),
+the world's sunlight spread by the panels, with no beam and no hard shadow (on Titan, where that is too little,
+lamps of sunlight's colour), and clean air. All of the floor is drawn, and the camera sees as far as the far wall.
+The look is the same on every world; outside the dome nothing is drawn. Checked in headless Chrome by eye, on the
+Moon.
+
+## Mountain stage
+
+Mountain stage, as the user asked on 2026-12-07 ("add a mountain stage with a long descent"): `MOUNTAIN_STAGES` in
+`stage.ts`, `col-descent`, 10 km of tarmac down a valley from a col, as on the Rallye Monte-Carlo. It is modelled on
+the Col de Turini from La Bollène-Vésubie: 15.3 km at 7.2% on average and 9% at most (Komoot,
+https://www.komoot.com/highlight/164289; Wikipedia, https://en.wikipedia.org/wiki/Col_de_Turini). The road falls 719
+m in its 10 km (7.19%), 7.7% in its steepest kilometre and 9.7% over its steepest 50 m, and never climbs; it is laid
+by `layoutStage` with `climb: -0.072`, and has 92 corners called (5 hairpins, 8 square) and one crest. Its valley
+(`StageDef.valley`, `valleyWall`): from 30 m off the road the land rises at up to 45% toward 700 m above it, in the
+stage's land and in the far land, which carries the valley's floor on past both ends of the road, falling as it
+does. It is in the page's row of stages, numbered after the domes (`?stage=5`), so that old addresses hold; `STAGES`
+stays the reference's three. Measured on 2026-12-07 (`node tools/drive.ts --stages col-descent`, each car set up for
+the world): on Earth the autopilot at 0.9 finishes in every car with no reset and no damage in 1.11 to 1.12 times
+the pace (its pace is 420 s for `RALLY_CAR`), the hottest brake 312 to 417 °C; the driver with keys at 0.85 in 1.15
+to 1.16, 278 to 374 °C. At the pace itself the autopilot takes 1.01 to 1.03 times it, with the brakes at 393 to 510
+°C (the four-wheel-drive, rear-wheel-drive and electric cars); at 1.05 the four-wheel-drive and the electric car hit
+the scenery and did not finish. A driver who drags the brakes (a fifth or a third of the pedal whenever off the
+throttle) is 1% slower and 16 to 35 °C hotter. No brake fades on Earth at these paces: a descent at 7% asks more of
+the brakes than the flat stages (325 °C at most) but not the 650 °C where the pads fade. On the Moon, Mars and Titan
+the electric car drives it with no reset (Mars 407 °C, the Moon 253 °C, Titan −164 °C); at 2 g (`--gravity 19.62`)
+every car finishes with no reset in 1.11 to 1.16 times the pace, with its hottest brake at 586 to 791 °C: past the
+fade (650 °C) in every car but the rear-wheel-drive one. `test/mountain.test.ts` holds it. Since the plan's step 5
+it has patches of ice and is damp under its trees, and the measurements above were made before. Its finish is on the
+slope, where a car that stopped after the result rolled or backed off (see the race's parked phase in `race.ts`):
+the car is held as at the start line once it has stopped. Checked in headless Chrome by eye on Earth, at the start
+and 7 s into the stage; not at the bottom.
+
+## More in the road, a change of surface, and jumps by the speed and the gravity
+
+(9) More in the road, with its calls: done, on 2026-12-08; the jump's call recorded again. The generator made
+corners that tighten or open, crests and jumps. Done, additive: a `StageDef` may ask for more in its road (`road`, a
+`RoadDef`), placed from random streams of their own after the road's own (`buildParts`, `layLacets`, `partsPlaced`
+in `stage.ts`; `partsTerrain`, `partsScenery` in `world.ts`); the reference's stages and the other courses do not
+ask, and nothing of them runs another way (`groundAt` and the pace look at `st.parts` only where there are parts).
+The parts, every number chosen: dips (0.5 to 0.9 m deep over 32 to 44 m, shaped as a crest upside down; the pace
+takes one no faster than adds `DIP_LOAD`, once the gravity, to the load: at the bottom the road bends up by κ = h π²
+/ 2w², and the wheels carry m (g + v²κ)); stretches of bumps (8 to 14 cm over 6 m, one every 10 to 13 m, over 40 to
+70 m; not in the pace); narrow places (2.3 m to each side over 30 to 70 m); bridges (2.5 m to each side over 16 to
+26 m, with parapets of stones 0.34 m across, one a metre along each edge, that stop a car, over a gully 4 to 7 m
+deep that runs across the road and fades out 80 to 120 m from it; no ditch on the bridge; the gully is land and its
+slopes fall from the parapets, so the bridge is drawn as a causeway, and there is no water); drops (the land falls
+10 to 16 m beside the outside of a corner, from 2 to 14 m off the edge, and comes back up 90 to 150 m out to meet
+the far land; no ditch there); junctions (at a corner of grade 1 to 3 after a straight of 40 m or more, a side road
+goes on straight from the corner's start for 70 m, 2.5 m to each side, levelled from the road's height at no more
+than 8%; it is road ground to the tyres, `onSideRoad`, drawn with the road's texture on the land and across the
+road's verge, `sideRoadEdge` in `stage-mesh.ts` (where a verge's rows meet a side road they take the road as their
+second layer, and the rows on either side fade from the shoulder, so that no quad mixes the two pairs of a flat
+layer), with nothing standing on it; the road is still one line, so a car that takes it is put back once 38 m from
+the road); corners to cut and not to (of the corners of grade 2 to 5 the share `cuts`, half each: a corner called
+"cut" has no ditch inside it; one called "don't cut" has a rock 0.7 to 1 m across at the apex, its edge 0.25 m off
+the road); and a stack of hairpins up a slope (`lacets`: a corner turns the road to run across the slope, east or
+west, then legs of about `leg` m joined by hairpins of 16 m radius, each turning through north as the road goes,
+then a corner back to the north; the road climbs at `grade` over the stack, and the land between the legs takes the
+slope from the road's heights, as it does everywhere). The calls: DIP, BUMPS, NARROWS and OVER BRIDGE as calls of
+their own, and CUT, DON'T CUT, AT JUNCTION and CARE DROP after a corner's call. The stages (`ROAD_STAGES` in
+`stage.ts`, numbered after the mountain stage): `mill-race`, 5.6 km of gravel through a forest along a stream, with
+4 dips, 3 stretches of bumps, 2 narrow places, 3 bridges, 3 junctions and a third of its corners to cut or not;
+`switchbacks`, 5.2 km of tarmac and gravel up a hillside with a stack of 8 hairpins climbing 9% (70 m in 780 m), 5
+drops, a narrow place, 2 dips, a bridge and corners to cut or not. `test/road-parts.test.ts` holds: no other course
+has parts; each part as many times as asked and called; a dip's shape against the same road without it (to 1e-4 m),
+the pace at its bottom under √(g/κ) on Earth and the Moon, and the load at its bottom with the autopilot 0.97 to 1.3
+of m (g + v²κ) (the springs overshoot: 1.09 to 1.22 measured, through dips taken at 24 to 30 m/s); the widths; a
+parapet at every metre of a bridge and the gully under it; a side road that is road, level within 8% and clear; the
+drops; the rocks at the apexes and no ditch inside a corner to cut; the stack's eight hairpins, its legs 28 to 40 m
+apart, each higher than the last, and its rise within 3% of its grade; and the autopilot through both stages with no
+reset and no damage on Earth and the Moon. Measured with `node tools/drive.ts` on 2026-12-08: the old courses drive
+as at step 8 on all five worlds, race for race; on the new stages the autopilot at 0.9 finishes in every car on
+Earth, and in the electric car on the Moon, Mars, Titan and LHS 1140 b, with no reset and no damage, in 1.11 to 1.16
+times the pace; the driver with keys finishes switchbacks everywhere with no reset or hit in 1.15 to 1.16 times the
+pace, and on mill-race hits trees off its forest corners as on north-cut (on Earth 0 to 1 reset in 1.22 to 1.31 with
+2 to 4 hits, but the electric car 7 resets, 34 hits and 2.2 times the pace, 75 hits on the same stage without its
+parts; on Mars, Titan and LHS 1140 b 0 to 2 resets). Looked at in headless Chrome (`?at=`): a bridge's parapets and
+narrow deck, the hairpins' slope, a corner with a drop; a side road could hardly be told from the chase camera (it
+leaves the corner's start along the road, and is on the verge for its first 25 m). A change of surface, additive: a
+road may change (`RoadDef.change`: from `at` of its length, to a surface), its road only, the verges and the ground
+beside it staying the stage's own. Past it the road is a fourth zone (`ZONE_OTHER`; `car.ground[3]` is the other
+surface's road ground, `GROUND`, so its roughness, heap, wet share, sound and dust are that ground's); the car keeps
+the tyres it was fitted with for the stage's own surface, and they grip the other road as that surface's own tyre
+does, less a tenth (`OTHER_SURFACE`, chosen; the shape of the slip curve is the other tyre's, the compound's heat
+window the fitted one's; the steering's lock and the aids' wheelspin follow the road under the car, `roadGrip` in
+`physics.ts`); the pace takes the same share past it, and the rain's share of that ground; the road is drawn with
+the other surface's texture from the sample where it changes, and the co-driver calls ONTO GRAVEL. On each world's
+land the other road is as the land has it (`landStage`): gravel is snow on LHS 1140 b's, and the loose ground on the
+Moon. `switchbacks` changes to gravel at 0.6 of its length, past its hairpins. A road that changes its surface has
+no patches (`buildStage` refuses one): their ruts and loose stones are the stage's own road's. Tested in
+`test/road-parts.test.ts`: the zones on either side, the tyre's grip past it dry and wet (exact), the pace equal
+before it and slower past it by the square root of the grips' ratio where a corner sets it (to 1e-5), and the other
+road on LHS 1140 b and the Moon. Measured: the old courses drive as at step 8, dry on all five worlds and in the
+rain on Earth; switchbacks with its gravel is driven by the autopilot and the driver with keys with no reset, hit or
+damage on Earth (every car), the Moon and LHS 1140 b (the electric car), in 1.12 to 1.17 times the pace. A jump
+called by the speed and the gravity, recorded again: a car leaves the ground at the top of a crest (cos² over ±w, h
+high) where v²κ > g, κ = h π² / 2w², so above `liftSpeed` = (w / π) √(2g / h). The pace (`buildPace`) calls a crest
+a jump where it would take it faster than that at the jump speed that the corner there allows (30 m/s times √(g /
+9.81), Loose Gravel's), and takes it at that speed, but only where, after its braking for the corners ahead and its
+getting up to speed out of those behind, it still takes it faster than the car leaves the ground (on all the
+courses, worlds and cars that run, 13 of 235 such jumps were braked or held below it, none on the reference's stages
+with `RALLY_CAR` on Earth: those are called crests, and their speeds stay as the passes left them); any other crest
+it takes no faster than 36 m/s times the same, nor than the speed at which it would leave the ground, so a crest
+that is not called a jump does not throw the car at the pace (`Pace.jumps`). The lift-off speed and the pace's
+speeds over a crest go alike with the square root of the gravity, so a crest is a jump on every world but where a
+corner sets the speed, which the car and the world do; the calls therefore belong to a car on a world, not to the
+stage: the stage's notes call every crest a crest (`Note.crest` names it), and the race calls them by its pace
+(`callsOf` in `race.ts`, `race.notes`): JUMP, or OVER JUMP after a corner's call. `Crest.jump` is gone. On the
+reference's stages with `RALLY_CAR` on Earth, 4 straight crests that the old rule called crests are jumps (h/w 0.053
+to 0.065, leaving the ground at 24 to 29 m/s), 3 corners are over a jump, and no jump became a crest; on the Moon,
+in the electric car set up for it, the calls are Earth's. Recorded again: the drive's finish ticks went from 17800,
+16808 and 21241 to 17826, 16809 and 21261; the races from 296.617 s to 297.050 s, 280.067 s to 280.083 s and 353.967
+s to 354.283 s, with the calls above and no penalty; `trouble` and the scripted runs are the same; the reference now
+holds the pace's jumps with each stage, and its crests no longer have a jump column. Measured with `node
+tools/drive.ts` on the five worlds against the change of surface: the autopilot's races are within 0.01 of the pace,
+with the same resets, hits and damage (none); the driver with keys, at its share of a pace that changed, has a reset
+or a hit more or fewer here and there (on Earth's north-cut the four-wheel-drive car 6 resets and 1.0 of damage
+became none and 0.68, the rear-wheel-drive car 5 resets became none). `test/jumps.test.ts` holds that a car rolling
+at a crest at 1.2 times its lift-off speed leaves the ground and at 0.8 times does not, on Earth and the Moon; that
+the pace takes jumps at the jump speed and other crests below their lift-off speed; that the Moon's jumps are
+Earth's where no corner sets the speed; and that the race calls the pace's jumps and the stage calls none.
+
+## Each stage driven the other way
+
+Each stage driven the other way: done, on 2026-12-08, additive. `otherWay(def)` in `stage.ts` turns a course (and
+back: it is its own inverse): its id with `-reverse`, its name with ` REVERSE`, the same length, its climb turned,
+and a road that changes its surface beginning on the other surface and changing back where it changed (its label's
+two surfaces trade places). `buildStage` builds the road of the stage it reverses, as that stage is, and turns it
+(`reverseRoad`): every sample in the other order, with its direction, curvature and bank turned and its ditches on
+the other sides; each corner the other hand, tightening where it opened; the crests, the parts (a drop on the other
+side) and the surface map where they were, and the side roads and the rocks at the apexes where they stood; the
+start where the finish was and the finish where the start was; and past where the road began, the road going on
+straight at the grade it had there for the run-off (`REVERSE_ON`: 130 m in the open, so 170 m after the finish as
+forward; under a dome 50 m, ending 20 m inside the wall; chosen). The notes are made again. The road and its verges
+are where they were to the last bit; the land beyond them is built along the road from its other end, and comes out
+up to 4.4 cm otherwise. The rivals draw mistakes of their own on a stage the other way (and on the stage itself
+those they had). A reset on a road with patches of ice now puts the car back where the ice begins, not on it
+(`reset` in `race.ts`; the reference's stages have no patches): put back on ice at a standstill up col-descent the
+other way, the rear-wheel-drive car never got going, and the autopilot was put back 787 times. The choice has a way
+row (Forward, Reverse; struck for a rally, which drives its stages as they are) and `?reverse` in the address; a
+best time the other way is kept under its own id; `tools/drive.ts --reverse` drives every course the other way (or a
+course's id with `-reverse` in `--stages`). Measured with `node tools/drive.ts` on the five worlds, both ways, on
+2026-12-08: forward every race is as before (one line on Mars differs from the earlier record because that record
+was made before the tests' autopilot pressed R, see step 7); the other way, the autopilot at 0.9 finishes every
+course in every car that runs, in 1.08 to 1.41 of the pace, with no reset and no damage, except: mill-race on Earth
+(the four-wheel-drive car runs wide out of the long left-hander at 1227 to 1352 m, which opened and now tightens,
+into the ground beside it: two hits and 0.5 of damage; the front-wheel-drive and the electric car one reset each;
+the electric car on the Moon one reset); basalt-yard in the front-wheel-drive car (it runs wide out of the last
+corner, 50 to 90 m before the finish under a dome, and hits the finish's post: 0.13 to 0.5 of damage on Earth, Mars
+and LHS 1140 b, and on the Moon and Titan 2 resets, the rear-wheel-drive car 1); col-descent climbing (the
+rear-wheel-drive car on Earth one reset on the ice at 2865 m, up 7.5%; the electric car on LHS 1140 b one, at the
+same ice). The driver with keys has as many resets as forward, or one more (Mars and Titan). `test/reverse.test.ts`
+holds that `otherWay` is its own inverse and commutes with a world's land, the samples, the start and the finish,
+the run-off and the road going on, the corners' hands and shapes, the crests and parts, that the same place has the
+same ground (the road to 0.1 mm, the land beside it to 5 cm), the surface past switchbacks' change, the autopilot on
+four courses the other way with no reset, stopping on the road after the finish (under either dome the other way
+every car on every world stops 23 to 101 m before the road ends), the reset before the ice, and the rivals' draws;
+`npm run smoke` opens `?reverse` and finds the way row on Reverse. Looked at in headless Chrome: north-cut the other
+way under a low sun (it starts into the sun), mill-race the other way from the bonnet.
+
+## A stage of the day
+
+A stage of the day: done, on 2026-12-08, additive. `dayStage(day)` in `src/game/daily.ts` draws a course from a day
+(YYYY-MM-DD, `DAY`): its seed is the day's digits, so the same day gives the same stage everywhere, and its numbers
+come from a stream of that seed. The road's numbers are drawn within the ranges of the open courses (`STAGES` and
+`ROAD_STAGES`: 5.1 to 7.2 km, half-widths 2.9 to 3.3 m, the corners' weights between the least and the most those
+courses give each grade, a climb of 0 to 1.2% on three days in ten), and so are the parts (on two days in five) and
+the surface map (on a day in four, not on snow: ice and damp on tarmac, loose stones and ruts on gravel); a stack of
+4 to 8 hairpins on a hilly day now and then, about switchbacks' own, and a road whose tarmac gives way to gravel
+where there is no map; how often each comes and the names (two words from lists of sixteen) are chosen. Its id is
+`day-` and the day, so its best time is its own, and it can be driven the other way. The page offers today's stage,
+the day in UTC (`dayOf`), as the last item of the stage row; `?day=2026-12-08` names a day in the address, and the
+status line says whose stage it is. A rally drives its own stages. `test/daily.test.ts` holds that a day gives the
+same stage and another day another, the ranges over a year of days, that no day asks for a surface map with a change
+of surface, that sixty days' roads are built to their length, the autopilot on three days on Earth and the Moon with
+no reset, and the choice, the address and the menu's row; `npm run smoke` opens `?day=2026-12-08` and finds it in
+the stage row. Measured on 2026-12-08: 400 days from that day all build (in 10 s); of 30 days, one every 13, the
+autopilot at 0.9 finished every one in the four-wheel-drive and the rear-wheel-drive car on Earth, and every third
+in the electric car on the Moon, with no reset, in 1.11 to 1.15 times the pace, but on two days it took 0.1 to 0.2%
+of damage (0.0024 and 0.0014, with no reset; not traced); the driver with keys with 0 to 2 resets on 29 of them, and
+on a forest day on gravel (2027-09-20) 8 resets and the car wrecked, as on north-cut. Looked at in headless Chrome
+at the start of 2026-12-08's stage.
+
+## Courses on a world's land
+
+Courses on a world's land: done, on 2026-12-08, additive. A `StageDef` may be laid on a landform (`form`, a
+`LandForm`) of one world (`world`, its id); such courses are `LAND_STAGES` in `stage.ts`, not in `COURSES`, whose
+order the address numbers. `layoutBand` lays one as `layoutDome` lays a course under a dome, each piece walked
+before it is laid, but keeping to a band: round a crater, clockwise with its middle on the right, on the outer flank
+of its rim, or north along the corridor between two dunes; off the band's middle, or heading more than 45° from
+along it, the road turns back toward the middle, it never heads more than 100° from along it, and it keeps 260 m
+from where it began, so that round a crater it never comes back to its start (`BAND_GAP`, `BAND_TURN`, chosen);
+`inBand` holds the traced road to the band. The road's heights are made as on any stage, so the pace knows all of
+its rise and fall. The land beyond the verges takes the landform's shape (`formHeight`), measured from the road's
+place on it: from 8 to 30 m off the road (`FORM_VERGE` in `world.ts`, chosen) the land adds the landform's height
+there less its height under the road nearby (weighted as the road's heights are), and the far land alike, with no
+hills in a crater's bowl and none among dunes (`formHills`). `crater-rim`, on the Moon: 5.2 km of regolith round a
+crater 2 km across (chosen), the road between the rim's crest and 180 m outside it; a fresh crater on the Moon below
+15 km is about 0.2 as deep as it is wide (an abstract of Pike's of 1977, as a search gave it, measured as apparent
+depth, from the land around); the depth below the rim's crest, 394 m, and the rim's height, 73 m, are Pike's fits,
+quoted from memory (0.196 D^1.010 and 0.036 D^1.014 km), and were not checked against the paper; the bowl is a
+paraboloid (quoted from memory as near a simple crater's shape; chosen), whose wall meets the rim at 38°, and
+outside it the rim and its ejecta fall as the cube of the distance from the middle (McGetchin et al. 1973, quoted
+from memory). `dune-corridor`, on Titan: 6 km of sand along the flat corridor between two linear dunes (Titan's run
+roughly west to east, quoted from memory; the corridor runs along the layout's north, as every course starts north),
+within 250 m of its middle (chosen); Titan's dunes are 1 to 2 km wide and about 100 m high (ESA, from Cassini's
+radar), with a mean width of 1.3 km and a mean spacing of 2.7 km over 7,000 measurements (Savage et al. 2014,
+Icarus, from a summary of it); each is a ridge of the shape cos² across its foot (chosen: they are seen from orbit,
+not in profile), wandering 150 m to either side, between 0.9 and 1 of its height along it (chosen). The page offers
+a world's courses after the courses in the stage row, on that world only; `?world=moon&land=crater-rim` names one, a
+best time on one is its own, it can be driven the other way, and choosing another world leaves it (the choice's
+`land`; a rally and a day's stage run in its place); `tools/drive.ts --world moon` drives the Moon's with the rest.
+`test/land-stages.test.ts` holds that each road keeps to its band, that the far land has the crater's floor more
+than 300 m below the road and a dune more than 80 m above it either side of the corridor all along it, and round the
+crater does not come back to its start, the landforms' shapes (the bowl's floor, the rim, the wall's slope at it,
+the flank as the cube, the flat corridor and the dunes beside it), that the land within 170 m of the crater's road
+reaches into the bowl and is, less the landform, the road's heights, that the road nowhere but at a crest bends down
+so that the car at the pace would leave the ground (at most 0.67 of the gravity), and the autopilot on both, each
+way, with no reset; `test/choice.test.ts` the choice; `npm run smoke` opens the crater rim and finds it in the
+Moon's stage row. Measured with `node tools/drive.ts` on 2026-12-08: every course on the five worlds is driven as
+before, race for race; in the electric car the autopilot at 0.9 drives both, each way, with no reset or damage in
+1.13 to 1.15 times the pace, and the driver with keys in 1.18 to 1.22, with one reset on the dune corridor and on it
+the other way one hit (0.15 of damage). Looked at in headless Chrome: the crater rim (where the road meets the
+crest, the far wall is seen across the bowl; from the flank the crest hides it), the dune corridor (a dune, 450 m
+and more from the road, is a broad rise across the view where the road heads toward it, and faint along it), and the
+menu on the Moon at 1280 by 720 and 390 by 844, where the stage row now takes two or three lines (`--land-shot`). A
+day's stage is built the other way (400 days) and on every world's land (a sample), and `test/daily.test.ts` holds
+sixty days both ways and a few on every world.

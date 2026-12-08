@@ -1,4 +1,4 @@
-// Shared maths for the simulation. Ported from Loose Gravel's 01-util.js: the parts the simulation uses.
+// Shared maths for the simulation.
 
 export type Vec3 = [number, number, number];
 export type Quat = [x: number, y: number, z: number, w: number];

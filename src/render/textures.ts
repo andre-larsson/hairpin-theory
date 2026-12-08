@@ -1,5 +1,5 @@
 // Every texture is made here, 128 x 128, as a layer of one array texture. Low resolution on purpose: the look is
-// early-2000s 3D, with texels you can see. From Loose Gravel's 07-textures.js. It draws some layers with a 2D
+// early-2000s 3D, with texels you can see. It draws some layers with a 2D
 // canvas, so it needs a browser.
 
 import { TAU, clamp, hash2, lerp, rng, smooth } from '../sim/util.ts';

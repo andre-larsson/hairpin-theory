@@ -1,0 +1,240 @@
+# Cars and worlds
+
+The car and the world as arguments of the simulation: the rules for a number that was chosen on Earth, the vehicles,
+what was measured on other worlds, the super-Earth, and a stage, a world and a car of the driver's own.
+
+These are the notes that were in AGENTS.md until 2026-12-08, as they were written when each part was made: what it
+does, where its numbers come from, what was measured and what is not done. Add to the part you change; AGENTS.md
+has only the rules and where things are.
+
+Where a note says "the plan's step" or "see", it means a section of these notes. The plan of 2026-12-08 had twelve
+steps: 1 tyre lag and the heap, 2 reaction torque, 3 the centre of pressure and the wing, 4 damage by part, 5 grip
+along the road, 6 the soils, 7 tyres and energy (all in `driving.md`, with Heat and Cold and the hours); 8
+conditions (`picture-and-sound.md`, with Light, Land and Sound); 9 more in the road, and of 12 the stages the other
+way, the stage of the day and the courses on a world's land (`stages.md`, with the domes and the mountain stage);
+the menu, 10 a rally, 11 the rivals, and of 12 the driver's setup (`game.md`). Environment and vehicle, Vehicles,
+Other worlds and cars, Super-Earth and Own are in `cars-and-worlds.md`; the Reference, Determinism and Accuracy in
+`reference.md`.
+
+## Environment and vehicle
+
+Environment and vehicle: `src/sim/environment.ts` (`EARTH`, `MOON`, `MARS`, `TITAN`, `LHS_1140_B`, `WORLDS`; each
+with `gravity`, `airDensity` and `oxygen`, the density of the oxygen in the air: Earth 0.278 kg/m³, Mars 2.4e-5, the
+Moon, Titan and LHS 1140 b none; `underDome(world)`, the world's gravity with Earth's air) and `src/sim/vehicle.ts`
+(`RALLY_CAR`, `CLASSIC`, `FRONT_DRIVE`, `ELECTRIC`, `VEHICLES`, `setUpFor`, `breath`, `withWing`). `makeCar(stage,
+vehicle, environment)` and `buildPace(road, vehicle, environment)` take them; no number in sim or game may assume
+Earth or one car. The rules: (a) weight, drag and downforce use the environment as it is, and a combustion engine's
+torque the oxygen of its air: in proportion to it, up to the oxygen it is tuned for (`vehicle.oxygen`; no more above
+it, which its fuel system would not give), as `car.breath`; the pace's power alike. An engine runs where that torque
+at idle is more than its own friction there (`engineRuns` in `physics.ts`: about a quarter of Earth's oxygen for
+these engines); `createRace` refuses a car whose engine does not run, `makeCar` does not, so a test can put any car
+anywhere. (b) A number that Loose Gravel chose for the driver on Earth is written as chosen and scaled, so that on
+Earth the scale is exactly 1: by `gravity / CALIBRATION_GRAVITY` the 10 m/s² of the steering lock; by its square
+root (`car.speedScale`), which is how the same car does the same thing under another gravity, the 30 and 36 m/s over
+crests and the 3 and 6 m/s at the start in the pace, every speed in what helps the driver (where the steering aid
+fades in, where the brake aid starts, how the key steering slows with speed) and the autopilot's gains, with the
+times that the steering aid and the autopilot look ahead divided by it (so it stops at 0.05, `MIN_SPEED_SCALE`: with
+no gravity nothing drives, but every answer stays a number); and by `gravity / vehicle.setupGravity` the fifth of
+the brake that the brake aid leaves on a locking wheel (as it was, that fifth is more than a tyre holds on the Moon,
+and the aid did nothing there). (c) Loads in newtons that belong to a part stay as they are: the tyre's `load`, the
+bump stops, the hull. (d) A vehicle is set up for one gravity (`setupGravity`): its springs keep the length the
+setup gave them there, so under less gravity the same car rests higher with less droop travel, and its engine and
+its brakes are far more than the tyres hold. `setUpFor(vehicle, gravity)` makes the car for another gravity: springs
+and anti-roll bars in proportion to the gravity; dampers and the differentials' couplings by its square root (the
+couplings' limits in proportion); the engine's torque by the gravity to the power of 1.5 with the final drive
+shorter by its square root, so that the tyres get as much of what they hold as before, in the same gears at the same
+revs, and what the engine holds back with the throttle closed alike (left as on Earth it braked the Moon's car
+fifteen times too hard, and spun the rear-wheel-drive car off the road); the engine's inertia and the brakes in
+proportion; the pace's power and top speed alike. It refuses a gravity of zero. The page uses it (`?setup=earth`
+does not). `test/worlds.test.ts` holds that such a car rests as on Earth, answers a push the same way in the world's
+own time to a hundredth of a millimetre, slows in gear with the throttle closed as on Earth to 0.5% of the speed it
+loses, and has Earth's pace at every sample of the road, slower by the square root of the gravity ratio. It rates
+the tyres for the load there (the tyre's `load` in proportion to the gravity), as a team would fit tyres sized for
+the car's weight: a tyre grips less for its load the more it carries, and with the tyres as on Earth, under 2 g
+every car ran off north-cut and was wrecked (the pace counts on the grip the tyre has at its rated load), and under
+a low gravity the tyres gripped some 7% more. What `setUpFor` does not scale, so that a car set up for a world is
+like itself on Earth and not the same: the times of the gearbox, the turbo and the pedals, the bump stops, the air,
+and the drag of deep ground (`GROUND`, in N per m/s, which holds a light car more; a world's soil, step 6, goes by
+the load instead).
+
+## Vehicles
+
+Vehicles: a `Vehicle` is a `CombustionVehicle` or an `ElectricVehicle` (`powertrain`), with the body, the wheels,
+the axles' differentials, the brakes, the suspension, the tyres and the pace's numbers in common. A combustion car
+has an engine, a clutch, a gearbox, a share of the torque for the front axle (`driveFront`) and a centre
+differential. An electric car has a `Motor` on each driven axle (`front`, `rear`): torque up to its base speed,
+power above it, nothing at `maxRpm`, a fixed reduction, the rotor's inertia, and with the throttle closed it takes
+back up to `regenTorque` and `regenPower` against the way it turns, fading out below 300 rpm; no clutch, one gear
+forward (D), reverse by the brake at a standstill; nothing links the axles. With aids, each axle's inverter holds
+the wheelspin to the tyre's best slip (`spinLimit`: all the throttle up to `kp`, none at twice it). The handbrake
+takes the clutch of a car that drives its rear wheels, not of a front-wheel-drive car, and stops an electric car's
+rear motor. `RALLY_CAR` is Loose Gravel's car, held by the reference. `CLASSIC`: rear-wheel drive, 980 kg, no turbo,
+218 N m at 7000 rpm, a limited-slip coupling at the back. `FRONT_DRIVE`: front-wheel drive, 1020 kg with 60% on the
+front wheels, no turbo, 225 N m at 6000 rpm, a limited-slip coupling in front, a stiff rear. `ELECTRIC`: 1350 kg, 95
+kW in front and 125 kW at the back (about the four-wheel-drive car's power; with 300 kW the driver with keys went
+off the road in every other stage), 16,000 rpm through 9:1. `test/vehicles.test.ts` says what each must do. The
+automatic gearbox of a combustion car goes by the speed over the ground as well as by the revs (`groundRpm`): it
+shifts up only where that speed puts the next gear 10% above `shiftDown` (`UPSHIFT_MARGIN`), and down only where it
+keeps the lower gear under `shiftDownTo`; so wheelspin cannot shift it up, it cannot hunt between two gears, and
+locked wheels cannot walk it down to first at speed. Loose Gravel's rule went by the revs alone, and every car
+hunted between first and second at full throttle (on snow the rear-wheel-drive car 15 times in 12 s); with the new
+rule they pull away faster (on snow that car makes 28 m/s in 12 s where it made 20). With aids, a combustion car has
+traction control: the engine gives no more than the driven axle that spins the most lets it, by the same `spinLimit`
+as the electric car's inverters; the hunting had been a crude traction control, and without one the driver with keys
+went off the road more often. Still fixed inside `physics.ts`: clutch slip, shift times, `FRONT_GRIP`, the steering
+aid, the reduction's efficiency (0.97). `test/arguments.test.ts` holds that each of `RALLY_CAR`'s 81 numbers or
+groups of numbers (the hull by coordinate, the torque curve as one) and each of `ELECTRIC`'s changes one of six
+short runs on gravel, that the oxygen of the air changes the first and not the second; the snow and tarmac setups
+and tyres are not in that test. The heat numbers (each disc's seven, and the motors' heat and efficiency) change
+only the temperatures in those six runs; `test/heat.test.ts` holds them. The body on screen is one shape for every
+car, with the wheels where the vehicle has them and its own paint (`PAINT` in `models.ts`).
+
+## Other worlds and cars, as measured
+
+Other worlds and cars, as measured on 2026-12-07 (`test/worlds.test.ts` and `test/vehicles.test.ts` hold a part of
+it). The autopilot at 0.9 of the pace, each car set up for the world. On Earth every car finishes every stage with
+no reset and no damage, 2nd to 3rd of 8, in 1.11 to 1.16 times the pace; the pace of `CLASSIC` is 6% slower than
+`RALLY_CAR`'s, of `FRONT_DRIVE` 4 to 5%, of `ELECTRIC` the same. `ELECTRIC` finishes every stage on the Moon, Mars
+and Titan alike (1.11 to 1.14 times the pace). Before oxygen counted, the combustion cars did the same there;
+north-cut in `RALLY_CAR` took 4:57 on Earth, 8:00 on Mars, 12:07 on the Moon and 13:26 on Titan. A driver with keys,
+where every input is all or nothing (`keysDriver` in `test/support.ts`), at 0.85 of the pace: on Earth `RALLY_CAR`
+finishes with no reset in 1.18 to 1.31 times the pace, `CLASSIC` with 0 to 2, `FRONT_DRIVE` with none in 1.2 to 1.3,
+`ELECTRIC` with 0 or 1 in 1.15 to 1.33, and on the other worlds with none in 1.15 to 1.3. As it is on Earth, a car
+on the Moon spins its wheels: the combustion cars needed 12 to 23 resets a stage there. After the gearbox's rule and
+traction control changed (the commit after `b08c693`), the autopilot on Earth was as fast or up to 0.6% faster, and
+the driver with keys had 0 or 1 reset a stage with the three combustion cars where it had 0 to 2, in 1.16 to 1.30
+times the pace (1.16 to 1.37 before). What this showed: the autopilot does not come back from a spin, where a player
+presses R; the pace does not know the air, which is right for the Moon, Mars and Titan, where a low gravity keeps
+the speeds low (on Titan the autopilot never passes 15 m/s), and would be too fast for a world with thick air and a
+high gravity; under LHS 1140 b's 1.87 g in 1.35 kg/m³ of air it still holds (see Super-Earth). A crest was called a
+jump by its shape alone (`h / w > 0.065`) until the plan's step 9, which calls it by the speed and the gravity. The
+2500 N in the slide measure is for dust; the sound measures a tyre's slide itself, from its slip and its load. The
+distances in the race rules are as on Earth. These measurements were made on Earth's land on every world, before the
+land was each world's own (see Land). At 2 g (`node tools/drive.ts --gravity 19.62`, each car set up for it, on
+Earth's land, in Earth's air; at the time no world had more gravity than Earth; LHS 1140 b has 1.87 g), measured on
+2026-12-07: the autopilot finishes every course in every car in 1.11 to 1.27 times the pace, with two resets (the
+rear-wheel-drive car on north-cut, in 5.3 times the pace, and the electric car on basalt-yard), but north-cut
+wrecked every car (damage 0.5 to 1.0, from 2 to 6 hits): the cars ran wide at about 36 m/s and hit rocks and trees,
+as their tyres, rated for Earth's load, carried twice it and gripped less than the pace counts on. With the tyres
+rated for the load (`setUpFor`, since), the autopilot drives every course in every car with no reset and no damage,
+in 1.11 to 1.16 times the pace; the driver with keys has 0 or 1 reset a course, but on north-cut it still hits trees
+and wrecks every car (the car answers √2 times quicker in the world's time, and the keys' steering does not); the
+hottest brake on the flat courses is 652 °C. On the Moon, Mars and Titan, with the tyres rated for the load, the
+autopilot finishes every course it can run (the electric car everywhere, every car under a dome) with no reset and
+no damage in 1.11 to 1.16 times the pace, and the driver with keys with at most one reset in 1.15 to 1.27.
+
+## Super-Earth: LHS 1140 b
+
+Super-Earth, as the user asked on 2026-12-07 ("add a real super-earth"): LHS 1140 b (`LHS_1140_B` in
+`environment.ts`, `?world=lhs1140b`), chosen from five candidates that a search of the papers gave: the others (LHS
+1140 c, GJ 486 b, LTT 1445 A b, GJ 1132 b) are rock with no air seen, but at 420 to 990 K, where the motors are held
+back from 423 K; LHS 1140 b is temperate, and its gravity is the highest of them. Measured: 5.60 ± 0.19 Earth masses
+and 1.730 ± 0.025 Earth radii (Cadieux et al. 2024, ApJL 960, L3, https://arxiv.org/abs/2310.15490), so G M / R² is
+18.33 m/s², 1.87 g (`GM_EARTH`, `R_EARTH`: the IAU's nominal values); its star, an M4.5 dwarf of 3096 K and 0.2159
+solar radii, 0.0946 AU away, gives it 0.43 of Earth's light. Assumed, as the code says where each is: that it is
+locked to its star (the star stands still; at 51° up the place is 39° from the point under it); its air, 1 bar of
+nitrogen, the input of the paper's climate models (JWST hints at nitrogen at 2.3σ, Cadieux et al. 2024, ApJL 970,
+L2, https://arxiv.org/abs/2406.15136, and does not rule out no air; ice in sunlight would not last in vacuum), so
+1.3488 kg/m³ at 250 K (NIST) and no oxygen: outside a dome only the electric car runs; its temperature, 250 K (snow
+that takes in half of the 455 W/m² there comes to 252 K); its ground, snow on ice over an ocean frozen over (its
+density says a tenth or more of its mass is water), with no plants, no craters, few blocks of ice and chunks of ice
+by the road (`LHS_1140_B_LAND`, `looseSnow`: a course on gravel is on snow, `landStage`, and the ground off a sealed
+road is a snow course's, `groundOf`, where the tyres grip as on a snow course's verge and ground, `tyreOn` in
+`physics.ts`: off the road the ground, not the tyre, sets the grip); north-cut and frost-line are on snow,
+ridge-road and col-descent sealed. The light (`PLACES.lhs1140b`, `Place.star`, `starLight`): the star's light is a
+black body's against the Sun's taken as one at 5772 K, by channel, times its disc's area (0.19, 0.10 and 0.04 of the
+Sun's red, green and blue at Earth; together the Stefan-Boltzmann law gives the paper's 0.43), from a disc 1.2°
+across; a real red dwarf's visible light is less than a black body's (an assumption); its air scatters as Earth's
+does per kilogram, half Earth's column under 1.87 g, with a height of 4.05 km and no dust. The four places of the
+solar system light as they did, to the last bit. The exposure adapts to the brightness and not to the colour, as on
+every world, so the snow is drawn as a camera balanced for the Sun shows it, orange-tan; an eye there would adapt
+and see it whiter. The sound: nitrogen at 1 bar and 250 K (NIST: 322.33 m/s), +0.28 dB against Earth's air. Measured
+on 2026-12-07 (`node tools/drive.ts --world lhs1140b`, each car set up for 1.87 g): the electric car with the
+autopilot at 0.9 finishes every course with no reset and no damage in 1.11 to 1.14 times the pace, but on north-cut,
+where landing a crest the body touches the snow once and takes 0.2% damage (`setUpFor` leaves the bump stops as on
+Earth); with keys at 0.85 in 1.15 to 1.45, with one reset on frost-line; on col-descent its hottest brake is 700 °C,
+past the fade (625 °C with keys); under a dome every car finishes with the autopilot with no reset, and with keys
+with at most one. `test/super-earth.test.ts` and `test/land-drive-lhs1140b.test.ts` hold it. Checked in headless
+Chrome by eye on north-cut, ridge-road, col-descent and crater-ring. The world's name is `Environment.name`, which
+the page shows.
+
+## A stage, a world and a car of the driver's own
+
+Own, as the user asked on 2026-12-08 ("add option to run on custom world/track with custom parameters, and custom
+vehicle settings"): the driver makes a stage, a world and a car, each additive (the reference is unchanged, and with
+nothing changed every choice, address and best time's key is as it was). The menu has three rows for them, each like
+the setup's: `track` (Course, Own) after the domes, `planet` (As it is, Change or Own) after the worlds, `build`
+(Standard, Change or Own) after the cars; the second item opens a screen of rows (`trackRows`, `planetRows`,
+`buildRows` in `choice.ts`, with a line for each row, `trackWhy` and so on; `OWN` in `main.ts` holds the four such
+screens, the setup's among them). On such a row → on what is already the driver's own opens its screen again
+(before, a step from Own went back to As built, and the keys could not open an own setup again). A stage of the
+driver's own (`src/game/own.ts`: `Track`, `ownStage`, made as the stage of the day is): its surface
+(`?track=gravel`, `tarmac` or `snow`; the key that chooses it), its length (`?km`, 1.5 to 12; the menu offers 2 to
+12), its layout (`?layout`, 1 to 9999, a seed: each is another road; the menu offers 8), and six steps whose middle
+is north-cut's numbers: `corners` (−2 to 2: the grades' weights and the longest straight; frost-line's, north-cut's
+and ridge-road's in the middle, the ends chosen), `width` (−1 to 1: 2.6, 3.1 and 3.8 m to each side), `hills` (−1 to
+1: the dune corridor's flat land, north-cut's, ridge-road's with its climb), `crests` (−1 to 1: none, 3 or 6 in 6
+km), `extras` (0 to 2: more in the road, mill-race's at 2 and about half at 1, in proportion to the length, drops
+only on a hilly stage; the road takes as many as it has room for) and `trees` (0 to 2: north-cut's forest, half of
+it, open land with more rocks). It has no surface map and no change of surface. Its id holds every number
+(`own-snow-7.3-42-2.-1.1.-1.2.1`), so each has a best time of its own; it runs in place of a course, a day's stage
+and a landform's course, on any world's land and either way, and not in a rally; its numbers are kept in the choice
+while a course is chosen, and written to the address only while it is. A world of the driver's own (`ownWorld(base,
+gravity, airDensity)` in `environment.ts`, which `tools/drive.ts --gravity --air` now uses too; the tool alone still
+gives a world with no air an air with no oxygen, as `--world moon --air 1.2` did before): the world chosen with
+another gravity (`?gravity`, m/s², 1 to 25, `OWN_GRAVITY`; 0 or none is the world's) and its air thinner or thicker
+(`?air`, a multiple of the world's, 0 to 4, `OWN_AIR_MOST`): the world's own gas with its oxygen in proportion, so a
+combustion car runs in air twice as thick and not in a tenth of it, and a world with no air has none to change (the
+Moon's air row is struck). Its id is the world's with the numbers (`earth-g5-a2.4`), which is in the best time's key
+and the rivals' seed; what goes by the world finds it by the id's first part (the gas of the sound and the dust, the
+dust's grains, the rivals' strengths by world). Its name, land, temperature and star are the world's; the panel says
+`Earth · changed`. The car is set up for its gravity as for any world's. The light follows the air (`placeOf(world)`
+in `light.ts`, which `view.show` now takes the world for): the optical depth goes with the air over a square metre,
+the density over the gravity, and the height of the air against the gravity, so the extinction at the ground goes
+with the density; with no air the sky is black and has no clouds. With no air nothing grows: an Earth with none has
+`BARE_EARTH_LAND` (`land.ts`; `ownWorld` gives it, as the user asked on 2026-12-08, "remove vegetation from airless
+earth"), Earth's ground with `plants` false, so by the rules of bare land there are no trees, brush, ferns or grass,
+boulders and stones lie on it (how many stones: chosen), nothing off the road is grass, and no dip holds mud; its
+look is `LAND_THEMES.bare` (three texture layers with no green: `L.BARE`, `L.BARE_ROAD`, `L.BARE_SHOULDER`). Snow
+still lies on it where a course is on snow (chosen, so that a course keeps its surface; in a vacuum at 288 K it
+would not last), and with any air, however thin, the forest stands. Not changed with the air: the body's radius, the
+temperature; and weather is not offered on a changed Earth (`notOffered`; its hours are, see "Cold and the hours").
+Under a dome the air is Earth's, under the driver's gravity. A car of the driver's own build (`withBuild(vehicle,
+build)` in `vehicle.ts`, `Build`: each a multiple of the car as it is; applied before `setUpFor`): `?mass` (0.6 to
+1.6: the body's mass and inertia, and in proportion the springs, the anti-roll bars, the dampers, the brakes, the
+differentials' couplings and the load the tyres are rated for, so the car rests at the same height and the pedal
+does as much; the engine, the bump stops and the heat parts stay), `?power` (0.5 to 2: the engine's torque or the
+motors' torque and power, the pace's power, and the pace's top speed by the cube root but no more than 0.97 of what
+the last gear or the motors reach, `limitSpeed`) and `?grip` (0.7 to 1.3: every tyre's peak grip and the pace's);
+`BUILD_RANGE`, all chosen. The pace knows the build, so the autopilot and the rivals drive it (`Run.rivalCar` has
+the build and not the setup), and a best time with it is its own (`+mass120+power150+grip85` after the car, the wing
+and the setup). Measured on 2026-12-08. The world, with `node tools/drive.ts --drivers auto` on every course in
+every car that runs: at 1 m/s² on Earth and at 25 m/s², also in air four times as thick, every race finishes with no
+reset and no damage (at 1 m/s² the rear-wheel-drive and the front-wheel-drive car take 1.27 of the pace on
+basalt-yard; on Mars at 1 m/s² the electric car has one reset on col-descent); Titan with its air four times as
+thick, and under 25 m/s² too, the same; on an Earth with no air, bare, the electric car drives all eight courses
+with no reset (its brakes reach 976 °C on col-descent, past the fade; before the land was bare, with its trees and
+mud, it left mill-race three times: the autopilot's line where no air slows the car, see the plan's step 7; why it
+does not on bare land was not looked into); on a Moon of 25 m/s² the electric car's brakes reach 946 and 1054 °C on
+frost-line and mill-race, past the fade, and it finishes. The stage: all 3645 combinations of the six steps build at
+1.5, 5 and 12 km, to their length, in 0.08 to 0.34 s each with the land; the autopilot at 0.9 drove 255 races on
+them (each step's ends alone and all together, three layouts, three surfaces, 1.5 and 12 km; the four-wheel-drive
+and the rear-wheel-drive car on Earth, the electric car on the Moon) and finished every one, 252 with no reset in
+1.10 to 1.18 of the pace, three with one reset. The build: the autopilot at 0.9 in 136 races (each car at each end
+of each number on north-cut, frost-line, ridge-road and mill-race, and the ends together) finished every one, 129
+with no reset and no damage in 1.09 to 1.20 of the pace; the front-wheel-drive car with twice its power was wrecked
+on mill-race (5 resets, 2.03 of the pace), and on mill-race three more cars took a reset or damage (the
+rear-wheel-drive car with twice its power, the electric car at the most grip, the front-wheel-drive car at the least
+mass); the driver with keys at the ends is wrecked on north-cut more often than not, as it sometimes is there in a
+standard car, and is clean on ridge-road in most. `test/own.test.ts` holds the world (its numbers, its id, what
+finds it, the light's optical depth and extinction to 1e-12), the stage (its numbers, its ids, the roads at the ends
+of every step built to their length and the other way and on every world's land, three races by the autopilot), the
+build (what each number scales, the same height at rest to 0.1 mm, the pace, a short run on the pad, the autopilot
+on crater-ring at each end of each, and north-cut under 25 m/s² in air four times as thick), the choice (the address
+there and back, the keys, what is refused) and the rows. `npm run smoke` opens
+`?track=tarmac&km=3&corners=2&gravity=5&air=2&mass=1.2&power=1.5&car=electric`, finds the three rows on Own, opens
+each screen with the keys, makes the stage 4 km and drives it (`--own-shot out/own.png` takes the stage's screen,
+and the planet's and the build's as `own-planet.png` and `own-build.png`). Looked at in headless Chrome: the stage's
+screen, an Earth with no air (a black sky over bare ground, on gravel, tarmac and snow) and snow at 3 m/s² in air
+four times as thick (a pale haze). Not done: a surface map or a change of surface on an own stage, the temperature
+of an own world, more of the car's numbers (drag, the battery), a name for an own stage.

@@ -1,6 +1,6 @@
 // One run of a stage against the clock: the countdown, the clock, the pacenote calls, the splits, the resets and
-// their penalties, the finish and the result. From Loose Gravel's 12-main.js, without its display and its sound:
-// the race says what happened as events, and whoever shows the race reads them.
+// their penalties, the finish and the result. It has no display and no sound: the race says what happened as events,
+// and whoever shows the race reads them.
 //
 // The page and the tests step the same race: raceStep once per tick of the fixed step.
 

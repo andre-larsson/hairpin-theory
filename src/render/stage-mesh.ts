@@ -1,6 +1,5 @@
-// The meshes of a stage: the land, the road ribbon and the gates. From Loose Gravel's 04-world.js; the code is the
-// same and the types are new. Typed arrays only: nothing here needs a browser, so the tests build them in Node and
-// hold them to the digests in the reference.
+// The meshes of a stage: the land, the road ribbon and the gates. Typed arrays only: nothing here needs a browser,
+// so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
 import { DS, LINE_HALF, RIB, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, type Ground, type Stage } from '../sim/stage.ts';

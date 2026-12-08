@@ -1,8 +1,6 @@
-// Ported from Loose Gravel's 04-world.js. The code is the same; the types are new. The three mesh builders are
-// not here: they come with the renderer, and the reference holds the digests they must reproduce.
-//
 // The land around the road: a height grid and the scenery on it, as the world's land has them (land.ts). On Earth's
-// land, the default, the stage is Loose Gravel's to the last bit.
+// land, the default, the stage is the reference's to the last bit. The mesh builders are not here: they come with the
+// renderer (render/stage-mesh.ts), and the reference holds the digests they must reproduce.
 
 import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
@@ -15,7 +13,7 @@ const FAR_WEIGHT = 1e-10;
 export const CHUNK = 16;   // cells per chunk side (80 m)
 
 // How thick the ferns and the brush grow. It decides how many random numbers the scenery draws, so it is part of
-// the stage, not of its look. (In Loose Gravel it sits in THEMES, with the colours.)
+// the stage, not of its look. (It is not in THEMES, with the colours.)
 const FERNS: Record<Surface, number> = { gravel: 1, snow: 0.35, tarmac: 0.8 };
 
 /** Small craters over the stage's land, as many as the land has (land.ts): a bowl that is deep when it is fresh and

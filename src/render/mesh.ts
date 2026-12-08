@@ -1,4 +1,4 @@
-// Mesh builder. From Loose Gravel's 02-mesh.js; the code is the same and the types are new. One vertex is 32 bytes:
+// Mesh builder. One vertex is 32 bytes:
 //   0  pos    3 x f32
 //   12 uv     2 x f32
 //   20 normal 4 x i8  (normalized)

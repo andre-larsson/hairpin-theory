@@ -1,7 +1,7 @@
 // The world drawn by three.js: one shader for the world (lit per vertex, two blended texture layers, instancing) and
-// one for the sky, from Loose Gravel's 06-gl.js, with the light made physical (light.ts gives the numbers):
+// one for the sky, with a physical light (light.ts gives the numbers):
 //  - the light is added in linear values: the textures and the vertex colours are decoded from sRGB (as a 2.2 power)
-//    and the picture is encoded again at the end. Loose Gravel lit the encoded values, which darkens shade far too much;
+//    and the picture is encoded again at the end. lighting the encoded values darkens shade far too much;
 //  - the light from above (the sky) and from below (the ground) are two terms, each by the share of the hemisphere
 //    that the surface faces; the sun's beam by the cosine; the sun's glint has the beam's colour;
 //  - the sun's beam and glint are shadowed: a depth map from the sun (DEPTH_FS, drawn by view.ts with the same
