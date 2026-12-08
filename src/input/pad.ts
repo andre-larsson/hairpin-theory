@@ -1,6 +1,7 @@
 // A gamepad, read once a frame. With the standard mapping: the left stick steers, the right trigger is the
 // throttle and the left one the brake, A is the handbrake, the bumpers shift (right up, left down), Y changes
-// the camera, Back puts the car back on the road (or, paused, starts the stage again) and Start pauses.
+// the camera, Back puts the car back on the road (or, paused, starts the stage again) and Start pauses. In the menu
+// the d-pad, A and B choose (src/main.ts).
 // As in Loose Gravel's pollPad: a dead zone in the middle of the stick, and a curve that gives fine steering
 // near it.
 //
@@ -16,7 +17,7 @@ export interface PadLike {
   readonly connected?: boolean;
 }
 /** The buttons of the standard mapping, by their place in `buttons`. */
-export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9 } as const;
+export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
 export type Button = keyof typeof BUTTONS;
 
 /** The share of the stick's travel in the middle that does nothing, and the curve after it. */

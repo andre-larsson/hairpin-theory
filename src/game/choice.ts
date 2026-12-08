@@ -1,0 +1,147 @@
+// What the driver chooses before a run: the stage, the world, the car and its wing, the weather and the hour, and
+// whether a car on another world is set up for its gravity. A choice is read from the page's address and written back
+// to it, and it resolves to what runs: the course on the world's land, the air it is driven in and the car, with the
+// reasons for what is not offered. The menu's rows are made of it. Nothing here needs a browser.
+
+import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
+import { engineRuns } from '../sim/physics.ts';
+import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, type StageDef } from '../sim/stage.ts';
+import { clamp } from '../sim/util.ts';
+import { VEHICLES, setUpFor, withWing, type Vehicle } from '../sim/vehicle.ts';
+import { landStage } from '../sim/world.ts';
+import { bestKey } from './best.ts';
+
+export interface Choice {
+  /** The course: its place in COURSES, which old addresses number it by. */
+  stage: number;
+  /** The world's id. */
+  world: string;
+  /** The car's id, as asked: a car that cannot run in the world's air gives way to the first that can (resolve). */
+  car: string;
+  /** The rear wing's setting, 0 flat to 1 steepest, or −1 for no wing. */
+  wing: number;
+  /** As asked: where they are not offered, the run is clear and by day (resolve). */
+  weather: Weather; hour: Hour;
+  /** Whether a car on another world is set up for its gravity; if not, it is as it is on Earth. */
+  setUp: boolean;
+}
+
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true });
+
+/** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
+ *  check), which a choice leaves as they are. */
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup'] as const;
+
+/** The part of an address's search parameters that a choice is read from. */
+export interface Params { get(key: string): string | null; has(key: string): boolean }
+
+/** The choice that an address names: what it leaves out, or names wrongly, is the first choice's. */
+export function choiceOf(q: Params): Choice {
+  return {
+    stage: clamp(Math.round(+(q.get('stage') ?? 0)) || 0, 0, COURSES.length - 1),
+    world: (WORLDS.find(w => w.id === q.get('world')) ?? EARTH).id,
+    car: (VEHICLES.find(v => v.id === q.get('car')) ?? VEHICLES[0]!).id,
+    // ?wing alone is the steepest
+    wing: q.has('wing') ? clamp(+(q.get('wing') || 1) || 0, 0, 1) : -1,
+    weather: WEATHERS.find(w => w === q.get('weather')) ?? 'clear',
+    hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
+    setUp: q.get('setup') !== 'earth',
+  };
+}
+
+/** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
+ *  the bare address. The page writes them over the choice's keys of its address (CHOICE_KEYS) and keeps the others. */
+export function paramsOf(c: Choice): [key: string, value: string][] {
+  const p: [string, string][] = [];
+  if (c.stage) p.push(['stage', String(c.stage)]);
+  if (c.world !== FIRST_CHOICE.world) p.push(['world', c.world]);
+  if (c.car !== FIRST_CHOICE.car) p.push(['car', c.car]);
+  if (c.wing >= 0) p.push(['wing', String(c.wing)]);
+  if (c.weather !== 'clear') p.push(['weather', c.weather]);
+  if (c.hour !== 'day') p.push(['hour', c.hour]);
+  if (!c.setUp) p.push(['setup', 'earth']);
+  return p;
+}
+
+const CHOICE_FIELDS = Object.keys(FIRST_CHOICE) as (keyof Choice)[];
+export const sameChoice = (a: Choice, b: Choice): boolean => CHOICE_FIELDS.every(k => a[k] === b[k]);
+
+/** What a choice runs. */
+export interface Run {
+  choice: Choice;
+  /** The course as it is defined, and as it is on the world's land (what it is called by there). */
+  def: StageDef; onLand: StageDef;
+  world: Environment;
+  /** The air and the light it is driven in: under a dome, the dome's; else the world's, in the weather and at the hour. */
+  env: Environment;
+  conditions: Conditions;
+  /** Why the weather or the hour asked is not offered here, or ''. */
+  unoffered: string;
+  /** The car that runs, and that car set up for the world and with its wing. */
+  base: Vehicle; vehicle: Vehicle;
+  /** Why a car cannot run here, by its id: its engine needs the oxygen of the air. */
+  refused: Map<string, string>;
+  /** What its best time is kept under (best.ts). A car with the wing is another car, at each setting. */
+  key: string;
+}
+
+const dryDay: Conditions = Object.freeze({ weather: 'clear', hour: 'day' });
+
+export function resolve(c: Choice): Run {
+  const world = WORLDS.find(w => w.id === c.world) ?? EARTH, def = COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
+  const conditions = unoffered ? dryDay : { weather: c.weather, hour: c.hour };
+  const env = def.dome ? underDome(world) : inConditions(world, conditions);
+  const setUp = (v: Vehicle): Vehicle => withWing(c.setUp ? setUpFor(v, env.gravity) : v, c.wing);
+  const refused = new Map(VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air of ${world.name} has too little.`]));
+  const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
+  return {
+    choice: c, def, onLand: landStage(def, world.land), world, env, conditions, unoffered, base, vehicle: setUp(base), refused,
+    key: bestKey(def.id, env.id, base.id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`), c.setUp),
+  };
+}
+
+/** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */
+export const aboutRun = (r: Run): string => `${r.def.name} · ${r.def.km} km of ${r.onLand.label.toLowerCase()}${r.def.dome ? ' under a dome of Earth\'s air' : ''}`;
+
+/** One thing that can be chosen in a row of the menu: the choice that choosing it makes, whether it is the one that
+ *  runs now, and why it cannot be chosen here, if it cannot. */
+export interface Item { name: string; choice: Choice; current: boolean; off: string }
+export interface Row { label: string; items: Item[] }
+
+const WINGS = [['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]] as const;
+const WEATHER_NAMES: readonly [string, Weather][] = [['Clear', 'clear'], ['Rain', 'rain'], ['Fog', 'fog']];
+const HOUR_NAMES: readonly [string, Hour][] = [['Day', 'day'], ['Low sun', 'low'], ['Night', 'night']];
+
+/** The menu's rows for a choice: the stages (the mountain and the road stages among them, numbered after the courses
+ *  under a dome so that old addresses hold), the courses under a dome, the worlds, the cars, the wing, the weather and
+ *  the hour. What is current is what runs, so a car that cannot run here is never current. */
+export function rowsOf(c: Choice): Row[] {
+  const r = resolve(c), surface = r.def.surface, dome = !!r.def.dome, w = r.conditions;
+  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s) }, current: s === r.def, off: '' });
+  return [
+    { label: 'stage', items: [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(stage) },
+    { label: 'dome', items: DOME_STAGES.map(stage) },
+    { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id }, current: x === r.world, off: '' })) },
+    { label: 'car', items: VEHICLES.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
+    // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
+    { label: 'wing', items: WINGS.map(([name, x]) => ({ name, choice: { ...c, wing: x }, current: x === c.wing, off: '' })) },
+    // the weather and the hour: on Earth's open courses, and no rain on snow
+    { label: 'weather', items: WEATHER_NAMES.map(([name, x]) => ({ name, choice: { ...c, weather: x }, current: x === w.weather, off: notOffered(r.world, surface, dome, x, w.hour) })) },
+    { label: 'hour', items: HOUR_NAMES.map(([name, x]) => ({ name, choice: { ...c, hour: x }, current: x === w.hour, off: notOffered(r.world, surface, dome, w.weather, x) })) },
+  ];
+}
+
+/** The item `dir` steps to from the current one of a row, round past the ends, passing over what cannot be chosen; from
+ *  a row with none current, the first or the last that can. Null where nothing else can be chosen. */
+export function stepRow(row: Row, dir: 1 | -1): Item | null {
+  const n = row.items.length, at = row.items.findIndex(i => i.current);
+  for (let k = 1; k <= n; k++) {
+    const i = at < 0 ? (dir > 0 ? k - 1 : n - k) : ((at + dir * k) % n + n) % n, item = row.items[i]!;
+    if (!item.off && !item.current) return item;
+  }
+  return null;
+}
+
+/** Why things in a row cannot be chosen, each reason once. */
+export const reasonsOf = (row: Row): string[] => [...new Set(row.items.map(i => i.off).filter(Boolean))];

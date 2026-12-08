@@ -48,6 +48,8 @@ export interface View {
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
+  /** How many geometries and textures the graphics card holds: a stage that is replaced must free its own. */
+  memory(): { geometries: number; textures: number };
 }
 
 /** Throws when the browser has no WebGL 2. */
@@ -164,6 +166,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       }
       renderer.render(scene, camera);
     },
+    memory: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
     resize() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;

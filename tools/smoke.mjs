@@ -1,12 +1,15 @@
 // Loads the built site in headless Chrome, at the path it has on the web, and fails on any error:
 // a script error, a console error, an error of the graphics card, a file that did not load, or a file asked for outside
 // the site's path.
-// Then it loads the page with ?check, which runs one whole race by the autopilot, and says how far that race is
-// from the one in the reference, which Node recorded.
+// The bare address opens on the menu: it drives the first choice with Enter, then the keys and a gamepad, then
+// chooses the Moon and a course under a dome in the menu with the keys, and changes the stage ten times to see that
+// what a stage holds on the graphics card is freed. Then it loads the page with ?check, which runs one whole race by
+// the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
-//   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000]
+//   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
 //
-// --query is what the page is loaded with, and --wait is how long it runs before the picture is taken.
+// --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
+// window's (1280x720 if not given).
 //
 // Needs google-chrome on the path, or CHROME=<binary>. No dependencies: it speaks the DevTools protocol.
 import { spawn } from 'node:child_process';
@@ -19,6 +22,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number);
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -26,7 +30,7 @@ const port = 4300 + Math.floor(Math.random() * 500), debugPort = port + 1000, si
 const server = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
 const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio', '--no-first-run',
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl',
-  '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'ht-')), '--remote-debugging-port=' + debugPort, '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' });
+  '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'ht-')), '--remote-debugging-port=' + debugPort, `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
 
 const problems = [], loaded = [];
 let ws, id = 0, code = 0;
@@ -70,13 +74,30 @@ try {
     }
   };
   await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: site + (query ? '?' + query : '') });
   await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
+  const key = (type, code, vk) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: vk });
+  const press = async (code, vk) => { await key('rawKeyDown', code, vk); await key('keyUp', code, vk); };
+  const VK = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const keysIn = async (...codes) => { for (const c of codes) await press(c, VK[c]); };
+  // the menu as the page shows it: whether it is open, its rows, the row the keys are on, and its lines
+  const menu = () => evaluate(`JSON.stringify((() => { const m = document.querySelector('#menu'), rows = [...m.querySelectorAll('.row')];
+    return { open: !m.hidden, focus: rows.findIndex(r => r.classList.contains('focus')), about: m.querySelector('.about')?.textContent, why: m.querySelector('.why')?.textContent,
+      rows: rows.map(r => ({ label: r.firstChild.textContent, on: [...r.querySelectorAll('button[aria-pressed=true]')].map(b => b.textContent), off: [...r.querySelectorAll('button[aria-disabled=true]')].map(b => b.textContent), n: r.querySelectorAll('button').length })) }; })())`).then(JSON.parse);
+  const row = (m, label) => m.rows.find(r => r.label === label);
+  const text = id => evaluate(`document.querySelector('#${id}').textContent`);
+  if (!query) {
+    // a bare address opens on the menu, on its first row, with the first stage chosen; Enter drives it
+    const first = await menu();
+    if (!first.open || first.rows.length !== 7 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
+    console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + ' ' + r.n).join(', ')}; "${first.about}"`);
+    await keysIn('Enter');
+    await until('Enter to drive', async () => !(await menu()).open, 20);
+  }
   // the keys drive the car: hold the throttle from before GO until the car moves
   if (!query) {
     const cell = label => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '${label}')?.lastChild.textContent`);
-    const key = (type, code, vk) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: vk });
     await key('rawKeyDown', 'ArrowUp', 38);
     try { await until('the car to move under the throttle key', async () => +(await cell('km/h')) > 8, 400); console.log('keys   the throttle key drives the car: ' + await cell('km/h') + ' km/h at ' + await cell('time')); }
     finally { await key('keyUp', 'ArrowUp', 38); }
@@ -84,7 +105,6 @@ try {
     const said = await until('R to put the car back on the road', async () => { const m = await cell(''); return /\+5 s/.test(m) && m; }, 40);
     console.log('keys   R: "' + said + '"');
     // P pauses: the clock stops and says so; P again goes on; paused, Enter starts the stage again
-    const press = async (code, vk) => { await key('rawKeyDown', code, vk); await key('keyUp', code, vk); };
     await press('KeyP', 80);
     const held = await until('P to pause', async () => /^Paused/.test(await cell('')) && await cell('time'), 20);
     await sleep(1200);
@@ -109,30 +129,45 @@ try {
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log('shot   ' + shot); }
   for (const l of loaded) console.log('loaded ' + l);
-  // the links to the other stages, the courses under a dome, the worlds, the cars, the wing's settings, the weather and
-  // the hours: each stays on the site, and the Moon's is the Moon
+  // the menu, with the keys: Esc opens it; the Moon, where only the electric car runs and the weather and the hours are
+  // Earth's; then a course under a dome on the Moon, where the air is Earth's and every car is offered; the address
+  // follows each choice
   if (!query) {
-    const links = await evaluate(`[...document.querySelectorAll('#choose a')].map(a => [a.textContent, a.href])`);
-    if (links.length !== 21) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds, cars, wings, weathers and hours, not 21');
-    // the row of the panel that a label names
-    const row = label => `[...document.querySelectorAll('#choose p')].find(p => p.firstChild.textContent === '${label}')`;
-    for (const [name, href] of links) if (!href.startsWith(site)) problems.push('the link to ' + name + ' leaves the site: ' + href);
-    await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'Moon').click()`);
-    const world = await until('the Moon after its link', async () => { const t = await evaluate(`document.documentElement.dataset.state === 'running' && document.querySelector('#env').textContent`); return /^Moon/.test(t) && t; }, 100);
-    // no engine burns its fuel on the Moon: the electric car drives there, and the others are shown but not offered
-    const cars = await evaluate(`JSON.stringify({ on: ${row('car')}.querySelector('b')?.textContent, off: [...${row('car')}.querySelectorAll('s')].map(s => s.textContent), status: document.querySelector('#status').textContent })`);
-    const moonCars = JSON.parse(cars);
-    if (moonCars.on !== 'Electric' || moonCars.off.length !== 3 || !/oxygen/.test(moonCars.status)) problems.push('on the Moon the cars are not as they should be: ' + cars);
-    // the weather and the hours are Earth's: on the Moon they are shown but not offered
-    const moonSky = await evaluate(`[${row('weather')}, ${row('hour')}].map(r => r.querySelectorAll('s').length).join()`);
-    if (moonSky !== '2,2') problems.push('on the Moon the weather and the hours are offered: ' + moonSky);
-    console.log('links  ' + links.map(l => l[0]).join(', ') + '; the Moon: "' + world + '", in the ' + moonCars.on + ' car');
-    // under a dome on the Moon the air is Earth's, and every car is offered
-    await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'CRATER RING').click()`);
-    const dome = await until('the dome after its link', async () => { const t = await evaluate(`document.documentElement.dataset.state === 'running' && document.querySelector('#env').textContent`); return /under a dome/.test(t) && t; }, 100);
-    const domeCars = JSON.parse(await evaluate(`JSON.stringify({ off: [...${row('car')}.querySelectorAll('s')].map(s => s.textContent), links: [...${row('car')}.querySelectorAll('a')].map(a => a.textContent), status: document.querySelector('#status').textContent })`));
-    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³$/.test(dome) || domeCars.off.length || domeCars.links.length !== 3 || !/under a dome/.test(domeCars.status)) problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeCars));
-    console.log('dome   "' + dome + '": every car is offered');
+    await keysIn('Escape');
+    const opened = await until('Esc to open the menu', async () => { const m = await menu(); return m.open && m; }, 20);
+    if (await evaluate(`getComputedStyle(document.querySelector('#race')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
+    await keysIn('ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown');
+    const moon = await menu();
+    if (moon.focus !== 3 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
+      || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 2 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
+    await keysIn('Enter');
+    const world = await until('the Moon after Enter', async () => { const t = !(await menu()).open && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
+    const address = await evaluate('location.search'), status = await text('status');
+    if (address !== '?world=moon' || !/only the electric car runs here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
+    console.log(`menu   Esc opened it on "${opened.rows[opened.focus].label}"; the Moon: "${world}", in the ${row(moon, 'car').on[0]} car, ${row(moon, 'car').off.join(', ')} struck: "${moon.why}"; the address ${address}`);
+    await keysIn('Escape', 'ArrowDown', 'ArrowRight', 'Enter');
+    const dome = await until('the dome after Enter', async () => { const t = !(await menu()).open && await text('env'); return /under a dome/.test(t) && t; }, 100);
+    await keysIn('Escape');
+    const domeMenu = await until('Esc to open the menu again', async () => { const m = await menu(); return m.open && m; }, 20);
+    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³$/.test(dome) || row(domeMenu, 'car').off.length || row(domeMenu, 'car').n !== 4 || !/^CRATER RING · .* under a dome/.test(domeMenu.about))
+      problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
+    console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
+    // Esc goes back to the run as it was, paused
+    await keysIn('Escape');
+    await until('Esc to go back, paused', async () => !(await menu()).open && /^Paused/.test(await evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`)), 20);
+    // the two courses under a dome, five times each: what the graphics card holds is the same on the same course
+    const memory = () => evaluate('JSON.stringify(window.hairpin.memory())');
+    await sleep(500);
+    const held = await memory();
+    for (let i = 0; i < 10; i++) {
+      await keysIn('Escape', 'ArrowDown', 'ArrowRight', 'Enter');
+      const name = i % 2 ? 'CRATER RING' : 'BASALT YARD';
+      await until(name + ' after Enter', async () => !(await menu()).open && (await text('status')).includes(name), 100);
+    }
+    await sleep(500);
+    const after = await memory();
+    if (after !== held) problems.push('after ten changes of stage the graphics card holds ' + after + ', not ' + held);
+    console.log('memory ten changes of stage, and the graphics card holds what it held: ' + after);
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));

@@ -13,24 +13,6 @@ export function showEnvironment(el: HTMLElement, place: string, env: Environment
   el.replaceChildren(name, ` gravity ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³`);
 }
 
-export interface Choice { name: string; href: string; current: boolean; /** Why it cannot be chosen here, if it cannot. */ off?: string }
-/** Writes rows of links, one row for each thing that can be chosen: the one that is on is marked and is no link, and
- *  one that cannot be chosen is shown with the reason, and is no link either. */
-export function showChoices(el: HTMLElement, rows: [label: string, choices: Choice[]][]): void {
-  el.replaceChildren(...rows.map(([label, choices]) => {
-    const row = document.createElement('p'), name = document.createElement('span');
-    name.textContent = label;
-    row.append(name, ...choices.map(c => {
-      const item = document.createElement(c.current ? 'b' : c.off ? 's' : 'a');
-      item.textContent = c.name;
-      if (item instanceof HTMLAnchorElement) item.href = c.href;
-      if (c.off && !c.current) item.title = c.off;
-      return item;
-    }));
-    return row;
-  }));
-}
-
 /** "03:12.4" */
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds)) return '--:--.-';

@@ -30,12 +30,21 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #race b { font-size: 1.5rem; line-height: 1.25; font-variant-numeric: tabular-nums; text-transform: uppercase; white-space: nowrap; }
 #env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
 #env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }
-#choose { margin-top: 0.6rem; font-size: 0.85rem; font-weight: 600; }
-#choose:empty { display: none; }
-#choose p { display: flex; flex-wrap: wrap; gap: 0 1.1em; line-height: 1.7; }
-#choose span { min-width: 3.4em; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; align-self: center; }
-#choose a, #choose b { text-transform: uppercase; white-space: nowrap; }
-#choose a { color: var(--frost); text-decoration: none; border-bottom: 1px solid var(--slate3); }
-#choose a:hover, #choose a:focus-visible { color: var(--lime); border-bottom-color: var(--lime); outline: none; }
-#choose b { font-weight: 700; color: var(--lime); }
-#choose s { color: var(--quiet); opacity: 0.6; cursor: help; }
+/* The menu: rows as the panel's, the row that the arrow keys are on lit, and Drive, the one filled button. */
+#menu { margin-top: 0.6rem; font-size: 0.85rem; font-weight: 600; }
+#menu[hidden], main.menu #race, main.menu #status { display: none; }
+#menu .row { display: grid; grid-template-columns: 5.2em 1fr; line-height: 1.7; margin: 0 -0.5rem; padding: 0 0.5rem; border-left: 0.2rem solid transparent; }
+#menu .items { display: flex; flex-wrap: wrap; gap: 0 1.1em; }      /* what wraps stays in the column, under the row's first */
+#menu .row.focus { background: color-mix(in srgb, var(--slate3) 70%, transparent); border-left-color: var(--lime); }
+#menu .row > span:first-child { color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; padding-top: 0.2em; }
+#menu .row.focus > span:first-child { color: var(--frost); }
+#menu button { font: inherit; letter-spacing: inherit; color: var(--frost); background: none; border: 0; border-bottom: 1px solid var(--slate3); padding: 0; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+#menu .row button:hover, #menu .row button:focus-visible { color: var(--lime); border-bottom-color: var(--lime); outline: none; }
+#menu button[aria-pressed="true"] { color: var(--lime); font-weight: 700; border-bottom-color: transparent; cursor: default; }
+#menu button[aria-disabled="true"] { color: var(--quiet); opacity: 0.6; text-decoration: line-through; border-bottom-color: transparent; cursor: help; }
+#menu .about { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-size: 1rem; }
+#menu .why { margin-top: 0.3rem; color: var(--quiet); }
+#menu .why:empty { display: none; }
+#menu .drive { margin-top: 0.8rem; padding: 0.35em 1.6em; background: var(--lime); color: var(--ink); font-size: 1.1rem; font-weight: 700; border: 0; }
+#menu .drive:hover, #menu .drive:focus-visible { background: var(--frost); outline: none; }
+#menu .keys { margin-top: 0.6rem; color: var(--quiet); font-size: 0.75rem; }
