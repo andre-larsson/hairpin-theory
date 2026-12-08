@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH, LHS_1140_B, MOON, inConditions } from '../src/sim/environment.ts';
-import { makeCar } from '../src/sim/physics.ts';
+import { LOCK_SLIP, makeCar, placeCar, steerLock } from '../src/sim/physics.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import {
   APEX_GAP, BRIDGE_HW, COURSES, DIP_LOAD, DS, GROUND, LACET_R, NARROW_HW, ROAD_STAGES, WET, ZONE_OTHER, ZONE_ROAD, groundAt, onSideRoad, roadAt, type Corner, type Ground, type Stage,
@@ -172,6 +172,12 @@ test('a change of surface: past it the road is the other surface\'s, the tyre gr
   let slowest = -1;
   for (let i = Math.ceil(ch.s / DS) + 50; i < Math.round(switchbacks.finishS / DS); i++) if (slowest < 0 || b.vref[i]! < b.vref[slowest]!) slowest = i;
   assert.ok(Math.abs(a.vref[slowest]! / b.vref[slowest]! / ratio - 1) < 1e-5, `the slowest corner past it: ${(a.vref[slowest]! / b.vref[slowest]!).toFixed(5)} against ${ratio.toFixed(5)}`);
+  // the steering's lock and the aids follow the road under the car: past the change, the gravel tyre's slip angle
+  const car = makeCar(switchbacks, RALLY_CAR, EARTH), lock = (s: number): number => { placeCar(car, s, 0); return steerLock(car, 20); };
+  const slip = (S: { tanAp: number }): number => LOCK_SLIP * Math.atan(S.tanAp);
+  assert.ok(Math.abs(lock(ch.s - 20) - lock(ch.s + 20) - (slip(RALLY_CAR.tyres.tarmac.grip[0]) - slip(RALLY_CAR.tyres.gravel.grip[0]))) < 1e-12);
+  // a road that changes its surface has no patches: theirs are the stage's own road's ruts and stones
+  assert.throws(() => generateStage({ ...SWITCH, patches: { loose: 0.3 } }), RangeError);
   // on each land the road past it is as the land has it: snow on LHS 1140 b's, its loose ground on the Moon
   assert.equal(generateStage(SWITCH, LHS_1140_B.land).parts!.change!.surface, 'snow');
   assert.equal(generateStage(SWITCH, MOON.land).parts!.change!.surface, 'gravel');

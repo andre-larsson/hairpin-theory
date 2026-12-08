@@ -99,7 +99,9 @@ export interface Options { aids: boolean; auto: boolean }
 interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
-const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, LOCK_SLIP = 0.62, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
+const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
+/** Of the slip angle at which the front tyres grip best, the share that the lock adds to what the corner needs. */
+export const LOCK_SLIP = 0.62;
 const MIN_SPEED_SCALE = 0.05;      // with next to no gravity nothing drives; the scale of the driver's speeds stops here, so that what divides by it stays finite
 const LOCK_ACC = 10;       // m/s² sideways that full lock is sized for, under CALIBRATION_GRAVITY
 const BRAKE_RELEASE = 0.2; // of the brake, what the aid leaves on a locking wheel, under the gravity that the vehicle's brakes are for
@@ -245,7 +247,9 @@ function tyreOn(sp: Vehicle, st: Stage, wet: readonly (number | undefined)[]): T
   return { ...t, grip: g[3] ? [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }, { ...g[3], mu: g[3].mu * wet[3]! }]
     : [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }] };
 }
-export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(c.tyre.grip[0].tanAp)); }
+/** How the tyres grip the road under the car: the stage's own road, or past a change of surface the other road. */
+const roadGrip = (c: Car): TyreGrip => { const ch = c.st.parts?.change; return ch && c.s >= ch.s ? c.tyre.grip[3]! : c.tyre.grip[0]; };
+export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(roadGrip(c).tanAp)); }
 
 // One frame of driving. inp: steer -1..1, throttle 0..1, brake 0..1, handbrake, analog. opt: aids, auto.
 export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
@@ -410,7 +414,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
   let Tf = 0, Tr = 0, reflF = 0, reflR = 0;      // the torque that reaches each axle, and the inertia of the engine or a motor as each front and each rear wheel feels it
   let shaftF = 0, shaftR = 0;                     // the torque on the shaft of the front and of the rear motor in this substep, N m
   // with aids, the drive is held to the wheelspin at which the tyres grip best (see spinLimit)
-  const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? c.tyre.grip[0].kp : 0, floor = 3 * c.speedScale, dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0;
+  const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? roadGrip(c).kp : 0, floor = 3 * c.speedScale, dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0;
   if (sp.powertrain === 'combustion') {
     // the engine turns with the axles in the shares that they get of its torque
     const front = sp.driveFront, wEng = front * wF + (1 - front) * wR;

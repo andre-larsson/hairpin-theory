@@ -42,8 +42,10 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   // where v²κ > g at its top (stage.ts: liftSpeed). The pace takes a jump at that speed, and any other crest no faster
   // than the crest speed, nor than the speed at which it would leave the ground: so a crest that is not called a jump
   // does not throw the car at the pace. The speed at which a car leaves the ground goes with the square root of the
-  // gravity, as the pace's speeds over a crest do, so a crest is a jump on every world, but where a corner sets the
-  // speed, which the car and the world do.
+  // gravity, as the pace's speeds over a crest do, so a crest is a jump on every world, but where a corner, or the
+  // car's braking or its power (below), sets the speed, which the car and the world do. A crest that the braking
+  // before a corner, or the getting up to speed out of one, keeps below the speed at which the car would leave the
+  // ground is no jump at the pace: it is called as a crest, and its speed stays as the passes left it, below that.
   const jumps = st.crests.map(c => Math.min(v[Math.round(c.s / DS)]!, JUMP_SPEED * crest) > liftSpeed(c, g));
   st.crests.forEach((c, k) => {
     const i = Math.round(c.s / DS), most = jumps[k] ? JUMP_SPEED * crest : Math.min(CREST_SPEED * crest, liftSpeed(c, g));
@@ -59,5 +61,6 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
   let t = 0;
   for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
+  st.crests.forEach((c, k) => { if (jumps[k] && v[Math.round(c.s / DS)]! <= liftSpeed(c, g)) jumps[k] = false; });
   return { vref: v, refTime: t, jumps };
 }

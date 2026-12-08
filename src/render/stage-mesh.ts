@@ -86,14 +86,34 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
     let nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx; const l = Math.hypot(nx, ny, nz) || 1;
     return mb.vert(pos[o]!, pos[o + 1]!, pos[o + 2]!, nx / l, ny / l, nz / l, u, v, tint, tint, tint, 1, layerA, layerB, blend, 0);
   };
+  // A side road (stage.ts: RoadParts) crosses a verge on its way out: there the verge is drawn as the road. A layer is
+  // flat, and a quad takes it from its corner at (i, k) (the last vertex of both its triangles), so a verge's rows
+  // take the road as their second layer from the row before the first that the side road comes near to the row after
+  // the last, and the rows on either side of those fade from the shoulder to the ground: a quad between two of them
+  // then shows the shoulder whichever pair it takes. `sideAt` is the side road's edge at each vertex, and `apart` how
+  // many rows each row is from the nearest that a side road comes within 3 m of, for each verge (0 left, 1 right).
+  const parts = st.parts?.side.length ? st.parts : null, sideAt = new Float32Array(parts ? n * NK : 0);
+  const apart = [new Float32Array(n).fill(Infinity), new Float32Array(n).fill(Infinity)] as const;
+  if (parts) {
+    for (let i = 0; i < n; i++) for (let k = 0; k < NK; k++) {
+      if (k > 8 && k < 16) continue;
+      const o = i * NK + k, e = sideRoadEdge(parts, pos[o * 3]!, pos[o * 3 + 2]!);
+      sideAt[o] = e; if (e < 3) apart[k < 9 ? 0 : 1][i] = 0;
+    }
+    for (const a of apart) { for (let i = 1; i < n; i++) a[i] = Math.min(a[i]!, a[i - 1]! + 1); for (let i = n - 2; i >= 0; i--) a[i] = Math.min(a[i]!, a[i + 1]! + 1); }
+  }
+  const verge = (i: number, k: number, e: number, t: number, side: 0 | 1): void => {
+    const o = (i * NK + k) * 3, far = apart[side][i]!;
+    if (far <= 1) emit(i, k, th.shoulder, th.road, 1 - smooth(0, 1.5, sideAt[i * NK + k]!), pos[o]! / 4, pos[o + 2]! / 4, t);
+    else emit(i, k, th.shoulder, th.ground, parts ? smooth(0.7, 3, e) * smooth(2, 6, far) : smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
+  };
   const rows: number[] = [];        // per sample: vertex index of each of the 3 strips' first vertex
   for (let i = 0; i < n; i++) {
     const s = i * DS, hw = st.hw[i]!, wear = 0.9 + 0.1 * noise1(s / 37, st.seed + 51);
     const first = mb.n;
     for (let k = 0; k <= 8; k++) {       // left verge, from the skirt in to the road edge
       const o = (i * NK + k) * 3, e = (k <= 1 ? RIB : hw + VERGE_E[8 - k]!) - hw;
-      const t = terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e));
-      emit(i, k, th.shoulder, th.ground, smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
+      verge(i, k, e, terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e)), 0);
     }
     for (let k = 9; k <= 15; k++) {      // road
       const q = (k - 12) / 3, edge = 1 - 0.1 * q * q;
@@ -102,8 +122,7 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
     }
     for (let k = 16; k <= 24; k++) {     // right verge
       const o = (i * NK + k) * 3, e = (k >= 23 ? RIB : hw + VERGE_E[k - 16]!) - hw;
-      const t = terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e));
-      emit(i, k, th.shoulder, th.ground, smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
+      verge(i, k, e, terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e)), 1);
     }
     rows.push(first);
   }

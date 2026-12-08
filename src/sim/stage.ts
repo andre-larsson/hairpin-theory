@@ -518,6 +518,8 @@ function insideDome(tr: Trace | null, [mx, mz]: [number, number], r: number): Tr
 }
 
 export function buildStage(def: StageDef): Road {
+  // the surface map's ruts and loose stones are the stage's own road's, and a road that changes its surface has none
+  if (def.road?.change && def.patches) throw new RangeError(`${def.id}: a road that changes its surface cannot have patches`);
   let lay: Layout | undefined, tr: Trace | null = null, seed = 0;
   for (let attempt = 0; attempt < 500 && !tr; attempt++) {
     seed = def.seed * 1000 + attempt;

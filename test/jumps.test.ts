@@ -8,7 +8,7 @@ import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MOON } from '../src/sim/environment.ts';
 import { CREST_SPEED, JUMP_SPEED, buildPace } from '../src/sim/pace.ts';
 import { carStep, makeCar, placeCar } from '../src/sim/physics.ts';
-import { DS, STAGES, liftSpeed, roadAt } from '../src/sim/stage.ts';
+import { COURSES, DS, STAGES, liftSpeed, roadAt } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 
@@ -37,18 +37,21 @@ test('a car leaves the ground at the top of a crest above √(g/κ), and keeps i
 });
 
 test('the pace calls a crest a jump where it takes it faster than that, and takes any other crest slower', () => {
-  for (const def of STAGES) {
+  for (const def of COURSES) {
     const s = generateStage(def);
     for (const [env, v] of [[EARTH, RALLY_CAR], [MOON, setUpFor(ELECTRIC, MOON.gravity)]] as const) {
       const p = buildPace(env === EARTH ? s : generateStage(def, env.land), v, env), scale = Math.sqrt(env.gravity / EARTH.gravity);
       s.crests.forEach((c, k) => {
         const at = p.vref[Math.round(c.s / DS)]!, lift = liftSpeed(c, env.gravity);
-        if (p.jumps[k]) assert.ok(Math.abs(at - Math.min(JUMP_SPEED * scale, at)) < 1e-6 && JUMP_SPEED * scale > lift, `${def.id}, ${env.id}: the jump at ${c.s.toFixed(0)}`);
+        if (p.jumps[k]) assert.ok(at > lift && at <= JUMP_SPEED * scale * (1 + 1e-6), `${def.id}, ${env.id}: the jump at ${c.s.toFixed(0)}, ${at.toFixed(2)} against ${lift.toFixed(2)}`);
         else assert.ok(at <= Math.min(CREST_SPEED * scale, lift) * (1 + 1e-6), `${def.id}, ${env.id}: the crest at ${c.s.toFixed(0)}, ${at.toFixed(2)} against ${lift.toFixed(2)}`);
       });
     }
-    // under another gravity the same crests are jumps, where no corner sets the speed
-    const earth = buildPace(s, RALLY_CAR, EARTH), moon = buildPace(generateStage(def, MOON.land), setUpFor(ELECTRIC, MOON.gravity), MOON);
+  }
+  // under another gravity the same crests are jumps, where neither a corner nor the car sets the speed: on the
+  // reference's stages, the four-wheel-drive car on Earth and the electric car on the Moon
+  for (const def of STAGES) {
+    const s = generateStage(def), earth = buildPace(s, RALLY_CAR, EARTH), moon = buildPace(generateStage(def, MOON.land), setUpFor(ELECTRIC, MOON.gravity), MOON);
     s.crests.forEach((c, k) => { if (!c.corner) assert.equal(moon.jumps[k], earth.jumps[k], `${def.id}: the crest at ${c.s.toFixed(0)}`); });
   }
 });
