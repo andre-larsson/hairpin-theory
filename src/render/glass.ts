@@ -162,6 +162,21 @@ export function dropsAt(t: number, out: Float32Array): number {
   return n;
 }
 
+/** The drops at `t` as squares on the screen, each as wide as its drop and `lift` out of the shell: the four corners of
+ *  each, twelve numbers to a drop, into `out`, `sink` m lower than the cabin's own heights (the car's centre of mass
+ *  is the picture's origin); how many. `drops` holds the drops between (dropsAt). */
+export function dropQuads(t: number, drops: Float32Array, lift: number, sink: number, out: Float32Array): number {
+  const n = Math.min(dropsAt(t, drops), Math.floor(out.length / 12));
+  for (let i = 0; i < n; i++) {
+    const x = drops[i * 3]!, w = drops[i * 3 + 1]!, r = drops[i * 3 + 2]!;
+    for (let c = 0; c < 4; c++) {
+      const p = onScreen(x + (c === 1 || c === 2 ? r : -r), w + (c >= 2 ? r : -r), lift), o = i * 12 + c * 3;
+      out[o] = p[0]; out[o + 1] = p[1] - sink; out[o + 2] = p[2];
+    }
+  }
+  return n;
+}
+
 /** Whether the blade has passed over a drop by `t`: one that landed at x, `h` up the glass at `born`, stood for `stand`
  *  seconds and then ran down. It is asked along the drop's path, not at the place it has reached: where it stood, the
  *  last time the blade passed there; as it ran, each time the blade's angle and the drop's cross, half a period at a

@@ -10,7 +10,7 @@ import type { Vec3 } from '../src/sim/util.ts';
 import { RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { AHEAD, SEAT, createChaser } from '../src/render/camera.ts';
-import { BAND, DROPS, FILM, GLASS, OUTER, WIPER, crossesCabin, dropsAt, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
+import { BAND, DROPS, FILM, GLASS, OUTER, WIPER, crossesCabin, dropQuads, dropsAt, onScreen, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, buildCarBody, buildCockpit, buildGlass } from '../src/render/models.ts';
 import { DROP_FALL, SHUTTER, createRain, stepRain } from '../src/render/rain.ts';
@@ -222,4 +222,15 @@ test('a drop leaves the screen only off its foot or under the blade, and one tha
   assert.ok(left > 1000, 'drops leave: ' + left);
   assert.equal(back, 0, 'none comes back');
   assert.equal(far, 0, 'none leaves with the blade elsewhere');
+});
+
+test('the drops are drawn as squares on the screen, as wide as each drop, a little out of the glass', () => {
+  const drops = new Float32Array(3 * 2048), quads = new Float32Array(12 * 2048), lift = 0.004, sink = 0.5, n = dropQuads(47.3, drops, lift, sink, quads);
+  assert.equal(n, dropsAt(47.3, drops)); assert.ok(n > 100);
+  for (let i = 0; i < n; i++) {
+    const x = drops[i * 3]!, w = drops[i * 3 + 1]!, r = drops[i * 3 + 2]!, at = (c: number): Vec3 => [quads[i * 12 + c * 3]!, quads[i * 12 + c * 3 + 1]! + sink, quads[i * 12 + c * 3 + 2]!];
+    const middle = onScreen(x, w, lift), d = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // four corners, each r·√2 from the drop's middle, the sides 2r, in the screen's plane
+    for (let c = 0; c < 4; c++) { assert.ok(Math.abs(d(at(c), middle) - r * Math.SQRT2) < 1e-6); assert.ok(Math.abs(d(at(c), at((c + 1) % 4)) - 2 * r) < 1e-6); }
+  }
 });

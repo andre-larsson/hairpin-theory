@@ -217,7 +217,7 @@ fifth of that (0.15 to 0.27 over every world and car), as most of the time is sp
 little. It holds the measured cases above to a fifth.
 
 The wing's why: with no air, it gives no grip. Where it would save less than one run differs from the next (0.05%,
-the keys driver's median spread), it says so with the number. Elsewhere it says what it saves at most, at what speed,
+the keys driver's median spread), it says so with the number. Elsewhere it says about what it saves (the formula is a fit in the middle of what was measured, not a bound), at what speed,
 and what it adds to the rear wheels' load, the reason that the drivers went off more with it. Gravity cancels out of
 grip and drag for a car set up for its world under a dome: the reach speed goes with √g and so ½ ρ v² A cl / m g is
 the same, and every dome gets Earth's numbers.
@@ -244,7 +244,10 @@ than as built (361.5 s) with no more resets.
 - Not measured: rain, fog, night, the stages the other way, a rally (tyres that wear), a build of the driver's own,
   and two settings moved at once. The worlds of the driver's own measured are the five above, on six stages.
 - The ride height 4 cm lower (`--ride -2`) with the keys driver at 0.85 sent the electric car on Earth's mill-race
-  through the air for 5.9 s; at tick 32 427 (5420 m) its charge, its pack's, motors' and brakes' heat and its speed
-  became NaN, and from then it was reset every tick for being off the road (167 580 resets in 200 000 ticks) and did
-  not finish. A reset does not clear the NaN. Not looked into here (`src/sim/` is the reference's and was not
-  changed).
+  through the air for 5.9 s, its numbers went to NaN and it was reset at every tick and did not finish. Since then a
+  reset puts back every number that is not finite, and the race finishes (585.1 s, 7 resets): `driving.md`, "A car
+  whose numbers went wrong was put back for ever".
+- Open, to decide: the recommendation is for the game's own drivers, so it is the car as built with no wing on every
+  world, and the wing's line says about what a wing at half would save a driver who uses its grip. For such a driver
+  the runs above with the air in the pace favour a wing on Titan and under the domes. Whether the menu should
+  recommend for that driver there is not decided.

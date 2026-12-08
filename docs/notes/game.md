@@ -18,6 +18,9 @@ Other worlds and cars, Super-Earth and Own are in `cars-and-worlds.md`; the Refe
 
 ## The menu
 
+The menu as it is now is in `menu.md`. What this section says of the choice, its address and `begin` holds; what it
+says of the panel's rows, the keys and the smoke is the menu as it was until 2026-12-08.
+
 The menu (the plan puts it between steps 9 and 10, which need it): done, on 2026-12-08. A choice is pure data
 (`src/game/choice.ts`): `choiceOf` reads it from the address's keys (`CHOICE_KEYS`: stage, world, car, wing,
 weather, hour, setup; since then rally, day, land, reverse, the setup's five, ride, springs, brakes, diff and

@@ -12,7 +12,7 @@ import { clamp, type Quat, type Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { NO_SHADOW_LAYER, dropGeometry, dropMaterial, glassMaterial, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { PAINT_GLOSS } from './brdf.ts';
-import { OUTER, SCREEN, WIPER, dropsAt, onScreen, wiperAngle } from './glass.ts';
+import { OUTER, SCREEN, WIPER, dropQuads, onScreen, wiperAngle } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import {
   CG, DIALS, DIAL_SPEED, PANEL_AT, PANEL_LEAN, SEGMENTS, WHEEL_HUB, WHEEL_LEAN, buildBrakeGlow, buildCarBody, buildCockpit, buildDials, buildGlass, buildNeedle, buildSegments, buildSteeringWheel, buildWheel,
@@ -143,15 +143,8 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
         segments.forEach((s, i) => { s.visible = on.includes('abcdefg'[i]!); });
         body.updateMatrix(); toCar.copy(body.matrix).invert().premultiply(lift);      // the group stands at the world's origin
         if (rain) {
-          // each drop a square on the glass's outside, as wide as the drop, in the screen's axes
-          const n = dropsAt(time, drops), S = SCREEN, off = OUTER + DROP_LIFT;
-          for (let i = 0; i < n; i++) {
-            const x = drops[i * 3]!, w = drops[i * 3 + 1]!, r = drops[i * 3 + 2]!;
-            for (let c = 0; c < 4; c++) {
-              const cx = x + (c === 1 || c === 2 ? r : -r), cw = w + (c >= 2 ? r : -r), o = i * 12 + c * 3;
-              for (let k = 0; k < 3; k++) dropAt[o + k] = S.at[k]! + S.across[k]! * cx + S.up[k]! * cw + S.out[k]! * off - (k === 1 ? CG : 0);
-            }
-          }
+          // each drop a square on the glass's outside, as wide as the drop (glass.ts)
+          const n = dropQuads(time, drops, OUTER + DROP_LIFT, CG, dropAt);
           dropG.setDrawRange(0, n * 6); dropG.getAttribute('position').needsUpdate = true;
         }
       }

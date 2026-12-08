@@ -116,11 +116,29 @@ then RESUME on a rally's tyres comes back to them with the focus kept, RESUME on
 leaves it paused, and START writes the choice into the address. Not seen: a real graphics card, Firefox, Safari, a
 real gamepad and a finger on a real phone.
 
+## Joined (2026-12-08)
+
+The chart of the worlds (`menu-atlas.md`), a stage's route (`menu-route.md`) and the recommendation
+(`menu-recommend.md`) are their own parts; the menu was first seen with stubs of them. Joined, and seen in headless
+Chrome: at 1280×720 the hub, the chart on Earth and on LHS 1140 b (the chart takes the space beside the card, which
+covers no world), the stage with its route, the setup on Earth (the set up row struck) and on the Moon (the table of
+the car as on Earth and as set up), the custom world and the event; at 390×844 the hub, the chart with its rows under
+it, the stage and the setup. A world's card has each fact once and how it drives as its note; a stage's card leaves
+the climb and the descent to its route.
+
+`npm run smoke` drives it from `window.hairpin.menu()`: the hub on the bare address; the picture following the choice
+to the Moon with nothing started and no address written; the chart, where ← → choose and Esc puts the world back;
+RESUME going on with the race behind the menu; the Moon's cars with the three struck and why; a stage chosen from the
+list; ten changes of stage with the graphics card holding what it held; the setup's preset going from the
+recommendation to the driver's own with stiffer springs; a rally's tyres, its service with a damper to repair, Esc
+from the service to the menu and back, and its result; and from the address a stage the other way, the stage of the
+day, a landform, and a stage, a world and a build of the driver's own.
+
+Fixed after a review: a struck row does not step (on Earth the set up row changed the best time's key); a number
+between the steps (`?mass=1.1`, `?gravity=4.2`) is shown and steps to the step past it; more air on a world with none
+is not a custom world.
+
 ## Not done
 
-- The chart of the worlds, a stage's route and the recommendation are drawn or worked out by their own parts; when
-  this was written they were stubs, so the map was seen with grey circles, and the setup's recommendation was the
-  car as built everywhere.
-- The service was seen with nothing to repair only: its rows of repairs are the same rows as the tyres', but were
-  not seen with a damaged car.
+- A real graphics card, Firefox, Safari, a real gamepad and a finger on a real phone were not seen.
 - A choose-one screen chooses on the first tap, so on a phone a card is read only after the choice.
