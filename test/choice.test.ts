@@ -31,7 +31,7 @@ function before(query: URLSearchParams) {
 const ADDRESSES = [
   '', 'setup=earth', 'world=lhs1140b', 'wing=0.5', 'weather=rain&hour=night', 'stage=5', 'stage=3', 'stage=1&world=moon&car=electric',
   'camera=bonnet', 'at=1200', 'world=moon', 'world=moon&stage=3&car=classic', 'world=mars&car=front&setup=earth', 'world=titan&wing=1',
-  'stage=1&weather=rain', 'stage=2&weather=fog&hour=low', 'world=moon&weather=rain', 'stage=4&hour=night', 'stage=7&world=lhs1140b',
+  'stage=1&weather=rain', 'stage=2&weather=fog&hour=low', 'world=moon&weather=rain', 'world=mars&weather=dust', 'world=titan&weather=dust', 'world=mars&weather=dust&hour=low', 'weather=dust', 'world=moon&weather=dust', 'stage=4&hour=night', 'stage=7&world=lhs1140b',
   'stage=99', 'stage=-3', 'stage=x', 'stage=2.6', 'world=pluto', 'car=bus', 'wing', 'wing=', 'wing=x', 'wing=7', 'wing=0', 'weather=snow', 'hour=dusk',
 ];
 
@@ -58,16 +58,24 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'track', 'way', 'rally', 'world', 'planet', 'car', 'build', 'wing', 'weather', 'hour', 'setup']);
   // on the Moon its crater rim is offered after the courses; the track, the planet and the build have two items each,
   // as the setup has
-  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + 2 + RALLIES.length + WORLDS.length + 2 + VEHICLES.length + 2 + 4 + 3 + 3 + 2);
+  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + 2 + RALLIES.length + WORLDS.length + 2 + VEHICLES.length + 2 + 4 + 4 + 3 + 2);
   // on the Moon only the electric car runs, and it is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);
   assert.deepEqual(cars.items.filter(i => i.off).map(i => i.choice.car), ['rally-car', 'classic', 'front']);
   assert.equal(stepRow(cars.items, 1), -1, 'nothing else can be chosen');
   assert.deepEqual(reasonsOf(cars), ['Its engine needs oxygen in the air, and the air of Moon has too little.']);
-  // the weather asked is not offered: the run is clear, and rain and fog are struck for one reason
+  // the weather asked is not offered: the run is clear; rain and fog are struck for one reason, and dust for its own
   assert.equal(row('weather').items.find(i => i.current)!.name, 'Clear');
-  assert.equal(reasonsOf(row('weather')).length, 1);
+  assert.deepEqual(reasonsOf(row('weather')), ['Rain and fog are modelled on Earth only.', 'Dust hangs in air, and there is none here.']);
+  // on Mars a storm of dust is offered, by day and at night, and kept apart; on Earth it is struck
+  const mars = rowsOf({ ...FIRST_CHOICE, world: 'mars', weather: 'dust', hour: 'night' }).find(r => r.label === 'weather')!;
+  assert.deepEqual(mars.items.map(i => [i.name, i.current, !!i.off]), [['Clear', false, false], ['Rain', false, true], ['Fog', false, true], ['Dust', true, false]]);
+  const storm = resolve(choiceOf(new URLSearchParams('world=mars&weather=dust&hour=night')));
+  assert.equal(storm.env.id, 'mars-dust-night'); assert.equal(storm.unoffered, ''); assert.equal(storm.key, 'north-cut/mars-dust-night/electric/own');
+  assert.deepEqual(paramsOf(storm.choice), [['world', 'mars'], ['weather', 'dust'], ['hour', 'night']]);
+  assert.match(resolve({ ...FIRST_CHOICE, weather: 'dust' }).unoffered, /deserts/);
+  assert.equal(resolve({ ...FIRST_CHOICE, world: 'titan', weather: 'dust', stage: 3 }).conditions.weather, 'clear', 'none under a dome');
   // under a dome every car runs; the stage row has nothing current, and a step goes to its first or its last
   const dome = rowsOf({ ...moon, stage: 3 });
   assert.ok(dome.find(r => r.label === 'car')!.items.every(i => !i.off));

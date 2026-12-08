@@ -2,7 +2,8 @@
 // (src/render/far-land.ts) against the land of the stage that it carries on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLACES, RGB_UM, SOLAR_CONSTANT, SURROUND, henyeyGreenstein, lightAt, luminance, twoStream, type Lighting } from '../src/render/light.ts';
+import { LOW_SUN, PLACES, RGB_UM, SOLAR_CONSTANT, SURROUND, beamThrough, henyeyGreenstein, lightAt, luminance, twoStream, type Lighting } from '../src/render/light.ts';
+import { rng } from '../src/sim/util.ts';
 import { shadowBox } from '../src/render/shadow-box.ts';
 import { FAR_REACH, buildFarLand } from '../src/render/far-land.ts';
 import { DOME_STAGES, MOUNTAIN_STAGES, STAGES, gridH } from '../src/sim/stage.ts';
@@ -40,6 +41,60 @@ test('the two-stream layer keeps the light that it does not absorb, and is clear
   close(1 - twoStream(0.01, 1, 0).t, 0.01, 0.01, 'thin');
   // Henyey-Greenstein is a probability over the sphere
   for (const g of [0, 0.5, 0.673]) { let s = 0; const n = 20000; for (let i = 0; i < n; i++) { const c = -1 + (i + 0.5) * 2 / n; s += henyeyGreenstein(c, g) * 2 * Math.PI * 2 / n; } close(s, 1, 1e-3, 'phase function g ' + g); }
+});
+
+/** A Monte Carlo count: the share of the photons of a beam, coming in at the cosine `mu0`, that leave a layer of
+ *  optical depth `tau` at its bottom, scattered by Henyey-Greenstein's function with the asymmetry g and kept with
+ *  the albedo w at each scattering (carried as a weight). Nothing comes back from below. */
+function photonsThrough(tau: number, w: number, g: number, mu0: number, n: number, next: () => number): number {
+  let through = 0;
+  for (let i = 0; i < n; i++) {
+    let z = 0, uz = mu0, ux = Math.sqrt(1 - mu0 * mu0), uy = 0, weight = 1;
+    for (;;) {
+      z += -Math.log(1 - next()) * uz;
+      if (z >= tau) { through += weight; break; }
+      if (z < 0) break;
+      weight *= w;
+      if (weight < 1e-6) break;
+      const xi = next(), ct = g === 0 ? 2 * xi - 1 : (1 + g * g - ((1 - g * g) / (1 - g + 2 * g * xi)) ** 2) / (2 * g);
+      const st = Math.sqrt(Math.max(0, 1 - ct * ct)), ph = 2 * Math.PI * next(), cp = Math.cos(ph), sp = Math.sin(ph);
+      if (Math.abs(uz) > 0.99999) { ux = st * cp; uy = st * sp; uz = ct * Math.sign(uz); }
+      else { const d = Math.sqrt(1 - uz * uz), nx = st * (ux * uz * cp - uy * sp) / d + ux * ct, ny = st * (uy * uz * cp + ux * sp) / d + uy * ct; uz = -st * cp * d + uz * ct; ux = nx; uy = ny; }
+    }
+  }
+  return through / n;
+}
+
+test('what gets through a layer from a beam: all of it with no layer, the closed form with no absorption, and a Monte Carlo count', () => {
+  assert.equal(beamThrough(0, 0.9, 0.5, 0.5), 1);
+  for (const [tau, w, g, mu] of [[0.3, 0.9, 0.5, 0.78], [8.5, 0.92, 0.673, 0.12], [30, 1, 0.85, 0.02], [1500, 0.99, 0.85, 0.02]] as const) {
+    const t = beamThrough(tau, w, g, mu);
+    assert.ok(t >= Math.exp(-tau / mu) && t <= 1 && Number.isFinite(t), `τ ${tau}: no less than the beam itself, no more than all: ${t}`);
+    assert.ok(beamThrough(tau, w - 0.05, g, mu) < t, 'less with more absorption');
+  }
+  // no absorption: the closed form, which the form for an absorbing layer goes to
+  for (const [tau, g, mu] of [[1, 0.6, 0.5], [30, 0.85, 0.78], [0.3, 0, 0.12]] as const) {
+    const ts = (1 - g * g) * tau, gs = g / (1 + g);
+    close(beamThrough(tau, 1, g, mu), ((2 / 3 + mu) + (2 / 3 - mu) * Math.exp(-ts / mu)) / (4 / 3 + (1 - gs) * ts), 1e-12, 'no absorption');
+    close(beamThrough(tau, 1 - 2e-7, g, mu), beamThrough(tau, 1, g, mu), 1e-4, 'the limit');
+  }
+  // no jump where kμ passes 1
+  for (const w of [0.5, 0.7, 0.9]) for (let mu = 0.3, was = beamThrough(3, w, 0.3, 0.3); mu <= 1; mu += 0.0005) { const t = beamThrough(3, w, 0.3, mu); assert.ok(Math.abs(t - was) < 2e-3, `w ${w} μ ${mu}`); was = t; }
+  // against the photons: the air of Earth and Mars, the storm of Mars, Titan's haze, a fog and a raincloud, with the
+  // sun 51° up, 30° up and 7° up. The limits leave room for the count's own scatter, 1 to 2% with 40,000 photons: counted
+  // with 400,000 the form is within 3% with the sun high (5% where less than a twentieth gets through), 8% at 30°, and
+  // 2 to 21% over at 7°
+  const next = rng(7), cases: [string, number, number, number][] = [
+    ['Earth, green', 0.29, 0.997, 0.47], ['Mars, red', 0.6, 0.975, 0.673], ['Mars, blue', 0.6, 0.69, 0.673], ['the storm, red', 8.5, 0.975, 0.673],
+    ['the storm, green', 8.5, 0.92, 0.673], ['the storm, blue', 8.5, 0.87, 0.673], ['Titan, green', 8, 0.93, 0.65], ['fog', 2.9, 1, 0.85], ['a raincloud', 30, 1, 0.85],
+  ];
+  for (const [mu, loose] of [[0.777, 0.2], [0.5, 0.2], [0.122, 0.3]] as const) for (const [name, tau, w, g] of cases) {
+    const counted = photonsThrough(tau, w, g, mu, 40000, next), t = beamThrough(tau, w, g, mu);
+    close(t, counted, mu > 0.7 && counted > 0.05 ? 0.07 : loose, `${name}, the sun at μ ${mu}`);
+  }
+  // so a low sun's light under the storm of Mars is not red alone, as the old slant depth had it (green a millionth)
+  const storm = lightAt(PLACES.mars!, LOW_SUN, { dust: PLACES.mars!.storm! }), lv = level(storm);
+  assert.ok(lv[1] > 0.1 * lv[0] && lv[2] > 0.02 * lv[0], `${lv}`);
 });
 
 test('each world has the light its air gives: a black sky with no air, a blue one on Earth, butterscotch on Mars, orange on Titan', () => {

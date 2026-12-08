@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FOG_VISIBILITY, KOSCHMIEDER, LAMP_CD, LAMP_SPREAD, LOW_SUN, MOON_DIR, MOON_LUX, NIGHT_WHITE_LUX, PLACES, RAIN_VISIBILITY, SUN, lampLux, lightAt, lightIn,
+  FOG_VISIBILITY, KOSCHMIEDER, LAMP_CD, LAMP_SPREAD, LOW_SUN, MARS_STORM_TAU, MARS_STORM_VISIBILITY, MOON_DIR, MOON_LUX, NIGHT_WHITE_LUX, PLACES, RAIN_VISIBILITY, SUN,
+  lampLux, lightAt, lightIn,
   luminance, type Lighting,
 } from '../src/render/light.ts';
 import { DROP_FALL, RAIN_BELOW, RAIN_HALF, RAIN_TALL, SHUTTER, createRain, stepRain } from '../src/render/rain.ts';
@@ -42,6 +43,43 @@ test('rain\'s overcast takes the sun\'s beam and leaves an even sky, a fraction 
   // the exposure adapts; the light itself, against a clear day's: an overcast lets through some 10 to 30%
   const share = clear.exposure / L.exposure;
   assert.ok(share > 0.1 && share < 0.35, `an overcast lets ${share.toFixed(3)} of a clear day's light through`);
+});
+
+test('a storm of dust: the optical depth and the visibility that were measured on Mars, no beam, an even and redder sky', () => {
+  const mars = PLACES.mars!, DUST = { weather: 'dust', hour: 'day' } as const;
+  // Mars: the air's dust and the storm's are 8.5 together, and a black object 2.7 km away keeps 2% of its contrast
+  for (let c = 0; c < 3; c++) close(mars.air!.tau[c]! + mars.storm!.tau[c]!, MARS_STORM_TAU, 1e-12, 'the optical depth');
+  const M = lightIn(mars, DUST), clear = lightAt(mars, SUN);
+  for (let c = 0; c < 3; c++) close(Math.exp(-M.extinction[c]! * MARS_STORM_VISIBILITY), 0.02, 1e-9, 'the contrast at the visibility');
+  // the beam is the sun's through all of it, by Beer-Lambert: too little for a shadow or a disc
+  close(M.sun[1] / M.exposure, clear.sun[1] / clear.exposure * Math.exp(-(MARS_STORM_TAU - mars.air!.tau[1]!) / SUN[1]), 1e-9, 'the beam');
+  assert.ok(luminance(M.sun) < 0.05); assert.deepEqual(M.disc, [0, 0, 0]);
+  close(luminance(M.zenith), luminance(M.horizon), 0.01, 'the sky is even');
+  // the dust takes more of the blue than of the red: the light is redder than a clear day's, and there is less of it
+  const lit = level(M), was = level(clear);
+  assert.ok(lit[0] / lit[2] > 3 * was[0] / was[2], 'redder'); assert.ok(lit[0] / lit[1] > was[0] / was[1]);
+  // an orange brown, not a red alone: the green is a fifth of the red or more, and the blue falls by less than the 97%
+  // that the ultraviolet fell by
+  assert.ok(lit[0] / lit[1] < 5, `${(lit[0] / lit[1]).toFixed(2)} parts red to one of green`);
+  assert.ok(1 - (lit[2] / M.exposure) / (was[2] / clear.exposure) < 0.97, 'the blue falls by less than the ultraviolet did');
+  // the sky near the horizon reddens as in Guzewich et al.'s Figure 2, from sol 2075 (optical depth 0.78, the sun 34°
+  // up) to sol 2085 (8.5, 60° up): 2.2 times against the green and 3.9 times against the blue
+  const sunAt = (up: number): Vec3 => [Math.cos(up * Math.PI / 180), Math.sin(up * Math.PI / 180), 0];
+  const sky = (tau: number, up: number): Vec3 => lightAt(mars, sunAt(up), { dust: { ...mars.storm!, tau: mars.air!.tau.map(t => tau - t) as Vec3 } }).horizon;
+  const before = sky(0.78, 33.6), peak = sky(MARS_STORM_TAU, 60);
+  close((peak[0] / peak[1]) / (before[0] / before[1]), 3.255 / 1.475, 0.05, 'red against green');
+  close((peak[0] / peak[2]) / (before[0] / before[2]), 7.232 / 1.840, 0.05, 'red against blue');
+  // with a low sun the storm's light is the same orange brown, a little redder, and not red alone: the colour of what
+  // gets through a thick layer hardly depends on where the sun stands
+  const low = level(lightIn(mars, { weather: 'dust', hour: 'low' }));
+  assert.ok(low[0] / low[1] > lit[0] / lit[1] && low[0] / low[1] < 1.5 * lit[0] / lit[1], `${(low[0] / low[1]).toFixed(2)} parts red to one of green with a low sun`);
+  assert.ok(low[0] / low[2] < 2 * lit[0] / lit[2]);
+  const share = clear.exposure / M.exposure;
+  assert.ok(share > 0.02 && share < 0.5, `the storm lets ${share.toFixed(3)} of a clear day's brightest light through`);
+  // at night the storm is over the night's light, at the lamps' exposure; a place with no storm keeps its clear sky
+  const night = lightIn(mars, { weather: 'dust', hour: 'night' }), clearNight = lightIn(mars, { weather: 'clear', hour: 'night' });
+  assert.equal(night.exposure, clearNight.exposure); assert.equal(night.lamps, clearNight.lamps); assert.ok(level(night)[0] < level(clearNight)[0]);
+  for (const id of ['earth', 'moon', 'titan', 'lhs1140b']) assert.deepEqual(lightIn(PLACES[id]!, DUST), lightAt(PLACES[id]!, SUN), id);
 });
 
 test('a low sun\'s beam crosses more air, and is redder by Beer-Lambert', () => {

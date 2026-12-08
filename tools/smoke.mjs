@@ -142,7 +142,7 @@ try {
     await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown');
     const moon = await menu();
     if (moon.focus !== 7 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
-      || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 0 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
+      || row(moon, 'weather').off.length !== 3 || row(moon, 'hour').off.length !== 0 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()).open && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
     const address = await evaluate('location.search'), status = await text('status');
@@ -284,7 +284,7 @@ try {
     await keysIn('Escape');
     const ownMenu = await until('the menu on the own stage', async () => { const m = await menu(); return m.open && m; }, 20);
     if (ownEnv !== 'Earth · changed gravity 5 m/s² · air 2.4 kg/m³ · −23 °C' || row(ownMenu, 'track').on[0] !== 'Own' || row(ownMenu, 'planet').on[0] !== 'Own' || row(ownMenu, 'build').on[0] !== 'Own'
-      || row(ownMenu, 'stage').on.length || row(ownMenu, 'weather').off.length !== 2 || !/^OWN STAGE · 3 km of tarmac/.test(ownMenu.about)) problems.push('the driver\'s own stage, world and build are not as they should be: ' + ownEnv + ' ' + JSON.stringify(ownMenu));
+      || row(ownMenu, 'stage').on.length || row(ownMenu, 'weather').off.length !== 3 || !/^OWN STAGE · 3 km of tarmac/.test(ownMenu.about)) problems.push('the driver\'s own stage, world and build are not as they should be: ' + ownEnv + ' ' + JSON.stringify(ownMenu));
     await keysIn('ArrowDown', 'ArrowDown', 'ArrowRight');
     const track = await until('the own stage\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'surface' && m; }, 20);
     await keysIn('ArrowDown', 'ArrowRight');

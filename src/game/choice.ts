@@ -199,7 +199,7 @@ export interface Item { name: string; choice: Choice; current: boolean; off: str
 export interface Row { label: string; items: Item[] }
 
 const WINGS = [['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]] as const;
-const WEATHER_NAMES: readonly [string, Weather][] = [['Clear', 'clear'], ['Rain', 'rain'], ['Fog', 'fog']];
+const WEATHER_NAMES: readonly [string, Weather][] = [['Clear', 'clear'], ['Rain', 'rain'], ['Fog', 'fog'], ['Dust', 'dust']];
 const HOUR_NAMES: readonly [string, Hour][] = [['Day', 'day'], ['Low sun', 'low'], ['Night', 'night']];
 
 /** The menu's rows for a choice: the stages (the mountain and the road stages among them, numbered after the courses
@@ -232,7 +232,7 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     { label: 'build', items: [{ name: 'Standard', choice: { ...c, ...STANDARD }, current: standard(c), off: '' }, { name: standard(c) ? 'Change' : 'Own', choice: c, current: !standard(c), off: '' }] },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
     { label: 'wing', items: WINGS.map(([name, x]) => ({ name, choice: { ...c, wing: x }, current: x === c.wing, off: '' })) },
-    // the weather on Earth's open courses, with no rain on snow; the hour on every open course of a world that turns
+    // the weather on a world's open courses: Earth's rain and fog, with no rain on snow, and the dust of Mars; the hour on every open course of a world that turns
     { label: 'weather', items: WEATHER_NAMES.map(([name, x]) => ({ name, choice: { ...c, weather: x }, current: x === w.weather, off: notOffered(r.world, surface, dome, x, w.hour) })) },
     { label: 'hour', items: HOUR_NAMES.map(([name, x]) => ({ name, choice: { ...c, hour: x }, current: x === w.hour, off: notOffered(r.world, surface, dome, w.weather, x) })) },
     // the driver's setup: as built, or the driver's own, which the page sets on a screen of its own (tuneRows)

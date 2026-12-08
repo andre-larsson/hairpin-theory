@@ -14,8 +14,9 @@
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
-//   ?weather=rain   rain or fog, on Earth's open courses, and ?hour=low or night, on the open courses of every world
-//                   that turns under its star; each hour has its temperature (src/sim/environment.ts: notOffered)
+//   ?weather=rain   rain or fog, on Earth's open courses, or dust, a storm of it on the open courses of Mars;
+//                   and ?hour=low or night, on the open courses of every world that turns under its star;
+//                   each hour has its temperature (src/sim/environment.ts: notOffered)
 //   ?track=gravel   a stage of the driver's own, on gravel, tarmac or snow (src/game/own.ts), with ?km=7.5 (1.5 to
 //                   12), ?layout=3 (1 to 9999: each another road), and steps: ?corners (−2 fastest to 2 tightest),
 //                   ?width (−1 to 1), ?hills (−1 to 1), ?crests (−1 to 1), ?extras (0 to 2), ?trees (0 forest to 2 open)

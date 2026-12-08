@@ -25,35 +25,50 @@ export interface Environment {
   readonly conditions?: Conditions;
 }
 
-/** The weather: clear, rain (a wet road: `WET` in stage.ts, and an overcast sky), or fog (the light only: the road
- *  stays dry). */
-export type Weather = 'clear' | 'rain' | 'fog';
+/** The weather: clear, rain (a wet road: `WET` in stage.ts, and an overcast sky), fog (the light only: the road
+ *  stays dry), or dust (a storm of the world's own dust, on Mars; the light only, as render/light.ts has it:
+ *  the wind that raises it is left out, and the air stands still as in every weather). */
+export type Weather = 'clear' | 'rain' | 'fog' | 'dust';
 /** The hour: day (the sun at 51°), a low sun (7°), or night (the moon, and the car's lamps). */
 export type Hour = 'day' | 'low' | 'night';
 export interface Conditions { readonly weather: Weather; readonly hour: Hour }
-export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog'];
+export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog', 'dust'];
 export const HOURS: readonly Hour[] = ['day', 'low', 'night'];
 
 /** A world in some weather and at some hour: a new id (`earth-rain-night`), so that a best time in the rain is kept
  *  apart from a dry one. A clear day is the world itself. The temperature is the hour's (Environment.hours); rain and
- *  fog leave it (a warm rain: chosen). */
+ *  fog leave it (a warm rain: chosen), and so does dust (under a storm the day is colder and the night warmer: left
+ *  out). */
 export function inConditions(world: Environment, c: Conditions): Environment {
   if (c.weather === 'clear' && c.hour === 'day') return world;
   const id = [world.id, c.weather === 'clear' ? '' : c.weather, c.hour === 'day' ? '' : c.hour].filter(Boolean).join('-');
   return Object.freeze({ ...world, id, conditions: c, temperature: c.hour === 'day' ? world.temperature : world.hours?.[c.hour] ?? world.temperature });
 }
+/** Why a world has no storm of dust, by its id. Mars has them (render/light.ts: MARS_STORM, and why Titan's would
+ *  not show); the Moon has no air. */
+const NO_DUST: Readonly<Record<string, string>> = {
+  earth: 'Earth\'s dust storms rise from deserts and dry fields, and these courses are on neither.',
+  titan: 'Titan\'s dust storms, as Cassini saw them, are thin: under its haze they would not show from the road.',
+  lhs1140b: 'LHS 1140 b is under snow and ice: it has no dust to raise.',
+};
 /** Why a weather or an hour is not offered on a course, or '' where it is. The hours are every world's that turns
- *  under its star; the weather is Earth's as it is (rain and fog are of its air and its water: not on another world,
- *  nor on an Earth with another gravity, air or temperature, ownWorld); under a dome the light is the panels' and
- *  there is no weather; and rain on snow is slush, which is not modelled. The hour's reason comes before the
- *  weather's. */
+ *  under its star; the weather is a world's as it is (not on a world with another gravity, air or temperature,
+ *  ownWorld): rain and fog are of Earth's air and its water, and a storm of dust is of Mars (NO_DUST), on
+ *  every surface (the frost of Mars lies under its storms too); under a dome the light is the panels' and there is no
+ *  weather; and rain on snow is slush, which is not modelled. The hour's reason comes before the weather's. */
 export function notOffered(world: Environment, surface: string, dome: boolean, w: Weather, h: Hour): string {
   if (w === 'clear' && h === 'day') return '';
   if (dome) return 'Under a dome there is no weather, and the light is the panels\'.';
   if (h !== 'day' && !world.hours) return `${world.name} keeps one face to its star, which stands still in its sky: it has one hour.`;
   if (w === 'clear') return '';
+  if (w === 'dust') {
+    const home = world.id.split('-')[0]!;
+    if (world.id !== home) return `Weather is modelled on ${world.name} as it is.`;
+    if (!(world.airDensity > 0)) return 'Dust hangs in air, and there is none here.';
+    return NO_DUST[home] ?? '';
+  }
   if (world.id.startsWith('earth-')) return 'Weather is modelled on Earth as it is.';
-  if (world.id !== 'earth') return 'Weather is modelled on Earth only.';
+  if (world.id !== 'earth') return 'Rain and fog are modelled on Earth only.';
   if (w === 'rain' && surface === 'snow') return 'Rain on snow is slush, which is not modelled.';
   return '';
 }

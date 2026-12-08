@@ -46,10 +46,16 @@ export interface Place {
   ground: Vec3;
   /** Earth's sky has clouds in it. */
   clouds: boolean;
+  /** What a storm of dust adds to its air (the weather 'dust': sim/environment.ts); none: it has no such storm. */
+  storm?: Air;
   /** Its night: the light of the brightest thing in its night sky on level ground, lux, and how large that thing's
    *  disc is, as a multiple of the sun's from there (0: no disc, the stars' light). None: Earth's full moon. */
   night?: { lux: number; disc: number };
 }
+
+/** Koschmieder's constant: a black object is seen against the horizon while its contrast is above 0.02, the eye's
+ *  threshold, which it falls to at the visibility V = ln(1/0.02) / β = 3.912 / β. */
+export const KOSCHMIEDER = Math.log(1 / 0.02);
 
 // Earth: molecules (Rayleigh) and a continental aerosol.
 // Rayleigh optical depth at sea level: Hansen & Travis 1974 (Space Sci. Rev. 16, 527), eq. 2.29, λ in µm.
@@ -84,10 +90,44 @@ const MARS_AIR: Air = { tau: [0.6, 0.6, 0.6], albedo: [0.975, 0.797, 0.69], g: [
 // 56, 669, as given by Barth 2018, Astron. J. 156, 247), by a power law between them. Single-scattering albedo 0.96 in
 // the red (the value of Tomasko's model) and less toward blue, where the haze absorbs: the fall to 0.86 at 450 nm is
 // an assumption, as are the asymmetry, 0.65, and the haze's height near the ground, 80 km (Tomasko's model changes at
-// 80 km). With these, about 15% of the green light that reaches the top of the haze gets to the ground; Tomasko et
-// al. give about 10% of all sunlight, against 57% on Earth.
+// 80 km). With these, 11% of the green light that reaches the top of the haze gets to the ground with the sun 51° up
+// (25% of the red, 1% of the blue); Tomasko et al. give about 10% of all sunlight, against 57% on Earth.
 const titanTau = (um: number): number => 8 * (um / 0.55) ** -(Math.log(8 / 2.7) / Math.log(1.08 / 0.55));
 const TITAN_AIR: Air = { tau: RGB_UM.map(titanTau) as Vec3, albedo: [0.96, 0.93, 0.86], g: [0.65, 0.65, 0.65], height: 80000 };
+// A storm of dust on Mars: the global storm of 2018 as Curiosity had it in Gale crater (Guzewich et al. 2019, Geophys.
+// Res. Lett. 46, 71, read in NASA's copy). The optical depth, from Mastcam's pictures of the sun at 880 nm, was 0.6 to
+// 0.7 before the storm and 8.5 at its peak, on sol 2085; the horizontal visibility, "the distance to the farthest
+// discernable object", fell to about 2.7 km on sol 2094, as the dust settled lower (its Figure 1 has an optical depth
+// near 7 by then). The storm here is at its worst in both: it adds what brings the clear day's 0.6 to 8.5, in every
+// channel as the clear day's is, and the visibility is taken as Koschmieder's, which puts the storm's dust lower than
+// the clear day's: over 5.6 km (mixed through the scale height, 8.5 would leave 5.1 km of visibility).
+// What the storm's dust absorbs is fitted to the paper's Figure 2, Mastcam's pictures toward the crater's rim: the sky
+// near the horizon was 1.48 parts red to one of green and 1.84 to one of blue on sol 2075 (optical depth 0.78), and
+// 3.26 and 7.23 on sol 2085 (the figure's pixels in the PDF, taken as sRGB: an assumption; with it and the clear day's
+// albedos this model gives 1.47 and 1.88 for sol 2075). The red keeps the clear day's albedo, and the green and the blue
+// have what makes the horizon redden by as much between those sols, 2.2 and 3.9 times, with the sun where it stood
+// (34° and 60° up): 0.92 and 0.87. With the clear day's 0.797 and 0.69 it reddens 9 and 23 times, to a red that the
+// figure does not show. These are albedos for this model, not a measurement of the grains (which were larger in the
+// storm, 4 µm against 1.5: the same paper). The figure's other sols were not fitted, and say how far to trust it:
+// at optical depths of 1.4 to 2.1 the clear day's albedos are nearer to them (1.2 to 1.6 times, against the figure's
+// 1.1 to 1.3: too red with a low sun) and the storm's dust reddens too little (1.02 to 1.2 times); on sol 2108, at
+// 5.4, the storm's dust gives 1.5 and 1.9 times where the figure has 1.7 and 2.5. One albedo does not fit every panel
+// in this model: either the dust absorbed less for its optical depth the thicker the storm was, or the panels were
+// not all processed alike (the red is 238 to 246 of 255 in every one), or they are not sRGB. The storm here is the
+// peak's. A check: under the storm the
+// light on level ground falls by 74% in the red, 91% in the green and 95.5% in the blue against a clear day's; the
+// paper has the ultraviolet fall by about 97% (the REMS photodiodes: 1,400 to 1,500 nA before, 40 nA in the storm),
+// and says that the dust absorbs more there than in the visible, so the blue should fall by less than that, as it does.
+export const MARS_STORM_TAU = 8.5, MARS_STORM_VISIBILITY = 2700;
+const MARS_STORM: Air = {
+  tau: MARS_AIR.tau.map(t => MARS_STORM_TAU - t) as Vec3, albedo: [MARS_AIR.albedo[0], 0.92, 0.87], g: MARS_AIR.g,
+  height: (MARS_STORM_TAU - MARS_AIR.tau[1]) / (KOSCHMIEDER / MARS_STORM_VISIBILITY - MARS_AIR.tau[1] / MARS_AIR.height),
+};
+// Titan has storms of dust too, and they are thin: Cassini saw three short brightenings over the dune fields of its
+// equator near the equinox of 2009, best fitted by clouds of solid organic grains about 5 µm across, "optically thin,
+// with opacity ~0.5", with their tops no higher than 10 to 14 km (Rodriguez et al. 2018, Nature Geosci. 11, 727, read
+// in the authors' copy). Under a haze of 8 that is half a hundredth more of extinction over 10 km: from the road it
+// would not show, so Titan has no storm here (sim/environment.ts: NO_DUST).
 // LHS 1140 b: 1 bar of nitrogen at 250 K under 18.33 m/s² (an assumption: see sim/environment.ts). Molecules scatter
 // in proportion to how many stand over a square metre, p/g: 1000 hPa over 18.33 m/s² against Hansen & Travis's
 // 1013.25 hPa over 9.80665 m/s², 0.53 of Earth's. Nitrogen is taken to scatter as much per kilogram as Earth's air,
@@ -111,7 +151,7 @@ export const PLACES: Record<string, Place> = {
   // without the airglow (Wikipedia's "Orders of magnitude (illuminance)"); Phobos is left out. Titan's: what of that
   // its haze lets through, taken as a tenth (chosen); Saturn is left out.
   moon: { au: 1, radius: 1.7374e6, air: null, ground: [0.13, 0.12, 0.11], clouds: false, night: { lux: 45 * 0.1, disc: 3.67 } },
-  mars: { au: 1.524, radius: 3.3895e6, air: MARS_AIR, ground: [0.3, 0.17, 0.09], clouds: false, night: { lux: 0.0002, disc: 0 } },
+  mars: { au: 1.524, radius: 3.3895e6, air: MARS_AIR, storm: MARS_STORM, ground: [0.3, 0.17, 0.09], clouds: false, night: { lux: 0.0002, disc: 0 } },
   titan: { au: 9.58, radius: 2.5747e6, air: TITAN_AIR, ground: [0.17, 0.15, 0.12], clouds: false, night: { lux: 0.00002, disc: 0 } },
   // LHS 1140 b (sim/environment.ts): an M4.5 dwarf of 3096 ± 48 K and 0.2159 ± 0.0030 the Sun's radius, 0.0946 ±
   // 0.0017 AU away (Cadieux et al. 2024, ApJL 960, L3); the planet's radius 1.730 Earth radii. Snow everywhere.
@@ -159,9 +199,6 @@ export const LOW_SUN: Vec3 = over(7 * DEG, SUN), MOON_DIR: Vec3 = over(40 * DEG,
 /** A layer of water droplets over the place, a cloud or a fog: its optical depth, single-scattering albedo and
  *  asymmetry, the same in every channel, as droplets far larger than the light's wavelength are grey. */
 export interface Layer { tau: number; w: number; g: number }
-/** Koschmieder's constant: a black object is seen against the horizon while its contrast is above 0.02, the eye's
- *  threshold, which it falls to at the visibility V = ln(1/0.02) / β = 3.912 / β. */
-export const KOSCHMIEDER = Math.log(1 / 0.02);
 /** Water droplets scatter forward, with an asymmetry of about 0.85 (Mie, for cloud droplets: quoted from memory, not
  *  looked up), and absorb almost nothing in the visible (taken as nothing). */
 export const DROPLET_G = 0.85;
@@ -199,6 +236,30 @@ export function twoStream(tau: number, w: number, g: number): { t: number; r: nu
   if (l < 1e-9) return { t: 1 / (1 + g1 * tau), r: g1 * tau / (1 + g1 * tau) };      // no absorption: the limit
   const G = g2 / (g1 + l), e1 = Math.exp(-l * tau), e2 = e1 * e1, d = 1 - G * G * e2;
   return { t: (1 - G * G) * e1 / d, r: G * (1 - e2) / d };
+}
+/** The share of a beam's light that gets through a layer of optical depth `tau`, as the beam itself and as light
+ *  that the layer has scattered, for a beam that comes in at the cosine `mu` from straight down: the two-stream of
+ *  Meador & Weaver 1980 for a beam (their equation for the transmission, with the beam's own share added), with
+ *  Eddington's coefficients, γ1 = (7 − w(4 + 3g)) / 4, γ2 = −(1 − w(4 − 3g)) / 4, γ3 = (2 − 3gμ) / 4, after the delta
+ *  scaling of Joseph, Wiscombe & Weinman 1976 (J. Atmos. Sci. 33, 2452), which counts the forward peak of the
+ *  scattering, g² of it, as not scattered: τ(1 − wg²), w(1 − g²) / (1 − wg²), g / (1 + g). Both are written from
+ *  memory, not read; test/light.test.ts holds the result to a Monte Carlo count of photons through such a layer
+ *  (Henyey-Greenstein). Counted with 400,000 photons a case: with the sun 51° up it is within 3% where a twentieth
+ *  or more of the light gets through and within 5% where less does, with the sun 30° up within 8%, and with the sun
+ *  7° up it lets 2 to 21% too much through. Written with
+ *  falling exponentials only, so that a thick layer under a low sun does not overflow. With no absorption it is the
+ *  closed form ((2/3 + μ) + (2/3 − μ) e^(−τ/μ)) / (4/3 + (1 − g) τ), in the scaled τ and g. */
+export function beamThrough(tau: number, w: number, g: number, mu: number): number {
+  const f = g * g, t = (1 - w * f) * tau, ws = (1 - f) * w / (1 - w * f), gs = g / (1 + g);
+  if (!(t > 0)) return 1;
+  const em = Math.exp(-t / mu);
+  if (1 - ws < 1e-7) return ((2 / 3 + mu) + (2 / 3 - mu) * em) / (4 / 3 + (1 - gs) * t);
+  const g1 = (7 - ws * (4 + 3 * gs)) / 4, g2 = -(1 - ws * (4 - 3 * gs)) / 4, g3 = (2 - 3 * gs * mu) / 4, g4 = 1 - g3;
+  const a1 = g1 * g4 + g2 * g3, k = Math.sqrt(g1 * g1 - g2 * g2);
+  // where kμ is 1 the form is 0 / 0, with a limit: a step aside
+  const m = Math.abs(1 - k * mu) < 1e-6 ? mu * (1 + 2e-6) : mu, ek = Math.exp(-k * t), e2 = ek * ek;
+  const D = (1 - k * k * m * m) * ((k + g1) + (k - g1) * e2);
+  return em - ws / D * ((1 + k * m) * (a1 + k * g4) * em - (1 - k * m) * (a1 - k * g4) * e2 * em - 2 * k * (g4 + a1 * m) * ek);
 }
 /** Henyey-Greenstein phase function, per steradian. */
 export const henyeyGreenstein = (cos: number, g: number): number => (1 - g * g) / (4 * Math.PI * (1 + g * g - 2 * g * cos) ** 1.5);
@@ -246,9 +307,16 @@ export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lig
       const L = opt.layer, t = tau + L.tau, wt = (w * tau + L.w * L.tau) / t;
       gc = (gc * w * tau + L.g * L.w * L.tau) / (wt * t); tau = t; w = wt;
     }
+    if (opt.dust) {
+      // dust in the same column, by channel: mixed in as a layer is
+      const D = opt.dust, dt = D.tau[c]!, dw = D.albedo[c]!, t = tau + dt, wt = (w * tau + dw * dt) / t;
+      gc = (gc * w * tau + D.g[c]! * dw * dt) / (wt * t); tau = t; w = wt;
+    }
     const direct = Math.exp(-tau / mu);                                    // Beer-Lambert along the slant path
-    // all that gets down, from the two-stream with the slant depth for a hemisphere's mean path (μ̄ = 1/2)
-    const down = Math.max(direct, twoStream(tau / (2 * mu), w, gc).t);
+    // all that gets down: the beam, and what the air scatters out of it and on to the ground. (Until 2026-12-08 this was
+    // the two-stream for light from a hemisphere at the slant depth, τ / 2μ, which follows the slant all the way down:
+    // through a thick layer it took far too much under a low sun, and too little under a high one.)
+    const down = Math.min(1, Math.max(direct, beamThrough(tau, w, gc, mu)));
     // light that the ground sends back up, and the sky sends down again, and so on: 1 / (1 - R A)
     const back = 1 / (1 - twoStream(tau, w, gc).r * ground[c]!);
     beam.push(e0 * direct);
@@ -260,7 +328,7 @@ export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lig
     zenith.push(d / Math.PI * 2 * a / (a + b)); horizon.push(d / Math.PI * 2 * b / (a + b));
     // light scattered once out of the beam, to the eye near the sun (Henyey-Greenstein's peak in the shader)
     aureole.push(e0 * w * (1 - Math.exp(-tau)) * direct);
-    ext.push(air.tau[c]! / air.height + (opt.haze ?? 0));
+    ext.push(air.tau[c]! / air.height + (opt.haze ?? 0) + (opt.dust ? opt.dust.tau[c]! / opt.dust.height : 0));
     g = Math.max(g, gc);
   }
   let sun = beam as Vec3, sky = diffuse as Vec3, glowZenith = zenith as Vec3, glowHorizon = horizon as Vec3;
@@ -297,6 +365,8 @@ export interface LightOptions {
   snow?: boolean; dome?: boolean; bare?: boolean;
   /** A layer of droplets in the air (RAIN_CLOUD, a fog), and what it adds to the extinction near the ground, per metre. */
   layer?: Layer; haze?: number;
+  /** Dust that a storm adds to the air (Place.storm): its optical depth, and its haze near the ground from its height. */
+  dust?: Air;
   /** The exposure, from W/m²; none: a white level surface in full light at 1.0. */
   exposure?: number;
 }
@@ -304,11 +374,13 @@ export interface LightOptions {
 /** The light at a place in some weather and at some hour (sim/environment.ts: Conditions); with none, a clear day
  *  with the sun at 51°, which is lightAt's. Rain is an overcast with its rain's haze; fog a layer of droplets with a
  *  haze of its visibility (Koschmieder); a low sun is 7° up; night is the full moon's light, at the exposure of the
- *  road in the lamps' light. The sky has no clouds of its own under an overcast or in fog. */
+ *  road in the lamps' light. The sky has no clouds of its own under an overcast or in fog. Dust is the place's storm
+ *  (Place.storm) in its air: where the place has none, a clear sky. */
 export function lightIn(place: Place, c: Conditions | undefined, opt: LightOptions = {}): Lighting {
   const dir = c?.hour === 'low' ? LOW_SUN : c?.hour === 'night' ? MOON_DIR : SUN;
   const o: LightOptions = c?.weather === 'rain' ? { ...opt, layer: RAIN_CLOUD, haze: KOSCHMIEDER / RAIN_VISIBILITY }
-    : c?.weather === 'fog' ? { ...opt, layer: { tau: KOSCHMIEDER / FOG_VISIBILITY * FOG_DEPTH, w: 1, g: DROPLET_G }, haze: KOSCHMIEDER / FOG_VISIBILITY } : opt;
+    : c?.weather === 'fog' ? { ...opt, layer: { tau: KOSCHMIEDER / FOG_VISIBILITY * FOG_DEPTH, w: 1, g: DROPLET_G }, haze: KOSCHMIEDER / FOG_VISIBILITY }
+    : c?.weather === 'dust' && place.storm ? { ...opt, dust: place.storm } : opt;
   if (c?.hour !== 'night') return lightAt(place, dir, o);
   // the moon's light is the sun's, as much less as a full moon gives: its level light in a clear sky is MOON_LUX.
   // On another world, the light of what is in its night sky (Place.night), from where Earth's moon stands

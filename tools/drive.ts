@@ -5,7 +5,7 @@
 //   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--temperature 250]
 //                       [--setup earth] [--pack none]
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
-//                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog] [--hour day|low|night]
+//                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog|dust] [--hour day|low|night]
 //                       [--reverse]
 //
 // --gravity, --air and --temperature change the world's (in m/s², kg/m³ and K; src/sim/environment.ts: ownWorld, as the page's own
@@ -16,8 +16,8 @@
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
 // seconds) at --keys; both with aids and the automatic gearbox. --pack none drives the electric car with a pack
 // whose heat is not followed (the car as it was before its pack had one). --wing fits every car with the rear wing at that setting,
-// from 0 (flat) to 1 (steepest). --weather and --hour drive in those conditions where they are offered (the weather on Earth's open
-// stages; rain not on snow): elsewhere the course is driven in a clear day, as the page would. --reverse drives each
+// from 0 (flat) to 1 (steepest). --weather and --hour drive in those conditions where they are offered (rain and fog on Earth's open
+// stages, rain not on snow; dust on those of Mars, where it changes the light only): elsewhere the course is driven in a clear day, as the page would. --reverse drives each
 // course the other way (a course's id with -reverse, in --stages, drives that one the other way). The courses on the
 // world's landforms are driven with the rest.
 import { availableParallelism } from 'node:os';

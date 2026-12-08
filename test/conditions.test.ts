@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, HOURS, LHS_1140_B, MARS, MOON, TITAN, WEATHERS, WORLDS, inConditions, notOffered, offered, underDome, type Environment } from '../src/sim/environment.ts';
+import { EARTH, HOURS, LHS_1140_B, MARS, MOON, TITAN, WEATHERS, WORLDS, inConditions, notOffered, offered, ownWorld, underDome, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { makeCar, type Car } from '../src/sim/physics.ts';
 import { DS, GROUND, MOUNTAIN_STAGES, STAGES, WET, underfoot, type PatchMap, type Underfoot } from '../src/sim/stage.ts';
@@ -29,6 +29,14 @@ test('a world in some weather and at some hour has its own id; a clear day is th
   assert.equal(notOffered(EARTH, 'snow', false, 'fog', 'low'), '');
   assert.match(notOffered(MOON, 'gravel', false, 'rain', 'day'), /Earth only/); assert.match(notOffered(MARS, 'gravel', false, 'fog', 'night'), /Earth only/);
   assert.match(notOffered(EARTH, 'tarmac', true, 'fog', 'day'), /dome/);
+  // a storm of dust on Mars, on every surface and at every hour; nowhere else, and not under a dome
+  assert.match(notOffered(TITAN, 'gravel', false, 'dust', 'day'), /thin/);
+  for (const w of [MARS]) for (const surface of ['gravel', 'snow', 'tarmac']) for (const h of HOURS) assert.equal(notOffered(w, surface, false, 'dust', h), '', `${w.id} ${surface} ${h}`);
+  assert.equal(inConditions(MARS, { weather: 'dust', hour: 'low' }).id, 'mars-dust-low');
+  assert.match(notOffered(MOON, 'gravel', false, 'dust', 'day'), /no|none/); assert.match(notOffered(EARTH, 'gravel', false, 'dust', 'day'), /deserts/);
+  assert.match(notOffered(LHS_1140_B, 'gravel', false, 'dust', 'day'), /snow and ice/); assert.match(notOffered(MARS, 'tarmac', true, 'dust', 'day'), /dome/);
+  assert.equal(notOffered(ownWorld(MARS, 5, MARS.airDensity), 'gravel', false, 'dust', 'day'), 'Weather is modelled on Mars as it is.');
+  assert.equal(notOffered(ownWorld(EARTH, 5, EARTH.airDensity), 'gravel', false, 'dust', 'day'), notOffered(ownWorld(EARTH, 5, EARTH.airDensity), 'gravel', false, 'rain', 'day'));
   assert.equal(notOffered(MOON, 'gravel', true, 'clear', 'day'), '');
   assert.equal(underDome(MOON).conditions, undefined);
 });
@@ -69,6 +77,8 @@ test('of what is asked for, a course offers each by itself: a night stays a nigh
   assert.deepEqual(offered(LHS_1140_B, 'gravel', false, ask), { weather: 'clear', hour: 'day' });
   assert.deepEqual(offered(EARTH, 'gravel', true, ask), { weather: 'clear', hour: 'day' });
   assert.deepEqual(offered(MARS, 'tarmac', false, { weather: 'fog', hour: 'low' }), { weather: 'clear', hour: 'low' });
+  assert.deepEqual(offered(MARS, 'gravel', false, { weather: 'dust', hour: 'night' }), { weather: 'dust', hour: 'night' });
+  assert.deepEqual(offered(MOON, 'gravel', false, { weather: 'dust', hour: 'night' }), { weather: 'clear', hour: 'night' });
 });
 
 test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of its grip', () => {
@@ -76,6 +86,10 @@ test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of i
   assert.equal(c.tyre, RALLY_CAR.tyres.gravel); assert.deepEqual(c.wet, [1, 1, 1]);
   const f = makeCar(st, RALLY_CAR, inConditions(EARTH, { weather: 'fog', hour: 'night' }));
   assert.equal(f.tyre, RALLY_CAR.tyres.gravel, 'fog leaves the road dry');
+  // a storm of dust is the light only: the car and the pace are a clear day's
+  const dusty = inConditions(MARS, { weather: 'dust', hour: 'day' }), d = makeCar(st, RALLY_CAR, dusty), m = makeCar(st, RALLY_CAR, MARS);
+  assert.equal(d.tyre, m.tyre); assert.deepEqual(d.wet, [1, 1, 1]); assert.equal(dusty.temperature, MARS.temperature);
+  assert.deepEqual(buildPace(st, RALLY_CAR, dusty), buildPace(st, RALLY_CAR, MARS));
   const r = makeCar(st, RALLY_CAR, inConditions(EARTH, RAIN));
   assert.deepEqual(r.wet, [WET.gravel, WET.gravel, WET.grass]);
   r.tyre.grip.forEach((g, i) => assert.equal(g!.mu, RALLY_CAR.tyres.gravel.grip[i]!.mu * r.wet[i]!));
