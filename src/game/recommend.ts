@@ -2,13 +2,18 @@
 // the gravity and the air it is driven in, on the ground of the stage. Numbers only. It is worked out from the car's
 // own numbers, the gravity and the air, not looked up by world, so a world of the driver's own has one too.
 //
-// A setting moves from the car as built only where the races said so: driven with the autopilot and with the keys
-// driver on every world, its stages and its domes, with every car that runs there, at each wing and each step of each
-// setting, it had to be quicker on the stages beyond their noise for both drivers, with no more resets. Nothing was:
-// set up for the gravity (setUpFor), the car already does on each world what it does on Earth. The wing gave these
-// drivers nothing, as the reference speeds they go by know no air (pace.ts); drivers who used its grip saved a few
-// tenths of a percent and went off more, as it pushes on the rear wheels only. So the answer is the car as built with
-// no wing, and the why says the number that decides it. What was measured, with the tables:
+// The driver's setup moves from the car as built only where the races said so: driven with the autopilot and with the
+// keys driver on every world, its stages and its domes, with every car that runs there, at each step of each setting,
+// it had to be quicker on the stages beyond their noise for both drivers, with no more resets. Nothing was: set up for
+// the gravity (setUpFor), the car already does on each world what it does on Earth.
+//
+// The wing is recommended for a driver who uses its grip, as the user asked on 2026-12-08. The game's own drivers and
+// the rivals do not: the reference speeds they go by know no air (pace.ts), so for them a wing is only drag. Drivers
+// whose reference speeds had the air in them were quicker with the wing at half on sealed roads, by 0.1% to 0.4% in
+// Earth's air and more in thicker, and went off no more often, while the load it adds to the rear wheels alone stayed
+// under three tenths of what they carry; past that, and on gravel and snow, they were not quicker or went off more.
+// So: the wing at half on a sealed road where there is air enough for it and its load on the rear is moderate, and
+// none elsewhere; the why says the number that decides it. What was measured, with the tables:
 // docs/notes/menu-recommend.md.
 
 import type { Environment } from '../sim/environment.ts';
@@ -71,6 +76,13 @@ export const wingSaves = (b: Basis): number => CORNERING * (b.grip / 2 - b.drag 
  *  cannot be told from luck. */
 const SPREAD = 0.0005;
 
+/** The most that the wing at half may add to the rear axle's load, as a share of what it carries, at the speed the car
+ *  reaches. Measured on sealed roads with drivers who use the wing's grip, nine runs a race: at 9% (Earth's air, at
+ *  any gravity) and at 27% (Titan's air at Titan's gravity, and at Earth's) they were quicker and went off no more; at
+ *  34% (4.8 kg/m³ at 4 m/s²) they were quicker and went off in 23 runs of 108 where they had in none; at 43%
+ *  (21.6 kg/m³ at Titan's gravity) they were slower. The wing pushes on the rear wheels only, and the car runs wide. */
+const REAR_MOST = 0.3;
+
 const pc = (x: number): string => `${+(x * 100).toPrecision(2)}%`;
 const n3 = (x: number): string => String(+x.toPrecision(3));
 
@@ -82,12 +94,15 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, surface: Surf
   const saves = wingSaves(b);
   // each why is a sentence of its own, which names the setting and what is recommended for it, so that it can be read
   // apart from the others (the menu's setup card lists them)
+  const fit = env.airDensity > 0 && saves >= SPREAD && surface === 'tarmac' && b.rear <= REAR_MOST;
   const wing = !(env.airDensity > 0) ? 'No rear wing: there is no air here (0 kg/m³), so a wing gives no grip.'
     : saves < SPREAD ? `No rear wing: in ${n3(env.airDensity)} kg/m³ of air a wing at half saves about ${pc(Math.max(0, saves))}, less than one run differs from the next.`
-    : `No rear wing: one at half saves about ${pc(saves)}, at ${v} m/s, and loads only the rear wheels (${pc(b.rear)} more), so the car runs wide.`;
+    : surface !== 'tarmac' ? `No rear wing: on ${surface} one at half was no quicker in 9 runs a stage, and the car went off as often or more.`
+    : b.rear > REAR_MOST ? `No rear wing: one at half would put ${pc(b.rear)} more load on the rear wheels alone, and the car runs wide.`
+    : `The rear wing at half: on a sealed road it saves about ${pc(saves)} at ${v} m/s, if you use its grip in the corners.`;
   const set = setUp ? `set for this gravity, ${n3(g)} m/s²` : `set for ${n3(vehicle.setupGravity)} m/s², not ${n3(g)}`;
   return {
-    wing: -1, tune: { ...AS_BUILT },
+    wing: fit ? HALF : -1, tune: { ...AS_BUILT },
     why: {
       wing,
       ride: `The ride height as built, the centre of mass ${Math.round(vehicle.setups[surface].cgH * 100)} cm up: ${cm(1)} or ${cm(2)} cm higher or lower did not make both drivers quicker.`,

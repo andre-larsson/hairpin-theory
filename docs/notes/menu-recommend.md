@@ -2,8 +2,10 @@
 
 What the menu offers as the recommended setup for a car on a world: the rear wing and the driver's five settings
 (`src/game/recommend.ts`: `recommendedFor(vehicle, environment, surface)`, with one line of why for each). Measured on
-2026-12-08. The answer is the car as built with no wing, on every world, under every dome and on worlds of the
-driver's own. Each why says the number that decides it.
+2026-12-08. The answer is the driver's settings as built on every world, under every dome and on worlds of the
+driver's own; and the rear wing at half on a sealed road where there is air enough and its load on the rear wheels is
+moderate, for a driver who uses its grip, with none elsewhere ("The wing that is recommended", at the end). Each why
+says the number that decides it.
 
 ## How it was measured
 
@@ -229,15 +231,14 @@ sets it up) is told to be set up first.
 
 `test/recommend.test.ts` holds: no wing where there is no air; every setting one that the menu offers, with one line
 of why that has a number; the same answer for a world of the driver's own with a world's gravity and air; the
-basis written out again from the laws; as built with no wing on every world and dome, as measured; the savings
-above; and, driven in the test, the keys driver on Earth's ridge-road in the electric car as recommended no slower
-than as built (361.5 s) with no more resets.
+basis written out again from the laws; the settings as built on every world and dome, and the wing at half or none
+in each case that was measured; the savings above; and, driven in the test, the game's keys driver on Earth's
+ridge-road in the electric car, as built (361.5 s, no reset) and much slower with the wing steep.
 
 ## Limits
 
 - The game's own drivers and the rivals go by `buildPace`, which knows no air, so for them a wing can only cost. A
-  player who uses its grip saves up to 0.3% in Earth's air (0.4 s on crater-ring) and up to 1% in Titan's, and goes
-  off more. If the pace learns the air, measure the wing again: `--air-pace` in `tools/drive.ts` is a copy of
+  player who uses its grip saves up to 0.3% in Earth's air (0.4 s on crater-ring) and up to 1% in Titan's. If the pace learns the air, measure the wing again: `--air-pace` in `tools/drive.ts` is a copy of
   `buildPace` with the air in it, as `pace.ts` was on 2026-12-08, and does not follow a change there.
 - One run per setting, the noise from seven. A gain smaller than 0.02% for the autopilot, or than a race's spread for
   the keys driver, would not have been seen.
@@ -247,7 +248,50 @@ than as built (361.5 s) with no more resets.
   through the air for 5.9 s, its numbers went to NaN and it was reset at every tick and did not finish. Since then a
   reset puts back every number that is not finite, and the race finishes (585.1 s, 7 resets): `driving.md`, "A car
   whose numbers went wrong was put back for ever".
-- Open, to decide: the recommendation is for the game's own drivers, so it is the car as built with no wing on every
-  world, and the wing's line says about what a wing at half would save a driver who uses its grip. For such a driver
-  the runs above with the air in the pace favour a wing on Titan and under the domes. Whether the menu should
-  recommend for that driver there is not decided.
+- The wing is recommended for a driver who uses its grip (below, "The wing that is recommended"). With the electric
+  car on ridge-road, on Earth and on LHS 1140 b, that driver went off more with it; the rule does not know the stage
+  and recommends it there too.
+- Not driven with the wing at half and the air in the pace, nine runs a race: Earth's dome apart from Earth's open
+  air (it is the same air and the same car), Titan's dome, the stages the other way, rain, fog and night.
+
+## The wing that is recommended
+
+Decided by the user on 2026-12-08: the menu recommends the wing for a driver who uses its grip, where the runs
+favour it. The rule (`recommendedFor`): the wing at half where there is air, it saves more than one run differs from
+the next (`wingSaves` at or over 0.05%), the road is sealed, and its load on the rear axle at the speed the car
+reaches is at most three tenths of what the axle carries (`REAR_MOST`); none elsewhere. It is never recommended
+steep: steep, the car went off more wherever that was driven. The game's own drivers and the rivals still go by
+speeds that know no air, so with the wing they are slower on the straights and no quicker in the corners; the why
+says "if you use its grip in the corners".
+
+What it rests on, beside the table above (the Moon's and Mars's domes, Titan's sealed stages and 5.4 kg/m³ at Earth's
+gravity quicker with no more resets; 4.8 kg/m³ at 4 m/s², rear load 34%, off in 23 runs of 108 against none;
+21.6 kg/m³ at Titan's gravity, 43%, slower; Titan's gravel and snow slower): the keys driver with the air in the
+pace, nine runs a race at skills 0.8496 to 0.8504, the wing at half against none, on 2026-12-08. The median time's
+change, and the runs with a reset of nine (with the wing, without):
+
+| stage | rally car | classic | front-wheel drive | electric |
+| --- | --- | --- | --- | --- |
+| Earth, col-descent | −0.24%, 0, 0 | −0.32%, 0, 0 | −0.28%, 0, 0 | −0.22%, 0, 0 |
+| Earth, ridge-road | −0.28%, 0, 0 | −0.36%, 0, 0 | −0.33%, 1, 3 | +1.13%, 6, 2 (62 resets against 2) |
+| Earth, switchbacks | −0.20%, 0, 0 | −0.28%, 0, 0 | −0.25%, 0, 0 | −0.20%, 0, 0 |
+| Earth, crater-ring (its dome) | −0.21%, 0, 0 | −0.27%, 0, 0 | −0.27%, 1, 0 | −0.21%, 0, 0 |
+| Earth, basalt-yard (gravel, its dome) | −0.17%, 0, 0 | −0.28%, 8, 5 | −0.15%, 0, 0 | −0.08%, 0, 0 |
+| LHS 1140 b, col-descent | | | | −0.18%, 0, 0 |
+| LHS 1140 b, ridge-road | | | | +0.07%, 2, 3 (30 resets against 3) |
+| LHS 1140 b, switchbacks | | | | −0.21%, 0, 0 |
+| LHS 1140 b, crater-ring (its dome) | −0.29%, 0, 0 | −0.36%, 0, 0 | −1.24%, 0, 0 | −0.10%, 0, 0 |
+| LHS 1140 b, basalt-yard (its dome) | −0.11%, 0, 0 | −1.74%, 4, 4 | −0.11%, 0, 0 | −0.11%, 0, 0 |
+| Earth, north-cut (gravel) | +55.06%, 7, 5 | −14.56%, 4, 7 | +0.53%, 4, 3 | −14.29%, 9, 9 |
+| Earth, mill-race (gravel) | +6.48%, 6, 9 | +83.07%, 9, 5 | −0.27%, 2, 5 | +2.56%, 9, 8 |
+| Earth, frost-line (snow) | −0.38%, 1, 3 | +1.17%, 8, 8 | −0.16%, 0, 1 | −0.43%, 8, 8 |
+
+So the excess of resets on Earth's and LHS 1140 b's sealed stages that the table above shows is one car on one stage,
+the electric car on ridge-road; elsewhere on sealed roads the wing was 0.1% to 0.4% quicker with no more runs off
+(1.2% and 1.7% in two races under LHS 1140 b's dome). On gravel and snow that driver goes off in most runs with the
+wing or without, and the times say nothing for the wing; on basalt-yard's gravel it was a little quicker, and the
+rule leaves it out with the rest of the loose ground.
+
+Since the recommendation now differs from the car as built on sealed roads, the menu's preset names them apart, a
+choice on the recommendation takes the wing on and off as the stage's ground changes, and a best time with the wing
+is kept under its own key (`+wing50`).

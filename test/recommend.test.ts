@@ -1,7 +1,8 @@
 // The recommended setup (src/game/recommend.ts): the rear wing and the driver's setup for a car on a world. Held to
 // what does not come from its formula: with no air, no wing; every setting one that the menu offers; the same answer
 // for the same car, gravity and air whatever the world is called; the basis's numbers written out again from the laws;
-// and what was measured with tools/drive.ts (docs/notes/menu-recommend.md): as built with no wing on every world, the
+// and what was measured with tools/drive.ts (docs/notes/menu-recommend.md): the setup as built on every world, the wing
+// at half where drivers who use its grip were quicker and went off no more, the
 // time that the wing saves a driver who uses its grip, and a race driven again here where the recommendation is not
 // slower than as built.
 import { test } from 'node:test';
@@ -105,15 +106,34 @@ test('the basis: the speed the car reaches, the wing\'s grip and drag there, and
   assert.ok(basisOf(withBuild(RALLY_CAR, { mass: 0.6, power: 1, grip: 1 }), EARTH).grip > earth.grip);
 });
 
-test('measured: on every world and under its dome, no step and no wing made both drivers quicker, so none is recommended', () => {
-  // docs/notes/menu-recommend.md: each step of each setting and each wing, every car that runs, both drivers
+test('measured: no step of the setup made both drivers quicker, and the wing at half is for a sealed road with air enough and not too much load on the rear', () => {
+  // docs/notes/menu-recommend.md: each step of each setting, every car that runs, both drivers: as built everywhere
   for (const env of [...WORLDS, ...WORLDS.map(underDome)]) for (const v0 of VEHICLES) for (const s of SURFACES) {
     const v = setUpFor(v0, env.gravity);
     if (!engineRuns(v, env)) continue;
-    const r = recommendedFor(v, env, s);
-    assert.equal(r.wing, -1, `${env.id} ${v.id} ${s}`);
-    assert.deepEqual(r.tune, { ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0 }, `${env.id} ${v.id} ${s}`);
+    assert.deepEqual(recommendedFor(v, env, s).tune, { ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0 }, `${env.id} ${v.id} ${s}`);
   }
+  // the wing at half against none, nine runs a race, with drivers whose reference speeds have the air in them: where
+  // they were quicker and went off no more often it is recommended, and elsewhere not
+  const thick = ownWorld(LHS_1140_B, 9.81, 5.4), dense = ownWorld(EARTH, 4, 4.8), soup = ownWorld(TITAN, 1.35, 21.6);
+  const MEASURED: [Environment, readonly Vehicle[], Surface, number, string][] = [
+    [EARTH, VEHICLES, 'tarmac', 0.5, '0.20% to 0.36% quicker on col-descent, switchbacks and crater-ring, no more runs off'],
+    [LHS_1140_B, [ELECTRIC], 'tarmac', 0.5, '0.18% and 0.21% quicker on col-descent and switchbacks, none off'],
+    [underDome(MOON), VEHICLES, 'tarmac', 0.5, '0.26% quicker on crater-ring, none off'],
+    [underDome(MARS), VEHICLES, 'tarmac', 0.5, '0.25% quicker on crater-ring, none off'],
+    [underDome(LHS_1140_B), VEHICLES, 'tarmac', 0.5, '0.10% to 1.24% quicker on crater-ring, none off'],
+    [TITAN, [ELECTRIC], 'tarmac', 0.5, '0.23% quicker, 5 runs of 63 off with it and without'],
+    [thick, [ELECTRIC], 'tarmac', 0.5, '0.69% quicker, none off'],
+    [dense, VEHICLES, 'tarmac', -1, '23 runs of 108 off where none were'],
+    [soup, [ELECTRIC], 'tarmac', -1, '0.83% slower, 16 runs of 27 off against 5'],
+    [TITAN, [ELECTRIC], 'gravel', -1, '1.16% slower on gravel and snow, 29 runs of 36 off against 19'],
+    [TITAN, [ELECTRIC], 'snow', -1, 'the same'],
+    [EARTH, VEHICLES, 'gravel', -1, 'north-cut and mill-race: from 15% quicker to 83% slower, off in most runs either way'],
+    [EARTH, VEHICLES, 'snow', -1, 'frost-line: from 0.4% quicker to 1.2% slower'],
+    [MARS, [ELECTRIC], 'tarmac', -1, 'the air is too thin: no time saved'],
+    [MOON, [ELECTRIC], 'tarmac', -1, 'no air'],
+  ];
+  for (const [env, cars, s, wing, what] of MEASURED) for (const v of cars) assert.equal(recommendedFor(setUpFor(v, env.gravity), env, s).wing, wing, `${env.id} ${v.id} ${s}: ${what}`);
 });
 
 test('measured: the time that the wing at half saves a driver who uses its grip is what the basis says, to a fifth', () => {
@@ -132,15 +152,16 @@ test('measured: the time that the wing at half saves a driver who uses its grip 
 
 test('measured: the keys driver is much slower with the steep wing that the recommendation turns down (the electric car on Earth\'s ridge-road)', () => {
   // Measured with tools/drive.ts on 2026-12-08: as built, 361.5 s with no reset, and 361.3 to 361.6 s at skills a
-  // ten-thousandth to three either side of 0.85; with the wing steep, 911.2 s and 22 resets. The recommendation is
-  // the car as built, so it is the steep wing that is driven against it here.
+  // ten-thousandth to three either side of 0.85; with the wing steep, 911.2 s and 22 resets. The game's keys driver
+  // does not use a wing's grip: the steep wing is driven against the car with the recommended setup and no wing.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, EARTH.land), r = recommendedFor(ELECTRIC, EARTH, 'tarmac');
   const run = (v: Vehicle): { time: number; resets: number } => {
     const race = createRace(st, v, EARTH, { aids: true, auto: true }), { resets } = runRace(race, keysDriver(0.85));
     assert.ok(race.result, 'it finishes');
     return { time: race.result.time, resets };
   };
-  const got = run(withTune(withWing(ELECTRIC, r.wing), r.tune)), steep = run(withWing(ELECTRIC, 1));
-  assert.ok(Math.abs(got.time - 361.5) < 0.5 && got.resets === 0, `recommended: ${got.time} s, ${got.resets} resets`);
+  const got = run(withTune(ELECTRIC, r.tune)), steep = run(withWing(ELECTRIC, 1));
+  assert.notEqual(r.wing, 1, 'the wing is never recommended steep');
+  assert.ok(Math.abs(got.time - 361.5) < 0.5 && got.resets === 0, `as built: ${got.time} s, ${got.resets} resets`);
   assert.ok(steep.time > got.time * 1.5 && steep.resets > 5, `steep: ${steep.time} s, ${steep.resets} resets`);
 });
