@@ -35,7 +35,7 @@ paused. `?look=90` holds a look, for a picture.
 ## The cabin
 
 `buildCockpit` in `models.ts`. The body's panels are drawn from outside only, so from inside there is nothing of
-them: the cabin is its own shell, the inner faces of the greenhouse with its windows open, the doors, the floor,
+them: the cabin is its own shell, the inner faces of the greenhouse with openings for its glass, the doors, the floor,
 the dashboard with a hood over the instruments, a roll cage, two seats (the driver's own stays under the eye), the
 tunnel with the gear lever and a tall handbrake, tubs over the rear wheels and a mirror. It is drawn only from the
 seat, casts no shadow of its own, and the body's shadow lies on it, so it is lit by the sky alone. Meshes of their
@@ -44,9 +44,54 @@ mark at its top), a needle for the revs (to the redline over 0.9; for the electr
 for the speed (to 252 km/h), and a seven-segment digit for the gear (1 to 8, r, n, d). The instruments are lit by
 themselves, as the brake lamps are, so they read at night. One cabin for every car, as the body is one shape.
 
-Not done: the driver's hands and arms, the co-driver, a mirror that shows anything, glass (the windows are open, so
-the rain's streaks are drawn inside the cabin as outside), the screen's wiper moving, and the cabin's own light at
-night (it is as dark as the land).
+### The cabin's glass
+
+`src/render/glass.ts` holds the numbers; `buildGlass` (models.ts) makes a pane in each of the shell's six openings
+(the screen, the hatch, two windows on each side), facing the seat, and `glassMaterial` (gl.ts) shades it. The body's
+own panes stand 12 mm further out (`OUTER`, chosen) and are what is seen from outside; the cabin's are drawn only
+from the seat, so from behind the car there is one pane and not two. They are drawn after everything else, in two
+passes: the first multiplies what is behind by what the glass lets through, the second adds what it mirrors and the
+light of the dust on it.
+
+- What a pane mirrors: Fresnel by Schlick's approximation, with glass's index of 1.5 (as `brdf.ts` takes it; window
+  glass is nearer 1.52, from memory), so 4% at a face square on. A pane has two faces and the light goes to and fro
+  between them: it mirrors 2R / (1 + R) and lets (1 − R) / (1 + R) through. That is 7.7% mirrored square on, 8.8%
+  where the driver's look meets the screen (51° from square on), 41% at 75° and 58% at 80°. The glass absorbs
+  nothing (a clear pane takes under a hundredth). `test/glass.test.ts` holds the pane to Fresnel's equations
+  for both polarisations, written out again, within 0.025 to 70° and 0.05 to 85°.
+- A film of dust on the outside: optical depth 0.005 square on, scattering forward by Henyey-Greenstein with g 0.8
+  (both chosen; grains coarser than Mars's airborne dust, which scatters with 0.67). It glows toward the sun where the
+  sun reaches the glass (the shadow map says where), and with the sky's and the land's light elsewhere. Straight
+  ahead the screen lets 0.905 of the light through: the faces take 8.8% and the film about 0.7%.
+- A tinted band along the screen's top, from 0.8 of its height, whole at 0.88, lets 0.55, 0.68 and 0.72 of red,
+  green and blue through (chosen).
+- What the mirrored look meets: it is followed back across the cabin's shell. Where it leaves through another pane,
+  the pane mirrors the world that way (the sky by its height, or the land), so a side window at a glancing look
+  shows the bright view out of the screen. Elsewhere it mirrors the cabin's grey (0.3, 0.312, 0.33, the dashboard's
+  top), lit by the sky as the cabin is. So by day the glass mostly darkens what is behind it a little: the cabin it
+  mirrors is dark. The seats, the cage and the dashboard in the mirrored look's way, and a mirror in a mirror, are
+  left out.
+- The picture is kept in encoded values (a 2.2 power). A share is exact there; a sum is not, so what the glass adds
+  is made right over what is likely behind the pane (the sky as the sky draws it). Over a background a quarter as
+  bright it adds about half what it should, over one four times as bright about twice.
+- The rain is kept out: a streak within 4 m of the car that has any of it in the cabin's shell (ten half-spaces,
+  `SHELL`, cut by Cyrus-Beck) is not drawn, from any camera.
+- Drops on the screen, in rain: 150 land on it a second (a rain of 3.5 mm an hour is about 230 drops a second on a
+  square metre, and the screen is 0.7 m² seen from above), each 2 to 4.5 mm in radius (larger than one drop's bead,
+  so that they show), standing 1 to 5 s and then running down at 8 cm/s; all chosen. The screen at any moment is a
+  function of the time alone (`dropsAt`), so a replay and a pause show the same drops. A drop is drawn as a small
+  lens: the land in its upper half and the sky in its lower, its rim dark, hiding 0.9 of what is behind it (chosen).
+- The wiper: one, its pivot 0.12 m right of the middle on the frame under the screen, an arm of 0.62 m with the
+  blade from 0.17 m, parked along the screen's foot toward the driver, sweeping 105° up and back in 1.3 s, slowest
+  at each end as a crank moves it (all chosen: it clears the view ahead and leaves the top corners). It moves in rain
+  only, by the frame's time, and is seen from outside too (the ghost's is parked). A drop that landed before the
+  blade last passed over it is gone (`lastWipe`, worked out from the angle, not stepped).
+
+Not done: the driver's hands and arms, the co-driver, a mirror that shows anything, and the cabin's own light at
+night (it is as dark as the land). Of the glass: drops on the side windows and the hatch; more drops with speed, and
+the air that drives them up the glass; a wiper that goes faster in heavier rain; the sun's glint off the glass from
+inside; the seats and the dashboard in what the glass mirrors; mist on the inside; and a film that is the same on
+every world and stage.
 
 ## The record of a run
 
@@ -119,11 +164,24 @@ driven car at 70 ticks, field by field; between two ticks; the clock, the phases
 a reset as a cut), `test/ghost.test.ts` (the ghost against the driven car at every tick of its clock; the penalty;
 no ghost with no finish; the text there and back and what is not a ghost; the store: the time it belongs to, the
 budget, a store that refuses or is full, older versions), `test/camera.test.ts` (each camera, the look's inputs,
-the cabin inside the body and clear of the eye, the dials and the gear's digit).
+the cabin inside the body and clear of the eye, the dials and the gear's digit), `test/glass.test.ts` (each pane at
+corners of the cabin's shell, the shell open over it, facing the driver, inside the body and 12 mm inside the
+body's own pane, for every car; what a pane mirrors against Fresnel's equations; the driver's look through the
+screen, under the band, with nine tenths or more let through; streaks in, across and out of the cabin; the wiper
+within its arc, and each drop in the arc there until the blade passes it and gone just after). With an error put
+in on purpose each of these failed: a pane 1 cm off, one face of glass instead of two, the screen left out of the
+shell, the wipe 10 ms late, a wiper that clears nothing, a film of depth 0.012.
 
 `npm run smoke` shows a run again with V, goes through its cameras, stops it, takes it back, runs it to its end and
 leaves it; with `--ghost-shot` a small driver in the page steers a made-up gamepad over a 1.5 km stage to a best
 time, and the run after it, and the page loaded again, have its ghost. Looked at in headless Chrome on 2026-12-08:
 the cabin ahead, to the left and behind, the chase camera looking right and behind, a replay from the cabin and
-from beside the road, and the ghost on the road ahead. Not looked at: the cabin at night or in the rain, a real
-graphics card, a real mouse or gamepad. Nobody has driven with these cameras.
+from beside the road, and the ghost on the road ahead. The cabin's glass, on North Cut 300 m in: by day ahead, to
+the left and behind (the view clear through each pane, a little darker than without it, and the band a faint
+blue-green strip along the screen's top); at night, in fog, under a low sun and on the Moon straight ahead (the road clear in
+each, the Moon's black sky black); on the Moon looking back into a low sun (the dust on the hatch glows round it);
+in the rain (no streaks in the cabin; drops on the screen; the wiper in two places), and the drops against the
+wiper's arc drawn out in the screen's axes at 31.7 s; and from behind the car, where its own rear glass shows once.
+Not looked at: the glass in a replay from the cabin (it is drawn by the same code, with the replay's clock, which
+stops with the replay, and so do the drops and the wiper), a real graphics card, a real mouse or gamepad. Nobody has
+driven with these cameras.

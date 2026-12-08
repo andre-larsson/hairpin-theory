@@ -1,7 +1,9 @@
-// Low-polygon models, built in code: the car, its cabin and its wheels, trees, rocks and ground cover.
+// Low-polygon models, built in code: the car, its cabin, its glass, its wiper and its wheels, trees, rocks and ground
+// cover.
 
-import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vlerp, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
+import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
+import { GREENHOUSE, OPENINGS, OUTER, PANELS, PANES, WIPER, panelAt } from './glass.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
@@ -27,15 +29,16 @@ export function buildCarBody(car: Vehicle): MeshData {
   const paint = (k?: number): void => { mb.layer = L.PAINT; mb.col = k ? [C[0] * k, C[1] * k, C[2] * k] : C; };
   const flat = (r: number, g?: number, b?: number): void => { mb.layer = L.WHITE; mb.col = [r, g == null ? r * 1.04 : g, b == null ? r * 1.1 : b]; };
   const glass = (): void => { mb.layer = L.GLASS; mb.col = [1, 1, 1]; };
-  const HW = 0.79, zN = -1.9, zC = -0.8, zH = 1.7, zT = 1.9, yN = 0.7, yC = 0.84, yH = 0.9, yT = 0.86, yB = 0.3, yM = 0.42;
+  // greenhouse corners (right side): windscreen base and top, roof rear, hatch base (glass.ts)
+  const { A, D, E, B } = GREENHOUSE;
+  const HW = 0.79, zN = -1.9, zC = A[2], zH = B[2], zT = 1.9, yN = 0.7, yC = A[1], yH = B[1], yT = 0.86, yB = 0.3, yM = 0.42;
   const mud: Vec3 = [C[0] * 0.5 + 0.1, C[1] * 0.48 + 0.1, C[2] * 0.5 + 0.08];
-  // greenhouse corners (right side): windscreen base and top, roof rear, hatch base
-  const A: Vec3 = [0.75, yC, zC], D: Vec3 = [0.62, 1.33, -0.28], E: Vec3 = [0.62, 1.345, 1.02], B: Vec3 = [0.75, yH, zH];
   const mx = (p: Vec3): Vec3 => [-p[0], p[1], p[2]];
-  // a pane of glass set into a painted quad p00, p10, p11, p01 (s runs p00 -> p10, t runs p00 -> p01)
-  const pane = (p00: Vec3, p10: Vec3, p11: Vec3, p01: Vec3, s0: number, s1: number, t0: number, t1: number, dir: Vec3): void => {
-    const n = vnorm(vcross(vsub(p10, p00), vsub(p01, p00))), off = vscale(vdot(n, dir) < 0 ? vscale(n, -1) : n, 0.012);
-    const P = (s: number, t: number): Vec3 => vadd(vlerp(vlerp(p00, p10, s), vlerp(p01, p11, s), t), off);
+  // a pane of glass set into a painted quad p00, p10, p11, p01 (s runs p00 -> p10, t runs p00 -> p01), OUTER out of
+  // the cabin's shell, seen from outside: the cabin has its own (buildGlass)
+  const pane = (p: readonly Vec3[], o: { readonly s: readonly number[]; readonly t: readonly number[] }, dir: Vec3): void => {
+    const n = vnorm(vcross(vsub(p[1]!, p[0]!), vsub(p[3]!, p[0]!))), off = vscale(vdot(n, dir) < 0 ? vscale(n, -1) : n, OUTER);
+    const P = (s: number, t: number): Vec3 => vadd(panelAt(p, s, t), off), [s0, s1] = o.s as [number, number], [t0, t1] = o.t as [number, number];
     glass(); quadF(mb, P(s0, t0), P(s1, t0), P(s1, t1), P(s0, t1), dir, 0, 1, 1, 0);
   };
 
@@ -52,8 +55,8 @@ export function buildCarBody(car: Vehicle): MeshData {
     // greenhouse side and its two windows
     paint(0.97);
     quadF(mb, B, A, D, E, X, 0, 0, 2, 0.5);
-    pane(B, A, D, E, 0.47, 0.9, 0.1, 0.87, X);
-    pane(B, A, D, E, 0.13, 0.42, 0.1, 0.87, X);
+    pane(PANELS.side, OPENINGS.front, X);
+    pane(PANELS.side, OPENINGS.rear, X);
     // wheel arches: a dark opening and a square flare
     for (const zw of [-car.a, car.b]) {
       flat(0.04);
@@ -79,9 +82,9 @@ export function buildCarBody(car: Vehicle): MeshData {
   quadF(mb, [-0.34, 0.5, zT], [0.34, 0.5, zT], [0.34, yT, zT], [-0.34, yT, zT], BK, 0, 0, 1, 0.4);      // panel between the lamps
   paint(0.98);
   quadF(mb, A, mx(A), mx(D), D, [0, 0.5, -1], 0, 0, 1, 1);                                              // windscreen frame
-  pane(A, mx(A), mx(D), D, 0.05, 0.95, 0.04, 0.93, [0, 0.5, -1]);
+  pane(PANELS.screen, OPENINGS.screen, [0, 0.5, -1]);
   quadF(mb, mx(B), B, E, mx(E), [0, 0.5, 1], 0, 0, 1, 1);                                               // hatch
-  pane(mx(B), B, E, mx(E), 0.09, 0.91, 0.14, 0.9, [0, 0.5, 1]);
+  pane(PANELS.hatch, OPENINGS.hatch, [0, 0.5, 1]);
   // nose
   mb.layer = L.GRILLE; mb.col = [1, 1, 1];
   quadF(mb, [HW, 0.45, zN], [-HW, 0.45, zN], [-HW, yN, zN], [HW, yN, zN], FR, 0, 0.47, 1, 0.03);
@@ -112,8 +115,7 @@ export function buildCarBody(car: Vehicle): MeshData {
     quadF(mb, trail(span / 2), trail(-span / 2), vadd(trail(-span / 2), th), vadd(trail(span / 2), th), BK, 0, 0, 1, 1);
   }
   flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0);                                    // exhaust
-  flat(0.05); mb.bar([-0.3, 0.872, -0.79], [0.4, 0.9, -0.755], 0.022);                                 // wiper
-  return shiftMesh(mb, 0, -CG, 0).data();
+  return shiftMesh(mb, 0, -CG, 0).data();                                                              // the wiper moves: buildWiper
 }
 
 export function buildBrakeGlow(): MeshData {
@@ -160,11 +162,12 @@ export const DIAL_SPEED = 70;
 export function buildCockpit(car: Vehicle): MeshData {
   const mb = new MeshB(2048);
   const flat = (r: number, g?: number, b?: number): void => { mb.layer = L.WHITE; mb.col = [r, g == null ? r * 1.04 : g, b == null ? r * 1.1 : b]; };
-  const A: Vec3 = [0.75, 0.84, -0.8], D: Vec3 = [0.62, 1.33, -0.28], E: Vec3 = [0.62, 1.345, 1.02], B: Vec3 = [0.75, 0.9, 1.7];      // the greenhouse, as buildCarBody has it
+  const { A, D, E, B } = GREENHOUSE, { screen, hatch, front, rear } = OPENINGS;      // the greenhouse, as buildCarBody has it
   const mx = (p: Vec3): Vec3 => [-p[0], p[1], p[2]];
-  // a panel seen from inside: the quad p00, p10, p11, p01 cut into cells at `ss` and `ts`, less the cells that are glass
-  const frame = (p00: Vec3, p10: Vec3, p11: Vec3, p01: Vec3, ss: number[], ts: number[], glass: (i: number, j: number) => boolean, dir: Vec3): void => {
-    const P = (s: number, t: number): Vec3 => vlerp(vlerp(p00, p10, s), vlerp(p01, p11, s), t);
+  // a panel seen from inside: the quad p00, p10, p11, p01 cut into cells at the shares `ss` and `ts`, less the cells
+  // that are open for glass (buildGlass)
+  const frame = (p: readonly Vec3[], ss: readonly number[], ts: readonly number[], glass: (i: number, j: number) => boolean, dir: Vec3): void => {
+    const P = (s: number, t: number): Vec3 => panelAt(p, s, t);
     for (let i = 0; i + 1 < ss.length; i++) for (let j = 0; j + 1 < ts.length; j++) {
       if (!glass(i, j)) quadF(mb, P(ss[i]!, ts[j]!), P(ss[i + 1]!, ts[j]!), P(ss[i + 1]!, ts[j + 1]!), P(ss[i]!, ts[j + 1]!), dir);
     }
@@ -173,7 +176,7 @@ export function buildCockpit(car: Vehicle): MeshData {
   for (const m of [false, true]) {
     mb.mirror = m;
     flat(0.34);
-    frame(B, A, D, E, [0, 0.13, 0.42, 0.47, 0.9, 1], [0, 0.1, 0.87, 1], (i, j) => j === 1 && (i === 1 || i === 3), IN);      // the side and its two windows
+    frame(PANELS.side, [0, ...rear.s, ...front.s, 1], [0, ...front.t, 1], (i, j) => j === 1 && (i === 1 || i === 3), IN);      // the side and its two windows
     flat(0.28);
     quadF(mb, [0.75, 0.3, -0.8], [0.75, 0.3, 1.7], B, A, IN);                                    // the door, below the windows
     flat(0.4); mb.box(0.69, 0.6, -0.5, 0.75, 0.66, 0.4, 0, 'r');                                // its armrest
@@ -186,8 +189,8 @@ export function buildCockpit(car: Vehicle): MeshData {
   }
   mb.mirror = false;
   flat(0.34);
-  frame(A, mx(A), mx(D), D, [0, 0.05, 0.95, 1], [0, 0.04, 0.93, 1], (i, j) => i === 1 && j === 1, [0, -0.5, 1]);            // the screen's frame
-  frame(mx(B), B, E, mx(E), [0, 0.09, 0.91, 1], [0, 0.14, 0.9, 1], (i, j) => i === 1 && j === 1, [0, -0.5, -1]);            // the hatch's
+  frame(PANELS.screen, [0, ...screen.s, 1], [0, ...screen.t, 1], (i, j) => i === 1 && j === 1, [0, -0.5, 1]);            // the screen's frame
+  frame(PANELS.hatch, [0, ...hatch.s, 1], [0, ...hatch.t, 1], (i, j) => i === 1 && j === 1, [0, -0.5, -1]);              // the hatch's
   flat(0.5); quadF(mb, mx(E), E, D, mx(D), DOWN);                                                // the roof's lining
   flat(0.2);
   quadF(mb, [-0.75, 0.3, -0.8], [0.75, 0.3, -0.8], [0.75, 0.3, 1.7], [-0.75, 0.3, 1.7], UP);     // the floor
@@ -233,6 +236,32 @@ export function buildCockpit(car: Vehicle): MeshData {
 }
 /** How far the seats are from the car's middle: the driver's on the left. */
 export const SEAT_X = -0.36;
+
+/** The cabin's glass: a pane in each opening of its shell (glass.ts: PANES), facing in, so that it is drawn from the
+ *  seat only. Its normal is the way out of the car, where the dust lies and the sun falls (gl.ts: glassMaterial); u is
+ *  1 on the screen, which has the tinted band, and v the share of the pane's height. */
+export function buildGlass(): MeshData {
+  const mb = new MeshB(32);
+  mb.layer = L.WHITE; mb.col = [1, 1, 1];
+  for (const p of PANES) {
+    const u = p.id === 'screen' ? 1 : 0, [a, b, c, d] = p.corners;
+    mb.normal = p.out;
+    quadF(mb, a, b, c, d, vscale(p.out, -1), u, 0, u, 1);
+  }
+  mb.normal = null;
+  return shiftMesh(mb, 0, -CG, 0).data();
+}
+
+/** The wiper in its own frame: from its pivot along x, with the screen's glass in the plane z = 0 and its outside
+ *  toward −z. The arm stands off the glass; the blade lies on it. */
+export function buildWiper(): MeshData {
+  const mb = new MeshB(128);
+  mb.layer = L.WHITE; mb.col = [0.05, 0.052, 0.055];
+  mb.box(-0.025, -0.025, -0.045, 0.025, 0.025, 0, 0);                                                  // the pivot's cap
+  mb.bar([0, 0, -0.035], [WIPER.reach, 0, -0.02], 0.018);                                               // the arm
+  mb.bar([WIPER.blade, 0, -0.008], [WIPER.reach, 0, -0.008], 0.016);                                    // the blade
+  return mb.data();
+}
 
 /** The steering wheel, in its own plane: x to the driver's right, y up, z toward the driver, its hub at the origin.
  *  A mark at the top says how far it is turned. */

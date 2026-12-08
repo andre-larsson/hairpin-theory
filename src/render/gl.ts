@@ -16,16 +16,20 @@
 //    the cosine at the surface, through the haze on the way; they cast no shadow, and the light they scatter back from
 //    the fog and the rain is not drawn;
 //  - in the rain what faces up is wet: darker, and with water's gloss over it (Fresnel's 2% square on, for n = 1.33).
-//    How much darker (a third) and the water's roughness (0.25) are chosen.
+//    How much darker (a third) and the water's roughness (0.25) are chosen;
+//  - the cabin's glass (glass.ts) is drawn over the picture last, in two passes: what it lets through, multiplied,
+//    and what it adds, the cabin it mirrors and the light that the dust on it scatters; and the drops on the screen.
 // The clouds' mask has its smoothstep edges in rising order (falling edges are undefined in GLSL). A vertex with no
 // normal is lit as level ground. The meshes come from mesh.ts as 32-byte vertices; here they are unpacked into the
 // attributes that three.js wants, one type each.
 
 import {
-  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, Matrix4,
-  InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, Vector2, Vector3,
-  type IUniform,
+  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
+  InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter, OneFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, SrcColorFactor, Vector2,
+  Vector3, Vector4, ZeroFactor, type IUniform,
 } from 'three';
+import { F0_GLOSS } from './brdf.ts';
+import { BAND, FILM, MIRRORED, PANES, SHELL } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import type { Chunk } from './stage-mesh.ts';
 import { TEX, type Textures } from './textures.ts';
@@ -363,6 +367,129 @@ export function dustGeometry(draw: Float32Array, tau: Float32Array): InstancedBu
   inst.setUsage(DynamicDrawUsage); depth.setUsage(DynamicDrawUsage);
   g.setAttribute('inst', inst); g.setAttribute('depth', depth);
   g.instanceCount = 0;
+  return g;
+}
+
+const GLASS_FS = `
+precision highp float; precision highp sampler2DShadow;      // highp, as the vertex shader has the uniforms both use
+uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
+uniform vec3 uSun, uSunCol, uAmb, uGround, uZenith, uHorizon, uEye;
+uniform float uF0, uFilm, uFilmG; uniform vec3 uBand, uMirrored; uniform vec2 uBandAt; uniform int uPass;
+// the car's frame (from the world to the models', from the ground), the cabin's shell as half-spaces (glass.ts: SHELL),
+// and its panes, four corners and the way out of each
+uniform mat4 uToCar; uniform vec4 uShell[10]; uniform vec3 uPane[24], uPaneOut[6];
+in vec2 vUV; in vec3 vN; in vec3 vShadow; in vec3 vPos;
+out vec4 o;
+// the sky as the sky's shader draws it, without the sun, in a direction of the world; below the horizon the land
+vec3 world(vec3 d) { return d.y > 0.0 ? mix(uHorizon, uZenith, pow(clamp(d.y / max(length(d.xz), 1e-4) * 1.6, 0.0, 1.0), 0.6)) : uGround; }
+// whether a point of the shell, in the car, is in a pane
+bool glassAt(vec3 q) {
+  for (int i = 0; i < 6; i++) {
+    vec3 side = uPaneOut[i];
+    if (abs(dot(q - uPane[i * 4], side)) > 0.05) continue;
+    float lo = 1.0, hi = -1.0;
+    for (int k = 0; k < 4; k++) { vec3 a = uPane[i * 4 + k], b = uPane[i * 4 + (k + 1) % 4]; float s = dot(cross(b - a, q - a), side); lo = min(lo, s); hi = max(hi, s); }
+    if (lo >= 0.0 || hi <= 0.0) return true;
+  }
+  return false;
+}
+void main() {
+  vec3 n = normalize(vN), v = normalize(vPos - uEye);      // the way out of the car, and the way the eye looks
+  float c = max(dot(v, n), 0.02);
+  // one face's reflectance (Schlick), the pane's two (glass.ts: pane), the band, and the dust along the look
+  float r1 = uF0 + (1.0 - uF0) * pow(1.0 - c, 5.0), film = uFilm / c;
+  vec3 glass = (1.0 - r1) / (1.0 + r1) * mix(vec3(1.0), uBand, smoothstep(uBandAt.x, uBandAt.y, vUV.y) * vUV.x);
+  vec3 through = glass * exp(-film), kept = pow(through, vec3(1.0 / 2.2));
+  // the picture behind is kept encoded (a 2.2 power), and a share of it is the same share of its power there
+  if (uPass == 0) { o = vec4(kept, 1.0); return; }
+  // the mirrored look goes back across the cabin to the shell: where it leaves through a pane, the world that way
+  // through that pane, else the cabin, lit as its own surfaces are
+  vec3 r = reflect(v, n), rc = mat3(uToCar) * r, p = (uToCar * vec4(vPos, 1.0)).xyz - mat3(uToCar) * n * 0.01, wall = vec3(0.0, 1.0, 0.0);
+  float far = 1e6;
+  for (int i = 0; i < 10; i++) {
+    float along = dot(uShell[i].xyz, rc);
+    if (along > 1e-5) { float t = (uShell[i].w - dot(uShell[i].xyz, p)) / along; if (t < far) { far = t; wall = uShell[i].xyz; } }
+  }
+  vec3 cabin;
+  if (glassAt(p + rc * far)) { float c2 = max(dot(rc, wall), 0.02), q = uF0 + (1.0 - uF0) * pow(1.0 - c2, 5.0); cabin = (1.0 - q) / (1.0 + q) * world(r); }
+  else cabin = uMirrored * (uAmb * (0.5 - 0.5 * wall.y) + uGround * (0.5 + 0.5 * wall.y));
+  // the sun's beam where it falls on the outside, unless the car's own shadow lies there, and the sky's light on it,
+  // scattered by the dust: the sun's by Henyey-Greenstein, forward; of the sky's, as much as it takes out (at most)
+  float sun = 0.0;
+  if (dot(n, uSun) > 0.0) {
+    sun = 1.0;
+    if (uShadowOn > 0.5) {
+      vec2 e = min(vShadow.xy, 1.0 - vShadow.xy);
+      float edge = smoothstep(0.0, 0.1, min(e.x, e.y));
+      if (edge > 0.0 && vShadow.z < 1.0) {
+        float h = 0.5 / float(textureSize(uShadow, 0).x), lit = 0.25 * (texture(uShadow, vShadow + vec3(-h, -h, 0.0)) + texture(uShadow, vShadow + vec3(h, -h, 0.0))
+          + texture(uShadow, vShadow + vec3(-h, h, 0.0)) + texture(uShadow, vShadow + vec3(h, h, 0.0)));
+        sun = mix(1.0, lit, edge);
+      }
+    }
+  }
+  float gg = uFilmG * uFilmG, hg = (1.0 - gg) / (12.5663706 * pow(1.0 + gg - 2.0 * uFilmG * dot(v, uSun), 1.5));
+  vec3 dust = film * (3.14159265 * hg * sun * uSunCol + uAmb * (0.5 + 0.5 * n.y) + uGround * (0.5 - 0.5 * n.y));
+  vec3 added = 2.0 * r1 / (1.0 + r1) * cabin + glass * dust;
+  // a sum is not a sum of the encoded values: this adds what makes it right over what is likely behind the pane, the
+  // sky as the sky draws it or the land's light (glass.ts says how far off that is over the rest)
+  vec3 behind = world(v);
+  o = vec4(max(pow(through * behind + added, vec3(1.0 / 2.2)) - kept * pow(behind, vec3(1.0 / 2.2)), 0.0), 1.0);
+}`;
+/** The cabin's glass (glass.ts), drawn over the picture in two passes with the world's vertex shader: 'through'
+ *  multiplies the picture behind by what the pane lets through, and 'added' then adds what it mirrors and the light
+ *  that its dust scatters. The mesh's normal is the way out of the car; `toCar` takes a point of the world into the
+ *  car's models, from the ground (car-view.ts sets it each frame). */
+export function glassMaterial(w: World, pass: 'through' | 'added', toCar: Matrix4): RawShaderMaterial {
+  const v = (p: readonly number[]): Vector3 => new Vector3().fromArray(p);
+  const m = new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: VS, fragmentShader: GLASS_FS,
+    uniforms: {
+      ...w, uF0: { value: F0_GLOSS }, uFilm: { value: FILM.depth }, uFilmG: { value: FILM.g }, uBand: { value: v(BAND.through) },
+      uBandAt: { value: new Vector2(BAND.from, BAND.whole) }, uMirrored: { value: v(MIRRORED.map(c => c ** 2.2)) }, uPass: { value: pass === 'through' ? 0 : 1 },
+      uToCar: { value: toCar }, uShell: { value: SHELL.map(([n, d]) => new Vector4(n[0], n[1], n[2], d)) },
+      uPane: { value: PANES.flatMap(p => p.corners.map(v)) }, uPaneOut: { value: PANES.map(p => v(p.out)) },
+    },
+    side: FrontSide, transparent: true, depthWrite: false,
+    blending: CustomBlending, blendEquation: AddEquation, blendSrc: pass === 'through' ? ZeroFactor : OneFactor, blendDst: pass === 'through' ? SrcColorFactor : OneFactor,
+  });
+  Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
+  return m;
+}
+
+const DROP_VS = `
+in vec3 position; in vec2 corner;
+uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+out vec2 vAt;
+void main() { vAt = corner; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
+const DROP_FS = `
+precision mediump float;
+uniform vec3 uHorizon, uGround;
+in vec2 vAt; out vec4 o;
+void main() {
+  float r = length(vAt), edge = clamp((1.0 - r) / max(fwidth(r), 1e-3), 0.0, 1.0);
+  if (edge <= 0.0) discard;
+  vec3 c = mix(uHorizon, uGround, smoothstep(-0.4, 0.4, vAt.y)) * (1.0 - 0.8 * smoothstep(0.6, 1.0, r));
+  o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 0.9 * edge);
+}`;
+/** A drop of rain on the screen is a small lens: it shows what is behind it upside down, the sky in its lower half and
+ *  the land in its upper half, and its edge, where it bends the light furthest, dark. How dark the edge is and that a
+ *  drop hides 0.9 of what is behind it are chosen. Its geometry: dropGeometry. */
+export function dropMaterial(w: World): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: DROP_VS, fragmentShader: DROP_FS, uniforms: { uHorizon: w.uHorizon, uGround: w.uGround },
+    side: DoubleSide, transparent: true, depthWrite: false,
+  });
+}
+/** Quads for drops: `at` holds the four corners of each, twelve numbers, written each frame; the draw range says how
+ *  many are drawn. */
+export function dropGeometry(at: Float32Array): BufferGeometry {
+  const n = at.length / 12, g = new BufferGeometry(), corner = new Float32Array(n * 8), idx = new Uint32Array(n * 6);
+  for (let i = 0; i < n; i++) { corner.set([-1, -1, 1, -1, 1, 1, -1, 1], i * 8); idx.set([0, 1, 2, 0, 2, 3].map(k => i * 4 + k), i * 6); }
+  const position = new BufferAttribute(at, 3);
+  position.setUsage(DynamicDrawUsage);
+  g.setAttribute('position', position); g.setAttribute('corner', new BufferAttribute(corner, 2)); g.setIndex(new BufferAttribute(idx, 1));
+  g.setDrawRange(0, 0);
   return g;
 }
 

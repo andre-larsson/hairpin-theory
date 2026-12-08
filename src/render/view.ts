@@ -1,6 +1,7 @@
 // The picture: a stage, the car and the sky, drawn with three.js in the light of the world (light.ts) in its weather
 // and at its hour, with the sun's shadows from a depth map that follows the eye (shadow-box.ts), the car's lamps at
-// night, the rain (rain.ts), and the dust and stones that the wheels throw (dust.ts).
+// night, the rain (rain.ts), and the dust and stones that the wheels throw (dust.ts). From the seat the cabin's glass
+// (glass.ts) is drawn over all of it, last.
 
 import {
   BufferAttribute, BufferGeometry, DepthTexture, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
@@ -124,7 +125,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       wet = !st.dome && conditions?.weather === 'rain';
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare); ghost = createGhostView(vehicle, world);
+      stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
       scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {
@@ -138,7 +139,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
       world.uEye.value.copy(camera.position); world.uTime.value = f.time;
       stage.update(camera.position.x, camera.position.z);
-      car.update(f.car, f.brake, true, f.camera === 'cockpit');
+      car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time);
       ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down
@@ -151,8 +152,8 @@ export function createView(canvas: HTMLCanvasElement): View {
       if (rainMesh.visible) {
         // the eye's velocity, from its move since the last frame (none at a snap, when it jumps)
         const v: Vec3 = f.dt > 0 && !f.snap ? [(camera.position.x - eyeWas.x) / f.dt, (camera.position.y - eyeWas.y) / f.dt, (camera.position.z - eyeWas.z) / f.dt] : [0, 0, 0];
-        stepRain(rain, [camera.position.x, camera.position.y, camera.position.z], v, f.dt);
-        rainLines.needsUpdate = true;
+        stepRain(rain, [camera.position.x, camera.position.y, camera.position.z], v, f.dt, f.car);      // none in the cabin
+        rainGeometry.setDrawRange(0, rain.drawn * 2); rainLines.needsUpdate = true;
       }
       eyeWas.copy(camera.position);
       if (shown) {
