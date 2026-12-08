@@ -17,7 +17,11 @@ export interface Environment {
   /** The land where nothing is built (land.ts): what grows on it, whether snow lies on it, what lies on it. Under a
    *  dome it is the land outside; the floor under the dome is planted. */
   readonly land: Land;
-  /** The weather and the hour (the plan's step 8), on Earth's open stages; with none, a clear day with the sun at 51°. */
+  /** The temperature, K, at the world's other hours: with its sun low, and at night. `temperature` is the day's. With
+   *  none the world has one hour: its star stands still in its sky. */
+  readonly hours?: { readonly low: number; readonly night: number };
+  /** The weather (on Earth as it is) and the hour (the plan's step 8), on open stages; with none, a clear day with the
+   *  sun at 51°. */
   readonly conditions?: Conditions;
 }
 
@@ -31,29 +35,37 @@ export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog'];
 export const HOURS: readonly Hour[] = ['day', 'low', 'night'];
 
 /** A world in some weather and at some hour: a new id (`earth-rain-night`), so that a best time in the rain is kept
- *  apart from a dry one. A clear day is the world itself. The air's temperature stays the world's (a mild night, a
- *  warm rain: chosen). */
+ *  apart from a dry one. A clear day is the world itself. The temperature is the hour's (Environment.hours); rain and
+ *  fog leave it (a warm rain: chosen). */
 export function inConditions(world: Environment, c: Conditions): Environment {
   if (c.weather === 'clear' && c.hour === 'day') return world;
   const id = [world.id, c.weather === 'clear' ? '' : c.weather, c.hour === 'day' ? '' : c.hour].filter(Boolean).join('-');
-  return Object.freeze({ ...world, id, conditions: c });
+  return Object.freeze({ ...world, id, conditions: c, temperature: c.hour === 'day' ? world.temperature : world.hours?.[c.hour] ?? world.temperature });
 }
-/** Why a weather or an hour is not offered on a course, or '' where it is. Earth's weather and the hours are Earth's
- *  (on the other worlds the hour would change what the ground and the sky are at, which is not modelled; nor on an
- *  Earth with another gravity or air, ownWorld); under a
- *  dome the light is the panels' and there is no weather; and rain on snow is slush, which is not modelled. */
+/** Why a weather or an hour is not offered on a course, or '' where it is. The hours are every world's that turns
+ *  under its star; the weather is Earth's as it is (rain and fog are of its air and its water: not on another world,
+ *  nor on an Earth with another gravity, air or temperature, ownWorld); under a dome the light is the panels' and
+ *  there is no weather; and rain on snow is slush, which is not modelled. The hour's reason comes before the
+ *  weather's. */
 export function notOffered(world: Environment, surface: string, dome: boolean, w: Weather, h: Hour): string {
   if (w === 'clear' && h === 'day') return '';
   if (dome) return 'Under a dome there is no weather, and the light is the panels\'.';
-  if (world.id.startsWith('earth-')) return 'Weather and the hours are modelled on Earth as it is.';
-  if (world.id !== 'earth') return 'Weather and the hours are modelled on Earth only.';
+  if (h !== 'day' && !world.hours) return `${world.name} keeps one face to its star, which stands still in its sky: it has one hour.`;
+  if (w === 'clear') return '';
+  if (world.id.startsWith('earth-')) return 'Weather is modelled on Earth as it is.';
+  if (world.id !== 'earth') return 'Weather is modelled on Earth only.';
   if (w === 'rain' && surface === 'snow') return 'Rain on snow is slush, which is not modelled.';
   return '';
+}
+/** Of the weather and the hour that are asked for, what a course offers: each by itself, so that a night stays a
+ *  night where it cannot rain. */
+export function offered(world: Environment, surface: string, dome: boolean, c: Conditions): Conditions {
+  return { weather: notOffered(world, surface, dome, c.weather, 'day') ? 'clear' : c.weather, hour: notOffered(world, surface, dome, 'clear', c.hour) ? 'day' : c.hour };
 }
 
 /** Gravity and air are the values Loose Gravel has as literals, which `test/reference.test.ts` holds to the
  *  reference. Oxygen is 23.1% of the mass of dry air. */
-export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, land: EARTH_LAND });
+export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, hours: { low: 283, night: 278 }, land: EARTH_LAND });
 
 /** Other places to drive: the gravity at the ground and the density of the air there. The Moon has no air, the air
  *  of Mars is a sixtieth of Earth's, and Titan's is four and a half times as thick under a seventh of the gravity.
@@ -62,10 +74,18 @@ export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gr
  *  The temperatures are of the day, as the stages are drawn: Earth's is the mean at the ground (15 °C). On the Moon
  *  by day the ground is at about 390 K, and a part under the car that sees half of it and half of the black sky
  *  gives off its heat as to surroundings at 330 K. Mars's air by day near the equator is at about 250 K, and Titan's
- *  is at 94 K by day and by night. */
-export const MOON: Environment = Object.freeze({ id: 'moon', name: 'Moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, land: MOON_LAND });
-export const MARS: Environment = Object.freeze({ id: 'mars', name: 'Mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, land: MARS_LAND });
-export const TITAN: Environment = Object.freeze({ id: 'titan', name: 'Titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, land: TITAN_LAND });
+ *  is at 94 K by day and by night.
+ *  The other hours (Environment.hours). Earth: a clear night on land is some 10 K colder than its day, and a morning
+ *  half of that (chosen). The Moon: its ground at the equator is at about 95 K before sunrise (Diviner, on the Lunar
+ *  Reconnaissance Orbiter: 387 to 397 K at noon, about 95 K before sunrise, as the abstract of Williams et al. 2015
+ *  at the AGU gives it), so a part that sees half of it and half of the sky is as in surroundings at 80 K; with the
+ *  sun 7° up, ground that is at the temperature the sun holds it at (390 K × sin(7°)^¼, 230 K: the ground's own slowness
+ *  left out) gives 194 K. Mars: Curiosity's air in Gale crater went from about 0 °C by day to −70 °C at night
+ *  (NASA's caption of REMS's first half year, PIA16913): 203 K at night, and a morning soon after it, 210 K (chosen).
+ *  Titan's thick air holds its 94 K. */
+export const MOON: Environment = Object.freeze({ id: 'moon', name: 'Moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, hours: { low: 194, night: 80 }, land: MOON_LAND });
+export const MARS: Environment = Object.freeze({ id: 'mars', name: 'Mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, hours: { low: 210, night: 203 }, land: MARS_LAND });
+export const TITAN: Environment = Object.freeze({ id: 'titan', name: 'Titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, hours: { low: 94, night: 94 }, land: TITAN_LAND });
 
 /** Earth's mass times the constant of gravitation, m³/s², and its equatorial radius, m: the IAU's nominal values
  *  (Resolution B3, 2015), the Earth masses and Earth radii of the papers on planets of other stars. */
@@ -96,20 +116,29 @@ export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN, LHS_114
  *  Measured with `node tools/drive.ts --gravity`: the autopilot drives the courses at both ends, each car set up for
  *  the gravity (test/own.test.ts holds a part of it). And the most air, as a multiple of the world's own. */
 export const OWN_GRAVITY: readonly [least: number, most: number] = [1, 25], OWN_AIR_MOST = 4;
+/** The temperature that a world of the driver's own may have by day, K: from colder than Titan to hotter than the
+ *  Moon's noon. Measured as the gravity was (`node tools/drive.ts --temperature`); see AGENTS.md for what the heat
+ *  does to the electric car at the hot end. */
+export const OWN_TEMPERATURE: readonly [least: number, most: number] = [50, 400];
 
 /** A world of the driver's own: `base` with another gravity (m/s²) or with air of another density (kg/m³). The air is
  *  the world's own gas, thinner or thicker, with its oxygen in proportion; a world with no air has no gas to make
  *  thicker, and keeps none. The name, the temperature and the star stay the world's, and the land does but for its
  *  plants, which need the air: with none, Earth's land is bare (land.ts: BARE_EARTH_LAND). Its id is the world's with the
  *  numbers after it (`earth-g4.9-a2.4`), so a best time there is its own, and what goes by the world (its gas, its
- *  dust, its light) finds it by the id's first part. With the world's own numbers it is the world itself. */
-export function ownWorld(base: Environment, gravity: number, airDensity: number): Environment {
+ *  dust, its light) finds it by the id's first part. With the world's own numbers it is the world itself.
+ *  It may have another temperature by day, K (`earth-t250`): what the parts of the car start at and cool against, and
+ *  what the battery's pack is as cold or as warm as. Its other hours keep their share of the day's (a night that is
+ *  278 K where the day is 288 K is 241 K where the day is 250 K): the swing is the world's own, whatever air the
+ *  driver gives it (an Earth with no air would swing as Mars does or more: left out). */
+export function ownWorld(base: Environment, gravity: number, airDensity: number, temperature: number = base.temperature): Environment {
   const air = base.airDensity > 0 ? airDensity : 0;
-  if (gravity === base.gravity && air === base.airDensity) return base;
-  if (!(gravity > 0) || !(air >= 0)) throw new RangeError(`no world has a gravity of ${gravity} m/s² and air of ${airDensity} kg/m³`);
-  const n = (x: number): number => +x.toPrecision(4);
-  const id = base.id + (gravity === base.gravity ? '' : '-g' + n(gravity)) + (air === base.airDensity ? '' : '-a' + n(air));
-  return Object.freeze({ ...base, id, gravity, airDensity: air, oxygen: base.airDensity > 0 ? base.oxygen * air / base.airDensity : 0,
+  if (gravity === base.gravity && air === base.airDensity && temperature === base.temperature) return base;
+  if (!(gravity > 0) || !(air >= 0) || !(temperature > 0)) throw new RangeError(`no world has a gravity of ${gravity} m/s², air of ${airDensity} kg/m³ and a temperature of ${temperature} K`);
+  const n = (x: number): number => +x.toPrecision(4), k = temperature / base.temperature;
+  const id = base.id + (gravity === base.gravity ? '' : '-g' + n(gravity)) + (air === base.airDensity ? '' : '-a' + n(air)) + (k === 1 ? '' : '-t' + n(temperature));
+  return Object.freeze({ ...base, id, gravity, airDensity: air, oxygen: base.airDensity > 0 ? base.oxygen * air / base.airDensity : 0, temperature,
+    ...(base.hours && k !== 1 ? { hours: { low: base.hours.low * k, night: base.hours.night * k } } : {}),
     land: air === 0 && base.land.plants ? BARE_EARTH_LAND : base.land });
 }
 
@@ -120,9 +149,10 @@ export const DOME_TEMPERATURE = 293;
  *  at DOME_TEMPERATURE. An engine that breathes runs there, and air cools the brakes. At 1 bar against a vacuum,
  *  every square metre of the shell is pushed outward with about 10 tonnes-force: a dome joined to a sealed floor is
  *  a closed vessel and rests on the ground, with the load as tension in its skin. On Titan the air outside is at 1.5 bar, so the shell is
- *  pressed in, as Earth's domes are. On Earth a dome holds the air that is there, and the course is under a roof. */
+ *  pressed in, as Earth's domes are. On Earth a dome holds the air that is there, and the course is under a roof (on
+ *  an Earth with a temperature of the driver's own, the dome keeps its 20 °C as on any world). */
 export function underDome(world: Environment): Environment {
-  if (world.airDensity === EARTH.airDensity && world.oxygen === EARTH.oxygen) return world;
+  if (world.airDensity === EARTH.airDensity && world.oxygen === EARTH.oxygen && world.temperature === EARTH.temperature) return world;
   return Object.freeze({ ...world, id: world.id + '-dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen, temperature: DOME_TEMPERATURE });
 }
 

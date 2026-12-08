@@ -2,12 +2,13 @@
 // world, under a gravity or in an air that the tests do not hold. Each race runs in a worker thread; a race is the
 // same raceStep as the page's and the tests'.
 //
-//   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--setup earth]
+//   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--temperature 250]
+//                       [--setup earth] [--pack none]
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog] [--hour day|low|night]
 //                       [--reverse]
 //
-// --gravity and --air change the world's (in m/s² and kg/m³; src/sim/environment.ts: ownWorld, as the page's own
+// --gravity, --air and --temperature change the world's (in m/s², kg/m³ and K; src/sim/environment.ts: ownWorld, as the page's own
 // world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion. A
 // world with no air is given air with no oxygen (this tool's alone, for measuring: on the page such a world keeps
 // none). Each car is set up for the gravity, unless --setup earth. The
@@ -15,7 +16,7 @@
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
 // seconds) at --keys; both with aids and the automatic gearbox. --pack none drives the electric car with a pack
 // whose heat is not followed (the car as it was before its pack had one). --wing fits every car with the rear wing at that setting,
-// from 0 (flat) to 1 (steepest). --weather and --hour drive in those conditions where they are offered (on Earth's open
+// from 0 (flat) to 1 (steepest). --weather and --hour drive in those conditions where they are offered (the weather on Earth's open
 // stages; rain not on snow): elsewhere the course is driven in a clear day, as the page would. --reverse drives each
 // course the other way (a course's id with -reverse, in --stages, drives that one the other way). The courses on the
 // world's landforms are driven with the rest.
@@ -23,7 +24,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { HOURS, WEATHERS, WORLDS, inConditions, notOffered, ownWorld, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
+import { HOURS, WEATHERS, WORLDS, inConditions, offered, ownWorld, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
 import { packGive } from '../src/sim/physics.ts';
 import { COURSES, LAND_STAGES, otherWay } from '../src/sim/stage.ts';
 import { VEHICLES, setUpFor, withWing } from '../src/sim/vehicle.ts';
@@ -39,7 +40,7 @@ function drive(job: Job): Result {
   const all = [...COURSES, ...LAND_STAGES], def = all.find(d => d.id === job.stage) ?? otherWay(all.find(d => d.id + '-reverse' === job.stage)!), found = VEHICLES.find(v => v.id === job.car)!,
     base = withWing(job.pack || found.powertrain !== 'electric' || !found.battery ? found : { ...found, battery: { ...found.battery, heat: undefined } }, job.wing);
   const c = job.conditions, env = def.dome ? underDome(job.world)
-    : notOffered(job.world, def.surface, false, c.weather, c.hour) ? job.world : inConditions(job.world, c);
+    : inConditions(job.world, offered(job.world, def.surface, false, c));
   let race;
   try { race = createRace(generateStage(def, job.world.land), job.setup ? setUpFor(base, job.world.gravity) : base, env, { aids: true, auto: true }); }
   catch (e) { return { job, refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
@@ -68,7 +69,7 @@ if (!isMainThread) {
   if (!base) throw new Error('--world: one of ' + WORLDS.map(w => w.id).join(', '));
   const gravity = arg('--gravity') ? Number(arg('--gravity')) : base.gravity, air = arg('--air') ? Number(arg('--air')) : base.airDensity;
   // a world with no air has no gas of its own to thicken: here, and not on the page, it is given air with no oxygen
-  const own = ownWorld(base, gravity, air);
+  const own = ownWorld(base, gravity, air, arg('--temperature') ? Number(arg('--temperature')) : base.temperature);
   const world: Environment = base.airDensity > 0 || !(air > 0) ? own : { ...own, id: own.id + '-a' + air, airDensity: air };
   const weather = arg('--weather') ?? 'clear', hour = arg('--hour') ?? 'day';
   if (!WEATHERS.includes(weather as never) || !HOURS.includes(hour as never)) throw new Error(`--weather: ${WEATHERS.join(', ')}; --hour: ${HOURS.join(', ')}`);

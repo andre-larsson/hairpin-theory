@@ -14,11 +14,13 @@
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
-//   ?weather=rain   rain or fog, and ?hour=low or night: on Earth's open courses (src/sim/environment.ts: notOffered)
+//   ?weather=rain   rain or fog, on Earth's open courses, and ?hour=low or night, on the open courses of every world
+//                   that turns under its star; each hour has its temperature (src/sim/environment.ts: notOffered)
 //   ?track=gravel   a stage of the driver's own, on gravel, tarmac or snow (src/game/own.ts), with ?km=7.5 (1.5 to
 //                   12), ?layout=3 (1 to 9999: each another road), and steps: ?corners (−2 fastest to 2 tightest),
 //                   ?width (−1 to 1), ?hills (−1 to 1), ?crests (−1 to 1), ?extras (0 to 2), ?trees (0 forest to 2 open)
-//   ?gravity=4.2    the world with another gravity, in m/s² (1 to 25), and ?air=2 its air twice as dense (0 to 4)
+//   ?gravity=4.2    the world with another gravity, in m/s² (1 to 25), ?air=2 its air twice as dense (0 to 4), and
+//                   ?temperature=250 its temperature by day, in K (50 to 400)
 //   ?mass=1.2       the car 1.2 times as heavy (0.6 to 1.6), ?power=1.5 (0.5 to 2) and ?grip=0.85 (0.7 to 1.3) alike
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
@@ -74,7 +76,7 @@ const placeOf = (r: Run): string => r.world.name + (r.world === r.home ? '' : ' 
  *  screen. */
 const OWN: Record<'track' | 'planet' | 'build' | 'setup', { rows(c: Choice): Row[]; why(c: Choice): string[]; about(r: Run): string; label: string; hint: string }> = {
   track: { rows: trackRows, why: trackWhy, about: r => `A stage of your own · ${aboutRun(r)}`, label: '6.4em', hint: 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees.' },
-  planet: { rows: planetRows, why: planetWhy, about: r => `${r.home.name}, with a gravity and an air of your own`, label: '5.2em', hint: 'The world with a gravity and an air of your own.' },
+  planet: { rows: planetRows, why: planetWhy, about: r => `${r.home.name}, with a gravity, an air and a temperature of your own`, label: '7em', hint: 'The world with a gravity, an air and a temperature of your own.' },
   build: { rows: buildRows, why: buildWhy, about: r => `Build of the ${r.base.name.toLowerCase()} car`, label: '6.4em', hint: 'The car lighter or heavier, with more or less power and grip. The rivals drive the same build.' },
   setup: { rows: tuneRows, why: tuneWhy, about: r => `Setup of the ${r.base.name.toLowerCase()} car`, label: '7.4em', hint: 'The ride height, the springs, the brake balance, the differentials and the gearing. The rivals drive the car as built.' },
 };

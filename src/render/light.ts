@@ -46,6 +46,9 @@ export interface Place {
   ground: Vec3;
   /** Earth's sky has clouds in it. */
   clouds: boolean;
+  /** Its night: the light of the brightest thing in its night sky on level ground, lux, and how large that thing's
+   *  disc is, as a multiple of the sun's from there (0: no disc, the stars' light). None: Earth's full moon. */
+  night?: { lux: number; disc: number };
 }
 
 // Earth: molecules (Rayleigh) and a continental aerosol.
@@ -101,9 +104,15 @@ const LHS_1140_B_AIR: Air = {
 export const PLACES: Record<string, Place> = {
 
   earth: { au: 1, radius: 6.371e6, air: earthAir(), ground: [0.15, 0.15, 0.12], clouds: true },
-  moon: { au: 1, radius: 1.7374e6, air: null, ground: [0.13, 0.12, 0.11], clouds: false },
-  mars: { au: 1.524, radius: 3.3895e6, air: MARS_AIR, ground: [0.3, 0.17, 0.09], clouds: false },
-  titan: { au: 9.58, radius: 2.5747e6, air: TITAN_AIR, ground: [0.17, 0.15, 0.12], clouds: false },
+  // The nights. The Moon's, on the side that faces Earth: the full Earth, which lights it about 45 times as well as
+  // a full moon lights Earth (43 to 55 times: Glenar et al. 2019, "Earthshine as an illumination source at the Moon",
+  // Icarus 321, 841, as its summary is quoted; of its power, not weighed by the eye), with a disc 3.67 times the
+  // Moon's from Earth, which is the sun's. Mars's: the stars, 0.0002 lux, as on Earth on a clear moonless night
+  // without the airglow (Wikipedia's "Orders of magnitude (illuminance)"); Phobos is left out. Titan's: what of that
+  // its haze lets through, taken as a tenth (chosen); Saturn is left out.
+  moon: { au: 1, radius: 1.7374e6, air: null, ground: [0.13, 0.12, 0.11], clouds: false, night: { lux: 45 * 0.1, disc: 3.67 } },
+  mars: { au: 1.524, radius: 3.3895e6, air: MARS_AIR, ground: [0.3, 0.17, 0.09], clouds: false, night: { lux: 0.0002, disc: 0 } },
+  titan: { au: 9.58, radius: 2.5747e6, air: TITAN_AIR, ground: [0.17, 0.15, 0.12], clouds: false, night: { lux: 0.00002, disc: 0 } },
   // LHS 1140 b (sim/environment.ts): an M4.5 dwarf of 3096 ± 48 K and 0.2159 ± 0.0030 the Sun's radius, 0.0946 ±
   // 0.0017 AU away (Cadieux et al. 2024, ApJL 960, L3); the planet's radius 1.730 Earth radii. Snow everywhere.
   lhs1140b: { au: 0.0946, star: { temperature: 3096, radius: 0.2159 }, radius: 1.730 * 6.3781e6, air: LHS_1140_B_AIR, ground: [0.8, 0.8, 0.8], clouds: false },
@@ -301,7 +310,9 @@ export function lightIn(place: Place, c: Conditions | undefined, opt: LightOptio
   const o: LightOptions = c?.weather === 'rain' ? { ...opt, layer: RAIN_CLOUD, haze: KOSCHMIEDER / RAIN_VISIBILITY }
     : c?.weather === 'fog' ? { ...opt, layer: { tau: KOSCHMIEDER / FOG_VISIBILITY * FOG_DEPTH, w: 1, g: DROPLET_G }, haze: KOSCHMIEDER / FOG_VISIBILITY } : opt;
   if (c?.hour !== 'night') return lightAt(place, dir, o);
-  // the moon's light is the sun's, as much less as a full moon gives: its level light in a clear sky is MOON_LUX
-  const clear = lightAt(place, dir, opt);
-  return { ...lightAt(place, dir, { ...o, exposure: clear.exposure * MOON_LUX / NIGHT_WHITE_LUX }), lamps: 1 / NIGHT_WHITE_LUX };
+  // the moon's light is the sun's, as much less as a full moon gives: its level light in a clear sky is MOON_LUX.
+  // On another world, the light of what is in its night sky (Place.night), from where Earth's moon stands
+  const clear = lightAt(place, dir, opt), night = place.night ?? { lux: MOON_LUX, disc: 1 };
+  const lit = lightAt(place, dir, { ...o, exposure: clear.exposure * night.lux / NIGHT_WHITE_LUX });
+  return { ...lit, sunRadius: SUN_RADIUS_1AU * night.disc, disc: night.disc ? lit.disc : [0, 0, 0], lamps: 1 / NIGHT_WHITE_LUX };
 }

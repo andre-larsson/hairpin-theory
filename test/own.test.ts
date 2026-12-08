@@ -5,14 +5,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MARS_AIR, airOf } from '../src/audio/air.ts';
-import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, buildRows, choiceOf, paramsOf, planetRows, resolve, rowsOf, sameChoice, stepRow, trackRows, type Choice } from '../src/game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, buildRows, celsius, choiceOf, paramsOf, planetRows, planetWhy, resolve, rowsOf, sameChoice, stepRow, trackRows, type Choice } from '../src/game/choice.ts';
 import { dayStage } from '../src/game/daily.ts';
 import { FIRST_TRACK, TRACK_KM, TRACK_LAYOUTS, TRACK_STEPS, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from '../src/game/own.ts';
 import { createRace } from '../src/game/race.ts';
 import { RALLIES } from '../src/game/rally.ts';
 import { dustOf } from '../src/render/dust.ts';
 import { PLACES, placeOf } from '../src/render/light.ts';
-import { EARTH, MARS, MOON, OWN_AIR_MOST, OWN_GRAVITY, TITAN, WORLDS, notOffered, ownWorld, underDome } from '../src/sim/environment.ts';
+import { EARTH, MARS, MOON, DOME_TEMPERATURE, OWN_AIR_MOST, OWN_GRAVITY, OWN_TEMPERATURE, TITAN, WORLDS, inConditions, notOffered, ownWorld, underDome } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { engineRuns, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { BARE_EARTH_LAND } from '../src/sim/land.ts';
@@ -62,9 +62,48 @@ test('a world of the driver\'s own: the world itself with its own numbers; its g
   assert.equal(d.gravity, 20); assert.equal(d.airDensity, EARTH.airDensity); assert.equal(d.id, 'mars-g20-a0.08-dome');
   // an engine breathes air twice as thick as well as Earth's, and does not run in a tenth of it
   assert.ok(engineRuns(RALLY_CAR, ownWorld(EARTH, 9.81, 2.4))); assert.ok(!engineRuns(RALLY_CAR, ownWorld(EARTH, 9.81, 0.12)));
-  // no weather there
-  assert.equal(notOffered(e, 'gravel', false, 'rain', 'day'), 'Weather and the hours are modelled on Earth as it is.');
-  assert.equal(notOffered(e, 'gravel', false, 'clear', 'day'), '');
+  // no weather there, but its hours
+  assert.equal(notOffered(e, 'gravel', false, 'rain', 'day'), 'Weather is modelled on Earth as it is.');
+  assert.equal(notOffered(e, 'gravel', false, 'clear', 'day'), ''); assert.equal(notOffered(e, 'gravel', false, 'clear', 'night'), '');
+  assert.equal(inConditions(e, { weather: 'clear', hour: 'night' }).id, 'earth-g4.9-a2.4-night');
+});
+
+test('a world of the driver\'s own may have its own temperature by day: its hours keep their share of it, and a dome its 20 °C', () => {
+  for (const w of WORLDS) assert.equal(ownWorld(w, w.gravity, w.airDensity, w.temperature), w, w.id);
+  const cold = ownWorld(EARTH, 9.81, 1.2, 250);
+  assert.equal(cold.id, 'earth-t250'); assert.equal(cold.temperature, 250); assert.equal(cold.gravity, 9.81); assert.equal(cold.oxygen, EARTH.oxygen); assert.equal(cold.land, EARTH.land);
+  assert.ok(Math.abs(cold.hours!.night - 250 * 278 / 288) < 1e-9 && Math.abs(cold.hours!.low - 250 * 283 / 288) < 1e-9);
+  assert.equal(ownWorld(EARTH, 4.9, 2.4, 251.26).id, 'earth-g4.9-a2.4-t251.3'); assert.equal(ownWorld(MOON, 1.62, 5, 100).id, 'moon-t100');
+  assert.equal(ownWorld(EARTH, 5, 1.2).hours, EARTH.hours, 'with the world\'s own temperature, its own hours');
+  assert.equal(ownWorld(TITAN, 1.35, 5.4, 200).hours!.night, 200);
+  assert.throws(() => ownWorld(EARTH, 9.81, 1.2, 0), RangeError);
+  const night = inConditions(cold, { weather: 'clear', hour: 'night' });
+  assert.equal(night.id, 'earth-t250-night'); assert.equal(night.temperature, cold.hours!.night);
+  assert.match(notOffered(cold, 'gravel', false, 'fog', 'day'), /Earth as it is/);
+  // a dome keeps its air at 20 °C; on Earth as it is, and with another gravity only, a dome holds the air that is there
+  const dome = underDome(cold);
+  assert.equal(dome.id, 'earth-t250-dome'); assert.equal(dome.temperature, DOME_TEMPERATURE); assert.equal(dome.airDensity, EARTH.airDensity);
+  assert.equal(underDome(EARTH), EARTH); assert.equal(underDome(ownWorld(EARTH, 5, 1.2)).temperature, 288);
+  assert.equal(underDome(ownWorld(MARS, 3.71, 0.02, 150)).temperature, DOME_TEMPERATURE);
+  // what goes by the world finds it
+  assert.equal(placeOf(cold), PLACES.earth); assert.equal(dustOf(generateStage(STAGES[0]!), cold).rho, dustOf(generateStage(STAGES[0]!), EARTH).rho);
+  // the address and the choice: in K, within its range, kept apart in the best times; 0 is the world's own
+  const c = choiceOf(new URLSearchParams('temperature=250&car=electric')), r = resolve(c);
+  assert.equal(c.temperature, 250); assert.equal(r.world.id, 'earth-t250'); assert.equal(r.env.temperature, 250); assert.match(r.key, /\/earth-t250\//);
+  assert.deepEqual(paramsOf(c), [['car', 'electric'], ['temperature', '250']]); assert.deepEqual(paramsOf(FIRST_CHOICE), []);
+  assert.equal(choiceOf(new URLSearchParams('temperature=5')).temperature, OWN_TEMPERATURE[0]); assert.equal(choiceOf(new URLSearchParams('temperature=999')).temperature, OWN_TEMPERATURE[1]);
+  for (const bad of ['temperature=0', 'temperature=-40', 'temperature=x', 'temperature']) assert.equal(choiceOf(new URLSearchParams(bad)).temperature, 0, bad);
+  assert.equal(resolve(choiceOf(new URLSearchParams('temperature=250&hour=night'))).env.id, 'earth-t250-night');
+  assert.equal(resolve(choiceOf(new URLSearchParams('temperature=250&weather=rain&hour=low'))).env.id, 'earth-t250-low', 'no weather there, but the hour');
+  assert.equal(resolve(choiceOf(new URLSearchParams('world=moon&temperature=120&stage=3'))).env.temperature, DOME_TEMPERATURE, 'under a dome, the dome\'s');
+  // the electric car has less power there, and the car with an engine its own
+  const st = generateStage(STAGES[0]!);
+  assert.ok(buildPace(st, r.vehicle, r.env).refTime > buildPace(st, r.vehicle, EARTH).refTime);
+  const gas = resolve(choiceOf(new URLSearchParams('temperature=250')));
+  assert.equal(buildPace(st, gas.vehicle, gas.env).refTime, buildPace(st, gas.vehicle, EARTH).refTime);
+  // the menu's planet row: changed, and as it is again
+  const row = rowsOf(c).find(x => x.label === 'planet')!;
+  assert.equal(row.items.find(i => i.current)!.name, 'Own'); assert.equal(row.items[0]!.choice.temperature, 0);
 });
 
 test('what goes by the world finds a world of the driver\'s own: its gas, its dust and its light, which goes by its air', () => {
@@ -295,7 +334,11 @@ test('the menu: a row for the track, the planet and the build, each as it is or 
   assert.ok(trackRows({ ...own, km: 7.3, layout: 42 }).slice(1, 3).every(x => x.items.every(i => !i.current)), 'a length or a layout of the address is none of the rows\'');
   for (const x of tr) for (const i of x.items) assert.equal(resolve(i.choice).def.id.startsWith('own-'), true);
   const pl = planetRows(changed);
-  assert.deepEqual(pl.map(x => x.items.find(i => i.current)?.name), ['5', '×2']); assert.equal(pl[0]!.items[0]!.choice.gravity, 0);
+  assert.deepEqual(pl.map(x => x.label), ['gravity', 'air', 'temperature']);
+  assert.deepEqual(pl.map(x => x.items.find(i => i.current)?.name), ['5', '×2', 'As it is']); assert.equal(pl[0]!.items[0]!.choice.gravity, 0);
+  assert.ok(pl[2]!.items.slice(1).every(i => i.choice.temperature >= OWN_TEMPERATURE[0] && i.choice.temperature <= OWN_TEMPERATURE[1]) && pl[2]!.items.some(i => i.choice.temperature === OWN_TEMPERATURE[0]) && pl[2]!.items.some(i => i.choice.temperature === OWN_TEMPERATURE[1]));
+  assert.equal(planetRows({ ...changed, temperature: 253 })[2]!.items.find(i => i.current)!.name, '\u221220 °C'); assert.equal(celsius(288), '15 °C');
+  assert.equal(planetWhy(changed).length, 3); assert.match(planetWhy({ ...changed, temperature: 253, hour: 'night' })[2]!, /Now \u2212\d+ °C at this hour/);
   assert.ok(pl[0]!.items.slice(1).every(i => i.choice.gravity >= OWN_GRAVITY[0] && i.choice.gravity <= OWN_GRAVITY[1]) && pl[1]!.items.every(i => i.choice.air >= 0 && i.choice.air <= OWN_AIR_MOST));
   const moon = planetRows({ ...FIRST_CHOICE, world: 'moon', air: 2 })[1]!;
   assert.deepEqual(moon.items.filter(i => !i.off).map(i => i.name), ['As it is']); assert.ok(moon.items.find(i => !i.off)!.current); assert.equal(stepRow(moon.items, 1), -1);

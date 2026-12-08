@@ -95,3 +95,30 @@ test('the rain falls at a 2 mm drop\'s speed, its streaks are the way it goes pa
     assert.ok(Math.abs(l[j]! - 100 - x) < 1e-4, 'about the eye');
   }
 });
+
+test('every world has light that can be drawn at every hour: finite, none below nothing, and by night its own', () => {
+  const finite = (L: Lighting, what: string): void => {
+    for (const [k, v] of Object.entries(L)) for (const x of Array.isArray(v) ? v : [v]) if (typeof x === 'number') assert.ok(Number.isFinite(x) && (k === 'sunDir' || x >= 0), `${what}: ${k} is ${x}`);
+  };
+  for (const [id, place] of Object.entries(PLACES)) for (const hour of ['day', 'low', 'night'] as const) for (const opt of [{}, { snow: true }, { bare: true }]) {
+    const L = lightIn(place, { weather: 'clear', hour }, opt);
+    finite(L, `${id} ${hour}`);
+    assert.ok(luminance(level(L)) > 0, `${id} ${hour}: some light`);
+    assert.equal(L.lamps, hour === 'night' ? 1 / NIGHT_WHITE_LUX : 0);
+  }
+  // a low sun is on every world a day's light, exposed as a day: a white level surface at 1 or its brightest channel
+  for (const [id, place] of Object.entries(PLACES)) { const w = level(lightIn(place, { weather: 'clear', hour: 'low' })); assert.ok(Math.max(...w) > 0.5 && Math.max(...w) < 1.0001, `${id}: ${w}`); }
+  // the Moon's night is the full Earth's: 45 full moons, from a disc 3.67 times as wide
+  const moon = PLACES.moon!, L = lightIn(moon, { weather: 'clear', hour: 'night' }), clear = lightAt(moon, MOON_DIR);
+  close(level(L)[1] / level(clear)[1], 45 * MOON_LUX / NIGHT_WHITE_LUX, 1e-9, 'earthlight');
+  close(L.sunRadius, 3.67 * lightIn(earth, { weather: 'clear', hour: 'night' }).sunRadius, 1e-12, 'the Earth\'s disc');
+  assert.ok(Math.max(...L.disc) > 0);
+  // Mars and Titan have the stars: no disc, and next to no light against the lamps
+  for (const id of ['mars', 'titan']) {
+    const N = lightIn(PLACES[id]!, { weather: 'clear', hour: 'night' });
+    assert.deepEqual(N.disc, [0, 0, 0], id); assert.ok(Math.max(...level(N)) < 2e-5, `${id}: ${level(N)}`);
+  }
+  // Earth's night is as it was: the full moon, the size of the sun
+  const E = lightIn(earth, { weather: 'clear', hour: 'night' });
+  assert.equal(E.sunRadius, lightAt(earth, SUN).sunRadius); assert.ok(Math.max(...E.disc) > 0);
+});

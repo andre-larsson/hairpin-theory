@@ -142,7 +142,7 @@ try {
     await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown');
     const moon = await menu();
     if (moon.focus !== 7 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
-      || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 2 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
+      || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 0 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()).open && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
     const address = await evaluate('location.search'), status = await text('status');
@@ -152,7 +152,7 @@ try {
     const dome = await until('the dome after Enter', async () => { const t = !(await menu()).open && await text('env'); return /under a dome/.test(t) && t; }, 100);
     await keysIn('Escape');
     const domeMenu = await until('Esc to open the menu again', async () => { const m = await menu(); return m.open && m; }, 20);
-    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³$/.test(dome) || row(domeMenu, 'car').off.length || row(domeMenu, 'car').n !== 4 || !/^CRATER RING · .* under a dome/.test(domeMenu.about))
+    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || row(domeMenu, 'car').off.length || row(domeMenu, 'car').n !== 4 || !/^CRATER RING · .* under a dome/.test(domeMenu.about))
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes back to the run as it was, paused
@@ -278,12 +278,12 @@ try {
     if (landShot) { mkdirSync(dirname(landShot), { recursive: true }); writeFileSync(landShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
     // what the driver makes, from the address: a stage, a world and a build of the driver's own; the menu's rows are on
     // them; then the stage's screen with the keys: a longer stage, back to the menu and drive
-    await send('Page.navigate', { url: site + '?track=tarmac&km=3&corners=2&gravity=5&air=2&mass=1.2&power=1.5&car=electric&auto=0.9' });
+    await send('Page.navigate', { url: site + '?track=tarmac&km=3&corners=2&gravity=5&air=2&temperature=250&mass=1.2&power=1.5&car=electric&auto=0.9' });
     await until('the stage of the driver\'s own', async () => (await text('status')).startsWith('OWN STAGE · 3 km of tarmac'), 100);
     const ownEnv = await text('env');
     await keysIn('Escape');
     const ownMenu = await until('the menu on the own stage', async () => { const m = await menu(); return m.open && m; }, 20);
-    if (ownEnv !== 'Earth · changed gravity 5 m/s² · air 2.4 kg/m³' || row(ownMenu, 'track').on[0] !== 'Own' || row(ownMenu, 'planet').on[0] !== 'Own' || row(ownMenu, 'build').on[0] !== 'Own'
+    if (ownEnv !== 'Earth · changed gravity 5 m/s² · air 2.4 kg/m³ · −23 °C' || row(ownMenu, 'track').on[0] !== 'Own' || row(ownMenu, 'planet').on[0] !== 'Own' || row(ownMenu, 'build').on[0] !== 'Own'
       || row(ownMenu, 'stage').on.length || row(ownMenu, 'weather').off.length !== 2 || !/^OWN STAGE · 3 km of tarmac/.test(ownMenu.about)) problems.push('the driver\'s own stage, world and build are not as they should be: ' + ownEnv + ' ' + JSON.stringify(ownMenu));
     await keysIn('ArrowDown', 'ArrowDown', 'ArrowRight');
     const track = await until('the own stage\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'surface' && m; }, 20);
@@ -306,8 +306,8 @@ try {
     await keysIn('Escape', 'Enter');
     await until('the longer own stage', async () => !(await menu()).open && (await text('status')).startsWith('OWN STAGE · 4 km of tarmac'), 100);
     const ownAddress = await evaluate('location.search');
-    if (ownAddress !== '?auto=0.9&car=electric&track=tarmac&km=4&corners=2&gravity=5&air=2&mass=1.2&power=1.5') problems.push('the address of the driver\'s own things is not as it should be: ' + ownAddress);
-    console.log(`own    "${ownEnv}"; "${longer.about}"; ${track.rows.map(r => r.label).join(', ')}; gravity ${planet.rows[0].on[0]}, air ${planet.rows[1].on[0]}; ${build.rows.map(r => r.label + ' ' + r.on[0]).join(', ')}; the address ${ownAddress}`);
+    if (ownAddress !== '?auto=0.9&car=electric&track=tarmac&km=4&corners=2&gravity=5&air=2&temperature=250&mass=1.2&power=1.5') problems.push('the address of the driver\'s own things is not as it should be: ' + ownAddress);
+    console.log(`own    "${ownEnv}"; "${longer.about}"; ${track.rows.map(r => r.label).join(', ')}; gravity ${planet.rows[0].on[0]}, air ${planet.rows[1].on[0]}, temperature ${planet.rows[2]?.on[0]}; ${build.rows.map(r => r.label + ' ' + r.on[0]).join(', ')}; the address ${ownAddress}`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

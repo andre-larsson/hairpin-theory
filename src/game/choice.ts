@@ -5,7 +5,7 @@
 // driven in and the car, with the reasons for what is not offered. The menu's rows are made of it. Nothing here needs
 // a browser.
 
-import { EARTH, HOURS, OWN_AIR_MOST, OWN_GRAVITY, WEATHERS, WORLDS, inConditions, notOffered, ownWorld, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
+import { EARTH, HOURS, OWN_AIR_MOST, OWN_GRAVITY, OWN_TEMPERATURE, WEATHERS, WORLDS, inConditions, notOffered, offered, ownWorld, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
 import { engineRuns } from '../sim/physics.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
@@ -46,19 +46,19 @@ export interface Choice {
   track: Surface | '';
   km: number; layout: number; corners: number; width: number; hills: number; crests: number; extras: number; trees: number;
   /** A world of the driver's own (environment.ts: ownWorld): the world chosen, with this gravity, m/s² (0: its own),
-   *  and its air this many times as dense (1: as it is). */
-  gravity: number; air: number;
+   *  its air this many times as dense (1: as it is), and this temperature by day, K (0: its own). */
+  gravity: number; air: number; temperature: number;
   /** A car of the driver's own build (vehicle.ts: Build): each a multiple of the car as it is, 1. */
   mass: number; power: number; grip: number;
 }
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', ...BUILD_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -85,6 +85,7 @@ export function choiceOf(q: Params): Choice {
     ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
     track: surface, ...track,
     gravity: num('gravity', 0) > 0 ? clamp(num('gravity', 0), OWN_GRAVITY[0], OWN_GRAVITY[1]) : 0, air: clamp(num('air', 1), 0, OWN_AIR_MOST),
+    temperature: num('temperature', 0) > 0 ? clamp(num('temperature', 0), OWN_TEMPERATURE[0], OWN_TEMPERATURE[1]) : 0,
     ...Object.fromEntries(BUILD_KEYS.map(k => [k, clamp(num(k, 1), BUILD_RANGE[k][0], BUILD_RANGE[k][1])])) as unknown as Build,
   };
 }
@@ -127,6 +128,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   }
   if (c.gravity) p.push(['gravity', String(c.gravity)]);
   if (c.air !== 1) p.push(['air', String(c.air)]);
+  if (c.temperature) p.push(['temperature', String(c.temperature)]);
   for (const k of BUILD_KEYS) if (c[k] !== 1) p.push([k, String(c[k])]);
   return p;
 }
@@ -157,16 +159,15 @@ export interface Run {
   key: string;
 }
 
-const dryDay: Conditions = Object.freeze({ weather: 'clear', hour: 'day' });
 /** The course on a landform that a choice runs: only on its own world, and not in a rally or on a day's stage. */
 const landOf = (c: Choice, world: string): StageDef | undefined => c.rally || c.day ? undefined : LAND_STAGES.find(d => d.id === c.land && d.world === world);
 
 export function resolve(c: Choice): Run {
-  const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air);
+  const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
   const course = c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
   const def = c.reverse && !c.rally ? otherWay(course) : course;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
-  const conditions = unoffered ? dryDay : { weather: c.weather, hour: c.hour };
+  const conditions = offered(world, def.surface, !!def.dome, c);
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
   const build = buildOf(c), built = (v: Vehicle): Vehicle => withBuild(v, build);
   const setUp = (v: Vehicle): Vehicle => withWing(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing);
@@ -225,13 +226,13 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     // a course on a landform stays chosen only on its own world
     { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id, land: LAND_STAGES.some(d => d.id === c.land && d.world === x.id) ? c.land : '' }, current: x === r.home, off: '' })) },
     // the world with a gravity and an air of the driver's own (planetRows)
-    { label: 'planet', items: [{ name: 'As it is', choice: { ...c, gravity: 0, air: 1 }, current: !changed, off: '' }, { name: changed ? 'Own' : 'Change', choice: c, current: changed, off: '' }] },
+    { label: 'planet', items: [{ name: 'As it is', choice: { ...c, gravity: 0, air: 1, temperature: 0 }, current: !changed, off: '' }, { name: changed ? 'Own' : 'Change', choice: c, current: changed, off: '' }] },
     { label: 'car', items: VEHICLES.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
     // the car in a build of the driver's own (buildRows)
     { label: 'build', items: [{ name: 'Standard', choice: { ...c, ...STANDARD }, current: standard(c), off: '' }, { name: standard(c) ? 'Change' : 'Own', choice: c, current: !standard(c), off: '' }] },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
     { label: 'wing', items: WINGS.map(([name, x]) => ({ name, choice: { ...c, wing: x }, current: x === c.wing, off: '' })) },
-    // the weather and the hour: on Earth's open courses, and no rain on snow
+    // the weather on Earth's open courses, with no rain on snow; the hour on every open course of a world that turns
     { label: 'weather', items: WEATHER_NAMES.map(([name, x]) => ({ name, choice: { ...c, weather: x }, current: x === w.weather, off: notOffered(r.world, surface, dome, x, w.hour) })) },
     { label: 'hour', items: HOUR_NAMES.map(([name, x]) => ({ name, choice: { ...c, hour: x }, current: x === w.hour, off: notOffered(r.world, surface, dome, w.weather, x) })) },
     // the driver's setup: as built, or the driver's own, which the page sets on a screen of its own (tuneRows)
@@ -302,13 +303,18 @@ export const trackWhy = (): string[] => [
 
 const GRAVITIES = [1, 2, 3.5, 5, 7.5, 9.81, 12.5, 15, 20, 25];
 const AIRS: readonly [string, number][] = [['None', 0], ['\u00d7\u00bc', 0.25], ['\u00d7\u00bd', 0.5], ['As it is', 1], ['\u00d72', 2], ['\u00d74', 4]];
-/** The rows of the screen of a world of the driver's own: its gravity, in m/s², and its air, as a multiple of the
- *  world's. A world with no air has none to make thinner or thicker. */
+// By day, K: −223 °C to 127 °C, with Titan's, Mars's and the dome's among them.
+const TEMPERATURES = [50, 94, 150, 200, 233, 253, 263, 273, 283, 293, 313, 333, 363, 400];
+/** "15 °C" of a temperature in K. */
+export const celsius = (k: number): string => { const r = Math.round(k - 273.15); return `${r < 0 ? '\u2212' : ''}${Math.abs(r)} \u00b0C`; };
+/** The rows of the screen of a world of the driver's own: its gravity, in m/s², its air, as a multiple of the
+ *  world's, and its temperature by day. A world with no air has none to make thinner or thicker. */
 export function planetRows(c: Choice): Row[] {
   const home = resolve(c).home, none = home.airDensity > 0 ? '' : `${home.name} has no air to make thinner or thicker.`;
   return [
     { label: 'gravity', items: [{ name: 'As it is', choice: { ...c, gravity: 0 }, current: !c.gravity, off: '' }, ...GRAVITIES.map(g => ({ name: String(g), choice: { ...c, gravity: g }, current: c.gravity === g, off: '' }))] },
     { label: 'air', items: AIRS.map(([name, x]) => ({ name, choice: { ...c, air: x }, current: none ? x === 1 : c.air === x, off: x === 1 ? '' : none })) },
+    { label: 'temperature', items: [{ name: 'As it is', choice: { ...c, temperature: 0 }, current: !c.temperature, off: '' }, ...TEMPERATURES.map(t => ({ name: celsius(t), choice: { ...c, temperature: t }, current: c.temperature === t, off: '' }))] },
   ];
 }
 export function planetWhy(c: Choice): string[] {
@@ -316,6 +322,7 @@ export function planetWhy(c: Choice): string[] {
   return [
     `In m/s\u00b2: ${WORLDS.map(w => `${w.name} has ${n(w.gravity)}`).join(', ')}. The car is set up for it${c.setUp ? '' : ' (not now: the setup is Earth\'s)'}. The address takes any from ${OWN_GRAVITY[0]} to ${OWN_GRAVITY[1]} (?gravity=4.2).`,
     `The world's own gas, thinner or thicker, with its oxygen in proportion: ${n(r.home.airDensity * c.air)} kg/m\u00b3 here. Drag, downforce, cooling, an engine's breath, the sound and the sky go by it.${r.home.land.plants && !r.def.dome ? ' With none, nothing grows.' : ''}${r.def.dome ? ' Under a dome the air is Earth\'s, whatever is outside.' : ''}`,
+    `By day: ${WORLDS.map(w => `${w.name} has ${celsius(w.temperature)}`).join(', ')}. Now ${celsius(r.env.temperature)}${r.conditions.hour === 'day' || r.def.dome ? '' : ' at this hour'}. The brakes, the motors and the tyres start at it and cool against it, and the electric car's battery gives less below 10 \u00b0C (it is kept at \u221210 to 40 \u00b0C while the car stands). The address takes any from ${OWN_TEMPERATURE[0]} to ${OWN_TEMPERATURE[1]} K (?temperature=250).${r.def.dome ? ' Under a dome the air is kept at 20 \u00b0C.' : ''}`,
   ];
 }
 

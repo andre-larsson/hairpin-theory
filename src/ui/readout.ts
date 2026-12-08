@@ -10,7 +10,7 @@ export function showEnvironment(el: HTMLElement, place: string, env: Environment
   name.textContent = place;
   // to the hundredth: 9.81, 1.2 and 0.02 as they are written, a gravity worked out from a planet's mass and radius as 18.33
   const n = (x: number): number => +x.toFixed(2);
-  el.replaceChildren(name, ` gravity ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³`);
+  el.replaceChildren(name, ` gravity ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³ · ${degrees(env.temperature - 273.15)} °C`);
 }
 
 /** "03:12.4" */

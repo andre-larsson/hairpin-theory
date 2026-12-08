@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, MOON, inConditions, notOffered, underDome, type Environment } from '../src/sim/environment.ts';
+import { EARTH, HOURS, LHS_1140_B, MARS, MOON, TITAN, WEATHERS, WORLDS, inConditions, notOffered, offered, underDome, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { makeCar, type Car } from '../src/sim/physics.ts';
 import { DS, GROUND, MOUNTAIN_STAGES, STAGES, WET, underfoot, type PatchMap, type Underfoot } from '../src/sim/stage.ts';
@@ -23,14 +23,52 @@ test('a world in some weather and at some hour has its own id; a clear day is th
   assert.equal(inConditions(EARTH, { weather: 'clear', hour: 'low' }).id, 'earth-low');
   const wet = inConditions(EARTH, RAIN);
   assert.equal(wet.gravity, EARTH.gravity); assert.equal(wet.temperature, EARTH.temperature); assert.deepEqual(wet.conditions, RAIN);
-  // offered on Earth's open courses only, and no rain on snow
+  // the weather on Earth's open courses only, and no rain on snow
   assert.equal(notOffered(EARTH, 'gravel', false, 'rain', 'night'), '');
   assert.match(notOffered(EARTH, 'snow', false, 'rain', 'day'), /slush/);
   assert.equal(notOffered(EARTH, 'snow', false, 'fog', 'low'), '');
-  assert.match(notOffered(MOON, 'gravel', false, 'clear', 'night'), /Earth only/);
+  assert.match(notOffered(MOON, 'gravel', false, 'rain', 'day'), /Earth only/); assert.match(notOffered(MARS, 'gravel', false, 'fog', 'night'), /Earth only/);
   assert.match(notOffered(EARTH, 'tarmac', true, 'fog', 'day'), /dome/);
   assert.equal(notOffered(MOON, 'gravel', true, 'clear', 'day'), '');
   assert.equal(underDome(MOON).conditions, undefined);
+});
+
+test('the hours are every world\'s that turns under its star, each with its temperature; not under a dome', () => {
+  for (const w of [EARTH, MOON, MARS, TITAN]) for (const surface of ['gravel', 'snow', 'tarmac']) for (const h of HOURS) {
+    assert.equal(notOffered(w, surface, false, 'clear', h), '', `${w.id} ${h}`);
+    assert.match(notOffered(w, surface, true, 'clear', h), h === 'day' ? /^$/ : /dome/);
+  }
+  // LHS 1140 b keeps one face to its star
+  assert.equal(LHS_1140_B.hours, undefined);
+  assert.match(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'night'), /one hour/); assert.match(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'low'), /one hour/);
+  assert.match(notOffered(LHS_1140_B, 'gravel', false, 'rain', 'day'), /Earth only/); assert.equal(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'day'), '');
+  // the temperature is the hour's: the day's is the world's, no hour is warmer than it, and a night is no warmer than a morning
+  for (const w of WORLDS) {
+    assert.equal(inConditions(w, { weather: 'clear', hour: 'day' }).temperature, w.temperature);
+    if (!w.hours) continue;
+    const low = inConditions(w, { weather: 'clear', hour: 'low' }), night = inConditions(w, { weather: 'clear', hour: 'night' });
+    assert.equal(low.id, w.id + '-low'); assert.equal(night.id, w.id + '-night');
+    assert.equal(low.temperature, w.hours.low); assert.equal(night.temperature, w.hours.night);
+    assert.ok(w.temperature >= low.temperature && low.temperature >= night.temperature && night.temperature > 50, w.id);
+    assert.equal(night.gravity, w.gravity); assert.equal(night.airDensity, w.airDensity); assert.equal(night.land, w.land);
+  }
+  assert.deepEqual([EARTH.hours, MOON.hours, MARS.hours, TITAN.hours], [{ low: 283, night: 278 }, { low: 194, night: 80 }, { low: 210, night: 203 }, { low: 94, night: 94 }]);
+  // the Moon's: what a part sees, half the ground and half the sky, with the ground at 95 K at night and where the low sun holds it
+  assert.ok(Math.abs(MOON.hours!.night - 95 * 0.5 ** 0.25) < 0.5); assert.ok(Math.abs(MOON.hours!.low - 390 * Math.sin(7 * Math.PI / 180) ** 0.25 * 0.5 ** 0.25) < 0.5);
+  // rain and fog leave the temperature
+  for (const weather of WEATHERS) assert.equal(inConditions(EARTH, { weather, hour: 'night' }).temperature, 278);
+  assert.equal(inConditions(EARTH, { weather: 'fog', hour: 'day' }).temperature, 288);
+  assert.equal(underDome(inConditions(MOON, { weather: 'clear', hour: 'night' })).temperature, 293);
+});
+
+test('of what is asked for, a course offers each by itself: a night stays a night where it cannot rain', () => {
+  const ask = { weather: 'rain', hour: 'night' } as const;
+  assert.deepEqual(offered(EARTH, 'gravel', false, ask), ask);
+  assert.deepEqual(offered(EARTH, 'snow', false, ask), { weather: 'clear', hour: 'night' });
+  assert.deepEqual(offered(MOON, 'gravel', false, ask), { weather: 'clear', hour: 'night' });
+  assert.deepEqual(offered(LHS_1140_B, 'gravel', false, ask), { weather: 'clear', hour: 'day' });
+  assert.deepEqual(offered(EARTH, 'gravel', true, ask), { weather: 'clear', hour: 'day' });
+  assert.deepEqual(offered(MARS, 'tarmac', false, { weather: 'fog', hour: 'low' }), { weather: 'clear', hour: 'low' });
 });
 
 test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of its grip', () => {
