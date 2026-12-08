@@ -109,22 +109,25 @@ try {
   if (!await evaluate('document.fonts.check(\'700 20px "Chakra Petch"\')')) problems.push('the typeface did not load');
   if (shot) { mkdirSync(dirname(shot), { recursive: true }); writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); console.log('shot   ' + shot); }
   for (const l of loaded) console.log('loaded ' + l);
-  // the links to the other stages, the courses under a dome, the worlds and the cars: each stays on the site, and the Moon's is the Moon
+  // the links to the other stages, the courses under a dome, the worlds, the cars and the wing's settings: each stays on
+  // the site, and the Moon's is the Moon
   if (!query) {
     const links = await evaluate(`[...document.querySelectorAll('#choose a')].map(a => [a.textContent, a.href])`);
-    if (links.length !== 12) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds and cars, not 12');
+    if (links.length !== 15) problems.push('the page has ' + links.length + ' links to other stages, domes, worlds, cars and wings, not 15');
+    // the row of the panel that a label names
+    const row = label => `[...document.querySelectorAll('#choose p')].find(p => p.firstChild.textContent === '${label}')`;
     for (const [name, href] of links) if (!href.startsWith(site)) problems.push('the link to ' + name + ' leaves the site: ' + href);
     await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'Moon').click()`);
     const world = await until('the Moon after its link', async () => { const t = await evaluate(`document.documentElement.dataset.state === 'running' && document.querySelector('#env').textContent`); return /^Moon/.test(t) && t; }, 100);
     // no engine burns its fuel on the Moon: the electric car drives there, and the others are shown but not offered
-    const cars = await evaluate(`JSON.stringify({ on: document.querySelector('#choose p:last-child b')?.textContent, off: [...document.querySelectorAll('#choose p:last-child s')].map(s => s.textContent), status: document.querySelector('#status').textContent })`);
+    const cars = await evaluate(`JSON.stringify({ on: ${row('car')}.querySelector('b')?.textContent, off: [...${row('car')}.querySelectorAll('s')].map(s => s.textContent), status: document.querySelector('#status').textContent })`);
     const moonCars = JSON.parse(cars);
     if (moonCars.on !== 'Electric' || moonCars.off.length !== 3 || !/oxygen/.test(moonCars.status)) problems.push('on the Moon the cars are not as they should be: ' + cars);
     console.log('links  ' + links.map(l => l[0]).join(', ') + '; the Moon: "' + world + '", in the ' + moonCars.on + ' car');
     // under a dome on the Moon the air is Earth's, and every car is offered
     await evaluate(`[...document.querySelectorAll('#choose a')].find(a => a.textContent === 'CRATER RING').click()`);
     const dome = await until('the dome after its link', async () => { const t = await evaluate(`document.documentElement.dataset.state === 'running' && document.querySelector('#env').textContent`); return /under a dome/.test(t) && t; }, 100);
-    const domeCars = JSON.parse(await evaluate(`JSON.stringify({ off: [...document.querySelectorAll('#choose p:last-child s')].map(s => s.textContent), links: [...document.querySelectorAll('#choose p:last-child a')].map(a => a.textContent), status: document.querySelector('#status').textContent })`));
+    const domeCars = JSON.parse(await evaluate(`JSON.stringify({ off: [...${row('car')}.querySelectorAll('s')].map(s => s.textContent), links: [...${row('car')}.querySelectorAll('a')].map(a => a.textContent), status: document.querySelector('#status').textContent })`));
     if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³$/.test(dome) || domeCars.off.length || domeCars.links.length !== 3 || !/under a dome/.test(domeCars.status)) problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeCars));
     console.log('dome   "' + dome + '": every car is offered');
   }
