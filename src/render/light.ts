@@ -105,8 +105,8 @@ export const PLACES: Record<string, Place> = {
 
   earth: { au: 1, radius: 6.371e6, air: earthAir(), ground: [0.15, 0.15, 0.12], clouds: true },
   // The nights. The Moon's, on the side that faces Earth: the full Earth, which lights it about 45 times as well as
-  // a full moon lights Earth (43 to 55 times: Glenar et al. 2019, "Earthshine as an illumination source at the Moon",
-  // Icarus 321, 841, as its summary is quoted; of its power, not weighed by the eye), with a disc 3.67 times the
+  // a full moon lights Earth (43 to 55 times: "Earthshine as an illumination source at the Moon", arXiv:1904.00236,
+  // Icarus 2019, as a search's summary gives it, not read in full; of its power, not weighed by the eye), with a disc 3.67 times the
   // Moon's from Earth, which is the sun's. Mars's: the stars, 0.0002 lux, as on Earth on a clear moonless night
   // without the airglow (Wikipedia's "Orders of magnitude (illuminance)"); Phobos is left out. Titan's: what of that
   // its haze lets through, taken as a tenth (chosen); Saturn is left out.

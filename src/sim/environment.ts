@@ -77,8 +77,8 @@ export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gr
  *  is at 94 K by day and by night.
  *  The other hours (Environment.hours). Earth: a clear night on land is some 10 K colder than its day, and a morning
  *  half of that (chosen). The Moon: its ground at the equator is at about 95 K before sunrise (Diviner, on the Lunar
- *  Reconnaissance Orbiter: 387 to 397 K at noon, about 95 K before sunrise, as the abstract of Williams et al. 2015
- *  at the AGU gives it), so a part that sees half of it and half of the sky is as in surroundings at 80 K; with the
+ *  Reconnaissance Orbiter: 387 to 397 K at noon, about 95 K before sunrise, as an abstract of the AGU's 2015 fall
+ *  meeting gives it, paper 59740; read as a search's summary, not in full), so a part that sees half of it and half of the sky is as in surroundings at 80 K; with the
  *  sun 7° up, ground that is at the temperature the sun holds it at (390 K × sin(7°)^¼, 230 K: the ground's own slowness
  *  left out) gives 194 K. Mars: Curiosity's air in Gale crater went from about 0 °C by day to −70 °C at night
  *  (NASA's caption of REMS's first half year, PIA16913): 203 K at night, and a morning soon after it, 210 K (chosen).
@@ -117,8 +117,9 @@ export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN, LHS_114
  *  the gravity (test/own.test.ts holds a part of it). And the most air, as a multiple of the world's own. */
 export const OWN_GRAVITY: readonly [least: number, most: number] = [1, 25], OWN_AIR_MOST = 4;
 /** The temperature that a world of the driver's own may have by day, K: from colder than Titan to hotter than the
- *  Moon's noon. Measured as the gravity was (`node tools/drive.ts --temperature`); see AGENTS.md for what the heat
- *  does to the electric car at the hot end. */
+ *  Moon's noon. Measured as the gravity was (`node tools/drive.ts --temperature`: Earth at both ends, LHS 1140 b at
+ *  the hot one and Titan with four times its air at the cold one); see AGENTS.md for what the heat does to the
+ *  electric car at the hot end. */
 export const OWN_TEMPERATURE: readonly [least: number, most: number] = [50, 400];
 
 /** A world of the driver's own: `base` with another gravity (m/s²) or with air of another density (kg/m³). The air is
