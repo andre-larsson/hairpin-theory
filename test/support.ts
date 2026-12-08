@@ -26,8 +26,16 @@ export function fullState(c: Car): Uint8Array {
 
 /** What a driver does in one tick of a race that runs. It may also ask to be put back on the road. */
 export type Driver = (race: Race) => Input;
-/** The autopilot, at a share of the reference speeds. */
-export const autopilot = (skill: number): Driver => race => autoDrive(race.car, race.pace, skill);
+/** The autopilot, at a share of the reference speeds. Like the driver with keys, it presses R when the car has gone
+ *  nowhere for four seconds: off the road, at a standstill, it would not drive on of itself. */
+export function autopilot(skill: number): Driver {
+  let nowhere = 0;
+  return race => {
+    nowhere = race.car.speed < race.car.speedScale ? nowhere + 1 : 0;
+    if (nowhere > 240) { raceReset(race); nowhere = 0; }
+    return autoDrive(race.car, race.pace, skill);
+  };
+}
 /** A driver with keys: the steering, the throttle and the brake are each all or nothing. It aims where the
  *  autopilot aims, and it presses R when the car has gone nowhere for four seconds, as a player would. */
 export function keysDriver(skill: number): Driver {

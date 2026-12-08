@@ -8,9 +8,9 @@ import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
 import { batteryGive, batteryTake, makeCar, placeCar, tyreShare, type Car } from '../src/sim/physics.ts';
 import { MOUNTAIN_STAGES, STAGES } from '../src/sim/stage.ts';
-import { CLASSIC, ELECTRIC, RALLY_CAR, type ElectricVehicle, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, RALLY_CAR, setUpFor, type ElectricVehicle, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { autopilot } from './support.ts';
+import { autopilot, keysDriver, runRace } from './support.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const H = 1 / 240, RAW = { aids: false, auto: false }, IDLE = { steer: 0, throttle: 0, brake: 0, analog: true };
@@ -81,6 +81,18 @@ test('a compound grips by its temperature above the air it is made for, and is m
   // cold tyres: a car that starts a tarmac stage with them grips less until they warm
   const c = makeCar(st, CLASSIC, EARTH);
   assert.equal(tyreShare(c.wheel[0].tyreTemp, c.tyreBase, c.tyreWindow!), CLASSIC.tyreHeat!.window.tarmac.cold);
+});
+
+test('a compound for another world is made for the heat its gravity puts into the tyres, and from cold a driver gets round', () => {
+  const r = MOON.gravity / ELECTRIC.setupGravity, moon = setUpFor(ELECTRIC, MOON.gravity).tyreHeat!.window, earth = ELECTRIC.tyreHeat!.window;
+  for (const k of Object.keys(earth) as (keyof typeof earth)[]) {
+    assert.deepEqual(moon[k], { ...earth[k], warm: earth[k].warm * r, hot: earth[k].hot * r, limit: earth[k].limit * r }, k);
+  }
+  assert.equal(setUpFor(ELECTRIC, EARTH.gravity), ELECTRIC, 'on Earth the car is itself');
+  // on Titan, from cold, on the world's land, the driver with keys has at most one reset (with Earth's compound, 2)
+  const st = generateStage(STAGES[0]!, TITAN.land), race = createRace(st, setUpFor(ELECTRIC, TITAN.gravity), TITAN, { aids: true, auto: true });
+  const { resets } = runRace(race, keysDriver(0.85));
+  assert.ok(race.result && resets <= 1, `it finishes with ${resets} resets`);
 });
 
 test('the battery gives what the motors draw and takes back what they give, through their efficiency', () => {

@@ -396,6 +396,12 @@ export function withWing<V extends Vehicle>(vehicle: V, setting: number): V {
  *    gravity, as a team would fit tyres sized for the car's weight there: a tyre grips less for its load the more it
  *    carries, and left as on Earth, under 2 g the tyres gripped so much less than the pace counts on that every car
  *    ran off north-cut and was wrecked, and under a low gravity they gripped some 7% more.
+ *  - the tyres' compound, in proportion to the gravity: the temperatures above the air at which it grips fully, at
+ *    which it starts to grip less and at which it grips least (`warm`, `hot`, `limit` of TyreWindow), as a team would
+ *    fit a compound made for the heat that the car's load puts into its tyres there, which goes with the gravity
+ *    (chosen). With Earth's compound, under the Moon's gravity the tyres never reached their window on north-cut, frost-line or
+ *    ridge-road, and the driver with keys had 2, 0 and 1 resets from cold tyres; with the compound scaled, 1, 1 and 0,
+ *    and on Titan 0, 0 and 1 where it had 2, 1 and 0 (the plan's step 10 asked for at most one).
  *  The parts that are what they are stay: the body, the tyres' grip on their rated load, the bump stops, the motors' top speed and efficiency,
  *  the brake discs and the motors as parts that heat goes into, and the air that an engine is tuned for. So under a
  *  lower gravity, where every speed is smaller by the square root of the gravity ratio, the brakes and the motors
@@ -415,6 +421,7 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
     diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
     pacePower: vehicle.pacePower * r * d, paceTop: vehicle.paceTop * d,
     tyres: Object.fromEntries(Object.entries(vehicle.tyres).map(([surface, t]) => [surface, { ...t, load: t.load * r }])) as Record<Surface, Tyre>,
+    ...(vehicle.tyreHeat ? { tyreHeat: { ...vehicle.tyreHeat, window: Object.fromEntries(Object.entries(vehicle.tyreHeat.window).map(([surface, w]) => [surface, { ...w, warm: w.warm * r, hot: w.hot * r, limit: w.limit * r }])) as Record<Surface, TyreWindow> } } : {}),
   };
   if (vehicle.powertrain === 'electric') {
     const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * r * d, power: m.power * r * d, regenTorque: m.regenTorque * r * d, regenPower: m.regenPower * r * d, ratio: m.ratio / d, inertia: m.inertia * r };
