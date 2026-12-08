@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, MOON } from '../src/sim/environment.ts';
+import { EARTH, LHS_1140_B, MOON, inConditions } from '../src/sim/environment.ts';
+import { makeCar } from '../src/sim/physics.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import {
-  APEX_GAP, BRIDGE_HW, COURSES, DIP_LOAD, DS, LACET_R, NARROW_HW, ROAD_STAGES, ZONE_ROAD, groundAt, onSideRoad, roadAt, type Corner, type Ground, type Stage,
+  APEX_GAP, BRIDGE_HW, COURSES, DIP_LOAD, DS, GROUND, LACET_R, NARROW_HW, ROAD_STAGES, WET, ZONE_OTHER, ZONE_ROAD, groundAt, onSideRoad, roadAt, type Corner, type Ground, type Stage,
 } from '../src/sim/stage.ts';
-import { CLASSIC, ELECTRIC, RALLY_CAR, setUpFor } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, OTHER_SURFACE, RALLY_CAR, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot } from './support.ts';
 
@@ -150,4 +151,28 @@ test('the autopilot drives both stages with no reset and no damage, on Earth and
     assert.equal(resets, 0, `${st.def.id} on ${env.id}: resets`);
     assert.equal(race.car.damage, 0, `${st.def.id} on ${env.id}: damage`);
   }
+});
+
+test('a change of surface: past it the road is the other surface\'s, the tyre grips it as that surface\'s own less a tenth, and the pace knows', () => {
+  const p = switchbacks.parts!, ch = p.change!, q0 = roadAt(switchbacks, ch.s - 20), q1 = roadAt(switchbacks, ch.s + 20);
+  assert.equal(ch.surface, 'gravel'); assert.equal(switchbacks.def.surface, 'tarmac');
+  assert.equal(groundAt(switchbacks, q0.x, q0.z, q0.i, g).zone, ZONE_ROAD);
+  assert.equal(groundAt(switchbacks, q1.x, q1.z, q1.i, g).zone, ZONE_OTHER);
+  assert.equal(switchbacks.notes.filter(n => n.text === 'ONTO GRAVEL').length, 1);
+  for (const rain of [false, true]) {
+    const env = rain ? inConditions(EARTH, { weather: 'rain', hour: 'day' }) : EARTH, c = makeCar(switchbacks, RALLY_CAR, env);
+    assert.deepEqual(c.ground[ZONE_OTHER], GROUND.gravel[0]);
+    assert.equal(c.tyre.grip[ZONE_OTHER]!.mu, RALLY_CAR.tyres.gravel.grip[0].mu * OTHER_SURFACE * (rain ? WET.gravel : 1));
+    assert.equal(c.tyre.grip[ZONE_OTHER]!.kp, RALLY_CAR.tyres.gravel.grip[0].kp);
+  }
+  // the pace: the same road without the change, slower past it by the square root of the grips' ratio where a corner sets it
+  const same = generateStage({ ...SWITCH, road: { ...SWITCH.road!, change: undefined } }), a = buildPace(switchbacks, RALLY_CAR, EARTH), b = buildPace(same, RALLY_CAR, EARTH);
+  const ratio = Math.sqrt(RALLY_CAR.tyres.gravel.pace * OTHER_SURFACE / RALLY_CAR.tyres.tarmac.pace);
+  for (let i = 0; i < Math.floor(ch.s / DS) - 200; i++) assert.equal(a.vref[i], b.vref[i]);
+  let slowest = -1;
+  for (let i = Math.ceil(ch.s / DS) + 50; i < Math.round(switchbacks.finishS / DS); i++) if (slowest < 0 || b.vref[i]! < b.vref[slowest]!) slowest = i;
+  assert.ok(Math.abs(a.vref[slowest]! / b.vref[slowest]! / ratio - 1) < 1e-5, `the slowest corner past it: ${(a.vref[slowest]! / b.vref[slowest]!).toFixed(5)} against ${ratio.toFixed(5)}`);
+  // on each land the road past it is as the land has it: snow on LHS 1140 b's, its loose ground on the Moon
+  assert.equal(generateStage(SWITCH, LHS_1140_B.land).parts!.change!.surface, 'snow');
+  assert.equal(generateStage(SWITCH, MOON.land).parts!.change!.surface, 'gravel');
 });

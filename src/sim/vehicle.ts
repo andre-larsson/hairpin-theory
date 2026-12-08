@@ -10,9 +10,13 @@ import type { Surface } from './stage.ts';
  *  fall: grip left when sliding hard.  rr: rolling resistance. */
 export interface TyreGrip { mu: number; tanAp: number; kp: number; fall: number; rr: number }
 /** The tyre fitted for one surface. */
+/** A tyre made for one surface grips the road of another (past a change of surface) as that surface's own tyre does,
+ *  less this share (chosen: a gravel tyre on tarmac, or a tarmac tyre on gravel, is worse than the right one). */
+export const OTHER_SURFACE = 0.9;
 export interface Tyre {
-  /** Grip on the three zones of a stage: road, verge, off the road. */
-  grip: [road: TyreGrip, verge: TyreGrip, off: TyreGrip];
+  /** Grip on the three zones of a stage: road, verge, off the road; and on a road past a change of surface, which the
+   *  car's tyre takes from the other surface's tyre (physics.ts: tyreOn). */
+  grip: [road: TyreGrip, verge: TyreGrip, off: TyreGrip, other?: TyreGrip];
   /** The wheel load, in N, at which the grip is 1.0 times mu. More load gives less, less load gives more. */
   load: number;
   /** The grip that the reference speeds count on, for the road. */

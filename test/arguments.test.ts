@@ -220,7 +220,7 @@ function numbers(v: Vehicle): [name: string, change: (factor: number) => void][]
   }
   all(v.setups.gravel, 'setups.gravel.');
   all(v.tyres.gravel, 'tyres.gravel.');
-  v.tyres.gravel.grip.forEach((g, k) => all(g, 'tyres.gravel.grip[' + k + '].'));
+  v.tyres.gravel.grip.forEach((g, k) => { if (g) all(g, 'tyres.gravel.grip[' + k + '].'); });
   return out;
 }
 

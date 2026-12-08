@@ -40,7 +40,7 @@ test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of i
   assert.equal(f.tyre, RALLY_CAR.tyres.gravel, 'fog leaves the road dry');
   const r = makeCar(st, RALLY_CAR, inConditions(EARTH, RAIN));
   assert.deepEqual(r.wet, [WET.gravel, WET.gravel, WET.grass]);
-  r.tyre.grip.forEach((g, i) => assert.equal(g.mu, RALLY_CAR.tyres.gravel.grip[i]!.mu * r.wet[i]!));
+  r.tyre.grip.forEach((g, i) => assert.equal(g!.mu, RALLY_CAR.tyres.gravel.grip[i]!.mu * r.wet[i]!));
   // on a sealed road the road's zone is tarmac's, the wettest share
   const t = makeCar(generateStage(STAGES[2]!), RALLY_CAR, inConditions(EARTH, RAIN));
   assert.equal(t.wet[0], WET.tarmac);

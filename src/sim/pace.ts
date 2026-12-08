@@ -4,7 +4,7 @@
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import { DIP_LOAD, DS, GROUND, WET, lineGrip, type Road } from './stage.ts';
-import { breath, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, breath, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
   /** The reference speed at each road sample, m/s. */
@@ -26,7 +26,15 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
   // On a road with a surface map, the grip that is left on the swept line at each sample (stage.ts: lineGrip).
-  const p = st.patch, f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
+  const p = st.patch;
+  let f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
+  // past a change of surface, the grip of the tyre on the other road (physics.ts: tyreOn), as a share of this one's
+  const change = st.parts?.change;
+  if (change) {
+    const other = vehicle.tyres[change.surface].pace * OTHER_SURFACE * (env.conditions?.weather === 'rain' ? WET[GROUND[change.surface][0].kind] : 1) / mu;
+    f ??= new Float32Array(n).fill(1);
+    for (let i = Math.ceil(change.s / DS); i < n; i++) f[i] = f[i]! * other;
+  }
   for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
   // a dip, whose bottom bends the road up by κ = h π² / 2w²: no faster than adds DIP_LOAD times the gravity to the load

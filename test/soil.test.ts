@@ -48,7 +48,7 @@ test('the ground off the road is the world\'s soil on the Moon, Mars and Titan, 
     assert.equal(g[2].soil, land.soil, env.id);
     assert.equal(g[0].soil, undefined); assert.equal(g[1].soil, undefined);
   }
-  for (const def of STAGES) assert.ok(groundOf(generateStage(def)).every(z => z.soil === undefined), def.id);
+  for (const def of STAGES) assert.ok(groundOf(generateStage(def)).every(z => z?.soil === undefined), def.id);
   // a course on frost on Mars keeps its deep frost off the road
   assert.equal(groundOf(generateStage(STAGES[1]!, MARS_LAND))[2].kind, 'deepsnow');
 });

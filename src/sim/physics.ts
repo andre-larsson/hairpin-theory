@@ -11,7 +11,7 @@ import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, wetShares, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
-import { WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -55,7 +55,7 @@ export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: bo
 export interface Car {
   st: Stage; spec: Vehicle; env: Environment;
   /** The setup and the tyre for the stage's surface, and the ground of its three zones. */
-  su: Setup; tyre: Tyre; ground: [road: GroundZone, verge: GroundZone, off: GroundZone];
+  su: Setup; tyre: Tyre; ground: [road: GroundZone, verge: GroundZone, off: GroundZone, other?: GroundZone];
   /** The sideways acceleration that full steering lock is sized for, and the height of the centre of mass at rest. */
   lockAcc: number; rideH: number;
   /** For what helps the driver: a speed that was chosen on Earth times this is the speed at which the car does the
@@ -89,7 +89,7 @@ export interface Car {
   tyreWindow: TyreWindow | undefined; tyreBase: number;
   /** Of each zone's dry grip, the share that the weather leaves (wetShares in stage.ts): exactly 1 where it is dry. The
    *  tyre's grip (`tyre`) has it already; the surface map's damp shade needs it apart. */
-  wet: [road: number, verge: number, off: number];
+  wet: [road: number, verge: number, off: number, other?: number];
   events: CarEvent[];
 }
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
@@ -235,12 +235,15 @@ export function carShift(c: Car, dir: number): boolean {
  *  tyre grips the same on grass, and on deep snow), so where the land's loose ground is snow, off a sealed road the
  *  tyres grip as on a snow course's verge and ground (groundOf in stage.ts). In the rain each zone grips its wet share
  *  of that (`wet`); dry, the tyre is the vehicle's own. */
-function tyreOn(sp: Vehicle, st: Stage, wet: readonly [number, number, number]): Tyre {
+function tyreOn(sp: Vehicle, st: Stage, wet: readonly (number | undefined)[]): Tyre {
   let t = sp.tyres[st.def.surface];
   if (st.land.looseSnow && st.def.surface !== 'snow') { const snow = sp.tyres.snow.grip; t = { ...t, grip: [t.grip[0], snow[1], snow[2]] }; }
-  if (wet[0] === 1 && wet[1] === 1 && wet[2] === 1) return t;
+  const change = st.parts?.change;
+  if (change) { const o = sp.tyres[change.surface].grip[0]; t = { ...t, grip: [t.grip[0], t.grip[1], t.grip[2], { ...o, mu: o.mu * OTHER_SURFACE }] }; }
+  if (wet[0] === 1 && wet[1] === 1 && wet[2] === 1 && (wet[3] ?? 1) === 1) return t;
   const g = t.grip;
-  return { ...t, grip: [{ ...g[0], mu: g[0].mu * wet[0] }, { ...g[1], mu: g[1].mu * wet[1] }, { ...g[2], mu: g[2].mu * wet[2] }] };
+  return { ...t, grip: g[3] ? [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }, { ...g[3], mu: g[3].mu * wet[3]! }]
+    : [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }] };
 }
 export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(c.tyre.grip[0].tanAp)); }
 

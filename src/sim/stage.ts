@@ -39,6 +39,9 @@ export interface StageDef {
 export interface RoadDef {
   dips?: number; bumps?: number; narrows?: number; bridges?: number; drops?: number; junctions?: number; cuts?: number;
   lacets?: { at: number; hairpins: number; leg: number; grade: number };
+  /** The road's surface changes, from `at` of the stage's length on, to `surface` (its road only: the verges and the
+   *  ground beside the road stay the stage's own). */
+  change?: { at: number; surface: Surface };
 }
 /** Where the parts of a road are (buildParts). Every s is in m along the road. */
 export interface RoadParts {
@@ -58,6 +61,8 @@ export interface RoadParts {
   apex: number[];
   /** Where the road climbs a slope: from s0 to s1 at `grade`. */
   climbs: { s0: number; s1: number; grade: number }[];
+  /** Where the road's surface changes, and to what: from s on the road is ZONE_OTHER. */
+  change?: { s: number; surface: Surface };
 }
 // The parts' numbers, all chosen. A dip is 0.5 to 0.9 m deep over 32 to 44 m; the pace takes it where it adds no more than
 // DIP_LOAD times the gravity to the load. Bumps 8 to 14 cm high over 6 m, one every 10 to 13 m, over 40 to 70 m. A narrow
@@ -174,7 +179,9 @@ interface Layout {
 }
 interface Trace { n: number; k: Float32Array; x: Float64Array; z: Float64Array; phi: Float64Array }
 export interface Crest { s: number; h: number; w: number; jump?: boolean; corner?: Corner }
-export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish' | 'dip' | 'bumps' | 'narrow' | 'bridge'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
+/** What the co-driver calls a surface. */
+export const SURFACE_NAMES: Record<Surface, string> = { gravel: 'GRAVEL', snow: 'SNOW', tarmac: 'TARMAC' };
+export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish' | 'dip' | 'bumps' | 'narrow' | 'bridge' | 'surface'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
 /** A point of the road: where it is, which way it runs, how wide it is, and the sample before it. */
 export interface RoadPoint { x: number; y: number; z: number; tx: number; tz: number; hw: number; i: number }
 /** What projectStage writes: the road sample before the point (below 0: nowhere near), how far to the next, the offset to the right, the station. */
@@ -214,6 +221,8 @@ export const DS = 2;              // metres between road samples
 export const RIB = 9;             // half width of the road ribbon: road + verge + ditch, shaped by the road
 const CROWN = 0.05;        // the middle of the road stands this much higher than its edges
 export const ZONE_ROAD = 0, ZONE_VERGE = 1, ZONE_OFF = 2;
+/** The road past a change of surface (RoadDef.change). */
+export const ZONE_OTHER = 3;
 
 /** What the ground of one zone is like, whatever drives on it.
  *  kind: for the sound and the dust.  rough: bump height in m.  drag: N per m/s per wheel (deep stuff).
@@ -240,9 +249,9 @@ export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: 
  *  this is chosen); snow keeps its grip, as rain is not offered on snow. A soil (the other worlds) has no rain. */
 export const WET: Record<GroundZone['kind'], number> = { tarmac: 0.65, gravel: 0.81, grass: 0.81, snow: 1, deepsnow: 1 };
 /** The share of its grip that each zone keeps: in rain the wet share of its ground, and exactly 1 where it is dry. */
-export function wetShares(zones: readonly GroundZone[], rain: boolean): [road: number, verge: number, off: number] {
+export function wetShares(zones: readonly (GroundZone | undefined)[], rain: boolean): [road: number, verge: number, off: number, other?: number] {
   const w = (z: GroundZone | undefined): number => rain && z && !z.soil ? WET[z.kind] : 1;
-  return [w(zones[0]), w(zones[1]), w(zones[2])];
+  return zones.length > 3 ? [w(zones[0]), w(zones[1]), w(zones[2]), w(zones[3])] : [w(zones[0]), w(zones[1]), w(zones[2])];
 }
 
 /** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
@@ -250,7 +259,11 @@ export function wetShares(zones: readonly GroundZone[], rain: boolean): [road: n
  *  drag of its own, for the soil sinks and holds the wheel by its load (off a course on snow or frost, the deep snow
  *  stays). Where the loose ground is snow, the verge and
  *  the ground off a sealed road are a snow course's. The road and its verge are graded and are as on Earth. */
-export function groundOf(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone] {
+export function groundOf(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone, other?: GroundZone] {
+  const base = groundBesides(st), change = st.def.road?.change;
+  return change ? [base[0], base[1], base[2], GROUND[change.surface][0]] : base;
+}
+function groundBesides(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone] {
   const g = GROUND[st.def.surface];
   if (st.land.looseSnow && st.def.surface !== 'snow') return [g[0], GROUND.snow[1], GROUND.snow[2]];
   if (st.land.soil && st.def.surface !== 'snow') return [g[0], g[1], { kind: 'gravel', rough: GROUND.gravel[2].rough, drag: 0, heap: 0, soil: st.land.soil }];
@@ -300,16 +313,16 @@ export const MOUNTAIN_STAGES: StageDef[] = [
 /** Stages with more in the road (the plan's step 9; RoadDef). `mill-race`, gravel through a forest along a stream: dips,
  *  bumps, narrow places, bridges over the stream's gullies, junctions, and corners to cut and not to. `switchbacks`,
  *  tarmac up a hillside: a stack of eight hairpins climbing at 9%, drops beside its corners, a narrow place, dips, a
- *  bridge, and corners to cut and not to. Not in STAGES; the page numbers them after the mountain stage. */
+ *  bridge, and corners to cut and not to; past the hairpins the tarmac ends, and the rest is gravel on tarmac's tyres. Not in STAGES; the page numbers them after the mountain stage. */
 export const ROAD_STAGES: StageDef[] = [
   { id: 'mill-race', name: 'MILL RACE', surface: 'gravel', label: 'GRAVEL', km: 5.6, seed: 71, hw: 3.0,
     relief: 11, A1: 12, L1: 520, A2: 2, L2: 95, climb: 0,
     sev: [0.4, 1, 2.2, 3, 3, 2.2, 1.4], straight: 160, crests: 3, trees: 1, birch: 0.35, rocks: 1,
     road: { dips: 4, bumps: 3, narrows: 2, bridges: 3, junctions: 3, cuts: 0.35 } },
-  { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC', km: 5.2, seed: 83, hw: 3.1,
+  { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC AND GRAVEL', km: 5.2, seed: 83, hw: 3.1,
     relief: 18, A1: 14, L1: 600, A2: 1.6, L2: 110, climb: 0.008,
     sev: [0.8, 1.4, 2.4, 2.8, 2.2, 1.4, 0.8], straight: 120, crests: 2, trees: 0.6, birch: 0.1, rocks: 2,
-    road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 } } },
+    road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 }, change: { at: 0.6, surface: 'gravel' } } },
 ];
 /** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage, the stages with
  *  more in the road. */
@@ -587,6 +600,7 @@ function buildParts(def: RoadDef, lay: Layout, crests: Crest[], seed: number): R
   for (const [c] of shuffle(corners.filter(([c, before]) => c.sev >= 1 && c.sev <= 3 && before.type === 's' && before.len >= 40)).slice(0, def.junctions ?? 0)) c.junction = true;
   for (const [c] of shuffle(corners.filter(([c]) => c.sev >= 2 && c.sev <= 4 && !c.junction)).slice(0, def.drops ?? 0)) c.drop = true;
   if (def.cuts) for (const [c] of corners) if (c.sev >= 2 && c.sev <= 5 && !c.junction && R() < def.cuts) c.cut = R() < 0.5 ? 'cut' : 'dont';
+  if (def.change) p.change = { s: lay.startS + def.change.at * (lay.finishS - lay.startS), surface: def.change.surface };
   return p;
 }
 /** What the parts add to the road's height at s: dips, bumps, and the climb of a stack of hairpins. */
@@ -689,6 +703,7 @@ function buildNotes(st: Road): void {
     for (const b of p.bumps) part(b.s0 - 5, b.s1, 'bumps', 'BUMPS', 'bumps');
     for (const w of p.narrows) if (!w.bridge) part(w.s0 - 12, w.s1, 'narrow', 'NARROWS', 'narrows');
     for (const b of p.bridges) part(b.s0 - 12, b.s1, 'bridge', 'OVER BRIDGE', 'over bridge');
+    if (p.change) part(p.change.s - 20, p.change.s + 10, 'surface', 'ONTO ' + SURFACE_NAMES[p.change.surface], 'onto ' + SURFACE_NAMES[p.change.surface].toLowerCase());
   }
   notes.push({ s: st.finishS - 2, s1: st.finishS, kind: 'finish', dir: 0, text: 'FINISH', sub: '', dist: 0, icon: 'finish', spoken: 'finish' });
   notes.sort((a, b) => a.s - b.s);
@@ -760,6 +775,7 @@ export function groundAt(st: Stage, x: number, z: number, hint: number, out: Gro
   out.h = h;
   out.zone = e < -0.05 ? ZONE_ROAD : e < ((out.d < 0 ? dl : dr) < 0 ? 0.15 : 0.7) ? ZONE_VERGE : ZONE_OFF;
   if (out.zone !== ZONE_ROAD && st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0) out.zone = ZONE_ROAD;
+  else if (out.zone === ZONE_ROAD && st.parts?.change && out.s >= st.parts.change.s) out.zone = ZONE_OTHER;
   return out;
 }
 

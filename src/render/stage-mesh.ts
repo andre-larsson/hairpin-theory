@@ -56,6 +56,8 @@ function patchTint(st: Stage, i: number, d: number): number {
 const VERGE_E = [0, 0.5, 1, 1.5, 2.2, 3, 4.3];
 export function buildRoadMesh(st: Stage): ChunkedMesh {
   const th = themeOf(st.def, st.land), n = st.n, mb = new MeshB(1 << 16);
+  // past a change of surface, the road is drawn as the other surface's
+  const change = st.parts?.change, other = change ? themeOf({ ...st.def, surface: change.surface }, st.land).road : th.road;
   const NK = 25, pos = new Float32Array(n * NK * 3), dd = new Float32Array(NK);
   for (let i = 0; i < n; i++) {
     const hw = st.hw[i]!, cx = st.px[i]!, cz = st.pz[i]!, rx = -st.tz[i]!, rz = st.tx[i]!;
@@ -95,7 +97,8 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
     }
     for (let k = 9; k <= 15; k++) {      // road
       const q = (k - 12) / 3, edge = 1 - 0.1 * q * q;
-      emit(i, k, th.road, th.road, 0, (k - 9) / 6, s / 6.4, wear * edge * (st.patch ? patchTint(st, i, hw * q) : 1));
+      const road = change && s >= change.s ? other : th.road;
+      emit(i, k, road, road, 0, (k - 9) / 6, s / 6.4, wear * edge * (st.patch ? patchTint(st, i, hw * q) : 1));
     }
     for (let k = 16; k <= 24; k++) {     // right verge
       const o = (i * NK + k) * 3, e = (k >= 23 ? RIB : hw + VERGE_E[k - 16]!) - hw;

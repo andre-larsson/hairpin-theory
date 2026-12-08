@@ -316,6 +316,13 @@ function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles
 /** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same
  *  road; where the loose ground is snow, a course on gravel is on snow; and it is called by what it is on. */
 export function landStage(def: StageDef, land: Land): StageDef {
+  const change = def.road?.change;
+  if (change && !def.dome) {
+    // the road past a change of surface is on the land as well; a change to what the road is already is none
+    const was = landStage({ ...def, road: undefined }, land).surface, to = landStage({ ...def, road: undefined, surface: change.surface }, land).surface;
+    const rest = landStage({ ...def, road: { ...def.road, change: undefined } }, land);
+    return to === was ? rest : { ...rest, road: { ...rest.road, change: { at: change.at, surface: to } } };
+  }
   if (!def.dome && def.surface === 'gravel' && land.looseSnow) return { ...def, surface: 'snow', label: land.snowName };
   if (def.dome || def.surface !== 'snow') return def.surface === 'gravel' && !land.plants ? { ...def, label: land.looseName } : def;
   return land.snow ? (land.snowName === def.label ? def : { ...def, label: land.snowName }) : { ...def, surface: 'gravel', label: land.looseName };
