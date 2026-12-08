@@ -7,8 +7,9 @@
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog] [--hour day|low|night]
 //                       [--reverse]
 //
-// --gravity and --air change the world's (in m/s² and kg/m³); air of another density than the world's is taken to
-// be the same gas, with its oxygen in proportion. Each car is set up for the gravity, unless --setup earth. The
+// --gravity and --air change the world's (in m/s² and kg/m³; src/sim/environment.ts: ownWorld, as the page's own
+// world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion, and a
+// world with no air keeps none. Each car is set up for the gravity, unless --setup earth. The
 // courses under a dome have Earth's air whatever --air says. The autopilot drives at --auto of the pace, and the
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
 // seconds) at --keys; both with aids and the automatic gearbox. --wing fits every car with the rear wing at that setting,
@@ -20,7 +21,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
+import { HOURS, WEATHERS, WORLDS, inConditions, notOffered, ownWorld, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
 import { COURSES, LAND_STAGES, otherWay } from '../src/sim/stage.ts';
 import { VEHICLES, setUpFor, withWing } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -61,8 +62,7 @@ if (!isMainThread) {
   const base = WORLDS.find(w => w.id === (arg('--world') ?? 'earth'));
   if (!base) throw new Error('--world: one of ' + WORLDS.map(w => w.id).join(', '));
   const gravity = arg('--gravity') ? Number(arg('--gravity')) : base.gravity, air = arg('--air') ? Number(arg('--air')) : base.airDensity;
-  const world: Environment = gravity === base.gravity && air === base.airDensity ? base
-    : { ...base, id: base.id + '*', gravity, airDensity: air, oxygen: base.airDensity > 0 ? base.oxygen * air / base.airDensity : 0 };
+  const world: Environment = ownWorld(base, gravity, air);
   const weather = arg('--weather') ?? 'clear', hour = arg('--hour') ?? 'day';
   if (!WEATHERS.includes(weather as never) || !HOURS.includes(hour as never)) throw new Error(`--weather: ${WEATHERS.join(', ')}; --hour: ${HOURS.join(', ')}`);
   const conditions = { weather, hour } as Conditions;

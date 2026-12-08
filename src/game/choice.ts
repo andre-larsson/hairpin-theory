@@ -1,16 +1,19 @@
 // What the driver chooses before a run: the stage, the world, the car, its wing and its setup, the weather and the
-// hour, and whether a car on another world is set up for its gravity. A choice is read from the page's address and written back
-// to it, and it resolves to what runs: the course on the world's land, the air it is driven in and the car, with the
-// reasons for what is not offered. The menu's rows are made of it. Nothing here needs a browser.
+// hour, and whether a car on another world is set up for its gravity; and what the driver makes: a stage, a world and
+// a car of the driver's own (own.ts, environment.ts: ownWorld, vehicle.ts: withBuild). A choice is read from the
+// page's address and written back to it, and it resolves to what runs: the course on the world's land, the air it is
+// driven in and the car, with the reasons for what is not offered. The menu's rows are made of it. Nothing here needs
+// a browser.
 
-import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
+import { EARTH, HOURS, OWN_AIR_MOST, OWN_GRAVITY, WEATHERS, WORLDS, inConditions, notOffered, ownWorld, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
 import { engineRuns } from '../sim/physics.ts';
-import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, otherWay, type StageDef } from '../sim/stage.ts';
+import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { AS_BUILT, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, setUpFor, withTune, withWing, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, setUpFor, withBuild, withTune, withWing, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
+import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
 import { RALLIES } from './rally.ts';
 
 export interface Choice {
@@ -38,19 +41,34 @@ export interface Choice {
   reverse: boolean;
   /** The driver's setup (vehicle.ts: Tune), each in steps from −2 to 2; 0 is the car as built. */
   ride: number; springs: number; brakes: number; diff: number; gearing: number;
+  /** A stage of the driver's own (own.ts), in place of `stage`: its surface, or '' for none; and its numbers (Track),
+   *  which are kept while it is not chosen. A rally drives its own courses. */
+  track: Surface | '';
+  km: number; layout: number; corners: number; width: number; hills: number; crests: number; extras: number; trees: number;
+  /** A world of the driver's own (environment.ts: ownWorld): the world chosen, with this gravity, m/s² (0: its own),
+   *  and its air this many times as dense (1: as it is). */
+  gravity: number; air: number;
+  /** A car of the driver's own build (vehicle.ts: Build): each a multiple of the car as it is, 1. */
+  mass: number; power: number; grip: number;
 }
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, ...AS_BUILT });
+const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
+
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', ...TUNE_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
 
 /** The choice that an address names: what it leaves out, or names wrongly, is the first choice's. */
 export function choiceOf(q: Params): Choice {
+  // a number of the address, or `or` where it is left out or is not a number; to the hundredth, so that it is written as read
+  const num = (key: string, or: number): number => { const x = q.has(key) ? +(q.get(key) || NaN) : NaN; return Number.isFinite(x) ? Math.round(x * 100) / 100 : or; };
+  const surface = SURFACES.find(s => s === q.get('track')) ?? '';
+  const { surface: _, ...track } = surface ? trackOf({ surface, km: num('km', FIRST_TRACK.km), layout: num('layout', FIRST_TRACK.layout), ...Object.fromEntries(TRACK_STEP_KEYS.map(k => [k, num(k, 0)])) } as Track) : FIRST_TRACK;
   return {
     stage: clamp(Math.round(+(q.get('stage') ?? 0)) || 0, 0, COURSES.length - 1),
     world: (WORLDS.find(w => w.id === q.get('world')) ?? EARTH).id,
@@ -65,14 +83,26 @@ export function choiceOf(q: Params): Choice {
     land: LAND_STAGES.find(d => d.id === q.get('land'))?.id ?? '',
     reverse: q.has('reverse') && q.get('reverse') !== '0',
     ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
+    track: surface, ...track,
+    gravity: num('gravity', 0) > 0 ? clamp(num('gravity', 0), OWN_GRAVITY[0], OWN_GRAVITY[1]) : 0, air: clamp(num('air', 1), 0, OWN_AIR_MOST),
+    ...Object.fromEntries(BUILD_KEYS.map(k => [k, clamp(num(k, 1), BUILD_RANGE[k][0], BUILD_RANGE[k][1])])) as unknown as Build,
   };
 }
+
+const SURFACES = Object.keys(SURFACE_NAMES) as Surface[];
+/** The track of a choice (own.ts), whether or not it is chosen now: on gravel, where no surface is. */
+export const trackIn = (c: Choice): Track => ({ surface: c.track || FIRST_TRACK.surface, km: c.km, layout: c.layout, corners: c.corners, width: c.width, hills: c.hills, crests: c.crests, extras: c.extras, trees: c.trees });
+/** The build of a choice's car. */
+export const buildOf = (c: Build): Build => ({ mass: c.mass, power: c.power, grip: c.grip });
+const standard = (c: Build): boolean => BUILD_KEYS.every(k => c[k] === 1);
 
 /** The driver's setup of a choice. */
 export const tuneOf = (c: Tune): Tune => ({ ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
 const asBuilt = (c: Tune): boolean => TUNE_KEYS.every(k => !c[k]);
-/** What a car's name gets in a best time's key: its wing, at its setting, and its setup, where they are not as built. */
-const carKey = (id: string, c: Choice): string => id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('');
+/** What a car's name gets in a best time's key: its wing, at its setting, its setup and its build, where they are not
+ *  as built ("+mass120": 1.2 times the mass). */
+const carKey = (id: string, c: Choice): string => id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('')
+  + BUILD_KEYS.filter(k => c[k] !== 1).map(k => `+${k}${Math.round(c[k] * 100)}`).join('');
 
 /** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
  *  the bare address. The page writes them over the choice's keys of its address (CHOICE_KEYS) and keeps the others. */
@@ -90,6 +120,14 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.land) p.push(['land', c.land]);
   if (c.reverse) p.push(['reverse', '1']);
   for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
+  // the numbers of a stage of the driver's own are written only while it is chosen
+  if (c.track) {
+    p.push(['track', c.track]);
+    for (const k of ['km', 'layout', ...TRACK_STEP_KEYS] as const) if (c[k] !== FIRST_TRACK[k]) p.push([k, String(c[k])]);
+  }
+  if (c.gravity) p.push(['gravity', String(c.gravity)]);
+  if (c.air !== 1) p.push(['air', String(c.air)]);
+  for (const k of BUILD_KEYS) if (c[k] !== 1) p.push([k, String(c[k])]);
   return p;
 }
 
@@ -102,14 +140,16 @@ export interface Run {
   /** The course as it is defined (driven the other way, if it is), and as it is on the world's land (what it is called
    *  by there). */
   def: StageDef; onLand: StageDef;
-  world: Environment;
+  /** The world chosen, as it is (one of WORLDS), and the world that runs: the same, or that world with the driver's
+   *  own gravity and air (environment.ts: ownWorld). */
+  home: Environment; world: Environment;
   /** The air and the light it is driven in: under a dome, the dome's; else the world's, in the weather and at the hour. */
   env: Environment;
   conditions: Conditions;
   /** Why the weather or the hour asked is not offered here, or ''. */
   unoffered: string;
-  /** The car that runs, that car set up for the world and with its wing and the driver's setup, and the car that the
-   *  rivals drive: the same without the driver's setup. */
+  /** The car that runs (one of VEHICLES), that car in the driver's build, set up for the world and with its wing and
+   *  the driver's setup, and the car that the rivals drive: the same without the driver's setup. */
   base: Vehicle; vehicle: Vehicle; rivalCar: Vehicle;
   /** Why a car cannot run here, by its id: its engine needs the oxygen of the air. */
   refused: Map<string, string>;
@@ -122,17 +162,18 @@ const dryDay: Conditions = Object.freeze({ weather: 'clear', hour: 'day' });
 const landOf = (c: Choice, world: string): StageDef | undefined => c.rally || c.day ? undefined : LAND_STAGES.find(d => d.id === c.land && d.world === world);
 
 export function resolve(c: Choice): Run {
-  const world = WORLDS.find(w => w.id === c.world) ?? EARTH;
-  const course = c.day && !c.rally ? dayStage(c.day) : landOf(c, world.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air);
+  const course = c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
   const def = c.reverse && !c.rally ? otherWay(course) : course;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
   const conditions = unoffered ? dryDay : { weather: c.weather, hour: c.hour };
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
-  const setUp = (v: Vehicle): Vehicle => withWing(c.setUp ? setUpFor(v, env.gravity) : v, c.wing);
-  const refused = new Map(VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air of ${world.name} has too little.`]));
+  const build = buildOf(c), built = (v: Vehicle): Vehicle => withBuild(v, build);
+  const setUp = (v: Vehicle): Vehicle => withWing(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing);
+  const refused = new Map(VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air ${world === home ? 'of ' + world.name : 'here'} has too little.`]));
   const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
   return {
-    choice: c, def, onLand: landStage(def, world.land), world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
+    choice: c, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
     key: bestKey(def.id, env.id, carKey(base.id, c), c.setUp),
   };
 }
@@ -167,20 +208,27 @@ const HOUR_NAMES: readonly [string, Hour][] = [['Day', 'day'], ['Low sun', 'low'
 export function rowsOf(c: Choice, today = ''): Row[] {
   const r = resolve(c), surface = r.def.surface, dome = !!r.def.dome, w = r.conditions;
   const course = COURSES[clamp(c.stage, 0, COURSES.length - 1)]!, day = c.day || today;
-  const land = landOf(c, r.world.id);
-  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s), rally: '', day: '', land: '' }, current: !c.rally && !c.day && !land && s === course, off: '' });
+  // a stage of the driver's own runs in place of every other, but in a rally
+  const own = !!c.track && !c.rally, land = own ? undefined : landOf(c, r.home.id), changed = r.world !== r.home;
+  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s), rally: '', day: '', land: '', track: '' }, current: !c.rally && !own && !c.day && !land && s === course, off: '' });
   // the courses on this world's landforms, after the courses
-  const forms = LAND_STAGES.filter(d => d.world === r.world.id).map((d): Item => ({ name: d.name, choice: { ...c, land: d.id, rally: '', day: '' }, current: d === land, off: '' }));
+  const forms = LAND_STAGES.filter(d => d.world === r.home.id).map((d): Item => ({ name: d.name, choice: { ...c, land: d.id, rally: '', day: '', track: '' }, current: d === land, off: '' }));
   return [
-    { label: 'stage', items: [...[...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(stage), ...forms, ...(day ? [{ name: dayStage(day).name, choice: { ...c, day, rally: '', land: '' }, current: !c.rally && !!c.day, off: '' }] : [])] },
+    { label: 'stage', items: [...[...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(stage), ...forms, ...(day ? [{ name: dayStage(day).name, choice: { ...c, day, rally: '', land: '', track: '' as const }, current: !c.rally && !own && !!c.day, off: '' }] : [])] },
     { label: 'dome', items: DOME_STAGES.map(stage) },
+    // a stage of the driver's own, which the page sets on a screen of its own (trackRows): it leaves a rally
+    { label: 'track', items: [{ name: 'Course', choice: { ...c, track: '' }, current: !own, off: '' }, { name: 'Own', choice: { ...c, track: c.track || FIRST_TRACK.surface, rally: '', day: '', land: '' }, current: own, off: '' }] },
     // the way the stage is driven: a rally's stages are driven as they are
     { label: 'way', items: [['Forward', false], ['Reverse', true]].map(([name, x]) => ({ name: name as string, choice: { ...c, reverse: x as boolean }, current: !c.rally && c.reverse === x, off: c.rally ? 'A rally drives its stages as they are.' : '' })) },
     // a rally starts at its first course
-    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, reverse: false, day: '', land: '', stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) }, current: c.rally === x.id, off: '' })) },
+    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, reverse: false, day: '', land: '', track: '', stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) }, current: c.rally === x.id, off: '' })) },
     // a course on a landform stays chosen only on its own world
-    { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id, land: LAND_STAGES.some(d => d.id === c.land && d.world === x.id) ? c.land : '' }, current: x === r.world, off: '' })) },
+    { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id, land: LAND_STAGES.some(d => d.id === c.land && d.world === x.id) ? c.land : '' }, current: x === r.home, off: '' })) },
+    // the world with a gravity and an air of the driver's own (planetRows)
+    { label: 'planet', items: [{ name: 'As it is', choice: { ...c, gravity: 0, air: 1 }, current: !changed, off: '' }, { name: changed ? 'Own' : 'Change', choice: c, current: changed, off: '' }] },
     { label: 'car', items: VEHICLES.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
+    // the car in a build of the driver's own (buildRows)
+    { label: 'build', items: [{ name: 'Standard', choice: { ...c, ...STANDARD }, current: standard(c), off: '' }, { name: standard(c) ? 'Change' : 'Own', choice: c, current: !standard(c), off: '' }] },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
     { label: 'wing', items: WINGS.map(([name, x]) => ({ name, choice: { ...c, wing: x }, current: x === c.wing, off: '' })) },
     // the weather and the hour: on Earth's open courses, and no rain on snow
@@ -217,6 +265,74 @@ export const tuneWhy = (c: Choice): string[] => [
   'Tighter couplings in the differentials put the power down on loose ground and push the car wide in tight corners.',
   'Shorter gearing pulls harder out of the corners and reaches the limiter sooner on the straights.',
 ];
+
+const signedPc = (x: number): string => `${Math.round(x * 100)}%`;
+const LENGTHS = [2, 3, 4, 5, 6, 8, 10, 12], LAYOUTS = [1, 2, 3, 4, 5, 6, 7, 8];
+/** The rows of the screen of a stage of the driver's own: its surface, its length, its layout (a seed: each is another
+ *  road) and its steps (own.ts: Track). */
+export function trackRows(c: Choice): Row[] {
+  const t = trackIn(c);
+  const row = <K extends keyof Track>(label: string, k: K, values: readonly Track[K][], name: (v: Track[K], i: number) => string): Row =>
+    ({ label, items: values.map((v, i) => ({ name: name(v, i), choice: { ...c, track: t.surface, [k === 'surface' ? 'track' : k]: v }, current: t[k] === v, off: '' })) });
+  const steps = (label: string, k: typeof TRACK_STEP_KEYS[number], first: number, names: string[]): Row => row(label, k, names.map((_, i) => first + i), (_, i) => names[i]!);
+  return [
+    row('surface', 'surface', SURFACES, s => SURFACE_NAMES[s][0] + SURFACE_NAMES[s].slice(1).toLowerCase()),
+    row('length', 'km', LENGTHS, n => `${n} km`),
+    row('layout', 'layout', LAYOUTS, String),
+    steps('corners', 'corners', -2, ['Fastest', 'Fast', 'Mixed', 'Tight', 'Tightest']),
+    steps('width', 'width', -1, ['Narrow', 'Ordinary', 'Wide']),
+    steps('hills', 'hills', -1, ['Flat', 'Rolling', 'Hilly']),
+    steps('crests', 'crests', -1, ['None', 'Some', 'Many']),
+    steps('in the road', 'extras', 0, ['Nothing more', 'Some', 'Much']),
+    steps('trees', 'trees', 0, ['Forest', 'Sparse', 'Open land']),
+  ];
+}
+/** What each of those rows does, for the line under them. */
+export const trackWhy = (): string[] => [
+  'What the road is made of; on another world\'s land, what that world has in its place. The car is fitted with the tyres and the setup for it.',
+  'From the start line to the finish. The address takes any length from 1.5 to 12 km (?km=7.3).',
+  'Each layout is another road with the same numbers. The address takes any from 1 to 9999 (?layout=42).',
+  'The share of fast bends and of hairpins, and how long the straights are.',
+  'The road\'s width: narrow is 5.2 m, ordinary 6.2 m, wide 7.6 m.',
+  'How much the land and the road rise and fall; a hilly stage climbs a little all the way.',
+  'Crests on the straights. Whether one is a jump goes by the speed and the gravity.',
+  'Dips, bumps, narrow places, bridges, junctions and corners to cut or not; on a hilly stage, drops beside the road.',
+  'Trees stop a car that leaves the road, and shade it. On land where nothing grows there are none.',
+];
+
+const GRAVITIES = [1, 2, 3.5, 5, 7.5, 9.81, 12.5, 15, 20, 25];
+const AIRS: readonly [string, number][] = [['None', 0], ['\u00d7\u00bc', 0.25], ['\u00d7\u00bd', 0.5], ['As it is', 1], ['\u00d72', 2], ['\u00d74', 4]];
+/** The rows of the screen of a world of the driver's own: its gravity, in m/s², and its air, as a multiple of the
+ *  world's. A world with no air has none to make thinner or thicker. */
+export function planetRows(c: Choice): Row[] {
+  const home = resolve(c).home, none = home.airDensity > 0 ? '' : `${home.name} has no air to make thinner or thicker.`;
+  return [
+    { label: 'gravity', items: [{ name: 'As it is', choice: { ...c, gravity: 0 }, current: !c.gravity, off: '' }, ...GRAVITIES.map(g => ({ name: String(g), choice: { ...c, gravity: g }, current: c.gravity === g, off: '' }))] },
+    { label: 'air', items: AIRS.map(([name, x]) => ({ name, choice: { ...c, air: x }, current: none ? x === 1 : c.air === x, off: x === 1 ? '' : none })) },
+  ];
+}
+export function planetWhy(c: Choice): string[] {
+  const r = resolve(c), n = (x: number): number => +x.toPrecision(3);
+  return [
+    `In m/s\u00b2: ${WORLDS.map(w => `${w.name} has ${n(w.gravity)}`).join(', ')}. The car is set up for it${c.setUp ? '' : ' (not now: the setup is Earth\'s)'}. The address takes any from ${OWN_GRAVITY[0]} to ${OWN_GRAVITY[1]} (?gravity=4.2).`,
+    `The world's own gas, thinner or thicker, with its oxygen in proportion: ${n(r.home.airDensity * c.air)} kg/m\u00b3 here. Drag, downforce, cooling, an engine's breath, the sound and the sky go by it.${r.def.dome ? ' Under a dome the air is Earth\'s, whatever is outside.' : ''}`,
+  ];
+}
+
+const BUILDS: Record<keyof Build, number[]> = { mass: [0.6, 0.8, 1, 1.2, 1.4, 1.6], power: [0.5, 0.75, 1, 1.25, 1.5, 2], grip: [0.7, 0.85, 1, 1.15, 1.3] };
+/** The rows of the screen of a car of the driver's own build: each of the build's numbers as a share of the car as it
+ *  is (vehicle.ts: withBuild). */
+export function buildRows(c: Choice): Row[] {
+  return BUILD_KEYS.map(k => ({ label: k === 'grip' ? 'tyres\' grip' : k, items: BUILDS[k].map(x => ({ name: x === 1 ? 'Standard' : signedPc(x), choice: { ...c, [k]: x }, current: c[k] === x, off: '' })) }));
+}
+export function buildWhy(c: Choice): string[] {
+  const r = resolve(c), v = r.vehicle;
+  return [
+    `${Math.round(v.mass)} kg now. The springs, the dampers, the brakes and the tyres are sized for the weight; the engine is not.`,
+    'The engine\'s torque at every speed, or the motors\' torque and power. The rivals drive the same build.',
+    'How much the tyres hold on every ground: more is faster through every corner and under the brakes.',
+  ];
+}
 
 /** The item `dir` steps to from the current one of a row, round past the ends, passing over what cannot be chosen; from
  *  a row with none current, the first or the last that can. -1 where nothing else can be chosen. Any screen's rows. */

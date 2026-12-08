@@ -55,9 +55,10 @@ test('a choice goes to an address and back, and the first choice is the bare add
 
 test('the rows: what runs is current, a car that cannot run is struck with the reason, and a step passes over it', () => {
   const moon: Choice = { ...FIRST_CHOICE, world: 'moon', car: 'classic', weather: 'rain' }, rows = rowsOf(moon), row = (l: string) => rows.find(r => r.label === l)!;
-  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'way', 'rally', 'world', 'car', 'wing', 'weather', 'hour', 'setup']);
-  // on the Moon its crater rim is offered after the courses
-  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + RALLIES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3 + 2);
+  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'track', 'way', 'rally', 'world', 'planet', 'car', 'build', 'wing', 'weather', 'hour', 'setup']);
+  // on the Moon its crater rim is offered after the courses; the track, the planet and the build have two items each,
+  // as the setup has
+  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + 2 + RALLIES.length + WORLDS.length + 2 + VEHICLES.length + 2 + 4 + 3 + 3 + 2);
   // on the Moon only the electric car runs, and it is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);

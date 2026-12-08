@@ -63,8 +63,10 @@ export const STONE: Grain = { d: 0.004, rho: 2650, albedo: [0.25, 0.23, 0.2] };
 export function dustOf(st: Stage, env: Environment): Grain {
   const snow = st.def.surface === 'snow' || !!st.land.looseSnow;
   if (st.dome) return { d: 10e-6, rho: 2900, albedo: [0.22, 0.21, 0.2] };
-  if (snow) return env.id === 'mars' ? { d: 100e-6, rho: 1560, albedo: [0.8, 0.78, 0.76] } : { d: 100e-6, rho: 917, albedo: [0.85, 0.87, 0.9] };
-  switch (env.id) {
+  // the world, whatever the weather and whatever gravity and air the driver gave it: the first part of the id
+  const world = env.id.split('-')[0];
+  if (snow) return world === 'mars' ? { d: 100e-6, rho: 1560, albedo: [0.8, 0.78, 0.76] } : { d: 100e-6, rho: 917, albedo: [0.85, 0.87, 0.9] };
+  switch (world) {
     case 'moon': return { d: 10e-6, rho: 3100, albedo: [0.16, 0.15, 0.14] };
     case 'mars': return { d: 3e-6, rho: 2650, albedo: [0.4, 0.24, 0.13] };
     case 'titan': return { d: 30e-6, rho: 1200, albedo: [0.2, 0.17, 0.13] };

@@ -9,7 +9,7 @@
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
 //                                         [--service-shot out/service.png] [--split-shot out/split.png]
-//                                         [--setup-shot out/setup.png]
+//                                         [--setup-shot out/setup.png] [--own-shot out/own.png]
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
 // window's (1280x720 if not given).
@@ -25,7 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot');
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot'), ownShot = arg('--own-shot');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -93,7 +93,7 @@ try {
   if (!query) {
     // a bare address opens on the menu, on its first row, with the first stage chosen; Enter drives it
     const first = await menu();
-    if (!first.open || first.rows.length !== 10 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
+    if (!first.open || first.rows.length !== 13 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + ' ' + r.n).join(', ')}; "${first.about}"`);
     await keysIn('Enter');
     await until('Enter to drive', async () => !(await menu()).open, 20);
@@ -139,9 +139,9 @@ try {
     await keysIn('Escape');
     const opened = await until('Esc to open the menu', async () => { const m = await menu(); return m.open && m; }, 20);
     if (await evaluate(`getComputedStyle(document.querySelector('#race')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
-    await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown');
+    await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown');
     const moon = await menu();
-    if (moon.focus !== 5 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
+    if (moon.focus !== 7 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
       || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 2 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()).open && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
@@ -276,6 +276,36 @@ try {
     if (row(rimMenu, 'stage').on[0] !== 'CRATER RIM') problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimMenu));
     console.log(`land   the stage row on the Moon: ${row(rimMenu, 'stage').on[0]} of ${row(rimMenu, 'stage').n}`);
     if (landShot) { mkdirSync(dirname(landShot), { recursive: true }); writeFileSync(landShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+    // what the driver makes, from the address: a stage, a world and a build of the driver's own; the menu's rows are on
+    // them; then the stage's screen with the keys: a longer stage, back to the menu and drive
+    await send('Page.navigate', { url: site + '?track=tarmac&km=3&corners=2&gravity=5&air=2&mass=1.2&power=1.5&car=electric&auto=0.9' });
+    await until('the stage of the driver\'s own', async () => (await text('status')).startsWith('OWN STAGE · 3 km of tarmac'), 100);
+    const ownEnv = await text('env');
+    await keysIn('Escape');
+    const ownMenu = await until('the menu on the own stage', async () => { const m = await menu(); return m.open && m; }, 20);
+    if (ownEnv !== 'Earth · changed gravity 5 m/s² · air 2.4 kg/m³' || row(ownMenu, 'track').on[0] !== 'Own' || row(ownMenu, 'planet').on[0] !== 'Own' || row(ownMenu, 'build').on[0] !== 'Own'
+      || row(ownMenu, 'stage').on.length || row(ownMenu, 'weather').off.length !== 2 || !/^OWN STAGE · 3 km of tarmac/.test(ownMenu.about)) problems.push('the driver\'s own stage, world and build are not as they should be: ' + ownEnv + ' ' + JSON.stringify(ownMenu));
+    await keysIn('ArrowDown', 'ArrowDown', 'ArrowRight');
+    const track = await until('the own stage\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'surface' && m; }, 20);
+    await keysIn('ArrowDown', 'ArrowRight');
+    const longer = await menu();
+    if (track.rows.map(r => r.label).join() !== 'surface,length,layout,corners,width,hills,crests,in the road,trees' || track.rows.map(r => r.on[0]).join() !== 'Tarmac,3 km,1,Tightest,Ordinary,Rolling,Some,Nothing more,Forest'
+      || row(longer, 'length').on[0] !== '4 km' || !/^A stage of your own · OWN STAGE · 4 km of tarmac/.test(longer.about)) problems.push('the own stage\'s screen is not as it should be: ' + JSON.stringify(longer));
+    if (ownShot) { mkdirSync(dirname(ownShot), { recursive: true }); writeFileSync(ownShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+    await keysIn('Escape');
+    const fromTrack = await menu();
+    if (fromTrack.rows[fromTrack.focus]?.label !== 'track' || row(fromTrack, 'track').on[0] !== 'Own') problems.push('back from the own stage\'s screen, the menu is not on its track row: ' + JSON.stringify(fromTrack));
+    // the planet's and the build's screens: each opens from its row with →, on what the address set
+    await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight');
+    const planet = await until('the planet\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'gravity' && m; }, 20);
+    await keysIn('Escape', 'ArrowDown', 'ArrowDown', 'ArrowRight');
+    const build = await until('the build\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'mass' && m; }, 20);
+    if (planet.rows.map(r => r.on[0]).join() !== '5,×2' || build.rows.map(r => r.on[0]).join() !== '120%,150%,Standard') problems.push('the planet\'s or the build\'s screen is not as it should be: ' + JSON.stringify(planet) + JSON.stringify(build));
+    await keysIn('Escape', 'Enter');
+    await until('the longer own stage', async () => !(await menu()).open && (await text('status')).startsWith('OWN STAGE · 4 km of tarmac'), 100);
+    const ownAddress = await evaluate('location.search');
+    if (ownAddress !== '?auto=0.9&car=electric&track=tarmac&km=4&corners=2&gravity=5&air=2&mass=1.2&power=1.5') problems.push('the address of the driver\'s own things is not as it should be: ' + ownAddress);
+    console.log(`own    "${ownEnv}"; "${longer.about}"; ${track.rows.map(r => r.label).join(', ')}; gravity ${planet.rows[0].on[0]}, air ${planet.rows[1].on[0]}; ${build.rows.map(r => r.label + ' ' + r.on[0]).join(', ')}; the address ${ownAddress}`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

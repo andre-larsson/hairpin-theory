@@ -424,6 +424,54 @@ export function withTune<V extends Vehicle>(vehicle: V, t: Tune): V {
   return { ...vehicle, ...body, final: vehicle.final * gear, diffC: vehicle.diffC * lock, diffCMax: vehicle.diffCMax * lock };
 }
 
+/** A car of the driver's own build: the car built lighter or heavier, with more or less power, on tyres that grip more
+ *  or less, each as a multiple of the car as it is (1). It is another car, which the pace knows: the autopilot and the
+ *  rivals drive it as it is built, where the driver's setup (Tune) is the driver's alone. */
+export interface Build { mass: number; power: number; grip: number }
+export const BUILD_KEYS = ['mass', 'power', 'grip'] as const;
+export const STANDARD: Build = Object.freeze({ mass: 1, power: 1, grip: 1 });
+/** The least and the most of each (chosen, and measured: the autopilot drives a course at each, test/own.test.ts). */
+export const BUILD_RANGE: Record<keyof Build, readonly [least: number, most: number]> = { mass: [0.6, 1.6], power: [0.5, 2], grip: [0.7, 1.3] };
+
+/** The speed at which the car's last gear, or its motors, reach their limit, m/s. */
+export function limitSpeed(vehicle: Vehicle): number {
+  const rpm = vehicle.powertrain === 'electric'
+    ? Math.min(...[vehicle.front, vehicle.rear].flatMap(m => m ? [m.maxRpm / m.ratio] : []))
+    : vehicle.redline / (vehicle.gears[vehicle.gears.length - 1]! * vehicle.final);
+  return rpm * Math.PI / 30 * vehicle.R;
+}
+
+/** The car of that build (Build); standard, the car itself.
+ *  - mass: the body's mass and its moments of inertia, and what is sized for the weight in proportion to it: the springs,
+ *    the anti-roll bars and the dampers (so the car rests at the same height, and bounces and settles as it did), the
+ *    brakes (the pedal does as much), the differentials' couplings and the load the tyres are rated for. The engine,
+ *    the body's shape, the bump stops and the parts that heat goes into stay: a heavy car pulls away slower and heats
+ *    its brakes more.
+ *  - power: the engine's torque at every speed, or each motor's torque and power (what the motors take back stays);
+ *    the pace's power alike, and its top speed by the cube root, as the air's drag gives, but no more than the last
+ *    gear or the motors reach (limitSpeed).
+ *  - grip: the tyres' peak grip on every ground, and the grip that the pace counts on. */
+export function withBuild<V extends Vehicle>(vehicle: V, b: Build): V {
+  if (BUILD_KEYS.every(k => b[k] === 1)) return vehicle;
+  const m = b.mass, p = b.power, setups = {} as Record<Surface, Setup>, tyres = {} as Record<Surface, Tyre>;
+  for (const surface of Object.keys(vehicle.setups) as Surface[]) {
+    const su = vehicle.setups[surface], t = vehicle.tyres[surface];
+    setups[surface] = { ...su, kf: su.kf * m, kr: su.kr * m, arbF: su.arbF * m, arbR: su.arbR * m, cb: su.cb * m, cr: su.cr * m };
+    tyres[surface] = { ...t, grip: t.grip.map(g => g && { ...g, mu: g.mu * b.grip }) as Tyre['grip'], load: t.load * m, pace: t.pace * b.grip };
+  }
+  const body = {
+    mass: vehicle.mass * m, I: vehicle.I.map(i => i * m) as Vec3, setups, tyres,
+    brakeF: vehicle.brakeF * m, brakeR: vehicle.brakeR * m, handbrake: vehicle.handbrake * m,
+    diffF: vehicle.diffF * m, diffFMax: vehicle.diffFMax * m, diffR: vehicle.diffR * m, diffRMax: vehicle.diffRMax * m,
+    pacePower: vehicle.pacePower * p, paceTop: p > 1 ? Math.max(vehicle.paceTop, Math.min(vehicle.paceTop * Math.cbrt(p), 0.97 * limitSpeed(vehicle))) : vehicle.paceTop * Math.cbrt(p),
+  };
+  if (vehicle.powertrain === 'electric') {
+    const motor = (x: Motor | null): Motor | null => x && { ...x, torque: x.torque * p, power: x.power * p };
+    return { ...vehicle, ...body, front: motor(vehicle.front), rear: motor(vehicle.rear) };
+  }
+  return { ...vehicle, ...body, torque: vehicle.torque.map(([rpm, nm]): [number, number] => [rpm, nm * p]), diffC: vehicle.diffC * m, diffCMax: vehicle.diffCMax * m };
+}
+
 export function withWing<V extends Vehicle>(vehicle: V, setting: number): V {
   if (setting < 0) { const { wing: _, ...rest } = vehicle; return rest as V; }
   return { ...vehicle, wing: { ...WING_KIT, cl: Math.min(1, setting) * WING_KIT.clMax } };

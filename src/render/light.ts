@@ -8,7 +8,7 @@
 // the ratios, of the sun to the sky, of the light from above to the light from below, of the sky's zenith to its
 // horizon, and the haze over a distance.
 
-import type { Conditions } from '../sim/environment.ts';
+import { WORLDS, type Conditions, type Environment } from '../sim/environment.ts';
 import { DEG, vnorm, type Vec3 } from '../sim/util.ts';
 
 /** The wavelengths in µm that the red, green and blue channels stand for. */
@@ -108,6 +108,19 @@ export const PLACES: Record<string, Place> = {
   // 0.0017 AU away (Cadieux et al. 2024, ApJL 960, L3); the planet's radius 1.730 Earth radii. Snow everywhere.
   lhs1140b: { au: 0.0946, star: { temperature: 3096, radius: 0.2159 }, radius: 1.730 * 6.3781e6, air: LHS_1140_B_AIR, ground: [0.8, 0.8, 0.8], clouds: false },
 };
+/** The place of a world: its own; for a world of the driver's own (sim/environment.ts: ownWorld), the place of the
+ *  world it is made from, with the air that it has. What scatters is taken to be mixed through the air as it is in the
+ *  world's own, so the optical depth goes with the mass of air over a square metre, the density at the ground times
+ *  the height RT/Mg: with the density, and against the gravity, as the height goes against the gravity (so the
+ *  extinction at the ground, τ/H, goes with the density alone). With no air, none, and no clouds. The body's radius,
+ *  which only bends the far land away, stays (a world of another gravity would have another: left out). */
+export function placeOf(world: Environment): Place {
+  const base = WORLDS.find(w => w.id === world.id.split('-')[0]), place = PLACES[base?.id ?? ''] ?? PLACES.earth!;
+  if (!base || !place.air || (world.gravity === base.gravity && world.airDensity === base.airDensity)) return place;
+  if (!(world.airDensity > 0)) return { ...place, air: null, clouds: false };
+  const high = base.gravity / world.gravity, more = world.airDensity / base.airDensity * high;
+  return { ...place, air: { ...place.air, tau: place.air.tau.map(t => t * more) as Vec3, height: place.air.height * high } };
+}
 export const SNOW_GROUND: Vec3 = [0.8, 0.8, 0.8];
 /** What the frosted panels of a dome let through, all of it spread: an assumption. */
 export const DOME_PANELS = 0.8;

@@ -19,7 +19,7 @@ import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
 import { makeTextures } from './textures.ts';
-import { LAMP_AIM, LAMP_APART, LAMP_CD, LAMP_HEIGHT, LAMP_SPREAD, PLACES, lightIn, luminance } from './light.ts';
+import { LAMP_AIM, LAMP_APART, LAMP_CD, LAMP_HEIGHT, LAMP_SPREAD, lightIn, luminance, placeOf } from './light.ts';
 const FAR = 20000;          // metres: the land far from the road reaches 6 km past the stage (far-land.ts)
 const RIDGES: [far: number, near: number] = [25000, 12000];      // how far away the sky's ridges stand, m
 // The sun's shadow map: 2048 texels a side over 220 m (11 cm a texel), its middle 70 m ahead of the eye, and deep
@@ -41,10 +41,10 @@ export interface Frame {
   snap: boolean;
 }
 export interface View {
-  /** Builds the picture of a stage and of the car that drives it, in the light of the world (`PLACES` in light.ts;
+  /** Builds the picture of a stage and of the car that drives it, in the light of the world (`placeOf` in light.ts;
    *  under a dome, the dome's), in the environment's weather and at its hour, with its gravity and air for the dust. It
    *  replaces the stage that was shown. */
-  show(st: Stage, vehicle: Vehicle, world: string, env: Environment): void;
+  show(st: Stage, vehicle: Vehicle, world: Environment, env: Environment): void;
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
@@ -93,13 +93,13 @@ export function createView(canvas: HTMLCanvasElement): View {
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
 
   return {
-    show(st, vehicle, place, env) {
+    show(st, vehicle, planet, env) {
       const conditions = env.conditions;
       shown = st; grain = dustOf(st, env); air = dustAir(env); clearDust(dust);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
-      const L = lightIn(PLACES[place] ?? PLACES.earth!, st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
+      const L = lightIn(placeOf(planet), st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
       world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
       world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
       world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;

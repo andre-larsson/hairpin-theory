@@ -15,6 +15,11 @@
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
 //   ?weather=rain   rain or fog, and ?hour=low or night: on Earth's open courses (src/sim/environment.ts: notOffered)
+//   ?track=gravel   a stage of the driver's own, on gravel, tarmac or snow (src/game/own.ts), with ?km=7.5 (1.5 to
+//                   12), ?layout=3 (1 to 9999: each another road), and steps: ?corners (−2 fastest to 2 tightest),
+//                   ?width (−1 to 1), ?hills (−1 to 1), ?crests (−1 to 1), ?extras (0 to 2), ?trees (0 forest to 2 open)
+//   ?gravity=4.2    the world with another gravity, in m/s² (1 to 25), and ?air=2 its air twice as dense (0 to 4)
+//   ?mass=1.2       the car 1.2 times as heavy (0.6 to 1.6), ?power=1.5 (0.5 to 2) and ?grip=0.85 (0.7 to 1.3) alike
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?camera=bonnet  start with the bonnet camera (C changes it)
@@ -25,7 +30,10 @@ import { COURSES, type Stage, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { CHOICE_KEYS, aboutRun, tuneWhy, choiceOf, rallyKeyOf, tuneRows, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice, type Run } from './game/choice.ts';
+import {
+  CHOICE_KEYS, aboutRun, buildRows, buildWhy, choiceOf, paramsOf, planetRows, planetWhy, rallyKeyOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, trackRows, trackWhy, tuneRows, tuneWhy,
+  type Choice, type Row, type Run,
+} from './game/choice.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
@@ -58,8 +66,20 @@ function byId(id: string): HTMLElement {
   return el;
 }
 
-/** The world as the panel names it: under a dome, that it is. */
-const placeOf = (r: Run): string => r.world.name + (r.def.dome ? ' · under a dome' : '');
+/** The world as the panel names it: that the driver changed it, if so, and under a dome, that it is. */
+const placeOf = (r: Run): string => r.world.name + (r.world === r.home ? '' : ' · changed') + (r.def.dome ? ' · under a dome' : '');
+
+/** The screens that the menu's rows open, each on the row of its name: what the driver sets there, a line for each
+ *  row, and the width of the rows' labels. The first item of such a row is the thing as it is; the second opens the
+ *  screen. */
+const OWN: Record<'track' | 'planet' | 'build' | 'setup', { rows(c: Choice): Row[]; why(c: Choice): string[]; about(r: Run): string; label: string; hint: string }> = {
+  track: { rows: trackRows, why: trackWhy, about: r => `A stage of your own · ${aboutRun(r)}`, label: '6.4em', hint: 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees.' },
+  planet: { rows: planetRows, why: planetWhy, about: r => `${r.home.name}, with a gravity and an air of your own`, label: '5.2em', hint: 'The world with a gravity and an air of your own.' },
+  build: { rows: buildRows, why: buildWhy, about: r => `Build of the ${r.base.name.toLowerCase()} car`, label: '6.4em', hint: 'The car lighter or heavier, with more or less power and grip. The rivals drive the same build.' },
+  setup: { rows: tuneRows, why: tuneWhy, about: r => `Setup of the ${r.base.name.toLowerCase()} car`, label: '7.4em', hint: 'The ride height, the springs, the brake balance, the differentials and the gearing. The rivals drive the car as built.' },
+};
+type Own = keyof typeof OWN;
+const isOwn = (label: string | null | undefined): label is Own => !!label && label in OWN;
 
 function boot(query: URLSearchParams): void {
   let view: View;
@@ -96,7 +116,7 @@ function boot(query: URLSearchParams): void {
     : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera${manual ? ', E and Q to shift' : ''}${rally ? ', F to fit a spare' : ''}, P to pause, M for the sound, Esc for the menu; or a gamepad`;
   const showStatus = (): void => {
     const able = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
-    const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air of ${run.world.name} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
+    const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
     byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + ' · ' + controls();
   };
@@ -104,7 +124,7 @@ function boot(query: URLSearchParams): void {
   const begin = (c: Choice): void => {
     run = resolve(c);
     stage = generateStage(run.def, run.world.land);
-    view.show(stage, run.vehicle, run.world.id, run.env);
+    view.show(stage, run.vehicle, run.world, run.env);
     showEnv(run);
     again();
     showStatus();
@@ -124,7 +144,7 @@ function boot(query: URLSearchParams): void {
   // Drive; a rally's tyres for a loop, its service, and its result. Esc from the menu goes back to where it was opened
   // from, the race as it was (paused) or a rally's screen; Esc from a rally's screen opens the menu. While one is open
   // nothing moves.
-  type Kind = 'menu' | 'setup' | 'tyres' | 'service' | 'result';
+  type Kind = 'menu' | Own | 'tyres' | 'service' | 'result';
   let screen: Kind | null = null, back: Kind | null = null, draft: Choice = choiceOf(query), focus = 0;
   let tyres: Surface = 'gravel', spares = 1, repairs = new Set<string>();
   const loopCourses = (r: Rally): string[] => r.def.loops[r.loop]!.map(id => { const d = landStage(COURSES.find(x => x.id === id)!, run.world.land); return `${d.name} · ${d.km} km of ${d.label.toLowerCase()}`; });
@@ -149,19 +169,17 @@ function boot(query: URLSearchParams): void {
       const about = (x ? `${x.name} · ${x.loops.map(l => l.length).join(' and ')} stages in ${x.loops.length} loops, with ${x.service} min of service between them` : aboutRun(r))
         + ' · ' + (b ? `best ${formatTime(b.time)} with this car` : 'no best time yet with this car');
       return {
-        screen: { rows, focus, about, lines: [], why: focused ? reasonsOf(focused).join(' ') : '', action: 'Drive', keys: hint('drive', 'go back') },
-        // the setup's row: its second item opens the setup's screen, which works on the menu's choice
-        pick: (row, item) => { if (rows[row]!.label === 'setup' && item === 1) { screen = 'setup'; focus = 0; } else draft = rows[row]!.items[item]!.choice; },
+        screen: { rows, focus, about, lines: [], why: !focused ? '' : isOwn(focused.label) ? OWN[focused.label].hint + ' \u2192 opens its screen.' : reasonsOf(focused).join(' '), action: 'Drive', keys: hint('drive', 'go back') },
+        // the rows of the driver's own things (OWN): the second item makes its choice and opens its screen, which
+        // works on the menu's choice
+        pick: (row, item) => { const label = rows[row]!.label; draft = rows[row]!.items[item]!.choice; if (isOwn(label) && item === 1) { screen = label; focus = 0; } },
         act: () => drive(),
       };
     }
-    if (screen === 'setup') {
-      const rows = tuneRows(draft), r = resolve(draft);
+    if (isOwn(screen)) {
+      const own = OWN[screen], rows = own.rows(draft), focused = rows[focus];
       return {
-        screen: {
-          rows, focus, about: `Setup of the ${r.base.name.toLowerCase()} car`, lines: [], why: tuneWhy(draft)[focus] ?? '', label: '7.4em',
-          action: 'Done', keys: hint('back to the menu', 'back to the menu'),
-        },
+        screen: { rows, focus, about: own.about(resolve(draft)), lines: [], why: [...(focused ? reasonsOf(focused) : []), own.why(draft)[focus] ?? ''].join(' '), label: own.label, action: 'Done', keys: hint('back to the menu', 'back to the menu') },
         pick: (row, item) => { draft = rows[row]!.items[item]!.choice; },
         act: () => toMenu(),
       };
@@ -210,7 +228,7 @@ function boot(query: URLSearchParams): void {
   const show = (): void => {
     const b = build();
     menu.show(b.screen);
-    if (screen === 'menu') showEnv(resolve(draft));
+    if (screen === 'menu' || isOwn(screen)) showEnv(resolve(draft));
   };
   const open = (kind: Kind): void => {
     pause(true);
@@ -226,8 +244,8 @@ function boot(query: URLSearchParams): void {
     keys.release(); sound.pause(paused);
     showEnv(run);
   };
-  /** From the setup's screen back to the menu, on its setup row, with the choice as the setup left it. */
-  const toMenu = (): void => { screen = 'menu'; focus = rowsOf(draft).findIndex(r => r.label === 'setup'); show(); };
+  /** From a screen of the driver's own things back to the menu, on its row, with the choice as the screen left it. */
+  const toMenu = (): void => { const from = screen; screen = 'menu'; focus = Math.max(0, rowsOf(draft).findIndex(r => r.label === from)); show(); };
   const menu = createMenu(menuEl, { pick: (row, item) => { focus = row; build().pick(row, item); show(); }, act: () => build().act() });
 
   /** Drives what the menu holds: one stage, or a rally from its start; the address then names it. A run that the
@@ -270,10 +288,15 @@ function boot(query: URLSearchParams): void {
     const b = build(), rows = b.screen.rows, left = code === 'ArrowLeft' || code === 'KeyA';
     if (code === 'ArrowUp' || code === 'KeyW') { if (rows.length) focus = (focus + rows.length - 1) % rows.length; }
     else if (code === 'ArrowDown' || code === 'KeyS') { if (rows.length) focus = (focus + 1) % rows.length; }
-    else if (left || code === 'ArrowRight' || code === 'KeyD') { const row = rows[focus]; const i = row ? stepRow(row.items, left ? -1 : 1) : -1; if (i >= 0) b.pick(focus, i); }
+    else if (left || code === 'ArrowRight' || code === 'KeyD') {
+      // on a row of the driver's own things, → on what is the driver's own opens its screen again
+      const row = rows[focus], again = screen === 'menu' && !left && row && isOwn(row.label) && row.items[1]?.current;
+      const i = again ? 1 : row ? stepRow(row.items, left ? -1 : 1) : -1;
+      if (i >= 0) b.pick(focus, i);
+    }
     else if (code === 'Enter') { b.act(); return true; }
     else if (code === 'Escape') {
-      if (screen === 'setup') toMenu();
+      if (isOwn(screen)) toMenu();
       else if (screen === 'menu') { const to = back; if (to) { back = null; open(to); } else close(); }
       else { const from = screen; open('menu'); back = from; }
       return true;

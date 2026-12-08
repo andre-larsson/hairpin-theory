@@ -39,11 +39,13 @@ export function inConditions(world: Environment, c: Conditions): Environment {
   return Object.freeze({ ...world, id, conditions: c });
 }
 /** Why a weather or an hour is not offered on a course, or '' where it is. Earth's weather and the hours are Earth's
- *  (on the other worlds the hour would change what the ground and the sky are at, which is not modelled); under a
+ *  (on the other worlds the hour would change what the ground and the sky are at, which is not modelled; nor on an
+ *  Earth with another gravity or air, ownWorld); under a
  *  dome the light is the panels' and there is no weather; and rain on snow is slush, which is not modelled. */
 export function notOffered(world: Environment, surface: string, dome: boolean, w: Weather, h: Hour): string {
   if (w === 'clear' && h === 'day') return '';
   if (dome) return 'Under a dome there is no weather, and the light is the panels\'.';
+  if (world.id.startsWith('earth-')) return 'Weather and the hours are modelled on Earth as it is.';
   if (world.id !== 'earth') return 'Weather and the hours are modelled on Earth only.';
   if (w === 'rain' && surface === 'snow') return 'Rain on snow is slush, which is not modelled.';
   return '';
@@ -89,6 +91,25 @@ export const LHS_1140_B: Environment = Object.freeze({
   id: 'lhs1140b', name: 'LHS 1140 b', gravity: GM_EARTH * 5.60 / (1.730 * R_EARTH) ** 2, airDensity: 1.3488, oxygen: 0, temperature: 250, land: LHS_1140_B_LAND,
 });
 export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN, LHS_1140_B];
+
+/** The gravity that a world of the driver's own may have, m/s²: about a tenth of Earth's to two and a half times it.
+ *  Measured with `node tools/drive.ts --gravity`: the autopilot drives the courses at both ends, each car set up for
+ *  the gravity (test/own.test.ts holds a part of it). And the most air, as a multiple of the world's own. */
+export const OWN_GRAVITY: readonly [least: number, most: number] = [1, 25], OWN_AIR_MOST = 4;
+
+/** A world of the driver's own: `base` with another gravity (m/s²) or with air of another density (kg/m³). The air is
+ *  the world's own gas, thinner or thicker, with its oxygen in proportion; a world with no air has no gas to make
+ *  thicker, and keeps none. The name, the land, the temperature and the star stay the world's. Its id is the world's with the
+ *  numbers after it (`earth-g4.9-a2.4`), so a best time there is its own, and what goes by the world (its gas, its
+ *  dust, its light) finds it by the id's first part. With the world's own numbers it is the world itself. */
+export function ownWorld(base: Environment, gravity: number, airDensity: number): Environment {
+  const air = base.airDensity > 0 ? airDensity : 0;
+  if (gravity === base.gravity && air === base.airDensity) return base;
+  if (!(gravity > 0) || !(air >= 0)) throw new RangeError(`no world has a gravity of ${gravity} m/s² and air of ${airDensity} kg/m³`);
+  const n = (x: number): number => +x.toPrecision(4);
+  const id = base.id + (gravity === base.gravity ? '' : '-g' + n(gravity)) + (air === base.airDensity ? '' : '-a' + n(air));
+  return Object.freeze({ ...base, id, gravity, airDensity: air, oxygen: base.airDensity > 0 ? base.oxygen * air / base.airDensity : 0 });
+}
 
 /** The air of a dome, which the dome keeps at 20 °C whatever the world outside it does. */
 export const DOME_TEMPERATURE = 293;
