@@ -155,11 +155,34 @@ export function dropsAt(t: number, out: Float32Array): number {
     if (born > t) continue;
     const h = GLASS.foot + (GLASS.top - GLASS.foot) * hash2(j, 1, SEED), x = GLASS.half(h) * (2 * hash2(j, 2, SEED) - 1);
     const stand = DROPS.stand[0] + (DROPS.stand[1] - DROPS.stand[0]) * hash2(j, 3, SEED), w = h - DROPS.run * Math.max(0, t - born - stand);
-    if (w < GLASS.foot || lastWipe(t, x, w) >= born) continue;
+    if (w < GLASS.foot || wiped(t, x, h, born, stand)) continue;
     out[n * 3] = x; out[n * 3 + 1] = w; out[n * 3 + 2] = DROPS.radius[0] + (DROPS.radius[1] - DROPS.radius[0]) * hash2(j, 4, SEED);
     n++;
   }
   return n;
+}
+
+/** Whether the blade has passed over a drop by `t`: one that landed at x, `h` up the glass at `born`, stood for `stand`
+ *  seconds and then ran down. It is asked along the drop's path, not at the place it has reached: where it stood, the
+ *  last time the blade passed there; as it ran, each time the blade's angle and the drop's cross, half a period at a
+ *  time (the blade goes one way in each), with the drop then on the blade's length. A drop that is wiped stays wiped. */
+export function wiped(t: number, x: number, h: number, born: number, stand: number): boolean {
+  const still = Math.min(t, born + stand);
+  if (lastWipe(still, x, h) >= born) return true;
+  const half = WIPER.period / 2, dx = x - WIPER.at[0], up = (tau: number): number => h - DROPS.run * (tau - still) - WIPER.at[1];
+  const off = (tau: number): number => wiperAngle(tau) - Math.atan2(up(tau), dx);
+  // the moment of a crossing is found in the whole half period, whatever `t` is, so that it is the same at every `t`
+  for (let a = still; a < t;) {
+    const b = (Math.floor(a / half + 1e-9) + 1) * half, fa = off(a);
+    if (fa * off(b) <= 0) {
+      let lo = a, hi = b;
+      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (fa * off(m) <= 0) hi = m; else lo = m; }
+      const r = Math.hypot(dx, up(hi));
+      if (hi <= t && r >= WIPER.blade && r <= WIPER.reach) return true;
+    }
+    a = b;
+  }
+  return false;
 }
 
 // ---- the rain kept out of the cabin ----

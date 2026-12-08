@@ -10,7 +10,7 @@ import type { Vec3 } from '../src/sim/util.ts';
 import { RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { AHEAD, SEAT, createChaser } from '../src/render/camera.ts';
-import { BAND, FILM, OUTER, WIPER, crossesCabin, dropsAt, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
+import { BAND, DROPS, FILM, GLASS, OUTER, WIPER, crossesCabin, dropsAt, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, buildCarBody, buildCockpit, buildGlass } from '../src/render/models.ts';
 import { DROP_FALL, SHUTTER, createRain, stepRain } from '../src/render/rain.ts';
@@ -170,7 +170,7 @@ test('the wiper sweeps its arc and back, and clears the drops it passes', () => 
   for (const t0 of [20, 37.3, 61.9]) {
     const drops = at(t0), on = drops.filter(d => onArc(d.x, d.w)), off = drops.filter(d => !onArc(d.x, d.w));
     assert.ok(off.length > 5 * on.length, `the wiped arc is clearer: ${on.length} on it, ${off.length} off`);
-    for (const d of on) {
+    drops: for (const d of on) {
       // follow the drop (it may be running down the glass) in steps of 10 ms until the blade passes it, then find the
       // moment to half a millisecond: just before it the drop is there, and just after it is not
       const same = (e: { x: number; r: number }): boolean => e.x === d.x && e.r === d.r;
@@ -178,6 +178,8 @@ test('the wiper sweeps its arc and back, and clears the drops it passes', () => 
       for (;;) {
         if (crossed(t, t + 0.01, angle(now))) break;
         const next = at(t + 0.01).find(same);
+        // one that ran into the arc from above it may run off the glass's foot before the blade comes
+        if (!next && now.w - DROPS.run * 0.01 <= GLASS.foot) continue drops;
         assert.ok(next, `the drop at ${now.x}, ${now.w} went with no blade over it`);
         now = next; t += 0.01;
         assert.ok(t - t0 < WIPER.period, 'the blade comes within a period');
@@ -193,4 +195,31 @@ test('the wiper sweeps its arc and back, and clears the drops it passes', () => 
     if (now > lo + 0.3 && now < hi - 0.3) assert.ok(!drops.some(d => onArc(d.x, d.w) && Math.abs(polar(d.x, d.w)[1] - now) < 0.002), 'under the blade');
   }
   assert.ok(cleared >= 10, `${cleared} drops seen cleared`);
+});
+
+test('a drop leaves the screen only off its foot or under the blade, and one that is wiped does not come back', () => {
+  // each drop is followed by its place across the screen and its radius, which stay its own, sixty times a second
+  const out = new Float32Array(3 * 4096), dt = 1 / 60, key = (i: number): string => `${out[i * 3]},${out[i * 3 + 2]}`;
+  const pivot = (x: number, w: number): number => Math.atan2(w - WIPER.at[1], x - WIPER.at[0]);
+  // the blade turns at most this far in a sixtieth: half its sweep times the phase's rate, and the drop moves a little
+  const turn = WIPER.sweep / 2 * (2 * Math.PI / WIPER.period) * dt + 0.02;
+  const lowest = GLASS.foot + DROPS.run * dt;
+  let before = new Map<string, [number, number]>(), gone = new Set<string>(), left = 0, back = 0, far = 0;
+  for (let k = 0; k < 60 * 30; k++) {
+    const t = 30 + k * dt, n = dropsAt(t, out), now = new Map<string, [number, number]>();
+    assert.ok(n < 4096, 'the test holds every drop');
+    for (let i = 0; i < n; i++) { now.set(key(i), [out[i * 3]!, out[i * 3 + 1]!]); if (gone.has(key(i))) back++; }
+    for (const [id, [x, w]] of before) {
+      if (now.has(id)) continue;
+      gone.add(id); left++;
+      // off the foot: within what it runs in a sixtieth of the glass's foot (the lowest any drop is seen is the foot)
+      const ran = w - DROPS.run * dt, a = pivot(x, ran);
+      const blade = Math.min(Math.abs(wiperAngle(t) - a), Math.abs(wiperAngle(t - dt) - a), Math.abs(wiperAngle(t - dt / 2) - a));
+      if (ran > lowest && blade > turn) far++;
+    }
+    before = now;
+  }
+  assert.ok(left > 1000, 'drops leave: ' + left);
+  assert.equal(back, 0, 'none comes back');
+  assert.equal(far, 0, 'none leaves with the blade elsewhere');
 });

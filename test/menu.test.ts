@@ -292,7 +292,7 @@ test('a struck row does not step, a number between the steps goes to the step pa
   const setup = keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter', 'down']).s;
   assert.equal(focused(setup).id, 'gravity'); assert.ok(focused(setup).off); assert.equal(focused(setup).steps, false);
   for (const k of ['left', 'right'] as const) assert.equal(pressMenu(setup, k, idle).state.choice.setUp, FIRST_CHOICE.setUp);
-  assert.equal(clickMenu(setup, screen(setup).focus, 'row', idle).state.choice.setUp, FIRST_CHOICE.setUp);
+  assert.equal(clickMenu(setup, screen(setup).focus, 0, idle).state.choice.setUp, FIRST_CHOICE.setUp);
   assert.equal(resolve(pressMenu(setup, 'left', idle).state.choice).key, resolve(FIRST_CHOICE).key, 'the best time stays under its key');
   // an address's ?mass=1.1 is between 100% and 120%: the row says it, → is heavier and ← lighter
   const mass = keys(to(openMenu({ ...FIRST_CHOICE, mass: 1.1 }, false), 'setup'), ['enter', 'up', 'up', 'up', 'up']).s;
