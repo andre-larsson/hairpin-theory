@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
-import { batteryGive, batteryTake, makeCar, tyreShare, type Car } from '../src/sim/physics.ts';
+import { batteryGive, batteryTake, makeCar, placeCar, tyreShare, type Car } from '../src/sim/physics.ts';
 import { MOUNTAIN_STAGES, STAGES } from '../src/sim/stage.ts';
 import { CLASSIC, ELECTRIC, RALLY_CAR, type ElectricVehicle, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -136,4 +136,13 @@ test('from a low charge, what the motors take back on the mountain stage gets th
   const regen = run(ELECTRIC), none = run({ ...ELECTRIC, front: { ...ELECTRIC.front!, regenTorque: 0 }, rear: { ...ELECTRIC.rear!, regenTorque: 0 } });
   assert.ok(regen.time < none.time * 0.98, `with the motors taking back ${regen.time.toFixed(1)} s, without ${none.time.toFixed(1)} s`);
   assert.ok(regen.left > none.left, 'and more is left');
+});
+
+test('a reset keeps the tyres\' temperature and the battery\'s charge', () => {
+  const st = generateStage(STAGES[0]!), c = makeCar(st, ELECTRIC, EARTH);
+  c.charge = 0.42 * ELECTRIC.battery!.capacity;
+  c.wheel.forEach((w, i) => { w.tyreTemp = 300 + 10 * i; });
+  placeCar(c, st.startS + 500, 0);
+  assert.equal(c.charge, 0.42 * ELECTRIC.battery!.capacity);
+  assert.deepEqual(c.wheel.map(w => w.tyreTemp), [300, 310, 320, 330]);
 });
