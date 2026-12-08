@@ -8,6 +8,7 @@ import { buildPace } from '../src/sim/pace.ts';
 import { DS, LAND_STAGES, buildStage, formHeight, otherWay } from '../src/sim/stage.ts';
 import { ELECTRIC, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
+import { buildFarLand } from '../src/render/far-land.ts';
 import { autopilot, runRace } from './support.ts';
 
 const [RIM, DUNES] = LAND_STAGES as [typeof LAND_STAGES[0], typeof LAND_STAGES[0]];
@@ -60,6 +61,21 @@ test('the land beyond the verges takes the crater\'s shape: less it, the land is
   // road's heights less the landform's at the road (50 to 70 m: the flank), with the land's own relief
   assert.ok(flo < -30 && fhi > 72, `the landform ${flo.toFixed(1)} to ${fhi.toFixed(1)}`);
   assert.ok(lo > rlo - 80 && hi < rhi - 20, `the land less the landform ${lo.toFixed(1)} to ${hi.toFixed(1)}, the road ${rlo.toFixed(1)} to ${rhi.toFixed(1)}`);
+});
+
+test('the far land has the crater\'s bowl and the dunes beside the corridor', () => {
+  const verts = (st: ReturnType<typeof generateStage>) => { const far = buildFarLand(st)!; return new Float32Array(far.mesh.verts.buffer, far.mesh.verts.byteOffset, far.mesh.nv * 8); };
+  const mean = (st: ReturnType<typeof generateStage>) => { let y = 0; for (let i = 0; i < st.n; i++) y += st.py[i]! / st.n; return y; };
+  const rim = generateStage(RIM, MOON.land), f = verts(rim), c = rim.form!;
+  let floor = Infinity;
+  for (let i = 0; i < f.length; i += 8) if (Math.hypot(f[i]! - c.x, f[i + 2]! - c.z) < 200) floor = Math.min(floor, f[i + 1]!);
+  assert.ok(mean(rim) - floor > 300, `the floor ${(mean(rim) - floor).toFixed(0)} m below the road`);
+  const dunes = generateStage(DUNES, TITAN.land), g = verts(dunes), m = dunes.form!;
+  for (const side of [-1, 1]) for (let z0 = 500; z0 < dunes.sizeZ - 500; z0 += 1000) {
+    let top = -Infinity;
+    for (let i = 0; i < g.length; i += 8) if (Math.abs(g[i + 2]! - z0) < 100 && Math.abs((g[i]! - m.x) * side - 1350) < 300) top = Math.max(top, g[i + 1]!);
+    assert.ok(top - mean(dunes) > 80, `a dune ${(top - mean(dunes)).toFixed(0)} m above the road, ${side < 0 ? 'west' : 'east'}, at ${z0}`);
+  }
 });
 
 test('the autopilot drives both, each way, on its own world; the pace knows the road\'s rise and fall', () => {

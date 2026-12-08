@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { FIRST_CHOICE, choiceOf, paramsOf, resolve, rowsOf } from '../src/game/choice.ts';
 import { DAY, dayOf, dayStage } from '../src/game/daily.ts';
 import { createRace } from '../src/game/race.ts';
-import { EARTH, MOON } from '../src/sim/environment.ts';
-import { buildStage } from '../src/sim/stage.ts';
+import { EARTH, MOON, WORLDS } from '../src/sim/environment.ts';
+import { buildStage, otherWay } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, runRace } from './support.ts';
@@ -34,11 +34,12 @@ test('every day\'s numbers are within the open courses\' ranges, and no day asks
   }
 });
 
-test('sixty days\' roads are built', () => {
+test('sixty days\' roads are built, and the other way; a few on every world\'s land', () => {
   for (const day of days('2026-12-08', 60)) {
-    const st = buildStage(dayStage(day));
-    assert.ok(Math.abs(st.finishS - st.startS - dayStage(day).km * 1000) < 1, day);
+    const st = buildStage(dayStage(day)), r = buildStage(otherWay(dayStage(day)));
+    assert.ok(Math.abs(st.finishS - st.startS - dayStage(day).km * 1000) < 1, day); assert.equal(r.finishS - r.startS, st.finishS - st.startS, day);
   }
+  for (const day of days('2026-12-08', 60).filter((_, k) => k % 15 === 0)) for (const w of WORLDS) assert.ok(generateStage(dayStage(day), w.land).grid, `${day} on ${w.id}`);
 });
 
 test('the autopilot drives a few days\' stages, on Earth and on the Moon, as it drives the courses', () => {

@@ -25,7 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot');
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -275,6 +275,7 @@ try {
     const rimMenu = await until('the menu on the crater rim', async () => { const m = await menu(); return m.open && m; }, 20);
     if (row(rimMenu, 'stage').on[0] !== 'CRATER RIM') problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimMenu));
     console.log(`land   the stage row on the Moon: ${row(rimMenu, 'stage').on[0]} of ${row(rimMenu, 'stage').n}`);
+    if (landShot) { mkdirSync(dirname(landShot), { recursive: true }); writeFileSync(landShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

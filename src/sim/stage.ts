@@ -355,8 +355,8 @@ export const ROAD_STAGES: StageDef[] = [
 /** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
  *  Not in COURSES, whose order the address numbers.
  *  `crater-rim`: round a crater on the Moon, 2 km across (chosen), on the outer flank of its rim. A fresh simple crater
- *  on the Moon is about 0.2 as deep as it is wide (Pike 1977, as an abstract of that year gives it: depth over diameter
- *  about 0.2 below 15 km). Its depth, from the rim's crest to the floor, 0.196 D^1.010 km, and the rim's height,
+ *  on the Moon is about 0.2 as deep as it is wide (an abstract of Pike's of 1977, as a search gave it: the apparent depth
+ *  over the apparent diameter about 0.2 below 15 km, measured from the land around, not from the rim). Its depth, from the rim's crest to the floor, 0.196 D^1.010 km, and the rim's height,
  *  0.036 D^1.014 km, are Pike's fits, quoted from memory: 394 m and 73 m. The road keeps 0 to 180 m outside the crest
  *  (chosen), so the bowl is beside it, and the wall falls into it at 38° where it meets the rim (steeper than the 30 to
  *  35° that loose ground stands at; the shape is chosen).
