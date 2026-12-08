@@ -11,7 +11,9 @@ export const L = {
   WHITE: 20, SIGNS: 21, TREAD: 22, DASH: 23, SHADOW: 24, DUST: 25, FROST: 26, GRILLE: 27, REGOLITH: 28, DOME: 29,
   // the land of other worlds
   MOON_ROAD: 30, MOON_SHOULDER: 31, MARS: 32, MARS_ROAD: 33, MARS_SHOULDER: 34, MARS_ROCK: 35, TITAN: 36, TITAN_ROAD: 37, TITAN_SHOULDER: 38, ICE: 39,
-  COUNT: 40,
+  // Earth's land with nothing growing on it
+  BARE: 40, BARE_ROAD: 41, BARE_SHOULDER: 42,
+  COUNT: 43,
 };
 /** How a surface looks: its textures, and the colour of its dust. The light is not here: light.ts makes it from the
  *  world's sun and air. (How thick its ferns grow is part of the stage: FERNS in sim/world.ts.) */
@@ -53,6 +55,7 @@ const SNOW_ON_ICE: Record<Surface, Theme> = ((): Record<Surface, Theme> => {
 /** The look of each land (sim/land.ts), by the surface of the course. */
 export const LAND_THEMES: Record<Land['id'], Record<Surface, Theme>> = {
   earth: THEMES,
+  bare: bare(L.BARE_ROAD, L.BARE_SHOULDER, L.BARE, L.ROCK, THEMES.gravel.dust),
   dome: DOME_THEMES,
   moon: bare(L.MOON_ROAD, L.MOON_SHOULDER, L.REGOLITH, L.ROCK, [0.5, 0.5, 0.49]),
   mars: bare(L.MARS_ROAD, L.MARS_SHOULDER, L.MARS, L.MARS_ROCK, [0.62, 0.43, 0.3]),

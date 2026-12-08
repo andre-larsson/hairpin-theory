@@ -1,4 +1,4 @@
-import { EARTH_LAND, LHS_1140_B_LAND, MARS_LAND, MOON_LAND, TITAN_LAND, type Land } from './land.ts';
+import { BARE_EARTH_LAND, EARTH_LAND, LHS_1140_B_LAND, MARS_LAND, MOON_LAND, TITAN_LAND, type Land } from './land.ts';
 
 /** The physical world a stage is driven in. The simulation takes it as an input and must not assume Earth. */
 export interface Environment {
@@ -99,7 +99,8 @@ export const OWN_GRAVITY: readonly [least: number, most: number] = [1, 25], OWN_
 
 /** A world of the driver's own: `base` with another gravity (m/s²) or with air of another density (kg/m³). The air is
  *  the world's own gas, thinner or thicker, with its oxygen in proportion; a world with no air has no gas to make
- *  thicker, and keeps none. The name, the land, the temperature and the star stay the world's. Its id is the world's with the
+ *  thicker, and keeps none. The name, the temperature and the star stay the world's, and the land does but for its
+ *  plants, which need the air: with none, Earth's land is bare (land.ts: BARE_EARTH_LAND). Its id is the world's with the
  *  numbers after it (`earth-g4.9-a2.4`), so a best time there is its own, and what goes by the world (its gas, its
  *  dust, its light) finds it by the id's first part. With the world's own numbers it is the world itself. */
 export function ownWorld(base: Environment, gravity: number, airDensity: number): Environment {
@@ -108,7 +109,8 @@ export function ownWorld(base: Environment, gravity: number, airDensity: number)
   if (!(gravity > 0) || !(air >= 0)) throw new RangeError(`no world has a gravity of ${gravity} m/s² and air of ${airDensity} kg/m³`);
   const n = (x: number): number => +x.toPrecision(4);
   const id = base.id + (gravity === base.gravity ? '' : '-g' + n(gravity)) + (air === base.airDensity ? '' : '-a' + n(air));
-  return Object.freeze({ ...base, id, gravity, airDensity: air, oxygen: base.airDensity > 0 ? base.oxygen * air / base.airDensity : 0 });
+  return Object.freeze({ ...base, id, gravity, airDensity: air, oxygen: base.airDensity > 0 ? base.oxygen * air / base.airDensity : 0,
+    land: air === 0 && base.land.plants ? BARE_EARTH_LAND : base.land });
 }
 
 /** The air of a dome, which the dome keeps at 20 °C whatever the world outside it does. */

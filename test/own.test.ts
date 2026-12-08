@@ -15,6 +15,7 @@ import { PLACES, placeOf } from '../src/render/light.ts';
 import { EARTH, MARS, MOON, OWN_AIR_MOST, OWN_GRAVITY, TITAN, WORLDS, notOffered, ownWorld, underDome } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { engineRuns, type Car, type Input, type Options } from '../src/sim/physics.ts';
+import { BARE_EARTH_LAND } from '../src/sim/land.ts';
 import { DOME_STAGES, STAGES, buildStage, otherWay } from '../src/sim/stage.ts';
 import { BUILD_KEYS, BUILD_RANGE, CLASSIC, ELECTRIC, RALLY_CAR, STANDARD, VEHICLES, limitSpeed, setUpFor, withBuild, type Build, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -25,6 +26,26 @@ const NOTHING: Input = { steer: 0, throttle: 0, brake: 0, analog: true };
 const RAW: Options = { aids: false, auto: false }, H = 1 / 240, PAD = makePad('gravel');
 const build = (b: Partial<Build>): Build => ({ ...STANDARD, ...b });
 const q = (address: string): Choice => choiceOf(new URLSearchParams(address));
+
+test('an Earth with no air is bare: nothing grows, on any surface; with any air, or under a dome, it does', () => {
+  const bare = ownWorld(EARTH, 9.81, 0);
+  assert.equal(bare.land, BARE_EARTH_LAND); assert.equal(bare.land.plants, false); assert.equal(bare.land.snow, true);
+  assert.equal(ownWorld(EARTH, 9.81, 0.3).land, EARTH.land, 'thin air');
+  assert.equal(ownWorld(EARTH, 5, 0).land, BARE_EARTH_LAND, 'another gravity');
+  assert.equal(ownWorld(MARS, 3.71, 0).land, MARS.land);
+  for (const def of STAGES) {
+    const st = generateStage(def, bare.land), earth = generateStage(def, EARTH.land);
+    assert.equal(st.inst.spruce.count + st.inst.birch.count, 0, def.id); assert.ok(earth.inst.spruce.count > 1000, def.id);
+    assert.ok(st.inst.rock.count > 0 && st.inst.fern.count > 0 && st.inst.tuft.count > 0, 'boulders and stones');
+    assert.ok(st.obst.list.length < earth.obst.list.length, 'fewer to hit');
+    assert.equal(st.def.surface, def.surface); assert.equal(st.def.label, def.label);
+  }
+  // under a dome the floor is planted, and the air is the dome's
+  const dome = generateStage(DOME_STAGES[0]!, underDome(bare).land);
+  assert.equal(dome.land.plants, true); assert.deepEqual(dome.inst.fern.data, generateStage(DOME_STAGES[0]!, EARTH.land).inst.fern.data, 'as under any dome');
+  const r = resolve({ ...FIRST_CHOICE, air: 0, car: 'electric' });
+  assert.equal(r.world.land, BARE_EARTH_LAND); assert.equal(r.onLand.label, r.def.label);
+});
 
 test('a world of the driver\'s own: the world itself with its own numbers; its gas with its oxygen in proportion; no air stays none', () => {
   for (const w of WORLDS) assert.equal(ownWorld(w, w.gravity, w.airDensity), w, w.id);

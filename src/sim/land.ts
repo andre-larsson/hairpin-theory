@@ -34,7 +34,7 @@ export const MARS_SOIL: Soil = Object.freeze({ ...DRY_SAND, c: 1000, phi: 33.5 *
 export const TITAN_SOIL: Soil = DRY_SAND;
 
 export interface Land {
-  readonly id: 'earth' | 'moon' | 'mars' | 'titan' | 'lhs1140b' | 'dome';
+  readonly id: 'earth' | 'bare' | 'moon' | 'mars' | 'titan' | 'lhs1140b' | 'dome';
   /** Trees, brush, ferns and grass grow on it: on Earth, and on the planted floor of a dome. */
   readonly plants: boolean;
   /** Snow can lie on it. A course on snow where none can is laid on the loose ground (`landStage` in world.ts). */
@@ -59,6 +59,13 @@ export interface Land {
 /** Earth's land: forest, brush, ferns and grass, and snow where a course is on snow. The stages as they were. */
 export const EARTH_LAND: Land = Object.freeze<Land>({
   id: 'earth', plants: true, snow: true, snowName: 'SNOW', looseName: 'GRAVEL', looseSnow: false, boulders: 1, craters: 0, craterMax: 0, verge: 0, stones: 0, stoneMax: 0, flat: 1,
+});
+/** Earth with no air (environment.ts: ownWorld): nothing breathes, and water boils away, so nothing grows. The ground
+ *  is Earth's, bare: its soil, its rock and its boulders, and the stones that the plants hid (how many: chosen). Snow
+ *  still lies where a course is on snow: chosen, so that a course keeps its surface (in a vacuum at Earth's
+ *  temperature it would not last). */
+export const BARE_EARTH_LAND: Land = Object.freeze<Land>({
+  id: 'bare', plants: false, snow: true, snowName: 'SNOW', looseName: 'GRAVEL', looseSnow: false, boulders: 1, craters: 0, craterMax: 0, verge: 0.4, stones: 1.5, stoneMax: 0.15, flat: 0.8,
 });
 /** The floor of a dome: planted, as the courses under a dome are (see DOME_STAGES). */
 export const DOME_FLOOR: Land = Object.freeze<Land>({ ...EARTH_LAND, id: 'dome' });

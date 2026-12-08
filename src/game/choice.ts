@@ -315,7 +315,7 @@ export function planetWhy(c: Choice): string[] {
   const r = resolve(c), n = (x: number): number => +x.toPrecision(3);
   return [
     `In m/s\u00b2: ${WORLDS.map(w => `${w.name} has ${n(w.gravity)}`).join(', ')}. The car is set up for it${c.setUp ? '' : ' (not now: the setup is Earth\'s)'}. The address takes any from ${OWN_GRAVITY[0]} to ${OWN_GRAVITY[1]} (?gravity=4.2).`,
-    `The world's own gas, thinner or thicker, with its oxygen in proportion: ${n(r.home.airDensity * c.air)} kg/m\u00b3 here. Drag, downforce, cooling, an engine's breath, the sound and the sky go by it.${r.def.dome ? ' Under a dome the air is Earth\'s, whatever is outside.' : ''}`,
+    `The world's own gas, thinner or thicker, with its oxygen in proportion: ${n(r.home.airDensity * c.air)} kg/m\u00b3 here. Drag, downforce, cooling, an engine's breath, the sound and the sky go by it.${r.home.land.plants && !r.def.dome ? ' With none, nothing grows.' : ''}${r.def.dome ? ' Under a dome the air is Earth\'s, whatever is outside.' : ''}`,
   ];
 }
 

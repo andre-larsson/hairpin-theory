@@ -223,6 +223,10 @@ export function makeTextures(): Textures {
   px(L.TITAN, loose([90, 78, 64], [116, 102, 84], 120, 0.04));
   px(L.TITAN_ROAD, graded([104, 92, 76], [86, 76, 64], [96, 84, 70], 124));
   px(L.TITAN_SHOULDER, loose([94, 82, 68], [118, 104, 86], 128, 0.1));
+  // Earth with no air: its mineral soil with nothing growing in it, and the gravel road and its verge with no moss
+  px(L.BARE, loose([104, 94, 80], [134, 122, 104], 136, 0.06));
+  px(L.BARE_ROAD, graded([138, 136, 128], [176, 174, 166], [118, 112, 100], 140));
+  px(L.BARE_SHOULDER, loose([112, 108, 96], [140, 134, 120], 144, 0.09));
   px(L.ICE, stone([164, 162, 156], [204, 202, 196], 132, [140, 138, 134]));
   px(L.TREAD, (x, y) => {
     const groove = (y % 16 < 3) || ((x + (y >> 4) * 11) % 22 < 3);
