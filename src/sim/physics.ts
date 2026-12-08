@@ -25,6 +25,27 @@ export interface Wheel {
   /** The temperature of the wheel's brake, K. */
   brakeTemp: number;
 }
+/** The parts of a car that a hit can break, besides the bodywork and the steering (`damage` and `pull`). */
+export interface Parts {
+  /** 1 for a wheel whose tyre is punctured: it runs flat. */
+  flat: [number, number, number, number];
+  /** The share of each wheel's damping that a blown damper has lost. */
+  damper: [number, number, number, number];
+  /** The toe of each rear wheel, rad, from a bent arm: positive turns its front to the car's right. */
+  rearToe: [number, number];
+  /** The share of the radiator's cooling that is lost: a combustion engine loses its coolant through it, and the
+   *  electric motors' coolant cools them less. */
+  radiator: number;
+  /** Of the engine's coolant, the share that is left. */
+  coolant: number;
+  /** The gearbox's wear from hard landings, 0 to 1: as it passes each third, the gear in use loses its teeth. */
+  gearbox: number;
+  /** The gears that are gone: bit g - 1 for gear g. A gearbox keeps one gear forward, however it is hurt. */
+  lost: number;
+}
+/** A car with nothing broken. */
+export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0 });
+
 export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean };
 export interface Car {
   st: Stage; spec: Vehicle; env: Environment;
@@ -43,7 +64,13 @@ export interface Car {
   wheel: [Wheel, Wheel, Wheel, Wheel]; hullHint: number[];
   steer: number; steerAngle: number; throttle: number; brake: number; handbrake: boolean;
   gear: number; shiftT: number; rpm: number; boost: number; hold: boolean;
-  damage: number; pull: number;
+  /** How battered the car is, 0 to 1: every hard hit adds to it, and the bodywork's drag grows with it. Nothing on
+   *  the car is broken while it is 0. */
+  damage: number;
+  /** The angle that a bent steering arm turns the front wheels by, rad: the car pulls to one side. */
+  pull: number;
+  /** What else is broken, part by part (see "damage"). It stays through a reset, as the damage does. */
+  parts: Parts;
   s: number; d: number; hint: number; zone: number; speed: number; speedF: number; slide: number; spin: number; air: number; onGround: number;
   /** How many points of the body were in the ground in the last substep. */
   bodyOnGround: number;
@@ -108,7 +135,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
-    damage: 0, pull: 0,
+    damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
     motorTemp: [env.temperature, env.temperature],
     events: [],
@@ -170,9 +197,15 @@ const groundRpm = (c: Car, cv: CombustionVehicle, gear: number): number => c.spe
  *  below the revs it shifts down to, so locked wheels cannot walk it down to first at speed. */
 const UPSHIFT_MARGIN = 1.1;
 
+/** The gear that a shift from `gear` the way `dir` says goes to, past the gears that are lost: `gear` if there is none. */
+export function nextGear(c: Car, gear: number, dir: number): number {
+  const top = c.spec.powertrain === 'combustion' ? c.spec.gears.length : 1;      // an electric car has one gear forward
+  for (let g = gear + dir; g >= -1 && g <= top; g += dir) if (g < 1 || !(c.parts.lost & (1 << (g - 1)))) return g;
+  return gear;
+}
 export function carShift(c: Car, dir: number): boolean {
   if (c.shiftT > 0) return false;
-  const g = clamp(c.gear + dir, -1, c.spec.powertrain === 'combustion' ? c.spec.gears.length : 1);      // an electric car has one gear forward
+  const g = c.parts.lost ? nextGear(c, c.gear, dir) : clamp(c.gear + dir, -1, c.spec.powertrain === 'combustion' ? c.spec.gears.length : 1);      // an electric car has one gear forward
   if (g === c.gear) return false;
   c.gear = g; c.shiftT = g <= 0 || (g === 1 && dir > 0) ? 0.3 : 0.14;
   c.events.push({ type: 'shift' });
@@ -201,8 +234,10 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
     else if (c.gear === 0) c.gear = 1;
     else if (c.shiftT <= 0) {
       const cv = sp.powertrain === 'combustion' ? sp : null;      // an electric car has one gear forward
-      if (cv && c.rpm > cv.shiftUp && c.gear < cv.gears.length && thr > 0.2 && c.onGround >= 2 && groundRpm(c, cv, c.gear + 1) > cv.shiftDown * UPSHIFT_MARGIN) carShift(c, 1);
-      else if (cv && c.gear > 1 && c.rpm < cv.shiftDown && c.rpm * cv.gears[c.gear - 2]! / cv.gears[c.gear - 1]! < cv.shiftDownTo && groundRpm(c, cv, c.gear - 1) < cv.shiftDownTo) carShift(c, -1);
+      // the next gear up and down, past those that are lost
+      const up = cv && c.parts.lost ? nextGear(c, c.gear, 1) : c.gear + 1, down = cv && c.parts.lost ? nextGear(c, c.gear, -1) : c.gear - 1;
+      if (cv && c.rpm > cv.shiftUp && c.gear < cv.gears.length && up > c.gear && thr > 0.2 && c.onGround >= 2 && groundRpm(c, cv, up) > cv.shiftDown * UPSHIFT_MARGIN) carShift(c, 1);
+      else if (cv && c.gear > 1 && down >= 1 && c.rpm < cv.shiftDown && c.rpm * cv.gears[down - 1]! / cv.gears[c.gear - 1]! < cv.shiftDownTo && groundRpm(c, cv, down) < cv.shiftDownTo) carShift(c, -1);
       else if (vf < 1.2 && c.speed < 1.5 && inp.brake > 0.5 && inp.throttle < 0.1) { c.gear = -1; c.shiftT = 0.25; brk = 0; }
     }
   }
@@ -243,13 +278,13 @@ const REGEN_FADE = 300;      // rpm of a motor below which it takes back less, a
 
 /** The torque that a motor gives its axle, which turns at w rad/s: forward (dir 1), backward (-1) or not at all (0).
  *  Its torque up to its base speed, its power above it, nothing at its top speed; with the throttle closed it takes
- *  back what it can as a generator, against the way it turns. Damage costs it power as it costs an engine, and a hot
- *  motor gets the share `hot` of its current (see hotShare). */
-function motorTorque(m: Motor, w: number, dir: number, thr: number, damage: number, hot: number): number {
+ *  back what it can as a generator, against the way it turns. A hot motor gets the share `hot` of its current (see
+ *  hotShare): a holed radiator makes it hot sooner. */
+function motorTorque(m: Motor, w: number, dir: number, thr: number, hot: number): number {
   _shaft = 0;
   if (dir === 0) return 0;
   const wm = Math.abs(w * m.ratio), rpm = wm * 60 / TAU;
-  const drive = thr * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * (1 - 0.35 * damage) * hot;
+  const drive = thr * Math.min(m.torque, m.power / Math.max(wm, 1)) * clamp((m.maxRpm - rpm) / (0.02 * m.maxRpm), 0, 1) * hot;
   const regen = (1 - thr) * Math.min(m.regenTorque, m.regenPower / Math.max(wm, 1)) * Math.min(1, rpm / REGEN_FADE) * hot;
   const shaft = dir * drive - Math.sign(w) * regen;
   _shaft = shaft;
@@ -322,9 +357,11 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // the engine turns with the axles in the shares that they get of its torque
     const front = sp.driveFront, wEng = front * wF + (1 - front) * wR;
     const ratio = c.gear > 0 ? sp.gears[c.gear - 1]! * sp.final : c.gear < 0 ? -sp.reverse * sp.final : 0;
+    // a holed radiator lets the coolant out while the engine runs
+    if (c.parts.radiator) c.parts.coolant = Math.max(0, c.parts.coolant - dt * c.parts.radiator / COOLANT_TIME);
     // the handbrake takes the clutch, unless the engine drives the front wheels only, which the handbrake does not hold
     const thr = c.throttle, engaged = ratio !== 0 && c.shiftT <= 0 && !(c.handbrake && front < 1) && !c.hold;
-    const power = 0.9 * (1 - 0.35 * c.damage) * c.breath;
+    const power = 0.9 * coolantShare(c.parts.coolant) * c.breath;
     // traction control: the engine gives no more than the driven axle that spins the most lets it
     const tc = Math.min(front > 0 ? spinLimit(wF * sp.R, v, dir, kp, floor) : 1, front < 1 ? spinLimit(wR * sp.R, v, dir, kp, floor) : 1);
     const boostT = thr * smooth(2000, 3800, c.rpm);
@@ -355,8 +392,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
     const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear;
     c.boost = 0;
-    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), c.damage, hotShare(c.motorTemp[0], mF.heat)); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
-    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), c.damage, hotShare(c.motorTemp[1], mR.heat)); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
+    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[0], mF.heat)); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
+    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[1], mR.heat)); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
     c.rpm = mR ? Math.abs(wR * mR.ratio) * 60 / TAU : mF ? Math.abs(wF * mF.ratio) * 60 / TAU : 0;
   }
   // the differential of each axle shares its torque evenly, with a viscous coupling across it
@@ -377,7 +414,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const zone = _g.zone, ground = c.ground[zone]!;
       const gh = _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
       t = (wy - gh) / uy; w.hint = _g.i; w.zone = _g.zone;
-      const comp = w.free + sp.R - t;
+      const comp = w.free + sp.R - FLAT_DROP * c.parts.flat[i]! - t;      // a flat tyre: the rim sits lower
       if (comp > 0 && gh === gh) {
         const hint = _g.i, e = 0.4, h1 = groundAt(st, gx + e, gz, hint, _g2).h, h2 = groundAt(st, gx, gz + e, hint, _g2).h;
         let nx = (_g.h - h1) / e, ny = 1, nz = (_g.h - h2) / e; if (nx !== nx || nz !== nz) { nx = 0; nz = 0; }
@@ -387,7 +424,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
         const vn = ct.vx * nx + ct.vy * ny + ct.vz * nz;
-        let F = w.k * comp - (vn < 0 ? su.cb : su.cr) * vn;
+        let F = w.k * comp - (vn < 0 ? su.cb : su.cr) * (1 - c.parts.damper[i]!) * vn;
         if (comp > w.cmax) F += sp.bumpStop * (comp - w.cmax);
         ct.F = F; ct.comp = Math.min(comp, w.cmax + 0.03);
         w.comp = ct.comp;
@@ -421,14 +458,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
     }
     const S = ct.S, nx = ct.nx, ny = ct.ny, nz = ct.nz, Fn = Math.max(0, ct.F);
     w.load = Fn;
-    // wheel heading, laid onto the ground
-    let dx = w.front ? fx * ca + rx * sa : fx, dy = w.front ? fy * ca + ry * sa : fy, dz = w.front ? fz * ca + rz * sa : fz;
+    // wheel heading, laid onto the ground: a front wheel's steered, a rear one's turned by a bent arm
+    const toe = w.front ? 0 : c.parts.rearToe[i - 2]!, ts = toe ? Math.sin(toe) : 0, tc = toe ? Math.cos(toe) : 1;
+    let dx = w.front ? fx * ca + rx * sa : toe ? fx * tc + rx * ts : fx, dy = w.front ? fy * ca + ry * sa : toe ? fy * tc + ry * ts : fy, dz = w.front ? fz * ca + rz * sa : toe ? fz * tc + rz * ts : fz;
     const dn = dx * nx + dy * ny + dz * nz; dx -= nx * dn; dy -= ny * dn; dz -= nz * dn;
     const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
     const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx;      // to the wheel's right
     const vlong = ct.vx * dx + ct.vy * dy + ct.vz * dz, vlat = ct.vx * sx + ct.vy * sy + ct.vz * sz;
     const vden = Math.max(Math.abs(vlong), 2.5);
-    const fmax = S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn;      // a little less grip in front: at the limit the nose runs wide before the tail comes round
+    const flat = c.parts.flat[i]!, fmax = S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat);      // a little less grip in front: at the limit the nose runs wide before the tail comes round
     // relaxation: the sideways slip that the tread has built, which follows the slip of the ground under it
     const rolled = dt * Math.max(Math.hypot(vlong, vlat), RELAX_FLOOR * c.speedScale) / sp.R;
     w.lagY += (vlat / vden / S.tanAp - w.lagY) * Math.min(1, rolled / (1 + rolled / 2));
@@ -470,7 +508,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const share = moved > 1e-9 ? u / moved : 0, s2 = share * share;
       w.heap = ct.heap ? w.heap + (s2 * s2 - w.heap) * Math.min(1, dt * moved / HEAP_BUILD) : 0;
     }
-    Fl -= S.rr * Fn * clamp(vlong, -1, 1);
+    Fl -= (S.rr + FLAT_RR * flat) * Fn * clamp(vlong, -1, 1);
     // deep ground drags on the wheel whichever way it moves
     const tvx = ct.vx - nx * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvy = ct.vy - ny * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvz = ct.vz - nz * (ct.vx * nx + ct.vy * ny + ct.vz * nz);
     addForce(ct.px, ct.py, ct.pz, dx * Fl + sx * Fs + nx * Fn - ct.drag * tvx, dy * Fl + sy * Fs + ny * Fn - ct.drag * tvy, dz * Fl + sz * Fs + nz * Fn - ct.drag * tvz);
@@ -489,7 +527,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   {
     let Lx = 0, Ly = 0, Lz = 0, Jx = 0, Jy = 0, Jz = 0;      // L: their angular momentum; J: what it gained in this substep
     for (let i = 0; i < 4; i++) {
-      const w = wh[i]!, ax = w.front ? fx * sa - rx * ca : -rx, ay = w.front ? fy * sa - ry * ca : -ry, az = w.front ? fz * sa - rz * ca : -rz;
+      const w = wh[i]!, toe = w.front ? 0 : c.parts.rearToe[i - 2]!, ts = toe ? Math.sin(toe) : 0, tc = toe ? Math.cos(toe) : 1;
+      const ax = w.front ? fx * sa - rx * ca : toe ? fx * ts - rx * tc : -rx, ay = w.front ? fy * sa - ry * ca : toe ? fy * ts - ry * tc : -ry, az = w.front ? fz * sa - rz * ca : toe ? fz * ts - rz * tc : -rz;
       const l = sp.wheelI * w.omega, j = sp.wheelI * (w.omega - _om0[i]!);
       Lx += l * ax; Ly += l * ay; Lz += l * az; Jx += j * ax; Jy += j * ay; Jz += j * az;
     }
@@ -517,12 +556,14 @@ function carSub(c: Car, dt: number, opt: Options): void {
   for (let i = 0; i < 4; i++) { const w = wh[i]!; w.brakeTemp = warm(w.brakeTemp, _braked[i]!, w.front ? sp.brakeHeatF : sp.brakeHeatR, flow, rise, env, dt); }
   if (sp.powertrain === 'electric') {
     // the work of each shaft, at the mean of the speeds that its axle turned at in this substep
-    if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, flow, rise, env, dt);
-    if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, flow, rise, env, dt);
+    // the motors' coolant goes through the radiator: a holed one carries less of their heat to the air
+    const cool = 1 - c.parts.radiator;
+    if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, flow * cool, rise * cool, env, dt);
+    if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, flow * cool, rise * cool, env, dt);
   }
 
   // ---- air ----
-  const kd = 0.5 * env.airDensity * sp.cdA * speed;
+  const kd = 0.5 * env.airDensity * sp.cdA * (1 + BODY_DRAG * c.damage) * speed;      // dents and loose panels drag
   const down = 0.5 * env.airDensity * sp.clA * speed * speed;
   if (!sp.aero && !sp.wing) {      // at the centre of mass
     Fx -= kd * V[0]; Fy -= kd * V[1]; Fz -= kd * V[2];
@@ -553,7 +594,10 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
     const Fn = Math.max(0, sp.hullK * Math.min(pen, 0.5) - sp.hullC * vy), vt = Math.hypot(vx, vz), k = sp.hullMu * Fn / (vt + 0.4);
     addForce(px, py, pz, -k * vx, Fn, -k * vz);
-    if (vy < -3 && pen < 0.06) { c.events.push({ type: 'hit', v: -vy * 0.6, ground: true }); if (vy < -6) c.damage = Math.min(1, c.damage + clamp((-vy - 6) * 0.004, 0, 0.03)); }      // bottoming out: loud, and it only hurts when it is hard
+    if (vy < -3 && pen < 0.06) {      // bottoming out: loud, and it only hurts when it is hard
+      c.events.push({ type: 'hit', v: -vy * 0.6, ground: true });
+      if (vy < -6) { c.damage = Math.min(1, c.damage + clamp((-vy - 6) * 0.004, 0, 0.03)); landed(c, -vy - 6, p[2] < 0); }
+    }
   }
   c.bodyOnGround = touching;
 
@@ -575,6 +619,50 @@ function carSub(c: Car, dt: number, opt: Options): void {
   const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
   q[0] += hx * qw + hy * qz - hz * qy; q[1] += hy * qw + hz * qx - hx * qz; q[2] += hz * qw + hx * qy - hy * qx; q[3] += -hx * qx - hy * qy - hz * qz;
   qNorm(q);
+}
+
+// ---- damage ----
+// A hit breaks the parts near where it lands, by how fast it lands; the bodywork (`damage`) takes every hit. The
+// numbers are chosen, not measured: they say what a hit of a speed does, not what a real car would suffer.
+export const FLAT_DROP = 0.05;      // m that a corner sits lower on a flat tyre: on the rim and what is left of the tyre
+const FLAT_GRIP = 0.5;       // of a tyre's grip, the share that it loses when it is flat
+const FLAT_RR = 0.1;         // the rolling resistance that a flat tyre adds, of its load (whole, it is 0.01 to 0.07)
+const BODY_DRAG = 0.3;       // of the drag, the share that a body battered to 1 adds
+const COOLANT_TIME = 40;     // s in which an engine loses all its coolant through a radiator holed to 1
+const CORNER = 0.6;          // m from a wheel along the car within which a hit lands on that wheel
+/** Of its power, the share that an engine with `coolant` left gives: all of it down to half its coolant, and as it
+ *  runs hot its management takes power away, to half of it when the coolant is gone. Exactly 1 with half or more. */
+export const coolantShare = (coolant: number): number => coolant >= 0.5 ? 1 : 0.5 + coolant;
+
+/** A hit at `hit` m/s, landing at x to the right of and z behind the centre of mass; `turn` is the way it turns the car. */
+function struck(c: Car, hit: number, x: number, z: number, turn: number): void {
+  const sp = c.spec, pa = c.parts, near = Math.abs(z + sp.a) < CORNER ? 0 : Math.abs(z - sp.b) < CORNER ? 2 : -1;
+  // on the nose, between the wheels: the radiator
+  if (z < -sp.a - CORNER / 2 && Math.abs(x) < sp.track) pa.radiator = Math.min(1, pa.radiator + (hit - 2.5) * 0.06);
+  if (near < 0 || Math.abs(x) < sp.track * 0.6) return;
+  // on a wheel: its arm bends, its damper and its tyre can go
+  const i = near + (x > 0 ? 1 : 0);
+  if (near === 0) { if (!c.pull || hit > 8) c.pull = turn * c.damage * 2.5 * DEG; }      // a front arm: the steering
+  else pa.rearToe[i - 2] = clamp(pa.rearToe[i - 2]! + turn * (hit - 2.5) * 0.3 * DEG, -6 * DEG, 6 * DEG);
+  if (hit > 4) pa.damper[i] = Math.min(1, pa.damper[i]! + (hit - 4) * 0.12);
+  if (hit > 6) pa.flat[i] = 1;
+}
+
+/** A landing that bottoms out at `hard` m/s more than the body can take, at the front (or the back) of the car: the
+ *  dampers of that end take it, and the gearbox the shock of the wheels' sudden stop. */
+function landed(c: Car, hard: number, front: boolean): void {
+  const pa = c.parts, end = front ? 0 : 2;
+  for (const i of [end, end + 1]) pa.damper[i] = Math.min(1, pa.damper[i]! + hard * 0.02);
+  if (c.spec.powertrain !== 'combustion') return;
+  const was = pa.gearbox;
+  pa.gearbox = Math.min(1, pa.gearbox + hard * 0.02);
+  // as the wear passes a third, the gear in use goes, if another forward gear is left
+  const g = c.gear, all = (1 << c.spec.gears.length) - 1;
+  if (Math.floor(pa.gearbox * 3) > Math.floor(was * 3) && g >= 1 && (pa.lost | (1 << (g - 1))) !== all) {
+    pa.lost |= 1 << (g - 1);
+    const to = nextGear(c, g, -1);
+    c.gear = to >= 1 ? to : nextGear(c, g, 1); c.shiftT = 0.3; c.events.push({ type: 'shift' });
+  }
 }
 
 // Trees, rocks and posts: the car is three circles seen from above, an obstacle is one.
@@ -608,7 +696,7 @@ function collideObstacles(c: Car): void {
         if (hit > 1) c.events.push({ type: 'hit', v: hit });
         if (hit > 2.5) {
           c.damage = Math.min(1, c.damage + clamp((hit - 2.5) * 0.035, 0, 0.5));
-          if (!c.pull || hit > 8) c.pull = (px * nz - pz * nx > 0 ? 1 : -1) * c.damage * 2.5 * DEG;
+          struck(c, hit, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
         }
       }
     }

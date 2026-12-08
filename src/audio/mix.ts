@@ -13,7 +13,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import { EARTH, type Environment } from '../sim/environment.ts';
-import { engineRuns, hotShare, type Car } from '../sim/physics.ts';
+import { coolantShare, engineRuns, hotShare, type Car } from '../sim/physics.ts';
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
@@ -145,7 +145,7 @@ function engineSound(car: Car, env: Environment, level: number): { engine: Engin
   if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { cylinders, cycle: 0, fire: 0, load: 0, tone: 0, body: 0, air: 0 }, turbo: SILENT_TONE };
   const rpm = Math.max(0, car.rpm), cycle = rpm / 120;
   // the fuel is cut above the redline; below it, every stroke burns what the throttle and the air let in
-  const load = rpm > sp.redline ? 0 : clamp(car.throttle, 0, 1) * breath(sp, env.oxygen) * (1 - 0.35 * car.damage);
+  const load = rpm > sp.redline ? 0 : clamp(car.throttle, 0, 1) * breath(sp, env.oxygen) * coolantShare(car.parts.coolant);
   const a = (rpm / sp.redline) ** REV_EXPONENT * (CLOSED_THROTTLE + (1 - CLOSED_THROTTLE) * load), fire = cycle * cylinders;
   const boost = clamp(car.boost, 0, 1);
   return {

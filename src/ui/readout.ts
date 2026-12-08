@@ -1,6 +1,7 @@
 import type { Environment } from '../sim/environment.ts';
 import type { Best } from '../game/best.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
+import { damageText } from './damage.ts';
 import { heatOf } from './heat.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
@@ -55,7 +56,7 @@ export interface RaceReadout {
 }
 
 /** A row of numbers for a race: the clock, the speed, the gear, how far along the stage the car is, the last split
- *  against the best run's, the best time, and the hottest brake and motor. */
+ *  against the best run's, the best time, the hottest brake and motor, the call and what is broken. */
 export function createRaceReadout(el: HTMLElement): RaceReadout {
   const cell = (label: string): HTMLElement => {
     const box = document.createElement('div'), name = document.createElement('span'), value = document.createElement('b');
@@ -64,8 +65,8 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
   };
   el.replaceChildren();
   const time = cell('time'), speed = cell('km/h'), gear = cell('gear'), stage = cell('stage'), split = cell('split'), best = cell('best');
-  const brakes = cell('brakes °C'), motor = cell('motor °C'), note = cell('call'), msg = cell('');
-  msg.parentElement!.className = 'message'; note.parentElement!.className = 'call'; split.parentElement!.className = 'split';
+  const brakes = cell('brakes °C'), motor = cell('motor °C'), note = cell('call'), hurt = cell('damage'), msg = cell('');
+  msg.parentElement!.className = 'message'; note.parentElement!.className = 'call'; split.parentElement!.className = 'split'; hurt.parentElement!.className = 'damage';
   const set = (at: HTMLElement, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   return {
     show(race, message, record) {
@@ -84,6 +85,7 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
       // the call that the car is coming to, and the one after it: a note that is called later must not hide an earlier one
       const calls = race.called.slice(0, 2).map(n => n.sub ? `${n.text} · ${n.sub}` : n.text).join('  →  ');
       set(note, result ? `${place(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : calls || '–');
+      set(hurt, damageText(car) || '–');
       set(msg, message);
     },
   };

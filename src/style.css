@@ -20,7 +20,8 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #race:empty { display: none; }
 #race div { display: flex; flex-direction: column; min-width: 4.2rem; }
 #race .split { min-width: 9.5rem; }      /* with its time against the best */
-#race .call { flex-basis: 100%; }
+#race .call, #race .damage { flex-basis: 100%; }
+#race .damage b { font-size: 1rem; white-space: normal; }      /* the broken parts, which can be many */
 #race span { font-size: 0.75rem; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 #race .message { flex-basis: 100%; }
 #race .message b { color: var(--lime); min-height: 1.25em; }

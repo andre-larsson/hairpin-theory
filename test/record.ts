@@ -400,7 +400,9 @@ export function record(): Reference {
 export const STATE_NAMES = ['x', 'y', 'z', 'qx', 'qy', 'qz', 'qw', 'vx', 'vy', 'vz', 'wx', 'wy', 'wz',
   'steer', 'steerAngle', 'throttle', 'brake', 'handbrake', 'gear', 'shiftT', 'rpm', 'boost', 'hold', 'damage', 'pull',
   's', 'd', 'hint', 'speed', 'speedF', 'slide', 'spin', 'air', 'onGround',
-  ...[0, 1, 2, 3].flatMap(i => ['omega', 'angle', 'comp', 'load', 'contact', 'hint', 'zone', 'slip', 'slipX', 'slipY', 'lagY', 'heap', 'cpx', 'cpy', 'cpz'].map(n => 'wheel' + i + '.' + n))];
+  ...[0, 1, 2, 3].flatMap(i => ['omega', 'angle', 'comp', 'load', 'contact', 'hint', 'zone', 'slip', 'slipX', 'slipY', 'lagY', 'heap', 'cpx', 'cpy', 'cpz'].map(n => 'wheel' + i + '.' + n)),
+  ...[0, 1, 2, 3].map(i => 'parts.flat' + i), ...[0, 1, 2, 3].map(i => 'parts.damper' + i), 'parts.rearToe0', 'parts.rearToe1',
+  'parts.radiator', 'parts.coolant', 'parts.gearbox', 'parts.lost'];
 
 /** Two-space JSON, with each row of plain values on one line. */
 export function serialize(reference: Reference): string {

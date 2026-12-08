@@ -3,7 +3,7 @@
 // under it, so it is as dark as the sky's share of the light: none on the Moon. (The sun's shadow is the depth map's.)
 
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh, Vector3, type Material } from 'three';
-import type { Car } from '../sim/physics.ts';
+import { FLAT_DROP, type Car } from '../sim/physics.ts';
 import { groundAt, type Ground } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
@@ -56,7 +56,10 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number):
       car.wheel.forEach((w, i) => {
         const m = wheels[i]!;
         m.position.set(w.lx, sp.top - (w.free - w.comp), w.lz);
-        m.rotation.set(-w.angle, w.front ? -car.steerAngle : 0, 0);
+        m.rotation.set(-w.angle, w.front ? -car.steerAngle : -car.parts.rearToe[i - 2]!, 0);
+        // a flat tyre: the wheel on its rim, as much smaller as its corner sits lower
+        const r = 1 - FLAT_DROP * car.parts.flat[i]! / sp.R;
+        m.scale.set(1, r, r);
       });
       let dark = 0, ok = true;
       for (let j = 0; j < 3 && ok; j++) for (let i = 0; i < 3; i++) {
