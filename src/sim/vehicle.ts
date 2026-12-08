@@ -123,6 +123,10 @@ interface Body {
   /** The tyres' treads as parts that heat goes into, and how each compound grips by its temperature; with none, the
    *  tyres' temperature is not followed (RALLY_CAR, which the reference holds). */
   tyreHeat?: TyreHeat;
+  /** The tyres fitted, by the surface they are made for: with none, the stage's own (the reference's). On another
+   *  surface's road they grip as that surface's own tyre does, less a tenth (OTHER_SURFACE), and their compound
+   *  grips by its own heat window (physics.ts: tyreOn). A rally fits one set for each loop (src/game/rally.ts). */
+  fitted?: Surface;
   // ---- for the reference speeds ----
   /** The power, in W, and the top speed, in m/s, that the reference speeds count on, and the share of the tyres'
    *  pace grip that they count on under power: less for a car that drives one axle. */
@@ -377,6 +381,18 @@ export const WING_KIT: Wing = { area: 0.5, aspect: 4.5, cd0: 0.04, clMax: 1.3, c
 
 /** The vehicle with the wing kit fitted at a setting from 0 (flat) to 1 (steepest): its lift coefficient is that
  *  share of its greatest. A setting below 0 takes the wing off. */
+/** A spare wheel with its tyre, kg (chosen: a 15-inch gravel wheel and tyre weigh about 20 kg, quoted from memory),
+ *  and where it is carried: in the boot, this far behind the centre of mass, m (chosen). */
+export const SPARE_MASS = 20, SPARE_BEHIND = 1.9;
+/** The vehicle carrying `n` spare wheels: their mass, and their moment about the centre of mass in pitch and yaw. The
+ *  centre of mass moves back by n · 20 kg · 1.9 m / the car's mass, 3 cm for one in a car of 1180 kg, which is left
+ *  out. With none, the vehicle itself. */
+export function withSpares<V extends Vehicle>(vehicle: V, n: number): V {
+  if (!n) return vehicle;
+  const m = n * SPARE_MASS, I = m * SPARE_BEHIND * SPARE_BEHIND;
+  return { ...vehicle, mass: vehicle.mass + m, I: [vehicle.I[0] + I, vehicle.I[1] + I, vehicle.I[2]] };
+}
+
 export function withWing<V extends Vehicle>(vehicle: V, setting: number): V {
   if (setting < 0) { const { wing: _, ...rest } = vehicle; return rest as V; }
   return { ...vehicle, wing: { ...WING_KIT, cl: Math.min(1, setting) * WING_KIT.clMax } };

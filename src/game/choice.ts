@@ -10,6 +10,7 @@ import { clamp } from '../sim/util.ts';
 import { VEHICLES, setUpFor, withWing, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
+import { RALLIES } from './rally.ts';
 
 export interface Choice {
   /** The course: its place in COURSES, which old addresses number it by. */
@@ -24,13 +25,16 @@ export interface Choice {
   weather: Weather; hour: Hour;
   /** Whether a car on another world is set up for its gravity; if not, it is as it is on Earth. */
   setUp: boolean;
+  /** The rally's id (rally.ts: RALLIES), or '' for one stage. A rally drives its own courses: `stage` is the one that
+   *  runs now. */
+  rally: string;
 }
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '' });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup'] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally'] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -46,6 +50,7 @@ export function choiceOf(q: Params): Choice {
     weather: WEATHERS.find(w => w === q.get('weather')) ?? 'clear',
     hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
     setUp: q.get('setup') !== 'earth',
+    rally: RALLIES.find(r => r.id === q.get('rally'))?.id ?? '',
   };
 }
 
@@ -60,6 +65,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.weather !== 'clear') p.push(['weather', c.weather]);
   if (c.hour !== 'day') p.push(['hour', c.hour]);
   if (!c.setUp) p.push(['setup', 'earth']);
+  if (c.rally) p.push(['rally', c.rally]);
   return p;
 }
 
@@ -114,14 +120,16 @@ const WEATHER_NAMES: readonly [string, Weather][] = [['Clear', 'clear'], ['Rain'
 const HOUR_NAMES: readonly [string, Hour][] = [['Day', 'day'], ['Low sun', 'low'], ['Night', 'night']];
 
 /** The menu's rows for a choice: the stages (the mountain and the road stages among them, numbered after the courses
- *  under a dome so that old addresses hold), the courses under a dome, the worlds, the cars, the wing, the weather and
- *  the hour. What is current is what runs, so a car that cannot run here is never current. */
+ *  under a dome so that old addresses hold), the courses under a dome, the rallies, the worlds, the cars, the wing, the
+ *  weather and the hour. What is current is what runs, so a car that cannot run here is never current. */
 export function rowsOf(c: Choice): Row[] {
   const r = resolve(c), surface = r.def.surface, dome = !!r.def.dome, w = r.conditions;
-  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s) }, current: s === r.def, off: '' });
+  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s), rally: '' }, current: !c.rally && s === r.def, off: '' });
   return [
     { label: 'stage', items: [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(stage) },
     { label: 'dome', items: DOME_STAGES.map(stage) },
+    // a rally starts at its first course
+    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) }, current: c.rally === x.id, off: '' })) },
     { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id }, current: x === r.world, off: '' })) },
     { label: 'car', items: VEHICLES.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
@@ -133,14 +141,14 @@ export function rowsOf(c: Choice): Row[] {
 }
 
 /** The item `dir` steps to from the current one of a row, round past the ends, passing over what cannot be chosen; from
- *  a row with none current, the first or the last that can. Null where nothing else can be chosen. */
-export function stepRow(row: Row, dir: 1 | -1): Item | null {
-  const n = row.items.length, at = row.items.findIndex(i => i.current);
+ *  a row with none current, the first or the last that can. -1 where nothing else can be chosen. Any screen's rows. */
+export function stepRow(items: readonly { current: boolean; off: string }[], dir: 1 | -1): number {
+  const n = items.length, at = items.findIndex(i => i.current);
   for (let k = 1; k <= n; k++) {
-    const i = at < 0 ? (dir > 0 ? k - 1 : n - k) : ((at + dir * k) % n + n) % n, item = row.items[i]!;
-    if (!item.off && !item.current) return item;
+    const i = at < 0 ? (dir > 0 ? k - 1 : n - k) : ((at + dir * k) % n + n) % n, item = items[i]!;
+    if (!item.off && !item.current) return i;
   }
-  return null;
+  return -1;
 }
 
 /** Why things in a row cannot be chosen, each reason once. */

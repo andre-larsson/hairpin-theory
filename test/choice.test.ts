@@ -2,6 +2,7 @@
 // a choice goes to an address and back, and the menu's rows step over what cannot be chosen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RALLIES } from '../src/game/rally.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice } from '../src/game/choice.ts';
 import { bestKey } from '../src/game/best.ts';
 import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome } from '../src/sim/environment.ts';
@@ -54,13 +55,13 @@ test('a choice goes to an address and back, and the first choice is the bare add
 
 test('the rows: what runs is current, a car that cannot run is struck with the reason, and a step passes over it', () => {
   const moon: Choice = { ...FIRST_CHOICE, world: 'moon', car: 'classic', weather: 'rain' }, rows = rowsOf(moon), row = (l: string) => rows.find(r => r.label === l)!;
-  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'world', 'car', 'wing', 'weather', 'hour']);
-  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3);
+  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'rally', 'world', 'car', 'wing', 'weather', 'hour']);
+  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + RALLIES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3);
   // on the Moon only the electric car runs, and it is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);
   assert.deepEqual(cars.items.filter(i => i.off).map(i => i.choice.car), ['rally-car', 'classic', 'front']);
-  assert.equal(stepRow(cars, 1), null, 'nothing else can be chosen');
+  assert.equal(stepRow(cars.items, 1), -1, 'nothing else can be chosen');
   assert.deepEqual(reasonsOf(cars), ['Its engine needs oxygen in the air, and the air of Moon has too little.']);
   // the weather asked is not offered: the run is clear, and rain and fog are struck for one reason
   assert.equal(row('weather').items.find(i => i.current)!.name, 'Clear');
@@ -70,13 +71,19 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.ok(dome.find(r => r.label === 'car')!.items.every(i => !i.off));
   const stages = dome.find(r => r.label === 'stage')!;
   assert.ok(stages.items.every(i => !i.current));
-  assert.equal(stepRow(stages, 1)!.choice.stage, 0); assert.equal(stepRow(stages, -1)!.choice.stage, COURSES.length - 1);
+  const step = (row: typeof stages, dir: 1 | -1) => row.items[stepRow(row.items, dir)]!;
+  assert.equal(step(stages, 1).choice.stage, 0); assert.equal(step(stages, -1).choice.stage, COURSES.length - 1);
   // steps go round past the ends
   const worlds = rowsOf(FIRST_CHOICE).find(r => r.label === 'world')!;
-  assert.equal(stepRow(worlds, -1)!.choice.world, WORLDS[WORLDS.length - 1]!.id);
-  assert.equal(stepRow(worlds, 1)!.choice.world, 'moon');
+  assert.equal(step(worlds, -1).choice.world, WORLDS[WORLDS.length - 1]!.id);
+  assert.equal(step(worlds, 1).choice.world, 'moon');
   // on Earth's snow course rain is struck and fog is not: a step from Clear goes to Fog
   const snow = rowsOf({ ...FIRST_CHOICE, stage: 1 }).find(r => r.label === 'weather')!;
-  assert.equal(stepRow(snow, 1)!.name, 'Fog');
+  assert.equal(step(snow, 1).name, 'Fog');
+  // a rally: its row is current and the stages' rows are not, and choosing a stage leaves it
+  const rally = rowsOf({ ...FIRST_CHOICE, rally: RALLIES[1]!.id, stage: 1 });
+  assert.ok(rally[0]!.items.every(i => !i.current) && rally[2]!.items[1]!.current);
+  assert.equal(rally[0]!.items[0]!.choice.rally, '');
+  assert.equal(choiceOf(new URLSearchParams(paramsOf(rally[2]!.items[0]!.choice))).rally, RALLIES[0]!.id);
   assert.equal(aboutRun(resolve({ ...FIRST_CHOICE, stage: 1, world: 'moon' })), 'FROST LINE · 5.1 km of regolith');
 });

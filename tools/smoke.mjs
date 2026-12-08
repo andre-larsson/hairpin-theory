@@ -3,7 +3,8 @@
 // the site's path.
 // The bare address opens on the menu: it drives the first choice with Enter, then the keys and a gamepad, then
 // chooses the Moon and a course under a dome in the menu with the keys, and changes the stage ten times to see that
-// what a stage holds on the graphics card is freed. Then it loads the page with ?check, which runs one whole race by
+// what a stage holds on the graphics card is freed. Then a rally, driven by the autopilot from just before each
+// stage's finish (?at): its tyres, its service and its result. Then it loads the page with ?check, which runs one whole race by
 // the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
@@ -90,7 +91,7 @@ try {
   if (!query) {
     // a bare address opens on the menu, on its first row, with the first stage chosen; Enter drives it
     const first = await menu();
-    if (!first.open || first.rows.length !== 7 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
+    if (!first.open || first.rows.length !== 8 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + ' ' + r.n).join(', ')}; "${first.about}"`);
     await keysIn('Enter');
     await until('Enter to drive', async () => !(await menu()).open, 20);
@@ -136,9 +137,9 @@ try {
     await keysIn('Escape');
     const opened = await until('Esc to open the menu', async () => { const m = await menu(); return m.open && m; }, 20);
     if (await evaluate(`getComputedStyle(document.querySelector('#race')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
-    await keysIn('ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown');
+    await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown');
     const moon = await menu();
-    if (moon.focus !== 3 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
+    if (moon.focus !== 4 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
       || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 2 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()).open && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
@@ -168,6 +169,32 @@ try {
     const after = await memory();
     if (after !== held) problems.push('after ten changes of stage the graphics card holds ' + after + ', not ' + held);
     console.log('memory ten changes of stage, and the graphics card holds what it held: ' + after);
+  }
+  // a rally, from the address, each stage driven by the autopilot from 10 m before its finish: the tyres for the first
+  // loop, two stages, the service, the tyres for the second, two stages and the result, all with the keys
+  if (!query) {
+    await send('Page.navigate', { url: site + '?rally=forest-hills&auto=0.9&at=99999' });
+    const tyres = await until('the rally\'s first tyres', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'tyres' && m; }, 100);
+    if (row(tyres, 'tyres').on[0] !== 'Gravel' || row(tyres, 'spares').on[0] !== 'One' || !/^FOREST AND HILLS · loop 1 of 2$/.test(tyres.about)) problems.push('the rally\'s first screen is not as it should be: ' + JSON.stringify(tyres));
+    const message = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`);
+    const stage = async (n, next) => {
+      await until(`stage ${n} to start`, async () => !(await menu()).open && (await text('status')).includes(`stage ${n} of 4`), 100);
+      await until(`stage ${n} to finish: "${next}"`, async () => (await message()) === next, 400);
+      await keysIn('Enter');
+    };
+    await keysIn('ArrowDown', 'ArrowRight', 'Enter');      // two spares
+    await stage(1, 'Enter: the next stage');
+    await stage(2, 'Enter: to service');
+    const service = await until('the service', async () => { const m = await menu(); return m.open && /^Service/.test(m.about) && m; }, 100);
+    await keysIn('Enter');
+    const second = await until('the second loop\'s tyres', async () => { const m = await menu(); return m.open && /loop 2 of 2/.test(m.about) && m; }, 40);
+    await keysIn('ArrowRight', 'Enter');      // tarmac
+    await stage(3, 'Enter: the next stage');
+    await stage(4, 'Enter: the result');
+    const result = await until('the result', async () => { const m = await menu(); return m.open && m.rows.length === 0 && m; }, 100);
+    const lines = await evaluate(`[...document.querySelectorAll('#menu .line')].map(l => l.textContent).join(' | ')`);
+    if (!/^FOREST AND HILLS · \d\d:\d\d\.\d$/.test(result.about) || lines.split(' | ').length < 4) problems.push('the rally\'s result is not as it should be: ' + result.about + ' ' + lines);
+    console.log(`rally  ${tyres.about}, two spares; service: "${service.about}"; ${second.about}, tarmac; the result: "${result.about}": ${lines}`);
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));

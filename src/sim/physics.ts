@@ -156,7 +156,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
     motorTemp: [env.temperature, env.temperature],
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
-    tyreWindow: sp.tyreHeat?.window[st.def.surface], tyreBase: env.temperature,
+    tyreWindow: sp.tyreHeat?.window[sp.fitted ?? st.def.surface], tyreBase: env.temperature,
     events: [],
   };
   for (let i = 0; i < 4; i++) {
@@ -238,10 +238,13 @@ export function carShift(c: Car, dir: number): boolean {
  *  tyres grip as on a snow course's verge and ground (groundOf in stage.ts). In the rain each zone grips its wet share
  *  of that (`wet`); dry, the tyre is the vehicle's own. */
 function tyreOn(sp: Vehicle, st: Stage, wet: readonly (number | undefined)[]): Tyre {
+  // tyres made for another surface than the road's grip it as that surface's own do, less a tenth (Vehicle.fitted)
+  const fitted = sp.fitted ?? st.def.surface;
   let t = sp.tyres[st.def.surface];
+  if (fitted !== st.def.surface) t = { ...t, grip: [{ ...t.grip[0], mu: t.grip[0].mu * OTHER_SURFACE }, t.grip[1], t.grip[2]] };
   if (st.land.looseSnow && st.def.surface !== 'snow') { const snow = sp.tyres.snow.grip; t = { ...t, grip: [t.grip[0], snow[1], snow[2]] }; }
   const change = st.parts?.change;
-  if (change) { const o = sp.tyres[change.surface].grip[0]; t = { ...t, grip: [t.grip[0], t.grip[1], t.grip[2], { ...o, mu: o.mu * OTHER_SURFACE }] }; }
+  if (change) { const o = sp.tyres[change.surface].grip[0]; t = { ...t, grip: [t.grip[0], t.grip[1], t.grip[2], change.surface === fitted ? o : { ...o, mu: o.mu * OTHER_SURFACE }] }; }
   if (wet[0] === 1 && wet[1] === 1 && wet[2] === 1 && (wet[3] ?? 1) === 1) return t;
   const g = t.grip;
   return { ...t, grip: g[3] ? [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }, { ...g[3], mu: g[3].mu * wet[3]! }]

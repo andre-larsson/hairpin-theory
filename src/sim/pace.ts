@@ -23,7 +23,9 @@ export const JUMP_SPEED = 30, CREST_SPEED = 36;
 export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
-  const n = st.n, v = new Float32Array(n), mu = wet === 1 ? vehicle.tyres[st.def.surface].pace : vehicle.tyres[st.def.surface].pace * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen);
+  // tyres made for another surface than the road's grip it less by a tenth (Vehicle.fitted; physics.ts: tyreOn)
+  const fitted = vehicle.fitted ?? st.def.surface, own = fitted === st.def.surface ? vehicle.tyres[st.def.surface].pace : vehicle.tyres[st.def.surface].pace * OTHER_SURFACE;
+  const n = st.n, v = new Float32Array(n), mu = wet === 1 ? own : own * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen);
   const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
@@ -33,7 +35,8 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   // past a change of surface, the grip of the tyre on the other road (physics.ts: tyreOn), as a share of this one's
   const change = st.parts?.change;
   if (change) {
-    const other = vehicle.tyres[change.surface].pace * OTHER_SURFACE * (env.conditions?.weather === 'rain' ? WET[GROUND[change.surface][0].kind] : 1) / mu;
+    const share = change.surface === fitted ? 1 : OTHER_SURFACE;
+    const other = vehicle.tyres[change.surface].pace * share * (env.conditions?.weather === 'rain' ? WET[GROUND[change.surface][0].kind] : 1) / mu;
     f ??= new Float32Array(n).fill(1);
     for (let i = Math.ceil(change.s / DS); i < n; i++) f[i] = f[i]! * other;
   }
