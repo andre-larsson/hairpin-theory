@@ -5,7 +5,7 @@
 
 import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
 import { engineRuns } from '../sim/physics.ts';
-import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, type StageDef } from '../sim/stage.ts';
+import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, otherWay, type StageDef } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import { AS_BUILT, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, setUpFor, withTune, withWing, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
@@ -28,15 +28,17 @@ export interface Choice {
   /** The rally's id (rally.ts: RALLIES), or '' for one stage. A rally drives its own courses: `stage` is the one that
    *  runs now. */
   rally: string;
+  /** Whether the stage is driven the other way (stage.ts: otherWay). A rally drives its stages as they are. */
+  reverse: boolean;
   /** The driver's setup (vehicle.ts: Tune), each in steps from −2 to 2; 0 is the car as built. */
   ride: number; springs: number; brakes: number; diff: number; gearing: number;
 }
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', ...AS_BUILT });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', reverse: false, ...AS_BUILT });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', ...TUNE_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'reverse', ...TUNE_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -53,6 +55,7 @@ export function choiceOf(q: Params): Choice {
     hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
     setUp: q.get('setup') !== 'earth',
     rally: RALLIES.find(r => r.id === q.get('rally'))?.id ?? '',
+    reverse: q.has('reverse') && q.get('reverse') !== '0',
     ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
   };
 }
@@ -75,6 +78,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.hour !== 'day') p.push(['hour', c.hour]);
   if (!c.setUp) p.push(['setup', 'earth']);
   if (c.rally) p.push(['rally', c.rally]);
+  if (c.reverse) p.push(['reverse', '1']);
   for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
   return p;
 }
@@ -85,7 +89,8 @@ export const sameChoice = (a: Choice, b: Choice): boolean => CHOICE_FIELDS.every
 /** What a choice runs. */
 export interface Run {
   choice: Choice;
-  /** The course as it is defined, and as it is on the world's land (what it is called by there). */
+  /** The course as it is defined (driven the other way, if it is), and as it is on the world's land (what it is called
+   *  by there). */
   def: StageDef; onLand: StageDef;
   world: Environment;
   /** The air and the light it is driven in: under a dome, the dome's; else the world's, in the weather and at the hour. */
@@ -105,7 +110,8 @@ export interface Run {
 const dryDay: Conditions = Object.freeze({ weather: 'clear', hour: 'day' });
 
 export function resolve(c: Choice): Run {
-  const world = WORLDS.find(w => w.id === c.world) ?? EARTH, def = COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const world = WORLDS.find(w => w.id === c.world) ?? EARTH, course = COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const def = c.reverse && !c.rally ? otherWay(course) : course;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
   const conditions = unoffered ? dryDay : { weather: c.weather, hour: c.hour };
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
@@ -146,12 +152,15 @@ const HOUR_NAMES: readonly [string, Hour][] = [['Day', 'day'], ['Low sun', 'low'
  *  weather and the hour. What is current is what runs, so a car that cannot run here is never current. */
 export function rowsOf(c: Choice): Row[] {
   const r = resolve(c), surface = r.def.surface, dome = !!r.def.dome, w = r.conditions;
-  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s), rally: '' }, current: !c.rally && s === r.def, off: '' });
+  const course = COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s), rally: '' }, current: !c.rally && s === course, off: '' });
   return [
     { label: 'stage', items: [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(stage) },
     { label: 'dome', items: DOME_STAGES.map(stage) },
+    // the way the stage is driven: a rally's stages are driven as they are
+    { label: 'way', items: [['Forward', false], ['Reverse', true]].map(([name, x]) => ({ name: name as string, choice: { ...c, reverse: x as boolean }, current: !c.rally && c.reverse === x, off: c.rally ? 'A rally drives its stages as they are.' : '' })) },
     // a rally starts at its first course
-    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) }, current: c.rally === x.id, off: '' })) },
+    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, reverse: false, stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) }, current: c.rally === x.id, off: '' })) },
     { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id }, current: x === r.world, off: '' })) },
     { label: 'car', items: VEHICLES.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air

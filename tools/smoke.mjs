@@ -93,7 +93,7 @@ try {
   if (!query) {
     // a bare address opens on the menu, on its first row, with the first stage chosen; Enter drives it
     const first = await menu();
-    if (!first.open || first.rows.length !== 9 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
+    if (!first.open || first.rows.length !== 10 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + ' ' + r.n).join(', ')}; "${first.about}"`);
     await keysIn('Enter');
     await until('Enter to drive', async () => !(await menu()).open, 20);
@@ -139,9 +139,9 @@ try {
     await keysIn('Escape');
     const opened = await until('Esc to open the menu', async () => { const m = await menu(); return m.open && m; }, 20);
     if (await evaluate(`getComputedStyle(document.querySelector('#race')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
-    await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown');
+    await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown');
     const moon = await menu();
-    if (moon.focus !== 4 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
+    if (moon.focus !== 5 || row(moon, 'world').on[0] !== 'Moon' || row(moon, 'car').on[0] !== 'Electric' || row(moon, 'car').off.length !== 3 || !/oxygen/.test(moon.why)
       || row(moon, 'weather').off.length !== 2 || row(moon, 'hour').off.length !== 2 || !/^Moon/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()).open && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
@@ -254,6 +254,13 @@ try {
     if (!/^Split 1 · \d\d:\d\d\.\d · \d\w\w, \d+\.\d s (behind|ahead of) [A-Z]\. [A-Z]+$/.test(split)) problems.push('the split does not say the place and the gap: ' + split);
     if (splitShot) { mkdirSync(dirname(splitShot), { recursive: true }); writeFileSync(splitShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
     console.log(`split  "${split}"`);
+    // a stage the other way, from the address: its name, and the menu's way row on Reverse
+    await send('Page.navigate', { url: site + '?reverse&auto=0.9' });
+    await until('the stage the other way', async () => (await text('status')).startsWith('NORTH CUT REVERSE · 6.4 km'), 100);
+    await keysIn('Escape');
+    const way = await until('the menu on the other way', async () => { const m = await menu(); return m.open && m; }, 20);
+    if (row(way, 'way').on[0] !== 'Reverse' || !/^NORTH CUT REVERSE/.test(way.about)) problems.push('the way is not in the menu: ' + JSON.stringify(way));
+    console.log(`way    "${way.about}"`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

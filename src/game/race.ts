@@ -7,7 +7,7 @@
 import type { Environment } from '../sim/environment.ts';
 import { buildPace, type Pace } from '../sim/pace.ts';
 import { autoDrive, carShift, carStep, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Options } from '../sim/physics.ts';
-import { roadAt, type Note, type Stage } from '../sim/stage.ts';
+import { DS, roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { rivalRuns, type RivalRun } from './rivals.ts';
@@ -92,8 +92,12 @@ function carEvents(r: Race): void {
 }
 
 function reset(r: Race, why: ResetReason): void {
-  const st = r.st, car = r.car;
-  placeCar(car, clamp(car.s - 2, st.startS - 4, st.finishS + 100), 0);
+  const st = r.st, car = r.car, ice = st.patch?.ice;
+  let s = clamp(car.s - 2, st.startS - 4, st.finishS + 100);
+  // on a road with patches of ice, back to where the ice begins: a car put back on ice at a standstill, up a slope,
+  // may never get going again (the rear-wheel-drive car up col-descent the other way), and a driver would take a run
+  if (ice) while (s > st.startS && ice[Math.round(s / DS)]! > 0) s -= DS;
+  placeCar(car, s, 0);
   car.hold = false; r.penalty += RESET_PENALTY; r.flipT = 0; r.idleT = 0;
   r.events.push({ type: 'reset', why });
 }

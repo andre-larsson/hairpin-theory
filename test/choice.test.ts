@@ -55,8 +55,8 @@ test('a choice goes to an address and back, and the first choice is the bare add
 
 test('the rows: what runs is current, a car that cannot run is struck with the reason, and a step passes over it', () => {
   const moon: Choice = { ...FIRST_CHOICE, world: 'moon', car: 'classic', weather: 'rain' }, rows = rowsOf(moon), row = (l: string) => rows.find(r => r.label === l)!;
-  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'rally', 'world', 'car', 'wing', 'weather', 'hour', 'setup']);
-  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + RALLIES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3 + 2);
+  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'way', 'rally', 'world', 'car', 'wing', 'weather', 'hour', 'setup']);
+  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + 2 + RALLIES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3 + 2);
   // on the Moon only the electric car runs, and it is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);
@@ -81,10 +81,18 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   const snow = rowsOf({ ...FIRST_CHOICE, stage: 1 }).find(r => r.label === 'weather')!;
   assert.equal(step(snow, 1).name, 'Fog');
   // a rally: its row is current and the stages' rows are not, and choosing a stage leaves it
-  const rally = rowsOf({ ...FIRST_CHOICE, rally: RALLIES[1]!.id, stage: 1 });
-  assert.ok(rally[0]!.items.every(i => !i.current) && rally[2]!.items[1]!.current);
+  const rally = rowsOf({ ...FIRST_CHOICE, rally: RALLIES[1]!.id, stage: 1 }), rallies = rally.find(r => r.label === 'rally')!;
+  assert.ok(rally[0]!.items.every(i => !i.current) && rallies.items[1]!.current);
   assert.equal(rally[0]!.items[0]!.choice.rally, '');
-  assert.equal(choiceOf(new URLSearchParams(paramsOf(rally[2]!.items[0]!.choice))).rally, RALLIES[0]!.id);
+  assert.equal(choiceOf(new URLSearchParams(paramsOf(rallies.items[0]!.choice))).rally, RALLIES[0]!.id);
+  // the way: a rally drives its stages as they are, so both are struck there
+  assert.ok(rally.find(r => r.label === 'way')!.items.every(i => i.off && !i.current));
+  const back = rowsOf({ ...FIRST_CHOICE, reverse: true }).find(r => r.label === 'way')!;
+  assert.deepEqual(back.items.map(i => i.current), [false, true]);
+  assert.equal(resolve({ ...FIRST_CHOICE, reverse: true }).key, 'north-cut-reverse/earth/rally-car/own');
+  assert.deepEqual(paramsOf({ ...FIRST_CHOICE, reverse: true }), [['reverse', '1']]);
+  assert.equal(choiceOf(new URLSearchParams('reverse')).reverse, true); assert.equal(choiceOf(new URLSearchParams('reverse=0')).reverse, false);
+  assert.equal(resolve({ ...FIRST_CHOICE, reverse: true, rally: RALLIES[0]!.id }).def.id, 'north-cut', 'a rally\'s stage as it is');
   // a rally's best time is kept under one key whichever of its stages is chosen: SNOW AND ICE in the rain, whose
   // frost-line is driven clear (no rain on snow) and its other courses in the rain
   for (const x of RALLIES) {

@@ -5,6 +5,7 @@
 //   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--setup earth]
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog] [--hour day|low|night]
+//                       [--reverse]
 //
 // --gravity and --air change the world's (in m/s² and kg/m³); air of another density than the world's is taken to
 // be the same gas, with its oxygen in proportion. Each car is set up for the gravity, unless --setup earth. The
@@ -12,13 +13,14 @@
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
 // seconds) at --keys; both with aids and the automatic gearbox. --wing fits every car with the rear wing at that setting,
 // from 0 (flat) to 1 (steepest). --weather and --hour drive in those conditions where they are offered (on Earth's open
-// stages; rain not on snow): elsewhere the course is driven in a clear day, as the page would.
+// stages; rain not on snow): elsewhere the course is driven in a clear day, as the page would. --reverse drives each
+// course the other way (a course's id with -reverse, in --stages, drives that one the other way).
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
-import { COURSES } from '../src/sim/stage.ts';
+import { COURSES, otherWay } from '../src/sim/stage.ts';
 import { VEHICLES, setUpFor, withWing } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
@@ -29,7 +31,7 @@ interface Result { job: Job; refused?: string; pace: number; time: number | null
 
 function drive(job: Job): Result {
   const started = performance.now();
-  const def = COURSES.find(d => d.id === job.stage)!, base = withWing(VEHICLES.find(v => v.id === job.car)!, job.wing);
+  const def = COURSES.find(d => d.id === job.stage) ?? otherWay(COURSES.find(d => d.id + '-reverse' === job.stage)!), base = withWing(VEHICLES.find(v => v.id === job.car)!, job.wing);
   const c = job.conditions, env = def.dome ? underDome(job.world)
     : notOffered(job.world, def.surface, false, c.weather, c.hour) ? job.world : inConditions(job.world, c);
   let race;
@@ -64,7 +66,9 @@ if (!isMainThread) {
   if (!WEATHERS.includes(weather as never) || !HOURS.includes(hour as never)) throw new Error(`--weather: ${WEATHERS.join(', ')}; --hour: ${HOURS.join(', ')}`);
   const conditions = { weather, hour } as Conditions;
   const jobs: Job[] = [];
-  for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of list('--stages', COURSES.map(d => d.id)))
+  // the courses, each also the other way (its id with -reverse); --reverse turns every one
+  const named = list('--stages', COURSES.flatMap(d => [d.id, d.id + '-reverse'])), stages = (arg('--stages') ? named : COURSES.map(d => d.id)).map(id => args.includes('--reverse') && !id.endsWith('-reverse') ? id + '-reverse' : id);
+  for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of stages)
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
       jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: Number(arg('--wing') ?? -1) });
 

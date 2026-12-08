@@ -27,6 +27,8 @@ export interface StageDef {
   /** More in the road (see RoadDef): dips, bumps, narrow places, bridges, drops, junctions, corners to cut and not to,
    *  and hairpins up a slope. With none, the road is as the layout and its crests make it. */
   road?: RoadDef;
+  /** The stage driven the other way (otherWay): the road of the stage it reverses, turned. */
+  reverse?: boolean;
 }
 /** How many of each part a road has (the plan's step 9). They are placed from a random stream of their own, after the
  *  road's own, so a stage without them is as it was.
@@ -350,8 +352,12 @@ const CORNER = [
   { r: 70, a0: 25, a1: 75 }, { r: 110, a0: 18, a1: 55 }, { r: 180, a0: 12, a1: 38 },
 ];
 
+/** The road before the start line and after the finish of an open stage, m (layoutStage); under a dome, the road after
+ *  the finish is DOME_RUN_OFF. */
+const LEAD_IN = 40, RUN_OFF = 170;
+
 function layoutStage(def: StageDef, seed: number): Layout {
-  const R = rng(seed), startS = 40, finishS = startS + def.km * 1000, total = finishS + 170, stack = def.road?.lacets;
+  const R = rng(seed), startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF, stack = def.road?.lacets;
   let lacets: ReturnType<typeof layLacets> | null = null;
   const segs: Seg[] = []; let len = 0, heading = 0, lastDir = R() < 0.5 ? -1 : 1;
   const push = (u: Unplaced) => { const g = u as Seg; g.s0 = len; len += g.len; g.s1 = len; segs.push(g); return g; };
@@ -416,7 +422,7 @@ function layLacets(stack: NonNullable<RoadDef['lacets']>, seed: number, heading:
 // its own making, and buildStage tries the next seed.
 interface Walk { x: number; z: number; h: number; s: number; pts: number[] }
 function layoutDome(def: StageDef, seed: number): Layout | null {
-  const R = rng(seed), room = def.dome! - DOME_WALL, startS = 40, finishS = startS + def.km * 1000, total = finishS + DOME_RUN_OFF;
+  const R = rng(seed), room = def.dome! - DOME_WALL, startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + DOME_RUN_OFF;
   const mz = -room, cell = 32, cells = new Map<number, number[]>(), laid: number[] = [];      // the start is at the edge of the room, heading north to the middle
   const key = (x: number, z: number): number => (Math.floor(x / cell) + 1024) + 2048 * (Math.floor(z / cell) + 1024);
   // walks a piece from where `w` ends, a metre at a time as traceLayout does, and keeps a point every 4 m
@@ -518,6 +524,7 @@ function insideDome(tr: Trace | null, [mx, mz]: [number, number], r: number): Tr
 }
 
 export function buildStage(def: StageDef): Road {
+  if (def.reverse) return reverseRoad(buildStage(otherWay(def)), def);
   // the surface map's ruts and loose stones are the stage's own road's, and a road that changes its surface has none
   if (def.road?.change && def.patches) throw new RangeError(`${def.id}: a road that changes its surface cannot have patches`);
   let lay: Layout | undefined, tr: Trace | null = null, seed = 0;
@@ -576,15 +583,84 @@ export function buildStage(def: StageDef): Road {
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
 
-  // lookup grid for "which road sample is near this point"
+  hashRoad(st);
+  if (def.patches) st.patch = buildPatches(st, def.patches);
+  if (parts) { partsPlaced(st, parts, lay.segs); st.parts = parts; }
+  buildNotes(st);
+  return st;
+}
+
+/** The lookup grid for "which road sample is near this point". */
+function hashRoad(st: Road): void {
   st.hcell = 20; st.hw_ = Math.ceil(st.sizeX / st.hcell) + 1; st.hash = new Map();
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < st.n; i++) {
     const key = Math.floor(st.px[i]! / st.hcell) + Math.floor(st.pz[i]! / st.hcell) * st.hw_;
     let l = st.hash.get(key); if (!l) st.hash.set(key, l = []); l.push(i);
   }
+}
 
-  if (def.patches) st.patch = buildPatches(st, def.patches);
-  if (parts) { partsPlaced(st, parts, lay.segs); st.parts = parts; }
+/** A stage driven the other way, and back: the same road, its start where the finish was and its finish where the
+ *  start was, as long as the stage it reverses. A road that changes its surface begins on the other surface and changes
+ *  back where it changed; its label's two surfaces trade places. It climbs where it fell. */
+export function otherWay(def: StageDef): StageDef {
+  const change = def.road?.change, swap = (label: string): string => label.split(' AND ').reverse().join(' AND ');
+  const turned: StageDef = {
+    ...def, climb: -def.climb,
+    ...(change ? { surface: change.surface, label: swap(def.label), road: { ...def.road, change: { at: 1 - change.at, surface: def.surface } } } : {}),
+  };
+  if (def.reverse) { const { reverse: _, ...rest } = turned; return { ...rest, id: def.id.replace(/-reverse$/, ''), name: def.name.replace(/ REVERSE$/, '') }; }
+  return { ...turned, id: def.id + '-reverse', name: def.name + ' REVERSE', reverse: true };
+}
+
+/** How far the road goes on straight past where the stage it reverses began, m: so that the run-off after its finish
+ *  is as long as in the open (RUN_OFF), and under a dome 90 m, ending 20 m inside the dome's wall (the road began
+ *  DOME_WALL inside it, heading away from it). Chosen. */
+export const REVERSE_ON = { open: RUN_OFF - LEAD_IN, dome: 50 };
+
+/** The road `f`, built for the stage that `def` reverses, turned to run the other way: every sample in the other
+ *  order, its direction, its curvature, its bank and its sides turned; each corner turning the other hand, tightening
+ *  where it opened; the crests, the parts and the surface map where they were; and past where `f` began, the road
+ *  going on straight (REVERSE_ON) at the grade it had there. The notes are made again. */
+export function reverseRoad(f: Road, def: StageDef): Road {
+  const n = f.n, more = Math.round((f.dome ? REVERSE_ON.dome : REVERSE_ON.open) / DS), N = n + more, L = f.length, at = (s: number): number => L - s;
+  // the samples the other way, and then `more` going on: straight on, by `step`, or as the last
+  const back = (a: Float32Array, sign = 1, step = 0): Float32Array => {
+    const b = new Float32Array(N);
+    for (let i = 0; i < n; i++) b[i] = sign * a[n - 1 - i]!;
+    for (let k = 1; k <= more; k++) b[n - 1 + k] = b[n - 1]! + step * k;
+    return b;
+  };
+  const tx = back(f.tx, -1), tz = back(f.tz, -1), grade = f.py[0]! - f.py[1]!;
+  for (const g of f.segs) {
+    [g.s0, g.s1] = [at(g.s1), at(g.s0)];
+    if (g.type === 'c') { g.dir = -g.dir; [g.k0, g.k1] = [g.k1, g.k0]; g.shape = g.shape === 't' ? 'o' : g.shape === 'o' ? 't' : ''; }
+  }
+  const segs = f.segs.reverse();
+  segs[segs.length - 1]!.s1 = (N - 1) * DS; segs[segs.length - 1]!.len = segs[segs.length - 1]!.s1 - segs[segs.length - 1]!.s0;
+  for (const c of f.crests) c.s = at(c.s);
+  const st: Road = {
+    ...f, def, n: N, length: (N - 1) * DS, startS: L - f.finishS, finishS: L - f.startS, segs, crests: f.crests.sort((a, b) => a.s - b.s),
+    px: back(f.px, 1, tx[n - 1]! * DS), py: back(f.py, 1, grade), pz: back(f.pz, 1, tz[n - 1]! * DS), tx, tz,
+    kap: back(f.kap, -1), bank: back(f.bank, -1), hw: back(f.hw), dl: back(f.dr), dr: back(f.dl),
+  };
+  for (let k = 1; k <= more; k++) st.kap[n - 1 + k] = 0;
+  const i0 = Math.round(st.startS / DS);
+  st.heading0 = Math.atan2(st.tx[i0]!, -st.tz[i0]!);
+  // the surface map where it was; on the road that goes on, none
+  const map = (a: Float32Array, sign = 1): Float32Array => back(a, sign).fill(0, n);
+  if (f.patch) st.patch = { ...f.patch, line: map(f.patch.line, -1), ice: map(f.patch.ice), mud: map(f.patch.mud), shade: map(f.patch.shade) };
+  const p = f.parts;
+  if (p) {
+    const span = <T extends { s0: number; s1: number }>(x: T): T => ({ ...x, s0: at(x.s1), s1: at(x.s0) });
+    const byS = (a: { s0: number }, b: { s0: number }): number => a.s0 - b.s0;
+    st.parts = {
+      ...p, dips: p.dips.map(d => ({ ...d, s: at(d.s) })).sort((a, b) => a.s - b.s), bumps: p.bumps.map(span).sort(byS), narrows: p.narrows.map(span).sort(byS),
+      bridges: p.bridges.map(span).sort(byS), drops: p.drops.map(d => ({ ...span(d), side: -d.side })).sort(byS), climbs: p.climbs.map(c => ({ ...span(c), grade: -c.grade })).sort(byS),
+      // past the change, the road that the stage it reverses began on
+      ...(p.change ? { change: { s: at(p.change.s), surface: f.def.surface } } : {}),
+    };
+  }
+  hashRoad(st);
   buildNotes(st);
   return st;
 }

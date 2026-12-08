@@ -54,10 +54,11 @@ export const RETIRE = 0.08;
 export interface RivalRun { name: string; splits: number[]; time: number }
 
 /** A stream of numbers for a rival on a stage: seeded by the stage's layout, the world's id and the rival's name
- *  (FNV-1a over the two names). */
+ *  (FNV-1a over the two names), and the way the stage is driven. */
 function streamOf(st: Stage, env: Environment, name: string): () => number {
   let h = 2166136261;
-  for (const c of env.id + '/' + name) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  // a stage driven the other way is another event: its own draws (and a stage driven forward, the ones it had)
+  for (const c of env.id + '/' + name + (st.def.reverse ? '/reverse' : '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return rng((Math.imul(st.seed, 2654435761) ^ h) >>> 0);
 }
 
