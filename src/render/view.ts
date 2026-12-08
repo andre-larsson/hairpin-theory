@@ -1,19 +1,20 @@
 // The picture: a stage, the car and the sky, drawn with three.js in the light of the world (light.ts) in its weather
 // and at its hour, with the sun's shadows from a depth map that follows the eye (shadow-box.ts), the car's lamps at
-// night and the rain (rain.ts).
+// night, the rain (rain.ts), and the dust and stones that the wheels throw (dust.ts).
 
 import {
   BufferAttribute, BufferGeometry, DepthTexture, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
   OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
-import type { Conditions } from '../sim/environment.ts';
+import type { Environment } from '../sim/environment.ts';
 import type { Car } from '../sim/physics.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode } from './camera.ts';
 import { createCarView, type CarView } from './car-view.ts';
-import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, noiseTexture, rainMaterial } from './gl.ts';
+import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial } from './gl.ts';
+import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, stepDust, type DustAir, type Grain } from './dust.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
@@ -41,9 +42,9 @@ export interface Frame {
 }
 export interface View {
   /** Builds the picture of a stage and of the car that drives it, in the light of the world (`PLACES` in light.ts;
-   *  under a dome, the dome's), in its weather and at its hour (none: a clear day). It replaces the stage that was
-   *  shown. */
-  show(st: Stage, vehicle: Vehicle, world: string, conditions?: Conditions): void;
+   *  under a dome, the dome's), in the environment's weather and at its hour, with its gravity and air for the dust. It
+   *  replaces the stage that was shown. */
+  show(st: Stage, vehicle: Vehicle, world: string, env: Environment): void;
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
@@ -79,11 +80,21 @@ export function createView(canvas: HTMLCanvasElement): View {
   scene.add(rainMesh);
   const eyeWas = new Vector3();
   let lamps = 0;
+  // the dust and the stones
+  const dust = createDust(), dustAlbedo = new Vector3(), stoneAlbedo = new Vector3(), dustGeo = dustGeometry(dust.draw, dust.tau);
+  const dustMesh = new Mesh(dustGeo, dustMaterial(world, dustAlbedo, stoneAlbedo));
+  dustMesh.frustumCulled = false; dustMesh.renderOrder = 3; dustMesh.layers.set(NO_SHADOW_LAYER);
+  scene.add(dustMesh);
+  let grain: Grain = STONE, air: DustAir = { density: 0, viscosity: 0, path: Infinity, gravity: 0 };
+  let wet = false, shown: Stage | null = null;
   let stage: StageView | null = null, car: CarView | null = null;
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
 
   return {
-    show(st, vehicle, place, conditions) {
+    show(st, vehicle, place, env) {
+      const conditions = env.conditions;
+      shown = st; grain = dustOf(st, env); air = dustAir(env); clearDust(dust);
+      dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
       const L = lightIn(PLACES[place] ?? PLACES.earth!, st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
@@ -103,7 +114,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       sunCamera.far = shadowDepth; sunCamera.updateProjectionMatrix();
       // at night the lamps, in the picture's units; in the rain a wet world, and drops as bright as the sky they show
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
-      const wet = !st.dome && conditions?.weather === 'rain';
+      wet = !st.dome && conditions?.weather === 'rain';
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
       stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare);
@@ -134,6 +145,11 @@ export function createView(canvas: HTMLCanvasElement): View {
         rainLines.needsUpdate = true;
       }
       eyeWas.copy(camera.position);
+      if (shown) {
+        raiseDust(dust, f.car, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
+        dustGeo.instanceCount = dust.drawn;
+        dustGeo.getAttribute('inst').needsUpdate = true; dustGeo.getAttribute('depth').needsUpdate = true;
+      }
       if (shadows) {
         // the box: ahead of the eye, at the car's height
         const ax = -back.x, az = -back.z, l = Math.hypot(ax, az) || 1;

@@ -1,0 +1,227 @@
+// Dust and stones that the wheels throw, for the picture only: nothing of it goes back into the simulation, it draws
+// from a random stream of its own, and it stands still while the race is paused. Numbers only, so that the tests can
+// hold it to the closed forms; view.ts draws it (gl.ts: dustMaterial).
+//
+// How much: a car on an unpaved road raises PM-30 (particles of 30 µm and less: "total suspended particulate") by
+// AP-42's equation for publicly accessible unpaved roads (US EPA, AP-42 section 13.2.2, November 2006, equation 1b,
+// with its constants for PM-30 from table 13.2.2-2, k 6.0 lb per vehicle mile, a 1, c 0.3, d 0.3, and its default
+// moisture, 0.5%): E = k (s/12)^a (S/30)^d / (M/0.5)^c, with S the speed in mph. Its term for the exhaust and the
+// brakes and tyres of the fleet of the 1980s (0.00047 lb per mile) is left out, and the silt of the road, s, is taken
+// at 20% (chosen, within the 1.8 to 35% that the equation was made on, for a dry gravel road in summer; its own table
+// of silt is for industrial roads; at 10% a puff by the wheel took out an eighth of the light, and the dust was hard to
+// see against the road). The equation's form is the one that AP-42's text names the variables of: the equation itself is an image in
+// the PDF. It was made from 16 to 88 km/h; above that it is carried on as it is. A tyre that slides throws more: the
+// mass goes with the distance that the tread moves over the ground, rolling or sliding (chosen). The same mass is
+// thrown on every world, by the ground's own grains: an assumption.
+//
+// How it moves: each grain falls under the world's gravity, less the air's buoyancy, and the air drags it by Stokes's
+// law with Cunningham's correction for a thin gas (where the grain is not much larger than the gas's mean free path, as
+// on Mars) and Schiller and Naumann's for a grain that moves fast against the air. The step is exact for a drag that
+// goes with the speed (the drag's time is taken at the step's start): with no air it is the parabola of a thrown
+// stone, and in air a fine grain stops within milliseconds and falls at its settling speed, which is how dust hangs
+// where there is air. The air itself moves behind a car: its wake carries the dust after it and lifts it (a share of the
+// car's speed and a rise, each fading: chosen), and its eddies spread a cloud (an eddy diffusivity: chosen). A cloud
+// of dust is a puff: its grains all of one size, spread as a Gaussian, whose optical depth through its middle is
+// 3 m / (ρ d 2π σ²) (grains far larger than the light's wavelength take out twice their cross-section). In vacuum a
+// puff's grains spread by their own velocities and land as stones do.
+
+import type { Environment } from '../sim/environment.ts';
+import type { Car } from '../sim/physics.ts';
+import { groundAt, type Ground, type Stage } from '../sim/stage.ts';
+import { rng, type Vec3 } from '../sim/util.ts';
+
+/** A gas as dust moves through it: its viscosity, Pa s, and its molar mass, kg/mol. The viscosities are those of
+ *  src/audio/air.ts (the layers keep them apart): Earth's air at 20 °C, the carbon dioxide of Mars at 240 K, the
+ *  nitrogen of Titan at 94 K and of LHS 1140 b at 250 K (NIST Chemistry WebBook). */
+export const DUST_GASES: Readonly<Record<string, { viscosity: number; molar: number }>> = {
+  earth: { viscosity: 1.81e-5, molar: 0.028965 }, mars: { viscosity: 1.209e-5, molar: 0.04401 },
+  titan: { viscosity: 6.59e-6, molar: 0.028014 }, lhs1140b: { viscosity: 1.5499e-5, molar: 0.028014 },
+};
+const R_GAS = 8.314462618;
+
+/** The air where the dust is: its density, kg/m³, viscosity, Pa s, the gas's mean free path, m, and the gravity. */
+export interface DustAir { density: number; viscosity: number; path: number; gravity: number }
+/** The air of an environment, as dust moves through it. Earth's air wherever there is Earth's oxygen (a dome), and
+ *  none in vacuum. */
+export function dustAir(env: Environment): DustAir {
+  if (!(env.airDensity > 0)) return { density: 0, viscosity: 0, path: Infinity, gravity: env.gravity };
+  const earthLike = env.oxygen > 0.5 * env.airDensity * 0.231;
+  const gas = earthLike ? DUST_GASES.earth! : DUST_GASES[env.id.split('-')[0]!] ?? DUST_GASES.earth!;
+  // λ = μ / p · √(π R T / 2M), with p = ρ R T / M
+  const path = gas.viscosity / env.airDensity * Math.sqrt(Math.PI * gas.molar / (2 * R_GAS * env.temperature));
+  return { density: env.airDensity, viscosity: gas.viscosity, path, gravity: env.gravity };
+}
+
+/** Grains of one kind: their diameter, m, and density, kg/m³, and the colour they reflect. */
+export interface Grain { d: number; rho: number; albedo: Vec3 }
+/** The stones that a tyre throws: grit of 4 mm (chosen). */
+export const STONE: Grain = { d: 0.004, rho: 2650, albedo: [0.25, 0.23, 0.2] };
+/** The fine dust of a ground (all chosen within what is known): a road's silt of 10 µm of quartz, pale; snow's crystals
+ *  of 100 µm of ice; the Moon's regolith at 3100 kg/m³ (its grains' density, Lunar Sourcebook); the dust of Mars, 3 µm
+ *  (its airborne dust is about that), and its frost of carbon dioxide (1560 kg/m³); Titan's organic sand at 1200 kg/m³;
+ *  a dome's basalt dust. */
+export function dustOf(st: Stage, env: Environment): Grain {
+  const snow = st.def.surface === 'snow' || !!st.land.looseSnow;
+  if (st.dome) return { d: 10e-6, rho: 2900, albedo: [0.22, 0.21, 0.2] };
+  if (snow) return env.id === 'mars' ? { d: 100e-6, rho: 1560, albedo: [0.8, 0.78, 0.76] } : { d: 100e-6, rho: 917, albedo: [0.85, 0.87, 0.9] };
+  switch (env.id) {
+    case 'moon': return { d: 10e-6, rho: 3100, albedo: [0.16, 0.15, 0.14] };
+    case 'mars': return { d: 3e-6, rho: 2650, albedo: [0.4, 0.24, 0.13] };
+    case 'titan': return { d: 30e-6, rho: 1200, albedo: [0.2, 0.17, 0.13] };
+    default: return { d: 10e-6, rho: 2650, albedo: [0.42, 0.37, 0.3] };
+  }
+}
+
+/** Cunningham's correction for a grain of diameter d in a gas whose mean free path is λ (Davies 1945's constants). */
+export function cunningham(d: number, path: number): number {
+  const kn = 2 * path / d;
+  return 1 + kn * (1.257 + 0.4 * Math.exp(-1.1 / kn));
+}
+/** The time over which the air takes a grain's speed against it, s, at that speed u (Stokes's drag with Cunningham's
+ *  correction, and Schiller and Naumann's for its Reynolds number); Infinity in vacuum. */
+export function dragTime(g: Grain, a: DustAir, u: number): number {
+  if (!(a.density > 0)) return Infinity;
+  const re = a.density * u * g.d / a.viscosity;
+  return g.rho * g.d * g.d * cunningham(g.d, a.path) / (18 * a.viscosity * (1 + 0.15 * re ** 0.687));
+}
+/** How fast a grain falls through still air in Stokes's regime: (ρ − ρ_air) g d² C / 18μ. */
+export function settlingSpeed(g: Grain, a: DustAir): number {
+  return (g.rho - a.density) * a.gravity * g.d * g.d * cunningham(g.d, a.path) / (18 * a.viscosity);
+}
+/** The mass of PM-30 that a car raises over a metre at `speed`, kg (AP-42; see above). */
+export function dustPerMetre(speed: number): number {
+  const mph = Math.max(speed, 0.5) / 0.44704;
+  return 6.0 * (SILT / 12) * (mph / 30) ** 0.3 * 0.4535924 / 1609.344;
+}
+const SILT = 20;
+
+/** Moves a grain at `p` (position and velocity, six numbers from `o`) by dt, in air that moves at `u`. */
+export function moveGrain(p: Float32Array, o: number, g: Grain, a: DustAir, u: Vec3, dt: number): void {
+  const gy = -a.gravity * (1 - a.density / g.rho);
+  const rx = p[o + 3]! - u[0], ry = p[o + 4]! - u[1], rz = p[o + 5]! - u[2], t = dragTime(g, a, Math.hypot(rx, ry, rz));
+  if (t === Infinity) {
+    p[o] = p[o]! + p[o + 3]! * dt; p[o + 1] = p[o + 1]! + p[o + 4]! * dt + 0.5 * gy * dt * dt; p[o + 2] = p[o + 2]! + p[o + 5]! * dt;
+    p[o + 4] = p[o + 4]! + gy * dt;
+    return;
+  }
+  // dv/dt = (u − v) / t + g: v goes to u + g t, as e^(−dt/t)
+  const e = Math.exp(-dt / t), f = t * (1 - e);
+  for (let k = 0; k < 3; k++) {
+    const end = u[k]! + (k === 1 ? gy * t : 0), v = p[o + 3 + k]!;
+    p[o + k] = p[o + k]! + end * dt + (v - end) * f;
+    p[o + 3 + k] = end + (v - end) * e;
+  }
+}
+
+/** The wake: the air behind a car moves with WAKE of its speed, fading over WAKE_TIME, and rises at RISE m/s, fading
+ *  over RISE_TIME; its eddies spread a cloud with EDDY m²/s (all chosen). A puff starts PUFF_SIZE across (σ, m). */
+export const WAKE = 0.3, WAKE_TIME = 0.6, RISE = 0.8, RISE_TIME = 1.5, EDDY = 0.3, PUFF_SIZE = 0.6;
+/** In vacuum a puff's grains spread at this share of the speed they were thrown at (chosen). */
+const SPREAD = 0.15;
+/** A wheel gives off a puff every PUFF_EVERY metres that its tread moves over the ground. */
+const PUFF_EVERY = 2;
+const MAX_PUFFS = 3000, MAX_STONES = 400, PUFF_LIFE = 40, STONE_LIFE = 6;
+/** A puff is let go when the light it takes out at its middle is less than this. */
+const FAINT = 0.001;
+
+export interface Dust {
+  /** Each puff: position and velocity (six numbers), and its wake (three), its mass, kg, its age, s, and its first
+   *  speed, m/s. */
+  puff: Float32Array; wake: Float32Array; mass: Float32Array; age: Float32Array; thrown: Float32Array; puffs: number;
+  stone: Float32Array; stoneAge: Float32Array; stones: number;
+  /** For the picture: each puff's middle and size (2σ), and its optical depth at its middle; the same for each stone. */
+  draw: Float32Array; tau: Float32Array; drawn: number;
+  /** What each wheel has raised since its last puff, kg, and how far its tread has moved, m. */
+  raised: Float64Array; moved: Float64Array;
+  next: () => number;
+}
+
+export function createDust(seed = 1): Dust {
+  return {
+    puff: new Float32Array(MAX_PUFFS * 6), wake: new Float32Array(MAX_PUFFS * 3), mass: new Float32Array(MAX_PUFFS), age: new Float32Array(MAX_PUFFS), thrown: new Float32Array(MAX_PUFFS), puffs: 0,
+    stone: new Float32Array(MAX_STONES * 6), stoneAge: new Float32Array(MAX_STONES), stones: 0,
+    draw: new Float32Array((MAX_PUFFS + MAX_STONES) * 4), tau: new Float32Array(MAX_PUFFS + MAX_STONES), drawn: 0,
+    raised: new Float64Array(4), moved: new Float64Array(4), next: rng(seed),
+  };
+}
+export function clearDust(d: Dust): void { d.puffs = 0; d.stones = 0; d.drawn = 0; d.raised.fill(0); d.moved.fill(0); }
+
+/** A puff's size, σ (m), at an age. */
+export function puffSize(a: DustAir, age: number, thrown: number): number {
+  return a.density > 0 ? Math.sqrt(PUFF_SIZE * PUFF_SIZE + 2 * EDDY * age) : PUFF_SIZE + SPREAD * thrown * age;
+}
+/** The optical depth through a puff's middle: 3 m / (ρ d 2π σ²). */
+export const puffDepth = (g: Grain, mass: number, sigma: number): number => 3 * mass / (g.rho * g.d * 2 * Math.PI * sigma * sigma);
+
+const _g = {} as Ground;
+/** What the wheels raise in dt: on loose ground (gravel, snow, a soil), dry, and in contact. */
+export function raiseDust(d: Dust, car: Car, wet: boolean, dt: number): void {
+  if (dt <= 0) return;
+  const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5), V = car.vel, U = car.up;
+  car.wheel.forEach((w, i) => {
+    const zone = car.ground[w.zone] ?? car.ground[0];
+    const loose = zone.kind === 'gravel' || zone.kind === 'snow' || zone.kind === 'deepsnow' || !!zone.soil;
+    if (!w.contact || !loose || wet) { d.raised[i] = 0; d.moved[i] = 0; return; }
+    const grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
+    const slide = vden * Math.hypot(w.slipX * grip.kp, w.slipY * grip.tanAp), tread = (v + slide) * dt;
+    d.raised[i]! += dustPerMetre(v) / 4 * tread; d.moved[i]! += tread;
+    const r = d.next;
+    if (d.moved[i]! >= PUFF_EVERY && d.puffs < MAX_PUFFS) {
+      // thrown up and after the car: a share of its speed, up, and spread (chosen)
+      const k = d.puffs++, o = k * 6, lift = 0.25 * v + 1, along = 0.3 + 0.2 * r();
+      d.puff[o] = w.cpx + U[0] * 0.15; d.puff[o + 1] = w.cpy + U[1] * 0.15; d.puff[o + 2] = w.cpz + U[2] * 0.15;
+      for (let c = 0; c < 3; c++) d.puff[o + 3 + c] = V[c]! * along + U[c]! * lift * (0.6 + 0.8 * r()) + (r() - 0.5) * 0.3 * v;
+      d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
+      d.mass[k] = d.raised[i]!; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!);
+      d.raised[i] = 0; d.moved[i] = 0;
+    }
+    // stones, from a tread that slides: four a second for each m/s it slides (chosen)
+    const many = slide > 1 ? slide * 4 * dt : 0;
+    for (let m = Math.floor(many) + (r() < many % 1 ? 1 : 0); m > 0 && d.stones < MAX_STONES; m--) {
+      const k = d.stones++, o = k * 6;
+      d.stone[o] = w.cpx; d.stone[o + 1] = w.cpy + 0.05; d.stone[o + 2] = w.cpz;
+      for (let c = 0; c < 3; c++) d.stone[o + 3 + c] = V[c]! * 0.3 + U[c]! * (1 + 4 * r()) + (r() - 0.5) * 0.6 * slide;
+      d.stoneAge[k] = 0;
+    }
+  });
+}
+
+/** Moves the dust and the stones on by dt, lets go of what has faded or landed, and fills `draw` and `tau`. */
+export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number): void {
+  const u: Vec3 = [0, 0, 0];
+  let n = 0;
+  for (let k = 0; k < d.puffs; k++) {
+    const age = d.age[k]! + dt, o = k * 6;
+    if (a.density > 0) {
+      const w = WAKE * Math.exp(-age / WAKE_TIME);
+      u[0] = d.wake[k * 3]! * w; u[1] = d.wake[k * 3 + 1]! * w + RISE * Math.exp(-age / RISE_TIME); u[2] = d.wake[k * 3 + 2]! * w;
+    }
+    if (dt > 0) moveGrain(d.puff, o, grain, a, u, dt);
+    const sigma = puffSize(a, age, d.thrown[k]!), tau = puffDepth(grain, d.mass[k]!, sigma);
+    const landed = !(a.density > 0) && d.puff[o + 4]! < 0 && d.puff[o + 1]! < groundAt(st, d.puff[o]!, d.puff[o + 2]!, -1, _g).h;
+    if (age > PUFF_LIFE || tau < FAINT || landed) {
+      // let it go: the last puff takes its place
+      const l = --d.puffs;
+      d.puff.copyWithin(o, l * 6, l * 6 + 6); d.wake.copyWithin(k * 3, l * 3, l * 3 + 3);
+      d.mass[k] = d.mass[l]!; d.age[k] = d.age[l]!; d.thrown[k] = d.thrown[l]!;
+      k--;
+      continue;
+    }
+    d.age[k] = age;
+    d.draw[n * 4] = d.puff[o]!; d.draw[n * 4 + 1] = d.puff[o + 1]!; d.draw[n * 4 + 2] = d.puff[o + 2]!; d.draw[n * 4 + 3] = 2 * sigma; d.tau[n] = tau; n++;
+  }
+  const still: Vec3 = [0, 0, 0];
+  for (let k = 0; k < d.stones; k++) {
+    const o = k * 6, age = d.stoneAge[k]! + dt;
+    if (dt > 0) moveGrain(d.stone, o, STONE, a, still, dt);
+    if (age > STONE_LIFE || (d.stone[o + 4]! < 0 && d.stone[o + 1]! < groundAt(st, d.stone[o]!, d.stone[o + 2]!, -1, _g).h)) {
+      const l = --d.stones;
+      d.stone.copyWithin(o, l * 6, l * 6 + 6); d.stoneAge[k] = d.stoneAge[l]!;
+      k--;
+      continue;
+    }
+    d.stoneAge[k] = age;
+    d.draw[n * 4] = d.stone[o]!; d.draw[n * 4 + 1] = d.stone[o + 1]!; d.draw[n * 4 + 2] = d.stone[o + 2]!; d.draw[n * 4 + 3] = 0.03; d.tau[n] = -1; n++;
+  }
+  d.drawn = n;
+}

@@ -84,7 +84,7 @@ export function createRaceReadout(el: HTMLElement): RaceReadout {
       set(brakes, degrees(heat.brake)); brakes.classList.toggle('hot', heat.fading);
       set(motor, heat.motor === null ? '–' : degrees(heat.motor)); motor.classList.toggle('hot', heat.held);
       // the coolest and the hottest tyre; cold ones grip less until they warm, and so do ones too hot
-      set(tyres, heat.tyres === null ? '–' : `${degrees(heat.tyres[0])}–${degrees(heat.tyres[1])}`);
+      set(tyres, heat.tyres === null ? '–' : `${degrees(heat.tyres[0])} / ${degrees(heat.tyres[1])}`);
       tyres.classList.toggle('cold', heat.tyreCold); tyres.classList.toggle('hot', heat.tyreHot);
       set(battery, heat.charge === null ? '–' : Math.round(100 * heat.charge) + ' %'); battery.classList.toggle('hot', heat.low);
       // the call that the car is coming to, and the one after it: a note that is called later must not hide an earlier one

@@ -83,7 +83,7 @@ function boot(query: URLSearchParams): void {
     ['weather', ([['Clear', 'clear'], ['Rain', 'rain'], ['Fog', 'fog']] as [string, Weather][]).map(([name, w]) => ({ name, href: link('weather', w === 'clear' ? '' : w), current: w === conditions.weather, off: notOffered(world, def.surface, !!def.dome, w, conditions.hour) }))],
     ['hour', ([['Day', 'day'], ['Low sun', 'low'], ['Night', 'night']] as [string, Hour][]).map(([name, h]) => ({ name, href: link('hour', h === 'day' ? '' : h), current: h === conditions.hour, off: notOffered(world, def.surface, !!def.dome, conditions.weather, h) }))],
   ]);
-  view.show(stage, vehicle, world.id, env.conditions);
+  view.show(stage, vehicle, world.id, env);
   const able = VEHICLES.filter(runs), refused = able.length === VEHICLES.length ? ''
     : `An engine burns its fuel in the oxygen of the air, and the air of ${place} has too little: only the ${able.map(v => v.name.toLowerCase()).join(' and the ')} car runs here. Under a dome every car runs. `;
   byId('status').textContent = refused + (unoffered && (query.has('weather') || query.has('hour')) ? unoffered + ' ' : '') + `${def.name} · ${def.km} km of ${stage.def.label.toLowerCase()}${def.dome ? ' under a dome of Earth\'s air' : ''} · ` + (skill ? 'the autopilot is driving'

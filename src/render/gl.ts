@@ -22,7 +22,7 @@
 // attributes that three.js wants, one type each.
 
 import {
-  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, FrontSide, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer, Matrix4,
+  BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, Matrix4,
   InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, Vector2, Vector3,
   type IUniform,
 } from 'three';
@@ -301,6 +301,69 @@ export function rainMaterial(w: World, col: Vector3): RawShaderMaterial {
     uniforms: { uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan, uCol: { value: col } },
     transparent: true, depthWrite: false,
   });
+}
+
+const DUST_VS = `
+in vec3 position;      // a corner of the quad, −1..1 (z is 0)
+in vec4 inst; in float depth;      // the middle and the size (2σ), and the optical depth at the middle (−1: a stone)
+uniform mat4 viewMatrix, projectionMatrix;
+uniform highp vec3 uSun, uSunCol, uAmb, uEye;
+uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
+uniform highp vec3 uExt; uniform vec3 uAlbedo, uStone;
+out vec2 vAt; out float vTau; out vec3 vCol; out vec3 vKept;
+highp float lampOn(highp vec3 at, highp vec3 p) {
+  highp vec3 d = p - at; highp float r2 = max(dot(d, d), 1e-4), ahead = dot(d, uLampDir);
+  if (ahead <= 0.0) return 0.0;
+  highp float h = dot(d, cross(uLampDir, uLampUp)) / ahead / uLampTan.x, v = dot(d, uLampUp) / ahead / uLampTan.y;
+  return uLampI * exp(-0.5 * (h * h + v * v)) / r2;
+}
+void main() {
+  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  highp vec3 p = inst.xyz + (right * position.x + up * position.y) * inst.w;
+  vAt = position.xy; vTau = depth;
+  // a cloud is lit from above by the sky, and by the sun on the half of it that faces the sun (chosen); a stone as a
+  // level surface
+  highp vec3 lit = uAmb + uSunCol * max(uSun.y, 0.0) * 0.5;
+  if (uLampI > 0.0) lit += vec3(lampOn(uLampA, inst.xyz) + lampOn(uLampB, inst.xyz)) * 0.5;
+  vCol = (depth < 0.0 ? uStone : uAlbedo) * lit;
+  vKept = exp(-uExt * length(uEye - inst.xyz));
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+const DUST_FS = `
+precision mediump float;
+uniform vec3 uFogCol;
+in vec2 vAt; in float vTau; in vec3 vCol; in vec3 vKept; out vec4 o;
+void main() {
+  float r2 = dot(vAt, vAt);
+  if (r2 > 1.0) discard;
+  // a stone is a dot; a puff a Gaussian, 2σ to its edge, that takes out 1 − e^(−τ) of the light through it
+  float a = vTau < 0.0 ? 1.0 : 1.0 - exp(-vTau * exp(-2.0 * r2));
+  vec3 c = vCol * vKept + uFogCol * (1.0 - vKept);
+  o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), a);
+}`;
+/** The dust's puffs and the stones (dust.ts), as quads that face the eye, lit by the world's light and seen through its
+ *  haze. Its geometry: a quad, with `inst` (the middle and the size) and `depth` for each puff and stone. */
+export function dustMaterial(w: World, albedo: Vector3, stone: Vector3): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: DUST_VS, fragmentShader: DUST_FS,
+    uniforms: {
+      uSun: w.uSun, uSunCol: w.uSunCol, uAmb: w.uAmb, uEye: w.uEye, uExt: w.uExt, uFogCol: w.uFogCol,
+      uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan,
+      uAlbedo: { value: albedo }, uStone: { value: stone },
+    },
+    transparent: true, depthWrite: false,
+  });
+}
+export function dustGeometry(draw: Float32Array, tau: Float32Array): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.boundingSphere = new Sphere(new Vector3(), Infinity);      // drawn wherever the dust is: three.js need not measure it
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const inst = new InstancedBufferAttribute(draw, 4), depth = new InstancedBufferAttribute(tau, 1);
+  inst.setUsage(DynamicDrawUsage); depth.setUsage(DynamicDrawUsage);
+  g.setAttribute('inst', inst); g.setAttribute('depth', depth);
+  g.instanceCount = 0;
+  return g;
 }
 
 /** A mesh from mesh.ts as a three.js geometry. */
