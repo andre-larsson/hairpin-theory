@@ -55,8 +55,8 @@ test('a choice goes to an address and back, and the first choice is the bare add
 
 test('the rows: what runs is current, a car that cannot run is struck with the reason, and a step passes over it', () => {
   const moon: Choice = { ...FIRST_CHOICE, world: 'moon', car: 'classic', weather: 'rain' }, rows = rowsOf(moon), row = (l: string) => rows.find(r => r.label === l)!;
-  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'rally', 'world', 'car', 'wing', 'weather', 'hour']);
-  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + RALLIES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3);
+  assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'rally', 'world', 'car', 'wing', 'weather', 'hour', 'setup']);
+  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + RALLIES.length + WORLDS.length + VEHICLES.length + 4 + 3 + 3 + 2);
   // on the Moon only the electric car runs, and it is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);

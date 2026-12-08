@@ -393,6 +393,37 @@ export function withSpares<V extends Vehicle>(vehicle: V, n: number): V {
   return { ...vehicle, mass: vehicle.mass + m, I: [vehicle.I[0] + I, vehicle.I[1] + I, vehicle.I[2]] };
 }
 
+/** The driver's setup: a few of the car's numbers, each moved by whole steps from −2 to 2 from the car as it is built
+ *  (0). Every step is chosen. ride: the ride height, 2 cm a step (the springs as long as they need to be for it, so
+ *  the body rests higher and its centre of mass with it). springs: the springs and the anti-roll bars 15% stiffer a
+ *  step, the dampers by the square root of that, so that they damp the bounce as much (as a share of critical); the
+ *  springs keep the ride height. brakes: the front's share of the braking torque, 3 points a step, the total as it
+ *  was. diff: the differentials' couplings 60% stiffer a step, and their limits alike (a step down opens them). gearing:
+ *  the final drive (the motors' reductions) 6% shorter a step: quicker off the corners, a lower top speed. */
+export interface Tune { ride: number; springs: number; brakes: number; diff: number; gearing: number }
+export const TUNE_KEYS = ['ride', 'springs', 'brakes', 'diff', 'gearing'] as const;
+export const AS_BUILT: Tune = Object.freeze({ ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0 });
+export const TUNE_STEP = { ride: 0.02, springs: 1.15, brakes: 0.03, diff: 1.6, gearing: 1.06 } as const;
+export const TUNE_MOST = 2;
+
+/** The car with the driver's setup; as built, the car itself. */
+export function withTune<V extends Vehicle>(vehicle: V, t: Tune): V {
+  if (TUNE_KEYS.every(k => !t[k])) return vehicle;
+  const k = TUNE_STEP.springs ** t.springs, c = Math.sqrt(k), dh = TUNE_STEP.ride * t.ride, lock = TUNE_STEP.diff ** t.diff, gear = TUNE_STEP.gearing ** t.gearing;
+  const setups = Object.fromEntries((Object.entries(vehicle.setups) as [Surface, Setup][]).map(([surface, su]) =>
+    [surface, { ...su, cgH: su.cgH + dh, kf: su.kf * k, kr: su.kr * k, arbF: su.arbF * k, arbR: su.arbR * k, cb: su.cb * c, cr: su.cr * c }])) as Record<Surface, Setup>;
+  const total = vehicle.brakeF + vehicle.brakeR, front = vehicle.brakeF / total + TUNE_STEP.brakes * t.brakes;
+  const body = {
+    setups, brakeF: total * front, brakeR: total * (1 - front),
+    diffF: vehicle.diffF * lock, diffFMax: vehicle.diffFMax * lock, diffR: vehicle.diffR * lock, diffRMax: vehicle.diffRMax * lock,
+  };
+  if (vehicle.powertrain === 'electric') {
+    const motor = (m: Motor | null): Motor | null => m && { ...m, ratio: m.ratio * gear };
+    return { ...vehicle, ...body, front: motor(vehicle.front), rear: motor(vehicle.rear) };
+  }
+  return { ...vehicle, ...body, final: vehicle.final * gear, diffC: vehicle.diffC * lock, diffCMax: vehicle.diffCMax * lock };
+}
+
 export function withWing<V extends Vehicle>(vehicle: V, setting: number): V {
   if (setting < 0) { const { wing: _, ...rest } = vehicle; return rest as V; }
   return { ...vehicle, wing: { ...WING_KIT, cl: Math.min(1, setting) * WING_KIT.clMax } };

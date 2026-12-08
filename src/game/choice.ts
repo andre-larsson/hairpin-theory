@@ -1,5 +1,5 @@
-// What the driver chooses before a run: the stage, the world, the car and its wing, the weather and the hour, and
-// whether a car on another world is set up for its gravity. A choice is read from the page's address and written back
+// What the driver chooses before a run: the stage, the world, the car, its wing and its setup, the weather and the
+// hour, and whether a car on another world is set up for its gravity. A choice is read from the page's address and written back
 // to it, and it resolves to what runs: the course on the world's land, the air it is driven in and the car, with the
 // reasons for what is not offered. The menu's rows are made of it. Nothing here needs a browser.
 
@@ -7,7 +7,7 @@ import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome, ty
 import { engineRuns } from '../sim/physics.ts';
 import { COURSES, DOME_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, type StageDef } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { VEHICLES, setUpFor, withWing, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, setUpFor, withTune, withWing, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { RALLIES } from './rally.ts';
@@ -28,13 +28,15 @@ export interface Choice {
   /** The rally's id (rally.ts: RALLIES), or '' for one stage. A rally drives its own courses: `stage` is the one that
    *  runs now. */
   rally: string;
+  /** The driver's setup (vehicle.ts: Tune), each in steps from −2 to 2; 0 is the car as built. */
+  ride: number; springs: number; brakes: number; diff: number; gearing: number;
 }
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '' });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', ...AS_BUILT });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally'] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', ...TUNE_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -51,8 +53,15 @@ export function choiceOf(q: Params): Choice {
     hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
     setUp: q.get('setup') !== 'earth',
     rally: RALLIES.find(r => r.id === q.get('rally'))?.id ?? '',
+    ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
   };
 }
+
+/** The driver's setup of a choice. */
+export const tuneOf = (c: Tune): Tune => ({ ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
+const asBuilt = (c: Tune): boolean => TUNE_KEYS.every(k => !c[k]);
+/** What a car's name gets in a best time's key: its wing, at its setting, and its setup, where they are not as built. */
+const carKey = (id: string, c: Choice): string => id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('');
 
 /** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
  *  the bare address. The page writes them over the choice's keys of its address (CHOICE_KEYS) and keeps the others. */
@@ -66,6 +75,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.hour !== 'day') p.push(['hour', c.hour]);
   if (!c.setUp) p.push(['setup', 'earth']);
   if (c.rally) p.push(['rally', c.rally]);
+  for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
   return p;
 }
 
@@ -83,8 +93,9 @@ export interface Run {
   conditions: Conditions;
   /** Why the weather or the hour asked is not offered here, or ''. */
   unoffered: string;
-  /** The car that runs, and that car set up for the world and with its wing. */
-  base: Vehicle; vehicle: Vehicle;
+  /** The car that runs, that car set up for the world and with its wing and the driver's setup, and the car that the
+   *  rivals drive: the same without the driver's setup. */
+  base: Vehicle; vehicle: Vehicle; rivalCar: Vehicle;
   /** Why a car cannot run here, by its id: its engine needs the oxygen of the air. */
   refused: Map<string, string>;
   /** What its best time is kept under (best.ts). A car with the wing is another car, at each setting. */
@@ -102,8 +113,8 @@ export function resolve(c: Choice): Run {
   const refused = new Map(VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air of ${world.name} has too little.`]));
   const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
   return {
-    choice: c, def, onLand: landStage(def, world.land), world, env, conditions, unoffered, base, vehicle: setUp(base), refused,
-    key: bestKey(def.id, env.id, base.id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`), c.setUp),
+    choice: c, def, onLand: landStage(def, world.land), world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
+    key: bestKey(def.id, env.id, carKey(base.id, c), c.setUp),
   };
 }
 
@@ -115,7 +126,7 @@ export function rallyKeyOf(c: Choice): string {
   if (!x) throw new RangeError('no rally: ' + c.rally);
   const runs = x.loops.flat().map(id => resolve({ ...c, stage: COURSES.findIndex(s => s.id === id) })), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
-  return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, first.base.id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`), c.setUp);
+  return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, carKey(first.base.id, c), c.setUp);
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */
@@ -148,8 +159,37 @@ export function rowsOf(c: Choice): Row[] {
     // the weather and the hour: on Earth's open courses, and no rain on snow
     { label: 'weather', items: WEATHER_NAMES.map(([name, x]) => ({ name, choice: { ...c, weather: x }, current: x === w.weather, off: notOffered(r.world, surface, dome, x, w.hour) })) },
     { label: 'hour', items: HOUR_NAMES.map(([name, x]) => ({ name, choice: { ...c, hour: x }, current: x === w.hour, off: notOffered(r.world, surface, dome, w.weather, x) })) },
+    // the driver's setup: as built, or the driver's own, which the page sets on a screen of its own (tuneRows)
+    { label: 'setup', items: [{ name: 'As built', choice: { ...c, ...AS_BUILT }, current: asBuilt(c), off: '' }, { name: asBuilt(c) ? 'Change' : 'Own', choice: c, current: !asBuilt(c), off: '' }] },
   ];
 }
+
+/** The front's share of the braking of the car that a choice runs, as built. */
+const brakeShare = (c: Choice): number => { const v = resolve({ ...c, ...AS_BUILT }).vehicle; return v.brakeF / (v.brakeF + v.brakeR); };
+
+/** The rows of the setup's screen: each of the driver's settings in its five steps, named by what it does to the car
+ *  that runs (the brakes by the front's share of the braking, as built among them). */
+export function tuneRows(c: Choice): Row[] {
+  const share = brakeShare(c), steps = [-2, -1, 0, 1, 2];
+  const row = (label: string, k: keyof Tune, name: (n: number) => string, built = 'As built'): Row => ({ label, items: steps.map(n => ({ name: n ? name(n) : built, choice: { ...c, [k]: n }, current: c[k] === n, off: '' })) });
+  const pc = (n: number): string => `${Math.round((share + n * TUNE_STEP.brakes) * 100)}%`;
+  const signed = (x: number): string => (x < 0 ? '\u2212' : '+') + Math.abs(x);
+  return [
+    row('ride height', 'ride', n => `${signed(Math.round(n * TUNE_STEP.ride * 100))} cm`),
+    row('springs', 'springs', n => ['Softest', 'Soft', '', 'Stiff', 'Stiffest'][n + 2]!),
+    row('front brakes', 'brakes', pc, pc(0)),
+    row('differentials', 'diff', n => ['Loosest', 'Looser', '', 'Tighter', 'Tightest'][n + 2]!),
+    row('gearing', 'gearing', n => ['Longest', 'Longer', '', 'Shorter', 'Shortest'][n + 2]!),
+  ];
+}
+/** What each of the setup's rows does, for the line under them. */
+export const tuneWhy = (c: Choice): string[] => [
+  'Higher clears bumps, crests and landings; lower keeps the car flatter in the corners.',
+  'Stiffer springs and anti-roll bars, damped alike, answer the steering sooner and grip less over bumps; the ride height stays.',
+  `The front's share of the braking, ${Math.round(brakeShare(c) * 100)}% as built: more at the front keeps the car straight under the brakes; more at the back turns it in.`,
+  'Tighter couplings in the differentials put the power down on loose ground and push the car wide in tight corners.',
+  'Shorter gearing pulls harder out of the corners and reaches the limiter sooner on the straights.',
+];
 
 /** The item `dir` steps to from the current one of a row, round past the ends, passing over what cannot be chosen; from
  *  a row with none current, the first or the last that can. -1 where nothing else can be chosen. Any screen's rows. */

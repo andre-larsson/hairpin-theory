@@ -25,7 +25,7 @@ import { COURSES, type Stage, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { CHOICE_KEYS, aboutRun, choiceOf, rallyKeyOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice, type Run } from './game/choice.ts';
+import { CHOICE_KEYS, aboutRun, tuneWhy, choiceOf, rallyKeyOf, tuneRows, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice, type Run } from './game/choice.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
@@ -81,8 +81,8 @@ function boot(query: URLSearchParams): void {
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
   const start = (): Race => {
-    // in a rally the rivals drive the car without the driver's tyres and spares
-    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids: true, auto: !manual }, run.vehicle);
+    // the rivals drive the car without the driver's setup, and in a rally without the driver's tyres and spares
+    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids: true, auto: !manual }, run.rivalCar);
     if (rally?.phase === 'stage') startStage(rally, r);
     if (at) placeCar(r.car, Math.min(stage.startS + at, stage.finishS - 10), 0);
     return r;
@@ -123,7 +123,7 @@ function boot(query: URLSearchParams): void {
   // Drive; a rally's tyres for a loop, its service, and its result. Esc from the menu goes back to where it was opened
   // from, the race as it was (paused) or a rally's screen; Esc from a rally's screen opens the menu. While one is open
   // nothing moves.
-  type Kind = 'menu' | 'tyres' | 'service' | 'result';
+  type Kind = 'menu' | 'setup' | 'tyres' | 'service' | 'result';
   let screen: Kind | null = null, back: Kind | null = null, draft: Choice = choiceOf(query), focus = 0;
   let tyres: Surface = 'gravel', spares = 1, repairs = new Set<string>();
   const loopCourses = (r: Rally): string[] => r.def.loops[r.loop]!.map(id => { const d = landStage(COURSES.find(x => x.id === id)!, run.world.land); return `${d.name} · ${d.km} km of ${d.label.toLowerCase()}`; });
@@ -148,8 +148,20 @@ function boot(query: URLSearchParams): void {
         + ' · ' + (b ? `best ${formatTime(b.time)} with this car` : 'no best time yet with this car');
       return {
         screen: { rows, focus, about, lines: [], why: focused ? reasonsOf(focused).join(' ') : '', action: 'Drive', keys: hint('drive', 'go back') },
-        pick: (row, item) => { draft = rows[row]!.items[item]!.choice; },
+        // the setup's row: its second item opens the setup's screen, which works on the menu's choice
+        pick: (row, item) => { if (rows[row]!.label === 'setup' && item === 1) { screen = 'setup'; focus = 0; } else draft = rows[row]!.items[item]!.choice; },
         act: () => drive(),
+      };
+    }
+    if (screen === 'setup') {
+      const rows = tuneRows(draft), r = resolve(draft);
+      return {
+        screen: {
+          rows, focus, about: `Setup of the ${r.base.name.toLowerCase()} car`, lines: [], why: tuneWhy(draft)[focus] ?? '', label: '7.4em',
+          action: 'Done', keys: hint('back to the menu', 'back to the menu'),
+        },
+        pick: (row, item) => { draft = rows[row]!.items[item]!.choice; },
+        act: () => toMenu(),
       };
     }
     const r = rally!;
@@ -212,6 +224,8 @@ function boot(query: URLSearchParams): void {
     keys.release(); sound.pause(paused);
     showEnv(run);
   };
+  /** From the setup's screen back to the menu, on its setup row, with the choice as the setup left it. */
+  const toMenu = (): void => { screen = 'menu'; focus = rowsOf(draft).findIndex(r => r.label === 'setup'); show(); };
   const menu = createMenu(menuEl, { pick: (row, item) => { focus = row; build().pick(row, item); show(); }, act: () => build().act() });
 
   /** Drives what the menu holds: one stage, or a rally from its start; the address then names it. A run that the
@@ -257,7 +271,8 @@ function boot(query: URLSearchParams): void {
     else if (left || code === 'ArrowRight' || code === 'KeyD') { const row = rows[focus]; const i = row ? stepRow(row.items, left ? -1 : 1) : -1; if (i >= 0) b.pick(focus, i); }
     else if (code === 'Enter') { b.act(); return true; }
     else if (code === 'Escape') {
-      if (screen === 'menu') { const to = back; if (to) { back = null; open(to); } else close(); }
+      if (screen === 'setup') toMenu();
+      else if (screen === 'menu') { const to = back; if (to) { back = null; open(to); } else close(); }
       else { const from = screen; open('menu'); back = from; }
       return true;
     }

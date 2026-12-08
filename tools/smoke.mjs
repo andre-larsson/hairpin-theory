@@ -9,6 +9,7 @@
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
 //                                         [--service-shot out/service.png] [--split-shot out/split.png]
+//                                         [--setup-shot out/setup.png]
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
 // window's (1280x720 if not given).
@@ -24,7 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot');
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -92,7 +93,7 @@ try {
   if (!query) {
     // a bare address opens on the menu, on its first row, with the first stage chosen; Enter drives it
     const first = await menu();
-    if (!first.open || first.rows.length !== 8 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
+    if (!first.open || first.rows.length !== 9 || first.focus !== 0 || !/^NORTH CUT · /.test(first.about)) problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + ' ' + r.n).join(', ')}; "${first.about}"`);
     await keysIn('Enter');
     await until('Enter to drive', async () => !(await menu()).open, 20);
@@ -170,6 +171,20 @@ try {
     const after = await memory();
     if (after !== held) problems.push('after ten changes of stage the graphics card holds ' + after + ', not ' + held);
     console.log('memory ten changes of stage, and the graphics card holds what it held: ' + after);
+    // the setup: from the menu's last row, its own screen; stiffer springs, then back to the menu and drive
+    await keysIn('Escape', 'ArrowUp', 'ArrowRight');
+    const setup = await until('the setup\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'ride height' && m; }, 20);
+    await keysIn('ArrowDown', 'ArrowRight');
+    const stiff = await menu();
+    if (setup.rows.map(r => r.label).join() !== 'ride height,springs,front brakes,differentials,gearing' || setup.rows.some(r => r.n !== 5 || (r.label === 'front brakes' ? !/^\d+%$/.test(r.on[0]) : r.on[0] !== 'As built')) || row(stiff, 'springs').on[0] !== 'Stiff' || !/stiffer|Stiffer/.test(stiff.why))
+      problems.push('the setup\'s screen is not as it should be: ' + JSON.stringify(stiff));
+    if (setupShot) { mkdirSync(dirname(setupShot), { recursive: true }); writeFileSync(setupShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+    await keysIn('Escape');
+    const back = await menu();
+    if (back.rows[back.focus]?.label !== 'setup' || row(back, 'setup').on[0] !== 'Own') problems.push('back from the setup, the menu is not on its own setup: ' + JSON.stringify(back));
+    await keysIn('Enter');
+    await until('the run with the setup', async () => !(await menu()).open && /springs=1/.test(await evaluate('location.search')), 100);
+    console.log(`setup  ${setup.rows.map(r => r.label).join(', ')}; springs ${row(stiff, 'springs').on[0]}: "${stiff.why}"; the address ${await evaluate('location.search')}`);
   }
   // a rally, from the address, each stage driven by the autopilot from 10 m before its finish: the tyres for the first
   // loop, two stages, the service, the tyres for the second, two stages and the result, all with the keys
