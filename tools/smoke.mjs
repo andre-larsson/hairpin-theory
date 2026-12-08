@@ -298,8 +298,10 @@ try {
     // the planet's and the build's screens: each opens from its row with →, on what the address set
     await keysIn('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight');
     const planet = await until('the planet\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'gravity' && m; }, 20);
+    if (ownShot) writeFileSync(ownShot.replace(/(\.\w+)$/, '-planet$1'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     await keysIn('Escape', 'ArrowDown', 'ArrowDown', 'ArrowRight');
     const build = await until('the build\'s screen', async () => { const m = await menu(); return m.open && m.rows[0]?.label === 'mass' && m; }, 20);
+    if (ownShot) writeFileSync(ownShot.replace(/(\.\w+)$/, '-build$1'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     if (planet.rows.map(r => r.on[0]).join() !== '5,×2' || build.rows.map(r => r.on[0]).join() !== '120%,150%,Standard') problems.push('the planet\'s or the build\'s screen is not as it should be: ' + JSON.stringify(planet) + JSON.stringify(build));
     await keysIn('Escape', 'Enter');
     await until('the longer own stage', async () => !(await menu()).open && (await text('status')).startsWith('OWN STAGE · 4 km of tarmac'), 100);

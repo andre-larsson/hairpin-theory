@@ -8,8 +8,9 @@
 //                       [--reverse]
 //
 // --gravity and --air change the world's (in m/s² and kg/m³; src/sim/environment.ts: ownWorld, as the page's own
-// world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion, and a
-// world with no air keeps none. Each car is set up for the gravity, unless --setup earth. The
+// world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion. A
+// world with no air is given air with no oxygen (this tool's alone, for measuring: on the page such a world keeps
+// none). Each car is set up for the gravity, unless --setup earth. The
 // courses under a dome have Earth's air whatever --air says. The autopilot drives at --auto of the pace, and the
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
 // seconds) at --keys; both with aids and the automatic gearbox. --wing fits every car with the rear wing at that setting,
@@ -62,7 +63,9 @@ if (!isMainThread) {
   const base = WORLDS.find(w => w.id === (arg('--world') ?? 'earth'));
   if (!base) throw new Error('--world: one of ' + WORLDS.map(w => w.id).join(', '));
   const gravity = arg('--gravity') ? Number(arg('--gravity')) : base.gravity, air = arg('--air') ? Number(arg('--air')) : base.airDensity;
-  const world: Environment = ownWorld(base, gravity, air);
+  // a world with no air has no gas of its own to thicken: here, and not on the page, it is given air with no oxygen
+  const own = ownWorld(base, gravity, air);
+  const world: Environment = base.airDensity > 0 || !(air > 0) ? own : { ...own, id: own.id + '-a' + air, airDensity: air };
   const weather = arg('--weather') ?? 'clear', hour = arg('--hour') ?? 'day';
   if (!WEATHERS.includes(weather as never) || !HOURS.includes(hour as never)) throw new Error(`--weather: ${WEATHERS.join(', ')}; --hour: ${HOURS.join(', ')}`);
   const conditions = { weather, hour } as Conditions;

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MARS_AIR, airOf } from '../src/audio/air.ts';
-import { CHOICE_KEYS, FIRST_CHOICE, buildRows, choiceOf, paramsOf, planetRows, resolve, rowsOf, sameChoice, stepRow, trackRows, type Choice } from '../src/game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, buildRows, choiceOf, paramsOf, planetRows, resolve, rowsOf, sameChoice, stepRow, trackRows, type Choice } from '../src/game/choice.ts';
 import { dayStage } from '../src/game/daily.ts';
 import { FIRST_TRACK, TRACK_KM, TRACK_LAYOUTS, TRACK_STEPS, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from '../src/game/own.ts';
 import { createRace } from '../src/game/race.ts';
@@ -210,6 +210,7 @@ test('the choice: the address names a stage, a world and a build of the driver\'
   // it runs in place of a course, a day's stage and a landform's, but not in a rally
   assert.equal(resolve({ ...t, day: '2026-12-08', world: 'moon', land: 'crater-rim', stage: 2 }).def.id, resolve({ ...t, world: 'moon' }).def.id);
   assert.equal(resolve({ ...t, rally: RALLIES[0]!.id }).def.id, 'north-cut');
+  assert.equal(aboutRun(resolve({ ...t, day: '2026-12-08' })), 'OWN STAGE · 7.3 km of snow', 'it is not called the stage of the day');
   // a world
   const w = q('world=mars&gravity=4.2&air=2'), r = resolve(w);
   assert.equal(r.home, MARS); assert.equal(r.world.gravity, 4.2); assert.equal(r.world.airDensity, 2 * MARS.airDensity); assert.equal(r.env, r.world);

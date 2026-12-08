@@ -190,7 +190,7 @@ export function rallyKeyOf(c: Choice): string {
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */
-export const aboutRun = (r: Run): string => `${r.def.name} · ${r.def.km} km of ${r.onLand.label.toLowerCase()}${r.def.dome ? ' under a dome of Earth\'s air' : ''}${r.choice.day && !r.choice.rally ? ` · the stage of ${r.choice.day}` : ''}`;
+export const aboutRun = (r: Run): string => `${r.def.name} · ${r.def.km} km of ${r.onLand.label.toLowerCase()}${r.def.dome ? ' under a dome of Earth\'s air' : ''}${r.choice.day && !r.choice.rally && !r.choice.track ? ` · the stage of ${r.choice.day}` : ''}`;
 
 /** One thing that can be chosen in a row of the menu: the choice that choosing it makes, whether it is the one that
  *  runs now, and why it cannot be chosen here, if it cannot. */
@@ -328,7 +328,7 @@ export function buildRows(c: Choice): Row[] {
 export function buildWhy(c: Choice): string[] {
   const r = resolve(c), v = r.vehicle;
   return [
-    `${Math.round(v.mass)} kg now. The springs, the dampers, the brakes and the tyres are sized for the weight; the engine is not.`,
+    `${Math.round(v.mass)} kg now. The springs, the dampers, the brakes and the tyres are sized for the weight; ${v.powertrain === 'electric' ? 'the motors are' : 'the engine is'} not.`,
     'The engine\'s torque at every speed, or the motors\' torque and power. The rivals drive the same build.',
     'How much the tyres hold on every ground: more is faster through every corner and under the brakes.',
   ];
