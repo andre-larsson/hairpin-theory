@@ -6,7 +6,7 @@
 
 import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DS, buildStage, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -49,6 +49,8 @@ function craterField(st: Stage, land: Land): ((x: number, z: number) => number) 
 // Craters stay this far from the road: the road was built across land that was levelled. And they fade out before the
 // land ends, where the far land (render/far-land.ts, too coarse for them) carries it on.
 const CRATER_CLEAR: [from: number, to: number] = [10, 28], CRATER_EDGE: [from: number, to: number] = [165, 125];
+// On a landform the land beside the road is the road's, and takes the landform's shape from 8 to 30 m off it (chosen).
+const FORM_VERGE: [from: number, to: number] = [8, 30];
 
 function buildTerrain(st: Stage, land: Land): void {
   const def = st.def, seed = st.seed, nx = Math.ceil(st.sizeX / GRID) + 1, nz = Math.ceil(st.sizeZ / GRID) + 1;
@@ -59,11 +61,13 @@ function buildTerrain(st: Stage, land: Land): void {
   let mean = 0;
   if (dome) { for (let i = 0; i < st.n; i++) mean += py[i]!; mean /= st.n; }
   const craters = craterField(st, land);
+  // on a landform, the land beyond the verges takes its shape, measured from the road's place on it (FORM_VERGE)
+  const form = st.form ? Float32Array.from({ length: st.n }, (_, i) => formHeight(st, px[i]!, pz[i]!)) : null;
   for (let iz = 0; iz < nz; iz++) {
     const z = iz * GRID, cz = Math.floor(z / C);
     for (let ix = 0; ix < nx; ix++) {
       const x = ix * GRID, cx = Math.floor(x / C);
-      let best = Infinity, sw = 0, sy = 0;
+      let best = Infinity, sw = 0, sy = 0, sf = 0;
       for (let b = cz - 3; b <= cz + 3; b++) {
         if (b < 0 || b >= ch) continue;
         for (let a = cx - 3; a <= cx + 3; a++) {
@@ -72,7 +76,7 @@ function buildTerrain(st: Stage, land: Land): void {
           for (let q = 0; q < l.length; q++) {
             const i = l[q]!, dx = x - px[i]!, dz = z - pz[i]!, d2 = dx * dx + dz * dz;
             if (d2 < best) best = d2;
-            if (d2 < R2) { const f = 1 - d2 / R2, w = f * f / ((d2 + 4) * (d2 + 4)); sw += w; sy += w * py[i]!; }
+            if (d2 < R2) { const f = 1 - d2 / R2, w = f * f / ((d2 + 4) * (d2 + 4)); sw += w; sy += w * py[i]!; if (form) sf += w * form[i]!; }
           }
         }
       }
@@ -84,6 +88,7 @@ function buildTerrain(st: Stage, land: Land): void {
       h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
       if (craters) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
       if (def.valley) h[o] += valleyWall(def.valley, d);
+      if (form) h[o] += (formHeight(st, x, z) - sf / sw) * smooth(FORM_VERGE[0], FORM_VERGE[1], d);
     }
   }
   st.grid = { nx, nz, cell: GRID, h, dm };

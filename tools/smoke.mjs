@@ -268,6 +268,13 @@ try {
     const dayMenu = await until('the menu on the stage of the day', async () => { const m = await menu(); return m.open && m; }, 20);
     if (row(dayMenu, 'stage').on.length !== 1 || row(dayMenu, 'stage').n !== 7 || !dayMenu.about.includes('the stage of 2026-12-08')) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayMenu));
     console.log(`day    "${daily.split(' · the autopilot')[0]}"; the stage row: ${row(dayMenu, 'stage').on[0]} of ${row(dayMenu, 'stage').n}`);
+    // a course on a landform, on its own world: the Moon's crater rim, current in the stage row
+    await send('Page.navigate', { url: site + '?world=moon&land=crater-rim&auto=0.9' });
+    await until('the crater rim', async () => (await text('status')).includes('CRATER RIM · 5.2 km of regolith'), 100);
+    await keysIn('Escape');
+    const rimMenu = await until('the menu on the crater rim', async () => { const m = await menu(); return m.open && m; }, 20);
+    if (row(rimMenu, 'stage').on[0] !== 'CRATER RIM') problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimMenu));
+    console.log(`land   the stage row on the Moon: ${row(rimMenu, 'stage').on[0]} of ${row(rimMenu, 'stage').n}`);
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.about}"; on stage 3 it is repaired`);
   }
   // the race, in this browser

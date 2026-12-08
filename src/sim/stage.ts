@@ -29,7 +29,19 @@ export interface StageDef {
   road?: RoadDef;
   /** The stage driven the other way (otherWay): the road of the stage it reverses, turned. */
   reverse?: boolean;
+  /** A course laid on a landform of one world's land (LAND_STAGES): the landform, and the world (its id) where it is
+   *  offered. The road keeps to a band of it (layoutBand), and the land beyond the road takes its shape (formHeight). */
+  form?: LandForm;
+  world?: string;
 }
+/** A landform that a course is laid on. A crater: the road runs round it on the outer flank of its rim, between
+ *  `band[0]` and `band[1]` m outside the rim's crest; `rim` is the crest's height above the land around, `depth` the
+ *  floor's below the crest. Dunes: linear dunes `height` high and `width` across at their foot, their crests `spacing`
+ *  apart and wandering `wander` m to either side; the road runs along the corridor between two of them, within `band` m
+ *  of its middle. */
+export type LandForm =
+  | { kind: 'crater'; diameter: number; rim: number; depth: number; band: [inner: number, outer: number] }
+  | { kind: 'dunes'; height: number; width: number; spacing: number; wander: number; band: number };
 /** How many of each part a road has (the plan's step 9). They are placed from a random stream of their own, after the
  *  road's own, so a stage without them is as it was.
  *  dips: dips on the straights, which the pace takes at a speed where the dip adds no more than the gravity to the load.
@@ -177,6 +189,7 @@ export type Seg = Straight | Corner;
 type Unplaced = Omit<Straight, 's0' | 's1'> | Omit<Corner, 's0' | 's1'>;
 interface Layout {
   segs: Seg[]; total: number; startS: number; finishS: number; /** The middle of the dome, from where the road begins. */ dome?: [x: number, z: number];
+  /** The crater's middle, or the corridor's, from where the road begins (layoutBand). */ form?: [x: number, z: number];
   /** A stack of hairpins up a slope: where it climbs, and its corners. */ lacets?: { s0: number; s1: number; grade: number; corners: Corner[] };
 }
 interface Trace { n: number; k: Float32Array; x: Float64Array; z: Float64Array; phi: Float64Array }
@@ -217,6 +230,9 @@ export interface Road {
   notes: Note[];
   /** A course under a dome: the middle of the dome and its radius. */
   dome?: { x: number; z: number; r: number };
+  /** A course on a landform (StageDef.form): the crater's middle, or a point on the middle of the dunes' corridor,
+   *  which runs north and south. */
+  form?: { x: number; z: number };
   /** The surface map of a road whose StageDef asks for one. */
   patch?: PatchMap;
   /** The parts of a road whose StageDef asks for them. */
@@ -335,6 +351,29 @@ export const ROAD_STAGES: StageDef[] = [
     relief: 18, A1: 14, L1: 600, A2: 1.6, L2: 110, climb: 0.008,
     sev: [0.8, 1.4, 2.4, 2.8, 2.2, 1.4, 0.8], straight: 120, crests: 2, trees: 0.6, birch: 0.1, rocks: 2,
     road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 }, change: { at: 0.6, surface: 'gravel' } } },
+];
+/** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
+ *  Not in COURSES, whose order the address numbers.
+ *  `crater-rim`: round a crater on the Moon, 2 km across (chosen), on the outer flank of its rim. A fresh simple crater
+ *  on the Moon is about 0.2 as deep as it is wide (Pike 1977, as an abstract of that year gives it: depth over diameter
+ *  about 0.2 below 15 km). Its depth, from the rim's crest to the floor, 0.196 D^1.010 km, and the rim's height,
+ *  0.036 D^1.014 km, are Pike's fits, quoted from memory: 394 m and 73 m. The road keeps 0 to 180 m outside the crest
+ *  (chosen), so the bowl is beside it, and the wall falls into it at 38° where it meets the rim (steeper than the 30 to
+ *  35° that loose ground stands at; the shape is chosen).
+ *  `dune-corridor`: along the corridor between two of Titan's linear dunes. They are 1 to 2 km wide, hundreds of
+ *  kilometres long and about 100 m high (ESA, from Cassini's radar); over 7,000 measurements give a mean width of
+ *  1.3 km and a mean spacing of their crests of 2.7 km (Savage et al. 2014, Icarus, from a summary of it): so 100 m,
+ *  1.3 km and 2.7 km, and between two dunes 1.4 km of flat sand, where the road keeps within 250 m of the middle
+ *  (chosen). The crests wander 150 m to either side (chosen). */
+export const LAND_STAGES: readonly StageDef[] = [
+  { id: 'crater-rim', name: 'CRATER RIM', surface: 'gravel', label: 'GRAVEL', km: 5.2, seed: 97, hw: 3.1,
+    relief: 6, A1: 5, L1: 520, A2: 1.4, L2: 95, climb: 0,
+    sev: [0.4, 1, 2.2, 3, 2.8, 2, 1.2], straight: 150, crests: 3, trees: 0, birch: 0, rocks: 1.4,
+    form: { kind: 'crater', diameter: 2000, rim: 73, depth: 394, band: [0, 180] }, world: 'moon' },
+  { id: 'dune-corridor', name: 'DUNE CORRIDOR', surface: 'gravel', label: 'GRAVEL', km: 6, seed: 101, hw: 3.2,
+    relief: 4, A1: 3, L1: 600, A2: 1.2, L2: 110, climb: 0,
+    sev: [0.2, 0.5, 1.2, 2.4, 3, 3, 2.6], straight: 220, crests: 4, trees: 0, birch: 0, rocks: 0.4,
+    form: { kind: 'dunes', height: 100, width: 1300, spacing: 2700, wander: 150, band: 250 }, world: 'titan' },
 ];
 /** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage, the stages with
  *  more in the road. */
@@ -485,6 +524,125 @@ function layoutDome(def: StageDef, seed: number): Layout | null {
   return { segs, total, startS, finishS, dome: [0, mz] };
 }
 
+// The layout of a course on a landform (StageDef.form): corners and straights as in layoutDome, each piece walked
+// before it is laid, keeping to a band: round a crater, clockwise with its middle on the right, on the outer flank of
+// its rim; or along the corridor between two dunes, north. Away from the band's middle, or heading too far from along
+// it, the road turns back toward the middle; and it keeps BAND_GAP from where it began, so that round a crater the
+// road never comes back to its start, and the land beside its two ends is its own. Returns null when it runs into a
+// corner of its own making, and buildStage tries the next seed.
+const BAND_GAP = 260, BAND_TURN = 100 * DEG;      // chosen
+interface Guide { c: [number, number]; half: number; right: (x: number, z: number) => number; along: (x: number, z: number) => number }
+function guideOf(form: LandForm): Guide {
+  if (form.kind === 'dunes') return { c: [0, 0], half: form.band, right: x => x, along: () => 0 };
+  const mid = form.diameter / 2 + (form.band[0] + form.band[1]) / 2, c: [number, number] = [mid, 0];
+  return {
+    c, half: (form.band[1] - form.band[0]) / 2,
+    right: (x, z) => mid - Math.hypot(x - c[0], z - c[1]),                          // toward the middle, on the right
+    along: (x, z) => Math.atan2(-(z - c[1]), -(x - c[0])),                          // clockwise: (−(z − cz), x − cx)
+  };
+}
+const turned = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+function layoutBand(def: StageDef, form: LandForm, seed: number): Layout | null {
+  const R = rng(seed), g = guideOf(form), startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF;
+  const cell = 32, cells = new Map<number, number[]>(), laid: number[] = [];
+  const key = (x: number, z: number): number => (Math.floor(x / cell) + 1024) + 2048 * (Math.floor(z / cell) + 1024);
+  const ok = (x: number, z: number, h: number, s: number): boolean => Math.abs(g.right(x, z)) <= g.half && Math.abs(turned(h - g.along(x, z))) <= BAND_TURN
+    && (s < 3 * BAND_GAP || (Math.hypot(x, z) > BAND_GAP && Math.hypot(x, z - REVERSE_ON.open) > BAND_GAP));
+  const walk = (w: Walk, u: Unplaced): Walk | null => {
+    const n = Math.max(1, Math.round(u.len)), ds = u.len / n, out: Walk = { x: w.x, z: w.z, h: w.h, s: w.s, pts: [] };
+    for (let i = 0; i < n; i++) {
+      const k = u.type === 'c' ? u.dir * lerp(u.k0, u.k1, (i + 0.5) / n) / u.rad : 0, m = out.h + k * ds * 0.5;
+      out.x += Math.sin(m) * ds; out.z -= Math.cos(m) * ds; out.h += k * ds; out.s += ds;
+      if ((i & 3) !== 3) continue;
+      if (!ok(out.x, out.z, out.h, out.s)) return null;
+      const cx = Math.floor(out.x / cell), cz = Math.floor(out.z / cell);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const l = cells.get(key((cx + a) * cell, (cz + b) * cell)); if (!l) continue;
+        for (const j of l) if (out.s - laid[j + 2]! > 120 && Math.hypot(out.x - laid[j]!, out.z - laid[j + 1]!) < DOME_APART) return null;
+      }
+      out.pts.push(out.x, out.z, out.s);
+    }
+    return out;
+  };
+  const keep = (w: Walk): Walk => {
+    for (let i = 0; i < w.pts.length; i += 3) { const k = key(w.pts[i]!, w.pts[i + 1]!); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(laid.length); laid.push(w.pts[i]!, w.pts[i + 1]!, w.pts[i + 2]!); }
+    return w;
+  };
+  const segs: Seg[] = []; let len = 0;
+  const push = (u: Unplaced): void => { const s = u as Seg; s.s0 = len; len += s.len; s.s1 = len; segs.push(s); };
+  const first: Unplaced = { type: 's', len: startS + 50 + R() * 40 };
+  const start = walk({ x: 0, z: 0, h: 0, s: 0, pts: [] }, first);
+  if (!start) return null;
+  let at: Walk = keep(start); push(first);
+  const wsum = def.sev.reduce((a, b) => a + b, 0);
+  let lastDir = R() < 0.5 ? -1 : 1, misses = 0;
+  for (let guard = 0; guard < 1500 && misses < 40; guard++) {
+    let x = R() * wsum, sev = 0;
+    while (sev < 6 && (x -= def.sev[sev]!) > 0) sev++;
+    const c = CORNER[sev]!, ang = (c.a0 + R() * (c.a1 - c.a0)) * DEG;
+    const rad = c.r * (sev === 0 ? 0.96 + R() * 0.12 : 0.9 + R() * 0.22);
+    let k0 = 1, k1 = 1, shape: Corner['shape'] = '';
+    const q = R();
+    if (sev >= 2 && sev <= 5 && q < 0.14) { k0 = 0.6; shape = 't'; } else if (sev >= 2 && sev <= 5 && q < 0.24) { k1 = 0.6; shape = 'o'; }
+    const clen = ang * rad / ((k0 + k1) / 2);
+    let sl = R() < 0.26 ? 6 : 18 + Math.pow(R(), 1.8) * def.straight;
+    if (len + clen + sl > finishS - 60) { if (finishS - 60 - len < 90) break; sl = finishS - 60 - len - clen; if (sl < 6) continue; }
+    // off the middle of the band or heading away from along it: back toward the middle; else mostly the other way
+    // from the last corner
+    const off = g.right(at.x, at.z) / g.half, dev = turned(at.h - g.along(at.x, at.z)), want = -40 * DEG * clamp(off, -1, 1);
+    const dir = Math.abs(off) > 0.4 || Math.abs(dev) > 45 * DEG ? (want - dev > 0 ? 1 : -1) : R() < 0.6 ? -lastDir : lastDir;
+    let done = false;
+    for (const [d, l] of [[dir, sl], [dir, 6], [-dir, sl], [-dir, 6]] as const) {
+      const corner: Unplaced = { type: 'c', sev, dir: d, ang, rad, k0, k1, shape, len: clen }, straight: Unplaced = { type: 's', len: l };
+      const a = walk(at, corner), b: Walk | null = a && walk(a, straight);
+      if (!a || !b) continue;
+      keep(a); keep(b); push(corner); push(straight); at = b; lastDir = d; done = true;
+      break;
+    }
+    misses = done ? 0 : misses + 1;
+  }
+  if (finishS - 60 - len >= 90) return null;      // it ran into a corner before the stage was long enough
+  const last: Unplaced = { type: 's', len: total - len };
+  if (!walk(at, last)) return null;
+  push(last);
+  return { segs, total, startS, finishS, form: g.c };
+}
+// The road as traced, if it keeps to its band: traceLayout smooths the corners, and the road moves a little from where
+// layoutBand walked it.
+function inBand(tr: Trace | null, form: LandForm): Trace | null {
+  if (!tr) return null;
+  const g = guideOf(form);
+  for (let i = 0; i < tr.n; i += 4) if (Math.abs(g.right(tr.x[i]!, tr.z[i]!)) > g.half + 15) return null;
+  return tr;
+}
+
+/** How high a landform (StageDef.form) stands at (x, z), above the land around it. A crater: a bowl inside its rim,
+ *  a paraboloid, as a simple crater nearly is (quoted from memory; chosen as its shape), whose wall stands at
+ *  2 depth / radius where it meets the rim; outside it, the rim and its blanket of ejecta falling as the cube of the
+ *  distance from the middle (McGetchin et al. 1973, quoted from memory). Dunes: ridges along the corridor, each of the
+ *  shape cos² across its foot (chosen: Titan's dunes are seen from orbit, not in profile), its crest wandering and its
+ *  height between 0.8 and 1 of `height` along it (chosen). */
+export function formHeight(st: Road, x: number, z: number): number {
+  const f = st.def.form, c = st.form;
+  if (!f || !c) return 0;
+  if (f.kind === 'crater') {
+    const R = f.diameter / 2, r = Math.hypot(x - c.x, z - c.z), u = r / R;
+    return r < R ? f.rim - f.depth * (1 - u * u) : f.rim / (u * u * u);
+  }
+  const a = x - c.x - f.spacing / 2, k = Math.round(a / f.spacing), m = a - k * f.spacing - f.wander * noise1((z - c.z) / 1800, st.seed + 40 + k);
+  if (Math.abs(m) >= f.width / 2) return 0;
+  const q = Math.cos(Math.PI * m / f.width);
+  return f.height * (0.9 + 0.1 * noise1((z - c.z) / 2500, st.seed + 70 + k)) * q * q;
+}
+/** How much of the far land's hills stand at (x, z) (render/far-land.ts): none in a crater's bowl, and none among dunes,
+ *  which are the relief there. */
+export function formHills(st: Road, x: number, z: number): number {
+  const f = st.def.form, c = st.form;
+  if (!f || !c) return 1;
+  if (f.kind === 'dunes') return 0;
+  return smooth(0.9, 1.4, Math.hypot(x - c.x, z - c.z) / (f.diameter / 2));
+}
+
 // Follows the layout metre by metre. Returns null if the road comes too close to itself.
 function traceLayout(lay: Layout): Trace | null {
   const n = Math.ceil(lay.total) + 1, k = new Float32Array(n);
@@ -531,6 +689,7 @@ export function buildStage(def: StageDef): Road {
   for (let attempt = 0; attempt < 500 && !tr; attempt++) {
     seed = def.seed * 1000 + attempt;
     if (def.dome) { lay = layoutDome(def, seed) ?? undefined; tr = lay ? insideDome(traceLayout(lay), lay.dome!, def.dome) : null; }
+    else if (def.form) { lay = layoutBand(def, def.form, seed) ?? undefined; tr = lay ? inBand(traceLayout(lay), def.form) : null; }
     else { lay = layoutStage(def, seed); tr = traceLayout(lay); }
   }
   if (!tr || !lay) throw new Error('no layout for ' + def.id);
@@ -582,6 +741,7 @@ export function buildStage(def: StageDef): Road {
   if (parts) partsRoad(st, parts, lay.segs);
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
+  if (lay.form) st.form = { x: lay.form[0] - minX + margin, z: lay.form[1] - minZ + margin };
 
   hashRoad(st);
   if (def.patches) st.patch = buildPatches(st, def.patches);

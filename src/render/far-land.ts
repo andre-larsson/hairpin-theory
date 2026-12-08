@@ -5,7 +5,7 @@
 // Where it meets the land of the stage it takes that land's height, and lies a little under it. Typed arrays only.
 
 import { fbm2, noise2, smooth } from '../sim/util.ts';
-import { gridH, valleyWall, type Stage } from '../sim/stage.ts';
+import { formHeight, formHills, gridH, valleyWall, type Stage } from '../sim/stage.ts';
 import { MeshB } from './mesh.ts';
 import type { ChunkedMesh, Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
@@ -31,18 +31,22 @@ export function buildFarLand(st: Stage): ChunkedMesh | null {
       rx.push(st.px[b]! + ux * k, st.px[a]! - ux * k); rz.push(st.pz[b]! + uz * k, st.pz[a]! - uz * k); ry.push(st.py[b]! + fall * k, st.py[a]! - fall * k);
     }
   }
+  // a landform: its height at those places on the road, carried out alike, and its own height here
+  const form = st.form ? rx.map((x, k) => formHeight(st, x, rz[k]!)) : null;
   const h = new Float32Array(nx * nz), near = new Float32Array(nx * nz), corr = new Float32Array(nx * nz), known = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * C, z = z0 + j * C, o = i + j * nx;
-    let sw = 0, sy = 0, best = Infinity;
+    let sw = 0, sy = 0, sf = 0, best = Infinity;
     for (let k = 0; k < rx.length; k++) {
       const dx = x - rx[k]!, dz = z - rz[k]!, d2 = dx * dx + dz * dz, w = 1 / ((d2 + 1e4) * (d2 + 1e4));
       sw += w; sy += w * ry[k]!; if (d2 < best) best = d2;
+      if (form) sf += w * form[k]!;
     }
     const d = Math.sqrt(best);
     const N = def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23);
     const hills = def.relief * 4 * (0.6 + fbm2(x / 1400, z / 1400, seed + 91, 3)) * smooth(200, 1600, d);
-    h[o] = sy / sw + N + 11 * smooth(95, 170, d) + hills + (def.valley ? valleyWall(def.valley, d) : 0);
+    h[o] = form ? sy / sw + N + 11 * smooth(95, 170, d) + hills * formHills(st, x, z) + formHeight(st, x, z) - sf / sw
+      : sy / sw + N + 11 * smooth(95, 170, d) + hills + (def.valley ? valleyWall(def.valley, d) : 0);
     near[o] = gridH(st, x, z);
     if (near[o] === near[o]) { corr[o] = near[o]! - h[o]!; known[o] = 1; }
   }
