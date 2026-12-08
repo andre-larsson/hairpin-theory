@@ -178,10 +178,20 @@ interface Layout {
   /** A stack of hairpins up a slope: where it climbs, and its corners. */ lacets?: { s0: number; s1: number; grade: number; corners: Corner[] };
 }
 interface Trace { n: number; k: Float32Array; x: Float64Array; z: Float64Array; phi: Float64Array }
-export interface Crest { s: number; h: number; w: number; jump?: boolean; corner?: Corner }
+/** A crest: its top, its height and its half-length (shaped as cos² over ±w), and the corner it is on, if it is. Whether
+ *  it is a jump depends on the speed and the gravity: the pace says (pace.ts: Pace.jumps). */
+export interface Crest { s: number; h: number; w: number; corner?: Corner }
+/** The speed at which a car leaves the ground at the top of a crest: where v²κ = g, with κ = h π² / 2w² its curvature
+ *  there. */
+export const liftSpeed = (c: Crest, gravity: number): number => c.w / Math.PI * Math.sqrt(2 * gravity / c.h);
 /** What the co-driver calls a surface. */
 export const SURFACE_NAMES: Record<Surface, string> = { gravel: 'GRAVEL', snow: 'SNOW', tarmac: 'TARMAC' };
-export interface Note { s: number; s1: number; kind: 'turn' | 'crest' | 'finish' | 'dip' | 'bumps' | 'narrow' | 'bridge' | 'surface'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string }
+export interface Note {
+  s: number; s1: number; kind: 'turn' | 'crest' | 'finish' | 'dip' | 'bumps' | 'narrow' | 'bridge' | 'surface'; dir: number; sev?: number; text: string; sub: string; dist: number; link?: boolean; icon: string; spoken: string;
+  /** The crest that the note is of, or that its corner is over: its place in Road.crests. The race calls it a jump or a
+   *  crest by its pace (race.ts: callsOf). */
+  crest?: number;
+}
 /** A point of the road: where it is, which way it runs, how wide it is, and the sample before it. */
 export interface RoadPoint { x: number; y: number; z: number; tx: number; tz: number; hw: number; i: number }
 /** What projectStage writes: the road sample before the point (below 0: nowhere near), how far to the next, the offset to the right, the station. */
@@ -535,7 +545,7 @@ export function buildStage(def: StageDef): Road {
   for (let i = straights.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = straights[i]!; straights[i] = straights[j]!; straights[j] = t; }
   for (const g of straights.slice(0, def.crests)) {
     const h = 0.9 + R() * 0.7, w = 17 + R() * 6;
-    crests.push({ s: g.s0 + g.len * (0.4 + R() * 0.25), h, w, jump: h / w > 0.065 });
+    crests.push({ s: g.s0 + g.len * (0.4 + R() * 0.25), h, w });
   }
   for (const g of lay.segs) if (g.type === 'c' && g.sev >= 4 && R() < 0.16) { crests.push({ s: (g.s0 + g.s1) / 2, h: 0.55 + R() * 0.35, w: 18, corner: g }); g.crest = true; }
   crests.sort((a, b) => a.s - b.s);
@@ -683,6 +693,7 @@ function buildNotes(st: Road): void {
     const sub: string[] = [];
     if (g.shape === 't') sub.push('TIGHTENS'); else if (g.shape === 'o') sub.push('OPENS');
     if (g.len > 85 && g.sev >= 2) sub.push('LONG');
+    const crest = g.crest ? st.crests.findIndex(c => c.corner === g) : -1;
     if (g.crest) sub.push('OVER CREST');
     if (g.cut) sub.push(g.cut === 'cut' ? 'CUT' : 'DON\'T CUT');
     if (g.junction) sub.push('AT JUNCTION');
@@ -693,9 +704,9 @@ function buildNotes(st: Road): void {
     const dist = gap > 70 ? clamp(Math.round(gap / 50) * 50, 50, 400) : 0;
     if (sub.length) spoken += ' ' + sub.join(' ').toLowerCase();
     if (dist) spoken += ', ' + dist;
-    notes.push({ s: g.s0, s1: g.s1, kind: 'turn', dir: g.dir, sev: g.sev, text, sub: sub.join(' · '), dist, link, icon, spoken: (link ? 'into ' : '') + spoken });
+    notes.push({ s: g.s0, s1: g.s1, kind: 'turn', dir: g.dir, sev: g.sev, text, sub: sub.join(' · '), dist, link, icon, spoken: (link ? 'into ' : '') + spoken, ...(crest >= 0 ? { crest } : {}) });
   });
-  for (const c of st.crests) if (!c.corner) notes.push({ s: c.s - c.w * 0.9, s1: c.s + c.w * 0.5, kind: 'crest', dir: 0, text: c.jump ? 'JUMP' : 'CREST', sub: '', dist: 0, icon: 'crest', spoken: c.jump ? 'jump' : 'crest' });
+  st.crests.forEach((c, crest) => { if (!c.corner) notes.push({ s: c.s - c.w * 0.9, s1: c.s + c.w * 0.5, kind: 'crest', dir: 0, text: 'CREST', sub: '', dist: 0, icon: 'crest', spoken: 'crest', crest }); });
   const p = st.parts;
   if (p) {
     const part = (s: number, s1: number, kind: Note['kind'], text: string, spoken: string): void => { notes.push({ s, s1, kind, dir: 0, text, sub: '', dist: 0, icon: kind, spoken }); };

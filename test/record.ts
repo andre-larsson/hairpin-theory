@@ -34,7 +34,7 @@ export interface RefRace {
 export interface RefDrive { finishTick: number | null; end: Row; checkpoints: Row[]; events: Row[]; digest: string }
 export interface RefStage {
   id: string; surface: string; seed: number;
-  stage: { samples: number; startS: number; finishS: number; refTime: number; digest: string; road: Row[] };
+  stage: { samples: number; startS: number; finishS: number; refTime: number; jumps: number[]; digest: string; road: Row[] };
   notes: Row[];
   drive: RefDrive;
   world: ReturnType<typeof worldOf>;
@@ -148,7 +148,7 @@ const noteRows = (st: Road): unknown[][] => st.notes.map(n => [n.s, n.s1, n.kind
 
 export function roadOf(st: Stage, pc: Pace): RefStage['stage'] {
   return {
-    samples: st.n, startS: st.startS, finishS: st.finishS, refTime: pc.refTime,
+    samples: st.n, startS: st.startS, finishS: st.finishS, refTime: pc.refTime, jumps: pc.jumps.map(j => j ? 1 : 0),
     digest: digest(st.px, st.py, st.pz, st.hw, pc.vref),
     road: sampled(st).map(i => [i, st.px[i]!, st.py[i]!, st.pz[i]!, st.hw[i]!, pc.vref[i]!]),
   };
@@ -164,7 +164,7 @@ export function worldOf(st: Stage) {
     layoutSeed: st.seed, length: st.length, sizeX: st.sizeX, sizeZ: st.sizeZ, heading0: st.heading0,
     shape: digest(st.tx, st.tz, st.kap, st.bank, st.dl, st.dr),
     segments: { count: segs.length, digest: digest(segs.flat()) },
-    crests: st.crests.map((c): Row => [c.s, c.h, c.w, c.jump ? 1 : 0, c.corner ? 1 : 0]),
+    crests: st.crests.map((c): Row => [c.s, c.h, c.w, c.corner ? 1 : 0]),
     notes: textDigest(noteRows(st)),
     // the ground 30 m right of the road
     grid: { nx: g.nx, nz: g.nz, digest: digest(g.h, g.dm), ground: sampled(st).map((i): Row => { const x = st.px[i]! - st.tz[i]! * 30, z = st.pz[i]! + st.tx[i]! * 30; return [i, x, z, gridH(st, x, z)]; }) },
@@ -257,7 +257,7 @@ export function runOf(st: Stage, sc: RunDef | RefRun, seen: { handbrakeSpeed: nu
 
 const PHASE = { countdown: 0, run: 1, finish: 2, done: 3 };
 /** The numbers of the race, in the order of columns.raceState. */
-const raceState = (r: Race): number[] => [PHASE[r.phase], r.count, r.time, r.penalty, r.noteI, r.splits.length, r.flipT, r.idleT, r.wrongT, r.finishT, ...r.called.map(n => r.st.notes.indexOf(n))];
+const raceState = (r: Race): number[] => [PHASE[r.phase], r.count, r.time, r.penalty, r.noteI, r.splits.length, r.flipT, r.idleT, r.wrongT, r.finishT, ...r.called.map(n => r.notes.indexOf(n))];
 const raceEventRow = (t: number, e: RaceEvent): Row =>
   e.type === 'count' ? [t, 'count', e.n] : e.type === 'note' ? [t, 'note', e.note.spoken] : e.type === 'hit' ? [t, 'hit', e.v] : e.type === 'reset' ? [t, 'reset', e.why]
     : e.type === 'split' ? [t, 'split', e.index, e.time] : e.type === 'finish' ? [t, 'finish', e.time] : [t, e.type];
@@ -378,7 +378,7 @@ export function record(): Reference {
       checkpoints: ['tick', 'x', 'y', 'z', 'qx', 'qy', 'qz', 'qw', 's', 'rpm', 'gear'],
       events: ['tick', 'type', 'speed', 'ground'],
       ground: ['sample', 'x', 'z', 'height'],
-      crests: ['s', 'height', 'halfLength', 'jump', 'onCorner'],
+      crests: ['s', 'height', 'halfLength', 'onCorner'],
       gates: ['s', 'halfWidth', 'groundLeft', 'groundRight'],
       runScript: ['fromTick', 'toTick', 'steer', 'throttle', 'brake', 'analog', 'handbrake'],
       runShifts: ['tick', 'direction'],

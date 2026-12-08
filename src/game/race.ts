@@ -40,8 +40,9 @@ export interface Race {
   count: number;
   /** Seconds driven since GO, without the penalties, and the penalties. */
   time: number; penalty: number;
-  /** The next pacenote to call, and the notes that are called and not yet passed, in the order of the road. */
-  noteI: number; called: Note[];
+  /** The pacenotes as this car is called them (callsOf), the next one to call, and the notes that are called and not yet
+   *  passed, in the order of the road. */
+  notes: Note[]; noteI: number; called: Note[];
   /** The time, penalties included, at one third and at two thirds of the stage. */
   splits: number[];
   /** For how long the car has been on its side or roof, standing where it should not, and going the wrong way. */
@@ -59,13 +60,22 @@ export interface Race {
  *  a car whose engine cannot run in the world's air: see `engineRuns`. */
 export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options): Race {
   if (!engineRuns(vehicle, env)) throw new RangeError(`the engine of the ${vehicle.name.toLowerCase()} car cannot run in the air of ${env.id}`);
-  const car = makeCar(st, vehicle, env);
+  const car = makeCar(st, vehicle, env), pace = buildPace(st, vehicle, env);
   placeCar(car, st.startS - START_BACK, 0); car.hold = true;
   return {
-    st, car, pace: buildPace(st, vehicle, env), opt,
+    st, car, pace, opt, notes: callsOf(st.notes, pace),
     phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [],
     flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], result: null,
   };
+}
+
+/** The stage's pacenotes as the co-driver calls them for a car at its pace: a crest that throws it at that pace is a
+ *  jump (pace.ts: Pace.jumps), and a corner over such a crest is over a jump. */
+export function callsOf(notes: readonly Note[], pace: Pace): Note[] {
+  return notes.map(n => {
+    if (n.crest === undefined || !pace.jumps[n.crest]) return n;
+    return n.kind === 'crest' ? { ...n, text: 'JUMP', spoken: 'jump' } : { ...n, sub: n.sub.replace('OVER CREST', 'OVER JUMP'), spoken: n.spoken.replace('over crest', 'over jump') };
+  });
 }
 
 /** The clock as the driver sees it: the time driven and the penalties. */
@@ -131,7 +141,7 @@ function run(r: Race, input: Input, dt: number): void {
   carStep(car, input, dt, r.opt); carEvents(r);
   r.time += dt;
   // pacenotes: called earlier the faster the car goes
-  const notes = st.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175);
+  const notes = r.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175);
   while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
   // splits

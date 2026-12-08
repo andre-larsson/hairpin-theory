@@ -3,7 +3,7 @@
 // From Loose Gravel's 03-stage.js (buildSpeedProfile).
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
-import { DIP_LOAD, DS, GROUND, WET, lineGrip, type Road } from './stage.ts';
+import { DIP_LOAD, DS, GROUND, WET, liftSpeed, lineGrip, type Road } from './stage.ts';
 import { OTHER_SURFACE, breath, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
@@ -11,12 +11,14 @@ export interface Pace {
   vref: Float32Array;
   /** The time from the start line to the finish line at those speeds, s. */
   refTime: number;
+  /** For each crest of the road (Road.crests), whether the car leaves the ground over it at these speeds: a jump. */
+  jumps: boolean[];
 }
 
 // Shares of the grip that the reference speeds use in a corner and on the brakes. The share under power is the vehicle's.
 const LATERAL = 0.86, BRAKING = 0.72;
-// The speed over a crest that throws the car, and over one that does not, under CALIBRATION_GRAVITY.
-const JUMP_SPEED = 30, CREST_SPEED = 36;
+// The speed over a jump, and the most over a crest, under CALIBRATION_GRAVITY (Loose Gravel's).
+export const JUMP_SPEED = 30, CREST_SPEED = 36;
 
 export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
@@ -36,7 +38,17 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
     for (let i = Math.ceil(change.s / DS); i < n; i++) f[i] = f[i]! * other;
   }
   for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
-  for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
+  // A crest is a jump where the car leaves the ground at the speed the pace takes jumps, as the corner there allows:
+  // where v²κ > g at its top (stage.ts: liftSpeed). The pace takes a jump at that speed, and any other crest no faster
+  // than the crest speed, nor than the speed at which it would leave the ground: so a crest that is not called a jump
+  // does not throw the car at the pace. The speed at which a car leaves the ground goes with the square root of the
+  // gravity, as the pace's speeds over a crest do, so a crest is a jump on every world, but where a corner sets the
+  // speed, which the car and the world do.
+  const jumps = st.crests.map(c => Math.min(v[Math.round(c.s / DS)]!, JUMP_SPEED * crest) > liftSpeed(c, g));
+  st.crests.forEach((c, k) => {
+    const i = Math.round(c.s / DS), most = jumps[k] ? JUMP_SPEED * crest : Math.min(CREST_SPEED * crest, liftSpeed(c, g));
+    for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
+  });
   // a dip, whose bottom bends the road up by κ = h π² / 2w²: no faster than adds DIP_LOAD times the gravity to the load
   if (st.parts) for (const d of st.parts.dips) {
     const i = Math.round(d.s / DS), most = Math.sqrt(DIP_LOAD * g * 2 * d.w * d.w / (d.h * Math.PI * Math.PI));
@@ -47,5 +59,5 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
   let t = 0;
   for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
-  return { vref: v, refTime: t };
+  return { vref: v, refTime: t, jumps };
 }

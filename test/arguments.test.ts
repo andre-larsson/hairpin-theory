@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { EARTH, type Environment } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { qFromHeading } from '../src/sim/util.ts';
-import { DS, STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/stage.ts';
+import { DS, STAGES, groundAt, liftSpeed, roadAt, type Ground, type Stage } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { autoDrive, carShift, carStep, makeCar, placeCar, steerLock, type Car, type Input, type Options } from '../src/sim/physics.ts';
@@ -145,12 +145,15 @@ test('the reference speeds follow the gravity, the oxygen, the mass, the power a
       assert.ok(v1 * v1 - v0 * v0 <= (2 * grip * 0.62 * DS + 0.01) * slack, `${env.id}, sample ${i}: the throttle`);
     }
   }
-  // over a crest, the speed that flies the same path: 36 m/s on Earth, or 30 where the crest throws the car
-  for (const c of st.crests) {
-    const i = Math.round(c.s / DS), cap = c.jump ? 30 : 36;
-    assert.ok(earth.vref[i]! <= cap && moon.vref[i]! <= cap * ratio * 1.000001, 'the crest at ' + c.s);
-  }
-  assert.ok(st.crests.some(c => Math.abs(moon.vref[Math.round(c.s / DS)]! / ((c.jump ? 30 : 36) * ratio) - 1) < 1e-6), 'on the Moon a crest sets the speed');
+  // over a crest, the speed that flies the same path: 30 m/s on Earth over a jump, and over a crest no more than 36 nor
+  // than the speed at which it would throw the car
+  const capOf = (k: number, g: number): number => earth.jumps[k] ? 30 : Math.min(36, liftSpeed(st.crests[k]!, g) / Math.sqrt(g / 9.81));
+  assert.deepEqual(moon.jumps, earth.jumps, 'the same jumps on the Moon');
+  st.crests.forEach((c, k) => {
+    const i = Math.round(c.s / DS), cap = capOf(k, 9.81);
+    assert.ok(earth.vref[i]! <= cap * 1.000001 && moon.vref[i]! <= cap * ratio * 1.000001, 'the crest at ' + c.s);
+  });
+  assert.ok(st.crests.some((c, k) => Math.abs(moon.vref[Math.round(c.s / DS)]! / (capOf(k, 9.81) * ratio) - 1) < 1e-6), 'on the Moon a crest sets the speed');
   const slowTop = buildPace(st, { ...RALLY_CAR, paceTop: 30 }, EARTH);
   assert.ok(Math.max(...slowTop.vref) <= 30 && Math.max(...earth.vref) > 40);
   assert.ok(buildPace(st, { ...RALLY_CAR, mass: RALLY_CAR.mass * 1.4 }, EARTH).refTime > earth.refTime, 'a heavier car is slower out of the corners');
