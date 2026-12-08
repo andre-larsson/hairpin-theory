@@ -55,8 +55,11 @@ test('its valley\'s walls rise beside the road, and the valley goes on past both
 });
 
 test('the autopilot drives it in every car with no reset and no damage, with the brakes hotter than on any flat stage', () => {
+  // the descent itself, without its ice and its damp (test/patches.test.ts drives it with them): over the ice the pace
+  // is slower, and the brakes of the rear-wheel-drive car stay at 297 °C
+  const bare: Stage = { ...st, patch: undefined };
   for (const vehicle of VEHICLES) {
-    const r = createRace(st, vehicle, EARTH, { aids: true, auto: true }), drive = autopilot(0.9);
+    const r = createRace(bare, vehicle, EARTH, { aids: true, auto: true }), drive = autopilot(0.9);
     let t = 0, resets = 0, hot = 0;
     while (r.phase !== 'done' && t < 60000) {
       raceStep(r, r.phase === 'run' ? drive(r) : IDLE, STEP); t++;
@@ -74,6 +77,6 @@ test('the autopilot drives it in every car with no reset and no damage, with the
     for (let i = 0; i < 300; i++) { raceStep(r, IDLE, STEP); r.events.length = 0; }
     const s = r.car.s;
     for (let i = 0; i < 600; i++) { raceStep(r, IDLE, STEP); r.events.length = 0; }
-    assert.ok(Math.abs(r.car.s - s) < 0.5 && r.car.s > st.finishS && r.car.s < st.length, `${vehicle.id}: parked at ${(r.car.s - st.finishS).toFixed(1)} m past the finish, and moved ${(r.car.s - s).toFixed(2)} m in 10 s`);
+    assert.ok(Math.abs(r.car.s - s) < 0.5 && r.car.s > bare.finishS && r.car.s < bare.length, `${vehicle.id}: parked at ${(r.car.s - bare.finishS).toFixed(1)} m past the finish, and moved ${(r.car.s - s).toFixed(2)} m in 10 s`);
   }
 });

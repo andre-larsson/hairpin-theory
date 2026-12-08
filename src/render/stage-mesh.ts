@@ -3,7 +3,7 @@
 // hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, RIB, gridH, groundAt, ribbonProfile, roadAt, type Ground, type Stage } from '../sim/stage.ts';
+import { DS, LINE_HALF, RIB, gridH, groundAt, ribbonProfile, roadAt, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, themeOf } from './theme.ts';
@@ -39,6 +39,13 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     if (mb.ni > start) chunks.push({ key: cx + cz * cwid, x: (cx + 0.5) * st.chunkSize, y: (lo + hi) / 2, z: (cz + 0.5) * st.chunkSize, r: st.chunkSize * 0.75 + (hi - lo) / 2 + 22, off: start, count: mb.ni - start });
   }
   return { mesh: mb.data(), chunks };
+}
+
+/** How a road's surface map looks at sample i, d m right of the middle: loose stuff beside the swept line lighter, the
+ *  line darker, ice pale, mud and damp dark. */
+function patchTint(st: Stage, i: number, d: number): number {
+  const p = st.patch!, off = smooth(LINE_HALF, LINE_HALF + 1, Math.abs(d - p.line[i]!)) * p.loose;
+  return (1 - 0.06 * p.loose + 0.16 * off) * (1 + 0.45 * p.ice[i]!) * (1 - 0.4 * p.mud[i]!) * (1 - 0.25 * p.damp * p.shade[i]!);
 }
 
 // The road ribbon: road surface, verges and ditches, following every road sample.
@@ -84,7 +91,7 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
     }
     for (let k = 9; k <= 15; k++) {      // road
       const q = (k - 12) / 3, edge = 1 - 0.1 * q * q;
-      emit(i, k, th.road, th.road, 0, (k - 9) / 6, s / 6.4, wear * edge);
+      emit(i, k, th.road, th.road, 0, (k - 9) / 6, s / 6.4, wear * edge * (st.patch ? patchTint(st, i, hw * q) : 1));
     }
     for (let k = 16; k <= 24; k++) {     // right verge
       const o = (i * NK + k) * 3, e = (k >= 23 ? RIB : hw + VERGE_E[k - 16]!) - hw;

@@ -9,7 +9,7 @@
 import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
-import { DS, groundAt, groundOf, projectStage, roadAt, type Ground, type GroundZone, type Stage } from './stage.ts';
+import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
 import { WING_E, breath, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
@@ -82,7 +82,7 @@ export interface Car {
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
 export interface Options { aids: boolean; auto: boolean }
 /** Where one wheel meets the ground, for the length of one substep. */
-interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
+interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
 const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, LOCK_SLIP = 0.62, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
@@ -335,6 +335,7 @@ function spinLimit(u: number, v: number, dir: number, kp: number, floor: number)
 }
 
 const _ct = [{}, {}, {}, {}] as [Contact, Contact, Contact, Contact];
+const _under = {} as Underfoot;
 const _braked = new Float64Array(4);      // the heat that each wheel's brake took in this substep, J
 const _om0 = new Float64Array(4);         // each wheel's spin at the start of the substep, rad/s
 function carSub(c: Car, dt: number, opt: Options): void {
@@ -412,15 +413,19 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const gx = wx - ux * t, gz = wz - uz * t;
       groundAt(st, gx, gz, _g.i, _g);
       const zone = _g.zone, ground = c.ground[zone]!;
-      const gh = _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
+      // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)
+      const under = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under) : null;
+      const gh = under ? _g.h - under.dip + (ground.rough + under.rough) * noise2(gx * 0.8, gz * 0.8, 9) : _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
       t = (wy - gh) / uy; w.hint = _g.i; w.zone = _g.zone;
       const comp = w.free + sp.R - FLAT_DROP * c.parts.flat[i]! - t;      // a flat tyre: the rim sits lower
       if (comp > 0 && gh === gh) {
         const hint = _g.i, e = 0.4, h1 = groundAt(st, gx + e, gz, hint, _g2).h, h2 = groundAt(st, gx, gz + e, hint, _g2).h;
         let nx = (_g.h - h1) / e, ny = 1, nz = (_g.h - h2) / e; if (nx !== nx || nz !== nz) { nx = 0; nz = 0; }
+        if (under && under.dipSlope) { nx -= under.dipSlope * st.tz[hint]!; nz += under.dipSlope * st.tx[hint]!; }      // a rut's sides, across the road
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.nx = nx; ct.ny = ny; ct.nz = nz;
+        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1;
+        if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
         const vn = ct.vx * nx + ct.vy * ny + ct.vz * nz;
@@ -466,7 +471,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx;      // to the wheel's right
     const vlong = ct.vx * dx + ct.vy * dy + ct.vz * dz, vlat = ct.vx * sx + ct.vy * sy + ct.vz * sz;
     const vden = Math.max(Math.abs(vlong), 2.5);
-    const flat = c.parts.flat[i]!, fmax = S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat);      // a little less grip in front: at the limit the nose runs wide before the tail comes round
+    const flat = c.parts.flat[i]!, fmax = S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat) * ct.grip;      // a little less grip in front: at the limit the nose runs wide before the tail comes round
     // relaxation: the sideways slip that the tread has built, which follows the slip of the ground under it
     const rolled = dt * Math.max(Math.hypot(vlong, vlat), RELAX_FLOOR * c.speedScale) / sp.R;
     w.lagY += (vlat / vden / S.tanAp - w.lagY) * Math.min(1, rolled / (1 + rolled / 2));
@@ -703,11 +708,19 @@ function collideObstacles(c: Car): void {
   }
 }
 
+/** The offset of a road's swept line at s, m to the right of its middle. */
+function lineOffset(st: Stage, s: number): number {
+  const l = st.patch!.line, f = clamp(s / DS, 0, st.n - 1.001), i = Math.floor(f);
+  return l[i]! + (l[i + 1]! - l[i]!) * (f - i);
+}
+
 // A driver for the tests, the menu and the run-off after the finish. Its times and its speeds were chosen on Earth:
 // here it looks as far ahead, and answers a speed that is as wrong for the gravity as hard, as it does there.
 export function autoDrive(c: Car, pace: Pace, skill: number): Input {
-  const st = c.st, k = c.speedScale, v = Math.max(0, c.speedF), q = roadAt(st, c.s + 7 + v * (0.42 / k));
-  const dx = q.x - c.pos[0], dz = q.z - c.pos[2];
+  const st = c.st, k = c.speedScale, v = Math.max(0, c.speedF), ahead = c.s + 7 + v * (0.42 / k), q = roadAt(st, ahead);
+  // on a road with a surface map it keeps to the swept line, where the grip is
+  const off = st.patch ? lineOffset(st, ahead) : 0;
+  const dx = q.x - q.tz * off - c.pos[0], dz = q.z + q.tx * off - c.pos[2];
   const ang = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
   const lock = steerLock(c, v);
   const i = clamp(Math.round((c.s + 3 + v * (0.2 / k)) / DS), 0, st.n - 1), vt = pace.vref[i]! * skill;

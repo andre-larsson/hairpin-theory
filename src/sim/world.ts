@@ -6,7 +6,7 @@
 
 import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { buildStage, groundAt, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DS, buildStage, groundAt, projectStage, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -251,5 +251,31 @@ export function generateStage(def: StageDef, world: Land = EARTH_LAND): Stage {
   st.land = land;
   buildTerrain(st, land);
   buildScenery(st, land);
+  // ice lies only where snow can, and mud needs the water that plants need; the shade is the trees'
+  if (st.patch && !land.snow) st.patch.ice.fill(0);
+  if (st.patch && !land.plants) st.patch.mud.fill(0);
+  if (st.patch?.damp) shadeOf(st);
   return st;
+}
+
+/** The shade of the trees on the road, sample by sample, for a road that stays damp under them: a tree within 12 m
+ *  of the road shades the 10 m of it nearest to it, and five such trees make full shade. */
+function shadeOf(st: Stage): void {
+  const p = st.patch!, sum = new Float32Array(st.n), g = { i: -1, t: 0, d: 0, s: 0 };
+  for (const kind of ['spruce', 'birch'] as const) {
+    const a = st.inst[kind], data = a.data;
+    for (let k = 0; k < a.count; k++) {
+      if (data[k * 8 + 3]! < 0.5) continue;      // a sapling shades nothing
+      projectStage(st, data[k * 8]!, data[k * 8 + 2]!, -1, g);
+      if (g.i < 0 || Math.abs(g.d) > 12) continue;
+      for (let j = Math.max(0, g.i - 2); j <= Math.min(st.n - 1, g.i + 3); j++) sum[j]! += 1;
+    }
+  }
+  // smoothed along the road over 10 m each way
+  const W = Math.round(10 / DS);
+  for (let i = 0; i < st.n; i++) {
+    let m = 0, c = 0;
+    for (let j = Math.max(0, i - W); j <= Math.min(st.n - 1, i + W); j++) { m += sum[j]!; c++; }
+    p.shade[i] = Math.min(1, m / c / 5);
+  }
 }

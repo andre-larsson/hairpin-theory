@@ -3,7 +3,7 @@
 // From Loose Gravel's 03-stage.js (buildSpeedProfile).
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
-import { DS, type Road } from './stage.ts';
+import { DS, lineGrip, type Road } from './stage.ts';
 import { breath, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
@@ -23,11 +23,13 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
-  for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(Math.abs(st.kap[i]!), 1e-4)));
+  // On a road with a surface map, the grip that is left on the swept line at each sample (stage.ts: lineGrip).
+  const p = st.patch, f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu)) : null;
+  for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   for (const c of st.crests) { const i = Math.round(c.s / DS); for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, c.jump ? JUMP_SPEED * crest : CREST_SPEED * crest); }
-  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * aBrake * DS));
+  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));
   v[0] = Math.min(v[0]!, 3 * crest);
-  for (let i = 1; i < n; i++) { const a = Math.min(mu * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
+  for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
   let t = 0;
   for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
   return { vref: v, refTime: t };

@@ -21,6 +21,95 @@ export interface StageDef {
   /** A road down a valley: its walls rise beside the road from 30 m off it, at `grade` where they are steepest, toward
    *  `height` m above it (valleyWall). The far land carries the valley on past both ends of the road. */
   valley?: { grade: number; height: number };
+  /** A road whose surface changes along it and across it (see PatchDef). With none, it is the same everywhere. */
+  patches?: PatchDef;
+}
+/** How a road's surface changes along it and across it. Each is a share, from 0 (none) to 1.
+ *  loose: beside the line that the cars sweep clean lies loose stuff, as loose as a verge's at 1.
+ *  ice: of the road's length, the share under patches of ice.  mud: of the dips in the road, the share that hold mud.
+ *  damp: under trees the road stays damp: of its grip, the share lost where they stand thickest.
+ *  ruts: the depth of the two ruts that the cars' wheels wear along the swept line, m. */
+export interface PatchDef { loose?: number; ice?: number; mud?: number; damp?: number; ruts?: number }
+/** A road's surface, sample by sample (buildPatches): the offset of the swept line, m, to the right; how much of a patch
+ *  of ice, of mud and of shade lies there, 0 to 1; and how loose it is beside the line. */
+export interface PatchMap { line: Float32Array; ice: Float32Array; mud: Float32Array; shade: Float32Array; loose: number; damp: number; ruts: number }
+// The grip of a tyre on ice and in mud, whatever it grips elsewhere. Rubber on ice grips about 0.1 near melting and up
+// to about 0.3 colder; mud about 0.3 to 0.4: these are chosen within those ranges.
+export const MU_ICE = 0.2, MU_MUD = 0.35;
+/** The ground in mud: as deep as a snow course's verge, rougher and heaped as loose gravel is. */
+const MUD_DRAG = 40, MUD_ROUGH = 0.015, MUD_HEAP = 0.36;
+/** What the surface map makes of the ground at one point: the share of the grip that is left there, what it adds to
+ *  the ground's drag and roughness, the heap there if it is more than the ground's, and how deep a rut is there and
+ *  how it slopes across the road (dip, m, and its change with d, m per m). */
+export interface Underfoot { grip: number; drag: number; rough: number; heap: number; dip: number; dipSlope: number }
+/** The swept line is as wide as a car's track and its tyres: the loose stuff begins LINE_HALF m from its middle, and
+ *  lies fully a metre further out. */
+export const LINE_HALF = 1.1;
+/** The ruts run RUT_APART m either side of the swept line (half a car's track), each RUT_HALF m from its bottom to its
+ *  edges, shaped as (1 - u²)², which has no corner at the bottom or the edges. */
+export const RUT_APART = 0.75, RUT_HALF = 0.25;
+
+/** Where the swept line runs, `d` m from the middle at the point (i, t) of the road, and how far a point is from it. */
+const lineAt = (p: PatchMap, i: number, t: number): number => p.line[i]! + ((p.line[i + 1] ?? p.line[i]!) - p.line[i]!) * t;
+const at = (a: Float32Array, i: number, t: number): number => a[i]! + ((a[i + 1] ?? a[i]!) - a[i]!) * t;
+
+/** The surface map at the point (i, t, d) of the road, in `zone`, for a tyre that grips `mu` on that zone and
+ *  `verge` on the verge. */
+export function underfoot(p: PatchMap, i: number, t: number, d: number, zone: number, mu: number, verge: number, out: Underfoot): Underfoot {
+  let f = 1;
+  out.drag = 0; out.rough = 0; out.heap = 0; out.dip = 0; out.dipSlope = 0;
+  if (zone === ZONE_ROAD && p.ruts) {
+    const x = d - lineAt(p, i, t), u = (Math.abs(x) - RUT_APART) / RUT_HALF;
+    if (u > -1 && u < 1) { const q = 1 - u * u; out.dip = p.ruts * q * q; out.dipSlope = -4 * p.ruts * u * q / RUT_HALF * (x < 0 ? -1 : 1); }
+  }
+  if (zone === ZONE_ROAD && p.loose) {
+    const off = smooth(LINE_HALF, LINE_HALF + 1, Math.abs(d - lineAt(p, i, t))) * p.loose;
+    f *= 1 + off * (Math.min(1, verge / mu) - 1);
+    out.heap = off * GROUND.gravel[1].heap;
+  }
+  if (zone !== ZONE_OFF) {
+    const ice = at(p.ice, i, t), mud = at(p.mud, i, t), shade = at(p.shade, i, t);
+    if (ice) f *= 1 + ice * (Math.min(1, MU_ICE / mu) - 1);
+    if (mud) { f *= 1 + mud * (Math.min(1, MU_MUD / mu) - 1); out.drag = MUD_DRAG * mud; out.rough = MUD_ROUGH * mud; out.heap = Math.max(out.heap, MUD_HEAP * mud); }
+    if (shade) f *= 1 - p.damp * shade;
+  }
+  out.grip = f;
+  return out;
+}
+/** Of a tyre's grip on the road, the share that the surface map leaves it on the swept line at road sample i: what the
+ *  pace counts on. */
+export function lineGrip(p: PatchMap, i: number, mu: number): number {
+  return underfoot(p, i, 0, p.line[i]!, ZONE_ROAD, mu, mu, _u).grip;
+}
+const _u = {} as Underfoot;
+
+/** The surface map of a road that asks for one, from a random stream of its own. The shade under trees is filled in
+ *  once the trees stand (world.ts). */
+function buildPatches(st: Road, def: PatchDef): PatchMap {
+  const n = st.n, R = rng(st.seed * 31 + 7), p: PatchMap = { line: new Float32Array(n), ice: new Float32Array(n), mud: new Float32Array(n), shade: new Float32Array(n), loose: def.loose ?? 0, damp: def.damp ?? 0, ruts: def.ruts ?? 0 };
+  // the line cuts the inside of a corner, as far as the corner's curvature over 15 m each way asks, short of the edge
+  const W = Math.round(15 / DS);
+  for (let i = 0; i < n; i++) {
+    let k = 0, m = 0;
+    for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) { k += st.kap[j]!; m++; }
+    p.line[i] = clamp(k / m * 400, -(st.hw[i]! - LINE_HALF), st.hw[i]! - LINE_HALF);
+  }
+  // patches of ice, 8 to 30 m long, with edges that fade over 2 m, until they cover their share of the road
+  const patch = (a: Float32Array, s0: number, len: number): void => {
+    for (let i = Math.max(0, Math.floor((s0 - 2) / DS)); i <= Math.min(n - 1, Math.ceil((s0 + len + 2) / DS)); i++) {
+      const s = i * DS; a[i] = Math.max(a[i]!, smooth(s0 - 2, s0, s) * (1 - smooth(s0 + len, s0 + len + 2, s)));
+    }
+  };
+  for (let covered = 0, tries = 0; covered < (def.ice ?? 0) * st.length && tries < 1000; tries++) {
+    const len = 8 + 22 * R(), s0 = st.startS + R() * (st.finishS - st.startS - len);
+    patch(p.ice, s0, len); covered += len;
+  }
+  // mud in the dips: where the road is 0.2 m lower than 20 m either side of it
+  if (def.mud) for (let i = 10; i < n - 10; i++) {
+    const y = st.py[i]!;
+    if (y < st.py[i - 1]! && y <= st.py[i + 1]! && y < st.py[i - 10]! - 0.2 && y < st.py[i + 10]! - 0.2 && R() < def.mud) patch(p.mud, i * DS - 6 - 6 * R(), 10 + 10 * R());
+  }
+  return p;
 }
 /** How high the walls of a valley stand `d` m from its road: level to 30 m, then rising to the valley's grade, and
  *  flattening toward its height. */
@@ -59,6 +148,8 @@ export interface Road {
   notes: Note[];
   /** A course under a dome: the middle of the dome and its radius. */
   dome?: { x: number; z: number; r: number };
+  /** The surface map of a road whose StageDef asks for one. */
+  patch?: PatchMap;
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
@@ -116,22 +207,27 @@ export const STAGES: StageDef[] = [
 export const DOME_STAGES: StageDef[] = [
   { id: 'crater-ring', name: 'CRATER RING', surface: 'tarmac', label: 'SEALED ROAD', km: 2.6, seed: 43, hw: 3.4,
     relief: 7, A1: 4, L1: 320, A2: 1.4, L2: 85, climb: 0,
-    sev: [0.7, 1.4, 2.4, 2.8, 2.2, 1.2, 0.4], straight: 135, crests: 3, trees: 0, birch: 0, rocks: 1.4, dome: 600 },
+    sev: [0.7, 1.4, 2.4, 2.8, 2.2, 1.2, 0.4], straight: 135, crests: 3, trees: 0, birch: 0, rocks: 1.4, dome: 600,
+    patches: { loose: 0.3 } },
   { id: 'basalt-yard', name: 'BASALT YARD', surface: 'gravel', label: 'GRAVEL', km: 2.2, seed: 53, hw: 3.1,
     relief: 6, A1: 3, L1: 280, A2: 1.6, L2: 70, climb: 0,
-    sev: [1, 1.8, 2.6, 2.6, 1.6, 0.7, 0.2], straight: 125, crests: 2, trees: 0, birch: 0, rocks: 1.8, dome: 560 },
+    sev: [1, 1.8, 2.6, 2.6, 1.6, 0.7, 0.2], straight: 125, crests: 2, trees: 0, birch: 0, rocks: 1.8, dome: 560,
+    patches: { loose: 0.7, ruts: 0.04, mud: 0.5 } },
 ];
 /** A mountain stage: a long descent on tarmac, down a valley from a col, as on the Rallye Monte-Carlo. Modelled on the
  *  Col de Turini from La Bollène-Vésubie, 15.3 km at 7.2% on average and 9% at most (1107 m; Komoot, Wikipedia):
  *  10 km of it, down, at the same grade, between the valley's walls (rising at up to 45% toward 700 m), with fewer
  *  trees than the forest stages so that the valley is seen. It is there to ask the brakes for what a
  *  real stage asks of them: on the flat stages they never come near fading. Not in STAGES, which stays the
- *  reference's three; the page numbers it after the courses under a dome. */
+ *  reference's three; the page numbers it after the courses under a dome. As on the Turini in January, patches of ice
+ *  lie on it, where snow can lie, and it stays damp under its trees. The courses under a dome have grit and dust beside
+ *  the line that the cars sweep; basalt-yard's is worn into ruts, and its dips hold mud, as the dome's floor is watered
+ *  for its plants. */
 export const MOUNTAIN_STAGES: StageDef[] = [
   { id: 'col-descent', name: 'COL DESCENT', surface: 'tarmac', label: 'TARMAC', km: 10, seed: 61, hw: 3.0,
     relief: 26, A1: 4, L1: 600, A2: 0.8, L2: 110, climb: -0.072,
     sev: [1.6, 1.5, 2.2, 2.4, 1.8, 1.1, 0.5], straight: 110, crests: 1, trees: 0.5, birch: 0.05, rocks: 2.6,
-    valley: { grade: 0.45, height: 700 } },
+    valley: { grade: 0.45, height: 700 }, patches: { ice: 0.05, damp: 0.15 } },
 ];
 /** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage. */
 export const COURSES: readonly StageDef[] = [...STAGES, ...DOME_STAGES, ...MOUNTAIN_STAGES];
@@ -346,6 +442,7 @@ export function buildStage(def: StageDef): Road {
     let l = st.hash.get(key); if (!l) st.hash.set(key, l = []); l.push(i);
   }
 
+  if (def.patches) st.patch = buildPatches(st, def.patches);
   buildNotes(st);
   return st;
 }
