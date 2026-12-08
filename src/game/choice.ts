@@ -303,8 +303,8 @@ export const trackWhy = (): string[] => [
 
 const GRAVITIES = [1, 2, 3.5, 5, 7.5, 9.81, 12.5, 15, 20, 25];
 const AIRS: readonly [string, number][] = [['None', 0], ['\u00d7\u00bc', 0.25], ['\u00d7\u00bd', 0.5], ['As it is', 1], ['\u00d72', 2], ['\u00d74', 4]];
-// By day, K: −223 °C to 127 °C, with Titan's, Mars's and the dome's among them.
-const TEMPERATURES = [50, 94, 150, 200, 233, 253, 263, 273, 283, 293, 313, 333, 363, 400];
+// By day, K: −223 °C to 127 °C, with Titan's, Mars's and the dome's among them, and what the battery's pack is held at.
+const TEMPERATURES = [50, 94, 150, 200, 250, 263, 273, 293, 313, 350, 400];
 /** "15 °C" of a temperature in K. */
 export const celsius = (k: number): string => { const r = Math.round(k - 273.15); return `${r < 0 ? '\u2212' : ''}${Math.abs(r)} \u00b0C`; };
 /** The rows of the screen of a world of the driver's own: its gravity, in m/s², its air, as a multiple of the

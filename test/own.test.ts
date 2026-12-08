@@ -337,7 +337,7 @@ test('the menu: a row for the track, the planet and the build, each as it is or 
   assert.deepEqual(pl.map(x => x.label), ['gravity', 'air', 'temperature']);
   assert.deepEqual(pl.map(x => x.items.find(i => i.current)?.name), ['5', '×2', 'As it is']); assert.equal(pl[0]!.items[0]!.choice.gravity, 0);
   assert.ok(pl[2]!.items.slice(1).every(i => i.choice.temperature >= OWN_TEMPERATURE[0] && i.choice.temperature <= OWN_TEMPERATURE[1]) && pl[2]!.items.some(i => i.choice.temperature === OWN_TEMPERATURE[0]) && pl[2]!.items.some(i => i.choice.temperature === OWN_TEMPERATURE[1]));
-  assert.equal(planetRows({ ...changed, temperature: 253 })[2]!.items.find(i => i.current)!.name, '\u221220 °C'); assert.equal(celsius(288), '15 °C');
+  assert.equal(planetRows({ ...changed, temperature: 250 })[2]!.items.find(i => i.current)!.name, '\u221223 °C'); assert.equal(celsius(288), '15 °C');
   assert.equal(planetWhy(changed).length, 3); assert.match(planetWhy({ ...changed, temperature: 253, hour: 'night' })[2]!, /Now \u2212\d+ °C at this hour/);
   assert.ok(pl[0]!.items.slice(1).every(i => i.choice.gravity >= OWN_GRAVITY[0] && i.choice.gravity <= OWN_GRAVITY[1]) && pl[1]!.items.every(i => i.choice.air >= 0 && i.choice.air <= OWN_AIR_MOST));
   const moon = planetRows({ ...FIRST_CHOICE, world: 'moon', air: 2 })[1]!;
