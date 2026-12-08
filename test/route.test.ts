@@ -2,7 +2,7 @@
 // pz, every DS m) and its gates, and to the race's rule for the splits, written out again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeOf, scaleBar, type Route } from '../src/game/route.ts';
+import { FLATTEST, MAP, routeDrawing, routeOf, scaleBar, splitAt, type Point, type Route } from '../src/game/route.ts';
 import { MARS, MOON } from '../src/sim/environment.ts';
 import { COURSES, DS, LAND_STAGES, ROAD_STAGES, STAGES, otherWay, type Stage, type StageDef } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -165,4 +165,34 @@ test('a scale bar is 1, 2 or 5 times a power of ten, the longest such that is no
     const bar = scaleBar(across), most = round.filter(m => m <= across / 5).at(-1);
     assert.equal(bar, most, `${across} m across`);
   }
+});
+
+test('the drawing: the road within a map 100 wide, as tall as the route or a fifth of the width, the marks on it, and the two grounds meeting where the ground changes', () => {
+  each((name, st) => {
+    const r = routeOf(st), d = routeDrawing(r), [bx, by, bw, bh] = d.box, all = [...d.road, ...d.other.slice(1)];
+    assert.deepEqual([bx, by, bw], [-MAP.pad, -MAP.pad, 100 + 2 * MAP.pad], name);
+    const xs = all.map(p => p[0]), ys = all.map(p => p[1]), tall = bh - 2 * MAP.pad;
+    // the road is in the box, in the middle of it both ways, and touches two sides: it is as large as fits
+    assert.ok(Math.min(...xs) > -1e-3 && Math.max(...xs) < 100 + 1e-3 && Math.min(...ys) > -1e-3 && Math.max(...ys) < tall + 1e-3, `${name}: in the box`);
+    assert.ok(Math.abs(Math.min(...xs) + Math.max(...xs) - 100) < 1e-3 && Math.abs(Math.min(...ys) + Math.max(...ys) - tall) < 1e-3, `${name}: in the middle`);
+    assert.ok(Math.max(...xs) - Math.min(...xs) > 100 - 1e-3 || Math.max(...ys) - Math.min(...ys) > tall - 1e-3, `${name}: as large as fits`);
+    assert.ok(tall <= 100 + 1e-6 && tall >= 100 * FLATTEST - 1e-6, `${name}: ${tall} tall`);
+    // the same shape as the route's line: a distance on the map is the line's times one number
+    const k = dist(d.road[0]!, all[all.length - 1]!) / dist(pair(r, 0), pair(r, r.line.length / 2 - 1));
+    assert.ok(Math.abs(dist(d.start, d.finish) / dist(r.start, r.finish) - k) < 1e-4 * k, `${name}: one scale`);
+    // each split's tick is 2 × MAP.tick long with the split in its middle
+    d.splits.forEach(([a, b]) => assert.ok(Math.abs(dist(a, b) - 2 * MAP.tick) < 1e-9, name));
+    // the bar: a round length, its share of the map's whole width what its metres are of the metres across it
+    assert.equal(d.bar.metres, scaleBar(d.bar.metres / d.bar.share));
+    assert.ok(Math.abs(d.bar.metres / d.bar.share - r.scale * 100 / k * (100 + 2 * MAP.pad) / 100) < 1e-4 * r.scale * 100 / k, `${name}: the bar's share`);
+    // the height: from the left edge to the right, between the foot (10) and the top
+    assert.equal(d.top[0]![0], 0); assert.equal(d.top[d.top.length - 1]![0], 100);
+    assert.ok(d.top.every(p => p[1] <= 10 && p[1] >= 0.5 - 1e-9), `${name}: the profile in its box`);
+    if (r.change) { assert.ok(d.other.length > 1, name); assert.deepEqual(d.other[0], d.road[d.road.length - 1], `${name}: the two grounds meet`); assert.deepEqual(d.topOther[0], d.topFirst[d.topFirst.length - 1]); }
+    else assert.equal(d.other.length, 0, name);
+  });
+  // a cut part of the way between two points is on the line between them, and in both parts
+  const line: Point[] = [[0, 0], [10, 0], [10, 10]], [a, b] = splitAt(line, 1.25);
+  assert.deepEqual(a, [[0, 0], [10, 0], [10, 2.5]]); assert.deepEqual(b, [[10, 2.5], [10, 10]]);
+  assert.deepEqual(splitAt(line, -1), [line, []]);
 });

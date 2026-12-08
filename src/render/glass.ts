@@ -148,18 +148,27 @@ const SEED = 9173;
  *  `out`, the newest first, as many as it holds; how many. The drop that lands j-th does so at (j + a share) / rate,
  *  in a place on the glass that j gives, so the screen at any moment is a function of the time alone. */
 export function dropsAt(t: number, out: Float32Array): number {
-  const most = Math.floor(out.length / 3), first = Math.max(0, Math.floor((t - OLDEST) * DROPS.rate));
+  const most = Math.floor(out.length / 3), first = Math.max(0, Math.floor((t - OLDEST) * DROPS.rate)), d = DROP;
   let n = 0;
   for (let j = Math.floor(t * DROPS.rate); j >= first && n < most; j--) {
-    const born = (j + hash2(j, 0, SEED)) / DROPS.rate;
-    if (born > t) continue;
-    const h = GLASS.foot + (GLASS.top - GLASS.foot) * hash2(j, 1, SEED), x = GLASS.half(h) * (2 * hash2(j, 2, SEED) - 1);
-    const stand = DROPS.stand[0] + (DROPS.stand[1] - DROPS.stand[0]) * hash2(j, 3, SEED), w = h - DROPS.run * Math.max(0, t - born - stand);
-    if (w < GLASS.foot || wiped(t, x, h, born, stand)) continue;
-    out[n * 3] = x; out[n * 3 + 1] = w; out[n * 3 + 2] = DROPS.radius[0] + (DROPS.radius[1] - DROPS.radius[0]) * hash2(j, 4, SEED);
+    dropOf(j, d);
+    if (d.born > t) continue;
+    const w = d.h - DROPS.run * Math.max(0, t - d.born - d.stand);
+    if (w < GLASS.foot || wiped(t, d.x, d.h, d.born, d.stand)) continue;
+    out[n * 3] = d.x; out[n * 3 + 1] = w; out[n * 3 + 2] = d.radius;
     n++;
   }
   return n;
+}
+/** The drop that lands j-th: when, where on the glass (x across, h up it), how long it stands, and its radius. */
+export interface Drop { born: number; x: number; h: number; stand: number; radius: number }
+const DROP: Drop = { born: 0, x: 0, h: 0, stand: 0, radius: 0 };
+export function dropOf(j: number, d: Drop = { ...DROP }): Drop {
+  d.born = (j + hash2(j, 0, SEED)) / DROPS.rate;
+  d.h = GLASS.foot + (GLASS.top - GLASS.foot) * hash2(j, 1, SEED); d.x = GLASS.half(d.h) * (2 * hash2(j, 2, SEED) - 1);
+  d.stand = DROPS.stand[0] + (DROPS.stand[1] - DROPS.stand[0]) * hash2(j, 3, SEED);
+  d.radius = DROPS.radius[0] + (DROPS.radius[1] - DROPS.radius[0]) * hash2(j, 4, SEED);
+  return d;
 }
 
 /** The drops at `t` as squares on the screen, each as wide as its drop and `lift` out of the shell: the four corners of
@@ -178,22 +187,29 @@ export function dropQuads(t: number, drops: Float32Array, lift: number, sink: nu
 }
 
 /** Whether the blade has passed over a drop by `t`: one that landed at x, `h` up the glass at `born`, stood for `stand`
- *  seconds and then ran down. It is asked along the drop's path, not at the place it has reached: where it stood, the
- *  last time the blade passed there; as it ran, each time the blade's angle and the drop's cross, half a period at a
- *  time (the blade goes one way in each), with the drop then on the blade's length. A drop that is wiped stays wiped. */
+ *  seconds and then ran down. It is asked along the drop's path, not at the place it has reached. Where it stood: the
+ *  last time the blade passed there. As it ran: only while it is on the arc, which on its line down the glass is one
+ *  stretch (within the blade's reach, past its inner end, and left of where the sweep ends, which is right of
+ *  upright); there, each time the blade's angle and the drop's cross, looked for a sixty-fourth of a period at a time
+ *  (the blade and the drop cross once in so short a time, but for a drop that leaves the arc's end within 0.002 rad of
+ *  the blade as it turns). The moment of a crossing is found in the same stretch of time whatever `t` is, so that a
+ *  drop that is wiped stays wiped. */
 export function wiped(t: number, x: number, h: number, born: number, stand: number): boolean {
   const still = Math.min(t, born + stand);
   if (lastWipe(still, x, h) >= born) return true;
-  const half = WIPER.period / 2, dx = x - WIPER.at[0], up = (tau: number): number => h - DROPS.run * (tau - still) - WIPER.at[1];
-  const off = (tau: number): number => wiperAngle(tau) - Math.atan2(up(tau), dx);
-  // the moment of a crossing is found in the whole half period, whatever `t` is, so that it is the same at every `t`
-  for (let a = still; a < t;) {
-    const b = (Math.floor(a / half + 1e-9) + 1) * half, fa = off(a);
+  const dx = x - WIPER.at[0], top = h - WIPER.at[1];
+  if (t <= still || Math.abs(dx) >= WIPER.reach) return false;
+  // the heights over the pivot between which its line is on the arc, and the times it is there
+  const most = Math.sqrt(WIPER.reach * WIPER.reach - dx * dx);
+  const least = Math.max(Math.abs(dx) < WIPER.blade ? Math.sqrt(WIPER.blade * WIPER.blade - dx * dx) : 0, dx > 0 ? dx * Math.tan(WIPER.park - WIPER.sweep) : 0);
+  const from = still + Math.max(0, top - most) / DROPS.run, to = still + (top - least) / DROPS.run, part = WIPER.period / 64;
+  const off = (tau: number): number => wiperAngle(tau) - Math.atan2(top - DROPS.run * (tau - still), dx);
+  for (let a = from; a < to && a < t;) {
+    const b = Math.min(to, (Math.floor(a / part + 1e-9) + 1) * part), fa = off(a);
     if (fa * off(b) <= 0) {
       let lo = a, hi = b;
-      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (fa * off(m) <= 0) hi = m; else lo = m; }
-      const r = Math.hypot(dx, up(hi));
-      if (hi <= t && r >= WIPER.blade && r <= WIPER.reach) return true;
+      for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (fa * off(m) <= 0) hi = m; else lo = m; }
+      return hi <= t;
     }
     a = b;
   }

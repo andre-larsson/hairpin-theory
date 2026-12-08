@@ -86,3 +86,57 @@ export function routeOf(road: Road, samples = Math.ceil((road.finishS - road.sta
     rise: y1 - y0,
   };
 }
+
+// ---- the route as it is drawn (src/ui/route.ts makes the elements) ----
+
+export type Point = [number, number];
+/** The map is at most as tall as it is wide: a route that runs north and south is drawn narrow in a square. A route
+ *  that runs east and west keeps a strip of this share of the width, so that its marks fit. */
+export const TALLEST = 1, FLATTEST = 0.2;
+/** The map's own units: its width is 100 of them, with `pad` round the road for the marks. The marks, in them: the
+ *  start's radius, the side of one square of the finish's chequer and half a split's tick. Chosen by eye. */
+export const MAP = { pad: 4, start: 1.5, chequer: 1.6, tick: 2.4 };
+
+export interface RouteDrawing {
+  /** The map's box in its units, the pad round it: x, y, width, height. */
+  box: [number, number, number, number];
+  /** The road, and its part on the other ground from where the ground changes (empty with one ground). */
+  road: Point[]; other: Point[];
+  /** Each split's tick across the road, end to end; the finish and the start. */
+  splits: [Point, Point][]; finish: Point; start: Point;
+  /** The scale: a bar of a round length, m, and its share of the map's whole width. */
+  bar: { metres: number; share: number };
+  /** The road's height along it in a box 100 wide and 10 tall, 10 the foot: the whole, and its two parts. */
+  top: Point[]; topFirst: Point[]; topOther: Point[];
+}
+
+/** The points before a place `cut` samples along them and the points from there on, the place itself in both; for no
+ *  place (below 0), all of them and none. */
+export function splitAt(p: Point[], cut: number): [Point[], Point[]] {
+  if (cut < 0 || p.length < 2) return [p, []];
+  const i = Math.min(Math.floor(cut), p.length - 2), t = cut - i, a = p[i]!, b = p[i + 1]!;
+  const there: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return [[...p.slice(0, i + 1), there], [there, ...p.slice(i + 1)]];
+}
+
+/** Where everything of a route is drawn. */
+export function routeDrawing(route: Route): RouteDrawing {
+  const { pad, tick } = MAP, [w, h] = route.size, across = Math.max(w, h / TALLEST) || 1, down = Math.max(h, across * FLATTEST);
+  // from the square's units to the map's: the route in the middle of a box `across` wide and `down` tall
+  const k = 100 / across, x0 = 0.5 - across / 2, y0 = 0.5 - down / 2;
+  const onMap = ([u, v]: Point): Point => [(u - x0) * k, (v - y0) * k];
+  const count = route.line.length / 2, cut = route.change ? route.change.at * (count - 1) : -1;
+  const all: Point[] = [];
+  for (let i = 0; i < count; i++) all.push(onMap([route.line[i * 2]!, route.line[i * 2 + 1]!]));
+  const [road, other] = splitAt(all, cut);
+  const splits = route.splits.map((p, i): [Point, Point] => {
+    const [dx, dy] = route.splitDirs[i] ?? [1, 0], [x, y] = onMap(p);
+    return [[x - dy * tick, y + dx * tick], [x + dy * tick, y - dx * tick]];
+  });
+  const wide = route.scale * across * (100 + 2 * pad) / 100, metres = scaleBar(wide);
+  // the height: a flat road fills little of it (PROFILE_LEAST)
+  const fill = Math.min(1, route.rise / PROFILE_LEAST), top: Point[] = [];
+  for (let i = 0; i < count; i++) top.push([i / (count - 1) * 100, 10 - route.profile[i]! * fill * 9.5]);
+  const [topFirst, topOther] = splitAt(top, cut);
+  return { box: [-pad, -pad, 100 + 2 * pad, down * k + 2 * pad], road, other, splits, finish: onMap(route.finish), start: onMap(route.start), bar: { metres, share: metres / wide }, top, topFirst, topOther };
+}

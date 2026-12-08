@@ -10,7 +10,7 @@ import type { Vec3 } from '../src/sim/util.ts';
 import { RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { AHEAD, SEAT, createChaser } from '../src/render/camera.ts';
-import { BAND, DROPS, FILM, GLASS, OUTER, WIPER, crossesCabin, dropQuads, dropsAt, onScreen, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
+import { BAND, DROPS, FILM, GLASS, OUTER, WIPER, crossesCabin, dropOf, dropQuads, dropsAt, onScreen, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, buildCarBody, buildCockpit, buildGlass } from '../src/render/models.ts';
 import { DROP_FALL, SHUTTER, createRain, stepRain } from '../src/render/rain.ts';
@@ -233,4 +233,36 @@ test('the drops are drawn as squares on the screen, as wide as each drop, a litt
     // four corners, each r·√2 from the drop's middle, the sides 2r, in the screen's plane
     for (let c = 0; c < 4; c++) { assert.ok(Math.abs(d(at(c), middle) - r * Math.SQRT2) < 1e-6); assert.ok(Math.abs(d(at(c), at((c + 1) % 4)) - 2 * r) < 1e-6); }
   }
+});
+
+test('each drop is on the screen or not as stepping along its path says: wiped where the blade crossed it on the arc', () => {
+  // the law written out again: the drop stands and then runs down; every 2 ms, has the blade's angle crossed the
+  // drop's since the last, with the drop on the blade's length? A drop near an edge of the arc, or crossed within
+  // 5 ms of the time asked, is left out: there the two may differ by the step.
+  const lo = WIPER.park - WIPER.sweep, out = new Float32Array(3 * 4096), step = 0.002, edge = 0.002;
+  let wipedSeen = 0, keptSeen = 0;
+  for (const t of [47.3, 1084.85]) {
+    const n = dropsAt(t, out), shown = new Set<string>();
+    for (let i = 0; i < n; i++) shown.add(`${out[i * 3]},${out[i * 3 + 2]}`);
+    for (let j = Math.floor(t * DROPS.rate); j >= Math.floor((t - 12) * DROPS.rate); j--) {
+      const d = dropOf(j);
+      if (d.born > t) continue;
+      const w = (tau: number): number => d.h - DROPS.run * Math.max(0, tau - d.born - d.stand);
+      if (w(t) < GLASS.foot + edge) continue;
+      let crossed = false, near = false, before = 0;
+      for (let tau = d.born, first = true; tau <= t + 2 * step; tau += step, first = false) {
+        const dw = w(tau) - WIPER.at[1], dx = d.x - WIPER.at[0], r = Math.hypot(dx, dw), a = Math.atan2(dw, dx), f = wiperAngle(tau) - a;
+        if (!first && f * before <= 0) {
+          const inside = r > WIPER.blade + edge && r < WIPER.reach - edge && a > lo + 0.01, outside = r < WIPER.blade - edge || r > WIPER.reach + edge || a < lo - 0.01;
+          if (inside && tau < t - 0.005 && tau > d.born + 0.005) crossed = true; else if (!outside) near = true;
+        }
+        before = f;
+      }
+      if (near && !crossed) continue;
+      const here = shown.has(`${Math.fround(d.x)},${Math.fround(d.radius)}`);
+      assert.equal(here, !crossed, `drop ${j} at ${t} s: ${here ? 'shown' : 'not shown'}, and the blade ${crossed ? 'crossed' : 'did not cross'} it`);
+      if (crossed) wipedSeen++; else keptSeen++;
+    }
+  }
+  assert.ok(wipedSeen > 500 && keptSeen > 500, `${wipedSeen} wiped, ${keptSeen} kept`);
 });

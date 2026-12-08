@@ -86,11 +86,12 @@ light of the dust on it.
   at each end as a crank moves it (all chosen: it clears the view ahead and leaves the top corners). It moves in rain
   only, by the frame's time, and is seen from outside too (the ghost's is parked). A drop is gone once the
   blade has passed over it anywhere on its path (`wiped`): where it stood, the last time the blade passed there
-  (`lastWipe`, worked out from the angle), and as it ran down, each crossing of the blade's angle and the drop's with
-  the drop on the blade's length. It was first asked at the place the drop has reached, and then drops that ran into
+  (`lastWipe`, worked out from the angle), and as it ran down, each crossing of the blade's angle and the drop's while
+  the drop is on the arc, looked for a sixty-fourth of a period at a time (in a whole half period the blade can pass
+  a drop and the drop then leave the arc's end past the slowing blade, which hid both crossings). It was first asked at the place the drop has reached, and then drops that ran into
   the arc vanished with no blade near them, and wiped drops that ran out under the blade's inner end came back; a
   test now follows every drop for 30 s. In a replay the glass goes by the run's own clock (the clock at the record's
-  first tick and the replay's tick), so the wiper and the drops go back when the replay is taken back.
+  first tick, kept as the run is recorded, and the replay's tick), so the wiper and the drops go back when the replay is taken back.
 
 Not done: the driver's hands and arms, the co-driver, a mirror that shows anything, and the cabin's own light at
 night (it is as dark as the land). Of the glass: drops on the side windows and the hatch; more drops with speed, and

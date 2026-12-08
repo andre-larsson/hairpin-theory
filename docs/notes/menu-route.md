@@ -37,3 +37,7 @@ driver's own) at 13, 14, 19 and 22rem wide. Not looked at: in the menu's cards (
 part), a real graphics card, Firefox and Safari.
 
 Not done: the splits are not marked on the profile, and nothing on the map says which way north is (it is always up).
+
+Since the join: where everything is drawn (`routeDrawing` in `src/game/route.ts`: the fit into a map 100 wide, the
+two grounds' parts, the splits' ticks, the scale bar's share, the height's line) is numbers that `test/route.test.ts`
+holds; `src/ui/route.ts` only makes the elements from them.

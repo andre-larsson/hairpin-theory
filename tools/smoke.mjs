@@ -123,6 +123,15 @@ try {
     const mars = await menu(), labels = mars.card.facts.map(f => f.label);
     if (chart.chart?.focus !== 'moon' || mars.chart?.focus !== 'mars' || mars.chart.chosen !== 'mars' || labels.join() !== 'Distance,Gravity,Air,By day,Ground,Cars' || !/^MARS$/i.test(mars.card.title)) problems.push('the chart of the worlds is not as it should be: ' + JSON.stringify(mars));
     await snap('map');
+    // a click on the custom world as the chart draws it puts the keys on it (it is the Moon as it is until something of it is set); a second opens its screen;
+    // Esc there is the chart again
+    const click = () => evaluate(`document.querySelector('#menu .chart [data-id="custom"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await click();
+    await until('a click on the chart\'s custom world', async () => { const m = await menu(); return m?.id === 'map' && m.chart.focus === 'custom'; }, 20);
+    await click();
+    await until('a second click on the chart\'s custom world', async () => (await menu())?.id === 'custom', 20);
+    await keysIn('Escape');
+    await until('Esc back to the chart', async () => (await menu())?.id === 'map', 20);
     await keysIn('Escape');
     const put = await menu();
     if (put?.id !== 'hub' || put.focus !== 'world' || row(put, 'world').value !== 'Moon') problems.push('Esc on the chart did not put the world back: ' + JSON.stringify(put));
@@ -172,11 +181,16 @@ try {
   if (!query) {
     const place = () => evaluate('(() => { const c = window.hairpin.car(); return Math.hypot(c.pos[0], c.pos[2]); })()');
     await keysIn('Escape');
-    const opened = await until('Esc to open the menu', menu, 20), stood = await place();
+    const clock = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === 'time')?.lastChild.textContent`);
+    const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
+    await evaluate('void (window.__car = window.hairpin.car())');
     if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 9) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
     if (await evaluate(`getComputedStyle(document.querySelector('#race')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
+    // the same race: the car is the one that was behind the menu, and its clock goes on from where it stood
+    const went = await until('the clock to go on after RESUME', async () => { const c = await clock(); return /^\d\d:\d\d\.\d$/.test(c) && c > read && c; }, 60);
+    if (!/^\d\d:\d\d\.\d$/.test(read) || !await evaluate('window.__car === window.hairpin.car()')) problems.push(`RESUME started another race: the clock was at ${read}, then ${went}`);
     if (Math.abs(await place() - stood) > 30) problems.push('RESUME did not go on with the race that was behind the menu: the car is ' + (await place()) + ' m from the middle, not ' + stood);
     // a choice with a run behind the menu changes nothing in the picture until it is driven
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);

@@ -146,7 +146,7 @@ function boot(query: URLSearchParams): void {
   // The replay: the run shown again from its record, once it is over. Nothing of the race moves meanwhile.
   const showReplay = (): boolean => {
     if (race.phase !== 'done' || !rec.ticks) return false;
-    replay = createReplay(rec); replayFrom = seconds - rec.ticks * STEP; moment = replay.seek(replay.tick); replayPaused = false; replaySpeed = REPLAY_SPEEDS.indexOf(1); snap = true;
+    replay = createReplay(rec); moment = replay.seek(replay.tick); replayPaused = false; replaySpeed = REPLAY_SPEEDS.indexOf(1); snap = true;
     looks.ahead(); sound.reset(); heard.length = 0;
     return true;
   };
@@ -454,7 +454,7 @@ function boot(query: URLSearchParams): void {
   const tick = (dt: number): void => {
     const over = race.phase === 'done';
     raceStep(race, skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read(), dt);
-    if (!over) record(rec, race);      // to the result: the parked car after it is not kept
+    if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
       if (e.type === 'go') say('Go', 0.9);
       else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
@@ -476,8 +476,8 @@ function boot(query: URLSearchParams): void {
   };
   const stepper = createStepper(), calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   // the picture's clock, which the rain, the wiper and the drops on the glass go by: the seconds driven; a replay shows
-  // each moment at the clock it had in the run (replayFrom is the clock at the record's first tick), back and forth
-  let seconds = 0, replayFrom = 0, last = 0, running = false, swing = SWING_FROM;
+  // each moment at the clock it had in the run (recFrom is the clock at the record's first tick), back and forth
+  let seconds = 0, recFrom = 0, last = 0, running = false, swing = SWING_FROM;
   const ghostPlace: Parameters<typeof ghostAt>[2] = { pos: [0, 0, 0], q: [0, 0, 0, 1] };
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
@@ -500,7 +500,7 @@ function boot(query: URLSearchParams): void {
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
-      view.draw({ car, dt: by, time: replayFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
+      view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
       m.events = []; m.snap = false;
       if (!screen) readout.replay(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · Space: stop and go · ← →: ${REPLAY_JUMP} s · ↑ ↓: speed · C: camera · Enter: ${rally ? 'go on' : 'drive it again'} · V: back`);
     } else {
