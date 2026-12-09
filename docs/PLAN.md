@@ -13,7 +13,7 @@ Each step has a tag for what it touches:
 
 ## The playtest of 2026-12-09
 
-The user drove with a gamepad on an RTX 4090 (the browser was not named). The sound was judged by ear.
+The user drove with a gamepad on an RTX 4090, in Chrome and Firefox. The sound was judged by ear.
 
 - Input: the gamepad is the main input. The keys work and are a fallback; a sim racing game is not played with keys.
   No steering wheel and pedals: the user has none to test with.
@@ -30,7 +30,8 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
   grip and power feel like a cheat menu. Ideally each world has its own tyres with their own properties, as rubber
   would not work on the Moon or Mars.
 - Rivals: hard, but a good driver could beat them. The user finished about three sections against them and was
-  about 20 s behind. The user wants more rivals, some of them easy to beat for an average player.
+  about 20 s behind (the car, the stage and the rival are not remembered). The user wants more rivals, some of them
+  easy to beat for an average player.
 - Domes: the user found the dome courses only after being told of them. The choice of course needs to be clearer,
   with a picture of each course.
 - Cameras: the next bend can be seen in time in each camera.
@@ -119,10 +120,5 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
 - Night and fog.
 - A new player's first minutes, from the page to the first stage.
 - Getting stuck: R, flat tyres, damage.
-- Firefox and Safari.
+- Safari.
 - A phone: the menu has not been tried with a finger, and there are no touch controls to drive.
-
-## Open questions
-
-- Which browser was the playtest in?
-- Against the rivals: in which car, on which stage, and 20 s behind whom?

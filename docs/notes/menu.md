@@ -115,7 +115,8 @@ the stage, the stage of your own, the car, the setup, a rally's tyres (`?rally=f
 stage was given 60 s); and the swing of the camera at its two ends. Going back was checked with the page's hook: Esc
 then RESUME on a rally's tyres comes back to them with the focus kept, RESUME on a paused run's hub goes on and Esc
 leaves it paused, and START writes the choice into the address. The user saw it on an RTX
-4090 on 2026-12-09 (`docs/PLAN.md`). Not seen: Firefox, Safari, a real gamepad and a finger on a real phone.
+4090 in Chrome and Firefox on 2026-12-09 (`docs/PLAN.md`). Not seen: Safari, a real gamepad and a finger on a real
+phone.
 
 ## Joined (2026-12-08)
 
@@ -141,6 +142,6 @@ is not a custom world.
 
 ## Not done
 
-- Firefox, Safari, a real gamepad and a finger on a real phone were not seen.
+- Safari, a real gamepad and a finger on a real phone were not seen.
 - The world picker has no clear button to choose and confirm (the user's playtest, `docs/PLAN.md`).
 - A choose-one screen chooses on the first tap, so on a phone a card is read only after the choice.
