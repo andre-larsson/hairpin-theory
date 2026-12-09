@@ -24,13 +24,15 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
   ideas: a car made for the Moon, light and with less power; a course under a dome with air, where a wing or a fan
   gives downforce.
 - Titan: somewhat dull, which is also the point. Idea: a dome with air.
-- Mars: much less grip, and harder to turn. The user's sentence on the cause stopped at 'I think the "dust"'.
+- Mars: much less grip, and harder to turn. The dust is fine.
 - Setup: maximum tyre grip looks always best, so why does the recommended setup not use it? The build (mass, power,
   grip) should be apart from the setup. The setup is for settings with trade-offs (gearing, springs, ride height);
   grip and power feel like a cheat menu. Ideally each world has its own tyres with their own properties, as rubber
   would not work on the Moon or Mars.
-- Rivals: hard, but a good driver could beat them. The user wants more rivals, some of them easy to beat for an
-  average player.
+- Rivals: hard, but a good driver could beat them. The user finished about three sections against them and was
+  about 20 s behind. The user wants more rivals, some of them easy to beat for an average player.
+- Domes: the user found the dome courses only after being told of them. The choice of course needs to be clearer,
+  with a picture of each course.
 - Cameras: the next bend can be seen in time in each camera.
 - Co-driver: a volume for the co-driver and one for the other sounds, or the other sounds lower while the co-driver
   speaks; a choice of when the calls come (early, normal, late).
@@ -39,9 +41,11 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
 - HUD: the panel looks like a menu and hides part of the picture. In the user's screenshot it covers the top left,
   almost half the width, with the title and the keys' help shown while driving.
 - World picker: needs a clear button to choose and confirm.
-- Cockpit camera: the textures flash in brightness and look glitchy.
+- Cockpit camera: the textures flash in brightness and look glitchy: a little in dry weather, more in rain.
 - The land beside the road: a small step, like a cliff, where the road's edge meets the rest of the land. Seen about
-  100 m into COL DESCENT, on the right.
+  100 m into COL DESCENT, on the right. A second screenshot, from the bonnet camera off the road in a forest of
+  spruce and birch, shows a long, straight step about a metre high, some metres from the road and along it, with
+  the ground's texture stretched down its face.
 - Earth in rain: some ground is much brighter and whiter than the rest (COL DESCENT).
 - Damage: on COL DESCENT, in rain, with the electric car, one or two hits in the first 100 m gave body 100%, two
   flat front tyres, the steering and both front dampers.
@@ -54,12 +58,12 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
 - The cabin is drawn with the land's material (`worldMaterial(world)` in `car-view.ts`). In rain that material makes
   what faces up wet and glossy, by how far it faces up in the world (`gl.ts`, `smoothstep(0.3, 0.8, n.y)`). The
   dashboard gets wetter or drier as the car pitches and rolls. A likely cause of the flashing in rain, and wrong in
-  any case: a cabin is dry. Not yet known: whether it flashes in dry weather.
+  any case: a cabin is dry. The cabin flashes a little in dry weather too, so there is another cause, not yet found.
 - Grip: maximum grip is always faster. But the pace knows the build, so the rivals drive with the same grip, and a
   best time with a build is kept apart. The menu shows the build on the setup's screen (`setupLines` in
   `src/game/menu.ts`), so it reads as a setting.
 - Domes exist: crater-ring (2.6 km) and basalt-yard (2.2 km), with Earth's air at sea level under the world's
-  gravity (`underDome`), where the wing works. Not known: whether the user found them.
+  gravity (`underDome`), where the wing works.
 - Titan's air is about four times as dense as Earth's. A wing's downforce over the car's weight is 4.5 times Earth's
   there (`docs/notes/driving.md`). A dome would put thinner air in its place. The pace does not know the wing, so the
   autopilot and the rivals do not use its grip.
@@ -67,15 +71,19 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
   faster: the most a tyre can turn a car is its grip times the gravity, whatever the mass. Less power makes a car
   easier to hold, not quicker in a corner. Reasoning, not measured.
 - Rivals: seven, from 1.06 to 1.52 times the pace's time (`base` 0.95 to 1.36, times `PAR` 1.12, in
-  `src/game/rivals.ts`). Not known: where the user finished.
+  `src/game/rivals.ts`). The user was about 20 s behind after about three sections, so the field has no one an
+  average player beats.
 - Calls: the race calls a note when it is speed × 3.3 s + 28 m ahead, from 45 to 175 m (`lead` in
   `src/game/race.ts`). The reference holds the notes, so an option must keep this as its default. The browser's
   speech does not go through the WebAudio graph, so a compressor cannot hear it; the other sounds can be lowered
   between the utterance's start and end.
 - Sound: what is heard is what the driver hears (`voicesOf(car, env)` has no camera). Silence or the sound at the
   camera is new work.
-- The road's edge: the ditches are in the sim's ground (`src/sim/stage.ts`), so the step may be in the driving and
-  not only in the picture. Not looked at yet.
+- The road's edge: the road is a ribbon 9 m to each side of its centre line (`RIB` in `src/sim/stage.ts`), whose
+  height comes to the land's at its edge. The land's mesh is drawn 1 m lower where it is less than `RIB` + 1 m from
+  the road (`src/render/stage-mesh.ts`, `y - 1`), so that it stays under the ribbon. The sim's ground off the ribbon
+  is the land's height without that metre (`gridH`). So the step is likely in the picture only, and its face takes
+  the ground's texture from above (`x / 4, z / 4`), which stretches it. Read from the code; not looked at yet.
 - Wet ground: in rain, what faces up is a third darker and has water's gloss. At a low angle the gloss reflects the
   bright overcast sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet.
 
@@ -83,15 +91,17 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
 
 1. A HUD for driving [look]. Pick one of the mockups in `out/mockups` (the minimal HUD is one). Show the help only
    before the start and when paused; show the gamepad's buttons when a gamepad drives.
-2. The cockpit's flashing [look]. First keep the cabin dry in rain; then look again.
+2. The cockpit's flashing [look]. First keep the cabin dry in rain; then find what flashes in dry weather.
 3. The co-driver [look]. A volume for the co-driver and one for the rest; the rest lower while the co-driver speaks;
    the calls early, normal or late, with normal as now.
 4. The menu [look]. The build (mass, power, grip) moves from the setup to the car, as a car of the driver's own. A
-   clear button to choose a world. The domes easier to find.
-5. The road's edge and the wet ground [look, maybe driving]. Look at both at COL DESCENT, then decide.
+   clear button to choose a world. A clearer choice of course, with a picture of each, so that the domes are found.
+   The game can take the pictures itself (`tools/shot.mjs` with `?at=`); `out/mockups` has world-picker cards.
+5. The road's edge and the wet ground [look]. Look at both at COL DESCENT, then decide. If the sim's ground has the
+   step too, it is [driving].
 6. Damage [driving, if changed]. Find how fast the hits at the start of COL DESCENT were and what each did, and
    decide whether damage is too harsh.
-7. Rivals [reference]. More of them, some easy to beat, once it is known where the user finishes.
+7. Rivals [reference]. More of them, some easy to beat for an average player.
 8. The steering wheel [look]. Draw it from the stick, not from the front wheels.
 
 ## Decisions for the user
@@ -114,8 +124,5 @@ The user drove with a gamepad on an RTX 4090 (the browser was not named). The so
 
 ## Open questions
 
-- Mars: what did 'I think the "dust"' mean?
-- Does the cockpit flash in dry weather too?
-- Where did the user finish against the rivals, in which car and on which stage?
-- Did the user find the dome courses?
 - Which browser was the playtest in?
+- Against the rivals: in which car, on which stage, and 20 s behind whom?
