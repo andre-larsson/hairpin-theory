@@ -57,8 +57,9 @@ meet), the camera sees 20 km and the scenery is drawn to 2.5 km; neither the ref
 land, the shadow map's box and the far land. The stage's land and road are drawn at every distance (three.js leaves
 out what is not in the picture), the scenery to 2.5 km. The fog's terms and the sky are in high precision: a medium
 float holds neither 20 km nor an extinction of 1e-5 per metre nor a sun 0.0005 rad across. Checked in headless Chrome
-by eye on every world and under a dome on the Moon, Mars and Titan, with both cameras (`?camera=bonnet`); not checked:
-the frame rate on a real graphics card with the far land, 2.5 km of scenery and the shadow pass. Not physical yet:
+by eye on every world and under a dome on the Moon, Mars and Titan, with both cameras (`?camera=bonnet`). The user
+found the frame rate smooth on an RTX 4090 (2026-12-09, `docs/PLAN.md`); not checked: a weak graphics card. Not
+physical yet:
 shadows past about 180 m ahead, and of the far land and the sky's ridges; the sun stands at 51° on every world by day
 (a low sun and night as well on every world that turns: see the plan's step 8 and Cold and the hours in `driving.md`);
 the far land (`far-land.ts`) has no craters; the textures' colours are taken as reflectances as they are; the sky's
@@ -246,12 +247,15 @@ one blow of the body and one of the ground. Its calls are said as one. A call th
 one comes is dropped, with the one being said (`speechSynthesis.pending`). The sound starts on the first key, click
 or gamepad button (a browser may not count a gamepad's button as the player's action: then it starts on the next key
 or click). `test/audio.test.ts` holds this. Checked in headless Chrome by offline renders and by `npm run smoke`
-with the sound wired in; nobody has listened to it. Not made: overrun crackle, a countdown sound, Doppler.
+with the sound wired in. The user listened on 2026-12-09: the electric car is fine; for the engine see below. Not
+made: overrun crackle, a countdown sound, Doppler.
 
 The engine's sound was measured by offline renders in headless Chrome: the rally car with the keys driver on NORTH
 CUT and RIDGE ROAD, each source alone, A-weighted. In first gear the combustion noise is 6.2 to 6.5 dB(A) under the
 note and pulses at the firing; the note's A-weighted centroid is about 500 Hz. As the turbo spins up, its whistle is
-56 dB(A) under the note. Not listened to. At the start the revs stay at 4000 to 4700 rpm for about a second while
+56 dB(A) under the note. The user listened to renders of it on 2026-12-09: the hiss and the whine were gone, and what
+still sounded like wind was likely the tyres' roar, which is fine for now. At the start the revs stay at 4000 to 4700
+rpm for about a second while
 the speed goes from 1.5 to 10 m/s, so the sound there is steady. Louder than the engine's noise and not changed: on
 tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz with Q 12), 5 dB(A) under the note;
 on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at

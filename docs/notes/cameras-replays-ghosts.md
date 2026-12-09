@@ -189,5 +189,6 @@ each, the Moon's black sky black); on the Moon looking back into a low sun (the 
 in the rain (no streaks in the cabin; drops on the screen; the wiper in two places), and the drops against the
 wiper's arc drawn out in the screen's axes at 31.7 s; and from behind the car, where its own rear glass shows once.
 Not looked at: the glass in a replay from the cabin (it is drawn by the same code, with the replay's clock, which
-stops with the replay, and so do the drops and the wiper), a real graphics card, a real mouse or gamepad. Nobody has
-driven with these cameras.
+stops with the replay, and so do the drops and the wiper), a real mouse. The user drove with these cameras on
+2026-12-09, with a gamepad on an RTX 4090 (`docs/PLAN.md`): the next bend can be seen in time in each; in the cockpit
+the textures flash in brightness, and the drawn steering wheel moves fast near the centre.

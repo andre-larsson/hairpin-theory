@@ -1,0 +1,121 @@
+# Plan
+
+What to do next, from the user's playtest of 2026-12-09. The user gave the feedback to set priorities, not as
+requests for changes: each step starts when the user says so. "The plan's step" in the code and the notes is the older
+plan of 2026-12-08 (see AGENTS.md).
+
+Each step has a tag for what it touches:
+
+- [look]: the picture, the menu or the sound. The reference and the best times stay as they are.
+- [reference]: the driving stays, but the reference holds what changes (rival times, calls), so it is recorded
+  again.
+- [driving]: the reference is recorded again and `BEST_VERSION` goes up, so best times and ghosts start over.
+
+## The playtest of 2026-12-09
+
+The user drove with a gamepad on an RTX 4090 (the browser was not named). The sound was judged by ear.
+
+- Input: the gamepad is the main input. The keys work and are a fallback; a sim racing game is not played with keys.
+  No steering wheel and pedals: the user has none to test with.
+- Gamepad: the control feels fine and responds fast, maybe a little twitchy near the centre. In the cockpit camera
+  the drawn steering wheel moves very fast near the centre.
+- Frame rate: smooth on the RTX 4090.
+- The Moon: out of control. That can be the point: a player finds out that racing on the Moon is hard. The user's
+  ideas: a car made for the Moon, light and with less power; a course under a dome with air, where a wing or a fan
+  gives downforce.
+- Titan: somewhat dull, which is also the point. Idea: a dome with air.
+- Mars: much less grip, and harder to turn. The user's sentence on the cause stopped at 'I think the "dust"'.
+- Setup: maximum tyre grip looks always best, so why does the recommended setup not use it? The build (mass, power,
+  grip) should be apart from the setup. The setup is for settings with trade-offs (gearing, springs, ride height);
+  grip and power feel like a cheat menu. Ideally each world has its own tyres with their own properties, as rubber
+  would not work on the Moon or Mars.
+- Rivals: hard, but a good driver could beat them. The user wants more rivals, some of them easy to beat for an
+  average player.
+- Cameras: the next bend can be seen in time in each camera.
+- Co-driver: a volume for the co-driver and one for the other sounds, or the other sounds lower while the co-driver
+  speaks; a choice of when the calls come (early, normal, late).
+- Sound: maybe silence in the chase camera (but for the co-driver), or what would be heard at the camera on that
+  world. The electric car's sound is fine.
+- HUD: the panel looks like a menu and hides part of the picture. In the user's screenshot it covers the top left,
+  almost half the width, with the title and the keys' help shown while driving.
+- World picker: needs a clear button to choose and confirm.
+- Cockpit camera: the textures flash in brightness and look glitchy.
+- The land beside the road: a small step, like a cliff, where the road's edge meets the rest of the land. Seen about
+  100 m into COL DESCENT, on the right.
+- Earth in rain: some ground is much brighter and whiter than the rest (COL DESCENT).
+- Damage: on COL DESCENT, in rain, with the electric car, one or two hits in the first 100 m gave body 100%, two
+  flat front tyres, the steering and both front dampers.
+
+## What the code says
+
+- The drawn steering wheel turns 9 times the front wheels' angle (`STEERING_RATIO`, `src/render/car-view.ts`). That
+  angle has the steering aid's correction in it (`src/sim/physics.ts`, `AID_PAD` 0.4), so the wheel moves when the
+  aid corrects, also with the stick held still.
+- The cabin is drawn with the land's material (`worldMaterial(world)` in `car-view.ts`). In rain that material makes
+  what faces up wet and glossy, by how far it faces up in the world (`gl.ts`, `smoothstep(0.3, 0.8, n.y)`). The
+  dashboard gets wetter or drier as the car pitches and rolls. A likely cause of the flashing in rain, and wrong in
+  any case: a cabin is dry. Not yet known: whether it flashes in dry weather.
+- Grip: maximum grip is always faster. But the pace knows the build, so the rivals drive with the same grip, and a
+  best time with a build is kept apart. The menu shows the build on the setup's screen (`setupLines` in
+  `src/game/menu.ts`), so it reads as a setting.
+- Domes exist: crater-ring (2.6 km) and basalt-yard (2.2 km), with Earth's air at sea level under the world's
+  gravity (`underDome`), where the wing works. Not known: whether the user found them.
+- Titan's air is about four times as dense as Earth's. A wing's downforce over the car's weight is 4.5 times Earth's
+  there (`docs/notes/driving.md`). A dome would put thinner air in its place. The pace does not know the wing, so the
+  autopilot and the rivals do not use its grip.
+- The Moon: with no air, neither a wing nor a fan gives downforce (a fan pumps air). A lighter car does not corner
+  faster: the most a tyre can turn a car is its grip times the gravity, whatever the mass. Less power makes a car
+  easier to hold, not quicker in a corner. Reasoning, not measured.
+- Rivals: seven, from 1.06 to 1.52 times the pace's time (`base` 0.95 to 1.36, times `PAR` 1.12, in
+  `src/game/rivals.ts`). Not known: where the user finished.
+- Calls: the race calls a note when it is speed × 3.3 s + 28 m ahead, from 45 to 175 m (`lead` in
+  `src/game/race.ts`). The reference holds the notes, so an option must keep this as its default. The browser's
+  speech does not go through the WebAudio graph, so a compressor cannot hear it; the other sounds can be lowered
+  between the utterance's start and end.
+- Sound: what is heard is what the driver hears (`voicesOf(car, env)` has no camera). Silence or the sound at the
+  camera is new work.
+- The road's edge: the ditches are in the sim's ground (`src/sim/stage.ts`), so the step may be in the driving and
+  not only in the picture. Not looked at yet.
+- Wet ground: in rain, what faces up is a third darker and has water's gloss. At a low angle the gloss reflects the
+  bright overcast sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet.
+
+## Next steps, in order
+
+1. A HUD for driving [look]. Pick one of the mockups in `out/mockups` (the minimal HUD is one). Show the help only
+   before the start and when paused; show the gamepad's buttons when a gamepad drives.
+2. The cockpit's flashing [look]. First keep the cabin dry in rain; then look again.
+3. The co-driver [look]. A volume for the co-driver and one for the rest; the rest lower while the co-driver speaks;
+   the calls early, normal or late, with normal as now.
+4. The menu [look]. The build (mass, power, grip) moves from the setup to the car, as a car of the driver's own. A
+   clear button to choose a world. The domes easier to find.
+5. The road's edge and the wet ground [look, maybe driving]. Look at both at COL DESCENT, then decide.
+6. Damage [driving, if changed]. Find how fast the hits at the start of COL DESCENT were and what each did, and
+   decide whether damage is too harsh.
+7. Rivals [reference]. More of them, some easy to beat, once it is known where the user finishes.
+8. The steering wheel [look]. Draw it from the stick, not from the front wheels.
+
+## Decisions for the user
+
+- A car made for the Moon.
+- Tyres made for each world, with their own grip, wear and temperature. The Apollo rover had wire-mesh wheels (from
+  memory: look it up before it goes into the code).
+- Fans under the domes.
+- What the chase camera hears: the driver's sound as now, silence, or the sound at the camera on that world (none in
+  vacuum).
+
+## Still to test
+
+- A weak graphics card (the RTX 4090 is the easiest case).
+- Night and fog.
+- A new player's first minutes, from the page to the first stage.
+- Getting stuck: R, flat tyres, damage.
+- Firefox and Safari.
+- A phone: the menu has not been tried with a finger, and there are no touch controls to drive.
+
+## Open questions
+
+- Mars: what did 'I think the "dust"' mean?
+- Does the cockpit flash in dry weather too?
+- Where did the user finish against the rivals, in which car and on which stage?
+- Did the user find the dome courses?
+- Which browser was the playtest in?

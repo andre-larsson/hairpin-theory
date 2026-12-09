@@ -36,7 +36,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - The car and the world are arguments: `makeCar(stage, vehicle, environment)`, `buildPace(road, vehicle, environment)`. No number in sim or game may assume Earth or one car. A number chosen for the driver on Earth is written as chosen and scaled so that on Earth the scale is exactly 1 (`docs/notes/cars-and-worlds.md` has the rules); `setUpFor(vehicle, gravity)` makes the car for another gravity.
 - Best times: `src/game/best.ts` keeps them under a version (`BEST_VERSION`). Raise it when a change alters the driving anywhere, and say why in the comment there. Ghosts are kept under the same version and go with it.
 - Tests hold a part to an answer that does not come from the part: a closed form, a law written out again in the test, a count. After a change to the driving, put a small error in on purpose and see that a test fails.
-- Checked means seen: say what was looked at in headless Chrome and what was not (a real graphics card, Firefox, Safari, a real gamepad and the sound by ear have not been checked).
+- Checked means seen: say what was looked at in headless Chrome and what was not. The user played on 2026-12-09 with a gamepad on an RTX 4090 and judged the sound by ear (`docs/PLAN.md`); a weak graphics card, Firefox, Safari and a phone have not been checked.
 
 ## Where things are
 
@@ -62,6 +62,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 ## To do
 
+- The plan from the user's playtest of 2026-12-09, in order, with what each step touches: `docs/PLAN.md`. Start a step when the user says so.
 - Light adaptation, as the user asked on 2026-12-07: the exposure (`lightAt` in `light.ts`) adapts to the light's brightness and not to its colour, so snow under LHS 1140 b's star is tan and Titan's light is orange. An eye adapts to the colour too (von Kries). To decide: how far, whether it comes in over time, and on which worlds. The light's numbers stay physical; the adaptation belongs in the last step, where the picture is made.
 - What each note lists under "not done" or "limits".
 
