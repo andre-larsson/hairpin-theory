@@ -137,46 +137,48 @@ which the page shows.
 
 Own, as the user asked on 2026-12-08 ("add option to run on custom world/track with custom parameters, and custom
 vehicle settings"): the driver makes a stage, a world and a car, each additive (the reference is unchanged, and with
-nothing changed every choice, address and best time's key is as it was). A stage of the driver's own
-(`src/game/own.ts`: `Track`, `ownStage`, made as the stage of the day is): its surface (`?track=gravel`, `tarmac` or
-`snow`; the key that chooses it), its length (`?km`, 1.5 to 12; the menu offers 2 to 12), its layout (`?layout`, 1 to
-9999, a seed: each is another road; the menu offers 8), and six steps whose middle is north-cut's numbers: `corners`
-(−2 to 2: the grades' weights and the longest straight; frost-line's, north-cut's and ridge-road's in the middle, the
-ends chosen), `width` (−1 to 1: 2.6, 3.1 and 3.8 m to each side), `hills` (−1 to 1: the dune corridor's flat land,
-north-cut's, ridge-road's with its climb), `crests` (−1 to 1: none, 3 or 6 in 6 km), `extras` (0 to 2: more in the
-road, mill-race's at 2 and about half at 1, in proportion to the length, drops only on a hilly stage; the road takes
-as many as it has room for) and `trees` (0 to 2: north-cut's forest, half of it, open land with more rocks). It has no
-surface map and no change of surface. Its id holds every number (`own-snow-7.3-42-2.-1.1.-1.2.1`), so each has a best
-time of its own; it runs in place of a course, a day's stage and a landform's course, on any world's land and either
-way, and not in a rally; its numbers are kept in the choice while a course is chosen, and written to the address only
-while it is. A world of the driver's own (`ownWorld(base, gravity, airDensity)` in `environment.ts`, which
-`tools/drive.ts --gravity --air` now uses too; the tool alone still gives a world with no air an air with no oxygen,
-as `--world moon --air 1.2` did before): the world chosen with another gravity (`?gravity`, m/s², 1 to 25,
-`OWN_GRAVITY`; 0 or none is the world's) and its air thinner or thicker (`?air`, a multiple of the world's, 0 to 4,
-`OWN_AIR_MOST`): the world's own gas with its oxygen in proportion, so a combustion car runs in air twice as thick and
-not in a tenth of it, and a world with no air has none to change (the Moon's air row is struck). Its id is the world's
-with the numbers (`earth-g5-a2.4`), which is in the best time's key and the rivals' seed; what goes by the world finds
-it by the id's first part (the gas of the sound and the dust, the dust's grains, the rivals' strengths by world). Its
-name, land, temperature and star are the world's; the panel says `Earth · changed`. The car is set up for its gravity
-as for any world's. The light follows the air (`placeOf(world)` in `light.ts`, which `view.show` now takes the world
-for): the optical depth goes with the air over a square metre, the density over the gravity, and the height of the air
-against the gravity, so the extinction at the ground goes with the density; with no air the sky is black and has no
-clouds. With no air nothing grows: an Earth with none has `BARE_EARTH_LAND` (`land.ts`; `ownWorld` gives it, as the
-user asked on 2026-12-08, "remove vegetation from airless earth"), Earth's ground with `plants` false, so by the rules
-of bare land there are no trees, brush, ferns or grass, boulders and stones lie on it (how many stones: chosen),
-nothing off the road is grass, and no dip holds mud; its look is `LAND_THEMES.bare` (three texture layers with no
-green: `L.BARE`, `L.BARE_ROAD`, `L.BARE_SHOULDER`). Snow still lies on it where a course is on snow (chosen, so that a
-course keeps its surface; in a vacuum at 288 K it would not last), and with any air, however thin, the forest stands.
-Not changed with the air: the body's radius, the temperature; and weather is not offered on a changed Earth
-(`notOffered`; its hours are, see "Cold and the hours"). Under a dome the air is Earth's, under the driver's gravity.
-A car of the driver's own build (`withBuild(vehicle, build)` in `vehicle.ts`, `Build`: each a multiple of the car as
-it is; applied before `setUpFor`): `?mass` (0.6 to 1.6: the body's mass and inertia, and in proportion the springs,
-the anti-roll bars, the dampers, the brakes, the differentials' couplings and the load the tyres are rated for, so the
-car rests at the same height and the pedal does as much; the engine, the bump stops and the heat parts stay), `?power`
-(0.5 to 2: the engine's torque or the motors' torque and power, the pace's power, and the pace's top speed by the cube
-root but no more than 0.97 of what the last gear or the motors reach, `limitSpeed`) and `?grip` (0.7 to 1.3: every
-tyre's peak grip and the pace's); `BUILD_RANGE`, all chosen. The pace knows the build, so the autopilot and the rivals
-drive it (`Run.rivalCar` has the build and not the setup), and a best time with it is its own
+nothing changed every choice, address and best time's key is as it was). Each has its rows in `choice.ts`
+(`trackRows`, `planetRows`, `buildRows`, with a line for each row, `trackWhy` and so on); the menu's screens are in
+`menu.md`. A stage of the driver's own (`src/game/own.ts`: `Track`, `ownStage`, made as the stage of the day is): its
+surface (`?track=gravel`, `tarmac` or `snow`; the key that chooses it), its length (`?km`, 1.5 to 12; the menu offers
+2 to 12), its layout (`?layout`, 1 to 9999, a seed: each is another road; the menu offers 8), and six steps whose
+middle is north-cut's numbers: `corners` (−2 to 2: the grades' weights and the longest straight; frost-line's,
+north-cut's and ridge-road's in the middle, the ends chosen), `width` (−1 to 1: 2.6, 3.1 and 3.8 m to each side),
+`hills` (−1 to 1: the dune corridor's flat land, north-cut's, ridge-road's with its climb), `crests` (−1 to 1: none, 3
+or 6 in 6 km), `extras` (0 to 2: more in the road, mill-race's at 2 and about half at 1, in proportion to the length,
+drops only on a hilly stage; the road takes as many as it has room for) and `trees` (0 to 2: north-cut's forest, half
+of it, open land with more rocks). It has no surface map and no change of surface. Its id holds every number
+(`own-snow-7.3-42-2.-1.1.-1.2.1`), so each has a best time of its own; it runs in place of a course, a day's stage and
+a landform's course, on any world's land and either way, and not in a rally; its numbers are kept in the choice while
+a course is chosen, and written to the address only while it is. A world of the driver's own (`ownWorld(base, gravity,
+airDensity, temperature)` in `environment.ts`, which `tools/drive.ts --gravity --air` now uses too; the tool alone
+still gives a world with no air an air with no oxygen, as `--world moon --air 1.2` did before): the world chosen with
+another gravity (`?gravity`, m/s², 1 to 25, `OWN_GRAVITY`; 0 or none is the world's) and its air thinner or thicker
+(`?air`, a multiple of the world's, 0 to 4, `OWN_AIR_MOST`): the world's own gas with its oxygen in proportion, so a
+combustion car runs in air twice as thick and not in a tenth of it, and a world with no air has none to change (the
+Moon's air row is struck). Its id is the world's with the numbers (`earth-g5-a2.4`), which is in the best time's key
+and the rivals' seed; what goes by the world finds it by the id's first part (the gas of the sound and the dust, the
+dust's grains, the rivals' strengths by world). Its name, land and star are the world's, and its temperature unless
+the driver gives it one (Cold and the hours, in `driving.md`); the panel says `Earth · changed`. The car is set up for
+its gravity as for any world's. The light follows the air (`placeOf(world)` in `light.ts`, which `view.show` now takes
+the world for): the optical depth goes with the air over a square metre, the density over the gravity, and the height
+of the air against the gravity, so the extinction at the ground goes with the density; with no air the sky is black
+and has no clouds. With no air nothing grows: an Earth with none has `BARE_EARTH_LAND` (`land.ts`; `ownWorld` gives
+it, as the user asked on 2026-12-08, "remove vegetation from airless earth"), Earth's ground with `plants` false, so
+by the rules of bare land there are no trees, brush, ferns or grass, boulders and stones lie on it (how many stones:
+chosen), nothing off the road is grass, and no dip holds mud; its look is `LAND_THEMES.bare` (three texture layers
+with no green: `L.BARE`, `L.BARE_ROAD`, `L.BARE_SHOULDER`). Snow still lies on it where a course is on snow (chosen,
+so that a course keeps its surface; in a vacuum at 288 K it would not last), and with any air, however thin, the
+forest stands. Not changed with the air: the body's radius, the temperature; and weather is not offered on a changed
+Earth (`notOffered`; its hours are, see "Cold and the hours"). Under a dome the air is Earth's, under the driver's
+gravity. A car of the driver's own build (`withBuild(vehicle, build)` in `vehicle.ts`, `Build`: each a multiple of the
+car as it is; applied before `setUpFor`): `?mass` (0.6 to 1.6: the body's mass and inertia, and in proportion the
+springs, the anti-roll bars, the dampers, the brakes, the differentials' couplings and the load the tyres are rated
+for, so the car rests at the same height and the pedal does as much; the engine, the bump stops and the heat parts
+stay), `?power` (0.5 to 2: the engine's torque or the motors' torque and power, the pace's power, and the pace's top
+speed by the cube root but no more than 0.97 of what the last gear or the motors reach, `limitSpeed`) and `?grip` (0.7
+to 1.3: every tyre's peak grip and the pace's); `BUILD_RANGE`, all chosen. The pace knows the build, so the autopilot
+and the rivals drive it (`Run.rivalCar` has the build and not the setup), and a best time with it is its own
 (`+mass120+power150+grip85` after the car, the wing and the setup). Measured on 2026-12-08. The world, with `node
 tools/drive.ts --drivers auto` on every course in every car that runs: at 1 m/s² on Earth and at 25 m/s², also in air
 four times as thick, every race finishes with no reset and no damage (at 1 m/s² the rear-wheel-drive and the

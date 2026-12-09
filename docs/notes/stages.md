@@ -128,12 +128,14 @@ not called a jump does not throw the car at the pace (`Pace.jumps`). The lift-of
 crest go alike with the square root of the gravity, so a crest is a jump on every world but where a corner sets the
 speed, which the car and the world do; the calls therefore belong to a car on a world, not to the stage: the stage's
 notes call every crest a crest (`Note.crest` names it), and the race calls them by its pace (`callsOf` in `race.ts`,
-`race.notes`): JUMP, or OVER JUMP after a corner's call. On the Moon, in the electric car set up for it, the calls are
-Earth's. The reference now holds the pace's jumps with each stage, and its crests no longer have a jump column.
-`test/jumps.test.ts` holds that a car rolling at a crest at 1.2 times its lift-off speed leaves the ground and at 0.8
-times does not, on Earth and the Moon; that the pace takes jumps at the jump speed and other crests below their
-lift-off speed; that the Moon's jumps are Earth's where no corner sets the speed; and that the race calls the pace's
-jumps and the stage calls none.
+`race.notes`): JUMP, or OVER JUMP after a corner's call. On the reference's stages with `RALLY_CAR` on Earth, 4
+straight crests that the old rule (a jump by its shape alone, h / w > 0.065) called crests are jumps (h/w 0.053 to
+0.065, leaving the ground at 24 to 29 m/s), 3 corners are over a jump, and no jump became a crest. On the Moon, in the
+electric car set up for it, the calls are Earth's. The reference now holds the pace's jumps with each stage, and its
+crests no longer have a jump column. `test/jumps.test.ts` holds that a car rolling at a crest at 1.2 times its
+lift-off speed leaves the ground and at 0.8 times does not, on Earth and the Moon; that the pace takes jumps at the
+jump speed and other crests below their lift-off speed; that the Moon's jumps are Earth's where no corner sets the
+speed; and that the race calls the pace's jumps and the stage calls none.
 
 ## Each stage driven the other way
 

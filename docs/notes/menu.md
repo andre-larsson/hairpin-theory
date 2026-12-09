@@ -1,9 +1,10 @@
 # The menu
 
 The menu as it was made again on 2026-12-08, over the whole page: a hub and the screens it opens, the rally's own
-screens in the same frame, and the picture of the choice behind it. The choice itself, its address and its rows are
-in `game.md` (The menu, Own); the chart of the worlds and a stage's route have parts of their own
-(`src/game/atlas.ts`, `src/game/route.ts`), and so has the recommended setup (`src/game/recommend.ts`).
+screens in the same frame, and the picture of the choice behind it. The choice itself, its address and its rows are in
+`game.md` (The choice and its address) and `cars-and-worlds.md` (A stage, a world and a car of the driver's own); the
+chart of the worlds and a stage's route have parts of their own (`src/game/atlas.ts`, `src/game/route.ts`), and so has
+the recommended setup (`src/game/recommend.ts`).
 
 ## The frame
 
