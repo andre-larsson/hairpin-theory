@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { REFRACTORY, createMixer, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { REFRACTORY, TURBO_BLADE_PASS, createMixer, firingPulses, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
@@ -156,6 +156,40 @@ test('a four-stroke engine fires at rpm/60 · cylinders/2, and its revs and its 
   assert.equal(at(RALLY_CAR.redline + 10, 1).load, 0);
   const range = 20 * Math.log10(at(RALLY_CAR.redline, 1).air / at(RALLY_CAR.idle, 0).air);
   assert.ok(range > 25 && range < 35, 'from idle to full power at the redline: ' + range + ' dB');
+  // the noise of the combustion: none with the throttle closed, more with the load, about the third order of the firing
+  assert.equal(at(4000, 0).grain, 0);
+  assert.ok(at(4000, 1).grain > at(4000, 0.5).grain && at(4000, 0.5).grain > 0);
+  assert.ok(Math.abs(at(4000, 1).grainHz - 3 * 4000 / 60 * 4 / 2) < 1e-9);
+});
+
+test('the noise of the combustion comes in a burst at each firing, and between the firings there is none', () => {
+  for (const n of [4, 6]) {
+    const { real, imag, depth } = firingPulses(n), M = 2048;
+    // the wave as WebAudio plays it: the harmonics summed, scaled to a peak of 1; and the gain that it swings
+    const x = Array.from({ length: M }, (_, j) => real.reduce((s, r, k) => s + r * Math.cos(TAU * k * j / M) + imag[k]! * Math.sin(TAU * k * j / M), 0));
+    const peak = Math.max(...x.map(Math.abs)), g = x.map(v => 1 + depth * v / peak);
+    assert.ok(Math.abs(Math.min(...g)) < 1e-6, `${n} cylinders: the gain falls to nothing, ${Math.min(...g)}`);
+    assert.ok(Math.abs(g.reduce((s, v) => s + v, 0) / M - 1) < 1e-6, 'and is 1 on average');
+    // a burst at each firing, at i/n of the cycle, and nowhere else
+    const tops = g.flatMap((v, j) => v > g[(j + M - 1) % M]! && v >= g[(j + 1) % M]! && v > 1 ? [j / M] : []);
+    assert.equal(tops.length, n);
+    tops.forEach((t, i) => assert.ok(Math.abs(t - i / n) < 2 / M, `firing ${i} at ${t}`));
+  }
+});
+
+test('the turbo whistles at its blade-pass frequency: within hearing only as it spins up, and above hearing at full boost', () => {
+  // 150,000 rpm and 12 blades at full boost: 30 kHz; the shaft at 0.15 of that with no boost; its speed as √boost
+  assert.equal(TURBO_BLADE_PASS, 30000);
+  assert.ok(Math.abs(turboWhistle(0.4, 0, 1).freq - 4500) < 1e-9 && Math.abs(turboWhistle(0.4, 1, 1).freq - 30000) < 1e-9);
+  assert.ok(Math.abs(turboWhistle(0.4, 0.25, 1).freq - 30000 * Math.sqrt(0.0225 + 0.9775 * 0.25)) < 1e-9);
+  assert.equal(turboWhistle(0.4, 1, 1).air, 0, 'not heard at full boost');
+  assert.equal(turboWhistle(0.4, 0, 1).air, 0, 'nor with no boost');
+  const spinning = turboWhistle(0.4, 0.08, 1);
+  assert.ok(spinning.air > 0 && spinning.freq < 11000 && spinning.body === 0, `as it spins up, within hearing: ${spinning.freq} Hz`);
+  assert.equal(turboWhistle(0.4, 0.08, 0).air, 0, 'in vacuum: nothing');
+  // the car with the turbo, at full boost: silent
+  const car = carIn(RALLY_CAR, EARTH, { rpm: 6000 }); car.boost = 1;
+  assert.equal(voicesOf(car, EARTH).turbo.air, 0);
 });
 
 test('an electric car has no firing frequency: its motors whine at rpm/60 · pole pairs, and take power back with the throttle closed', () => {

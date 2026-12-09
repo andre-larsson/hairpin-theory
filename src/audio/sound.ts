@@ -13,7 +13,7 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
-import { BODY_CUTOFF, createMixer, type Band, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
+import { BODY_CUTOFF, GRAIN_Q, createMixer, firingPulses, type Band, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -185,14 +185,18 @@ function buildGraph(ctx: BaseAudioContext): Graph {
   };
 
   // ---- the engine: the firing and its orders, rich under load and soft off it, through a low-pass that the load
-  // opens; and the grain of the combustion, noise about the fourth order of the firing ----
+  // opens; and the grain of the combustion, a band of noise that comes in a burst with each firing: its gain is
+  // the grain's level, and a pulse at each firing (firingPulses) moves it from nothing between the firings to more
+  // at each one ----
   const engine = ways(), engineSum = gain(1), engineTone = filter('lowpass', 1000, 0.9);
   engineSum.connect(engineTone).connect(engine.input);
   const rich = ctx.createOscillator(), soft = ctx.createOscillator(), richGain = gain(), softGain = gain();
   rich.connect(richGain).connect(engineSum); soft.connect(softGain).connect(engineSum);
-  const grain = noiseSource(), grainBand = filter('bandpass', 500, 1.2), grainGain = gain();
+  const grain = noiseSource(), grainBand = filter('bandpass', 500, GRAIN_Q), grainGain = gain();
   grain.connect(grainBand).connect(grainGain).connect(engineSum);
-  let cylinders = 0;
+  const pulse = ctx.createOscillator(), pulseDepth = gain();
+  pulse.connect(pulseDepth).connect(grainGain.gain);
+  let cylinders = 0, depth = 0;
 
   const turbo = tone();
   // ---- the electric car: a whine for each motor, the inverter's tone and its two sidebands ----
@@ -200,7 +204,7 @@ function buildGraph(ctx: BaseAudioContext): Graph {
   const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
   const squeal = band(), scrub = band(), grit = band(), roar = band(), rumble = band(), wind = band();
-  for (const s of [rich, soft, carrier, below, above]) play(s);
+  for (const s of [rich, soft, pulse, carrier, below, above]) play(s);
   play(grain, true);
 
   let ringing = 0;
@@ -225,11 +229,16 @@ function buildGraph(ctx: BaseAudioContext): Graph {
       const e = mix.engine;
       if (e.cylinders !== cylinders) {
         cylinders = e.cylinders;
-        if (cylinders > 0) { rich.setPeriodicWave(engineWave(ctx, cylinders, true)); soft.setPeriodicWave(engineWave(ctx, cylinders, false)); }
+        if (cylinders > 0) {
+          rich.setPeriodicWave(engineWave(ctx, cylinders, true)); soft.setPeriodicWave(engineWave(ctx, cylinders, false));
+          const p = firingPulses(cylinders);
+          pulse.setPeriodicWave(ctx.createPeriodicWave(p.real, p.imag)); depth = p.depth;
+        }
       }
-      set(rich.frequency, hz(e.cycle), 0.015); set(soft.frequency, hz(e.cycle), 0.015);
+      set(rich.frequency, hz(e.cycle), 0.015); set(soft.frequency, hz(e.cycle), 0.015); set(pulse.frequency, hz(e.cycle), 0.015);
       set(richGain.gain, 0.25 + 0.75 * e.load); set(softGain.gain, 1 - 0.75 * e.load);
-      set(grainBand.frequency, hz(4 * e.fire)); set(grainGain.gain, 0.35 * e.load * makeUp(4 * e.fire, 1.2));
+      const g = e.grain * makeUp(e.grainHz, GRAIN_Q);
+      set(grainBand.frequency, hz(e.grainHz)); set(grainGain.gain, g); set(pulseDepth.gain, g * depth);
       set(engineTone.frequency, hz(e.tone));
       setWays(engine, e);
       turbo.apply(mix.turbo);
@@ -261,7 +270,7 @@ function engineWave(ctx: BaseAudioContext, n: number, rich: boolean): PeriodicWa
   const K = n * 24, real = new Float32Array(K + 1), imag = new Float32Array(K + 1);
   for (let k = 1; k <= K; k++) {
     const order = k / n, firing = k % n === 0;
-    const a = firing ? order ** (rich ? -0.6 : -1.6) : (rich ? 0.12 : 0.06) / Math.max(1, order);
+    const a = firing ? order ** (rich ? -0.9 : -1.6) : (rich ? 0.18 : 0.09) / Math.max(1, order);
     const phase = firing ? 0 : k * 2.39996;      // the golden angle: phases that do not line up
     real[k] = a * Math.cos(phase); imag[k] = a * Math.sin(phase);
   }

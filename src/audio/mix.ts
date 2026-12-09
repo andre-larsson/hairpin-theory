@@ -37,6 +37,9 @@ export interface EngineSound extends Paths {
   load: number;
   /** The engine's sound is darker with the throttle closed: a low-pass at this frequency, Hz. */
   tone: number;
+  /** The noise of the combustion, a band about `grainHz` as sharp as GRAIN_Q, which comes in a burst with each
+   *  firing: its level as a share of the engine's tones. 0 with the throttle closed. */
+  grain: number; grainHz: number;
 }
 export interface MotorVoice extends Paths {
   /** The electrical frequency, rpm/60 · pole pairs, Hz. 0 for an axle with no motor. */
@@ -57,7 +60,9 @@ export interface Mix {
   /** What the air outside does to everything that comes through it. */
   air: AirFilter;
   engine: EngineSound;
-  /** The whistle of the turbocharger's compressor, which rises with the boost. Through the air: it is the intake. */
+  /** The whistle of the turbocharger's compressor, its blade-pass tone, which rises with the shaft's speed: within
+   *  hearing only while the shaft spins up, and then so weak that it is in effect silent (see TURBO_BLADE_PASS).
+   *  Through the air: it is the intake. */
   turbo: Tone;
   /** The electric car's motors, on the front axle and on the rear. */
   motors: [front: MotorVoice, rear: MotorVoice];
@@ -92,6 +97,30 @@ export const BODY_CUTOFF = 700;
 /** The engine's level rises 25 dB for ten times the revs, and 8 dB from a closed throttle to an open one: about
  *  30 dB from idle to full power at the redline, as in a rally car's cabin. A choice, not a measurement. */
 const REV_EXPONENT = 1.25, CLOSED_THROTTLE = 0.4;
+/** The engine's low-pass, as orders of the firing: this many with the throttle closed, and this many more at full
+ *  load. Chosen: the sound in the cabin is the firing and its first few orders, with the rest held back. */
+const TONE_CLOSED = 2.5, TONE_LOAD = 4.5;
+/** The noise of the combustion at full load, as a share of the engine's tones, its centre as orders of the firing,
+ *  and its sharpness. Chosen: well under the tones, so that the engine is heard as a note with a rasp and not as a
+ *  rush of air. Each firing gives a burst of it (firingPulses, below), so it carries the engine's rhythm. */
+const GRAIN = 0.12, GRAIN_ORDER = 3;
+export const GRAIN_Q = 1;
+/** The bursts of the grain (firingPulses): their σ as a share of the time between two firings, how much lower the
+ *  weakest cylinder's is, and how many orders of the firing the wave keeps. Chosen. */
+const PULSE_WIDTH = 0.15, PULSE_SPREAD = 0.25, PULSE_ORDERS = 4;
+/** The compressor's whistle is its blade-pass tone: the shaft's turns a second times its blades. A passenger car's
+ *  turbocharger turns at 100,000 to 150,000 rpm, and its blade-pass frequency is at most about 30 kHz (as a web
+ *  search's summary of patents gave them, from among US 6623239, US 8205503 and US 9121862; the patents were not
+ *  read, nor which number is whose): here 150,000 rpm at full boost and 12 blades (6 and 6 splitters, chosen),
+ *  30 kHz. So at full boost the whistle is above hearing. It is within hearing only as the shaft spins up from
+ *  TURBO_IDLE of its speed, while the boost, and so the tone, is weak: in effect it is silent. The boost goes with
+ *  the pressure that the compressor makes, which goes with the square of the shaft's speed; so the shaft's share is
+ *  √boost above TURBO_IDLE (chosen). */
+const TURBO_SHAFT = 150000 / 60, TURBO_BLADES = 12, TURBO_IDLE = 0.15;
+export const TURBO_BLADE_PASS = TURBO_SHAFT * TURBO_BLADES;
+/** An adult hears less and less above about 12 kHz, and the cabin passes less of it: the whistle fades out between
+ *  these frequencies, Hz (chosen), and is not played above them. */
+const WHISTLE_FADE: readonly [number, number] = [11000, 15000];
 /** The speed, m/s, at which the wind is 1 on Earth. Its pressure goes as ρU³/c (see `windLevel`). */
 const WIND_SPEED = 30, WIND_MOST = 10;
 /** Tyre and road noise rises 30 to 40 dB for ten times the speed (Sandberg and Ejsmont, Tyre/Road Noise Reference
@@ -142,16 +171,49 @@ function runs(sp: Vehicle, env: Environment): boolean {
 function engineSound(car: Seen, env: Environment, level: number): { engine: EngineSound; turbo: Tone } {
   const sp = car.spec, cylinders = cylindersOf(sp);
   // an engine that cannot burn its fuel in this air does not turn, and makes no sound
-  if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { cylinders, cycle: 0, fire: 0, load: 0, tone: 0, body: 0, air: 0 }, turbo: SILENT_TONE };
+  if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { cylinders, cycle: 0, fire: 0, load: 0, tone: 0, grain: 0, grainHz: 0, body: 0, air: 0 }, turbo: SILENT_TONE };
   const rpm = Math.max(0, car.rpm), cycle = rpm / 120;
   // the fuel is cut above the redline; below it, every stroke burns what the throttle and the air let in
   const load = rpm > sp.redline ? 0 : clamp(car.throttle, 0, 1) * breath(sp, env.oxygen) * coolantShare(car.parts.coolant);
   const a = (rpm / sp.redline) ** REV_EXPONENT * (CLOSED_THROTTLE + (1 - CLOSED_THROTTLE) * load), fire = cycle * cylinders;
-  const boost = clamp(car.boost, 0, 1);
   return {
-    engine: { cylinders, cycle, fire, load, tone: clamp(fire * (3 + 9 * load), 200, 8000), body: ENGINE_BODY * a, air: ENGINE_AIR * a * level },
-    turbo: sp.turbo > 0 ? { freq: 1800 + 4200 * boost, body: 0, air: TURBO_AIR * sp.turbo / 0.4 * boost * boost * level } : SILENT_TONE,
+    engine: {
+      cylinders, cycle, fire, load, tone: clamp(fire * (TONE_CLOSED + TONE_LOAD * load), 150, 4000),
+      grain: GRAIN * load, grainHz: GRAIN_ORDER * fire, body: ENGINE_BODY * a, air: ENGINE_AIR * a * level,
+    },
+    turbo: sp.turbo > 0 ? turboWhistle(sp.turbo, car.boost, level) : SILENT_TONE,
   };
+}
+
+/** The bursts of the combustion's noise in one cycle of a four-stroke engine with n cylinders: a pulse at each
+ *  firing, a bell (a Gaussian) with σ PULSE_WIDTH of the time between two firings, a little lower in some cylinders
+ *  than in others as they are not quite alike (by up to PULSE_SPREAD, chosen). As the harmonics of the cycle,
+ *  `real` the cosines and `imag` the sines, for WebAudio's PeriodicWave, which scales a wave to a peak of 1 and drops
+ *  its mean. `depth` is how far to swing a gain with it so that the gain falls to nothing between the firings: a gain
+ *  of g plus this wave times g · depth is g on average, 0 at its least and more at each firing. */
+export function firingPulses(n: number): { real: Float32Array; imag: Float32Array; depth: number } {
+  const K = n * PULSE_ORDERS, real = new Float32Array(K + 1), imag = new Float32Array(K + 1), sigma = PULSE_WIDTH / n;
+  for (let i = 0; i < n; i++) {
+    const t = i / n, h = 1 - PULSE_SPREAD * ((i * 0.618034) % 1);      // the golden ratio: heights that do not repeat
+    for (let k = 1; k <= K; k++) {
+      const a = h * Math.exp(-0.5 * (TAU * k * sigma) ** 2);
+      real[k] = real[k]! + a * Math.cos(TAU * k * t); imag[k] = imag[k]! + a * Math.sin(TAU * k * t);
+    }
+  }
+  let most = 0, least = 0;
+  for (let j = 0; j < 1024; j++) {
+    let x = 0;
+    for (let k = 1; k <= K; k++) x += real[k]! * Math.cos(TAU * k * j / 1024) + imag[k]! * Math.sin(TAU * k * j / 1024);
+    most = Math.max(most, Math.abs(x)); least = Math.min(least, x);
+  }
+  return { real, imag, depth: least < 0 ? most / -least : 0 };
+}
+
+/** The compressor's blade-pass tone (TURBO_BLADE_PASS) at a boost, 0 to 1, for a turbo that gives `share` of the
+ *  engine's torque. Its level rises with the square of the boost (a choice), and fades out above WHISTLE_FADE. */
+export function turboWhistle(share: number, boost: number, level: number): Tone {
+  const b = clamp(boost, 0, 1), freq = TURBO_BLADE_PASS * Math.sqrt(TURBO_IDLE * TURBO_IDLE + (1 - TURBO_IDLE * TURBO_IDLE) * b);
+  return { freq, body: 0, air: TURBO_AIR * share / 0.4 * b * b * (1 - smooth(WHISTLE_FADE[0], WHISTLE_FADE[1], freq)) * level };
 }
 
 /** One motor, as physics.ts's motorTorque drives it (without the inverter's hold on wheelspin and without damage):

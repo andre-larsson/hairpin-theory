@@ -229,7 +229,15 @@ Perseverance measured (Maurice et al. 2022). The nitrogen of Titan has none, nor
 properties at 1 bar and 250 K). The speed of sound is each gas's measured one (343 m/s at 293.15 K, 240 at 235 K,
 194 at 94 K), scaled by √(T/T₀) to `env.temperature`. Against Earth's open air: Mars −19.2 dB, losing above 10.7
 kHz; Titan +4.1 dB; LHS 1140 b +0.28 dB; a dome +0.04 dB. The engine fires at rpm/60 × cylinders/2 (`CYLINDERS` in
-`voices.ts`), and is silent where `engineRuns` is false. The electric car's motors whine at the motor's rpm/60 ×
+`voices.ts`), and is silent where `engineRuns` is false. Its note is the firing and its orders through a low-pass at
+2.5 orders of the firing with the throttle closed and 7 at full load. Its combustion noise is a band at the firing's
+third order, 0.12 of the note at full load and none with the throttle closed, and it comes as a burst at each firing
+(`firingPulses` in `mix.ts`): between the firings there is none, so the noise carries the engine's rhythm. The
+turbo's whistle is its compressor's blade-pass tone: 150,000 rpm at full boost and 12 blades, so 30 kHz, above
+hearing (100,000 to 150,000 rpm and at most about 30 kHz: a web search's summary of patents, from among US 6623239,
+US 8205503 and US 9121862, which were not read). The shaft goes as √boost from 0.15 of its speed. The tone fades
+out between 11 and 15 kHz, so it is within hearing only as the turbo spins up, while it is weak: in effect the
+turbo is silent. The electric car's motors whine at the motor's rpm/60 ×
 pole pairs (4, chosen), with an 8 kHz inverter (chosen). Their current mirrors `motorTorque` (drive, regeneration, a
 hot motor held back): when that changes, `motorVoice` in `mix.ts` changes with it. The ground is the car's
 (`car.ground`), so a course on another world sounds of its own ground. The wind goes with ρU³/c. The page hands
@@ -239,3 +247,12 @@ one comes is dropped, with the one being said (`speechSynthesis.pending`). The s
 or gamepad button (a browser may not count a gamepad's button as the player's action: then it starts on the next key
 or click). `test/audio.test.ts` holds this. Checked in headless Chrome by offline renders and by `npm run smoke`
 with the sound wired in; nobody has listened to it. Not made: overrun crackle, a countdown sound, Doppler.
+
+The engine's sound was measured by offline renders in headless Chrome: the rally car with the keys driver on NORTH
+CUT and RIDGE ROAD, each source alone, A-weighted. In first gear the combustion noise is 6.2 to 6.5 dB(A) under the
+note and pulses at the firing; the note's A-weighted centroid is about 500 Hz. As the turbo spins up, its whistle is
+56 dB(A) under the note. Not listened to. At the start the revs stay at 4000 to 4700 rpm for about a second while
+the speed goes from 1.5 to 10 m/s, so the sound there is steady. Louder than the engine's noise and not changed: on
+tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz with Q 12), 5 dB(A) under the note;
+on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at
+25 to 30 m/s, a roar that fills 2 to 12 kHz.
