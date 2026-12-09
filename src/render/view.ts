@@ -5,7 +5,7 @@
 
 import {
   BufferAttribute, BufferGeometry, DepthTexture, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
-  OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer,
+  OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, type Quaternion,
 } from 'three';
 import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
@@ -44,6 +44,10 @@ export interface Frame {
   brake: boolean;
   /** Put the camera straight behind the car: at a start and after a reset. */
   snap: boolean;
+  /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
+   *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
+   *  that would otherwise move on its own. */
+  eye?: { position: Vector3; quaternion: Quaternion; fov: number; near: number };
 }
 export interface View {
   /** Builds the picture of a stage and of the car that drives it, in the light of the world (`placeOf` in light.ts;
@@ -130,9 +134,14 @@ export function createView(canvas: HTMLCanvasElement): View {
     },
     draw(f) {
       if (!stage || !car || !ghost) return;
-      const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap);
-      camera.position.set(shot.eye[0], shot.eye[1], shot.eye[2]); camera.up.set(shot.up[0], shot.up[1], shot.up[2]); camera.lookAt(shot.at[0], shot.at[1], shot.at[2]);
-      if (camera.fov !== shot.fov || camera.near !== shot.near) { camera.fov = shot.fov; camera.near = shot.near; camera.updateProjectionMatrix(); }
+      if (f.eye) {
+        camera.position.copy(f.eye.position); camera.quaternion.copy(f.eye.quaternion);
+        if (camera.fov !== f.eye.fov || camera.near !== f.eye.near) { camera.fov = f.eye.fov; camera.near = f.eye.near; camera.updateProjectionMatrix(); }
+      } else {
+        const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap);
+        camera.position.set(shot.eye[0], shot.eye[1], shot.eye[2]); camera.up.set(shot.up[0], shot.up[1], shot.up[2]); camera.lookAt(shot.at[0], shot.at[1], shot.at[2]);
+        if (camera.fov !== shot.fov || camera.near !== shot.near) { camera.fov = shot.fov; camera.near = shot.near; camera.updateProjectionMatrix(); }
+      }
       camera.updateMatrixWorld();
       camera.matrixWorld.extractBasis(right, up, back);
       const tan = Math.tan(camera.fov * Math.PI / 360);

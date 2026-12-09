@@ -10,8 +10,8 @@
 // from just before the finish, shown again with V, through its cameras, stopped, jumped back and left. With
 // --ghost-shot, a ghost too: a small driver in the page drives a short stage of the driver's own with a made-up
 // gamepad to a best time, and the next run has that run's car beside it (some minutes; it is not run without the
-// option). Then it loads the page with ?check, which runs one whole race by
-// the autopilot, and says how far that race is from the one in the reference, which Node recorded.
+// option). Then a short film (?film: src/film.ts), three of its frames. Then it loads the page with ?check, which runs
+// one whole race by the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
 //                                         [--service-shot out/service.png] [--split-shot out/split.png]
@@ -456,6 +456,20 @@ try {
       if (!next || bestNext !== best) problems.push(`the page loaded again does not have the best time and its ghost: best ${bestNext}, not ${best}; ghost ${next}`);
       console.log(`ghost  a best time of ${best} by a driver with a gamepad; the next run has its ghost (${kept}), and so has the page loaded again; picture in ${ghostShot}`);
     }
+  }
+  if (!query) {
+    // a short film (src/film.ts, tools/film.mjs), small: a frame of its first shot, of its second and of its title, each a PNG
+    await send('Page.navigate', { url: site + '?film&size=480x270&fps=30&scenes=earth,moon&seconds=2&title=6' });
+    const film = await until('the film\'s scenes', async () => JSON.parse(await evaluate('window.film ? JSON.stringify({ ...window.film, frame: 0, piece: 0 }) : ""') || 'null'), 200);
+    if (film.error) throw new Error('the film: ' + film.error);
+    // in each shot clear of its flash (a black or white frame is a few kB), and the title over the last
+    const shots = [40, 90, 160], got = [];
+    for (let i = film.first; i < film.count; i++) {
+      const length = await evaluate(`window.film.frame(${i}, ${shots.includes(i)})`);
+      if (shots.includes(i)) got.push(length > 40000 && (await evaluate(`window.film.piece(0, 12)`)) === 'iVBORw0KGgoA' ? length : 0);
+    }
+    if (got.some(n => !n)) problems.push('the film did not give a picture of 30 kB or more for each of frames ' + shots.join(', ') + ': ' + got.join(', '));
+    console.log(`film   ${film.about}; ${film.count} frames; frames ${shots.join(', ')} are PNGs of ${got.map(n => (n * 0.75 / 1000).toFixed(0)).join(', ')} kB`);
   }
   // the race, in this browser
   const reference = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reference-earth.json'), 'utf8'));

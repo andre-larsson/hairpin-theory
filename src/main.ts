@@ -31,6 +31,7 @@
 //   ?look=90        look that many degrees to the right of straight ahead (180: behind), for a picture
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
+//   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { DOME_FLOOR, type Land } from './sim/land.ts';
 import { autoDrive, placeCar } from './sim/physics.ts';
 import { COURSES, buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
@@ -538,4 +539,5 @@ function boot(query: URLSearchParams): void {
 
 const query = new URLSearchParams(location.search);
 if (query.has('check')) void import('./check.ts').then(m => m.check());
+else if (query.has('film')) void import('./film.ts').then(m => m.film(query));
 else boot(query);

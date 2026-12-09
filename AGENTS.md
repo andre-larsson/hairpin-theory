@@ -16,6 +16,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - `node tools/drive.ts` drives whole races in Node on every core and prints how each went: `--world`, `--gravity`, `--air`, `--cars`, `--stages`, `--drivers` (`auto`, `keys`), `--weather`, `--hour`, `--wing`, `--reverse`, `--setup earth`, `--pack none`. Use it before and after a change to the driving.
 - `node tools/shot.mjs out/x.png [--query …] [--keys Escape,ArrowDown,Enter] [--size 390x844] [--eval …]`, after a build, takes one picture of the page after some keys: use it to look at a screen.
 - `npm run record [-- --check]` records the reference again from this code, or compares it.
+- `node tools/film.mjs`, after a build, makes a 15 s trailer with the game's own engine (`out/film.mp4`; `?film`, `src/film.ts`). `--preview 15` gives every 15th frame as pictures. It needs `google-chrome` and `ffmpeg`.
 - For a picture of a place: `?at=1200` starts 1200 m along the stage, `?camera=cockpit`, `?look=90` (degrees to the right; 180 is behind), `?auto=0.9` lets the autopilot drive. The header of `src/main.ts` lists every key of the address.
 
 ## Layers
@@ -56,6 +57,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - `game.md`: the choice and its address, a rally, the rivals, the driver's setup (its menu section is the menu as it was).
 - `menu.md`: the menu's screens, keys and look, and what was seen; `menu-atlas.md`: the chart of the worlds; `menu-route.md`: a stage's route; `menu-recommend.md`: the recommended setup and what was measured for it.
 - `cameras-replays-ghosts.md`: the cameras and the look, the cabin and its glass, the record of a run, the replay, the ghost and its store.
+- `film.md`: the trailer, its scenes, cameras, cuts and title, and its options.
 
 ## To do
 
