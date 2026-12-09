@@ -1,7 +1,7 @@
 # The game around the driving
 
-The menu, a rally as an event, rivals with a character and the driver's setup. The cameras, replays and ghosts are
-in cameras-replays-ghosts.md.
+The choice and its address, a rally as an event, rivals with a character and the driver's setup. The cameras,
+replays and ghosts are in cameras-replays-ghosts.md.
 
 These are the notes that were in AGENTS.md until 2026-12-08, as they were written when each part was made: what it
 does, where its numbers come from, what was measured and what is not done. Add to the part you change; AGENTS.md
@@ -16,38 +16,24 @@ the menu, 10 a rally, 11 the rivals, and of 12 the driver's setup (`game.md`). E
 Other worlds and cars, Super-Earth and Own are in `cars-and-worlds.md`; the Reference, Determinism and Accuracy in
 `reference.md`.
 
-## The menu
+## The choice and its address
 
-The menu as it is now is in `menu.md`. What this section says of the choice, its address and `begin` holds; what it
-says of the panel's rows, the keys and the smoke is the menu as it was until 2026-12-08.
-
-The menu (the plan puts it between steps 9 and 10, which need it): done, on 2026-12-08. A choice is pure data
-(`src/game/choice.ts`): `choiceOf` reads it from the address's keys (`CHOICE_KEYS`: stage, world, car, wing,
-weather, hour, setup; since then rally, day, land, reverse, the setup's five, ride, springs, brakes, diff and
-gearing, and the fourteen of the driver's own things: see Own), `paramsOf` writes it back with the first choice's
-values left out (so the first choice is the bare address), `resolve` says what it runs (the course and the course on
-the world's land, the air under a dome or in the weather and the hour, the car that runs and the car set up for the
-world with its wing, why a car or a weather is not offered, and the best time's key), and `rowsOf` and `stepRow`
-make the menu's rows and step through them, passing over what is struck and round past the ends.
+The menu itself, its screens, keys and look, is in `menu.md`. A choice is pure data (`src/game/choice.ts`):
+`choiceOf` reads it from the address's keys (`CHOICE_KEYS`: stage, world, car, wing, weather, hour, setup, rally,
+day, land, reverse, the setup's five, ride, springs, brakes, diff and gearing, and the fourteen of the driver's own
+things: see Own), `paramsOf` writes it back with the first choice's values left out (so the first choice is the bare
+address), `resolve` says what it runs (the course and the course on the world's land, the air under a dome or in the
+weather and the hour, the car that runs and the car set up for the world with its wing, why a car or a weather is not
+offered, and the best time's key), and `rowsOf` and `stepRow` give each thing to choose and step through it, passing
+over what is struck and round past the ends; the menu (`src/game/menu.ts`) builds its screens on them.
 `test/choice.test.ts` holds that every address in this file, and some that name things wrongly, resolve as the page
 resolved them before the menu (its code kept in the test word for word), that a choice goes to its address and back,
 and the rows on the Moon and under a dome. The page (`src/main.ts`) builds a run with `begin(choice)` without
 loading the page again: the stage, the picture (`view.show` frees the stage it replaces: after ten changes of stage
-the graphics card holds 287 geometries and 4 textures, as before them), the panel, the best time and a race waiting
-to start; Drive with the same choice starts it again. The menu (`src/ui/menu.ts`) is shown in the panel in place of
-the race's numbers: a row for each thing to choose, the row the keys are on lit, what is struck with its reason
-under the rows, a line with the stage, its length and ground and the best time there with this car, and Drive. It
-holds a choice of its own until Drive, which writes it into the address (`history.replaceState`; the page's own
-keys, auto, camera and gearbox, stay; at is dropped). Keys: Esc opens it at any time and pauses the race; in it ↑ ↓
-pick a row, ← → choose, Enter drives, Esc goes back to the race as it was, paused; on a gamepad the d-pad, A and B
-(Start goes back), and B opens it from a pause or after the finish. A bare address (or one with only the camera or
-the gearbox) opens on the menu; one that names a choice, `auto` or `at` starts that run at once, so `tools/smoke.mjs
---query` runs as before. While it is open the race does not step and the picture holds. `npm run smoke` opens the
-bare address on the menu, drives with Enter, then after the keys and the pad chooses the Moon with the keys (the
-electric car current, the other three struck with the reason, the weather and the hours struck, the address
-`?world=moon`), then CRATER RING (Earth's air, every car offered), goes back with Esc to the paused race, and
-changes stage ten times; `--size 390x844` takes the picture at another size. Places for the rally (step 10) and the
-driver's setup (step 12) are left in the code (a row is data in `rowsOf`), not on the screen.
+the graphics card holds what it held before them), the panel, the best time and a race waiting to start. START
+writes the choice into the address (`history.replaceState`): the page's own keys, such as `auto`, `camera` and
+`gearbox`, stay, and `at` and `check` are dropped. A bare address opens on the menu, on the setup recommended for its
+choice; one that names a choice, `auto` or `at` starts that run at once, so `tools/smoke.mjs --query` runs as before.
 
 ## A rally as an event
 
@@ -68,9 +54,8 @@ Between the loops, a service of 30 min (chosen): the driver chooses the repairs 
 radiator and its coolant 10, the gearbox 20, the bodywork and the steering 15, each chosen; the battery by a 50 kW
 charger, from what it holds to its start's share), and each minute or part of one past the budget costs 10 s (as the
 world championship's rules have it, quoted from memory). In a rally a stage is driven once: Enter after it goes on,
-and Enter while paused does not start it again. The page (`src/main.ts`) shows a rally in the panel's screens
-(`src/ui/menu.ts` is now any screen: rows, a line about it and lines under it, why, one action): the menu has a
-rally row; a rally opens on its first loop's tyres and spares; after each stage, Enter goes to the next, to the
+and Enter while paused does not start it again. The page (`src/main.ts`) shows a rally in screens of its own (see
+`menu.md`): a rally opens on its first loop's tyres and spares; after each stage, Enter goes to the next, to the
 service or to the result, which lists each stage's time and keeps a best time for the rally, the world and the car
 (none with `auto` or `at`). Esc from a rally's screen opens the menu, and Esc there goes back to it.
 `?rally=forest-hills` names a rally in the address (the menu writes it); with `?at`, each of its stages starts
@@ -124,21 +109,20 @@ first split's message (`--split-shot` takes its picture) and the rally's standin
 ## The driver's setup
 
 The driver's setup: done, on 2026-12-08, additive. `withTune(vehicle, tune)` in `vehicle.ts` (`Tune`: `ride`,
-`springs`, `brakes`, `diff`, `gearing`, each a whole step from −2 to 2; as built, all 0, it gives the car itself):
-the ride height 2 cm a step (each surface's `cgH`: the springs as long as they need to be, so the body and its
-centre of mass rest higher); the springs and the anti-roll bars 15% stiffer a step and the dampers by its square
-root, so that they damp the bounce as much as a share of critical (the ride height stays, as the springs' length is
-made for it); the front's share of the braking torque 3 points a step, the total as it was; the differentials'
-couplings and their limits 60% stiffer a step (the centre one too); the final drive, or each motor's reduction, 6%
-shorter a step. Every step is chosen. It applies after `setUpFor`, so on another world it moves the car set up for
-that world. The pace knows none of it (it knows neither the springs, the brakes' balance, the couplings nor the
-gears), and the rivals drive the car as built (`Run.rivalCar`). The choice has a key for each in the address
+`springs`, `brakes`, `diff`, `gearing`, each a whole step from −2 to 2; as built, all 0, it gives the car itself): the
+ride height 2 cm a step (each surface's `cgH`: the springs as long as they need to be, so the body and its centre of
+mass rest higher); the springs and the anti-roll bars 15% stiffer a step and the dampers by its square root, so that
+they damp the bounce as much as a share of critical (the ride height stays, as the springs' length is made for it);
+the front's share of the braking torque 3 points a step, the total as it was; the differentials' couplings and their
+limits 60% stiffer a step (the centre one too); the final drive, or each motor's reduction, 6% shorter a step. Every
+step is chosen. It applies after `setUpFor`, so on another world it moves the car set up for that world. The pace
+knows none of it (it knows neither the springs, the brakes' balance, the couplings nor the gears), and the rivals
+drive the car as built (`Run.rivalCar`). The choice has a key for each in the address
 (`?ride=1&springs=-2&brakes=2&diff=-1&gearing=1`), and a best time with a setup is kept apart (`+ride1+springs-2…`
-after the car in the key; as built, the key is as it was). The menu has a setup row: As built, or Change (Own once
-changed), which opens a screen of its own (`tuneRows`, `tuneWhy`: a row for each, its five steps named, the brakes
-by the front's share; Enter or Esc goes back to the menu, on the setup row). `test/tune.test.ts` holds that as built
-is the car itself and its key and address are as before, the address and the key with a setup, that the ride height
-raises the car at rest by its steps and the springs leave it where it was (to 0.1 mm), the dampers' share of
+after the car in the key; as built, the key is as it was). The menu's setup screen has a row for each (`tuneRows`,
+`tuneWhy`: its five steps named, the brakes by the front's share; see `menu.md`). `test/tune.test.ts` holds that as
+built is the car itself and its key and address are as before, the address and the key with a setup, that the ride
+height raises the car at rest by its steps and the springs leave it where it was (to 0.1 mm), the dampers' share of
 critical, the brakes' total and share, the couplings and the gearing, that each setting changes a short run on the
 pad, and that the autopilot drives crater-ring at each extreme of each with no reset in 1.05 to 1.25 of the pace; on
 the Moon's north-cut the electric car at each extreme drove it in 1.135 to 1.136 of the pace with no reset. `npm run
