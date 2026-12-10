@@ -129,9 +129,10 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
 11. A log of the hits [tool]. A hit (`CarEvent` in `physics.ts`) holds only its speed (`v`). Add what each hit broke
    and where it was, and list them after the stage ("12 m/s at 84 m: body +31%, flat FL, steering"). It answers step
    6's question of what the hits at the start of COL DESCENT did. Done on 2026-12-10: in the testing mode, in
-   `window.hairpin.hits()` and in `tools/drive.ts --hits`. Found with it: the electric car on COL DESCENT in rain, by
-   the keys' driver at 1.15 of the pace, reached 782.5 m/s and a tyre at 12,611 °C, before these tools too: the
-   simulation blows up there (`docs/notes/testing.md`).
+   `window.hairpin.hits()` and in `tools/drive.ts --hits`. Found while trying it, in the drive tool's own columns of
+   the top speed and the hottest tyre: the electric car on COL DESCENT in rain, by the keys' driver at 1.15 of the
+   pace, reached 782.5 m/s and a tyre at 12,611 °C, on the commit before these tools too: the simulation blows up
+   there (`docs/notes/testing.md`). Not looked into: a fix is [driving].
 12. A telemetry mode of the HUD [tool], behind a key or `?debug`. For each wheel: its load, its slip as a friction
    circle (`slipX` along and `slipY` across, each over the slip at the tyre's peak; `slip`, their length, is 1 at the
    peak, where the force is greatest), its suspension's travel
@@ -142,8 +143,7 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
 13. The forces inside the step [tool]. The tyres' forces (`Fl`, `Fs`), the grip's limit (`fmax`), the downforce and
    the drag (`down`, `kd`) and the wing's lift are locals of the step in `physics.ts`. Written to fields of the car,
    the telemetry can show the grip's limit against the weight on each wheel, which makes "less grip on Mars" a number.
-   Done on 2026-12-10 (`docs/notes/testing.md`): at one moment each, the grip for the load was ×0.77 on Earth's
-   gravel and ×0.74 on Mars.
+   Done on 2026-12-10 (`docs/notes/testing.md`). Not measured yet: the same car on Earth and on Mars over a stage.
 14. The speed against the reference speeds [tool]. The car's speed beside `race.pace.vref` at the same place along the
    stage, as a line on the HUD or a chart after the stage: where a driver loses time to the pace, and so to the
    rivals. The page gives the car to the tools (`window.hairpin.car()`) but not the race. Done on 2026-12-10: the

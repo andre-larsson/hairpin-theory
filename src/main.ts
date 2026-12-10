@@ -40,7 +40,7 @@
 //                   the steering aid's share with a gamepad (0 to 1; 0.4 as built); ?curve=1 the stick's curve past
 //                   its dead zone (1, none, to 3; 1.6 as built); ?slow=0.25 the whole game at a quarter of its speed
 //                   (0.05 to 1). A run with any of them keeps no best time or ghost, nor one in which the full stop
-//                   (.) went on by one tick (1/60 s) while paused, which it does in any run
+//                   (.) went on by one tick (1/60 s) while paused, which it does with ?debug (or T) or ?slow
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { DOME_FLOOR, type Land } from './sim/land.ts';
@@ -158,9 +158,11 @@ function boot(query: URLSearchParams): void {
   let look: Look = AHEAD;
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
   /** A run that keeps no best time and no ghost: one from a place along the stage, one whose driving was changed for
-   *  testing, or one that went on by a tick at a time while paused (`stepped`). */
-  let stepped = false;
-  const untimed = (): boolean => !!at || altered.length > 0 || stepped;
+   *  testing, or one that went on by a tick at a time while paused (`stepped`; in a rally, any of its stages did). */
+  let stepped = false, rallyStepped = false;
+  const untimed = (): boolean => !!at || altered.length > 0 || stepped || (!!rally && rallyStepped);
+  /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
+  const ticking = (): boolean => probing || slow < 1;
   const start = (): Race => {
     // the rivals drive the car without the driver's setup, and in a rally without the driver's tyres and spares
     const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids, auto: !manual, ...(aidShare === undefined ? {} : { aid: aidShare }) }, run.rivalCar);
@@ -418,7 +420,7 @@ function boot(query: URLSearchParams): void {
       // a rally starts with its first loop's tyres: those for the first course on the world's land
       rally = null;
       begin(d);
-      rally = createRally(x, landStage(run.def, run.world.land).surface);
+      rally = createRally(x, landStage(run.def, run.world.land).surface); rallyStepped = false;
       tyres = rally.tyres; spares = 1;
       openRally('tyres');
     } else if (!rally && sameChoice(d, run.choice)) again();
@@ -461,7 +463,7 @@ function boot(query: URLSearchParams): void {
     if (code === 'Enter' && race.phase === 'done') return rally ? onInRally() : again();
     if (code === 'Enter' && paused && !rally) return again();
     // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
-    if (code === 'Period' && paused) { seconds += STEP; tick(STEP); stepped = true; return true; }
+    if (code === 'Period' && paused && ticking()) { seconds += STEP; tick(STEP); stepped = true; if (rally) rallyStepped = true; return true; }
     if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF';      // nothing moves while it is paused
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
@@ -569,7 +571,7 @@ function boot(query: URLSearchParams): void {
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
-        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, probing || slow < 1)) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
+        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for

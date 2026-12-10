@@ -66,7 +66,7 @@ same inputs, at the first step in which the aid works, the aid at 0.08 is a fift
 none. `test/gamepad.test.ts`: with the curve 1 the steering past the dead zone is a straight line, with 2 its square.
 With the share taken 1% too large and the curve left as built, the two tests failed. Seen in headless Chrome: the brief
 of `?aids=0&aid=0.2&curve=1`. On NORTH CUT the autopilot's time was the same to the tenth with `--aid 0.4` as without,
-and 0.7 s quicker with `--aids 0` (296.4 s against 297.1 s): the autopilot needs no aid on that stage.
+and 296.4 s with `--aids 0` against 297.1 s with the aids: one run each.
 
 ## The hits (step 11)
 
@@ -155,8 +155,8 @@ area) v², each to 1e-9. With `fMax` written 5% short and the downforce 1% large
 Seen in headless Chrome (`out/probe/forces-earth.png`, `forces-mars.png`), the autopilot 900 m into NORTH CUT with the
 wing at 0.6: on Earth, the rally car at 75 km/h weighed 11.6 kN, its grip ×0.77 of the load on gravel, the body's and
 the wing's downforce 1% of the weight each. On Mars the electric car (the only one that runs there) at 33 km/h weighed
-5.0 kN and gripped ×0.74: about as much for its load as on Earth, so at those moments Mars's "less grip" was the
-weight, not the grip for the weight; the air there gave next to nothing. One moment each, not a measurement.
+5.0 kN and gripped ×0.74, its tyres at −22 °C; the air there gave next to nothing. Two cars on two surfaces at one
+moment each: not a measurement of what Mars does to the grip, which wants the same car on both worlds over a stage.
 
 ## Against the pace (step 14)
 
@@ -189,10 +189,11 @@ and the picture's and the sound's time with it, so that the dust, the rain and t
 ticks stay 1/60 s (`STEP`): the simulation is the same, only seen slower. Nothing draws between two ticks, so at 0.25
 on a 60 Hz screen the car moves on every fourth frame, at 15 Hz. The camera's look and the menu go by the page's time.
 
-Paused, the full stop (`.`, `Period`) goes on by one tick, in any run; the paused line names it while the testing mode
-is on or the game is slowed ("Paused · P: go on · .: one tick · …"). A gamepad has no button for it. A slowed run, and
-a run that went on by a tick at a time (`stepped` in `src/main.ts`, until the run starts again), keep no best time and
-no ghost: the driver had more time to answer than the clock says.
+Paused, with the testing mode on or the game slowed, the full stop (`.`, `Period`) goes on by one tick, and the
+paused line names it ("Paused · P: go on · .: one tick · …"); in any other run it does nothing. A gamepad has no button
+for it. A slowed run, and a run that went on by a tick at a time (`stepped` in `src/main.ts`, until the run starts
+again; in a rally, the whole rally), keep no best time and no ghost: the driver had more time to answer than the clock
+says.
 
 Seen in headless Chrome, which draws there at about 3 frames a second, so that every frame is held to 0.1 s: in the
 countdown the race's clock went on by 0.025 s a frame with `?slow=0.25` against 0.083 s without (where five ticks a
@@ -225,4 +226,7 @@ Numbers are written whole, or to seven digits. Drawing two traces together is le
 record's columns are a trace's first; in every seventh row each shared column agrees to what a float holds; the aid is
 not always 0, and the front left tyre's force is within its grip. With the record's yaw rate written the other way
 round, the test failed. Seen in headless Chrome: L 600 m into NORTH CUT said "The record saved · 213 ticks", and the
-panel's foot names T and L.
+panel's foot names T and L; with downloads let through, the file landed (`hairpin-north-cut-rally-car-earth-<UTC
+time>.csv`, 176 rows). T, L and the full stop are named nowhere else: not in the brief's keys. Without the testing mode
+and with no `?slow`, six presses of the full stop while paused moved the race by no tick, and the paused line does not
+name it.
