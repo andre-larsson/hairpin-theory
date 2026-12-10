@@ -202,21 +202,23 @@ export function postOf(st: Seen['st'], s: number): Vec3 {
 export interface Chaser {
   /** The shot of this frame. `snap` puts the chase camera straight behind the car, as at a start or after a reset, and
    *  stills the arm, the head and the shake. `calm`, for a driver who asks for less motion: the arm does not swing past
-   *  where it rests, the head stays still in the seat, and nothing shakes. */
-  follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean): Shot;
+   *  where it rests, the head stays still in the seat, and nothing shakes. `shake`, the driver's setting (game/prefs.ts):
+   *  a hit or a landing turns the picture by this share of `SHAKE`'s angles, 1 if not given; the eye stays where it is. */
+  follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number): Shot;
 }
 
 export function createChaser(): Chaser {
   const g = {} as Ground;
   let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]);
   return {
-    follow(car, mode, look, dt, snap, calm = false) {
+    follow(car, mode, look, dt, snap, calm = false, strength = 1) {
       const P = car.pos;
       if (snap || last !== mode) { m = mountAt(car.vel); sh = shakeAt(car.vel); }
       jolt(sh, car, dt, () => groundFacing(car, g));
       // a hit or a hard landing shakes the chase camera and the driver's head; the bonnet is bolted to the body, which
       // shakes as the car does, and a camera beside the road is not hit
-      const shake = calm ? [0, 0, 0] as Vec3 : shakeAngles(sh);
+      // the setting scales the angles, not the shake's strength, which they go by the square of
+      const shake = calm || !(strength > 0) ? [0, 0, 0] as Vec3 : vscale(shakeAngles(sh), strength);
       let shot: Shot;
       if (mode === 'chase') {
         const hd = Math.atan2(car.fwd[0], -car.fwd[2]);

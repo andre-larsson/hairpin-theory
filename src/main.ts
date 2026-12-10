@@ -49,6 +49,7 @@ import { COURSES, buildStage, type Stage, type StageDef, type Surface } from './
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
+import { loadPrefs, savePrefs } from './game/prefs.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
 import { recordTable } from './game/trace.ts';
@@ -138,6 +139,8 @@ function boot(query: URLSearchParams): void {
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
   const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
+  // what the driver sets for the page (the camera's shake): kept between visits, and not part of the choice
+  let prefs = loadPrefs(storage());
   const showEnv = (r: Run): void => showEnvironment(byId('env'), placeOf(r), r.env);
 
   // the run: what was chosen, the stage on the world's land, and the race on it; and the rally, if one is driven
@@ -344,7 +347,7 @@ function boot(query: URLSearchParams): void {
    *  RESUME and Esc on its hub go back there. */
   const showMenu = (fresh = false, choice: Choice = run.choice, back: RallyKind | null = null): void => {
     from = back;
-    menuState = openMenu(choice, behind(), fresh);
+    menuState = openMenu(choice, behind(), fresh, prefs);
     enter('menu');
   };
   const openRally = (kind: RallyKind, again = false): void => {
@@ -379,6 +382,7 @@ function boot(query: URLSearchParams): void {
   };
   const after = ({ state, act }: MenuResult): void => {
     menuState = state;
+    if (state.prefs !== prefs) { prefs = state.prefs; savePrefs(storage(), prefs); }
     if (act === 'drive') drive(state.choice);
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
     else { show(); follow(); }
@@ -556,7 +560,7 @@ function boot(query: URLSearchParams): void {
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
-      view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches });
+      view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches, shake: prefs.shake });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
       lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
@@ -567,7 +571,7 @@ function boot(query: URLSearchParams): void {
       sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      view.draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches });
+      view.draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches, shake: prefs.shake });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);

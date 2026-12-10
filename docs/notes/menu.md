@@ -32,6 +32,13 @@ and while paused: the HUD (`hud.md`).
   day, each with what is chosen. ← → step through each where that makes sense (the five worlds as they are, a time
   trial's stages, the cars, the presets of the setup, the weather and the hours); Enter opens the row's screen. The
   card is the stage: its route, its length and ground, the car, the best time with it, and the world in one line.
+  Under them, headed Camera, Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by
+  quarters on a gauge with 100% marked, stepped with ← →, Enter or a click (`cameras-replays-ghosts.md`, The arm,
+  the neck and the shake). It is the page's and not the choice's (`src/game/prefs.ts`): the state holds it apart
+  from what Esc puts back, the page keeps it in the browser's storage when it changes, and the foot, the address
+  and the picture behind do not change with it. It is on the hub so that it can be set over a paused run and
+  RESUME goes on with it. "Camera shake" in one label was cut short where the row is lit at 1280×720 (its ◂ ▸
+  and gauge take the room), so the heading says what it shakes.
 - Event: the time trial, the rallies, the stage of the day. The card says what each is.
 - World: the chart of the worlds fills the screen, with the card over its right side. ← → go through the worlds by
   their distance, ↑ ↓ to the custom world and back; a click on a body focuses it and a second click is Enter. On a
@@ -63,7 +70,8 @@ knows and the menu does not: today, whether something is behind the menu, the be
 `src/ui/menu.ts` draws a `Screen` and says what was clicked; it knows nothing of choices.
 
 The state keeps the choice, the preset, the driver's own setup, the custom world and the time trial's stage, and a
-stack of these as they were when each screen was opened. On a screen where the driver chooses one thing (event,
+stack of these as they were when each screen was opened; and apart from them the driver's settings for the page
+(the camera's shake), which `openMenu` is given and the page keeps when a key changes them. On a screen where the driver chooses one thing (event,
 world, stage, car) Enter keeps it and Esc leaves it as it was. On a screen where the driver sets things (custom
 world, own stage, setup) every change is kept; Enter there (and DONE) goes back to the hub, and Esc goes back one
 screen. A click on a row that steps steps it; a click elsewhere is Enter.
@@ -105,9 +113,14 @@ the cars and the weather from the hub; the lists to choose one from (stages, dom
 card's bars); the event screen, the time trial's stage kept through a rally, the stage of the day struck where it
 cannot be driven, and a rally's stages to read only; the map's order and the custom world; the setup's presets, the
 recommendation that follows the world, an address that keeps a steep wing as the driver's own on the Moon, and the
-wing's gauge; a stage of your own; and 1500 random keys and clicks, after each of which the screen has its focus on
-one of its rows, the stack is as deep as the screen, the choice resolves, and a recommended preset is the
-recommendation.
+wing's gauge; a stage of your own; the camera's shake (its steps and gauge, stopping at its ends, the choice and
+the foot the same as it steps, kept through Esc on a screen that puts the choice back, opened on what the page
+kept, and from a share between the steps to the next); and 1500 random keys and clicks, after each of which the
+screen has its focus on one of its rows, the stack is as deep as the screen, the choice resolves, a recommended
+preset is the recommendation, and the shake is one of its steps. `test/prefs.test.ts`: the shake kept and read back
+at each step under one key, and a first visit's where there is no store, nothing in it or not a step. With an error
+put in on purpose each failed: the shake's step made through the choice, the row going round past its ends, any
+number read back from the store.
 
 Seen in headless Chrome (`tools/shot.mjs`), at 1280×720 and 390×844: the hub, the event, the map, the custom world,
 the stage, the stage of your own, the car, the setup, a rally's tyres (`?rally=forest-hills`) and a paused run's hub
@@ -137,6 +150,13 @@ recommendation to the driver's own with stiffer springs; a rally's tyres, its se
 from the service to the menu and back, and its result; and from the address a stage the other way, the stage of the
 day, a landform, and a stage, a world and a build of the driver's own.
 
+The camera's shake, seen in headless Chrome on 2026-12-10 (`tools/shot.mjs`): the hub at 1280×720 with the row
+lit at 75% and its note on the card, over a paused run (`?stage=0` and Esc: RESUME first, ten rows), at 390×844,
+and at 2560×1080, a window of an ultrawide's shape, where the type is larger and the card holds the note's three
+lines just above the foot (the first note, of five lines, ran under it, so it was cut to that). `npm run smoke`
+sets it to 75% over a run, sees it kept in the browser's storage with the foot and the address as they were, and
+the page loaded again opening with 75%.
+
 Fixed after a review: a struck row does not step (on Earth the set up row changed the best time's key); a number
 between the steps (`?mass=1.1`, `?gravity=4.2`) is shown and steps to the step past it; more air on a world with none
 is not a custom world.
@@ -146,3 +166,5 @@ is not a custom world.
 - Safari, a real gamepad and a finger on a real phone were not seen.
 - The world picker has no clear button to choose and confirm (the user's playtest, `docs/PLAN.md`).
 - A choose-one screen chooses on the first tap, so on a phone a card is read only after the choice.
+- At 2560×1080 the hub's card has room for about three lines of note under a stage's route; the other rows' notes
+  were not looked at there.

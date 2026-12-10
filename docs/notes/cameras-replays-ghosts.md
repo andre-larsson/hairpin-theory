@@ -97,6 +97,18 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
     it at rest, and a driver who asks for less motion is not shaken.
   - It turns the chase camera and the driver's eye. Not the bonnet: bolted to the body, it already shakes as the
     body does. Not the cameras beside the road: the car does not hit them.
+  - The driver sets how far (Shake, under Camera, the hub's last row, `src/game/prefs.ts`): the three angles times Off,
+    25%, 50% and so on to 150%, by default 100%; the shake's strength and its square are as they were, and the eye
+    does not move with it. It is kept between visits under a key of its own (`hairpin-theory/prefs`), outside the
+    choice, so it is in no address and no key of a best time, and changing it rebuilds nothing. Asked for by the
+    user on 2026-12-10, who found it a bit too strong on an ultrawide screen at full width and right, maybe a bit
+    weak, in half of it. Why the width counts, by arithmetic (the screen taken as 3440×1440; not asked): with the
+    picture's height and its 60° view the same, the middle moves as far on both, but the roll moves a point at the
+    side's edge by its distance from the middle, twice as far at full width, and a turn to the side moves a point at
+    the angle φ from the middle by sec²φ of what it moves the middle, 2.9 at the edge of 3440 px against 1.5 at the
+    edge of 1720 (2.0 on a 16:9 picture); and the edges of the wide one are further out in the side of the eye,
+    where motion is felt most. Not done: the shake does not follow the picture's shape by itself, so a driver who
+    changes the window's shape sets it again.
 - A driver who asks for less motion (`prefers-reduced-motion`, as the menu's slow swing): the arm is damped
   critically and as stiff as it was before the second ask (`CALM_ARM`, ω 5 and 8 rad/s: 0.39 m at 1 g), so it lags
   no more than it did and does not swing past, the head stays still, and nothing shakes.
@@ -283,7 +295,9 @@ way the ground faces, across the road as it climbs and falls; the shake: none fo
 evenly, a landing by its fall at each frame rate and as a replay draws it between ticks, onto a slope by the speed
 across it, none for a hop of 8 ticks, the picture turned by no more than the angles times the square; from the
 cabin and the chase camera a hit turns the picture within that and still after it, a landing turns it, and none
-when calm, after a snap or in a frame of no seconds; the calm arm as stiff as the arm or stiffer), `test/glass.test.ts` (each pane at
+when calm, after a snap or in a frame of no seconds; the calm arm as stiff as the arm or stiffer; the driver's
+setting: at 0.5 and 1.5 the picture turned 0.5 and 1.5 times as far as at 1, to 2%, by the angle of the rotation
+between the shots' axes, at Off not at all, and the eye the same at each), `test/glass.test.ts` (each pane at
 corners of the cabin's shell, the shell open over it, facing the driver, inside the body and 12 mm inside the
 body's own pane, for every car; what a pane mirrors against Fresnel's equations; the driver's look through the
 screen, under the band, with nine tenths or more let through; streaks in, across and out of the cabin; the wiper
@@ -292,7 +306,7 @@ in on purpose each of these failed: the spring's damping 2% off in either branch
 off, a stop that keeps the speed going into it, the neck's axis along the car the wrong way; the hit read against
 the frame's seconds and not the tick's, the shake not squared, the roll the wrong way, the landing read at the last
 frame of the flight, or straight down and not across the ground, the ground's facing the wrong way, a shake when
-calm; a pane 1 cm off, one face of glass instead of two, the screen left out of the
+calm, the driver's setting applied to the shake's strength and so turning the picture by its square; a pane 1 cm off, one face of glass instead of two, the screen left out of the
 shell, the wipe 10 ms late, a wiper that clears nothing, a film of depth 0.012.
 
 `npm run smoke` shows a run again with V, goes through its cameras, stops it, takes it back, runs it to its end and

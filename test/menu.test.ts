@@ -3,7 +3,8 @@
 // of random keys after which every state still makes sense.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clickMenu, openMenu, pickBody, pressMenu, screenOf, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { RALLIES } from '../src/game/rally.ts';
 import { WORLDS } from '../src/sim/environment.ts';
@@ -32,21 +33,21 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the hub: its rows, START or RESUME first, and what Enter and Esc ask the page to do', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Weather', 'Time of day']);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Weather', 'Time of day', 'Shake']);
   assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action);
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the hub goes nowhere');
   assert.equal(v.back, false);
   // a run paused behind the menu: RESUME first and focused; Esc goes back to it as it was
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
-  assert.equal(w.rows.length, 9); assert.equal(w.rows[w.focus]!.id, 'resume');
+  assert.equal(w.rows.length, 10); assert.equal(w.rows[w.focus]!.id, 'resume');
   assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
   assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['drive']);
   // when the run has ended, RESUME is gone and the keys are on START
   assert.equal(focused(p, idle).id, 'start');
   // ↑ ↓ go round past the ends
-  assert.equal(focused(keys(s, ['up']).s).id, 'hour');
-  assert.equal(focused(keys(s, down(8)).s).id, 'start');
+  assert.equal(focused(keys(s, ['up']).s).id, 'shake');
+  assert.equal(focused(keys(s, down(9)).s).id, 'start');
 });
 
 test('the hub steps each row: the five worlds round, the cars past those that cannot run, the weather past what is not offered', () => {
@@ -269,6 +270,33 @@ test('a stage of your own: Enter on it opens its screen; its changes are kept, b
   assert.equal(s.screen, 'hub'); assert.equal(focused(s, ctx).value, 'Own stage'); assert.equal(resolve(s.choice).def.km, 6);
 });
 
+test('the camera\'s shake: a setting under the choice, by quarters from none to half as much again, which the choice and Esc leave alone', () => {
+  const s = to(openMenu(FIRST_CHOICE, false), 'shake'), row = focused(s);
+  assert.equal(row.label, 'Shake'); assert.equal(row.group, 'Camera'); assert.equal(row.value, '100%'); assert.ok(row.steps);
+  assert.deepEqual(row.gauge, { steps: 7, at: 4, built: 4 });
+  assert.match(screen(s).card.note, /shakes the picture/);
+  // → to the end, where it stays; ← to Off, where it stays; Enter and a click do what → does
+  const right = (n: number, from = s): MenuState => keys(from, Array<MenuKey>(n).fill('right')).s;
+  assert.deepEqual([1, 2, 3].map(n => focused(right(n)).value), ['125%', '150%', '150%']);
+  const off = keys(s, Array<MenuKey>(6).fill('left')).s;
+  assert.equal(focused(off).value, 'Off'); assert.equal(off.prefs.shake, 0); assert.deepEqual(focused(off).gauge, { steps: 7, at: 0, built: 4 });
+  assert.equal(keys(off, ['enter']).s.prefs.shake, 0.25); assert.equal(clickMenu(off, screen(off).focus, 0, idle).state.prefs.shake, 0.25);
+  // it is not the choice: the same choice, the same line at the foot, and nothing for the page to do but keep it
+  const half = keys(s, ['left', 'left']).s;
+  assert.equal(half.prefs.shake, 0.5); assert.equal(half.choice, s.choice); assert.equal(choiceLine(half.choice), choiceLine(s.choice));
+  assert.deepEqual(keys(s, ['left', 'enter'], busy).acts, []);
+  // Esc on a screen that chooses one thing puts the choice back, and leaves the shake as it was set
+  const car = to(half, 'car'), was = car.choice.car, other = keys(car, ['enter', 'down']).s;
+  assert.notEqual(other.choice.car, was);
+  const back = keys(other, ['back']).s;
+  assert.equal(back.choice.car, was); assert.equal(back.prefs.shake, 0.5);
+  // the menu opens on what the page kept; from a share between the steps, ← → go to the step past it
+  assert.equal(focused(to(openMenu(FIRST_CHOICE, false, false, { shake: 0.75 }), 'shake')).value, '75%');
+  const between = to(openMenu(FIRST_CHOICE, false, false, { shake: 0.6 }), 'shake');
+  assert.equal(focused(between).value, '60%'); assert.equal(focused(between).gauge!.at, -1);
+  assert.equal(pressMenu(between, 'right', idle).state.prefs.shake, 0.75); assert.equal(pressMenu(between, 'left', idle).state.prefs.shake, 0.5);
+});
+
 test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {
   const R = rng(17), all: MenuKey[] = ['up', 'down', 'left', 'right', 'enter', 'back'];
   const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, custom: 2, own: 2 } as const;
@@ -280,6 +308,7 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
     assert.equal(s.opened.length, depth[s.screen], `${i}: ${s.screen}`);
     assert.doesNotThrow(() => resolve(s.choice));
     if (s.preset === 'recommended') assert.ok(sameChoice(s.choice, recommendedChoice(s.choice)), `${i}: the recommendation followed`);
+    assert.ok(SHAKE_STEPS.includes(s.prefs.shake), `${i}: the shake at ${s.prefs.shake}`);
     const r = R() < 0.1 ? clickMenu(s, Math.floor(R() * v.rows.length), (Math.floor(R() * 3) - 1) as -1 | 0 | 1, ctx) : pressMenu(s, all[Math.floor(R() * all.length)]!, ctx);
     if (r.act === 'drive') drives++;
     s = r.state;

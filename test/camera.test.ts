@@ -425,3 +425,36 @@ test('in the cockpit and from the chase camera a hit shakes the picture; not in 
     }
   }
 });
+
+test('the driver\'s setting turns the picture by its share of the shake, and leaves the eye where it is', () => {
+  const dir = (s: Shot): Vec3 => sub(s.at, s.eye);
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a: Vec3): Vec3 => vscale3(a, 1 / len(a));
+  // the shot's axes: to the right, up, and the way it looks
+  const axes = (s: Shot): Vec3[] => { const f = unit(dir(s)), r = unit(cross(f, s.up)); return [r, cross(r, f), f]; };
+  // how far one shot is turned from another, whichever way: from the rotation that takes the one's axes to the other's
+  const turnedBy = (a: Shot, b: Shot): number => {
+    const A = axes(a), B = axes(b), R = (i: number, j: number): number => A.reduce((t, x, k) => t + x[i]! * B[k]![j]!, 0);
+    return Math.atan2(Math.hypot(R(2, 1) - R(1, 2), R(0, 2) - R(2, 0), R(1, 0) - R(0, 1)), R(0, 0) + R(1, 1) + R(2, 2) - 1);
+  };
+  const shares = [0, 0.5, 1, 1.5];
+  for (const mode of ['cockpit', 'chase'] as const) {
+    // the same hit at 10 m/s, stopped in a tick, seen by a chaser at each share
+    const cars = shares.map(() => moving()), ch = shares.map(() => createChaser());
+    cars.forEach((c, i) => { setVel(c, vscale3(c.fwd, 10)); ch[i]!.follow(c, mode, AHEAD, 1 / 60, true, false, shares[i]); setVel(c, [0, 0, 0]); });
+    let most = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      const [none, half, whole, more] = ch.map((x, i) => x.follow(cars[i]!, mode, AHEAD, 1 / 60, false, false, shares[i])) as [Shot, Shot, Shot, Shot];
+      for (const s of [half, whole, more]) assert.deepEqual(s.eye, none.eye, `${mode}: the eye at ${frame}`);
+      assert.ok(angle(dir(none), dir(rested(cars[0]!, mode))) < 1e-9, `${mode}: off, nothing turns at ${frame}`);
+      const one = turnedBy(whole, none);
+      most = Math.max(most, one);
+      // the three angles go as the share, so the whole turn does, to within its square's part (under 1% here)
+      if (one > 0.005) for (const [s, k] of [[half, 0.5], [more, 1.5]] as const) {
+        const by = turnedBy(s, none) / one;
+        assert.ok(Math.abs(by - k) < 0.02 * k, `${mode}: at ${k} the picture turned ${by} as far as at 1, at ${frame}`);
+      }
+    }
+    assert.ok(most > 0.2 * SHAKE.pitch, `${mode}: turned up to ${most} rad`);
+  }
+});
