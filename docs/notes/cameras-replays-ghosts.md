@@ -107,8 +107,15 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
     side's edge by its distance from the middle, twice as far at full width, and a turn to the side moves a point at
     the angle φ from the middle by sec²φ of what it moves the middle, 2.9 at the edge of 3440 px against 1.5 at the
     edge of 1720 (2.0 on a 16:9 picture); and the edges of the wide one are further out in the side of the eye,
-    where motion is felt most. Not done: the shake does not follow the picture's shape by itself, so a driver who
-    changes the window's shape sets it again.
+    where motion is felt most.
+  - So the camera turns it down by itself on a picture wider for its height than 16:9 (`shakeForWidth`, `WIDE`; the
+    picture's shape from `view.ts`), as the user asked next: by 16:9 over the width, which keeps the roll's
+    movement at the side edges as on a 16:9 picture of the same height. That is 0.74 at 3440×1440 and 0.75 at
+    2560×1080, 0.5 at 32:9; a narrower picture (the user's half of the ultrawide, a phone) keeps it all, as its
+    middle moves as much as a 16:9 one's. All three angles go down together, so the shake keeps its shape. The turn
+    to the side moves the edges by sec² of their angle from the middle, more on a wider picture, and it is held less
+    well: 5 to 12% more than on 16:9 at 3440×1440 and 27 to 44% more at 32:9, over the cameras' 60° to 72° of
+    height. The 16:9 is chosen, as most screens are. The film (`src/film.ts`) shoots 16:9 and is not turned down.
 - A driver who asks for less motion (`prefers-reduced-motion`, as the menu's slow swing): the arm is damped
   critically and as stiff as it was before the second ask (`CALM_ARM`, ω 5 and 8 rad/s: 0.39 m at 1 g), so it lags
   no more than it did and does not swing past, the head stays still, and nothing shakes.
@@ -297,7 +304,10 @@ across it, none for a hop of 8 ticks, the picture turned by no more than the ang
 cabin and the chase camera a hit turns the picture within that and still after it, a landing turns it, and none
 when calm, after a snap or in a frame of no seconds; the calm arm as stiff as the arm or stiffer; the driver's
 setting: at 0.5 and 1.5 the picture turned 0.5 and 1.5 times as far as at 1, to 2%, by the angle of the rotation
-between the shots' axes, at Off not at all, and the eye the same at each), `test/glass.test.ts` (each pane at
+between the shots' axes, at Off not at all, and the eye the same at each; the picture's width: the roll's movement
+at the side edges, half the width times the share, the same as 16:9's for 2560×1080, 3440×1440, 32:9 and 4:1, and
+the whole share for a phone upright, 4:3, 16:10 and 1720×1440; through the camera, at 3440×1440 the picture turned
+16:9 over its width of what it does at 16:9, at 1720×1440 the same, and at 50% half of that, to 2%), `test/glass.test.ts` (each pane at
 corners of the cabin's shell, the shell open over it, facing the driver, inside the body and 12 mm inside the
 body's own pane, for every car; what a pane mirrors against Fresnel's equations; the driver's look through the
 screen, under the band, with nine tenths or more let through; streaks in, across and out of the cabin; the wiper
@@ -306,7 +316,8 @@ in on purpose each of these failed: the spring's damping 2% off in either branch
 off, a stop that keeps the speed going into it, the neck's axis along the car the wrong way; the hit read against
 the frame's seconds and not the tick's, the shake not squared, the roll the wrong way, the landing read at the last
 frame of the flight, or straight down and not across the ground, the ground's facing the wrong way, a shake when
-calm, the driver's setting applied to the shake's strength and so turning the picture by its square; a pane 1 cm off, one face of glass instead of two, the screen left out of the
+calm, the driver's setting applied to the shake's strength and so turning the picture by its square; the share
+for the width by its square root, a narrower picture shaken more, and the width left out in the camera; a pane 1 cm off, one face of glass instead of two, the screen left out of the
 shell, the wipe 10 ms late, a wiper that clears nothing, a film of depth 0.012.
 
 `npm run smoke` shows a run again with V, goes through its cameras, stops it, takes it back, runs it to its end and

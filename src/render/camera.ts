@@ -156,6 +156,18 @@ export function groundFacing(car: Pick<Seen, 'st' | 'pos' | 'hint'>, g: Ground):
   return n[0] === n[0] && n[2] === n[2] ? vnorm(n) : [0, 1, 0];
 }
 /** How far the shake turns the picture now: to the right, up, and about the way it looks, rad. */
+/** The picture's width for its height that the shake was set for: 16:9 (chosen, as most screens are). */
+export const WIDE = 16 / 9;
+/** The share of the shake that a picture `aspect` wide for its height gets. A wider picture moves its side edges
+ *  further for the same turn, and they are further out in the side of the eye, where motion is felt most: the roll
+ *  moves a point at the side's edge by its distance from the middle, so by the width, and a turn to the side moves it
+ *  by sec² of its angle from the middle. So the whole shake is turned down by WIDE over the width, which keeps the
+ *  roll's movement at the side edges as on a 16:9 picture of the same height; the turn to the side's there is 5 to
+ *  12% more at 21:9 and 27 to 44% more at 32:9, over the cameras' 60° to 72° of height. A narrower picture keeps it
+ *  all: its middle moves as much as a 16:9 one's. As the user asked on 2026-12-10, who found the shake a bit too
+ *  strong on an ultrawide screen and right, maybe a bit weak, in half of its width. */
+export const shakeForWidth = (aspect: number): number => aspect > WIDE ? WIDE / aspect : 1;
+
 export function shakeAngles(sh: Shake): Vec3 {
   const a = sh.trauma * sh.trauma, t = sh.clock * SHAKE.rate;
   return a > 0 ? [SHAKE.yaw * a * noise1(t, 11), SHAKE.pitch * a * noise1(t, 23), SHAKE.roll * a * noise1(t, 37)] : [0, 0, 0];
@@ -203,21 +215,23 @@ export interface Chaser {
   /** The shot of this frame. `snap` puts the chase camera straight behind the car, as at a start or after a reset, and
    *  stills the arm, the head and the shake. `calm`, for a driver who asks for less motion: the arm does not swing past
    *  where it rests, the head stays still in the seat, and nothing shakes. `shake`, the driver's setting (game/prefs.ts):
-   *  a hit or a landing turns the picture by this share of `SHAKE`'s angles, 1 if not given; the eye stays where it is. */
-  follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number): Shot;
+   *  a hit or a landing turns the picture by this share of `SHAKE`'s angles, 1 if not given, and by less on a picture
+   *  wider for its height than `WIDE` (`aspect`, WIDE if not given: shakeForWidth); the eye stays where it is. */
+  follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number, aspect?: number): Shot;
 }
 
 export function createChaser(): Chaser {
   const g = {} as Ground;
   let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]);
   return {
-    follow(car, mode, look, dt, snap, calm = false, strength = 1) {
+    follow(car, mode, look, dt, snap, calm = false, setting = 1, aspect = WIDE) {
       const P = car.pos;
       if (snap || last !== mode) { m = mountAt(car.vel); sh = shakeAt(car.vel); }
       jolt(sh, car, dt, () => groundFacing(car, g));
       // a hit or a hard landing shakes the chase camera and the driver's head; the bonnet is bolted to the body, which
       // shakes as the car does, and a camera beside the road is not hit
-      // the setting scales the angles, not the shake's strength, which they go by the square of
+      // the setting and the picture's width scale the angles, not the shake's strength, which they go by the square of
+      const strength = setting * shakeForWidth(aspect);
       const shake = calm || !(strength > 0) ? [0, 0, 0] as Vec3 : vscale(shakeAngles(sh), strength);
       let shot: Shot;
       if (mode === 'chase') {

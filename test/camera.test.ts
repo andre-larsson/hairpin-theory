@@ -8,7 +8,7 @@ import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/st
 import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { AHEAD, ARM, CALM_ARM, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, createChaser, easeLook, groundFacing, jolt, postOf, shakeAngles, shakeAt, spring, turned, type Look, type Shot } from '../src/render/camera.ts';
+import { AHEAD, ARM, CALM_ARM, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, turned, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, DIALS, DIAL_R, PANEL_AT, SEAT_X, SEGMENTS, WHEEL_HUB, buildCockpit, buildDials, buildNeedle, buildSegments, buildSteeringWheel, gearSign, needleAngle } from '../src/render/models.ts';
 import { TILT_RANGE, ZOOM_RANGE, dragged, lookOf, zoomed } from '../src/input/look.ts';
@@ -426,17 +426,25 @@ test('in the cockpit and from the chase camera a hit shakes the picture; not in 
   }
 });
 
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Vec3): Vec3 => vscale3(a, 1 / len(a));
+// a shot's axes: to the right, up, and the way it looks
+const axes = (s: Shot): Vec3[] => { const f = unit(sub(s.at, s.eye)), r = unit(cross(f, s.up)); return [r, cross(r, f), f]; };
+/** How far one shot is turned from another, whichever way: from the rotation that takes the one's axes to the other's. */
+const turnedBy = (a: Shot, b: Shot): number => {
+  const A = axes(a), B = axes(b), R = (i: number, j: number): number => A.reduce((t, x, k) => t + x[i]! * B[k]![j]!, 0);
+  return Math.atan2(Math.hypot(R(2, 1) - R(1, 2), R(0, 2) - R(2, 0), R(1, 0) - R(0, 1)), R(0, 0) + R(1, 1) + R(2, 2) - 1);
+};
+/** The shots of a hit at 10 m/s, stopped in a tick, a frame each for a second, seen by a chaser for each of `how`: its
+ *  setting and the picture's width for its height. */
+const hitSeen = (mode: 'cockpit' | 'chase', how: [setting: number, aspect: number][]): Shot[][] => {
+  const cars = how.map(() => moving()), ch = how.map(() => createChaser());
+  cars.forEach((c, i) => { setVel(c, vscale3(c.fwd, 10)); ch[i]!.follow(c, mode, AHEAD, 1 / 60, true, false, ...how[i]!); setVel(c, [0, 0, 0]); });
+  return Array.from({ length: 60 }, () => ch.map((x, i) => x.follow(cars[i]!, mode, AHEAD, 1 / 60, false, false, ...how[i]!)));
+};
+
 test('the driver\'s setting turns the picture by its share of the shake, and leaves the eye where it is', () => {
   const dir = (s: Shot): Vec3 => sub(s.at, s.eye);
-  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const unit = (a: Vec3): Vec3 => vscale3(a, 1 / len(a));
-  // the shot's axes: to the right, up, and the way it looks
-  const axes = (s: Shot): Vec3[] => { const f = unit(dir(s)), r = unit(cross(f, s.up)); return [r, cross(r, f), f]; };
-  // how far one shot is turned from another, whichever way: from the rotation that takes the one's axes to the other's
-  const turnedBy = (a: Shot, b: Shot): number => {
-    const A = axes(a), B = axes(b), R = (i: number, j: number): number => A.reduce((t, x, k) => t + x[i]! * B[k]![j]!, 0);
-    return Math.atan2(Math.hypot(R(2, 1) - R(1, 2), R(0, 2) - R(2, 0), R(1, 0) - R(0, 1)), R(0, 0) + R(1, 1) + R(2, 2) - 1);
-  };
   const shares = [0, 0.5, 1, 1.5];
   for (const mode of ['cockpit', 'chase'] as const) {
     // the same hit at 10 m/s, stopped in a tick, seen by a chaser at each share
@@ -454,6 +462,27 @@ test('the driver\'s setting turns the picture by its share of the shake, and lea
         const by = turnedBy(s, none) / one;
         assert.ok(Math.abs(by - k) < 0.02 * k, `${mode}: at ${k} the picture turned ${by} as far as at 1, at ${frame}`);
       }
+    }
+    assert.ok(most > 0.2 * SHAKE.pitch, `${mode}: turned up to ${most} rad`);
+  }
+});
+
+test('a picture wider than 16:9 is shaken less, so that its side edges move as a 16:9 one\'s; a narrower one as much as 16:9', () => {
+  // the roll moves a point at the side's edge by its distance from the middle, half the width: at the share given,
+  // as far as on 16:9 (in the picture's heights, for a roll of one radian)
+  const edge = (aspect: number): number => aspect / 2 * shakeForWidth(aspect);
+  for (const aspect of [2560 / 1080, 3440 / 1440, 5120 / 1440, 4]) assert.ok(Math.abs(edge(aspect) - edge(16 / 9)) < 1e-12, `${aspect}`);
+  for (const aspect of [390 / 844, 1, 4 / 3, 1720 / 1440, 16 / 10, 16 / 9]) assert.equal(shakeForWidth(aspect), 1, `${aspect}`);
+  assert.equal(WIDE, 16 / 9);
+  // through the camera: a hit seen at 16:9, at half an ultrawide's width and at its whole, at 100% and at 50%
+  for (const mode of ['cockpit', 'chase'] as const) {
+    const how: [number, number][] = [[0, 16 / 9], [1, 16 / 9], [1, 1720 / 1440], [1, 3440 / 1440], [0.5, 3440 / 1440]], want = [1, 1, (16 / 9) / (3440 / 1440), 0.5 * (16 / 9) / (3440 / 1440)];
+    let most = 0;
+    for (const [none, ...shots] of hitSeen(mode, how)) {
+      const one = turnedBy(shots[0]!, none!);
+      most = Math.max(most, one);
+      for (const s of shots) assert.deepEqual(s.eye, none!.eye, `${mode}: the eye`);
+      if (one > 0.005) shots.forEach((s, i) => { const by = turnedBy(s, none!) / one; assert.ok(Math.abs(by - want[i]!) < 0.02 * want[i]!, `${mode}, ${how[i + 1]}: turned ${by} of 16:9's`); });
     }
     assert.ok(most > 0.2 * SHAKE.pitch, `${mode}: turned up to ${most} rad`);
   }

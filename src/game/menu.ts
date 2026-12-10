@@ -312,7 +312,7 @@ function presets(s: MenuState): Preset[] {
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
 // short, so that the card holds it under a stage's route on a wide screen (at 2560×1080 the type is larger)
-const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture. A wide screen may want less. Off while your system asks for less motion.';
+const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
 
 const PRESET_NOTES: Record<Preset, string> = {
   recommended: 'The rear wing and the setup that suit this car on this world and this ground. They follow the world, the car and the stage as they change.',

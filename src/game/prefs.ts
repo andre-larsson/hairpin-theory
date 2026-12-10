@@ -6,8 +6,8 @@
 import type { Store } from './best.ts';
 
 /** The camera's shake, as a share of how far camera.ts turns the picture (SHAKE): none, then by quarters to half as
- *  far again. A wide screen fills more of the eye and moves its edges further for the same turn, so it may want less;
- *  a narrow one, more. The steps are chosen. */
+ *  far again. On a picture wider than 16:9 the camera turns it down further, by the width (camera.ts:
+ *  shakeForWidth), so one setting holds as the window's shape changes. The steps are chosen. */
 export const SHAKE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5];
 export interface Prefs { shake: number }
 export const DEFAULT_PREFS: Prefs = { shake: 1 };
