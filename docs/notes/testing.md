@@ -12,6 +12,9 @@ best time and no ghost, as `?at` does.
 `src/ui/telemetry-view.ts` draws it, building an element only when the shape of what it shows changes. It is a tool,
 not the game's look: small type on a plate of ink. The page gives what it showed last in `window.hairpin.probe()`
 (null while it is off or a screen is open). It changes nothing of the driving, so a best time is kept with it on.
+`tools/smoke.mjs` loads `?auto=0.9&at=600&debug&aids=0`: the panel has the six bars of the steering and the car's lines
+with the pace and the grip, T puts it away and brings it back, the record's table has its header, and the brief says
+that the run keeps no best time.
 
 ## The steering chain (step 9)
 

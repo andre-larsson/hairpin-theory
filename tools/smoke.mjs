@@ -10,7 +10,7 @@
 // from just before the finish, shown again with V, through its cameras, stopped, jumped back and left. With
 // --ghost-shot, a ghost too: a small driver in the page drives a short stage of the driver's own with a made-up
 // gamepad to a best time, and the next run has that run's car beside it (some minutes; it is not run without the
-// option). Then a short film (?film: src/film.ts), three of its frames. Then it loads the page with ?check, which runs
+// option). The testing mode (?debug), its key and the record as a table. Then a short film (?film: src/film.ts), three of its frames. Then it loads the page with ?check, which runs
 // one whole race by the autopilot, and says how far that race is from the one in the reference, which Node recorded.
 //
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
@@ -336,6 +336,20 @@ try {
     if (!/^Split 1 · \d\d:\d\d\.\d · \d\w\w, \d+\.\d s (behind|ahead of) [A-Z]\. [A-Z]+$/.test(split)) problems.push('the split does not say the place and the gap: ' + split);
     if (splitShot) { mkdirSync(dirname(splitShot), { recursive: true }); writeFileSync(splitShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
     console.log(`split  "${split}"`);
+    // the testing mode, from the address, with no aids: its panel with the steering chain, the wheels and the car
+    // against the pace; T puts it away and brings it back; the record as a table; and the brief says that such a run
+    // keeps no best time
+    await send('Page.navigate', { url: site + '?auto=0.9&at=600&debug&aids=0' });
+    const probe = async () => JSON.parse(await evaluate('JSON.stringify(window.hairpin.probe())'));
+    const probed = await until('the testing mode', async () => { const p = await probe(); return p?.wheels.length === 4 && p; }, 200);
+    const bars = probed.steering.map(b => b.label).join(' ');
+    if (bars !== 'Stick Asked Steer Aid Wheels Drawn' || !probed.car.some(l => l.label === 'Pace') || !probed.car.some(l => l.label === 'Grip')) problems.push('the testing mode does not show the steering, the pace and the grip: ' + JSON.stringify(probed));
+    await press('KeyT', 84); await until('T to put the testing mode away', async () => await probe() === null, 40);
+    await press('KeyT', 84); await until('T to bring it back', async () => !!await probe(), 40);
+    const head = await evaluate('window.hairpin.record().split("\\n")[0]'), tested = await text('status');
+    if (!head.startsWith('tick,clock,phase,x,y,z,s,speed,')) problems.push('the record as a table has no header: ' + head.slice(0, 60));
+    if (!/for testing: no aids; no best time is kept/.test(tested)) problems.push('the brief does not say the run is for testing: ' + tested);
+    console.log(`debug  ${bars}; ${probed.car.map(l => l.label).join(', ')}; T off and on; the record's table: ${head.split(',').length} columns; "${tested.split(' · ').at(-1)}"`);
     // a stage the other way, from the address: its name, and the stage screen's direction row on Reverse
     await send('Page.navigate', { url: site + '?reverse&auto=0.9' });
     await until('the stage the other way', async () => (await text('status')).startsWith('NORTH CUT REVERSE · 6.4 km'), 100);
