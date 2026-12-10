@@ -44,7 +44,8 @@ export interface Frame {
   brake: boolean;
   /** Put the camera straight behind the car: at a start and after a reset. */
   snap: boolean;
-  /** The driver asks for less motion: the camera's arm does not swing past, and the head stays still (camera.ts). */
+  /** The driver asks for less motion: the camera's arm does not swing past, the head stays still, and a hit or a
+   *  landing does not shake the picture (camera.ts). */
   calm?: boolean;
   /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
    *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own

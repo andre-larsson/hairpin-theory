@@ -9,14 +9,19 @@
 //   bonnet     over the bonnet, with nothing of the car in the way: bolted to the body, it moves only as the body does.
 //   trackside  for a replay: cameras that stand beside the road, each following the car past it.
 //
+// A hit or a hard landing shakes the chase camera and the driver's eye: the picture turns this way and that, for up
+// to a second.
+//
 // The arm and the neck are a mass on a spring and a damper at a point of the car (`Mount`), moved by how the car's
 // velocity changes from one frame to the next: so they work the same in a race and a replay, on every world, and
 // for a landing, a hit or a hard stop alike. Every number of them is chosen, but for the neck's, which are as a
-// seated body's are measured to shake (from memory, below).
+// seated body's are measured to shake (from memory, below). The shake (`Shake`) is read from the same velocity, and
+// from how long the car has been in the air; its numbers are chosen too.
 
 import type { Seen } from '../sim/physics.ts';
 import { groundAt, roadAt, type Ground } from '../sim/stage.ts';
-import { TAU, clamp, vadd, vdot, vnorm, vscale, type Vec3 } from '../sim/util.ts';
+import { DEG, TAU, clamp, noise1, vadd, vcross, vdot, vnorm, vscale, type Vec3 } from '../sim/util.ts';
+import { STEP } from '../game/stepper.ts';
 import { CG, SEAT_X } from './models.ts';
 
 /** The cameras that C goes through while driving, and in a replay. */
@@ -45,9 +50,10 @@ const POST_EVERY = 170, POST_AT = 0.62, POST_OUT = 5, POST_HIGH = [1.6, 3.4, 2.2
  *  without passing where it rests); and how far it can go from there, m, before it stops against something. */
 export interface Spring { omega: Vec3; zeta: Vec3; most: number }
 /** The chase camera's arm, along the world's three axes (y up): softer across the ground (braking at 1 g brings it
- *  0.39 m nearer), stiffer and more lively up and down, so that a landing dips it and it swings back once. It stops
- *  1.2 m from where it rests, well inside the 2.65 m that the nearest chase camera stands off. Chosen. */
-export const ARM: Spring = { omega: [5, 8, 5], zeta: [0.6, 0.4, 0.6], most: 1.2 };
+ *  0.48 m nearer, and letting go of the brake it swings past by a third of that), stiffer up and down, and lively, so
+ *  that a landing dips it and it bounces back up by nearly half the dip. It stops 1.2 m from where it rests, well
+ *  inside the 2.65 m that the nearest chase camera stands off. Chosen. */
+export const ARM: Spring = { omega: [4.5, 7, 4.5], zeta: [0.35, 0.25, 0.35], most: 1.2 };
 /** The arm for a driver who asks for less motion: as stiff, and damped so that it does not swing past. */
 export const CALM_ARM: Spring = { omega: ARM.omega, zeta: [1, 1, 1], most: ARM.most };
 /** The driver's head on the neck, along the car's right, up and back. A seated body shakes most at 4 to 6 Hz up and
@@ -55,6 +61,27 @@ export const CALM_ARM: Spring = { omega: ARM.omega, zeta: [1, 1, 1], most: ARM.m
  *  harness, the head is taken to swing at 3 Hz (chosen): braking at 1 g moves it 2.8 cm forward. It stops 6 cm from
  *  where it rests (chosen), so the cabin (no nearer than 0.2 m to the seat's eye) stays beyond where the picture begins. */
 export const NECK: Spring = { omega: [TAU * 3, TAU * 5, TAU * 3], zeta: [0.4, 0.35, 0.4], most: 0.06 };
+
+/** How a hit or a hard landing shakes the camera: the picture turns this way and that, by a noise, as far as the shake
+ *  is strong (its square: a small one hardly shows, so the driving does not buzz), and the shake dies down at a steady
+ *  rate. Chosen, and to be tuned by eye. */
+export const SHAKE = {
+  /** A change of the car's velocity beyond what this acceleration gives in the frame, m/s², is a hit: about 3 g, over
+   *  what driving gives on the ground (measured, a race at 0.9 of the pace: at most 2.6 g on Earth; 3.6 g on LHS
+   *  1140 b, over 3 g in 10 ticks of 15 549). Hits into trees are 10 to 120 g, a landing that bottoms out 5 to 80 g. */
+  hit: 30,
+  /** The change beyond it that shakes the camera fully, m/s. */
+  hitFull: 6,
+  /** A landing after more than this in the air, s, shakes it by the speed at which the car came down into the ground
+   *  over `landFull`, m/s (measured, across the ground: 1 to 6 m/s on Earth's jumps, up to 1.3 on the Moon's). */
+  flight: 0.15, landFull: 3,
+  /** It dies down by this share of the whole a second: from the fullest, in a second. */
+  decay: 1,
+  /** At its fullest, the picture turns by up to these, rad: to the right, up, and about the way it looks. */
+  yaw: 2.5 * DEG, pitch: 4 * DEG, roll: 3.5 * DEG,
+  /** How many times a second the noise that turns it takes a new value. */
+  rate: 16,
+} as const;
 
 /** A damped spring, stepped exactly: an offset `x` from where it rests and its rate `v`, `dt` seconds later, for a
  *  spring of `omega` rad/s and damping ratio `zeta` (at most 1). Exact for a step of any length, so a long frame moves
@@ -97,6 +124,55 @@ export function sway(m: Mount, vel: Vec3, axes: readonly [Vec3, Vec3, Vec3], s: 
 }
 const WORLD: readonly [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
+/** How strong the shake is, of 1 (`trauma`), the time that the noise is read at (`clock`), s, and what it reads of
+ *  the car: its velocity at the last frame, and of the flight it is in, the longest that it has been in the air and
+ *  its velocity then. */
+export interface Shake { trauma: number; clock: number; was: Vec3; flown: number; fall: Vec3 }
+export const shakeAt = (vel: Vec3): Shake => ({ trauma: 0, clock: 0, was: [vel[0], vel[1], vel[2]], flown: 0, fall: [0, 0, 0] });
+/** Moves the shake on by a frame of `dt` seconds in which the car came to `car`; `ground` gives the way the ground
+ *  faces under the car, a unit vector, and is asked at a landing only. A hit is the change of velocity in the frame
+ *  beyond what `SHAKE.hit` gives in it, or in a tick where the frame is shorter: the ticks come 60 times a second, and
+ *  at 144 frames a second a tick's whole change falls in one frame. A landing is the frame where the car has a wheel
+ *  on the ground again after a flight, and it shakes by the speed into the ground: across the ground, as the car
+ *  leans in the air, and a landing on a slope that falls away is soft. The velocity is read where the car had been
+ *  in the air the longest, and not at the last frame, as a replay draws a frame between two ticks partway from one to
+ *  the other. As the arm's, a frame of no seconds moves nothing, and what happened in it is let go. */
+export function jolt(sh: Shake, car: Pick<Seen, 'vel' | 'air'>, dt: number, ground: () => Vec3): void {
+  const v = car.vel, dv = Math.hypot(v[0] - sh.was[0], v[1] - sh.was[1], v[2] - sh.was[2]);
+  sh.was = [v[0], v[1], v[2]];
+  let add = 0;
+  if (car.air > 0) { if (car.air >= sh.flown) { sh.flown = car.air; sh.fall = [v[0], v[1], v[2]]; } }
+  else if (sh.flown > 0) { if (sh.flown > SHAKE.flight && dt > 0) add += Math.max(0, -vdot(sh.fall, ground())) / SHAKE.landFull; sh.flown = 0; }
+  if (!(dt > 0)) return;
+  add += Math.max(0, dv - SHAKE.hit * Math.max(dt, STEP)) / SHAKE.hitFull;
+  sh.trauma = Math.min(1, Math.max(0, sh.trauma - SHAKE.decay * dt) + add);
+  sh.clock += dt;
+}
+/** The way the ground faces under the car, from its height a metre to each side: up where it has none. */
+export function groundFacing(car: Pick<Seen, 'st' | 'pos' | 'hint'>, g: Ground): Vec3 {
+  const [x, , z] = car.pos, h = (dx: number, dz: number): number => groundAt(car.st, x + dx, z + dz, car.hint, g).h;
+  const n: Vec3 = [h(-1, 0) - h(1, 0), 2, h(0, -1) - h(0, 1)];
+  return n[0] === n[0] && n[2] === n[2] ? vnorm(n) : [0, 1, 0];
+}
+/** How far the shake turns the picture now: to the right, up, and about the way it looks, rad. */
+export function shakeAngles(sh: Shake): Vec3 {
+  const a = sh.trauma * sh.trauma, t = sh.clock * SHAKE.rate;
+  return a > 0 ? [SHAKE.yaw * a * noise1(t, 11), SHAKE.pitch * a * noise1(t, 23), SHAKE.roll * a * noise1(t, 37)] : [0, 0, 0];
+}
+/** The shot turned about its eye: `yaw` to the right, `pitch` up, and `roll` about the way it looks, the top to the
+ *  right. The eye stays where it is. */
+export function turned(shot: Shot, [yaw, pitch, roll]: Vec3): Shot {
+  if (yaw === 0 && pitch === 0 && roll === 0) return shot;
+  const f: Vec3 = [shot.at[0] - shot.eye[0], shot.at[1] - shot.eye[1], shot.at[2] - shot.eye[2]], far = Math.hypot(f[0], f[1], f[2]);
+  const fw = vscale(f, 1 / far), r = vnorm(vcross(fw, shot.up)), u = vcross(r, fw);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const d = [0, 1, 2].map(k => (fw[k]! * cy + r[k]! * sy) * cp + u[k]! * sp) as Vec3;
+  // the right and up of the turned picture, before it rolls
+  const r2: Vec3 = [r[0] * cy - fw[0] * sy, r[1] * cy - fw[1] * sy, r[2] * cy - fw[2] * sy], u2 = vcross(r2, d);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  return { ...shot, at: vadd(shot.eye, vscale(d, far)), up: [u2[0] * cr + r2[0] * sr, u2[1] * cr + r2[1] * sr, u2[2] * cr + r2[2] * sr] };
+}
+
 function angDiff(a: number, b: number): number { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
 
 /** The look a moment later, on its way to where the driver looks now: the short way round, so that from one side to
@@ -124,18 +200,22 @@ export function postOf(st: Seen['st'], s: number): Vec3 {
 
 export interface Chaser {
   /** The shot of this frame. `snap` puts the chase camera straight behind the car, as at a start or after a reset, and
-   *  stills the arm and the head. `calm`, for a driver who asks for less motion: the arm does not swing past where it
-   *  rests, and the head stays still in the seat. */
+   *  stills the arm, the head and the shake. `calm`, for a driver who asks for less motion: the arm does not swing past
+   *  where it rests, the head stays still in the seat, and nothing shakes. */
   follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean): Shot;
 }
 
 export function createChaser(): Chaser {
   const g = {} as Ground;
-  let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]);
+  let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]);
   return {
     follow(car, mode, look, dt, snap, calm = false) {
       const P = car.pos;
-      if (snap || last !== mode) m = mountAt(car.vel);
+      if (snap || last !== mode) { m = mountAt(car.vel); sh = shakeAt(car.vel); }
+      jolt(sh, car, dt, () => groundFacing(car, g));
+      // a hit or a hard landing shakes the chase camera and the driver's head; the bonnet is bolted to the body, which
+      // shakes as the car does, and a camera beside the road is not hit
+      const shake = calm ? [0, 0, 0] as Vec3 : shakeAngles(sh);
       let shot: Shot;
       if (mode === 'chase') {
         const hd = Math.atan2(car.fwd[0], -car.fwd[2]);
@@ -154,13 +234,15 @@ export function createChaser(): Chaser {
           at: [P[0] + dx * 5 + r[0], P[1] + 0.7 + r[1], P[2] + dz * 5 + r[2]], up: [0, 1, 0],
           fov: 60 + Math.min(12, car.speed * 0.2), near: 0.3,
         };
+        shot = turned(shot, shake);
       } else if (mode === 'cockpit') {
         // the head moves on the neck and turns in the car; the car's up is the picture's, so the cabin stands still
-        // around the eye but for the head's jolts. The head does not tip with them: a driver holds the gaze.
+        // around the eye but for the head's jolts. The head does not tip with them, as a driver holds the gaze, but
+        // for the shake of a hit or a hard landing.
         if (calm) m = mountAt(car.vel);
         else sway(m, car.vel, [car.right, car.up, vscale(car.fwd, -1)], NECK, dt);
         const eye = inCar(car, vadd(SEAT, m.x)), d = gaze(car, look, 0.07);
-        shot = { eye, at: vadd(eye, vscale(d, 10)), up: [car.up[0], car.up[1], car.up[2]], fov: 68, near: 0.12 };
+        shot = turned({ eye, at: vadd(eye, vscale(d, 10)), up: [car.up[0], car.up[1], car.up[2]], fov: 68, near: 0.12 }, shake);
       } else if (mode === 'bonnet') {
         const eye = inCar(car, BONNET), d = gaze(car, look, 0.09);
         shot = { eye, at: vadd(eye, vscale(d, 10)), up: vnorm(vadd(vscale(car.up, 0.7), [0, 0.3, 0])), fov: 64, near: 0.2 };

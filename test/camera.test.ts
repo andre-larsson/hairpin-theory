@@ -8,7 +8,7 @@ import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/st
 import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { AHEAD, ARM, CALM_ARM, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, createChaser, easeLook, postOf, spring, type Look, type Shot } from '../src/render/camera.ts';
+import { AHEAD, ARM, CALM_ARM, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, createChaser, easeLook, groundFacing, jolt, postOf, shakeAngles, shakeAt, spring, turned, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, DIALS, DIAL_R, PANEL_AT, SEAT_X, SEGMENTS, WHEEL_HUB, buildCockpit, buildDials, buildNeedle, buildSegments, buildSteeringWheel, gearSign, needleAngle } from '../src/render/models.ts';
 import { TILT_RANGE, ZOOM_RANGE, dragged, lookOf, zoomed } from '../src/input/look.ts';
@@ -227,11 +227,11 @@ const setVel = (c: Car, v: Vec3): void => { c.vel = v; c.speed = len(v); c.speed
 const rested = (c: Car, mode: 'chase' | 'cockpit'): Shot => createChaser().follow(c, mode, AHEAD, 1 / 60, true);
 
 test('the chase camera hangs on a spring: braking brings it nearer by a/ω², a landing dips it, and it comes back', () => {
-  // braking at 8 m/s² for 2.5 s, from 50 m/s: the camera comes a/ω² nearer, along the car
+  // braking at 8 m/s² for 4 s, from 50 m/s: the camera comes a/ω² nearer, along the car
   const c = moving(), chaser = createChaser(), a = 8;
   setVel(c, vscale3(c.fwd, 50)); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
   let shot!: Shot;
-  for (let i = 1; i <= 150; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
+  for (let i = 1; i <= 240; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
   const nearer = dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd), want = a / ARM.omega[0] ** 2;
   assert.ok(Math.abs(nearer - want) < 0.01 * want, `${nearer} m nearer, ${want} by a/ω²`);
   assert.ok(Math.abs(dot(sub(shot.at, rested(c, 'chase').at), c.fwd) - nearer) < 1e-9, 'what it looks at moves with it: it does not turn');
@@ -304,4 +304,117 @@ test('in the cockpit the head sits on the neck: it leans as the car brakes, rise
   setVel(q, vscale3(q.fwd, 30)); qc.follow(q, 'cockpit', AHEAD, 1 / 60, true, true);
   setVel(q, [0, 0, 0]);
   for (let i = 0; i < 30; i++) assert.ok(len(sub(ahead(q, qc, true), SEAT)) < 1e-9);
+});
+
+/** The frames of a screen that shows `fps` a second for `seconds`, while the race ticks 60 times a second, as the
+ *  page's stepper runs it: each frame's seconds, and how many ticks have been run by its end. */
+const framesAt = (fps: number, seconds: number): [dt: number, ticks: number][] =>
+  Array.from({ length: Math.round(seconds * fps) }, (_, i) => [1 / fps, Math.floor((i + 1) * 60 / fps + 1e-9)]);
+/** The shake's strength frame by frame, for a car whose velocity and time in the air are `at` its nth tick, over
+ *  ground that faces `up`; `replay` draws each frame as a replay does, partway from one tick to the next. */
+const shaking = (fps: number, seconds: number, at: (tick: number) => { vel: Vec3; air: number }, replay = false, up: Vec3 = [0, 1, 0]): number[] => {
+  const sh = shakeAt(at(0).vel);
+  return framesAt(fps, seconds).map(([dt, n], i) => {
+    const t = replay ? (i + 1) * 60 / fps : n, k = Math.floor(t), f = t - k, a = at(k), b = at(k + 1);
+    jolt(sh, { vel: [0, 1, 2].map(j => a.vel[j]! + (b.vel[j]! - a.vel[j]!) * f) as Vec3, air: a.air + (b.air - a.air) * f }, dt, () => up);
+    return sh.trauma;
+  });
+};
+const angle = (a: Vec3, b: Vec3): number => Math.atan2(len([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]), dot(a, b));
+
+test('the shot turns about its eye: to the right, up, and about the way it looks', () => {
+  const s: Shot = { eye: [1, 2, 3], at: [1, 2, -7], up: [0, 1, 0], fov: 60, near: 0.3 }, ahead: Vec3 = [0, 0, -1], right: Vec3 = [1, 0, 0];
+  assert.equal(turned(s, [0, 0, 0]), s);
+  for (const [k, by] of [[0, 0.04], [1, -0.07], [2, 0.05]] as [number, number][]) {
+    const t = turned(s, [k === 0 ? by : 0, k === 1 ? by : 0, k === 2 ? by : 0]), d = sub(t.at, t.eye);
+    assert.deepEqual(t.eye, s.eye, 'the eye stays');
+    assert.ok(Math.abs(len(d) - 10) < 1e-12 && Math.abs(dot(t.up, d)) < 1e-12 && Math.abs(len(t.up) - 1) < 1e-12);
+    if (k === 0) assert.ok(Math.abs(dot(d, right) / 10 - Math.sin(by)) < 1e-12 && Math.abs(d[1]) < 1e-12, 'to the right');
+    if (k === 1) assert.ok(Math.abs(d[1] / 10 - Math.sin(by)) < 1e-12 && Math.abs(d[0]) < 1e-12, 'up');
+    if (k === 2) assert.ok(Math.abs(dot(t.up, right) - Math.sin(by)) < 1e-12 && Math.abs(angle(d, ahead)) < 1e-12, 'the top to the right');
+  }
+});
+
+test('the way the ground faces under the car: across the road as it climbs and falls, and up on the flat', () => {
+  const st = stage(), g = {} as Ground;
+  let steepest = 0;
+  for (let s = 200; s < st.length - 200; s += 97) {
+    const c = carAt(s), a = roadAt(st, s - 1), b = roadAt(st, s + 1), n = groundFacing(c, g), along: Vec3 = [b.x - a.x, b.y - a.y, b.z - a.z];
+    assert.ok(Math.abs(len(n) - 1) < 1e-12 && n[1] > 0.8, `${s} m: ${n}`);
+    assert.ok(Math.abs(dot(n, along)) / len(along) < 0.02, `${s} m: across the road, ${dot(n, along) / len(along)}`);
+    steepest = Math.max(steepest, Math.abs(along[1]) / len(along));
+  }
+  assert.ok(steepest > 0.05, `the road climbs and falls: up to ${steepest}`);
+});
+
+test('a hit or a hard landing shakes the picture, and driving does not, at 30, 60 and 144 frames a second', () => {
+  const g = 9.81, most = 2.9 * g;
+  for (const fps of [30, 60, 144]) {
+    // braking, and a bend taken at the same speed, both at 2.9 g: under the 3 g of a hit, in a frame or in a tick
+    assert.ok(shaking(fps, 2, n => ({ vel: [0, 0, -(40 - most * n / 60)], air: 0 })).every(t => t === 0), `${fps}: braking`);
+    const w = most / 20;
+    assert.ok(shaking(fps, 2, n => ({ vel: [20 * Math.sin(w * n / 60), 0, -20 * Math.cos(w * n / 60)], air: 0 })).every(t => t === 0), `${fps}: a bend`);
+    // a hit: from 10 m/s to 6 in a tick. It shakes by what is over 3 g over the tick, or over the frame where that is
+    // longer, of what shakes fully; and it dies down at its rate, to nothing
+    const hit = shaking(fps, 2, n => ({ vel: [0, 0, n < 30 ? -10 : -6], air: 0 })), at = hit.findIndex(t => t > 0);
+    const want = (4 - SHAKE.hit * Math.max(1 / fps, 1 / 60)) / SHAKE.hitFull;
+    assert.ok(Math.abs(hit[at]! - want) < 1e-12 && Math.abs((at + 1) / fps - 0.5) < 1 / fps, `${fps}: ${hit[at]} at ${(at + 1) / fps} s, ${want} by the formula`);
+    for (let k = at; k < hit.length; k++) assert.ok(Math.abs(hit[k]! - Math.max(0, want - SHAKE.decay * (k - at) / fps)) < 1e-12, `${fps}: dies down evenly`);
+    // a landing after 16 ticks of falling, its fall taken up over 6 ticks at 2.9 g: by the speed it came down at
+    const fall = g * 16 / 60, falling = (n: number) => ({ vel: [0, n <= 16 ? -g * n / 60 : Math.min(0, -fall + most * (n - 16) / 60), -5] as Vec3, air: n <= 16 ? n / 60 : 0 });
+    const land = shaking(fps, 2, falling), landed = land.findIndex(t => t > 0);
+    assert.ok(Math.abs(land[landed]! - fall / SHAKE.landFull) < 1e-12 && Math.abs((landed + 1) / fps - 17 / 60) < 1 / fps, `${fps}: landed ${land[landed]}, ${fall / SHAKE.landFull} by the formula`);
+    // as a replay draws it, at 120 frames a second (a frame on each tick and one halfway): the frame before it lands
+    // is halfway into the landing, so the landing is read where the car had been in the air the longest
+    if (fps === 144) {
+      const drawn = shaking(120, 2, falling, true);
+      assert.ok(Math.abs(Math.max(...drawn) - fall / SHAKE.landFull) < 1e-12, `a replay: ${Math.max(...drawn)}`);
+    }
+    // the same fall onto a slope that falls away at 15°: by the speed across it, cos 15° of the fall less sin 15° of
+    // the forward 5 m/s
+    const slope = 15 * Math.PI / 180, down = shaking(fps, 2, falling, false, [0, Math.cos(slope), -Math.sin(slope)]);
+    assert.ok(Math.abs(Math.max(...down) - (fall * Math.cos(slope) - 5 * Math.sin(slope)) / SHAKE.landFull) < 1e-12, `${fps}: onto a slope ${Math.max(...down)}`);
+    // a hop of 8 ticks is not a landing
+    assert.ok(shaking(fps, 1, n => ({ vel: [0, n <= 8 ? -g * n / 60 : Math.min(0, -g * 8 / 60 + most * (n - 8) / 60), -15], air: n <= 8 ? n / 60 : 0 })).every(t => t === 0), `${fps}: a hop`);
+  }
+  // it shakes no more than fully, and turns the picture by no more than its angles, by the square of how strong it is
+  const sh = shakeAt([0, 0, 0]), flat = (): Vec3 => [0, 1, 0];
+  jolt(sh, { vel: [0, 0, -40], air: 0 }, 1 / 60, flat);
+  assert.equal(sh.trauma, 1);
+  let seen = 0;
+  for (let i = 0; i < 200; i++) {
+    jolt(sh, { vel: [0, 0, -40], air: 0 }, 1 / 240, flat);
+    const a = shakeAngles(sh), k = sh.trauma * sh.trauma;
+    assert.ok(Math.abs(a[0]) <= SHAKE.yaw * k && Math.abs(a[1]) <= SHAKE.pitch * k && Math.abs(a[2]) <= SHAKE.roll * k);
+    seen = Math.max(seen, Math.abs(a[1]) / SHAKE.pitch);
+  }
+  assert.ok(seen > 0.3, `it turns the picture: up to ${seen} of its most`);
+});
+
+test('in the cockpit and from the chase camera a hit shakes the picture; not in calm, not after a snap, not paused', () => {
+  const dir = (s: Shot): Vec3 => sub(s.at, s.eye);
+  for (const mode of ['cockpit', 'chase'] as const) {
+    // a hit at 10 m/s, stopped in a tick: the picture turns this way and that, and is still once the shake has died
+    const c = moving(), ch = createChaser(), rest = dir(rested(c, mode)), T = (10 - SHAKE.hit / 60) / SHAKE.hitFull;
+    setVel(c, vscale3(c.fwd, 10)); ch.follow(c, mode, AHEAD, 1 / 60, true);
+    setVel(c, [0, 0, 0]);
+    let most = 0, frame = 0, s!: Shot;
+    for (; frame < 2 * 60; frame++) {
+      s = ch.follow(c, mode, AHEAD, 1 / 60, false);
+      const k = Math.max(0, Math.min(1, T) - SHAKE.decay * frame / 60) ** 2, by = angle(dir(s), rest);
+      assert.ok(by <= Math.hypot(SHAKE.yaw, SHAKE.pitch) * k + 1e-9, `${mode}: ${by} rad at ${frame}`);
+      most = Math.max(most, by);
+    }
+    assert.ok(most > 0.2 * SHAKE.pitch, `${mode}: turned up to ${most} rad`);
+    assert.ok(angle(dir(s), rest) < 1e-9, `${mode}: still after it died down`);
+    if (mode === 'cockpit') assert.ok(len(sub(s.up, c.up)) < 1e-9);
+    // calm: nothing turns. A snap: the shake is gone. A frame of no seconds: the hit in it is let go
+    for (const how of ['calm', 'snap', 'paused'] as const) {
+      const q = moving(), qc = createChaser();
+      setVel(q, vscale3(q.fwd, 10)); qc.follow(q, mode, AHEAD, 1 / 60, true, how === 'calm');
+      setVel(q, [0, 0, 0]);
+      if (how !== 'calm') qc.follow(q, mode, AHEAD, how === 'snap' ? 1 / 60 : 0, how === 'snap');
+      for (let i = 0; i < 30; i++) assert.ok(angle(dir(qc.follow(q, mode, AHEAD, 1 / 60, false, how === 'calm')), rest) < 1e-9, `${mode}, ${how}: still`);
+    }
+  }
 });
