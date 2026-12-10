@@ -19,8 +19,11 @@ export interface BestTimes {
 // each world off the road, and the tyres' temperature in every car but the four-wheel-drive one (2026-12-08). v5: the
 // battery's pack has a temperature, so the electric car has less power in a cold world, and a night is colder than its
 // day (2026-12-08). v6: a body that tumbles fast takes its spin by the implicit midpoint rule, so a crash in which the car
-// tumbles goes another way from there (2026-12-08; how many races it changes is not measured yet: driving.md).
-export const BEST_VERSION = 'v6';
+// tumbles goes another way from there (2026-12-08; how many races it changes is not measured yet: driving.md). v7: a
+// wheel meets the ground within its reach and is pressed in no further than its top, so a car far over on its side
+// over a steep slope is no longer thrown (2026-12-10; in the sweeps of driving.md, 59 of the 122 races of the keys'
+// driver, which crashes, changed, and none of the autopilot's 122).
+export const BEST_VERSION = 'v7';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

@@ -98,7 +98,9 @@ broke nothing, was counted. `tools/drive.ts --cars electric --stages
 col-descent --weather rain --drivers keys --keys 1.15 --hits`: the first hit, 144 m along, at 15.9 m/s, took the body
 by 47% and the radiator by 80%; after the body reaches 100% a hit no longer shows "body". That run also showed a top
 speed of 782.5 m/s and a tyre at 12,611 °C, the same on the commit before these tools (36d3a67): the simulation blows
-up somewhere in that run. Not looked into yet.
+up somewhere in that run. Found with the trace of step 16 and fixed on 2026-12-10: a wheel of the car, on its side in
+the air over the mountainside, was taken to meet the ground 25 m into it (`docs/notes/driving.md`, "A wheel that met
+the ground far off").
 
 ## The wheels and the car (step 12)
 

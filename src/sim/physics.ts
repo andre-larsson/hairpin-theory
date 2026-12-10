@@ -169,6 +169,14 @@ const HEAP_BUILD = 1, HEAP_SLIP = 0.5;
 // before the substep is taken at the midpoint (see "integrate"). Chosen: the reference reaches 7.9e-5, on the ground; the
 // accuracy test's 0.2% in half a second is about 3e-5 a substep.
 const SPIN_GAIN = 1e-4;
+// Where a wheel meets the ground: the ground is read below the wheel's top, and then where the line along the car's
+// up axis comes down to that height, and the wheel meets it where it comes down to the height read there. That is
+// right where the ground is about level over the way between the two; where the car leans far over a steep slope, the
+// first guess can go far off, and the second with it: a car on its side in the air 16 m over a mountainside met it
+// 25 m into the ground and was thrown at 104 m/s (docs/notes/driving.md, "A wheel that met the ground far off").
+// Where the two guesses are more than RAY_GAP apart across the ground, the wheel's meeting is found along its reach.
+// Chosen: the reference reaches 0.32 m, with the car leant 34° on a bank.
+const RAY_GAP = 0.5;
 
 function torqueAt(sp: CombustionVehicle, rpm: number): number {
   const T = sp.torque;
@@ -215,7 +223,18 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   return c;
 }
 
-const _g = {} as Ground, _g2 = {} as Ground;
+const _g = {} as Ground, _g2 = {} as Ground, _g3 = {} as Ground;
+/** How far along the line down the car's up axis from a wheel's top at (wx, wy, wz), within `reach`, the line comes
+ *  into the ground: Infinity if its end is above the ground, and 0 if the top is in it. By halves, to a hundredth of a
+ *  millimetre; on ground that is smooth over a wheel's reach the line comes into it once, and this finds where. */
+function meetAlong(st: Stage, wx: number, wy: number, wz: number, ux: number, uy: number, uz: number, reach: number, hint: number): number {
+  const above = (t: number): number => wy - uy * t - groundAt(st, wx - ux * t, wz - uz * t, hint, _g3).h;
+  if (!(above(reach) <= 0)) return Infinity;
+  if (above(0) <= 0) return 0;
+  let a = 0, b = reach;
+  while (b - a > 1e-5) { const m = (a + b) / 2; if (above(m) > 0) a = m; else b = m; }
+  return b;
+}
 function groundNormal(st: Stage, x: number, z: number, hint: number, h0: number): Vec3 {
   const e = 0.4, hx = groundAt(st, x + e, z, hint, _g2).h, hz = groundAt(st, x, z + e, hint, _g2).h;
   if (hx !== hx || hz !== hz) return [0, 1, 0];
@@ -546,8 +565,16 @@ function carSub(c: Car, dt: number, opt: Options): void {
     if (uy > 0.25) {
       const wx = P[0] + hx, wy = P[1] + hy, wz = P[2] + hz;
       let t = (wy - groundAt(st, wx, wz, w.hint, _g).h) / uy;
-      const gx = wx - ux * t, gz = wz - uz * t;
+      let gx = wx - ux * t, gz = wz - uz * t;
       groundAt(st, gx, gz, _g.i, _g);
+      const reach = w.free + sp.R - FLAT_DROP * c.parts.flat[i]!;      // a flat tyre: the rim sits lower
+      if (Math.abs((wy - _g.h) / uy - t) * Math.hypot(ux, uz) > RAY_GAP) {
+        // the two guesses are far apart: where the line meets the ground, if it does within the wheel's reach
+        t = meetAlong(st, wx, wy, wz, ux, uy, uz, reach, _g.i);
+        if (t > reach) { w.hint = _g.i; w.zone = _g.zone; ct.on = false; w.comp = Math.max(0, w.comp - dt * 1.5); w.load = 0; continue; }
+        gx = wx - ux * t; gz = wz - uz * t;
+        groundAt(st, gx, gz, _g.i, _g);
+      }
       const zone = _g.zone, ground = c.ground[zone]!;
       // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)
       const under = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under, c.wet[zone]) : null;
@@ -561,6 +588,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
         gh -= w.sink;
       } else w.sink = 0;
       t = (wy - gh) / uy; w.hint = _g.i; w.zone = _g.zone;
+      // a wheel is pressed in to its top and no further: past that the body is in the ground, and the body's points
+      // push it out (as they stop pushing harder at half a metre in)
+      if (t < 0) t = 0;
       const comp = w.free + sp.R - FLAT_DROP * c.parts.flat[i]! - t;      // a flat tyre: the rim sits lower
       if (comp > 0 && gh === gh) {
         const hint = _g.i, e = 0.4, h1 = groundAt(st, gx + e, gz, hint, _g2).h, h2 = groundAt(st, gx, gz + e, hint, _g2).h;

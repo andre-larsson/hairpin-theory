@@ -371,7 +371,60 @@ visit after it is published. Postponed, by the user on 2026-12-08: measuring how
 every course each way with both drivers on the five worlds, before and after, by a digest of the car after every
 tick), which would say whether the version needed raising at all.
 
-Not done: the bump stop has no limit, so a wheel whose ground is far inside its travel, as on a bank that a car slides
-down sideways, pushes with all of it: that threw the car. A limit (the body counts at most 0.5 m of its own) would
-change how a car lands, and is a change of the driving of its own, as is the midpoint in every substep, which would
-take out the error of the first order that is left.
+Not done: the midpoint in every substep, which would take out the error of the first order that is left; it is a
+change of the driving of its own. The bump stop had no limit, so a wheel whose ground was far inside its travel, as on
+a bank that a car slides down sideways, pushed with all of it: that threw the car. Since 2026-12-10 a wheel is pressed
+in no further than its top (see "A wheel that met the ground far off"); the race above no longer comes to that bank
+the same way, so whether that was what threw it there is not known.
+
+## A wheel that met the ground far off
+
+Found on 2026-12-10, while trying the hits of the testing mode (`docs/notes/testing.md`): `node tools/drive.ts --cars
+electric --stages col-descent --weather rain --drivers keys --keys 1.15` reached 782.5 m/s and a tyre at 12,611 °C, on
+the commit before the testing tools too. Its trace (`--trace`) put it at one tick, 9170 m along: the car was on its
+side in the air, 15 to 18 m over the mountainside below the road, tumbling at 11 rad/s with its up axis 79° from
+upright. A wheel is looked for only while that axis is less than 75.5° from upright (`uy > 0.25`). In the second
+substep it came within that, and each wheel was looked for: the line down the car's up axis from the wheel's top was
+taken down to the height of the ground straight below it (18 m down, which, the line leaning so far, was 67 m along
+it and 65 m across), the ground was read there, where the mountainside stood higher than the wheel, and the wheel was
+taken to meet the ground where the line came down to that height: 25 m into it. The bump stop's 170 kN/m did the
+rest: 2.3 to 5.7 MN on each wheel for 1/240 s threw the car from 16 to 60 m/s and spun it at 1,100 rad/s, and in the
+next tick to 104 m/s with the tyres sliding under those loads, which heated them to 12,884 K (12,611 °C). Walked a millimetre at
+a time, the lines first came into the ground 34 to 38 m along; a wheel reaches 0.64 m.
+
+How wide (`tools/drive.ts --keys 1.15`, every car on every course with both drivers, on Earth clear and in rain, the
+Moon, Mars, Titan and LHS 1140 b; 244 races ran): 12 went faster than 70 m/s or had a tyre over 400 °C or at NaN, all
+with the keys' driver on COL DESCENT or SWITCHBACKS: the rally car at 19,681 m/s, the front-wheel-drive car at
+1,403 m/s, the electric car at 489 m/s with a tyre at 10,291 °C on Titan and at 309 m/s with one at NaN on LHS 1140 b.
+On Earth, a wheel touched with the two guesses (where the ground was read and where the wheel met it) more than
+0.25 m apart across the ground about 16,700 times, a wheel in a substep; in about 13,700 of them its reach did not
+come into the ground (the ground without its roughness, at the reach's end), and about 6,000 of those were more than
+0.5 m apart. In the
+reference the two are at most 0.32 m apart (FROST LINE at 95 m, the car leant 34° on a bank, a real contact), and a
+wheel is pressed in at most 0.38 m of the 0.75 m to its top.
+
+The fix (`carSub`, pass 1), on `main` since 2026-12-10 as the user asked. Where the two guesses are more than
+`RAY_GAP` (0.5 m, chosen: above the reference's 0.32 m) apart across the ground, the wheel's meeting is found along
+its reach (`meetAlong`): none if the reach's end is above the ground, else by halves to a hundredth of a millimetre,
+and the ground is read again there. And a wheel is pressed in no further than its top (`t` at least 0): past that the
+body is in the ground, and its own points push it out, as they push no harder past half a metre in. Neither acts
+anywhere in the reference, which is unchanged. Below `RAY_GAP` the old guesses' error is left: on the mountainside a
+wheel can touch with its reach up to 0.20 m clear of the ground, at 1.2 kN.
+
+After it the same sweeps have no race faster than 58.8 m/s (the electric car on BASALT YARD on LHS 1140 b, the
+autopilot, as before) and no tyre over 242 °C (the same race as before). It changed 59 of the 122 races of the keys'
+driver, which crashes, and none of the 122 of the autopilot; in some the keys' driver hit far less (the classic car
+on COL DESCENT: 206 hits before, 69 after), since phantom contacts had thrown it into things. The tyre's heat is not
+clamped: with the loads gone, so is the heat. The best times' version is raised to v7 (`best.ts`).
+
+`test/wheel-ground.test.ts`: on the mountainside where the car was thrown and beside it, over 3,360 places, heights
+and leans of the car up to 74°, a wheel whose reach goes 10 cm or more into the ground (by a march of a millimetre at
+a time) touches, and one whose reach stays more than `RAY_GAP` clear of it does not; a level car sunk into the ground
+pushes on each wheel at most what its spring, bump stop and anti-roll bar give at its top; and the car as it was
+before the tick that threw it, to the last bit, gains no more speed in six ticks than gravity gives. With `RAY_GAP` at
+Infinity the first and the last fail (a wheel 0.69 m clear touched with 7.7 kN; without the gate, in the grid, wheels
+17 m over the ground touched); with no limit at the wheel's top the second does (153 kN where 125 kN is the most).
+
+Not done: a wheel of a car leant past 75.5° is not looked for at all, so as the car comes back it can touch at once
+with its wheel well in, now within its reach; and the meeting found exactly everywhere, which would take out the error
+below `RAY_GAP`, is a change of the driving of its own that records the reference again.
