@@ -556,7 +556,7 @@ function boot(query: URLSearchParams): void {
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
-      view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
+      view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
       lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
@@ -567,7 +567,7 @@ function boot(query: URLSearchParams): void {
       sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      view.draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap });
+      view.draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);

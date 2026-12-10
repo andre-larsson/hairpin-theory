@@ -10,15 +10,18 @@ version. Every measure of the cabin and every rate of the cameras is chosen.
 the point it looks at, up, the field of view, where the picture begins), and `view.ts` puts it into its camera. C
 goes through `CAMERAS` (chase, cockpit, bonnet); a replay has `REPLAY_CAMERAS`, with `trackside` first.
 
-- Chase: as it was, behind the car, turning a little with its slide. The look turns it around the car: the eye
-  stands on the circle around the car where the look puts it, and looks past the car. So a look to the right shows
-  the car from its left, and a look behind shows the car from the front with what follows it. A look down lifts the
-  eye over the car; a look up takes it down to 0.7 m over the ground. The wheel of the mouse takes it from half to
-  three times as far off.
-- Cockpit: the driver's eye, `SEAT` (the left seat, 1.1 m over the ground, 0.15 m behind the centre of mass). The
-  look turns the head, and the car's up is the picture's, so the cabin stands still around the eye. The picture
-  begins 0.12 m from the eye; `test/camera.test.ts` holds that nothing of the cabin is nearer than 0.2 m.
-- Bonnet: as it was, and the look turns it too.
+- Chase: behind the car, turning a little with its slide, on a sprung arm (below). The look turns it around the
+  car: the eye stands on the circle around the car where the look puts it, and looks past the car. So a look to the
+  right shows the car from its left, and a look behind shows the car from the front with what follows it. A look
+  down lifts the eye over the car; a look up takes it down to 0.7 m over the ground. The wheel of the mouse takes it
+  from half to three times as far off.
+- Cockpit: the driver's eye, `SEAT` (the left seat, 1.1 m over the ground, 0.15 m behind the centre of mass), on
+  the neck (below). The look turns the head, and the car's up is the picture's, so the cabin stands still around
+  the eye but for the head's jolts. The picture begins 0.12 m from the eye; `test/camera.test.ts` holds that nothing
+  of the cabin is nearer than 0.2 m to the seat's eye, nor nearer than where the picture begins with the head at
+  its stop.
+- Bonnet: as it was, and the look turns it too. It is bolted to the body: it pitches and rolls as the body does on
+  its springs, and has no spring of its own.
 - Trackside: a camera for every 170 m of road (`postOf`), 5 m outside the road's edge, on one side and the other in
   turn, at one of four heights (1.6 to 6 m), placed 0.62 of the way along its stretch so that the car comes toward
   it for longer than it leaves. It looks at the car through a lens that keeps about 14 m of road in the picture's
@@ -31,6 +34,56 @@ look that the mouse left goes back to straight ahead when the button is let go, 
 nothing is driven: paused, after the finish and in a replay. The page eases the look toward where it is asked
 (`easeLook`: a fifth of a second, the short way round) by the frame's own time, so it turns while the race is
 paused. `?look=90` holds a look, for a picture.
+
+### The arm and the neck
+
+As the user asked on 2026-12-10 ("sprung camera, and camera shake on jumps/landing"). The chase camera hangs on an
+arm, and the driver's head on the neck: each a mass on a spring and a damper at a point of the car (`Mount`, `sway`
+in `camera.ts`). The mass keeps its velocity as the car's changes and the spring pulls it back, so under an
+acceleration a it stands a/ω² from where it rests, and after a sudden change it swings. The input is how the car's
+velocity (`Seen.vel`) changed since the last frame, taken as spread evenly over the frame: nothing new is read of the
+car, a replay moves them as the race did (its velocity is recorded at every tick), and a landing, a hit, a hard stop
+and the Moon's low gravity are all the same arithmetic. Where the car rests on its wheels, whatever the gravity,
+both rest where they did before; in the air the car falls freely and they float up by g/ω². The spring is stepped
+exactly (`spring`), so a frame of any length moves it as many short ones would and a frame of no seconds (paused)
+not at all; a change of velocity in such a frame (ticks one at a time while paused, `.` in the testing mode) is let
+go, as it would otherwise come out at once when the race went on. `snap` and a change of camera put both at rest.
+
+- The arm (`ARM`, chosen), along the world's axes: across the ground ω 5 rad/s, ζ 0.6 (braking at 1 g brings the
+  camera 0.39 m nearer); up and down ω 8 rad/s, ζ 0.4, so that a landing dips it and it swings back up once (by a
+  quarter of the dip). It moves the eye and the point it looks at alike: it swings and does not turn, so the car
+  moves in the picture. It stops 1.2 m from where it rests, inside the nearest that the chase camera stands off
+  (2.65 m, at half the distance); the 0.7 m over the ground holds after it. The turning (yaw) is as it was, a lag
+  of a seventh of a second, so a bend is seen as soon as before.
+- The neck (`NECK`), along the car's right, up and back: up and down at 5 Hz, ζ 0.35, as a seated body shakes most
+  at 4 to 6 Hz (from memory: Griffin, Handbook of Human Vibration, 1990; not looked up); across and along at 3 Hz,
+  ζ 0.4 (chosen: braking at 1 g moves the eye 2.8 cm forward). It moves the eye and not the gaze: the head is not
+  tipped, as a driver's reflexes hold the gaze on the road. So in the cockpit the road far off does not shake; the
+  cabin does, by its nearness: with the eye 35 mm down the dashboard's panel, 0.62 m ahead, moves 33 px up a picture
+  720 px high, and 57 px with the eye at its stop. It stops 6 cm from the seat (chosen), so the cabin stays
+  beyond the near plane (0.2 m − 0.06 m > 0.12 m). The seat's velocity is taken as the centre of mass's: what the
+  body's turning adds at 0.4 m from it is left out.
+- A driver who asks for less motion (`prefers-reduced-motion`, as the menu's slow swing): the arm is damped
+  critically (`CALM_ARM`), so it lags and does not swing past, and the head stays still.
+
+Measured (a scratch script that drives a race with the autopilot at 0.9 of the pace and moves the arm and the neck
+at 144 and 60 frames a second, with the ticks at 60, as the page does): on NORTH CUT on Earth landings from 3.4,
+3.7, 5.3 and 6.5 m/s dip the arm 33, 40, 51 and 61 cm and move the eye 35, 40, 58 and 60 mm (at its stop); on the
+ground the eye leans 14 mm as the car corners and brakes (the median of the frames; 22 mm at the 99th percentile),
+and the arm 20 cm (25 cm at the 95th), and above 3 Hz the eye moves 0.4 mm (2.5 mm at the 95th): no buzz. RIDGE ROAD on tarmac
+leans a little more (18 mm, 26 cm). On the Moon in the electric car landings from 1.3 to 2.6 m/s move the eye 5 to
+21 mm and dip the arm 6 to 20 cm, and the lean is 2 mm; on LHS 1140 b (1.8 g) landings from 6.5 and 8.7 m/s put
+the eye at its stop and dip the arm 58 and 77 cm. A driver at 1.15 of the pace hits trees: the arm goes to its stop
+(1.2 m) and the head to its. At 60 and at 144 frames a second every landing gives the same within 1 cm and 1 mm.
+These are of the step as it is, with the change spread over the frame; taken at the frame's start instead, the
+steady lean came 2.3% short at 60 frames a second (the neck up and down, ωΔt 0.52), and the landings the same.
+
+Looked at in headless Chrome on 2026-12-10 (`tools/shot.mjs`, the autopilot on NORTH CUT, the car thrown up at
+7 m/s by a script at 15 m/s): from the chase camera 0.17 s after it lands, the camera lower and less of the roof
+seen than in steady driving; from the cabin 0.08 s after, the cabin a few pixels off where it was, nothing of it cut
+by the near plane. The trailer (`node tools/film.mjs --preview 15`): its chase scene on LHS 1140 b (one car drives
+the whole film, so no cut changes the velocity the arm reads) at 9.5 and 10.5 s, the car framed as before. Not looked
+at: either in motion (a still cannot show a swing; the user has not driven it), a real tree hit in the browser.
 
 ## The cabin
 
@@ -170,12 +223,18 @@ driven car at 70 ticks, field by field; between two ticks; the clock, the phases
 a reset as a cut), `test/ghost.test.ts` (the ghost against the driven car at every tick of its clock; the penalty;
 no ghost with no finish; the text there and back and what is not a ghost; the store: the time it belongs to, the
 budget, a store that refuses or is full, older versions), `test/camera.test.ts` (each camera, the look's inputs,
-the cabin inside the body and clear of the eye, the dials and the gear's digit), `test/glass.test.ts` (each pane at
+the cabin inside the body and clear of the eye, the dials and the gear's digit; the spring against its equation
+solved by Runge and Kutta, in one long step as in forty short ones, and how far it swings past against
+exp(−πζ/√(1−ζ²)); the arm nearer by a/ω² under braking, a landing's dip against the closed form at 60 and at 144
+frames a second, the calm arm never past, the stop in a crash; the head forward by g/ω² under braking with the gaze
+unchanged, up by g/ω² along each axis in the air, at its stop for one frame in a crash and back in the seat, still
+through ticks taken while paused and after them, still when calm), `test/glass.test.ts` (each pane at
 corners of the cabin's shell, the shell open over it, facing the driver, inside the body and 12 mm inside the
 body's own pane, for every car; what a pane mirrors against Fresnel's equations; the driver's look through the
 screen, under the band, with nine tenths or more let through; streaks in, across and out of the cabin; the wiper
 within its arc, and each drop in the arc there until the blade passes it and gone just after). With an error put
-in on purpose each of these failed: a pane 1 cm off, one face of glass instead of two, the screen left out of the
+in on purpose each of these failed: the spring's damping 2% off in either branch, the acceleration's offset 3%
+off, a stop that keeps the speed going into it, the neck's axis along the car the wrong way; a pane 1 cm off, one face of glass instead of two, the screen left out of the
 shell, the wipe 10 ms late, a wiper that clears nothing, a film of depth 0.012.
 
 `npm run smoke` shows a run again with V, goes through its cameras, stops it, takes it back, runs it to its end and

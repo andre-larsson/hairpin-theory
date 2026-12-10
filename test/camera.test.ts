@@ -8,7 +8,7 @@ import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/st
 import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { AHEAD, CAMERAS, REPLAY_CAMERAS, SEAT, createChaser, easeLook, postOf, type Look, type Shot } from '../src/render/camera.ts';
+import { AHEAD, ARM, CALM_ARM, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, createChaser, easeLook, postOf, spring, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, DIALS, DIAL_R, PANEL_AT, SEAT_X, SEGMENTS, WHEEL_HUB, buildCockpit, buildDials, buildNeedle, buildSegments, buildSteeringWheel, gearSign, needleAngle } from '../src/render/models.ts';
 import { TILT_RANGE, ZOOM_RANGE, dragged, lookOf, zoomed } from '../src/input/look.ts';
@@ -25,6 +25,7 @@ const carAt = (s: number, speed = 0): Car => {
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const len = (a: Vec3): number => Math.hypot(a[0], a[1], a[2]);
+const vscale3 = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
 const look = (yaw: number, pitch = 0, zoom = 1): Look => ({ yaw, pitch, zoom });
 const shot = (car: Car, mode: Shot extends never ? never : Parameters<ReturnType<typeof createChaser>['follow']>[1], l: Look = AHEAD): Shot => createChaser().follow(car, mode, l, 1 / 60, true);
 /** A point as the car has it: to its right, above and behind its centre of mass. */
@@ -157,6 +158,7 @@ test('the cabin is inside the body, and nothing of it is at the driver\'s eye', 
       for (const p of [a, b, c, [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3] as Vec3]) least = Math.min(least, len(sub(p, eye)));
     }
     assert.ok(least > near + 0.08, `${v.id}: the nearest of the cabin is ${least} m from the eye`);
+    assert.ok(least - NECK.most > near, `${v.id}: with the head at its stop too`);
   }
   // the wheel is before the driver, below the eye, and its rim clears the dashboard's panel
   const wheel = positions(buildSteeringWheel()), reach = Math.max(...wheel.map(p => Math.hypot(p[0], p[1])));
@@ -183,4 +185,123 @@ test('the dials: a needle from lower left clockwise to lower right, and a digit 
   assert.deepEqual([gearSign(-1, false), gearSign(0, true), gearSign(1, true), gearSign(3, false)], ['R', 'N', 'D', '3']);
   assert.equal(new Set([...signs].map(s => SEGMENTS[s])).size, signs.size, 'no two gears are written alike');
   assert.ok(ELECTRIC.powertrain === 'electric');
+});
+
+/** The damped spring x'' = −ω²x − 2ζωx', by Runge and Kutta's fourth order in steps of a hundred-thousandth of a second. */
+const rk4 = (x: number, v: number, omega: number, zeta: number, t: number): [number, number] => {
+  const f = (x: number, v: number): [number, number] => [v, -omega * omega * x - 2 * zeta * omega * v], h = 1e-5;
+  for (let i = 0; i < Math.round(t / h); i++) {
+    const a = f(x, v), b = f(x + a[0] * h / 2, v + a[1] * h / 2), c = f(x + b[0] * h / 2, v + b[1] * h / 2), d = f(x + c[0] * h, v + c[1] * h);
+    x += (a[0] + 2 * b[0] + 2 * c[0] + d[0]) * h / 6; v += (a[1] + 2 * b[1] + 2 * c[1] + d[1]) * h / 6;
+  }
+  return [x, v];
+};
+
+test('the spring is stepped exactly: as the equation goes, in a long step as in short ones, and not at all in none', () => {
+  for (const [omega, zeta] of [[5, 0.6], [8, 0.4], [NECK.omega[1], NECK.zeta[1]], [8, 1]] as [number, number][]) {
+    for (const t of [0.004, 0.1, 0.4]) {
+      const [x, v] = spring(0.3, -2, omega, zeta, t), [X, V] = rk4(0.3, -2, omega, zeta, t);
+      assert.ok(Math.abs(x - X) < 1e-9 && Math.abs(v - V) < 1e-8, `ω ${omega}, ζ ${zeta}, ${t} s: ${x} ${v}, by the equation ${X} ${V}`);
+    }
+    let s: [number, number] = [0.3, -2];
+    for (let i = 0; i < 40; i++) s = spring(s[0], s[1], omega, zeta, 0.01);
+    const one = spring(0.3, -2, omega, zeta, 0.4);
+    assert.ok(Math.abs(s[0] - one[0]) < 1e-12 && Math.abs(s[1] - one[1]) < 1e-11, 'forty frames of 0.01 s are one of 0.4 s');
+    assert.deepEqual(spring(0.3, -2, omega, zeta, 0), [0.3, -2]);
+  }
+  // let go from 1, an underdamped spring swings past to −exp(−πζ/√(1−ζ²)) at half its period; critically damped, it never passes
+  for (const zeta of [ARM.zeta[1], ARM.zeta[0], NECK.zeta[1]]) {
+    let s: [number, number] = [1, 0], least = Infinity;
+    for (let i = 0; i < 300; i++) { s = spring(s[0], s[1], 8, zeta, 1 / 144); least = Math.min(least, s[0]); }
+    const past = Math.exp(-Math.PI * zeta / Math.sqrt(1 - zeta * zeta));
+    assert.ok(Math.abs(-least - past) < 0.01 * past, `ζ ${zeta}: swings past to ${least}, ${-past} by the formula`);
+  }
+  let s: [number, number] = [1, 0];
+  for (let i = 0; i < 300; i++) { s = spring(s[0], s[1], 8, 1, 1 / 144); assert.ok(s[0] > 0); }
+});
+
+/** A car standing still at 400 m of the stage that moves only in its velocity: the arm and the neck read nothing else
+ *  of how it moves. Its offsets are taken against a camera that has just snapped, which stands where it rests. */
+const moving = (): Car => carAt(400, 0);
+const setVel = (c: Car, v: Vec3): void => { c.vel = v; c.speed = len(v); c.speedF = dot(v, c.fwd); };
+const rested = (c: Car, mode: 'chase' | 'cockpit'): Shot => createChaser().follow(c, mode, AHEAD, 1 / 60, true);
+
+test('the chase camera hangs on a spring: braking brings it nearer by a/ω², a landing dips it, and it comes back', () => {
+  // braking at 8 m/s² for 2.5 s, from 50 m/s: the camera comes a/ω² nearer, along the car
+  const c = moving(), chaser = createChaser(), a = 8;
+  setVel(c, vscale3(c.fwd, 50)); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
+  let shot!: Shot;
+  for (let i = 1; i <= 150; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
+  const nearer = dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd), want = a / ARM.omega[0] ** 2;
+  assert.ok(Math.abs(nearer - want) < 0.01 * want, `${nearer} m nearer, ${want} by a/ω²`);
+  assert.ok(Math.abs(dot(sub(shot.at, rested(c, 'chase').at), c.fwd) - nearer) < 1e-9, 'what it looks at moves with it: it does not turn');
+  // a landing: falling at 4 m/s, and stopped in a tick. The camera dips to Δv e^(−ζωt) sin(ω_d t) / ω_d at its
+  // lowest, where tan(ω_d t) = ω_d / ζω; at 60 and at 144 frames a second, with the ticks at 60 alike
+  const omega = ARM.omega[1], zeta = ARM.zeta[1], wd = omega * Math.sqrt(1 - zeta * zeta), tLow = Math.atan2(wd, zeta * omega) / wd;
+  const low = 4 * Math.exp(-zeta * omega * tLow) * Math.sin(wd * tLow) / wd;
+  const dips: number[][] = [];
+  for (const fps of [60, 144]) {
+    const l = moving(), ch = createChaser(), rest = rested(l, 'chase').eye[1], ys: number[] = [];
+    setVel(l, [0, -4, 0]); ch.follow(l, 'chase', AHEAD, 1 / fps, true);
+    setVel(l, [0, 0, 0]);
+    for (let i = 1; i <= fps * 4; i++) ys.push(ch.follow(l, 'chase', AHEAD, 1 / fps, false).eye[1] - rest);
+    const lowest = Math.min(...ys), highest = Math.max(...ys);
+    assert.ok(Math.abs(-lowest - low) < 0.01 * low, `${fps} frames a second: down ${-lowest} m, ${low} by the formula`);
+    assert.ok(highest > 0.1 * low, 'and it swings back up past where it rests');
+    assert.ok(Math.abs(ys[ys.length - 1]!) < 1e-3, 'and settles');
+    dips.push([0.25, 0.5, 1].map(t => ys[Math.round(t * fps) - 1]!));
+  }
+  // a tick's change is spread over the frame it falls in: over a 144th of a second, the dip comes 5 ms sooner
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(dips[0]![k]! - dips[1]![k]!) < 0.03 * low, `as many frames as the screen has: ${dips[0]} and ${dips[1]}`);
+  // for a driver who asks for less motion, it dips and does not swing back past
+  const l = moving(), ch = createChaser(), rest = rested(l, 'chase').eye[1];
+  setVel(l, [0, -4, 0]); ch.follow(l, 'chase', AHEAD, 1 / 60, true, true);
+  setVel(l, [0, 0, 0]);
+  for (let i = 0; i < 240; i++) assert.ok(ch.follow(l, 'chase', AHEAD, 1 / 60, false, true).eye[1] - rest <= 1e-12);
+  assert.deepEqual(CALM_ARM.omega, ARM.omega);
+  // a hit that stops the car from 30 m/s in a tick: the camera comes no nearer than its stop
+  const h = moving(), hc = createChaser(), was = rested(h, 'chase').eye;
+  setVel(h, vscale3(h.fwd, 30)); hc.follow(h, 'chase', AHEAD, 1 / 60, true);
+  setVel(h, [0, 0, 0]);
+  for (let i = 0; i < 60; i++) assert.ok(len(sub(hc.follow(h, 'chase', AHEAD, 1 / 60, false).eye, was)) <= ARM.most + 1e-9);
+});
+
+test('in the cockpit the head sits on the neck: it leans as the car brakes, rises when it flies, and stops in the seat', () => {
+  const ahead = (c: Car, ch: ReturnType<typeof createChaser>, calm = false): Vec3 => inCar(c, ch.follow(c, 'cockpit', AHEAD, 1 / 60, false, calm).eye);
+  // braking at 9.81 m/s² for 1.5 s: the head goes forward g/ω², and the gaze stays as it was
+  const c = moving(), ch = createChaser(), g = 9.81;
+  setVel(c, vscale3(c.fwd, 30)); ch.follow(c, 'cockpit', AHEAD, 1 / 60, true);
+  let at: Vec3 = [0, 0, 0];
+  for (let i = 1; i <= 90; i++) { setVel(c, vscale3(c.fwd, 30 - g * i / 60)); at = ahead(c, ch); }
+  const fwd = SEAT[2] - at[2], want = g / NECK.omega[2] ** 2;
+  assert.ok(Math.abs(fwd - want) < 0.01 * want && Math.abs(at[0] - SEAT[0]) < 1e-9 && Math.abs(at[1] - SEAT[1]) < 1e-9, `${fwd} m forward, ${want} by g/ω²`);
+  const s = ch.follow(c, 'cockpit', AHEAD, 1 / 60, false), d = sub(s.at, s.eye), r = rested(c, 'cockpit'), e = sub(r.at, r.eye);
+  assert.ok(Math.abs(dot(d, e) / len(d) / len(e) - 1) < 1e-12 && s.up.every((u, k) => u === r.up[k]), 'the head does not tip: the driver holds the gaze');
+  // in the air the car falls at g, and the head, no longer pressed into the seat, floats up by g/ω²: along each of
+  // the neck's axes by as much of g as is along it (the car stands on the road, a little tipped)
+  const f = moving(), fc = createChaser();
+  fc.follow(f, 'cockpit', AHEAD, 1 / 60, true);
+  for (let i = 1; i <= 90; i++) { setVel(f, [0, -g * i / 60, 0]); at = ahead(f, fc); }
+  const axes = [f.right, f.up, vscale3(f.fwd, -1)];
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(at[k]! - SEAT[k]! - g * axes[k]![1] / NECK.omega[k]! ** 2) < 1e-6, `along ${k}: ${at[k]! - SEAT[k]!} m`);
+  assert.ok(at[1] - SEAT[1] > 0.9 * g / NECK.omega[1] ** 2);
+  // a crash from 30 m/s: the head goes no further than its stop, and comes back to the seat
+  const h = moving(), hc = createChaser();
+  setVel(h, vscale3(h.fwd, 30)); hc.follow(h, 'cockpit', AHEAD, 1 / 60, true);
+  setVel(h, [0, 0, 0]);
+  let most = 0, stopped = 0;
+  for (let i = 0; i < 180; i++) { at = ahead(h, hc); most = Math.max(most, len(sub(at, SEAT))); if (len(sub(at, SEAT)) > NECK.most - 1e-9) stopped++; }
+  assert.ok(Math.abs(most - NECK.most) < 1e-9 && len(sub(at, SEAT)) < 1e-4, `${most} m at most, ${len(sub(at, SEAT))} m after 3 s`);
+  assert.equal(stopped, 1, 'the stop takes the speed that goes into it: the head leaves it at the next frame');
+  // ticks one at a time while paused, frames of no seconds: the head does not move, and nothing of them comes out
+  // when the race goes on
+  const p = moving(), pc = createChaser();
+  setVel(p, vscale3(p.fwd, 30)); pc.follow(p, 'cockpit', AHEAD, 1 / 60, true);
+  for (let i = 1; i <= 20; i++) { setVel(p, vscale3(p.fwd, 30 - g * i / 60)); assert.ok(len(sub(inCar(p, pc.follow(p, 'cockpit', AHEAD, 0, false).eye), SEAT)) < 1e-12); }
+  for (let i = 0; i < 10; i++) assert.ok(len(sub(ahead(p, pc), SEAT)) < 1e-12, 'the race goes on at a steady speed: the head stays in the seat');
+  // for a driver who asks for less motion, the head stays still
+  const q = moving(), qc = createChaser();
+  setVel(q, vscale3(q.fwd, 30)); qc.follow(q, 'cockpit', AHEAD, 1 / 60, true, true);
+  setVel(q, [0, 0, 0]);
+  for (let i = 0; i < 30; i++) assert.ok(len(sub(ahead(q, qc, true), SEAT)) < 1e-9);
 });

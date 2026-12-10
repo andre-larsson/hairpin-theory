@@ -44,6 +44,8 @@ export interface Frame {
   brake: boolean;
   /** Put the camera straight behind the car: at a start and after a reset. */
   snap: boolean;
+  /** The driver asks for less motion: the camera's arm does not swing past, and the head stays still (camera.ts). */
+  calm?: boolean;
   /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
    *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
    *  that would otherwise move on its own. */
@@ -138,7 +140,7 @@ export function createView(canvas: HTMLCanvasElement): View {
         camera.position.copy(f.eye.position); camera.quaternion.copy(f.eye.quaternion);
         if (camera.fov !== f.eye.fov || camera.near !== f.eye.near) { camera.fov = f.eye.fov; camera.near = f.eye.near; camera.updateProjectionMatrix(); }
       } else {
-        const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap);
+        const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap, f.calm);
         camera.position.set(shot.eye[0], shot.eye[1], shot.eye[2]); camera.up.set(shot.up[0], shot.up[1], shot.up[2]); camera.lookAt(shot.at[0], shot.at[1], shot.at[2]);
         if (camera.fov !== shot.fov || camera.near !== shot.near) { camera.fov = shot.fov; camera.near = shot.near; camera.updateProjectionMatrix(); }
       }
