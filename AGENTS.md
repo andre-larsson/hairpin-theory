@@ -50,7 +50,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 ## Notes by topic (`docs/notes/`)
 
-- `reference.md`: what the reference holds and how it is recorded, the determinism findings as measured, and the accuracy tests.
+- `reference.md`: what the reference holds and how it is recorded, the determinism findings as measured, the accuracy tests, and the validation against real cars and the literature (a draft).
 - `cars-and-worlds.md`: the rules for the environment and the vehicle, the four cars, what was measured on each world, LHS 1140 b, and a stage, a world and a car of the driver's own.
 - `driving.md`: tyre lag and the heap, reaction torque, the centre of pressure and the wing, damage by part, grip along the road, the soils, the tyres' heat and the battery, the brakes' and motors' heat, cold and the battery's pack, where a wheel meets the ground.
 - `picture-and-sound.md`: the light of each world, rain, fog, night, a low sun, a storm of dust, the dust the wheels throw, the land of each world, the sound.

@@ -1,7 +1,7 @@
 # The reference, determinism and accuracy
 
 What holds the simulation: a record that is exact to the last bit, what was found about other engines, and the tests
-against answers that physics gives without the simulation.
+against answers that physics gives without the simulation and against measurements of real cars.
 
 ## The reference
 
@@ -78,3 +78,96 @@ Gravel's couplings the differentials cost 5% of the cornering limit; in air as t
 the top speed is set by the grip (the wheels spin at the limiter and the car does 30 m/s). A rolled car is put back
 only once its body touches the ground (`car.bodyOnGround`): on the Moon a car can fly upside down for longer than the
 2.2 s a rolled car waits.
+
+## Validation (a draft, 2026-12-10)
+
+`test/validation.test.ts` holds the simulation to measurements of real cars and to the literature, where Accuracy holds
+it to its own model. Accuracy asks whether the code solves the model; this asks whether the model and the cars'
+numbers are like the real thing. Each band names its source and how it was read. A result outside its band is a test
+marked `todo` with what was measured, so `npm test` passes (Node counts a failing todo as no failure; checked) and the
+gap stays in sight. A band is never widened so that a test passes. The sources were found by searches on 2026-12-10;
+many pages (Car and Driver, MotorTrend, Autocar, NHTSA) refused the fetch, so a magazine that is not named here was not
+read, not judged. A page "read through a web fetch" was read as a summary that quotes its tables; a PDF was read as its
+text.
+
+**A real car.** The Toyota GR Yaris of 2024, European, six-speed manual, on Michelin Pilot Sport 4 S 225/40 R18,
+built from Toyota Motor Europe's and Toyota GB's specification sheets and press pack (PDFs): its gear ratios and two
+final drives, 390 N m from 3250 to 4600 rpm, 206 kW at 6500 rpm, the red line at 7200, Cd 0.346, the wheelbase and
+tracks, 60:40 to the front. Chosen, as nothing published gives them: 80 kg of driver and instruments on AutoBild's
+1310 kg; a frontal area of 2.2 m²; the torque off the plateau from Toyota's chart of the Japanese engine (400 N m),
+scaled to the European engine's published points; the body's other numbers from `RALLY_CAR`, scaled by the mass. The
+tyre's grip, 1.28, is calibrated on AUTO ZEITUNG's stop from 100 km/h (33.8 m), so that stop is no test; the brake aid
+stops some 6% longer than the tyre's peak grip would, so 1.28 is likely high. Against AutoBild's test of 9 February 2025
+(read through a web fetch), ±5%, and for a step between two speeds ±0.1 s more (AutoBild gives tenths):
+
+| | sim | AutoBild | |
+|---|---|---|---|
+| 0–50 km/h | 1.68 s | 1.8 s | 7% quick, todo |
+| 50–100 km/h | 3.38 s | 3.2 s | |
+| 100–130 km/h (3rd gear, 5200–6750 rpm) | 2.83 s | 2.5 s | 13% slow, todo |
+| 130–160 km/h | 4.17 s | 3.8 s | 10% slow, todo |
+| 160–200 km/h | 8.93 s | 8.0 s | 12% slow, todo |
+| 60–100 km/h in 4th | 4.196 s | 4.0 s | in the band by 0.004 s |
+| 80–120 km/h in 6th | 7.96 s | 7.8 s | |
+
+From 50 and 150 km/h it stops in 0.266 and 2.20 times its stop from 100 (AUTO ZEITUNG: 0.263 and 2.25), and from 200
+in 3.81 times (AutoBild's Supertest of the automatic: 4.06), todo. With the torque 20% more or less every time moves by
+more than its band is wide (50–100 km/h 2.84 or 4.17 s; 60–100 in 4th 3.44 or 5.38 s); with 20% less grip the start
+leaves its band (1.92 s). The
+braking ratios change little with the grip: they test how the stop grows with the speed. Two hard tests sit at the
+edge of their bands and gate the deploy: 60–100 km/h in 4th (by 0.004 s) and 50–100 km/h (3.38 s against 3.46).
+
+What it shows. In 4th and 6th, from 2100 to 3900 rpm, the car is within 2 to 5% of the real one, with Toyota's
+numbers and the game's model. From a standstill it is 7% quick to 50 km/h; the suspects are the grip (with 1.17 it
+takes 1.76 s, in the band), the clutch that takes up at 4400 rpm with all the engine's torque, and a turbo with no lag.
+Past 100 km/h it is 10 to 13% slow, worst from 100 to 130 km/h, which is all in 3rd gear between 5200 and 6750 rpm. No
+one of the chosen numbers takes that away: a driveline that passes on 0.85 for the 0.81 brings the other steps within
+3% (the car 80 kg lighter, within 5%) and leaves 100–130 7% slow; a drag area of 0.66 m² for 0.76 brings 160–200 within
+3% and leaves 100–130 11% slow. So the torque above the plateau, where only the point at 6500 rpm is published, is a
+suspect besides them (a European car of 2020, rated at 261 PS, made 279 PS on a chassis dynamometer). From 200 km/h
+it stops 6% short; the suspects are the model's tyre, which grips as well at any speed, the body's lift, which is
+none here (chosen), and the brakes' heat.
+
+**The game's cars against real rally cars.** What rally cars do is seldom published: the searches found no
+acceleration of one on gravel, snow or ice, and no braking distance or cornering figure on any surface. Against what
+there is: the four-wheel-drive car takes 5.01 s to 100 km/h on tarmac, where Volkswagen claims 4.1 s for the Polo
+GTI R5 (Rally2, 272 PS, 400 N m, 1230 kg; the surface not said), todo; Rally2 cars weigh at least 1230 kg (five
+makers' sheets) and Škoda's have 420 to 432 N m, where the game's car has 1180 kg and 330 N m at its peak. The
+rear-wheel-drive car takes 6.22 s to 60 mph on tarmac without aids, where Motor Sport timed Mäkinen's works Escort
+RS1800 (about 245 bhp, 19 cwt) with a fifth wheel at "just over 6 1/2 sec." in January 1976, todo: it has less power
+at about the same mass, and is the quicker; the suspects are the game's tarmac tyre (1.05) against the tyres of 1975,
+and the start. Citroën Racing's base setups of a Rally2
+car (PDFs) have springs 2.25 to 2.75 times as stiff on tarmac as on gravel, and the car 54 to 61 mm higher on gravel;
+every game car has 1.6 times and 40 mm, todo. No figure was found for a car with front-wheel drive or an electric
+rally car that could be compared (the Opel Corsa-e Rally drives its front wheels with 100 kW).
+
+**The coefficients.** Rolled down a slope in neutral at a walking pace, the four-wheel-drive car's resistance to
+rolling is 0.0132 on tarmac and 0.0221 on gravel: within Wong's table 1.1 (Theory of Ground Vehicles, 4th ed., from
+Bosch; read in Wiley's excerpt of the chapter), 0.0114 to 0.0173 on sealed roads (with DeRaad's spread, quoted there)
+and 0.02 (rolled gravel) to 0.05 (an unpaved road). Its engine holds back with 42, 52 and 61 N m at 2000, 3000 and
+4000 rpm (measured in 3rd gear against neutral, at the crankshaft): 1.9 times what the EPA measured from a warm
+Mazda 2.0 L with its throttle shut and its fuel cut (22.7, 27.5 and 32.2 N m; the test data package of 2018, read
+from its spreadsheet), todo. The game's engines have no displacement; this takes 2.0 L. The bands of the rolling
+resistance catch 20% less of it and not 20% more (Wong's range is wide); the engine braking's ±25% and the bands of
+the game's cars were not checked for what they catch.
+
+**The game's tyres on loose ground.** Every measurement found is of road tyres; none of a rally car's tyres on gravel
+or snow. Against road tyres the game's grip much more: braking from 50 km/h on a snow road the four-wheel-drive car
+averages 0.70 g, where winter tyres in AutoBild's tests of 2019 and 2025 and AUTO ZEITUNG's of 2025 average 0.31 to
+0.43 g (worked out from the distances); on gravel on locked wheels 0.91 g, where Wong's table 1.2 (from Taborek, 1957)
+gives 0.6 at the peak and 0.55 sliding; up a hill on snow from a standstill the cars with two driven wheels start on
+26%, where Lu, Junge and Esch (1995, as Scheibe, WSDOT WA-RD 551.1, 2002, reproduces it) worked out 15 to 18% for road
+cars on winter tyres. The user decided on 2026-12-10 that the game's tyres are rally tyres: they are not held to these
+figures, and the checks hold them only to grip at least as well as the best road tyre measured on the same ground
+(0.43 g on snow, 0.55 sliding on gravel, 18% up a hill on snow), which they do.
+
+**Found by the way.** At a standstill the traction control measures the wheels' slip against 3 m/s and the tyre
+against 2.5 m/s, so the control lets the wheels slip past where the tyre grips best: up a hill on tarmac, the
+front-wheel-drive car starts on 33% with the aids and on 41% without them.
+
+Not found: a measured performance of a Rally2, Rally4 or electric rally car; a lateral acceleration logged on a stage
+(Croft-White's thesis, Cranfield 2006, is the likeliest source and was refused); a torque curve of the European engine of 2024 (a chassis dynamometer's sweep of a European car of 2020
+reads far less below 3000 rpm than Toyota's chart, 161 against 251 N m at 2000 rpm); the GR Yaris's frontal area,
+the height of its centre of mass and a skidpad figure; a rally car's drag area; any measurement of a rally tyre's
+grip; the accident reconstructionists' tables of friction on gravel and snow (Fricke); the full SAE 1999-01-1287 and
+NHTSA's gravel paper of 1998 (refused).
