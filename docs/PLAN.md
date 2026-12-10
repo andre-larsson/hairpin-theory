@@ -150,7 +150,8 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    pace's speed beside the car's, and after the stage and in a replay a chart with the time lost
    (`docs/notes/testing.md`); the page gives the race too.
 15. Slow motion while driving [tool]. `?slow=0.25`, and a key that goes on one tick (1/60 s, `STEP`) while paused. A
-   replay can already run at a quarter of the speed.
+   replay can already run at a quarter of the speed. Done on 2026-12-10: the key is the full stop
+   (`docs/notes/testing.md`).
 16. A trace of a run as a file [tool]. In Node, `tools/drive.ts --trace out/run.csv`: chosen fields of one race at each
    tick (it keeps only the most, the least and the totals now). In the page, the record of a run as a file. Both hold
    the car's states, never its inputs: inputs replayed on another engine end kilometres away (AGENTS.md:

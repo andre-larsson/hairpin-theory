@@ -36,7 +36,9 @@
 //                   the steering from the stick to the front wheels. T turns it on and off at any time
 //   ?aids=0         for testing, the car with no aids: no steering aid, no brake aid, no traction control; ?aid=0.2
 //                   the steering aid's share with a gamepad (0 to 1; 0.4 as built); ?curve=1 the stick's curve past
-//                   its dead zone (1, none, to 3; 1.6 as built). A run with any of them keeps no best time or ghost
+//                   its dead zone (1, none, to 3; 1.6 as built); ?slow=0.25 the whole game at a quarter of its speed
+//                   (0.05 to 1). A run with any of them keeps no best time or ghost, nor one in which the full stop
+//                   (.) went on by one tick (1/60 s) while paused, which it does in any run
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { DOME_FLOOR, type Land } from './sim/land.ts';
@@ -128,8 +130,8 @@ function boot(query: URLSearchParams): void {
   };
   // the driving as the address changes it for testing (docs/notes/testing.md): the aids, the steering aid's share with
   // a gamepad, the stick's curve. A run with any of them keeps no best time and no ghost, as one from ?at does.
-  const aids = query.get('aids') !== '0', aidShare = numberOf('aid', 0, 1), curve = numberOf('curve', 1, 3) ?? CURVE;
-  const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, curve === CURVE ? '' : `curve ${curve}`].filter(Boolean);
+  const aids = query.get('aids') !== '0', aidShare = numberOf('aid', 0, 1), curve = numberOf('curve', 1, 3) ?? CURVE, slow = numberOf('slow', 0.05, 1) ?? 1;
+  const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, curve === CURVE ? '' : `curve ${curve}`, slow === 1 ? '' : `slow ${slow}×`].filter(Boolean);
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
   const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
@@ -152,9 +154,10 @@ function boot(query: URLSearchParams): void {
   const fixedLook = query.has('look') ? (+(query.get('look') ?? 0) || 0) * Math.PI / 180 : null;
   let look: Look = AHEAD;
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
-  /** A run that keeps no best time and no ghost: one from a place along the stage, or one whose driving was changed
-   *  for testing. */
-  const untimed = (): boolean => !!at || altered.length > 0;
+  /** A run that keeps no best time and no ghost: one from a place along the stage, one whose driving was changed for
+   *  testing, or one that went on by a tick at a time while paused (`stepped`). */
+  let stepped = false;
+  const untimed = (): boolean => !!at || altered.length > 0 || stepped;
   const start = (): Race => {
     // the rivals drive the car without the driver's setup, and in a rally without the driver's tyres and spares
     const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids, auto: !manual, ...(aidShare === undefined ? {} : { aid: aidShare }) }, run.rivalCar);
@@ -169,7 +172,7 @@ function boot(query: URLSearchParams): void {
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused));
   const again = (): boolean => {
-    race = start(); best = rally ? null : bests.get(run.key); message = ''; snap = true; paused = false; keys.release(); heard.length = 0; sound.reset();
+    race = start(); best = rally ? null : bests.get(run.key); message = ''; snap = true; paused = false; stepped = false; keys.release(); heard.length = 0; sound.reset();
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead();
     // the ghost is the best run's, for a run that can set a best time
     ghost = best && !untimed() ? ghosts.get(run.key, best.time) : null;
@@ -446,6 +449,8 @@ function boot(query: URLSearchParams): void {
     // in a rally a stage is driven once: Enter after it goes on, and does not start it again
     if (code === 'Enter' && race.phase === 'done') return rally ? onInRally() : again();
     if (code === 'Enter' && paused && !rally) return again();
+    // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
+    if (code === 'Period' && paused) { seconds += STEP; tick(STEP); stepped = true; return true; }
     if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF';      // nothing moves while it is paused
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
@@ -543,16 +548,17 @@ function boot(query: URLSearchParams): void {
       if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
       lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
     } else {
-      ticks = still ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
+      // slow motion (?slow): the simulation's clock goes slower than the page's, in ticks of the same length
+      ticks = still ? 0 : stepper.advance(frameSeconds * slow, dt => { seconds += dt; tick(dt); });
       const car = race.car;
-      sound.update(car, run.env, still ? 0 : frameSeconds, heard);
+      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      view.draw({ car, dt: still ? 0 : frameSeconds, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap });
+      view.draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
-        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally)) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
+        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, probing || slow < 1)) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for

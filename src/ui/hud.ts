@@ -179,10 +179,12 @@ export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean
   ];
 }
 
-/** The keys or the buttons while paused: go on, start again (not in a rally, where a stage is driven once), the menu. */
-export function pausedHelp(device: Device, rally: boolean): KeyHint[] {
+/** The keys or the buttons while paused: go on, start again (not in a rally, where a stage is driven once), the menu;
+ *  and with `tick`, for testing, the key that goes on by one tick (a key, which a gamepad has none for). */
+export function pausedHelp(device: Device, rally: boolean, tick = false): KeyHint[] {
   const pad = device === 'pad';
-  return [{ key: pad ? 'Start' : 'P', does: 'go on' }, ...(rally ? [] : [{ key: pad ? 'Back' : 'Enter', does: 'start again' }]), { key: pad ? 'B' : 'Esc', does: 'the menu' }];
+  return [{ key: pad ? 'Start' : 'P', does: 'go on' }, ...(tick ? [{ key: '.', does: 'one tick' }] : []), ...(rally ? [] : [{ key: pad ? 'Back' : 'Enter', does: 'start again' }]),
+    { key: pad ? 'B' : 'Esc', does: 'the menu' }];
 }
 
 /** The keys or the buttons after the result: `next` is what Enter does ("drive it again", "the next stage"…). */

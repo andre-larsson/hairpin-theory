@@ -178,3 +178,21 @@ pace's is between 0.8 and 0.95. With the pace's time to each place 1% long, the 
 Seen in headless Chrome (`out/probe/pace.png`, `pace-replay.png`): CRATER RING from 1700 m with the autopilot, 4.5 s
 lost to the pace over the last 900 m; and from 2000 m, its replay with the line where it was. The chart first counted
 the pace's time from the start line, which put a run from `?at` 67 s ahead: it counts from where the car was at GO.
+
+## Slow motion and a tick at a time (step 15)
+
+`?slow=0.25` (0.05 to 1) hands the stepper that share of each frame's time (`stepper.advance(frameSeconds * slow)`),
+and the picture's and the sound's time with it, so that the dust, the rain and the wiper go as slowly as the car. The
+ticks stay 1/60 s (`STEP`): the simulation is the same, only seen slower. Nothing draws between two ticks, so at 0.25
+on a 60 Hz screen the car moves on every fourth frame, at 15 Hz. The camera's look and the menu go by the page's time.
+
+Paused, the full stop (`.`, `Period`) goes on by one tick, in any run; the paused line names it while the testing mode
+is on or the game is slowed ("Paused · P: go on · .: one tick · …"). A gamepad has no button for it. A slowed run, and
+a run that went on by a tick at a time (`stepped` in `src/main.ts`, until the run starts again), keep no best time and
+no ghost: the driver had more time to answer than the clock says.
+
+Seen in headless Chrome, which draws there at about 3 frames a second, so that every frame is held to 0.1 s: in the
+countdown the race's clock went on by 0.025 s a frame with `?slow=0.25` against 0.083 s without (where five ticks a
+frame is the most, `MAX_TICKS`), a quarter of the frame's 0.1 s; and paused, six presses of the full stop took the
+countdown on by six ticks, exactly. The brief said "for testing: slow 0.25×; no best time is kept". `test/hud.test.ts`
+holds the paused line with the full stop. Not seen: slow motion at a real frame rate.

@@ -83,6 +83,7 @@ test('the help names the keys, or the gamepad\'s buttons once a gamepad drives',
   assert.equal(hintText(doneHelp('keys', true, 'the next stage')), 'Enter: the next stage · V: see it again');
   assert.equal(hintText(doneHelp('pad', false, 'drive it again')), 'Start: drive it again · X: see it again · B: the menu');
   assert.equal(hintText(pausedHelp('pad', true)), 'Start: go on · B: the menu', 'a rally\'s stage is not started again');
+  assert.equal(hintText(pausedHelp('keys', false, true)), 'P: go on · .: one tick · Enter: start again · Esc: the menu', 'for testing, a tick at a time');
   // no key of the keyboard among the gamepad's, and none of the gamepad's among the keys
   const pad = new Set(['LS', 'RS', 'RT', 'LT', 'A', 'B', 'X', 'Y', 'Back', 'Start', 'RB LB', '◂ ▸', '▴ ▾']);
   for (const o of [{ manual: true, rally: true, auto: false }, { manual: false, rally: false, auto: false }, { manual: false, rally: false, auto: true }]) {
