@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { createRace, raceStep, type Race } from '../src/game/race.ts';
-import { AID_PAD, autoDrive, steerLock, type Input } from '../src/sim/physics.ts';
+import { AID_PAD, autoDrive, steerLock, type Hurt, type Input } from '../src/sim/physics.ts';
+import { createRecording, record } from '../src/game/replay.ts';
 import { STAGES } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
-import { angleText, shareText, steeringOf } from '../src/ui/telemetry.ts';
+import { angleText, broke, hitText, hitsOf, shareText, steeringOf } from '../src/ui/telemetry.ts';
 import { fullState } from './support.ts';
 
 const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: true };
@@ -38,11 +39,13 @@ test('the aid\'s field: the front wheels\' angle is the steering times the lock 
 test('the steering chain\'s bars: with no aid the steering and the wheels are the same bar; the words are signed', () => {
   const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true }), car = race.car;
   car.steer = 0.25; car.aid = 0; car.steerAngle = 0.25 * steerLock(car, car.speedF);
-  const s = steeringOf(car, 0.4, 0.3, 9), bar = (l: string) => s.bars.find(b => b.label === l)!;
+  const s = steeringOf(car, 0.4, 0.3, { ratio: 9, most: 2.6 }), bar = (l: string) => s.bars.find(b => b.label === l)!;
   assert.equal(bar('Stick').share, 0.4); assert.equal(bar('Asked').share, 0.3);
   assert.ok(Math.abs(bar('Wheels').share - bar('Steer').share) < 1e-12);
   assert.equal(bar('Aid').share, 0);
   assert.ok(Math.abs(bar('Drawn').share - car.steerAngle * 9 / Math.PI) < 1e-12, 'the drawn wheel, on the scale of a half turn');
+  car.steerAngle = -0.4;
+  assert.equal(steeringOf(car, 0, 0, { ratio: 9, most: 2.6 }).bars.find(b => b.label === 'Drawn')!.text, '−149.0°', 'the drawn wheel turns no more than it is drawn');
   assert.equal(angleText(-0.1), '−5.7°'); assert.equal(angleText(0), '0.0°'); assert.equal(shareText(0.256), '+0.26');
 });
 
@@ -62,4 +65,35 @@ test('the steering aid\'s share as an option: at the share as built the run is t
     assert.ok(Math.abs(a.car.aid) > 0, `the runs parted at tick ${t}, where the aid works`);
     assert.ok(Math.abs(b.car.aid - a.car.aid * share / AID_PAD) < 1e-15, `at ${share}: ${b.car.aid} against ${a.car.aid * share / AID_PAD}`);
   }
+});
+
+test('the hits: what each broke adds up to what the car has broken, and each is told in words', () => {
+  // into the trees at full throttle on half lock, then a drop of 4 m onto the road
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true }), car = race.car, rec = createRecording(car);
+  const hits: { hurt: Hurt; v: number; ground: boolean }[] = [];
+  const step = (input: Input): void => {
+    raceStep(race, input, STEP); record(rec, race);
+    for (const e of race.events) if (e.type === 'hit') { assert.ok(e.hurt, 'every hit says what it did'); hits.push({ hurt: e.hurt, v: e.v, ground: !!e.ground }); }
+    race.events.length = 0;
+  };
+  for (let t = 0; t < 1200; t++) step({ steer: race.phase === 'run' && race.time > 2 ? 0.5 : 0, throttle: 1, brake: 0, analog: true });
+  car.pos[1] += 4; car.vel = [0, 0, 0]; car.w = [0, 0, 0];
+  for (let t = 0; t < 240; t++) step({ steer: 0, throttle: 0, brake: 1, analog: true });
+  assert.ok(hits.some(h => !h.ground && broke(h.hurt)) && hits.some(h => h.ground && broke(h.hurt)), 'a tree and a landing each broke something');
+  const sum = (f: (h: Hurt) => number): number => hits.reduce((x, h) => x + f(h.hurt), 0), p = car.parts, near = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) < 1e-12, `${what}: ${a} against ${b}`);
+  near(sum(h => h.body), car.damage, 'the body'); near(sum(h => h.pull), car.pull, 'the steering');
+  near(sum(h => h.radiator), p.radiator, 'the radiator'); near(sum(h => h.gearbox), p.gearbox, 'the gearbox');
+  for (let i = 0; i < 4; i++) { near(sum(h => h.flat[i]!), p.flat[i]!, 'flat ' + i); near(sum(h => h.damper[i]!), p.damper[i]!, 'damper ' + i); }
+  for (let i = 0; i < 2; i++) near(sum(h => h.toe[i]!), p.rearToe[i]!, 'toe ' + i);
+  assert.equal(hits.reduce((x, h) => x | h.hurt.lost, 0), p.lost);
+  assert.ok(car.damage > 0.1 && p.flat.some(f => f) && p.damper.some(d => d > 0));
+  // the speed: into a tree, as loud as it is heard; down into the ground, louder than it is heard (by 1 / 0.6)
+  for (const h of hits) near(h.hurt.speed * (h.ground ? 0.6 : 1), h.v, 'the speed');
+  // the list of a record: each hit that broke something, the latest last, and a count of those that broke nothing
+  const list = hitsOf(rec, rec.ticks, 3), all = hitsOf(rec, rec.ticks, Infinity);
+  assert.equal(all.lines.length, hits.filter(h => broke(h.hurt)).length); assert.equal(all.light, hits.length - all.lines.length);
+  assert.deepEqual(list.lines, all.lines.slice(-3)); assert.equal(list.more, all.lines.length - 3);
+  const hurt: Hurt = { s: 184.4, speed: 12, body: 0.31, flat: [1, 0, 0, 0], damper: [0.36, 0, 0, 0], pull: 0.02, toe: [0, 0], radiator: 0, gearbox: 0, lost: 0b100 };
+  assert.equal(hitText(hurt, false, 100, 7.3), 'Hit 12.0 m/s at 84 m, 00:07.3: body +31% · flat FL · damper FL +36% · steering +1.1° · 3rd gone');
+  assert.equal(hitText({ ...hurt, body: 0.004, flat: [0, 0, 0, 0], damper: [0, 0, 0, 0.06], pull: 0, lost: 0 }, true, 100, 0), 'Landing 12.0 m/s at 84 m, 00:00.0: body +0.4% · damper RR +6.0%');
 });

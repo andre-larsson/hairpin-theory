@@ -16,7 +16,8 @@ export function createTelemetry(el: HTMLElement): TelemetryView {
   const set = (at: Element, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   el.replaceChildren();
   const steering = add('section', 'steering', el), head = add('h2', '', steering), bars = add('div', 'bars', steering);
-  let barShape = '', barRows: { fill: HTMLElement; text: HTMLElement }[] = [];
+  const hits = add('section', 'hits', el), hitsHead = add('h2', '', hits), hitLines = add('div', 'lines', hits);
+  let barShape = '', hitShape = '', barRows: { fill: HTMLElement; text: HTMLElement }[] = [];
   const showBars = (list: readonly Bar[]): void => {
     const shape = list.map(b => b.label).join('|');
     if (shape !== barShape) {
@@ -39,6 +40,13 @@ export function createTelemetry(el: HTMLElement): TelemetryView {
       if (!t) return;
       set(head, `Steering · lock ${t.lock}`);
       showBars(t.steering);
+      const h = t.hits, shape = h.lines.join('\n');
+      hits.hidden = !h.lines.length && !h.light;
+      set(hitsHead, `Hits · ${h.lines.length + h.more} broke something` + (h.light ? ` · ${h.light} broke nothing` : ''));
+      if (shape !== hitShape) {
+        hitShape = shape;
+        hitLines.replaceChildren(...(h.more ? [`… ${h.more} before`] : []).concat(h.lines).map(l => { const p = document.createElement('p'); p.textContent = l; return p; }));
+      }
     },
   };
 }

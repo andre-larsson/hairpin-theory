@@ -69,12 +69,14 @@ import {
 } from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
-import { replayTelemetry, telemetryOf, type Telemetry } from './ui/telemetry.ts';
+import { hitsOf, replayTelemetry, telemetryOf, type Telemetry } from './ui/telemetry.ts';
 import { createTelemetry } from './ui/telemetry-view.ts';
-import { STEERING_RATIO } from './render/car-view.ts';
+import { STEERING_MOST, STEERING_RATIO } from './render/car-view.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
 
+/** How the cabin's steering wheel is drawn, for the testing mode. */
+const DRAWN = { ratio: STEERING_RATIO, most: STEERING_MOST };
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
 const TYRES: readonly [Surface, string][] = [['gravel', 'Gravel'], ['tarmac', 'Tarmac'], ['snow', 'Snow']];
 const SPARES = ['None', 'One', 'Two'];
@@ -539,7 +541,7 @@ function boot(query: URLSearchParams): void {
       view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
-      lastProbe = probing && !screen ? replayTelemetry(car, STEERING_RATIO) : null;
+      lastProbe = probing && !screen ? replayTelemetry(r, DRAWN) : null;
     } else {
       ticks = still ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
       const car = race.car;
@@ -554,7 +556,7 @@ function boot(query: URLSearchParams): void {
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
-      lastProbe = probing && !screen ? telemetryOf(car, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, STEERING_RATIO) : null;
+      lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;
     }
     probe.show(lastProbe);
     // the brief, before GO and while paused, with the keys of what drives
@@ -584,6 +586,8 @@ function boot(query: URLSearchParams): void {
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },
     // the testing mode's readout as it was last shown, as data: null while it is off or a screen is open
     probe: () => lastProbe,
+    // every hit of the run (or of the replay, to where it is) that broke something, in words, and those that did not
+    hits: () => hitsOf(replay ? replay.rec : rec, replay ? Math.floor(replay.tick) : rec.ticks, Infinity),
   } });
   requestAnimationFrame(frame);
 }

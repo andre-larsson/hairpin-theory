@@ -28,8 +28,8 @@ aid the steering and the wheels are the same bar:
   local of the step. 0 without the aids and below 4 m/s (times the speed scale).
 - Wheels: the front wheels' angle (`car.steerAngle`): the steering times the lock, plus the aid, plus the pull of a
   bent arm, within the car's whole lock.
-- Drawn: the drawn steering wheel in the cabin, 9 times the wheels' angle (`STEERING_RATIO` in
-  `src/render/car-view.ts`), on the scale of a half turn. So the drawn wheel moves with the aid while the stick is
+- Drawn: the drawn steering wheel in the cabin, 9 times the wheels' angle and no more than 149° either way
+  (`STEERING_RATIO` and `STEERING_MOST` in `src/render/car-view.ts`), on the scale of a half turn. So the drawn wheel moves with the aid while the stick is
   held still: step 8 of the plan.
 
 In a replay the record has the wheels' angle and not the rest, so only Wheels and Drawn are shown, on the scale of the
@@ -64,3 +64,35 @@ none. `test/gamepad.test.ts`: with the curve 1 the steering past the dead zone i
 With the share taken 1% too large and the curve left as built, the two tests failed. Seen in headless Chrome: the brief
 of `?aids=0&aid=0.2&curve=1`. On NORTH CUT the autopilot's time was the same to the tenth with `--aid 0.4` as without,
 and 0.7 s quicker with `--aids 0` (296.4 s against 297.1 s): the autopilot needs no aid on that stage.
+
+## The hits (step 11)
+
+A hit (`CarEvent` in `physics.ts`) held only how loud it is heard (`v`). Now each hit that the step makes also holds
+what it did (`hurt`, a `Hurt`): where along the stage it was (the car's place at the start of the step), how fast
+(into the obstacle, or down into the ground, which is `v` / 0.6), and what each part took: the bodywork, a flat tyre
+and a damper at each wheel, the steering's pull, each rear arm's toe, the radiator, the gearbox and the gears that
+went. The step keeps the parts as they were before the hit (`partsNow`) and takes them from the parts after it
+(`hurtSince`); the event is pushed where it was before, so that the order of the events, and the reference, are as
+they were. Nothing in the step reads it.
+
+The record of a run keeps the race's events, so the hits are there for the testing mode without a list of their own:
+`hitsOf` reads them up to a tick, and `hitText` tells one in words: "Hit 15.9 m/s at 601 m, 00:00.8: body +47% · flat
+RR · damper RR +100% · arm RR +4.0°", the place from the start line and the race's clock. A landing that bottoms out
+is "Landing". The panel lists the last four that broke something while the car is driven, and the last fourteen
+after the finish, with how many broke nothing; in a replay, those up to the moment. Each hit is a line of its own,
+none merged, also when two come a tick apart. `window.hairpin.hits()` gives them all. `tools/drive.ts --hits` lists
+them after each race.
+
+`test/telemetry.test.ts`: into the trees on half lock at full throttle, then dropped 4 m onto the road: what the hits
+broke adds up to what the car has broken, part by part (the gears that went, bit by bit); the speed is `v` (a tree) or
+`v` / 0.6 (the ground); the list is each hit that broke something, the latest last; and two hits in words. With a
+damper's share taken as it was after the hit and not by how much it grew, the test failed.
+
+Seen in headless Chrome (`out/probe/hits.png`): the car pushed sideways at 20 m/s into the trees 600 m along NORTH CUT,
+with the autopilot: two hits a tenth of a second apart (15.9 and 9.4 m/s) took the body to 71% and flattened two
+tyres, which may be how the playtest's car came to a body at 100% and two flat tyres (step 6); a third hit, which
+broke nothing, was counted. `tools/drive.ts --cars electric --stages
+col-descent --weather rain --drivers keys --keys 1.15 --hits`: the first hit, 144 m along, at 15.9 m/s, took the body
+by 47% and the radiator by 80%; after the body reaches 100% a hit no longer shows "body". That run also showed a top
+speed of 782.5 m/s and a tyre at 12,611 °C, the same on the commit before these tools (36d3a67): the simulation blows
+up somewhere in that run. Not looked into yet.

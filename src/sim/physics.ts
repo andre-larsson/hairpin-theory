@@ -51,7 +51,23 @@ export interface Parts {
 /** A car with nothing broken. */
 export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0 });
 
-export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean };
+/** What a hit did, for the testing mode's list of hits (src/ui/telemetry.ts): where it was, how fast, and what each
+ *  part took from it. The step writes it beside the damage and reads nothing of it. */
+export interface Hurt {
+  /** Where along the stage, m (the car's place at the start of the step), and the speed of the hit, m/s: into the
+   *  obstacle, or down into the ground. */
+  s: number; speed: number;
+  /** What the bodywork took (`damage`), of 1. */
+  body: number;
+  /** For each wheel, whether its tyre went flat (1), and what its damper lost, of its damping. */
+  flat: number[]; damper: number[];
+  /** What the steering's pull and each rear wheel's toe turned by, rad. */
+  pull: number; toe: number[];
+  /** What the radiator and the gearbox took, of 1, and the gears that went (bit g - 1 for gear g). */
+  radiator: number; gearbox: number; lost: number;
+}
+/** `v` is how loud a hit is heard; `hurt` what it did, on every hit that the step makes. */
+export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean; hurt?: Hurt };
 export interface Car {
   st: Stage; spec: Vehicle; env: Environment;
   /** The setup and the tyre for the stage's surface, and the ground of its three zones. */
@@ -744,8 +760,10 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const Fn = Math.max(0, sp.hullK * Math.min(pen, 0.5) - sp.hullC * vy), vt = Math.hypot(vx, vz), k = sp.hullMu * Fn / (vt + 0.4);
     addForce(px, py, pz, -k * vx, Fn, -k * vz);
     if (vy < -3 && pen < 0.06) {      // bottoming out: loud, and it only hurts when it is hard
-      c.events.push({ type: 'hit', v: -vy * 0.6, ground: true });
+      const hurt = partsNow(c, -vy);
+      c.events.push({ type: 'hit', v: -vy * 0.6, ground: true, hurt });
       if (vy < -6) { c.damage = Math.min(1, c.damage + clamp((-vy - 6) * 0.004, 0, 0.03)); landed(c, -vy - 6, p[2] < 0); }
+      hurtSince(c, hurt);
     }
   }
   c.bodyOnGround = touching;
@@ -805,6 +823,19 @@ const CORNER = 0.6;          // m from a wheel along the car within which a hit 
  *  runs hot its management takes power away, to half of it when the coolant is gone. Exactly 1 with half or more. */
 export const coolantShare = (coolant: number): number => coolant >= 0.5 ? 1 : 0.5 + coolant;
 
+/** The bodywork and the parts as they are before a hit of `speed` m/s, for hurtSince to tell what the hit did. */
+function partsNow(c: Car, speed: number): Hurt {
+  const p = c.parts;
+  return { s: c.s, speed, body: c.damage, flat: [...p.flat], damper: [...p.damper], pull: c.pull, toe: [...p.rearToe], radiator: p.radiator, gearbox: p.gearbox, lost: p.lost };
+}
+/** Turns what partsNow kept before a hit into what the hit did. */
+function hurtSince(c: Car, h: Hurt): void {
+  const p = c.parts;
+  h.body = c.damage - h.body; h.pull = c.pull - h.pull; h.radiator = p.radiator - h.radiator; h.gearbox = p.gearbox - h.gearbox; h.lost = p.lost & ~h.lost;
+  for (let i = 0; i < 4; i++) { h.flat[i] = p.flat[i]! - h.flat[i]!; h.damper[i] = p.damper[i]! - h.damper[i]!; }
+  for (let i = 0; i < 2; i++) h.toe[i] = p.rearToe[i]! - h.toe[i]!;
+}
+
 /** A hit at `hit` m/s, landing at x to the right of and z behind the centre of mass; `turn` is the way it turns the car. */
 function struck(c: Car, hit: number, x: number, z: number, turn: number): void {
   const sp = c.spec, pa = c.parts, near = Math.abs(z + sp.a) < CORNER ? 0 : Math.abs(z - sp.b) < CORNER ? 2 : -1;
@@ -863,12 +894,13 @@ function collideObstacles(c: Car): void {
         const tq: Vec3 = [py * iz, pz * ix - px * iz, -py * ix];
         const d1 = vdot(tq, c.right) / I[0], d2b = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
         W[0] += c.right[0] * d1 + c.up[0] * d2b - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2b - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2b - c.fwd[2] * d3;
-        const hit = -vn;
-        if (hit > 1) c.events.push({ type: 'hit', v: hit });
+        const hit = -vn, hurt = hit > 1 ? partsNow(c, hit) : null;
+        if (hurt) c.events.push({ type: 'hit', v: hit, hurt });
         if (hit > 2.5) {
           c.damage = Math.min(1, c.damage + clamp((hit - 2.5) * 0.035, 0, 0.5));
           struck(c, hit, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
         }
+        if (hurt) hurtSince(c, hurt);
       }
     }
   }

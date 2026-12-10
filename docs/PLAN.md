@@ -128,7 +128,10 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    2026-12-10, and `--aids 0`, `--aid` in `tools/drive.ts` (`docs/notes/testing.md`).
 11. A log of the hits [tool]. A hit (`CarEvent` in `physics.ts`) holds only its speed (`v`). Add what each hit broke
    and where it was, and list them after the stage ("12 m/s at 84 m: body +31%, flat FL, steering"). It answers step
-   6's question of what the hits at the start of COL DESCENT did.
+   6's question of what the hits at the start of COL DESCENT did. Done on 2026-12-10: in the testing mode, in
+   `window.hairpin.hits()` and in `tools/drive.ts --hits`. Found with it: the electric car on COL DESCENT in rain, by
+   the keys' driver at 1.15 of the pace, reached 782.5 m/s and a tyre at 12,611 °C, before these tools too: the
+   simulation blows up there (`docs/notes/testing.md`).
 12. A telemetry mode of the HUD [tool], behind a key or `?debug`. For each wheel: its load, its slip as a friction
    circle (`slipX` along and `slipY` across, each over the slip at the tyre's peak; `slip`, their length, is 1 at the
    peak, where the force is greatest), its suspension's travel

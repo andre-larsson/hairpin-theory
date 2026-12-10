@@ -81,6 +81,8 @@ main.brief #hud .calls { visibility: hidden; }
 #probe .bars b { text-align: right; }
 #probe .track { position: relative; height: 0.55rem; background: color-mix(in srgb, var(--slate3) 70%, transparent); }
 #probe .track::after { content: ""; position: absolute; left: 50%; top: -0.1rem; bottom: -0.1rem; width: 1px; background: var(--quiet); }
+#probe .lines { font-weight: 600; color: var(--quiet); }
+#probe .lines p + p { margin-top: 0.2rem; }
 #probe .fill { position: absolute; top: 0; bottom: 0; left: calc(50% + var(--from, 0) * 50%); right: calc(50% - var(--to, 0) * 50%); background: var(--lime); }
 
 /* narrow: the call takes the top's whole width, so the clock goes to the bottom right */

@@ -7,7 +7,7 @@
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog|dust] [--hour day|low|night]
 //                       [--reverse] [--ride 1] [--springs -2] [--brakes 2] [--diff -1] [--gearing 1] [--air-pace]
-//                       [--aids 0] [--aid 0.2]
+//                       [--aids 0] [--aid 0.2] [--hits]
 //
 // --gravity, --air and --temperature change the world's (in m/s², kg/m³ and K; src/sim/environment.ts: ownWorld, as the page's own
 // world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion. A
@@ -26,10 +26,12 @@
 // that know the car's air (airPace, below), where the page's know none: for measuring what a wing gives a driver who
 // uses its grip (docs/notes/menu-recommend.md). For testing the handling (docs/notes/testing.md): --aids 0 drives with
 // no aids (no steering aid, no brake aid, no traction control), and --aid the steering aid's share for an analog
-// driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do.
+// driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do. --hits lists
+// after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText).
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { createRace, raceStep } from '../src/game/race.ts';
+import { createRace, raceStep, raceTime } from '../src/game/race.ts';
+import { broke, hitText } from '../src/ui/telemetry.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { CALIBRATION_GRAVITY, HOURS, WEATHERS, WORLDS, inConditions, offered, ownWorld, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
 import { CREST_SPEED, JUMP_SPEED, type Pace } from '../src/sim/pace.ts';
@@ -84,7 +86,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
 }
 
 interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; aid?: number }
-interface Result { job: Job; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
+interface Result { job: Job; hitLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
 
 
 function drive(job: Job): Result {
@@ -96,22 +98,26 @@ function drive(job: Job): Result {
   const vehicle = withTune(job.setup ? setUpFor(base, job.world.gravity) : base, job.tune);
   let race;
   try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }) }); }
-  catch (e) { return { job, refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
+  catch (e) { return { job, hitLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
   if (job.airPace) race.pace = airPace(race.st, vehicle, env);
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
   const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
   let ticks = 0, resets = 0, hits = 0, brake = 0, motor = 0, top = 0, tyre = race.car.wheel[0].tyreTemp, give = 1;
+  const hitLines: string[] = [];
   const pack0 = race.car.packTemp;
   const charge = race.car.charge;
   while (race.phase !== 'done' && ticks < 200000) {
     raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP); ticks++;
-    for (const e of race.events) { if (e.type === 'reset') resets++; else if (e.type === 'hit' && !e.ground) hits++; }
+    for (const e of race.events) {
+      if (e.type === 'reset') resets++; else if (e.type === 'hit' && !e.ground) hits++;
+      if (e.type === 'hit' && e.hurt && broke(e.hurt)) hitLines.push(hitText(e.hurt, !!e.ground, race.st.startS, raceTime(race)));
+    }
     race.events.length = 0;
     const c = race.car;
     for (const w of c.wheel) { brake = Math.max(brake, w.brakeTemp); tyre = Math.max(tyre, w.tyreTemp); }
     motor = Math.max(motor, c.motorTemp[0], c.motorTemp[1]); top = Math.max(top, c.speed); give = Math.min(give, packGive(c));
   }
-  return { job, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
+  return { job, hitLines, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
 }
 
 if (!isMainThread) {
@@ -169,6 +175,7 @@ if (!isMainThread) {
       String(r.resets).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10), C(r.tyre).padStart(12),
       (r.job.car === 'electric' ? r.used.toFixed(2) + ' kWh' : '–').padStart(12), (r.time === null ? '–' : r.time.toFixed(1) + ' s').padStart(7),
       (r.job.car === 'electric' && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.job.car === 'electric' && r.job.pack ? r.give.toFixed(2) : '–').padStart(11)].join('  '));
+    if (args.includes('--hits')) for (const l of r.hitLines) console.log('    ' + l);
   }
   console.log(`${((performance.now() - started) / 1000).toFixed(1)} s, against ${results.reduce((t, r) => t + r.seconds, 0).toFixed(0)} s one after another`);
 }
