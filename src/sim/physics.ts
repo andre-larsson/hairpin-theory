@@ -29,6 +29,11 @@ export interface Wheel {
   brakeTemp: number;
   /** The temperature of the wheel's tyre, its tread, K: the world's, where the vehicle has no tyreHeat. */
   tyreTemp: number;
+  /** In the last substep, for the testing mode (src/ui/telemetry.ts): the force of the tyre's grip along the wheel and
+   *  across it (to the wheel's right), N, as the tyre's law gives it, before the heap, the rolling resistance and soft
+   *  ground take from it; and the most that the tyre could give there (`fmax`). 0 off the ground. The step does not
+   *  read them. */
+  fLong: number; fSide: number; fMax: number;
 }
 /** The parts of a car that a hit can break, besides the bodywork and the steering (`damage` and `pull`). */
 export interface Parts {
@@ -87,6 +92,9 @@ export interface Car {
   /** What the steering aid added to the front wheels' angle in the last step, rad: 0 without the aids, or below the
    *  speed at which the aid works. Read by the testing mode (src/ui/telemetry.ts); the step does not read it. */
   aid: number;
+  /** The air in the last substep, for the testing mode: the body's downforce, the wing's, and the drag of both, N. The
+   *  step does not read them. */
+  airDown: number; wingDown: number; airDrag: number;
   gear: number; shiftT: number; rpm: number; boost: number; hold: boolean;
   /** How battered the car is, 0 to 1: every hard hit adds to it, and the bodywork's drag grows with it. Nothing on
    *  the car is broken while it is 0. */
@@ -184,7 +192,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
-    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
@@ -201,7 +209,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
       k: front ? su.kf : su.kr, free: sp.top + su.cgH - sp.R + cs, cmax: cs + su.bump, rest,
       omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0, lagY: 0, heap: 0, sink: 0,
       nx: 0, ny: 1, nz: 0, rx: 0, ry: 0, rz: 0, fz: 0, cpx: 0, cpy: 0, cpz: 0,
-      brakeTemp: env.temperature, tyreTemp: env.temperature,
+      brakeTemp: env.temperature, tyreTemp: env.temperature, fLong: 0, fSide: 0, fMax: 0,
     });
   }
   return c;
@@ -595,7 +603,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const spun = w.omega;
       const db = dt * brakeT / I; w.omega = Math.abs(w.omega) <= db ? 0 : w.omega - Math.sign(w.omega) * db;
       _braked[i] = 0.5 * I * (spun * spun - w.omega * w.omega); _tyreHeat[i] = 0;
-      w.angle += w.omega * dt; w.slip = 0; continue;
+      w.angle += w.omega * dt; w.slip = 0; w.fLong = 0; w.fSide = 0; w.fMax = 0; continue;
     }
     const S = ct.S, nx = ct.nx, ny = ct.ny, nz = ct.nz, Fn = Math.max(0, ct.F);
     w.load = Fn;
@@ -645,6 +653,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const sX = (om * sp.R - vlong) / vden / S.kp, rho = Math.hypot(sX, sY);
     let Fl = 0, Fs = 0;
     if (rho > 1e-6) { const b = 2 * rho / (1 + rho * rho), g = fmax * (rho < 1 ? b : S.fall + (1 - S.fall) * b) / rho; Fl = g * sX; Fs = -g * sY; }
+    w.fLong = Fl; w.fSide = Fs; w.fMax = fmax;
     // the tyre's heat: of the work of its sliding over the ground (the tyre's force against the patch's slip), its
     // share; and all of the work of its rolling resistance. On soft ground the sliding is the ground's shearing.
     if (sp.tyreHeat) _tyreHeat[i] = dt * ((soil ? 0 : sp.tyreHeat.slide * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat))) + (S.rr + FLAT_RR * flat) * Fn * Math.abs(clamp(vlong, -1, 1) * vlong));
@@ -730,6 +739,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
   // ---- air ----
   const kd = 0.5 * env.airDensity * sp.cdA * (1 + BODY_DRAG * c.damage) * speed;      // dents and loose panels drag
   const down = 0.5 * env.airDensity * sp.clA * speed * speed;
+  c.airDown = down; c.wingDown = 0; c.airDrag = kd * speed;
   if (!sp.aero && !sp.wing) {      // at the centre of mass
     Fx -= kd * V[0]; Fy -= kd * V[1]; Fz -= kd * V[2];
     Fx -= ux * down; Fy -= uy * down; Fz -= uz * down;
@@ -745,6 +755,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), lift = 0.5 * env.airDensity * wg.area * wg.cl * vf * vf;
       const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + wg.cl * wg.cl / (Math.PI * WING_E * wg.aspect)) * speed;
       addForce(ux * wg.y - fx * wg.z, uy * wg.y - fy * wg.z, uz * wg.y - fz * wg.z, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
+      c.wingDown = lift; c.airDrag += kw * speed;
     }
   }
 

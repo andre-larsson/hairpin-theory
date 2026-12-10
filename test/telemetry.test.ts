@@ -9,10 +9,11 @@ import { AID_PAD, autoDrive, steerLock, type Hurt, type Input } from '../src/sim
 import { createRecording, record } from '../src/game/replay.ts';
 import { STAGES } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { RALLY_CAR } from '../src/sim/vehicle.ts';
-import { angleText, broke, carLines, hitText, hitsOf, shareText, steeringOf, telemetryOf, wheelProbe, yawOf } from '../src/ui/telemetry.ts';
+import { RALLY_CAR, WING_E, withWing } from '../src/sim/vehicle.ts';
+import { vlen } from '../src/sim/util.ts';
+import { angleText, broke, carLines, forceLines, hitText, hitsOf, shareText, steeringOf, telemetryOf, wheelProbe, yawOf } from '../src/ui/telemetry.ts';
 import { launch, makePad, padCar, step } from './pad.ts';
-import { fullState } from './support.ts';
+import { fullState, keysDriver } from './support.ts';
 
 const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: true };
 
@@ -115,11 +116,44 @@ test('the wheels and the car: the slip on the friction circle is the tyre\'s alo
     const p = wheelProbe(w, i, null);
     assert.equal(p.contact, true);
     assert.equal(Math.hypot(p.across, p.along), w.slip, 'the slip is the length of its along and its across');
-    assert.equal(p.lines[0], (w.load / 1000).toFixed(1) + ' kN'); assert.equal(p.lines[2], `${Math.round(w.comp * 1000)} mm`);
+    assert.equal(p.lines[0], w.load >= 999.95 ? (w.load / 1000).toFixed(1) + ' kN' : Math.round(w.load) + ' N'); assert.equal(p.lines[2], `${Math.round(w.comp * 1000)} mm`);
   }
   // turning left, every tyre slides to the right of where it rolls: the ground pushes the car to the left
   assert.ok(c.wheel.every(w => w.slipY > 0), 'across: ' + c.wheel.map(w => w.slipY.toFixed(3)).join(' '));
   // a car whose tyres' heat is not followed shows none
   const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
-  assert.ok(telemetryOf(race, createRecording(race.car), 0, 0, { ratio: 9, most: 2.6 }).wheels.every(w => w.lines.length === 3));
+  assert.ok(telemetryOf(race, createRecording(race.car), 0, 0, { ratio: 9, most: 2.6 }).wheels.every(w => !w.lines.some(l => l.endsWith('°C'))));
+});
+
+test('the forces in the step: no tyre gives more than the most it can, and the air is ½ ρ v² times its areas', () => {
+  // the driver with keys, a little faster than the pace, slides; on the second stage
+  const race = createRace(generateStage(STAGES[1]!), RALLY_CAR, EARTH, { aids: true, auto: true }), car = race.car, driver = keysDriver(1);
+  let checked = 0, most = 0;
+  for (let t = 0; t < 6000 && race.phase !== 'done'; t++) {
+    raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP); race.events.length = 0;
+    for (const w of car.wheel) {
+      if (!w.contact) { assert.ok(w.fLong === 0 && w.fSide === 0 && w.fMax === 0, 'off the ground, none'); continue; }
+      if (!w.fMax) { assert.ok(w.fLong === 0 && w.fSide === 0 && w.load === 0, 'a tyre that bears no load grips with nothing'); continue; }
+      const used = Math.hypot(w.fLong, w.fSide) / w.fMax;
+      assert.ok(used <= 1 + 1e-12, `tick ${t}: the tyre gives ${used} of the most`);
+      most = Math.max(most, used); checked++;
+    }
+  }
+  assert.ok(checked > 10000 && most > 0.95, `${checked} wheels; the most used ${most}`);
+  // on the flat pad, one substep at 30 m/s: the body's downforce and drag, and a wing's
+  for (const wing of [-1, 0.6]) {
+    const v = withWing(RALLY_CAR, wing), c = padCar(makePad('gravel'), v, EARTH);
+    launch(c, 30);
+    const u = vlen(c.vel), q = 0.5 * EARTH.airDensity * u * u, near = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) <= 1e-9 * Math.abs(b), `${what}: ${a} against ${b}`);
+    step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: true }, 1 / 240);
+    near(c.airDown, q * v.clA, 'the body\'s downforce');
+    const w = v.wing, wingDrag = w ? w.area * (w.cd0 + w.cl * w.cl / (Math.PI * WING_E * w.aspect)) : 0;
+    near(c.wingDown, w ? q * w.area * w.cl : 0, 'the wing\'s downforce');
+    near(c.airDrag, q * (v.cdA + wingDrag), 'the drag');
+    const lines = forceLines(c), value = (l: string): string | undefined => lines.find(x => x.label === l)?.value;
+    assert.equal(value('Weight'), (v.mass * EARTH.gravity / 1000).toFixed(1) + ' kN');
+    assert.equal(value('Down'), `${Math.round(c.airDown)} N (${(100 * c.airDown / (v.mass * EARTH.gravity)).toFixed(1)}%)`);
+    assert.equal(value('Wing') === undefined, !w, 'the wing is shown where there is one');
+    assert.match(value('Grip')!, /^×\d\.\d\d$/);
+  }
 });

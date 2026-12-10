@@ -1,7 +1,8 @@
 // The testing mode's readout, as data: what the page shows beside the HUD while the handling is looked at (?debug in
 // the address, or T). The tools for testing the handling of docs/PLAN.md, steps 9 to 14: the steering from the stick
-// to the front wheels, the hits with what each broke, and each wheel and the car as the step has them. No DOM here, so
-// the tests run it; the page draws it (src/ui/telemetry-view.ts).
+// to the front wheels, the hits with what each broke, each wheel and the car as the step has them, and the forces in
+// the step: each tyre's grip and how much of it is used, the weight, the downforce and the drag. No DOM here, so the
+// tests run it; the page draws it (src/ui/telemetry-view.ts).
 
 import { steerLock, type Car, type Hurt, type Seen, type SeenWheel, type Wheel } from '../sim/physics.ts';
 import { vdot } from '../sim/util.ts';
@@ -38,7 +39,7 @@ export interface Telemetry {
   hits: { lines: string[]; more: number; light: number };
   /** Each wheel, FL, FR, RL, RR (step 12). */
   wheels: WheelProbe[];
-  /** The car: its speed, its yaw rate, its revs and its gear. */
+  /** The car: its speed, its yaw rate, its revs and its gear; and, while it drives, the forces on it (step 13). */
   car: Line[];
 }
 
@@ -110,13 +111,18 @@ export function hitsOf(rec: Recording, upTo: number, most: number): Telemetry['h
   return { lines: all.slice(-most), more: Math.max(0, all.length - most), light };
 }
 
+/** "4.6 kN", "305 N", "0.3 N": a force, in kN from 1 kN, else in N (to the tenth below 10 N). */
+const kN = (n: number): string => Math.abs(n) >= 999.95 ? (n / 1000).toFixed(1) + ' kN' : Math.abs(n) >= 9.95 ? Math.round(n) + ' N' : n.toFixed(1) + ' N';
+
 /** A wheel as the record and the car both have it: its load, N; its slip, along and across, each over the slip at the
  *  tyre's peak, and their length; how far its spring is pressed in (its travel), m; and `tyre`, its tyre's temperature
  *  in K, where it is followed (null elsewhere, and in a replay, whose record does not keep it). In words: "4.6 kN",
- *  "slip 0.45", "118 mm", "19 °C". */
-export function wheelProbe(w: SeenWheel, i: number, tyre: number | null): WheelProbe {
-  const lines = [`${(w.load / 1000).toFixed(1)} kN`, `slip ${w.slip.toFixed(2)}`, `${Math.round(w.comp * 1000)} mm`];
+ *  "slip 0.45", "118 mm", "19 °C". `force`, where the car drives (the record keeps none): the most its tyre can grip
+ *  with, and of that the share that its force along and across uses ("grip 5.1 kN", "used 78%"). */
+export function wheelProbe(w: SeenWheel, i: number, tyre: number | null, force: Pick<Wheel, 'fLong' | 'fSide' | 'fMax'> | null = null): WheelProbe {
+  const lines = [kN(w.load), `slip ${w.slip.toFixed(2)}`, `${Math.round(w.comp * 1000)} mm`];
   if (tyre !== null) lines.push(`${degrees(tyre - 273.15)} °C`);
+  if (force) lines.push(force.fMax > 0 ? `grip ${kN(force.fMax)}` : 'grip –', force.fMax > 0 ? `used ${Math.round(100 * Math.hypot(force.fLong, force.fSide) / force.fMax)}%` : '');
   return { name: CORNERS[i]!, contact: w.contact, across: w.contact ? w.slipY : 0, along: w.contact ? w.slipX : 0, lines };
 }
 
@@ -132,6 +138,21 @@ export function carLines(car: Seen, yaw: number): Line[] {
   ];
 }
 
+/** The forces on a car that drives (step 13): its weight under the world's gravity; its grip, the most its tyres on the
+ *  ground could give over the load on them ("×1.08": less grip on Mars is a smaller number); the air's downforce on the
+ *  body, and the wing's where it has one, with the share of the weight they add; and the air's drag. */
+export function forceLines(car: Car): Line[] {
+  const weight = car.spec.mass * car.env.gravity, w = car.wheel.filter(x => x.contact && x.load > 0);
+  const load = w.reduce((t, x) => t + x.load, 0), grip = w.reduce((t, x) => t + x.fMax, 0), share = (n: number): string => weight > 0 ? ` (${(100 * n / weight).toFixed(n < 0.1 * weight ? 1 : 0)}%)` : '';
+  return [
+    { label: 'Weight', value: kN(weight) },
+    { label: 'Grip', value: load > 0 ? '×' + (grip / load).toFixed(2) : '–' },
+    { label: 'Down', value: kN(car.airDown) + share(car.airDown) },
+    ...(car.spec.wing ? [{ label: 'Wing', value: kN(car.wingDown) + share(car.wingDown) }] : []),
+    { label: 'Drag', value: kN(car.airDrag) },
+  ];
+}
+
 /** The yaw rate of a car that drives, rad/s to its left. */
 export const yawOf = (car: Pick<Car, 'w' | 'up'>): number => vdot(car.w, car.up);
 
@@ -144,7 +165,7 @@ export function telemetryOf(race: Race, rec: Recording, stick: number, asked: nu
   const car = race.car, heat = !!car.spec.tyreHeat;
   return {
     replay: false, steering: s.bars, lock: s.lock, hits: hitsOf(rec, rec.ticks, over ? HITS_AFTER : HITS_DRIVING),
-    wheels: car.wheel.map((w: Wheel, i) => wheelProbe(w, i, heat ? w.tyreTemp : null)), car: carLines(car, yawOf(car)),
+    wheels: car.wheel.map((w: Wheel, i) => wheelProbe(w, i, heat ? w.tyreTemp : null, w)), car: [...carLines(car, yawOf(car)), ...forceLines(car)],
   };
 }
 

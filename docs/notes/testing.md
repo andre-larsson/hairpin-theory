@@ -126,3 +126,31 @@ on NORTH CUT, every tyre slipping to the left at about 0.3 of the peak and the c
 the last 50 m before the finish, with the wheels' angle, the circles and the yaw rate from the record. The circles
 were first too small to read, and the wheels' lines wrapped: the box reaches 1.6 times the peak now, not 2.2, and the
 words are shorter.
+
+## The forces in the step (step 13)
+
+The step writes to the car what were locals of it, beside the arithmetic (the reference holds):
+
+- each wheel's `fLong` and `fSide`, the force of the tyre's grip along the wheel and across it, as the tyre's law
+  gives it, before the heap, the rolling resistance and soft ground take from it; and `fMax`, the most the tyre could
+  give there (its grip times its load, by its temperature, a flat tyre, the road's patches and the front's share). All
+  three are 0 off the ground. The law never gives more than `fMax`: the force is `fMax` times 2ρ / (1 + ρ²) below the
+  peak, and less than `fMax` past it.
+- the car's `airDown` (the body's downforce, ½ ρ clA v²), `wingDown` (the wing's, where it has one) and `airDrag` (the
+  drag of the body, battered or not, and of the wing).
+
+Each is the last substep's. In the panel each wheel adds the grip ("grip 5.1 kN") and how much of it the force uses
+("used 78%"); the car adds its weight under the world's gravity, its grip (the most its tyres on the ground could give,
+over the load on them: "×0.77"), the downforce and the wing's with the share of the weight each adds, and the drag.
+Below 1 kN a force is in newtons. The record keeps none of them: a replay shows the wheels without them.
+
+`test/telemetry.test.ts`: the keys' driver on the second stage at the pace: no tyre used more than its `fMax`, and some
+used all of it; a tyre that touches with no load grips with nothing. On the flat pad, one substep at 30 m/s, with and
+without the wing at 0.6: the downforce is ½ ρ clA v², the wing's ½ ρ A cl v², the drag ½ ρ (cdA + the wing's drag
+area) v², each to 1e-9. With `fMax` written 5% short and the downforce 1% large, the test failed.
+
+Seen in headless Chrome (`out/probe/forces-earth.png`, `forces-mars.png`), the autopilot 900 m into NORTH CUT with the
+wing at 0.6: on Earth, the rally car at 75 km/h weighed 11.6 kN, its grip ×0.77 of the load on gravel, the body's and
+the wing's downforce 1% of the weight each. On Mars the electric car (the only one that runs there) at 33 km/h weighed
+5.0 kN and gripped ×0.74: about as much for its load as on Earth, so at those moments Mars's "less grip" was the
+weight, not the grip for the weight; the air there gave next to nothing. One moment each, not a measurement.

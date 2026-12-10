@@ -142,6 +142,8 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
 13. The forces inside the step [tool]. The tyres' forces (`Fl`, `Fs`), the grip's limit (`fmax`), the downforce and
    the drag (`down`, `kd`) and the wing's lift are locals of the step in `physics.ts`. Written to fields of the car,
    the telemetry can show the grip's limit against the weight on each wheel, which makes "less grip on Mars" a number.
+   Done on 2026-12-10 (`docs/notes/testing.md`): at one moment each, the grip for the load was ×0.77 on Earth's
+   gravel and ×0.74 on Mars.
 14. The speed against the reference speeds [tool]. The car's speed beside `race.pace.vref` at the same place along the
    stage, as a line on the HUD or a chart after the stage: where a driver loses time to the pace, and so to the
    rivals. The page gives the car to the tools (`window.hairpin.car()`) but not the race.

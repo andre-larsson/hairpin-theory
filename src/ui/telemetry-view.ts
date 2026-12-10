@@ -21,7 +21,7 @@ export function createTelemetry(el: HTMLElement): TelemetryView {
   const set = (at: Element, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   el.replaceChildren();
   const steering = add('section', 'steering', el), head = add('h2', '', steering), bars = add('div', 'bars', steering);
-  const wheelBox = add('section', 'wheels', el); add('h2', '', wheelBox).textContent = 'Wheels · load, slip, travel, tyre';
+  const wheelBox = add('section', 'wheels', el); add('h2', '', wheelBox).textContent = 'Wheels · load, slip, travel, tyre, grip';
   const grid = add('div', 'grid', wheelBox), cells = [0, 1, 2, 3].map(() => wheelCell(grid));
   const carBox = add('section', 'car', el), carLines = add('div', 'lines2', carBox);
   let lineShape = '', lineValues: HTMLElement[] = [];
