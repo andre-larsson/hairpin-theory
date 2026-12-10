@@ -8,13 +8,13 @@
 // clock and not the ticks. The ghost (ghost.ts) is made from a record, by the race's clock.
 
 import type { Car, Seen, SeenWheel } from '../sim/physics.ts';
-import type { Quat, Vec3 } from '../sim/util.ts';
+import { vdot, type Quat, type Vec3 } from '../sim/util.ts';
 import type { Race, RaceEvent, RacePhase } from './race.ts';
 import { STEP } from './stepper.ts';
 
 // One tick's row of numbers (the race's clock is kept beside it, exactly).
 const POS = 0, Q = 3, VEL = 7, STEER = 10, THROTTLE = 11, BRAKE = 12, RPM = 13, BOOST = 14, GEAR = 15, SHIFT = 16, DAMAGE = 17, COOLANT = 18, CHARGE = 19, PACK = 20,
-  MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, WHEELS = 30;
+  MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, WHEELS = 31;
 // for each wheel
 const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, PER_WHEEL = 6;
 const ROW = WHEELS + 4 * PER_WHEEL;
@@ -66,7 +66,7 @@ export function record(rec: Recording, race: Race): void {
   r[o + STEER] = c.steerAngle; r[o + THROTTLE] = c.throttle; r[o + BRAKE] = c.brake; r[o + RPM] = c.rpm; r[o + BOOST] = c.boost; r[o + GEAR] = c.gear; r[o + SHIFT] = c.shiftT;
   r[o + DAMAGE] = c.damage; r[o + COOLANT] = c.parts.coolant; r[o + CHARGE] = c.charge; r[o + PACK] = c.packTemp;
   r[o + MOTOR] = c.motorTemp[0]; r[o + MOTOR + 1] = c.motorTemp[1]; r[o + TOE] = c.parts.rearToe[0]; r[o + TOE + 1] = c.parts.rearToe[1];
-  r[o + AIR] = c.air; r[o + ON_GROUND] = c.onGround; r[o + HINT] = c.hint; r[o + S] = c.s;
+  r[o + AIR] = c.air; r[o + ON_GROUND] = c.onGround; r[o + HINT] = c.hint; r[o + S] = c.s; r[o + YAW] = vdot(c.w, c.up);
   // the clock as the driver sees it: before GO the seconds to it, below zero; from the finish line on, the result
   rec.clocks[rec.clocks.length - 1]![at] = race.phase === 'countdown' ? -race.count : race.result ? race.result.time : race.time + race.penalty;
   c.wheel.forEach((w, i) => {
@@ -121,6 +121,9 @@ export interface Replay {
   car: Seen;
   /** Where the replay is, in ticks, with a fraction; and the tick it ends at. */
   tick: number; last: number;
+  /** How fast the car turned about its up at the moment, rad/s, to its left: for the testing mode
+   *  (src/ui/telemetry.ts). The picture and the sound do not read it, so it is not the car's (Seen). */
+  yaw: number;
   /** Goes to a tick. */
   seek(tick: number): Moment;
   /** Goes on by so many seconds of the run. */
@@ -156,6 +159,7 @@ export function createReplay(rec: Recording): Replay {
     car.speed = Math.hypot(car.vel[0], car.vel[1], car.vel[2]); car.speedF = car.vel[0] * car.fwd[0] + car.vel[1] * car.fwd[1] + car.vel[2] * car.fwd[2];
     car.steerAngle = n(STEER); car.throttle = n(THROTTLE); car.brake = n(BRAKE); car.rpm = n(RPM); car.boost = n(BOOST); car.shiftT = n(SHIFT);
     car.damage = n(DAMAGE); car.charge = n(CHARGE); car.packTemp = n(PACK); car.motorTemp = [n(MOTOR), n(MOTOR + 1)]; car.air = n(AIR); car.s = n(S);
+    replay.yaw = n(YAW);
     // what is one thing or another is the earlier tick's
     car.gear = num(rec, i, GEAR); car.onGround = num(rec, i, ON_GROUND); car.hint = num(rec, i, HINT);
     car.hold = flag(rec, i, F_HOLD) === 1; car.handbrake = flag(rec, i, F_HANDBRAKE) === 1;
@@ -184,7 +188,7 @@ export function createReplay(rec: Recording): Replay {
     return { phase: PHASES[flag(rec, i, F_PHASE, 2)]!, count: Math.max(0, -clock), clock: Math.max(0, clock), progress: (car.s - from.st.startS) / len, splits, result, events, snap };
   };
   const replay: Replay = {
-    rec, car, tick: first, last,
+    rec, car, tick: first, last, yaw: 0,
     seek(tick) {
       replay.tick = Math.max(0, Math.min(last, tick));
       show(replay.tick);

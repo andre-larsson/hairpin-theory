@@ -96,3 +96,33 @@ col-descent --weather rain --drivers keys --keys 1.15 --hits`: the first hit, 14
 by 47% and the radiator by 80%; after the body reaches 100% a hit no longer shows "body". That run also showed a top
 speed of 782.5 m/s and a tyre at 12,611 °C, the same on the commit before these tools (36d3a67): the simulation blows
 up somewhere in that run. Not looked into yet.
+
+## The wheels and the car (step 12)
+
+Under the steering, a cell for each wheel, laid out as the car's (FL FR over RL RR): its friction circle and its
+numbers. The circle's ring is the slip at the tyre's peak, where it grips most: the dot is the slip along (up: the
+tyre's surface faster than the ground, as under power; down: slower, as under the brake) and across (to the right: the
+patch slides to the wheel's right, as in a turn to the left), each over the slip at the peak (`slipX` and `slipY` of
+the step, which are over `kp` and `tanAp` already; `slip` is their length). The box reaches 1.6 times the peak, and a
+slip past it is drawn at its edge; past the ring the dot is hot, and a wheel off the ground is faint. Beside it: the
+load (kN), the slip's length, the travel (how far the spring is pressed in, mm) and the tyre's temperature, where the
+car's tyres have heat (not on the reference's car). Under the wheels: the speed along the car, the yaw rate (to the
+side the car turns), the revs and the gear.
+
+In a replay the record has every wheel's travel, load and slips, so the circles are there to be scrubbed back and
+forth to the moment a spin starts; not the tyres' heat. The record now keeps the yaw rate too (`vdot(w, up)`, one float
+more a tick: a row of 55): the replay gives it as `replay.yaw`, beside the car it shows, since nothing that draws or
+sounds a car reads it.
+
+`test/telemetry.test.ts`: on the flat pad at 15 m/s on full lock to the left, the yaw rate is how fast the heading
+turns, to 5%, and is told as "left" (and the other way as "right"); every tyre slips to the right; each wheel's dot is
+its slips, whose length is its slip; a car without tyre heat shows none. `test/replay.test.ts`: the recorded yaw rate
+is the turn about the car's up between the record's quaternions on either side of the tick, to 2% at each of 100
+ticks and to 1% on the whole. Against the heading's turn about the world's up it was off by 18% where the car rolled on
+a slope, which is why the test reads the quaternions. With the yaw rate recorded 5% too large, the test failed.
+
+Seen in headless Chrome (`out/probe/wheels.png`, `out/probe/replay.png`): the electric car at 70 km/h into a 3 right
+on NORTH CUT, every tyre slipping to the left at about 0.3 of the peak and the cold tyres at 19 °C; and the replay of
+the last 50 m before the finish, with the wheels' angle, the circles and the yaw rate from the record. The circles
+were first too small to read, and the wheels' lines wrapped: the box reaches 1.6 times the peak now, not 2.2, and the
+words are shorter.

@@ -7,6 +7,7 @@ import { clockAt, createRecording, createReplay, cutAt, record, type Recording }
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH } from '../src/sim/environment.ts';
 import type { Car, Input, Seen } from '../src/sim/physics.ts';
+import type { Quat } from '../src/sim/util.ts';
 import { DOME_STAGES, type Stage } from '../src/sim/stage.ts';
 import { ELECTRIC } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -26,18 +27,19 @@ const seen = (c: Car): Seen => structuredClone({
 }) as unknown as Seen;
 
 /** A whole race by the autopilot with its record; `resetAt` are the ticks before which the driver asks to be put back. */
-function drive(resetAt: number[] = []): { race: Race; rec: Recording; cars: Map<number, Seen>; clocks: number[]; events: RaceEvent[] } {
+function drive(resetAt: number[] = []): { race: Race; rec: Recording; cars: Map<number, Seen>; clocks: number[]; events: RaceEvent[]; turns: Quat[] } {
   const race = createRace(stage(), ELECTRIC, EARTH, { aids: true, auto: true }), rec = createRecording(race.car), driver = autopilot(0.9);
-  const cars = new Map<number, Seen>(), clocks: number[] = [], events: RaceEvent[] = [];
+  const cars = new Map<number, Seen>(), clocks: number[] = [], events: RaceEvent[] = [], turns: Quat[] = [];
   for (let tick = 0; race.phase !== 'done' && tick < 40000; tick++) {
     if (resetAt.includes(tick)) raceReset(race);
     raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP);
     record(rec, race);
     if (tick % 97 === 0 || resetAt.some(r => Math.abs(tick - r) < 3)) cars.set(tick, seen(race.car));
     clocks.push(race.phase === 'countdown' ? -race.count : raceTime(race));
+    turns.push([...race.car.q]);      // the way the car stands, for its yaw rate
     events.push(...race.events); race.events.length = 0;
   }
-  return { race, rec, cars, clocks, events };
+  return { race, rec, cars, clocks, events, turns };
 }
 let whole: ReturnType<typeof drive> | undefined;
 const run = (): ReturnType<typeof drive> => whole ??= drive();
@@ -144,4 +146,23 @@ test('a record of a run with no GO starts at its first tick, and an empty one ho
   const replay = createReplay(rec);
   assert.deepEqual([replay.tick, replay.last, rec.goTick, rec.finishTick], [0, 29, -1, -1]);
   assert.equal(replay.seek(1e9).phase, 'countdown');
+});
+
+test('the record keeps the yaw rate, for the testing mode: the car turns about its up at it', () => {
+  const { rec, turns } = run(), replay = createReplay(rec);
+  let checked = 0, off = 0, size = 0;
+  for (let tick = 200; tick < turns.length - 1; tick += 37) {
+    if (cutAt(rec, tick) || cutAt(rec, tick + 1)) continue;
+    replay.seek(tick);
+    // The turn from the tick before to the tick after, from the way the car stood: a quaternion q turning at the spin
+    // w goes to (1 + w dt / 2) q, so the turn between them, b times a's inverse, is about (w dt / 2, 1). Its part about
+    // the car's up at the tick is the yaw rate, to the left
+    const a = turns[tick - 1]!, b = turns[tick + 1]!, [ax, ay, az, aw] = [-a[0], -a[1], -a[2], a[3]], [bx, by, bz, bw] = b;
+    const tx = bw * ax + bx * aw + by * az - bz * ay, ty = bw * ay - bx * az + by * aw + bz * ax, tz = bw * az + bx * ay - by * ax + bz * aw, tw = bw * aw - bx * ax - by * ay - bz * az;
+    const q = turns[tick]!, [x, y, z, w] = q, up = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)];
+    const turned = Math.sign(tw) * 2 * (tx * up[0]! + ty * up[1]! + tz * up[2]!) / (2 * STEP);
+    near(replay.yaw, turned, 0.01 + 0.02 * Math.abs(turned), `tick ${tick} yaw`);
+    off += Math.abs(replay.yaw - turned); size += Math.abs(turned); checked++;
+  }
+  assert.ok(checked > 100 && off < 0.01 * size, `${checked} ticks, off by ${off / size} of the yaw rate`);
 });

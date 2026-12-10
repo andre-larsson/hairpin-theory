@@ -137,7 +137,8 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    peak, where the force is greatest), its suspension's travel
    (`comp`) and its tyre's temperature. For the car: the speed, the yaw rate, the rpm and the gear. The record of a run
    keeps each wheel's `comp`, `angle`, `load`, `slip`, `slipX` and `slipY` (`src/game/replay.ts`), so a replay can
-   show the same and be scrubbed to the moment a spin starts.
+   show the same and be scrubbed to the moment a spin starts. Done on 2026-12-10, in the testing mode of step 9; the
+   record keeps the yaw rate too, and not the tyres' heat (`docs/notes/testing.md`).
 13. The forces inside the step [tool]. The tyres' forces (`Fl`, `Fs`), the grip's limit (`fmax`), the downforce and
    the drag (`down`, `kd`) and the wing's lift are locals of the step in `physics.ts`. Written to fields of the car,
    the telemetry can show the grip's limit against the weight on each wheel, which makes "less grip on Mars" a number.

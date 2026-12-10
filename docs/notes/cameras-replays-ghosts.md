@@ -101,10 +101,10 @@ every world and stage.
 
 ## The record of a run
 
-`src/game/replay.ts`. `record(rec, race)` keeps a row of 54 floats after every tick (60 a second): the place, the
+`src/game/replay.ts`. `record(rec, race)` keeps a row of 55 floats after every tick (60 a second): the place, the
 quaternion, the velocity, the steering angle, the pedals, the revs, the boost, the gear, the damage, the coolant,
 the battery's charge and temperatures, the rear wheels' toe, the time in the air, the hint and the place along the
-road, and for each wheel its compression, its angle, its load and its slips; and in one number
+road, the yaw rate (for the testing mode, `docs/notes/testing.md`: `replay.yaw`, not the car's), and for each wheel its compression, its angle, its load and its slips; and in one number
 the bits: which wheels touch, which tyres are flat, the zone under each wheel, the hold, the handbrake, the race's
 phase, and a cut. The race's clock is kept beside the row as the race has it, in 64 bits: as a float of half the
 size, a result of 64.1 s is 64.09999, which the HUD shows as a tenth less than the split beside it. The page

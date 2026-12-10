@@ -10,7 +10,8 @@ import { createRecording, record } from '../src/game/replay.ts';
 import { STAGES } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
-import { angleText, broke, hitText, hitsOf, shareText, steeringOf } from '../src/ui/telemetry.ts';
+import { angleText, broke, carLines, hitText, hitsOf, shareText, steeringOf, telemetryOf, wheelProbe, yawOf } from '../src/ui/telemetry.ts';
+import { launch, makePad, padCar, step } from './pad.ts';
 import { fullState } from './support.ts';
 
 const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: true };
@@ -96,4 +97,29 @@ test('the hits: what each broke adds up to what the car has broken, and each is 
   const hurt: Hurt = { s: 184.4, speed: 12, body: 0.31, flat: [1, 0, 0, 0], damper: [0.36, 0, 0, 0], pull: 0.02, toe: [0, 0], radiator: 0, gearbox: 0, lost: 0b100 };
   assert.equal(hitText(hurt, false, 100, 7.3), 'Hit 12.0 m/s at 84 m, 00:07.3: body +31% · flat FL · damper FL +36% · steering +1.1° · 3rd gone');
   assert.equal(hitText({ ...hurt, body: 0.004, flat: [0, 0, 0, 0], damper: [0, 0, 0, 0.06], pull: 0, lost: 0 }, true, 100, 0), 'Landing 12.0 m/s at 84 m, 00:00.0: body +0.4% · damper RR +6.0%');
+});
+
+test('the wheels and the car: the slip on the friction circle is the tyre\'s along and across, and a turn to the left yaws to the left', () => {
+  // on the flat pad at 15 m/s, full lock to the left, no aids
+  const c = padCar(makePad('gravel'), RALLY_CAR, EARTH);
+  launch(c, 15);
+  for (let t = 0; t < 90; t++) step(c, { steer: -1, throttle: 0.2, brake: 0, analog: true }, { aids: false, auto: true }, STEP);
+  const yaw = yawOf(c), heading = (f: readonly number[]): number => Math.atan2(f[0]!, -f[2]!), was = heading(c.fwd);
+  step(c, { steer: -1, throttle: 0.2, brake: 0, analog: true }, { aids: false, auto: true }, STEP);
+  // the nose turns to the left, toward -X from -Z: the heading from north falls
+  const turned = -(heading(c.fwd) - was) / STEP;
+  assert.ok(yaw > 0.2 && Math.abs(turned - yaw) < 0.05 * yaw, `the yaw rate ${yaw}, the heading turned at ${turned} rad/s`);
+  assert.match(carLines(c, yaw).find(l => l.label === 'Yaw')!.value, /^\d+°\/s left$/);
+  assert.match(carLines(c, -yaw).find(l => l.label === 'Yaw')!.value, /right$/);
+  for (const [i, w] of c.wheel.entries()) {
+    const p = wheelProbe(w, i, null);
+    assert.equal(p.contact, true);
+    assert.equal(Math.hypot(p.across, p.along), w.slip, 'the slip is the length of its along and its across');
+    assert.equal(p.lines[0], (w.load / 1000).toFixed(1) + ' kN'); assert.equal(p.lines[2], `${Math.round(w.comp * 1000)} mm`);
+  }
+  // turning left, every tyre slides to the right of where it rolls: the ground pushes the car to the left
+  assert.ok(c.wheel.every(w => w.slipY > 0), 'across: ' + c.wheel.map(w => w.slipY.toFixed(3)).join(' '));
+  // a car whose tyres' heat is not followed shows none
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
+  assert.ok(telemetryOf(race, createRecording(race.car), 0, 0, { ratio: 9, most: 2.6 }).wheels.every(w => w.lines.length === 3));
 });

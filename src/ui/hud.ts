@@ -99,7 +99,8 @@ const GO_SHOWN = 0.9;
 /** The splits, a third and two thirds of the way (race.ts). */
 const TICKS = [1 / 3, 2 / 3];
 
-const gearOf = (car: Seen): string => car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear);
+/** The gear as the HUD shows it: R, N, D in the electric car, else its number. */
+export const gearOf = (car: Seen): string => car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear);
 const countOf = (phase: string, count: number, clock: number): string =>
   phase === 'countdown' ? (count > 3 ? 'ready' : String(Math.ceil(count))) : phase === 'run' && clock < GO_SHOWN ? 'go' : '';
 const callText = (n: Note): string => n.sub ? `${n.text} · ${n.sub}` : n.text;

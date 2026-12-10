@@ -1,12 +1,13 @@
 // The testing mode's readout, as data: what the page shows beside the HUD while the handling is looked at (?debug in
 // the address, or T). The tools for testing the handling of docs/PLAN.md, steps 9 to 14: the steering from the stick
-// to the front wheels, and the hits with what each broke. No DOM here, so the tests run it; the page draws it
-// (src/ui/telemetry-view.ts).
+// to the front wheels, the hits with what each broke, and each wheel and the car as the step has them. No DOM here, so
+// the tests run it; the page draws it (src/ui/telemetry-view.ts).
 
-import { steerLock, type Car, type Hurt } from '../sim/physics.ts';
+import { steerLock, type Car, type Hurt, type Seen, type SeenWheel, type Wheel } from '../sim/physics.ts';
+import { vdot } from '../sim/util.ts';
 import type { Race } from '../game/race.ts';
 import { clockAt, type Recording, type Replay } from '../game/replay.ts';
-import { formatTime } from './hud.ts';
+import { degrees, formatTime, gearOf } from './hud.ts';
 
 const DEG = 180 / Math.PI;
 
@@ -19,6 +20,13 @@ const drawnAngle = (steerAngle: number, d: Drawn): number => Math.max(-d.most, M
  *  no longer than its half width); and what it stands for, in words. */
 export interface Bar { label: string; share: number; text: string }
 
+/** A wheel as the testing mode shows it: whether it is on the ground; where its slip is on the friction circle,
+ *  across (to the wheel's right) and along (the tyre's surface faster than the ground, as under power), each over the
+ *  slip at the tyre's peak, so that 1 from the middle is where the tyre grips most; and its numbers in words. */
+export interface WheelProbe { name: string; contact: boolean; across: number; along: number; lines: string[] }
+/** A number of the car, with its name. */
+export interface Line { label: string; value: string }
+
 export interface Telemetry {
   /** From a replay's record, which keeps less than the car that drives. */
   replay: boolean;
@@ -28,6 +36,10 @@ export interface Telemetry {
   /** The hits so far that broke something, the latest last ("Hit 12.0 m/s at 84 m: body +31% · flat FL"), at most
    *  as many as there is room for; how many more there were; and how many broke nothing. */
   hits: { lines: string[]; more: number; light: number };
+  /** Each wheel, FL, FR, RL, RR (step 12). */
+  wheels: WheelProbe[];
+  /** The car: its speed, its yaw rate, its revs and its gear. */
+  car: Line[];
 }
 
 /** "+12.3°": an angle in rad, in degrees to a tenth, with its sign. */
@@ -63,7 +75,7 @@ export function steeringOf(car: Car, stick: number, asked: number, drawn: Drawn)
   };
 }
 
-const CORNERS = ['FL', 'FR', 'RL', 'RR'], ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+const CORNERS = ['FL', 'FR', 'RL', 'RR'] as const, ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 /** "+31%": a share that a part took, to the whole per cent (to the tenth below a tenth). */
 const took = (x: number): string => '+' + (x * 100).toFixed(x < 0.1 ? 1 : 0) + '%';
 
@@ -98,18 +110,47 @@ export function hitsOf(rec: Recording, upTo: number, most: number): Telemetry['h
   return { lines: all.slice(-most), more: Math.max(0, all.length - most), light };
 }
 
+/** A wheel as the record and the car both have it: its load, N; its slip, along and across, each over the slip at the
+ *  tyre's peak, and their length; how far its spring is pressed in (its travel), m; and `tyre`, its tyre's temperature
+ *  in K, where it is followed (null elsewhere, and in a replay, whose record does not keep it). In words: "4.6 kN",
+ *  "slip 0.45", "118 mm", "19 °C". */
+export function wheelProbe(w: SeenWheel, i: number, tyre: number | null): WheelProbe {
+  const lines = [`${(w.load / 1000).toFixed(1)} kN`, `slip ${w.slip.toFixed(2)}`, `${Math.round(w.comp * 1000)} mm`];
+  if (tyre !== null) lines.push(`${degrees(tyre - 273.15)} °C`);
+  return { name: CORNERS[i]!, contact: w.contact, across: w.contact ? w.slipY : 0, along: w.contact ? w.slipX : 0, lines };
+}
+
+/** The car's numbers: its speed along itself, km/h; its yaw rate, rad/s to its left (shown in degrees a second, to
+ *  the side it turns to); its revs and its gear. */
+export function carLines(car: Seen, yaw: number): Line[] {
+  const d = Math.round(Math.abs(yaw) * DEG);
+  return [
+    { label: 'Speed', value: `${Math.round(car.speedF * 3.6)} km/h` },
+    { label: 'Yaw', value: d ? `${d}°/s ${yaw > 0 ? 'left' : 'right'}` : '0°/s' },
+    { label: 'Revs', value: String(Math.round(car.rpm)) },
+    { label: 'Gear', value: gearOf(car) },
+  ];
+}
+
+/** The yaw rate of a car that drives, rad/s to its left. */
+export const yawOf = (car: Pick<Car, 'w' | 'up'>): number => vdot(car.w, car.up);
+
 /** How many hits the panel lists while the car is driven, and after the finish. */
 const HITS_DRIVING = 4, HITS_AFTER = 14;
 
 /** The testing mode's readout of a race. `rec` is its record; `stick` and `asked` are as steeringOf takes them. */
 export function telemetryOf(race: Race, rec: Recording, stick: number, asked: number, drawn: Drawn): Telemetry {
   const s = steeringOf(race.car, stick, asked, drawn), over = race.phase === 'finish' || race.phase === 'done';
-  return { replay: false, steering: s.bars, lock: s.lock, hits: hitsOf(rec, rec.ticks, over ? HITS_AFTER : HITS_DRIVING) };
+  const car = race.car, heat = !!car.spec.tyreHeat;
+  return {
+    replay: false, steering: s.bars, lock: s.lock, hits: hitsOf(rec, rec.ticks, over ? HITS_AFTER : HITS_DRIVING),
+    wheels: car.wheel.map((w: Wheel, i) => wheelProbe(w, i, heat ? w.tyreTemp : null)), car: carLines(car, yawOf(car)),
+  };
 }
 
 /** The testing mode's readout of a moment of a replay: the record keeps the front wheels' angle, not the stick, the
  *  steering or the aid, so the wheels are on the scale of the car's whole lock (and the drawn wheel of a half turn).
- *  The hits are those up to the moment. */
+ *  The hits are those up to the moment. The record keeps the wheels but for their tyres' heat, and the yaw rate. */
 export function replayTelemetry(replay: Replay, drawn: Drawn): Telemetry {
   const car = replay.car, most = car.spec.maxLock;
   return {
@@ -120,5 +161,6 @@ export function replayTelemetry(replay: Replay, drawn: Drawn): Telemetry {
     ],
     lock: angleText(most).slice(1),
     hits: hitsOf(replay.rec, Math.floor(replay.tick), HITS_DRIVING),
+    wheels: car.wheel.map((w, i) => wheelProbe(w, i, null)), car: carLines(car, replay.yaw),
   };
 }
