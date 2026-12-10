@@ -41,3 +41,26 @@ With the aid's field written 1% too large, the test failed.
 
 Seen in headless Chrome (`out/probe/`): the panel at 1280×720 on NORTH CUT with the autopilot, under the clock and
 clear of the brief. Not seen: a real gamepad.
+
+## Options that switch things off (step 10)
+
+Keys of the address (the header of `src/main.ts`), for the page's whole visit, a run chosen in the menu included:
+
+- `?aids=0`: the car with no aids: no steering aid, no brake aid (a locking wheel keeps its whole brake), no traction
+  control. Until then only the reference had a race without them (`keys-no-aids`).
+- `?aid=0.2`: the steering aid's share with a gamepad, 0 to 1, in place of `AID_PAD` 0.4 (`Options.aid`). It is read
+  in the same place of the same expression as `AID_PAD`, so with no `?aid`, or with `?aid=0.4`, the run is the same to
+  the last bit. The keys' share (`AID_KEYS` 0.85) stays.
+- `?curve=1`: the stick's curve past its dead zone, 1 (none: a straight line) to 3, in place of `CURVE` 1.6
+  (`createPad(curve)`).
+
+A run with any of them keeps no best time and no ghost, as one from `?at` does (`untimed` in `src/main.ts`), and the
+brief says which are on ("for testing: no aids, aid 0.2; no best time is kept"). `tools/drive.ts` takes `--aids 0`
+and `--aid 0.2` alike; its autopilot steers as a gamepad does (`analog`), so `--aid` is its share.
+
+`test/telemetry.test.ts`: a run with `aid` at 0.4 is the run with none, every byte of the car for 2400 ticks; from the
+same inputs, at the first step in which the aid works, the aid at 0.08 is a fifth of the one as built, and at 0 is
+none. `test/gamepad.test.ts`: with the curve 1 the steering past the dead zone is a straight line, with 2 its square.
+With the share taken 1% too large and the curve left as built, the two tests failed. Seen in headless Chrome: the brief
+of `?aids=0&aid=0.2&curve=1`. On NORTH CUT the autopilot's time was the same to the tenth with `--aid 0.4` as without,
+and 0.7 s quicker with `--aids 0` (296.4 s against 297.1 s): the autopilot needs no aid on that stage.

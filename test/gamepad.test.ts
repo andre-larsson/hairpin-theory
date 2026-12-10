@@ -2,7 +2,7 @@
 // Not tried on a real gamepad yet.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUTTONS, DEAD_ZONE, createPad, padInput, type Button, type PadLike } from '../src/input/pad.ts';
+import { BUTTONS, CURVE, DEAD_ZONE, createPad, padInput, type Button, type PadLike } from '../src/input/pad.ts';
 
 /** A pad with the standard mapping: the stick at x, and these buttons down (a trigger at the value given). */
 function pad(x: number, down: Partial<Record<Button, number>> = {}, connected = true): PadLike {
@@ -37,4 +37,14 @@ test('a button counts once when it goes down, and again only after it comes up',
   assert.deepEqual(p.poll([pad(0, { start: 1 }, false)]), { input: null, pressed: [], look: null, stick: null }, 'a pad that is not connected is not read');
   assert.deepEqual(p.poll([]), { input: null, pressed: [], look: null, stick: null }, 'no pad');
   assert.equal(p.poll([pad(0, { rt: 1 })]).input!.throttle, 1);
+});
+
+test('the stick\'s curve as an option: 1 is a straight line past the dead zone, from 0 at its edge to 1 at the end', () => {
+  for (const x of [0.12, 0.3, 0.55, 0.8, 1]) {
+    const line = (x - DEAD_ZONE) / (1 - DEAD_ZONE);
+    assert.ok(Math.abs(padInput(pad(x), 1)!.steer - line) < 1e-12, `at ${x}`);
+    assert.ok(Math.abs(padInput(pad(-x), 2)!.steer + line ** 2) < 1e-12, `at −${x}, the curve 2`);
+    assert.equal(padInput(pad(x), CURVE)!.steer, padInput(pad(x))!.steer, 'the curve as built');
+  }
+  assert.ok(Math.abs(createPad(1).poll([pad(0.55)]).input!.steer - 0.5) < 1e-12, 'the page\'s pad steers with its curve');
 });

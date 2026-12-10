@@ -34,6 +34,9 @@
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?debug          the testing mode, for looking at the handling (src/ui/telemetry.ts): a panel beside the HUD with
 //                   the steering from the stick to the front wheels. T turns it on and off at any time
+//   ?aids=0         for testing, the car with no aids: no steering aid, no brake aid, no traction control; ?aid=0.2
+//                   the steering aid's share with a gamepad (0 to 1; 0.4 as built); ?curve=1 the stick's curve past
+//                   its dead zone (1, none, to 3; 1.6 as built). A run with any of them keeps no best time or ghost
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { DOME_FLOOR, type Land } from './sim/land.ts';
@@ -57,7 +60,7 @@ import { createSound } from './audio/sound.ts';
 import { STEP, createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
 import { createLook } from './input/pointer.ts';
-import { createPad, type Button, type PadLike } from './input/pad.ts';
+import { CURVE, createPad, type Button, type PadLike } from './input/pad.ts';
 import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type Look } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
@@ -116,6 +119,15 @@ function boot(query: URLSearchParams): void {
     return;
   }
   const skill = query.has('auto') ? +(query.get('auto') ?? 0) || 0.9 : 0, manual = query.get('gearbox') === 'manual';
+  // for testing: a number of the address within its range, or undefined where it gives none
+  const numberOf = (key: string, least: number, most: number): number | undefined => {
+    const v = query.get(key), x = v === null || v.trim() === '' ? NaN : Number(v);
+    return Number.isFinite(x) ? Math.min(most, Math.max(least, x)) : undefined;
+  };
+  // the driving as the address changes it for testing (docs/notes/testing.md): the aids, the steering aid's share with
+  // a gamepad, the stick's curve. A run with any of them keeps no best time and no ghost, as one from ?at does.
+  const aids = query.get('aids') !== '0', aidShare = numberOf('aid', 0, 1), curve = numberOf('curve', 1, 3) ?? CURVE;
+  const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, curve === CURVE ? '' : `curve ${curve}`].filter(Boolean);
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
   const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
@@ -138,9 +150,12 @@ function boot(query: URLSearchParams): void {
   const fixedLook = query.has('look') ? (+(query.get('look') ?? 0) || 0) * Math.PI / 180 : null;
   let look: Look = AHEAD;
   const say = (text: string, seconds: number): void => { message = text; messageFor = seconds; };
+  /** A run that keeps no best time and no ghost: one from a place along the stage, or one whose driving was changed
+   *  for testing. */
+  const untimed = (): boolean => !!at || altered.length > 0;
   const start = (): Race => {
     // the rivals drive the car without the driver's setup, and in a rally without the driver's tyres and spares
-    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids: true, auto: !manual }, run.rivalCar);
+    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, { aids, auto: !manual, ...(aidShare === undefined ? {} : { aid: aidShare }) }, run.rivalCar);
     if (rally?.phase === 'stage') startStage(rally, r);
     if (at) placeCar(r.car, Math.min(stage.startS + at, stage.finishS - 10), 0);
     return r;
@@ -155,7 +170,7 @@ function boot(query: URLSearchParams): void {
     race = start(); best = rally ? null : bests.get(run.key); message = ''; snap = true; paused = false; keys.release(); heard.length = 0; sound.reset();
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead();
     // the ghost is the best run's, for a run that can set a best time
-    ghost = best && !at ? ghosts.get(run.key, best.time) : null;
+    ghost = best && !untimed() ? ghosts.get(run.key, best.time) : null;
     return true;
   };
   /** Keeps the ghost of the run that has just set the best time: at the line, and again with its run-off. */
@@ -186,7 +201,8 @@ function boot(query: URLSearchParams): void {
     const able = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
     const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
-    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + (skill ? ' · the autopilot is driving' : '');
+    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + (skill ? ' · the autopilot is driving' : '')
+      + (altered.length ? ` · for testing: ${altered.join(', ')}; no best time is kept` : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
   const begin = (c: Choice): void => {
@@ -407,7 +423,7 @@ function boot(query: URLSearchParams): void {
     else if (r.phase === 'service') { repairs = new Set(); openRally('service'); }
     else {
       const total = rallyTime(r), key = rallyKeyOf(run.choice), was = bests.get(key);
-      const fresh = !skill && !at && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] });
+      const fresh = !skill && !untimed() && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] });
       resultNote = fresh ? (was ? `A new best · ${formatDelta(total - was.time)}` : 'A first best time') : was ? `Best ${formatTime(was.time)} · ${formatDelta(total - was.time)}` : '';
       openRally('result');
     }
@@ -443,7 +459,7 @@ function boot(query: URLSearchParams): void {
   // the gamepad's buttons, as the keys they stand for: on a screen the d-pad, A and B (and Start goes back); driving, A
   // is the handbrake, X fits a spare in a rally, and B opens the menu from a pause or after the finish
   const onScreen = (code: string) => (): string => screen || replay ? code : '';
-  const pad = createPad(), PAD_KEYS: Partial<Record<Button, () => string>> = {
+  const pad = createPad(curve), PAD_KEYS: Partial<Record<Button, () => string>> = {
     rb: () => screen ? '' : 'KeyE', lb: () => screen ? '' : 'KeyQ', y: () => screen ? '' : 'KeyC', x: () => screen ? '' : replay || race.phase === 'done' ? 'KeyV' : 'KeyF',
     back: () => screen ? '' : paused ? 'Enter' : 'KeyR',
     start: () => screen ? 'Escape' : replay ? 'Space' : race.phase === 'done' ? 'Enter' : 'KeyP',
@@ -477,7 +493,7 @@ function boot(query: URLSearchParams): void {
       if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
       else if (e.type === 'finish') {
-        const fresh = !skill && !at && !rally && bests.offer(run.key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
+        const fresh = !skill && !untimed() && !rally && bests.offer(run.key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than, 3);
         if (fresh) { freshBest = true; keepGhost(); }
       }

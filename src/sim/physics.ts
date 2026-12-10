@@ -107,12 +107,13 @@ export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos'
   & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant'> };
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
-export interface Options { aids: boolean; auto: boolean }
+/** `aid`, for testing (?aid in the address): the steering aid's share with a gamepad, in place of AID_PAD. */
+export interface Options { aids: boolean; auto: boolean; aid?: number }
 /** Where one wheel meets the ground, for the length of one substep. */
 interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
-const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
+export const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
 /** Of the slip angle at which the front tyres grip best, the share that the lock adds to what the corner needs. */
 export const LOCK_SLIP = 0.62;
 const MIN_SPEED_SCALE = 0.05;      // with next to no gravity nothing drives; the scale of the driver's speeds stops here, so that what divides by it stays finite
@@ -319,7 +320,7 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
     // beta: how far the front of the car is sliding sideways. Looking a moment ahead (the yaw rate) lets the
     // wheels come back to centre before the tail has swung through, so a slide does not turn into a tank-slapper.
     const yaw = vdot(c.w, c.up), vlat = vdot(c.vel, c.right) - sp.a * yaw;
-    const aid = (inp.analog ? AID_PAD : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
+    const aid = (inp.analog ? (opt.aid ?? AID_PAD) : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
     ang += aid; c.aid = aid;
   }
   c.steerAngle = clamp(ang + c.pull * smooth(2 * k, 12 * k, c.speed), -sp.maxLock, sp.maxLock);

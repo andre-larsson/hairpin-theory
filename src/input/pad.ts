@@ -20,19 +20,19 @@ export interface PadLike {
 export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
 export type Button = keyof typeof BUTTONS;
 
-/** The share of the stick's travel in the middle that does nothing, and the curve after it. */
-export const DEAD_ZONE = 0.1;
-const CURVE = 1.6;
+/** The share of the stick's travel in the middle that does nothing, and the curve after it: the power that the travel
+ *  past the dead zone is raised to (1, for testing with ?curve=1, is none). */
+export const DEAD_ZONE = 0.1, CURVE = 1.6;
 /** A trigger pressed less than this is not pressed: a worn trigger may rest a little above zero. */
 const TRIGGER_REST = 0.05;
 
 const clamp1 = (x: number): number => Math.max(-1, Math.min(1, x));
 
 /** What the pad says the driver does, or null if the driver is not touching it. */
-export function padInput(pad: PadLike): Input | null {
+export function padInput(pad: PadLike, curve = CURVE): Input | null {
   const x = pad.axes[0] ?? 0, button = (b: Button) => pad.buttons[BUTTONS[b]];
   const over = Math.max(0, (Math.abs(x) - DEAD_ZONE) / (1 - DEAD_ZONE));
-  const steer = clamp1(Math.sign(x) * over ** CURVE);
+  const steer = clamp1(Math.sign(x) * over ** curve);
   const trigger = (b: Button): number => { const v = button(b)?.value ?? 0; return v < TRIGGER_REST ? 0 : Math.min(1, v); };
   const throttle = trigger('rt'), brake = trigger('lt'), handbrake = !!button('a')?.pressed;
   if (!steer && !throttle && !brake && !handbrake) return null;
@@ -54,7 +54,8 @@ export interface Pad {
   poll(pads: readonly (PadLike | null)[]): { input: Input | null; pressed: Button[]; look: number | null; stick: number | null };
 }
 
-export function createPad(): Pad {
+/** A pad whose stick steers with the curve `curve` past its dead zone. */
+export function createPad(curve = CURVE): Pad {
   let was = new Set<Button>();
   return {
     poll(pads) {
@@ -63,7 +64,7 @@ export function createPad(): Pad {
       const now = new Set((Object.keys(BUTTONS) as Button[]).filter(b => pad.buttons[BUTTONS[b]]?.pressed));
       const pressed = [...now].filter(b => !was.has(b));
       was = now;
-      return { input: padInput(pad), pressed, look: padLook(pad), stick: pad.axes[0] ?? 0 };
+      return { input: padInput(pad, curve), pressed, look: padLook(pad), stick: pad.axes[0] ?? 0 };
     },
   };
 }

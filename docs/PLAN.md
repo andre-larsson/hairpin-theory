@@ -124,7 +124,8 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
 10. Options to switch things off [tool]. Keys of the address: `?aids=0`, `?aid=0.2` (the aid's share in place of
    `AID_PAD`), `?curve=1` (no curve after the dead zone). The page always drives with the aids (`{ aids: true }` in
    `src/main.ts`), and so does `tools/drive.ts`; only the reference has a race without them (`keys-no-aids`). A number
-   that becomes an option is read in the same place of the same expression, so that the reference holds.
+   that becomes an option is read in the same place of the same expression, so that the reference holds. Done on
+   2026-12-10, and `--aids 0`, `--aid` in `tools/drive.ts` (`docs/notes/testing.md`).
 11. A log of the hits [tool]. A hit (`CarEvent` in `physics.ts`) holds only its speed (`v`). Add what each hit broke
    and where it was, and list them after the stage ("12 m/s at 84 m: body +31%, flat FL, steering"). It answers step
    6's question of what the hits at the start of COL DESCENT did.
