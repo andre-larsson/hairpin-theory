@@ -144,10 +144,11 @@ test('the electric car has one gear: its motors turn with their axles, and with 
   assert.equal(shifts, 0, 'it stays in its gear');
   const rear = (c.wheel[2].omega + c.wheel[3].omega) / 2 * ELECTRIC.rear!.ratio * 60 / TAU;
   assert.ok(Math.abs(c.rpm / rear - 1) < 0.01 && c.speedF > 25, `${c.rpm} rpm, the rear motor's; ${c.speedF} m/s after 6 s`);
-  // let go at 30 m/s: the motors take back about a tenth of g, more than rolling does, and at the end the car stands
+  // let go at 30 m/s: the motors take back about a sixth of g, more than rolling does, and at the end the car stands
+  // (in all 2.0003 m/s in the second with the springs on gravel of 2026-12-10, 1.9993 with those before)
   const slow = (opt: Options, gear: number): number => { const e = electricAt(30, opt); e.gear = gear; for (let i = 0; i < 1 / H; i++) step(e, { steer: 0, throttle: 0, brake: 0, analog: true }, opt, H); return 30 - e.speedF; };
   const regen = slow({ aids: true, auto: false }, 1), coast = slow({ aids: true, auto: false }, 0);
-  assert.ok(regen > 0.8 && regen < 2 && regen > 2 * coast, `in a second it loses ${regen} m/s in gear and ${coast} m/s in neutral`);
+  assert.ok(regen > 0.8 && regen < 2.1 && regen > 2 * coast, `in a second it loses ${regen} m/s in gear and ${coast} m/s in neutral`);
   const e = electricAt(3, { aids: true, auto: false });
   for (let i = 0; i < 8 / H; i++) step(e, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: false }, H);
   assert.ok(Math.abs(e.speedF) < 0.05, 'from 3 m/s it rolls to a stop, and the motors do not drive it backward: ' + e.speedF);

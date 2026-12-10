@@ -24,7 +24,7 @@ import { EARTH } from '../src/sim/environment.ts';
 import type { Car, Options } from '../src/sim/physics.ts';
 import { GROUND, type Stage, type Surface } from '../src/sim/stage.ts';
 import { DEG } from '../src/sim/util.ts';
-import { CLASSIC, FRONT_DRIVE, RALLY_CAR, type CombustionVehicle, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, type CombustionVehicle, type Tyre, type TyreGrip, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step, straight } from './pad.ts';
 
 const H = 1 / 240, KMH = 1 / 3.6, MPH = 0.44704, G = 9.81;
@@ -156,8 +156,9 @@ interface Check { what: string; measure: () => number; band: readonly [low: numb
 function check(k: Check): void {
   const b = (x: number): string => String(+x.toPrecision(3));
   const band = k.band[1] === Infinity ? `at least ${b(k.band[0])}` : `${b(k.band[0])}–${b(k.band[1])}`;
-  test(`${k.what}: ${band}${k.unit ? ' ' + k.unit : ''} (${k.source})`, k.todo ? { todo: k.todo } : {}, () => {
+  test(`${k.what}: ${band}${k.unit ? ' ' + k.unit : ''} (${k.source})`, k.todo ? { todo: k.todo } : {}, t => {
     const x = k.measure();
+    t.diagnostic(`measured ${x.toFixed(4)}${k.unit ? ' ' + k.unit : ''}`);      // printed whether it passes or not
     assert.ok(x >= k.band[0] && x <= k.band[1], `${k.what}: ${x.toFixed(3)} ${k.unit}, outside ${band}`);
   });
 }
@@ -288,15 +289,17 @@ check({
 // front and rear and ride heights of 168 and 188 mm (24 February 2020); on tarmac 45 N/mm with little grip (25 February
 // 2020) to 55 front and 50 rear with good grip (25 March 2021), and ride heights of 107 to 110 and 132 to 134 mm. So a
 // tarmac spring is 2.25 to 2.75 times a gravel one, and the car sits 54 to 61 mm higher on gravel. The sheets give the
-// rate of the spring, not at the wheel; the ratio of the two setups of one car does not depend on it.
-check({
-  what: 'the four-wheel-drive car\'s front springs, tarmac over gravel', measure: () => RALLY_CAR.setups.tarmac.kf / RALLY_CAR.setups.gravel.kf, band: [45 / 20, 55 / 20], unit: '', source: 'Citroën Racing, Rally2 setups',
-  todo: 'measured 1.63: the game\'s gravel springs are stiff, or its tarmac ones soft, for a Rally2 car',
-});
-check({
-  what: 'the four-wheel-drive car, how much higher it sits on gravel than on tarmac', measure: () => 1000 * (RALLY_CAR.setups.gravel.cgH - RALLY_CAR.setups.tarmac.cgH), band: [54, 61], unit: 'mm', source: 'Citroën Racing, Rally2 setups',
-  todo: 'measured 40 mm',
-});
+// rate of the spring, not at the wheel; the ratio of the two setups of one car does not depend on it. Tuned to, since
+// 2026-12-10 (vehicle.ts, above RALLY_CAR): the game's cars had 1.63 and 40 mm, and are now set to the middle of these,
+// so these hold that every car keeps to them, not that they are right.
+for (const car of VEHICLES) {
+  check({
+    what: `the ${car.name.toLowerCase()} car's front springs, tarmac over gravel`, measure: () => car.setups.tarmac.kf / car.setups.gravel.kf, band: [45 / 20, 55 / 20], unit: '', source: 'Citroën Racing, Rally2 setups',
+  });
+  check({
+    what: `the ${car.name.toLowerCase()} car, how much higher it sits on gravel than on tarmac`, measure: () => 1000 * (car.setups.gravel.cgH - car.setups.tarmac.cgH), band: [54, 61], unit: 'mm', source: 'Citroën Racing, Rally2 setups',
+  });
+}
 
 // ---- 3. the model's coefficients against the literature ----
 //
@@ -340,7 +343,7 @@ check({
 // Starting up a hill on snow: the steepest grade from which road cars with two driven wheels start on packed snow, on
 // winter, studded and all-season tyres, 15 to 18% (Lu, Junge and Esch, 1995, as Scheibe, WSDOT WA-RD 551.1, 2002,
 // table 8, reproduces it). Worked out from the acceleration of traction tests on the level, not driven up a hill. The
-// game's cars with two driven wheels start on 26%, with no aids.
+// game's cars with two driven wheels start on 26 and 25% (rear and front), with no aids.
 for (const car of [CLASSIC, FRONT_DRIVE]) check({
   what: `the ${car.name.toLowerCase()} car starting up a hill on a snow road, steepest grade`, measure: () => steepestStart('snow', car, false), band: [0.18, Infinity], unit: '', source: 'Lu et al. 1995, via Scheibe 2002; road tyres',
 });

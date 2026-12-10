@@ -244,6 +244,13 @@ ridge-road in the electric car, as built (361.5 s, no reset) and slower, off the
 
 ## Limits
 
+- Measured on 2026-12-08, with the cars as they were. On 2026-12-10 the engines' braking became a half to two thirds
+  of what it was, and on gravel and snow the springs were made 0.65 of what they were (about three of the springs'
+  steps softer, as 1.15⁻³ is 0.66), the body 17.5 mm higher and the travel to the bump stops 0.2 m (`reference.md`,
+  "Validation").
+  The recommendation is still the car as built, which now has those springs, but the sweeps here were not driven
+  again: whether a step of springs or ride height from the new setups is a gain on gravel and snow is not measured.
+  The old springs on gravel are past the stiffest step, so the driver cannot set them.
 - The game's own drivers and the rivals go by `buildPace`, which knows no air, so for them a wing can only cost. A
   player who uses its grip saves up to 0.3% in Earth's air (0.4 s on crater-ring) and up to 1% in Titan's. If the pace learns the air, measure the wing again: `--air-pace` in `tools/drive.ts` is a copy of
   `buildPace` with the air in it, as `pace.ts` was on 2026-12-08, and does not follow a change there.

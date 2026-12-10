@@ -119,10 +119,11 @@ test('a battery low on charge gives the motors less, a full one takes back nothi
   assert.deepEqual(at(0), [0, 1]); assert.deepEqual(at(1), [1, 0]);
   const [give] = at(b.low / 2), [, take] = at((1 + b.high) / 2);
   assert.ok(Math.abs(give - 0.5) < 1e-12 && Math.abs(take - 0.5) < 1e-12);
-  const empty = settled(padVehicle(ELECTRIC, 'gravel'), AIRLESS);
-  empty.charge = 0;
-  for (let i = 0; i < 2 / H; i++) step(empty, { ...IDLE, throttle: 1 }, RAW, H);
-  assert.ok(empty.speed < 1e-6, 'an empty battery moves nothing');
+  // no more than the same car rolls in neutral, as its body still settles on its springs, by some micrometres a second
+  const empty = settled(padVehicle(ELECTRIC, 'gravel'), AIRLESS), free = settled(padVehicle(ELECTRIC, 'gravel'), AIRLESS);
+  empty.charge = 0; free.gear = 0;
+  for (let i = 0; i < 2 / H; i++) { step(empty, { ...IDLE, throttle: 1 }, RAW, H); step(free, { ...IDLE, throttle: 1 }, RAW, H); }
+  assert.ok(empty.speed < 1e-5 && Math.abs(empty.speed - free.speed) < 1e-7, `an empty battery moves nothing: ${empty.speed} m/s, in neutral ${free.speed}`);
   // full: coasting with the throttle closed, the motors take back nothing, as motors that take back nothing
   const coast = (v: ElectricVehicle, charge: number): number => {
     const k = settled(padVehicle(v, 'gravel'), AIRLESS);

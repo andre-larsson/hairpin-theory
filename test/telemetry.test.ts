@@ -72,7 +72,8 @@ test('the steering aid\'s share as an option: at the share as built the run is t
 });
 
 test('the hits: what each broke adds up to what the car has broken, and each is told in words', () => {
-  // into the trees at full throttle on half lock, then a drop of 4 m onto the road
+  // into the trees at full throttle on 0.3 of the lock, then a drop of 4 m onto the road (on half lock, as before the
+  // softer springs on gravel of 2026-12-10, the car goes another way and no hit flattens a tyre)
   const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true }), car = race.car, rec = createRecording(car);
   const hits: { hurt: Hurt; v: number; ground: boolean }[] = [];
   const step = (input: Input): void => {
@@ -80,7 +81,7 @@ test('the hits: what each broke adds up to what the car has broken, and each is 
     for (const e of race.events) if (e.type === 'hit') { assert.ok(e.hurt, 'every hit says what it did'); hits.push({ hurt: e.hurt, v: e.v, ground: !!e.ground }); }
     race.events.length = 0;
   };
-  for (let t = 0; t < 1200; t++) step({ steer: race.phase === 'run' && race.time > 2 ? 0.5 : 0, throttle: 1, brake: 0, analog: true });
+  for (let t = 0; t < 1200; t++) step({ steer: race.phase === 'run' && race.time > 2 ? 0.3 : 0, throttle: 1, brake: 0, analog: true });
   car.pos[1] += 4; car.vel = [0, 0, 0]; car.w = [0, 0, 0];
   for (let t = 0; t < 240; t++) step({ steer: 0, throttle: 0, brake: 1, analog: true });
   assert.ok(hits.some(h => !h.ground && broke(h.hurt)) && hits.some(h => h.ground && broke(h.hurt)), 'a tree and a landing each broke something');

@@ -279,6 +279,21 @@ const TYRE_HEAT: TyreHeat = {
  *  back with 25 N m and 0.011 per rpm, the other two with 20 and 0.009 (chosen): 1.4 to 2 times this. */
 const ENGINE_BRAKE = 15, ENGINE_BRAKE_RPM = 0.0052;
 
+/* The setups on gravel and snow, since 2026-12-10. Citroën Racing's base setups of its Rally2 car (raceandrally.com,
+ * the PDFs of 24 February 2020 for gravel, 25 February 2020 and 25 March 2021 for tarmac, read as text) have springs
+ * 2.25 to 2.75 times as stiff on tarmac as on gravel (20 N/mm front and rear on gravel; 45 to 55 front, 45 to 50 rear
+ * on tarmac) and the body 54 to 61 mm higher on gravel. The game's cars had 1.6 times and 40 mm (chosen). So each car's
+ * springs on gravel and snow are 0.65 of what they were, which makes 2.5 times on tarmac; its tarmac setup is as it was,
+ * as Citroën's tarmac springs are near the game's. Chosen besides: the anti-roll bars take up what the springs gave up
+ * of each axle's stiffness in roll (k + 2 arb), so the car leans and balances in a corner as before. Citroën's sheets
+ * set the bars "soft" on gravel and "hard" on tarmac, which says less stiffness in roll on gravel, but give no rate;
+ * with the bars 0.65 as well, as withTune does, the autopilot went off twice on mill-race and the driver with keys
+ * reset as often (81 times in 60 races, against 91). The dampers by the square root, so they damp the bounce as before
+ * (as withTune does); the body 17.5 mm higher on gravel and snow, which makes 57.5 mm, the middle of Citroën's; and
+ * the travel to the bump stops 0.2 m, 0.13 / 0.65, so that the stops are reached under the same load as before. With
+ * the stops 17.5 mm further down only, where they would stay as far below the body as on tarmac, the rear-wheel-drive
+ * car at the autopilot's speed bottomed in three of mill-race's four dips, and the driver with keys reset more. */
+
 /** Loose Gravel's car: a four-wheel-drive rally car with a turbo. `test/reference.test.ts` holds it to the reference. */
 export const RALLY_CAR: CombustionVehicle = {
   id: 'rally-car', name: 'Four-wheel drive', powertrain: 'combustion',
@@ -300,8 +315,8 @@ export const RALLY_CAR: CombustionVehicle = {
   bumpStop: 160000,
   setupGravity: 9.81,
   setups: {
-    gravel: { cgH: 0.5, kf: 32000, kr: 28000, cb: 2600, cr: 3700, bump: 0.13, arbF: 12000, arbR: 7000 },
-    snow: { cgH: 0.5, kf: 30000, kr: 26000, cb: 2500, cr: 3500, bump: 0.13, arbF: 11000, arbR: 6500 },
+    gravel: { cgH: 0.5175, kf: 20800, kr: 18200, cb: 2100, cr: 2980, bump: 0.2, arbF: 17600, arbR: 11900 },
+    snow: { cgH: 0.5175, kf: 19500, kr: 16900, cb: 2020, cr: 2820, bump: 0.2, arbF: 16250, arbR: 11050 },
     tarmac: { cgH: 0.46, kf: 52000, kr: 46000, cb: 3700, cr: 5000, bump: 0.09, arbF: 22000, arbR: 14000 },
   },
   tyres: {
@@ -334,8 +349,8 @@ export const CLASSIC: CombustionVehicle = {
   bumpStop: 150000,
   setupGravity: 9.81,
   setups: {
-    gravel: { cgH: 0.5, kf: 27000, kr: 23000, cb: 2200, cr: 3200, bump: 0.13, arbF: 11000, arbR: 4000 },
-    snow: { cgH: 0.5, kf: 25000, kr: 21500, cb: 2100, cr: 3000, bump: 0.13, arbF: 10000, arbR: 3500 },
+    gravel: { cgH: 0.5175, kf: 17550, kr: 14950, cb: 1770, cr: 2580, bump: 0.2, arbF: 15725, arbR: 8025 },
+    snow: { cgH: 0.5175, kf: 16250, kr: 13975, cb: 1690, cr: 2420, bump: 0.2, arbF: 14375, arbR: 7262.5 },
     tarmac: { cgH: 0.46, kf: 44000, kr: 38000, cb: 3200, cr: 4400, bump: 0.09, arbF: 20000, arbR: 9000 },
   },
   tyres: {
@@ -368,8 +383,8 @@ export const FRONT_DRIVE: CombustionVehicle = {
   bumpStop: 150000,
   setupGravity: 9.81,
   setups: {
-    gravel: { cgH: 0.5, kf: 31000, kr: 20000, cb: 2400, cr: 3400, bump: 0.13, arbF: 8000, arbR: 9000 },
-    snow: { cgH: 0.5, kf: 29000, kr: 19000, cb: 2300, cr: 3200, bump: 0.13, arbF: 7500, arbR: 8500 },
+    gravel: { cgH: 0.5175, kf: 20150, kr: 13000, cb: 1930, cr: 2740, bump: 0.2, arbF: 13425, arbR: 12500 },
+    snow: { cgH: 0.5175, kf: 18850, kr: 12350, cb: 1850, cr: 2580, bump: 0.2, arbF: 12575, arbR: 11825 },
     tarmac: { cgH: 0.46, kf: 50000, kr: 33000, cb: 3500, cr: 4700, bump: 0.09, arbF: 15000, arbR: 16000 },
   },
   tyres: {
@@ -410,8 +425,8 @@ export const ELECTRIC: ElectricVehicle = {
   bumpStop: 170000,
   setupGravity: 9.81,
   setups: {
-    gravel: { cgH: 0.47, kf: 36000, kr: 32000, cb: 2900, cr: 4100, bump: 0.13, arbF: 13000, arbR: 8000 },
-    snow: { cgH: 0.47, kf: 34000, kr: 30000, cb: 2800, cr: 3900, bump: 0.13, arbF: 12000, arbR: 7500 },
+    gravel: { cgH: 0.4875, kf: 23400, kr: 20800, cb: 2340, cr: 3310, bump: 0.2, arbF: 19300, arbR: 13600 },
+    snow: { cgH: 0.4875, kf: 22100, kr: 19500, cb: 2260, cr: 3140, bump: 0.2, arbF: 17950, arbR: 12750 },
     tarmac: { cgH: 0.43, kf: 59000, kr: 52000, cb: 4200, cr: 5600, bump: 0.09, arbF: 25000, arbR: 16000 },
   },
   tyres: {

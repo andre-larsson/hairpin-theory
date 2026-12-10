@@ -138,8 +138,33 @@ RS1800 (about 245 bhp, 19 cwt) with a fifth wheel at "just over 6 1/2 sec." in J
 at about the same mass, and is the quicker; the suspects are the game's tarmac tyre (1.05) against the tyres of 1975,
 and the start. Citroën Racing's base setups of a Rally2
 car (PDFs) have springs 2.25 to 2.75 times as stiff on tarmac as on gravel, and the car 54 to 61 mm higher on gravel;
-every game car has 1.6 times and 40 mm, todo. No figure was found for a car with front-wheel drive or an electric
-rally car that could be compared (the Opel Corsa-e Rally drives its front wheels with 100 kW).
+every game car had 1.6 times and 40 mm. Since 2026-12-10 the cars are set to the middle of these (2.5 times and
+57.5 mm; `vehicle.ts`, above `RALLY_CAR`), so the checks, on every car, are tuned to: they hold that the cars keep
+to them, not that they are right. Each check prints what it measured (`t.diagnostic`), so a figure quoted here can
+be read again from `node --test --test-reporter=tap test/validation.test.ts`. No figure was found for a car with front-wheel drive or an electric rally car that
+could be compared (the Opel Corsa-e Rally drives its front wheels with 100 kW).
+
+What the retune of 2026-12-10 changed, each part alone (`node tools/drive.ts`, whole races, each car set up for the
+world; the driver with keys crashes, so one race of it says little). The engines' braking, a half to two thirds of what it
+was: on Earth the autopilot's 32 races 0 to 0.8% quicker (median 0.5%), in rain 0 to 1.1%; the hottest brake, on
+col-descent, 395 to 439 °C, short of the 650 °C where the pads fade; the driver with keys at 0.85, resets 21 to 18 on
+Earth and 36 to 25 in rain. The springs on gravel and snow 0.65 of what they were, with anti-roll bars that keep each
+axle's stiffness in roll, the body 17.5 mm higher and the bump stops 0.2 m below it: the autopilot within 0.2% on
+Earth and in rain, and on Mars and the Moon within 0.6% and 1.6%; the driver with keys on the five gravel and snow
+stages, at 0.82, 0.85 and 0.88 (60 races), 0.7% slower at the median, with 91 resets against 61 (in 24 races against
+20). With the stops only 17.5 mm further down (0.1475 m, where they would stay as far below the body as on tarmac) the
+rear-wheel-drive car at the autopilot's speed bottomed in three of mill-race's four dips (its wheels carried up to
+1.54 times m (g + v²κ), against 1.25 before), and the driver with keys reset 117 times; with 0.2 m the most is 1.297,
+within the 1.3 that `test/road-parts.test.ts` allows, by 0.003. The other cars in those dips, with 0.2 m: the
+front-wheel-drive car stays off its stops (1.29 at most, against 1.24 before); the four-wheel-drive car bottoms in
+the first dip, at 1167 m, for 7 ticks (0.03 s; 1.60 times, against 1.17 before, when it stayed off them); the electric
+car bottoms there for 26 ticks, against 49 before. With 0.22 m the four-wheel-drive car stays off its stops there but
+still carries 1.48 times, and the electric car bottoms for 12 ticks; 0.2 m was kept. With the anti-roll bars 0.65 as
+well as the springs (as `withTune` softens both), so that the car is softer in roll too, the autopilot went off twice
+on mill-race in the four-wheel-drive car, and the driver with keys reset 81 times in the 60 races (against 91): the
+bars were kept as the springs' stiffness in roll. Nothing measured gives a rally car's stiffness in roll or its
+travel: those are chosen. In the reference, the autopilot's three times move by −1.4, −2.0 and −2.1 s with
+the engines' braking, and by 0, −0.016 and 0 s with the springs.
 
 **The coefficients.** Rolled down a slope in neutral at a walking pace, the four-wheel-drive car's resistance to
 rolling is 0.0132 on tarmac and 0.0221 on gravel: within Wong's table 1.1 (Theory of Ground Vehicles, 4th ed., from
@@ -159,7 +184,7 @@ or snow. Against road tyres the game's grip much more: braking from 50 km/h on a
 averages 0.70 g, where winter tyres in AutoBild's tests of 2019 and 2025 and AUTO ZEITUNG's of 2025 average 0.31 to
 0.43 g (worked out from the distances); on gravel on locked wheels 0.91 g, where Wong's table 1.2 (from Taborek, 1957)
 gives 0.6 at the peak and 0.55 sliding; up a hill on snow from a standstill the cars with two driven wheels start on
-26%, where Lu, Junge and Esch (1995, as Scheibe, WSDOT WA-RD 551.1, 2002, reproduces it) worked out 15 to 18% for road
+26 and 25% (rear and front; the same after the retune of 2026-12-10, below), where Lu, Junge and Esch (1995, as Scheibe, WSDOT WA-RD 551.1, 2002, reproduces it) worked out 15 to 18% for road
 cars on winter tyres. The user decided on 2026-12-10 that the game's tyres are rally tyres: they are not held to these
 figures, and the checks hold them only to grip at least as well as the best road tyre measured on the same ground
 (0.43 g on snow, 0.55 sliding on gravel, 18% up a hill on snow), which they do.
