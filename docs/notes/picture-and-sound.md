@@ -229,8 +229,9 @@ at 240 Hz with a plateau of 0.2 Np/m; with the classical absorption, it falls wi
 Perseverance measured (Maurice et al. 2022). The nitrogen of Titan has none, nor that of LHS 1140 b (NIST's
 properties at 1 bar and 250 K). The speed of sound is each gas's measured one (343 m/s at 293.15 K, 240 at 235 K,
 194 at 94 K), scaled by √(T/T₀) to `env.temperature`. Against Earth's open air: Mars −19.2 dB, losing above 10.7
-kHz; Titan +4.1 dB; LHS 1140 b +0.28 dB; a dome +0.04 dB. The engine fires at rpm/60 × cylinders/2 (`CYLINDERS` in
-`voices.ts`), and is silent where `engineRuns` is false. Its note is the firing and its orders through a low-pass at
+kHz; Titan +4.1 dB; LHS 1140 b +0.28 dB; a dome +0.04 dB. The engine is the engine model (below) where the browser can run it, and otherwise a synth. The
+synth's engine fires at rpm/60 × cylinders/2 (`CYLINDERS` in `voices.ts`), and is silent where `engineRuns` is
+false. Its note is the firing and its orders through a low-pass at
 2.5 orders of the firing with the throttle closed and 7 at full load. Its combustion noise is a band at the firing's
 third order, 0.12 of the note at full load and none with the throttle closed, and it comes as a burst at each firing
 (`firingPulses` in `mix.ts`): between the firings there is none, so the noise carries the engine's rhythm. The
@@ -260,3 +261,61 @@ the speed goes from 1.5 to 10 m/s, so the sound there is steady. Louder than the
 tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz with Q 12), 5 dB(A) under the note;
 on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at
 25 to 30 m/s, a roar that fills 2 to 12 kHz.
+
+### The engine model
+
+Asked by the user on 2026-12-10, as a model of the engine for the sound only, after weighing a gas-dynamics engine in
+the physics and keeping the physics as it is. `src/audio/engine-model.ts` works out the engine sample by sample at the
+audio's rate; `engine-worklet.ts` runs it in an AudioWorklet, which Vite bundles (`?worker&url` in `main.ts`, which
+hands its address to `createSound`). It reads the revs, the charge and the burn that `mix.ts` works out from `Seen`
+(the throttle, the boost, the redline, the oxygen, the coolant), so a replay sounds as the run did. `src/sim/` is not
+touched and the reference is unchanged. Where the module cannot load or the worklet fails (`processorerror`), the
+synth above plays, as it does in the tests' fake contexts; `sound.ready()` says which.
+
+What it does. Each cylinder (geometry and firing order in `voices.ts`, a slider-crank with a rod 3.3 cranks long)
+closes on the charge, burns it from 10° before the top to 40° after, and opens its exhaust valve 50° before the bottom
+at a pressure of charge × (1 + 4 × burn) in units of the pipe's. The gas that expands isentropically from there to the
+pipe's pressure blows down, as choked flow empties a volume through the valves' curtain (at the rate A c Φ/V, with A
+growing as the valves lift over 60°); the piston then pushes out its swept volume. With the fuel cut and the throttle closed the cylinder opens below the pipe's
+pressure and the pipe's gas flows in. Each cylinder's flow goes down its primary and its collector's pipe at the speed
+of sound in the hot gas (600 K with the fuel cut to 1150 K at full load), the flows meet, pass a turbine (the rally car:
+a low-pass at 400 Hz) and a silencer (a second-order low-pass at 1.2 to 1.8 kHz), and ring in the tail pipe between
+the silencer's box (which sends a wave back at −0.6) and the open end (−1 for long waves, less as ka grows). The flow
+out of the open end radiates as its rate of change. Through the car goes the gas's torque on the crank, from each
+cylinder's pressure through the compression, the burn and the blowdown. The cycles differ at random (2% of the burn at
+full load, 8% at idle) and the cylinders by up to 3%. Each engine is scaled to the same level at 6000 rpm with the
+throttle open and no boost (the silencers are taken to meet one noise limit); its level otherwise is the model's own.
+In `mix.ts` the charge is 0.3 with the throttle closed and 1 open, times 1/(1 − 0.4) at the rally car's full boost;
+the fuel is cut above the redline and, with the throttle closed, above 1.6 times the idle, coming back as the revs
+fall to 1.3 times it.
+Chosen, as said where each is: the engines (2.0 L each, as the engine braking takes them) and their pipes, the valve
+timing, the heat's factor 4 (an estimate from the fuel's heat; spark-ignition engines open at 4 to 6 times, from
+memory of Heywood), the temperatures, the filters, the spread and the COV (from memory), the charge closed.
+
+What each car has of its own. The front car's 4-2-1 of equal lengths gives only the firing orders (the test finds
+nothing between them but rounding, < 1e-9 of the power); the rally car's unequal primaries, and cylinders that differ,
+give the orders between. The V6's banks fire in turn and their pipes differ by 0.4 m, so each bank's own orders, 1.5,
+4.5, 7.5… times the crank, are heard, which equal pipes would cancel.
+
+Measured. `test/engine-model.test.ts` holds it to the slider-crank, to the gas out in a cycle (the isentropic
+blowdown plus the swept volume, within 1%, also when it flows back), to choked flow's rate as the valves lift, to the delay down a pipe
+(√(γRT), within a sample), to the tail's resonances at k c/2L, to the spectra above, and to its level: NORMAL_RMS at
+the reference, louder with the charge from 0.6 up and against a closed throttle, louder with the revs to 6000, silent
+at rest, and at most 16 times NORMAL_RMS over what the mix can ask (9.7 at the most, measured). Four errors put in on
+purpose (1/1.4 for 1/γ, 343 m/s in the pipes, the box's reflection with the wrong sign, the valve's lift integrated
+wrong) each failed a test. In Node the model takes 10 to 17 ms of a core for each second of sound. The gains in `mix.ts` (0.19 through the car, 0.32 through
+the air) were set by offline renders in headless Chrome of the engine alone, against the synth, with the keys driver on
+NORTH CUT: with the throttle open the model is on average +1.2 dB(A) (rally car), +0.4 (classic) and +0.5 (front) of
+the synth at the same revs, from −2.4 to +4.4; with it closed and the fuel cut it is quieter than the synth, −4.2, −8.5
+and −1.9, as an engine is that burns nothing. The renders are in
+`out/engine-model/` (each car before and after, the whole sound and the engine alone). From idle to full charge at the
+redline its exhaust spans 35 to 41 dB (unweighted). Seen in headless Chrome 158 and Firefox 161 on the built site:
+the page's first key loads the module and makes the engine's node, with no error; the built module, rendered with
+the revs and the burn moved, follows them (a four at 7000 rpm fires at 233 Hz) to the same level in both, and a node
+that is retired falls silent. Not seen: Safari, a phone, a slow machine. The user listened to the renders on 2026-12-10 and found it slightly
+better than the synth.
+
+Not done: the intake's noise, the valvetrain's and the gears' noise, the turbo's whoosh and its blow-off, overrun
+crackle (fuel that burns in the pipe), waves that go back up the primaries (the pipes are delays, and only the tail
+rings), the silencer as a chamber of its own (it is a low-pass), the pipes' cooling along their length, the pressure of
+the air outside (the model works in units of it, and air.ts takes the air's own part).

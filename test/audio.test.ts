@@ -6,12 +6,12 @@ import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
 import { REFRACTORY, TURBO_BLADE_PASS, createMixer, firingPulses, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
-import { CYLINDERS, DEFAULT_CYLINDERS, MOTOR_SOUNDS } from '../src/audio/voices.ts';
+import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { GROUND, STAGES, type Note, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
-import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, breath, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { launch, makePad, padCar } from './pad.ts';
 
@@ -160,6 +160,34 @@ test('a four-stroke engine fires at rpm/60 · cylinders/2, and its revs and its 
   assert.equal(at(4000, 0).grain, 0);
   assert.ok(at(4000, 1).grain > at(4000, 0.5).grain && at(4000, 0.5).grain > 0);
   assert.ok(Math.abs(at(4000, 1).grainHz - 3 * 4000 / 60 * 4 / 2) < 1e-9);
+});
+
+test('the engine model is told the charge (a third of the air\'s pressure with the throttle closed, the air\'s with it open, and the boost on top, as much more as the torque the turbo gives) and the burn (none with the fuel cut, on the overrun and above the redline)', () => {
+  const at = (vehicle: Vehicle, rpm: number, throttle: number, boost = 0, env: Environment = EARTH) => {
+    const c = carIn(vehicle, env, { rpm, throttle });
+    c.boost = boost;
+    return voicesOf(c, env).engine;
+  };
+  const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-12, `${what}: ${a} against ${b}`);
+  near(at(FRONT_DRIVE, 4000, 0).charge, 0.3, 'closed');
+  near(at(FRONT_DRIVE, 4000, 1).charge, 1, 'open');
+  near(at(FRONT_DRIVE, 4000, 0.5).charge, 0.65, 'half open');
+  near(at(RALLY_CAR, 5000, 1, 0).charge, 1, 'the turbo not yet spun up');
+  near(at(RALLY_CAR, 5000, 1, 1).charge, 1 / (1 - RALLY_CAR.turbo), 'full boost: 0.4 of the torque waits for it');
+  assert.equal(at(RALLY_CAR, RALLY_CAR.idle, 0).burn, 1, 'idling, it burns its fuel');
+  assert.equal(at(RALLY_CAR, 1.6 * RALLY_CAR.idle + 1, 0).burn, 0, 'on the overrun the fuel is cut');
+  assert.equal(at(RALLY_CAR, 5000, 0.5).burn, 1);
+  assert.equal(at(RALLY_CAR, RALLY_CAR.redline + 10, 1).burn, 0, 'and above the redline');
+  const thin = { ...EARTH, oxygen: EARTH.oxygen / 2 };
+  near(at(RALLY_CAR, 5000, 1, 0, thin).burn, breath(RALLY_CAR, thin.oxygen), 'in air with half the oxygen, as much less as the torque');
+  // each car its voice; none for the electric car, nor where the engine does not run
+  for (const v of [RALLY_CAR, CLASSIC, FRONT_DRIVE]) assert.equal(at(v, 3000, 1).voice, ENGINE_VOICES[v.id]);
+  assert.equal(voicesOf(carIn(ELECTRIC, EARTH), EARTH).engine.voice, null);
+  const moon = at(RALLY_CAR, 3000, 1, 0, MOON);
+  assert.ok(moon.voice === null && moon.model.air === 0 && moon.model.body === 0);
+  // the model makes its own level from the revs and the charge: its gains go only with the air
+  assert.deepEqual(at(RALLY_CAR, RALLY_CAR.idle, 0).model, at(RALLY_CAR, 7000, 1, 1).model);
+  near(at(RALLY_CAR, 3000, 1, 0, underDome(MARS)).model.air / at(RALLY_CAR, 3000, 1).model.air, airOf(underDome(MARS)).level / airOf(EARTH).level, 'a dome');
 });
 
 test('the noise of the combustion comes in a burst at each firing, and between the firings there is none', () => {
@@ -361,6 +389,94 @@ test('with WebAudio, every parameter it is given is a number, and pausing and mu
   } finally { delete g.SpeechSynthesisUtterance; }
 });
 
+test('where the page gives the engine model\'s module and the browser runs worklets, a node of the model plays each engine; a new car gets a new node, and if the model fails the synth plays again', async () => {
+  const { createSound } = await import(new URL('../src/audio/sound.ts', import.meta.url).href) as { createSound: (o?: object) => SoundLike & { ready(): Promise<boolean> } };
+  const modules: string[] = [], nodes: FakeWorklet[] = [], outs: { exhaust?: { gain: { value: number } }; mounts?: { gain: { value: number } } } = {};
+  class FakeWorklet {
+    messages: unknown[] = []; disconnected = false; onprocessorerror: (() => void) | null = null;
+    port = { postMessage: (m: unknown) => { this.messages.push(m); } };
+    // `from`: the value a parameter had when it was first moved, which the node starts at
+    parameters = new Map(['rpm', 'charge', 'burn'].map(n => [n, { value: 0, from: undefined as number | undefined, setTargetAtTime(v: number) { this.from ??= this.value; this.value = v; } }]));
+    name: string; options: { numberOfInputs: number; outputChannelCount: number[]; processorOptions: { voice: unknown; gains: { air: number; body: number } } };
+    constructor(_ctx: unknown, name: string, options: FakeWorklet['options']) { this.name = name; this.options = options; nodes.push(this); }
+    connect(to: unknown) { return to; }
+    disconnect() { this.disconnected = true; }
+  }
+  const base = fakeContext(false), ctx = Object.assign(base, {
+    audioWorklet: { addModule: (url: string) => { modules.push(url); return Promise.resolve(); } },
+    createChannelSplitter: () => ({ connect: (to: { gain: { value: number } }, channel: number) => { if (channel === 0) outs.exhaust = to; else outs.mounts = to; return to; }, disconnect: () => {} }),
+  });
+  const g = globalThis as { AudioWorkletNode?: unknown };
+  g.AudioWorkletNode = FakeWorklet;
+  try {
+    const sound = createSound({ context: () => ctx, speech: null, engine: 'engine-worklet.js' });
+    sound.start();
+    assert.equal(await sound.ready(), true);
+    assert.deepEqual(modules, ['engine-worklet.js']);
+    sound.update(carIn(RALLY_CAR, EARTH, { rpm: 5000, throttle: 1 }), EARTH, 1 / 60, []);
+    assert.equal(nodes.length, 1);
+    const [first] = nodes, o = first!.options;
+    assert.ok(o.numberOfInputs === 0 && o.outputChannelCount[0] === 2, 'no inputs, and the exhaust and the firing out');
+    assert.equal(o.processorOptions.voice, ENGINE_VOICES['rally-car']);
+    assert.ok(o.processorOptions.gains.air > 0 && o.processorOptions.gains.body > 0 && Number.isFinite(o.processorOptions.gains.air), 'the gains measured');
+    assert.deepEqual(['rpm', 'charge', 'burn'].map(n => first!.parameters.get(n)!.value), [5000, 1, 1]);
+    assert.deepEqual(['rpm', 'charge', 'burn'].map(n => first!.parameters.get(n)!.from), [5000, 1, 1], 'the node starts where the engine is');
+    assert.ok(outs.exhaust!.gain.value > 0 && outs.mounts!.gain.value > 0, 'heard through the air and through the car');
+    // the same car keeps its node; another car gets its own, and the first stops
+    sound.update(carIn(RALLY_CAR, EARTH, { rpm: 6000 }), EARTH, 1 / 60, []);
+    assert.equal(nodes.length, 1);
+    const late = first!.onprocessorerror;
+    sound.update(carIn(CLASSIC, EARTH, { rpm: 6000 }), EARTH, 1 / 60, []);
+    assert.equal(nodes.length, 2);
+    assert.ok(first!.disconnected && first!.messages.length === 1, 'the first node stops');
+    // an error that the first node raises after it was retired leaves the second as it is
+    assert.equal(first!.onprocessorerror, null);
+    late?.();
+    sound.update(carIn(CLASSIC, EARTH, { rpm: 6000 }), EARTH, 1 / 60, []);
+    assert.ok(!nodes[1]!.disconnected && nodes.length === 2, 'the second node plays on');
+    // the electric car has no engine: no node
+    sound.update(carIn(ELECTRIC, EARTH), EARTH, 1 / 60, []);
+    assert.ok(nodes[1]!.disconnected && nodes.length === 2);
+    // a model that fails is dropped, and none is made again: the synth plays
+    sound.update(carIn(FRONT_DRIVE, EARTH), EARTH, 1 / 60, []);
+    assert.equal(nodes.length, 3);
+    nodes[2]!.onprocessorerror?.();
+    assert.ok(nodes[2]!.disconnected);
+    sound.update(carIn(RALLY_CAR, EARTH), EARTH, 1 / 60, []);
+    assert.equal(nodes.length, 3);
+    for (const [what, value] of ctx.log) assert.ok(Number.isFinite(value), what + ' is ' + value);
+    // once the model has failed, every gain of the synth is where it is in a sound that never had the model
+    const failing = fakeContext(false), never = fakeContext(false);
+    const a = createSound({ context: () => Object.assign(failing, { audioWorklet: ctx.audioWorklet, createChannelSplitter: ctx.createChannelSplitter }), speech: null, engine: 'engine-worklet.js' });
+    const b = createSound({ context: () => never, speech: null, engine: null });
+    a.start(); b.start();
+    assert.equal(await a.ready(), true);
+    const front = carIn(FRONT_DRIVE, EARTH, { rpm: 4000, throttle: 1 });
+    a.update(front, EARTH, 1 / 60, []); b.update(front, EARTH, 1 / 60, []);
+    const synth = never.gainValues(), silenced = failing.gainValues().slice(0, synth.length);
+    assert.ok(synth.some((v, i) => v > 0 && silenced[i] === 0), 'while the model plays, the synth\'s engine is silent');
+    nodes.at(-1)!.onprocessorerror?.();
+    for (let i = 0; i < 3; i++) { a.update(front, EARTH, 1 / 60, []); b.update(front, EARTH, 1 / 60, []); }
+    assert.deepEqual(failing.gainValues().slice(0, never.gainValues().length), never.gainValues());
+    // a node that cannot be made: the synth plays, and the rest of the sound goes on
+    const throwing = createSound({ context: () => Object.assign(fakeContext(false), { audioWorklet: ctx.audioWorklet, createChannelSplitter: ctx.createChannelSplitter }), speech: null, engine: 'engine-worklet.js' });
+    g.AudioWorkletNode = class { constructor() { throw new Error('no processor of that name'); } };
+    throwing.start();
+    assert.equal(await throwing.ready(), true);
+    const errors: unknown[] = [], error = console.error;
+    console.error = (...a: unknown[]) => { errors.push(a); };
+    try { for (let i = 0; i < 3; i++) throwing.update(carIn(RALLY_CAR, EARTH), EARTH, 1 / 60, ROUGH); } finally { console.error = error; }
+    assert.deepEqual(errors, []);
+    // where the page gives no module, or the browser has no worklets, the synth plays
+    for (const [options, worklet] of [[{ engine: null }, FakeWorklet], [{ engine: 'engine-worklet.js' }, undefined]] as const) {
+      g.AudioWorkletNode = worklet;
+      const other = createSound({ context: () => Object.assign(fakeContext(false), { audioWorklet: ctx.audioWorklet }), speech: null, ...options });
+      other.start();
+      assert.equal(await other.ready(), false);
+    }
+  } finally { delete g.AudioWorkletNode; }
+});
+
 test('the co-driver keeps up: a call that waits behind another when a new one comes is dropped, with the one being said', async () => {
   const { createSound } = await import(new URL('../src/audio/sound.ts', import.meta.url).href) as { createSound: (o?: object) => SoundLike };
   // a voice that says one call at a time, and keeps the others waiting, as the browser's does
@@ -417,7 +533,7 @@ function fakeContext(broken: boolean) {
       gain: param(kind + '.gain'), frequency: param(kind + '.frequency'), Q: param(kind + '.Q'), threshold: param('threshold'),
       knee: param('knee'), ratio: param('ratio'), attack: param('attack'), release: param('release'), type: '', buffer: null, loop: false,
     };
-    if (kind === 'gain') { const g: number[] = []; gains.push(g); (n.gain as { setTargetAtTime: (v: number) => void }).setTargetAtTime = (v: number) => { log.push(['gain', v]); g.push(v); }; }
+    if (kind === 'gain') { const g: number[] = [], p = n.gain as { value: number; setTargetAtTime: (v: number) => void }; gains.push(g); p.setTargetAtTime = (v: number) => { log.push(['gain', v]); g.push(v); p.value = v; }; }
     return n;
   };
   return {
@@ -426,6 +542,8 @@ function fakeContext(broken: boolean) {
     sampleRate: 48000, destination: {},
     /** The values given to the first gain made, which is the master's. */
     master: () => gains[0],
+    /** The last value given to each gain, in the order they were made (0 for one never moved). */
+    gainValues: () => gains.map(g => g.at(-1) ?? 0),
     createGain: () => node('gain'), createBiquadFilter: () => node('filter'), createOscillator: () => node('oscillator'),
     createBufferSource: () => node('source'), createDynamicsCompressor: () => node('compressor'),
     createBuffer: (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),

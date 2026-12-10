@@ -1,5 +1,8 @@
 // The sound, played with WebAudio: mix.ts says what the driver hears, and this plays it, synthesised (no audio
-// files). The co-driver speaks with the browser's speech synthesis, as if on the intercom.
+// files). The co-driver speaks with the browser's speech synthesis, as if on the intercom. The engine is the engine
+// model (engine-model.ts) in an AudioWorklet (engine-worklet.ts) where the page gives its module and the browser can
+// run it: its exhaust goes the way through the air, its firing the way through the car. Until the module is in, or
+// where it cannot be, a synth of the firing and its orders plays in its place.
 //
 //   source ─┬─ body gain ─ low-pass (BODY_CUTOFF) ────────────────────┬─ master ─ compressor ─ speakers
 //           └─ air gain ── high shelf and low-pass (the air outside) ──┘
@@ -13,7 +16,8 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
-import { BODY_CUTOFF, GRAIN_Q, createMixer, firingPulses, type Band, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
+import { ENGINE_PROCESSOR, normalGains, type EngineVoice, type Gains } from './engine-model.ts';
+import { BODY_CUTOFF, GRAIN_Q, createMixer, firingPulses, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -27,6 +31,9 @@ export interface Sound {
   readonly muted: boolean;
   /** For a new race: the co-driver stops, and if the sound was paused it goes on. */
   reset(): void;
+  /** Whether the engine model plays: once the sound has started, this settles when its module is in (true) or will
+   *  not be (false). An offline render waits for it. */
+  ready(): Promise<boolean>;
 }
 
 export interface SoundOptions {
@@ -34,6 +41,8 @@ export interface SoundOptions {
   context?: (() => BaseAudioContext) | null;
   /** The speech synthesis: by default the browser's. Null for none. */
   speech?: SpeechSynthesis | null;
+  /** The address of engine-worklet.ts as the page serves it. None: the synth plays the engine. */
+  engine?: string | null;
 }
 
 /** The level of everything together, before the compressor. */
@@ -57,13 +66,14 @@ export function createSound(options: SoundOptions = {}): Sound {
       run(() => {
         if (graph) return;
         const ctx = options.context !== undefined ? options.context?.() ?? null : browserContext();
-        if (ctx) graph = buildGraph(ctx);
+        if (ctx) graph = buildGraph(ctx, options.engine ?? null);
       });
       state();
     },
     pause(on) { paused = on; if (on) voice?.stop(); state(); },
     mute(on) { muted = on; if (on) voice?.stop(); state(); },
     reset() { mixer.reset(); voice?.stop(); paused = false; state(); },
+    ready() { return graph?.ready ?? Promise.resolve(false); },
     update(car, env, dt, events) {
       if (!started || paused) return;
       let mix: Mix;
@@ -117,6 +127,7 @@ function createVoice(synth: SpeechSynthesis | null): Voice {
 // ---- the graph ----
 
 interface Graph {
+  readonly ready: Promise<boolean>;
   apply(mix: Mix): void;
   state(paused: boolean, muted: boolean): void;
   close(): void;
@@ -135,7 +146,7 @@ const STRIKES: Record<ImpactKind, { thump: [f0: number, f1: number, tau: number]
   click: { thump: [700, 600, 0.005], noise: [3200, 1.5, 0.004], crack: 0.5 },
 };
 
-function buildGraph(ctx: BaseAudioContext): Graph {
+function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   const nyquist = ctx.sampleRate / 2, top = nyquist * 0.9, sources: AudioScheduledSourceNode[] = [], last = new WeakMap<AudioParam, number>();
   const hz = (f: number): number => clamp(f, 1, top);
   /** Moves a parameter to a value, smoothly; a value that is not a number is left out, as WebAudio would throw. */
@@ -198,6 +209,49 @@ function buildGraph(ctx: BaseAudioContext): Graph {
   pulse.connect(pulseDepth).connect(grainGain.gain);
   let cylinders = 0, depth = 0;
 
+  // ---- the engine model, where the module is in: a node for each engine's voice, its exhaust through the air and its
+  // firing through the car; the synth above is silent while it plays, and plays again if it fails ----
+  const Worklet = (globalThis as { AudioWorkletNode?: typeof AudioWorkletNode }).AudioWorkletNode;
+  let modelIn = false, modelFailed = false;
+  let model: { voice: EngineVoice; node: AudioWorkletNode; parts: AudioNode[]; exhaust: GainNode; mounts: GainNode; rpm?: AudioParam; charge?: AudioParam; burn?: AudioParam } | null = null;
+  let ready: Promise<boolean> = Promise.resolve(false);
+  if (engineModule && Worklet) {
+    try { ready = ctx.audioWorklet.addModule(engineModule).then(() => (modelIn = true), () => false); } catch { /* no worklets here */ }
+  }
+  const gainsOf = new WeakMap<EngineVoice, Gains>();
+  /** Retires the model's node: an error that it raises later does not touch its successor, and its processor stops
+   *  and closes its port (engine-worklet.ts), so that both can go. */
+  const dropModel = (): void => {
+    if (!model) return;
+    const m = model;
+    model = null;
+    m.node.onprocessorerror = null;
+    try { m.node.port.postMessage('stop'); } catch { /* closed already */ }
+    for (const n of m.parts) n.disconnect();
+  };
+  /** Makes the model's node for an engine's voice if there is none for it, starting at its revs, charge and burn:
+   *  false where the model cannot play. */
+  const useModel = (e: EngineSound): boolean => {
+    const voice = e.voice;
+    if (!voice || !modelIn || modelFailed || !Worklet) { dropModel(); return false; }
+    if (model?.voice === voice) return true;
+    dropModel();
+    let gains = gainsOf.get(voice);
+    if (!gains) { gains = normalGains(voice, ctx.sampleRate); gainsOf.set(voice, gains); }
+    let node: AudioWorkletNode;
+    // a node that cannot be made leaves the synth to play, and the rest of the sound as it is
+    try { node = new Worklet(ctx, ENGINE_PROCESSOR, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { voice, gains } }); } catch { modelFailed = true; return false; }
+    const split = ctx.createChannelSplitter(2), exhaust = gain(), mounts = gain();
+    node.connect(split); split.connect(exhaust, 0); split.connect(mounts, 1);
+    exhaust.connect(shelf); mounts.connect(body);
+    node.onprocessorerror = () => { if (model?.node !== node) return; modelFailed = true; dropModel(); };
+    const params = node.parameters, rpm = params.get('rpm'), charge = params.get('charge'), burn = params.get('burn');
+    // the first block already has the engine as it is, not the parameters' defaults
+    for (const [p, v] of [[rpm, e.rpm], [charge, e.charge], [burn, e.burn]] as const) if (p && Number.isFinite(v)) p.value = v;
+    model = { voice, node, parts: [node, split, exhaust, mounts], exhaust, mounts, rpm, charge, burn };
+    return true;
+  };
+
   const turbo = tone();
   // ---- the electric car: a whine for each motor, the inverter's tone and its two sidebands ----
   const whine = motorWave(ctx), motors = [tone(whine), tone(whine)];
@@ -224,9 +278,16 @@ function buildGraph(ctx: BaseAudioContext): Graph {
   };
 
   return {
+    ready,
     apply(mix) {
       set(shelf.frequency, hz(mix.air.shelfHz)); set(shelf.gain, mix.air.shelfDb); set(airLow.frequency, hz(mix.air.cutoff));
-      const e = mix.engine;
+      const e = mix.engine, modelled = useModel(e);
+      if (model && modelled) {
+        if (model.rpm) set(model.rpm, e.rpm, 0.015);
+        if (model.charge) set(model.charge, e.charge, 0.02);
+        if (model.burn) set(model.burn, e.burn, 0.01);
+        set(model.exhaust.gain, e.model.air); set(model.mounts.gain, e.model.body);
+      }
       if (e.cylinders !== cylinders) {
         cylinders = e.cylinders;
         if (cylinders > 0) {
@@ -240,7 +301,7 @@ function buildGraph(ctx: BaseAudioContext): Graph {
       const g = e.grain * makeUp(e.grainHz, GRAIN_Q);
       set(grainBand.frequency, hz(e.grainHz)); set(grainGain.gain, g); set(pulseDepth.gain, g * depth);
       set(engineTone.frequency, hz(e.tone));
-      setWays(engine, e);
+      setWays(engine, e, modelled ? 0 : 1);
       turbo.apply(mix.turbo);
       motors[0]!.apply({ freq: mix.motors[0].whine, body: mix.motors[0].body, air: mix.motors[0].air });
       motors[1]!.apply({ freq: mix.motors[1].whine, body: mix.motors[1].body, air: mix.motors[1].air });
@@ -256,6 +317,7 @@ function buildGraph(ctx: BaseAudioContext): Graph {
       set(master.gain, muted ? 0 : VOLUME, 0.05);
     },
     close() {
+      dropModel();
       for (const s of sources) try { s.stop(); } catch { /* it had not started */ }
       const live = ctx as AudioContext;
       try { if (typeof live.close === 'function') live.close().catch(() => {}); } catch { /* closed already */ }

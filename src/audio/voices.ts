@@ -3,6 +3,7 @@
 
 import type { GroundZone } from '../sim/stage.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
+import type { EngineVoice } from './engine-model.ts';
 
 /** The cylinders of each combustion car's engine, by vehicle id. A four-stroke engine fires each cylinder once in two
  *  turns of the crank, so it fires rpm/60 · cylinders/2 times a second. Chosen to suit each car:
@@ -13,6 +14,43 @@ import type { Vehicle } from '../sim/vehicle.ts';
 export const CYLINDERS: Readonly<Record<string, number>> = { 'rally-car': 4, classic: 6, front: 4 };
 /** For a combustion car that is not in the table. */
 export const DEFAULT_CYLINDERS = 4;
+
+/** Each combustion car's engine and exhaust as the engine model (engine-model.ts) hears them, by vehicle id. The
+ *  vehicles have no displacement: each engine is taken as 2.0 L, as the engine braking takes them (vehicle.ts), and
+ *  the rest is chosen to suit the car, as engines of their kind are built:
+ *  - rally-car: a turbocharged four of 86 × 86 mm, compression 9, firing 1-3-4-2, its four primaries into the turbine
+ *    unequal (0.30 and 0.38 m, as a cast manifold has them);
+ *  - classic: an even-firing V6 of 86 × 57 mm with no turbo, compression 10, firing 1-4-2-5-3-6 so that the banks
+ *    take turns, each bank's three primaries (0.6 m) into a collector, and the two banks' pipes meeting at the
+ *    silencer, one 0.4 m longer than the other;
+ *  - front: a four of 86 × 86 mm with no turbo, compression 11, firing 1-3-4-2, a 4-2-1 header of equal lengths
+ *    (0.75 m primaries, 1 and 4 together and 2 and 3, 0.45 m secondaries).
+ *  The silencers are taken to be made to the same noise limit (a rally's rules set one), so the model scales each
+ *  engine to the same level at its reference (NORMAL_RMS at REFERENCE in engine-model.ts). */
+export const ENGINE_VOICES: Readonly<Record<string, EngineVoice>> = {
+  'rally-car': {
+    bore: 0.086, stroke: 0.086, compression: 9, firing: [0, 540, 180, 360],
+    primary: [0.30, 0.38, 0.38, 0.30], group: [0, 0, 0, 0], groupPipe: [0],
+    tail: 0.6, tailDiameter: 0.065, turbine: 400, silencer: 1500,
+  },
+  classic: {
+    bore: 0.086, stroke: 0.057, compression: 10, firing: [0, 240, 480, 120, 360, 600],
+    primary: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6], group: [0, 0, 0, 1, 1, 1], groupPipe: [0.9, 1.3],
+    tail: 0.5, tailDiameter: 0.055, turbine: 0, silencer: 1200,
+  },
+  front: {
+    bore: 0.086, stroke: 0.086, compression: 11, firing: [0, 540, 180, 360],
+    primary: [0.75, 0.75, 0.75, 0.75], group: [0, 1, 1, 0], groupPipe: [0.45, 0.45],
+    tail: 0.5, tailDiameter: 0.055, turbine: 0, silencer: 1800,
+  },
+};
+/** For a combustion car that is not in the table: a four with no turbo and a 4-1 header of equal lengths. */
+export const DEFAULT_ENGINE_VOICE: EngineVoice = {
+  bore: 0.086, stroke: 0.086, compression: 10, firing: [0, 540, 180, 360],
+  primary: [0.6, 0.6, 0.6, 0.6], group: [0, 0, 0, 0], groupPipe: [0.5],
+  tail: 0.5, tailDiameter: 0.055, turbine: 0, silencer: 1500,
+};
+export const engineVoiceOf = (v: Vehicle): EngineVoice | null => v.powertrain === 'combustion' ? ENGINE_VOICES[v.id] ?? DEFAULT_ENGINE_VOICE : null;
 
 /** An electric car's motors: the pole pairs of each (both axles' motors alike) and the frequency at which its
  *  inverter switches. A motor's currents, and the forces between its stator and its rotor, turn at the electrical

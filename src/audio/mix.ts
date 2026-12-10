@@ -17,7 +17,8 @@ import { batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns,
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
-import { GROUND_SOUNDS, cylindersOf, motorSoundOf, type MotorSound } from './voices.ts';
+import type { EngineVoice } from './engine-model.ts';
+import { GROUND_SOUNDS, cylindersOf, engineVoiceOf, motorSoundOf, type MotorSound } from './voices.ts';
 
 /** How loud a source comes to the driver: through the car, and through the air outside. */
 export interface Paths { body: number; air: number }
@@ -40,6 +41,13 @@ export interface EngineSound extends Paths {
   /** The noise of the combustion, a band about `grainHz` as sharp as GRAIN_Q, which comes in a burst with each
    *  firing: its level as a share of the engine's tones. 0 with the throttle closed. */
   grain: number; grainHz: number;
+  /** For the engine model (engine-model.ts), where the browser can run it; the fields above are for the synth that
+   *  plays where it cannot. The engine's voice (voices.ts), null for none; its revs; the charge, the pressure in the
+   *  intake as a share of the air's outside; and how much of it burns, 0 to 1. */
+  voice: EngineVoice | null; rpm: number; charge: number; burn: number;
+  /** How loud the model's exhaust comes through the air, and its firing through the car. Its output carries the revs
+   *  and the load already, so these do not change with them. */
+  model: Paths;
 }
 export interface MotorVoice extends Paths {
   /** The electrical frequency, rpm/60 · pole pairs, Hz. 0 for an axle with no motor. */
@@ -100,6 +108,17 @@ const REV_EXPONENT = 1.25, CLOSED_THROTTLE = 0.4;
 /** The engine's low-pass, as orders of the firing: this many with the throttle closed, and this many more at full
  *  load. Chosen: the sound in the cabin is the firing and its first few orders, with the rest held back. */
 const TONE_CLOSED = 2.5, TONE_LOAD = 4.5;
+/** The engine model's output is NORMAL_RMS at full throttle at 6000 rpm (engine-model.ts): these are its gains,
+ *  through the car and through the air on Earth. Chosen so that the model is about as loud as the synth was at the
+ *  same revs and load (measured in offline renders; see the notes). */
+const MODEL_BODY = 0.19, MODEL_AIR = 0.32;
+/** The charge with the throttle closed: an engine at idle draws its intake down to some 30 kPa, a third of the air's
+ *  pressure (chosen, as remembered). With the throttle open it is the air's, and boost adds to it. */
+const CHARGE_CLOSED = 0.3;
+/** With the throttle closed, the fuel is cut on the overrun, as engines cut it to save it: all of it above CUT_FROM
+ *  times the idle, none below CUT_TO times it, and a share between, as the revs fall (chosen; an engine's unit cuts
+ *  and restores it with a step between such revs, which the model's smoothing of the burn would round anyway). */
+const CUT_FROM = 1.6, CUT_TO = 1.3;
 /** The noise of the combustion at full load, as a share of the engine's tones, its centre as orders of the firing,
  *  and its sharpness. Chosen: well under the tones, so that the engine is heard as a note with a rasp and not as a
  *  rush of air. Each firing gives a burst of it (firingPulses, below), so it carries the engine's rhythm. */
@@ -136,6 +155,7 @@ const REGEN_FADE = 300;
 /** Earth's air on Earth, which the wind's level is measured against. */
 const EARTH_OPEN = airOf(EARTH);
 const SILENT_TONE: Tone = { freq: 0, body: 0, air: 0 };
+const SILENT_ENGINE: EngineSound = { cylinders: 0, cycle: 0, fire: 0, load: 0, tone: 0, grain: 0, grainHz: 0, body: 0, air: 0, voice: null, rpm: 0, charge: 0, burn: 0, model: { body: 0, air: 0 } };
 const SILENT_MOTOR: MotorVoice = { whine: 0, drive: 0, regen: 0, body: 0, air: 0 };
 
 /** The pressure of the wind's noise in an air, as a share of Earth's at WIND_SPEED, before WIND_AIR and the cap.
@@ -171,15 +191,23 @@ function runs(sp: Vehicle, env: Environment): boolean {
 function engineSound(car: Seen, env: Environment, level: number): { engine: EngineSound; turbo: Tone } {
   const sp = car.spec, cylinders = cylindersOf(sp);
   // an engine that cannot burn its fuel in this air does not turn, and makes no sound
-  if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { cylinders, cycle: 0, fire: 0, load: 0, tone: 0, grain: 0, grainHz: 0, body: 0, air: 0 }, turbo: SILENT_TONE };
+  if (sp.powertrain !== 'combustion' || !runs(sp, env)) return { engine: { ...SILENT_ENGINE, cylinders }, turbo: SILENT_TONE };
   const rpm = Math.max(0, car.rpm), cycle = rpm / 120;
   // the fuel is cut above the redline; below it, every stroke burns what the throttle and the air let in
   const load = rpm > sp.redline ? 0 : clamp(car.throttle, 0, 1) * breath(sp, env.oxygen) * coolantShare(car.parts.coolant);
   const a = (rpm / sp.redline) ** REV_EXPONENT * (CLOSED_THROTTLE + (1 - CLOSED_THROTTLE) * load), fire = cycle * cylinders;
+  // for the model: the throttle opens the intake to the air outside and the turbo adds its boost, as much more as the
+  // torque it gives; the fuel is cut above the redline and on the overrun, and the air's oxygen and a hot engine burn
+  // less of the charge, as they give less torque
+  const thr = clamp(car.throttle, 0, 1);
+  const turbo = clamp(sp.turbo, 0, 0.8), charge = (CHARGE_CLOSED + (1 - CHARGE_CLOSED) * thr) * (1 + turbo / (1 - turbo) * clamp(car.boost, 0, 1));
+  const cut = (1 - smooth(0, 0.05, thr)) * smooth(CUT_TO * sp.idle, CUT_FROM * sp.idle, rpm);
+  const burn = rpm > sp.redline ? 0 : (1 - cut) * breath(sp, env.oxygen) * coolantShare(car.parts.coolant);
   return {
     engine: {
       cylinders, cycle, fire, load, tone: clamp(fire * (TONE_CLOSED + TONE_LOAD * load), 150, 4000),
       grain: GRAIN * load, grainHz: GRAIN_ORDER * fire, body: ENGINE_BODY * a, air: ENGINE_AIR * a * level,
+      voice: engineVoiceOf(sp), rpm, charge, burn, model: { body: MODEL_BODY, air: MODEL_AIR * level },
     },
     turbo: sp.turbo > 0 ? turboWhistle(sp.turbo, car.boost, level) : SILENT_TONE,
   };

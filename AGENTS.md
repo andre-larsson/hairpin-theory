@@ -24,7 +24,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 - `src/sim/` (stage, land, car, physics, pace) and `src/game/` (race rules, fixed step, best times, the driver's settings for the page, the choice, the menu's screens, the chart of the worlds, a stage's route and the recommended setup as data, rally, rivals, daily and own stages, the record of a run and its replay, the ghost) run in Node with no browser. They import nothing from outside themselves: no DOM, no Node API, no package. `tsconfig.headless.json` has neither DOM nor Node types, so `npm run check` fails on such a name there.
 - `src/render/` (three.js), `src/audio/`, `src/input/` and `src/ui/` may import sim and game, and not each other. `src/main.ts` puts them together; `src/check.ts` is the smoke's race. `test/layers.test.ts` holds the import rules; a new folder under `src/` needs a line there.
-- In render, only `gl.ts`, `stage-view.ts`, `car-view.ts` and `view.ts` are three.js, and `textures.ts` draws with a 2D canvas. The rest (meshes, models, the light, the camera, the dust, the rain, the glass) is numbers and typed arrays, so the tests run it. In audio, only `sound.ts` is WebAudio. In input, `keys.ts` and `pointer.ts` listen to the browser; `pad.ts` and `look.ts` are numbers. Keep a new part's arithmetic out of the file that touches the browser.
+- In render, only `gl.ts`, `stage-view.ts`, `car-view.ts` and `view.ts` are three.js, and `textures.ts` draws with a 2D canvas. The rest (meshes, models, the light, the camera, the dust, the rain, the glass) is numbers and typed arrays, so the tests run it. In audio, only `sound.ts` and `engine-worklet.ts` (the engine model on the audio thread) are WebAudio. In input, `keys.ts` and `pointer.ts` listen to the browser; `pad.ts` and `look.ts` are numbers. Keep a new part's arithmetic out of the file that touches the browser.
 - The race says what happened as events (`race.events`) and never shows or sounds anything. Whoever shows the race reads the events and empties the list; the recorder reads them first and leaves them.
 - What draws or sounds a car takes a `Seen` (`physics.ts`), not a `Car`: the fields that the picture and the sound read. A replay fills a `Seen` from its record. A field that a view starts to read must be named in `Seen`, and the replay (`game/replay.ts`) must then say where it gets it: from the record, or from the car that drove.
 
@@ -46,7 +46,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - The car: `src/sim/vehicle.ts` (the numbers, `setUpFor`, `withWing`, `withTune`, `withBuild`), `src/sim/physics.ts` (the step, damage, heat, the battery), `src/sim/soil.ts`, `src/sim/pace.ts` (the reference speeds, which the autopilot and the rivals go by), `src/sim/environment.ts` (the worlds, the weather and the hours).
 - The race: `src/game/race.ts`; a rally: `rally.ts`; rivals: `rivals.ts`; the record and the replay: `replay.ts`; the ghost and its store: `ghost.ts`.
 - The picture: `src/render/light.ts` (each world's light), `gl.ts` (the shaders), `models.ts` (the car, its cabin, the scenery), `camera.ts`, `glass.ts` (the panes, the wiper, the drops), `dust.ts`, `rain.ts`, `far-land.ts`, `view.ts`.
-- The sound: `src/audio/mix.ts` (the numbers), `air.ts` (the gases), `sound.ts`.
+- The sound: `src/audio/mix.ts` (the numbers), `air.ts` (the gases), `engine-model.ts` (the engine, sample by sample) and `voices.ts` (each car's engine and pipes), `sound.ts`.
 
 ## Notes by topic (`docs/notes/`)
 

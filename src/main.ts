@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // The page: puts the layers together and runs the frame loop. A bare address opens on the menu (src/game/menu.ts, drawn
 // by src/ui/menu.ts over the whole page), where the driver chooses the event, the world, the stage, the car, its setup,
 // the weather and the hour, with the picture of the choice behind it; an address that names any of them, or asks for
@@ -63,6 +64,8 @@ import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
 } from './game/rally.ts';
 import { createSound } from './audio/sound.ts';
+// the engine model's AudioWorklet: Vite bundles the module and gives its address
+import engineModule from './audio/engine-worklet.ts?worker&url';
 import { STEP, createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
 import { createLook } from './input/pointer.ts';
@@ -175,7 +178,7 @@ function boot(query: URLSearchParams): void {
   };
   // the sound: what the driver hears (src/audio/). It starts on the first key or click, as browsers ask, and it is
   // handed the race's events of each frame, which tick() gathers before it empties the list.
-  const sound = createSound(), heard: RaceEvent[] = [];
+  const sound = createSound({ engine: engineModule }), heard: RaceEvent[] = [];
   /** The sound is still while nothing moves: a hidden page, a pause, a screen, a replay that is stopped. One rule,
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused));
