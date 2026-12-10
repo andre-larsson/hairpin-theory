@@ -10,6 +10,9 @@ Each step has a tag for what it touches:
 - [reference]: the driving stays, but the reference holds what changes (rival times, calls), so it is recorded
   again.
 - [driving]: the reference is recorded again and `BEST_VERSION` goes up, so best times and ghosts start over.
+- [tool]: a way to look at the driving, for testing. The reference and the best times stay as they are: a field that
+  `physics.ts` writes for it leaves the arithmetic as it is (`npm run record -- --check`), and an option that changes
+  how the car drives keeps no best time or ghost, as `?at` does.
 
 ## The playtest of 2026-12-09
 
@@ -105,6 +108,43 @@ The user drove with a gamepad on an RTX 4090, in Chrome and Firefox. The sound w
    decide whether damage is too harsh.
 7. Rivals [reference]. More of them, some easy to beat for an average player.
 8. The steering wheel [look]. Draw it from the stick, not from the front wheels.
+
+## Tools for testing the handling, in order
+
+Added on 2026-12-10, at the user's request, from options suggested for debugging the handling and the physics. 9 and
+10 are for the gamepad's twitch near the centre and for step 8; 11 is for step 6; 13 is for the grip on Mars, the Moon
+and Titan; 14 is for step 7. What each would read was read from the code on 2026-12-10.
+
+9. The steering chain [tool]. Four bars on the HUD, in a mode for testing: the stick as it is held; after the dead
+   zone and the curve (`DEAD_ZONE` 0.1 and `CURVE` 1.6 in `src/input/pad.ts`); the steering after its smoothing
+   (`car.steer`); and the front wheels' angle (`car.steerAngle`), which has the steering aid's correction in it
+   (`AID_PAD` 0.4, `AID_KEYS` 0.85 in `physics.ts`). The aid's own correction is a local of the step (`ang +=` where
+   `opt.aids` is read): to show it, the step writes it to a field of the car.
+10. Options to switch things off [tool]. Keys of the address: `?aids=0`, `?aid=0.2` (the aid's share in place of
+   `AID_PAD`), `?curve=1` (no curve after the dead zone). The page always drives with the aids (`{ aids: true }` in
+   `src/main.ts`), and so does `tools/drive.ts`; only the reference has a race without them (`keys-no-aids`). A number
+   that becomes an option is read in the same place of the same expression, so that the reference holds.
+11. A log of the hits [tool]. A hit (`CarEvent` in `physics.ts`) holds only its speed (`v`). Add what each hit broke
+   and where it was, and list them after the stage ("12 m/s at 84 m: body +31%, flat FL, steering"). It answers step
+   6's question of what the hits at the start of COL DESCENT did.
+12. A telemetry mode of the HUD [tool], behind a key or `?debug`. For each wheel: its load, its slip as a friction
+   circle (`slipX` along and `slipY` across, each over the slip at the tyre's peak; `slip`, their length, is 1 at the
+   peak, where the force is greatest), its suspension's travel
+   (`comp`) and its tyre's temperature. For the car: the speed, the yaw rate, the rpm and the gear. The record of a run
+   keeps each wheel's `comp`, `angle`, `load`, `slip`, `slipX` and `slipY` (`src/game/replay.ts`), so a replay can
+   show the same and be scrubbed to the moment a spin starts.
+13. The forces inside the step [tool]. The tyres' forces (`Fl`, `Fs`), the grip's limit (`fmax`), the downforce and
+   the drag (`down`, `kd`) and the wing's lift are locals of the step in `physics.ts`. Written to fields of the car,
+   the telemetry can show the grip's limit against the weight on each wheel, which makes "less grip on Mars" a number.
+14. The speed against the reference speeds [tool]. The car's speed beside `race.pace.vref` at the same place along the
+   stage, as a line on the HUD or a chart after the stage: where a driver loses time to the pace, and so to the
+   rivals. The page gives the car to the tools (`window.hairpin.car()`) but not the race.
+15. Slow motion while driving [tool]. `?slow=0.25`, and a key that goes on one tick (1/60 s, `STEP`) while paused. A
+   replay can already run at a quarter of the speed.
+16. A trace of a run as a file [tool]. In Node, `tools/drive.ts --trace out/run.csv`: chosen fields of one race at each
+   tick (it keeps only the most, the least and the totals now). In the page, the record of a run as a file. Both hold
+   the car's states, never its inputs: inputs replayed on another engine end kilometres away (AGENTS.md:
+   Determinism). Two traces, from before and after a change, drawn together, show what the change did to the handling.
 
 ## Decisions for the user
 
