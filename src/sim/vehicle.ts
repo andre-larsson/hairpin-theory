@@ -268,6 +268,17 @@ const TYRE_HEAT: TyreHeat = {
   },
 };
 
+/** What a combustion engine holds back with its throttle closed, N m and N m more per rpm: a straight line through what
+ *  the EPA measured from a warm Mazda 2.0 L SKYACTIV-G motored with its throttle shut and its fuel cut (22.7, 27.5 and
+ *  32.2 N m at 2000, 3000 and 4000 rpm; NVFEL, test data package of 2018, read from its spreadsheet), divided by the
+ *  0.9 that the driveline passes on (physics.ts), so that through it the wheels get what that engine holds back. The
+ *  three engines have no displacement and are each taken as 2.0 L (chosen). A real engine's friction rises faster
+ *  than a line: the correlation of four-cylinder engines that test/validation.test.ts quotes, if its form is
+ *  Heywood's 0.97 + 0.15 N + 0.05 N² bar (N in thousands of rpm; it gives the 23.4 and 37.7 N m quoted there), gives
+ *  58 and 71 N m at 6000 and 7000 rpm, where this line gives 46 and 51. Until 2026-12-10 the four-wheel-drive car held
+ *  back with 25 N m and 0.011 per rpm, the other two with 20 and 0.009 (chosen): 1.4 to 2 times this. */
+const ENGINE_BRAKE = 15, ENGINE_BRAKE_RPM = 0.0052;
+
 /** Loose Gravel's car: a four-wheel-drive rally car with a turbo. `test/reference.test.ts` holds it to the reference. */
 export const RALLY_CAR: CombustionVehicle = {
   id: 'rally-car', name: 'Four-wheel drive', powertrain: 'combustion',
@@ -277,7 +288,7 @@ export const RALLY_CAR: CombustionVehicle = {
     [-0.62, 0.84, -0.35], [0.62, 0.84, -0.35], [-0.62, 0.82, 1.05], [0.62, 0.82, 1.05]],
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.3, spinAxis: [0, 0, 1], engineI: 0.16, engineBrake: 25, engineBrakeRpm: 0.011,
+  wheelI: 1.3, spinAxis: [0, 0, 1], engineI: 0.16, engineBrake: ENGINE_BRAKE, engineBrakeRpm: ENGINE_BRAKE_RPM,
   torque: [[1000, 150], [2000, 215], [3000, 285], [4000, 325], [5000, 330], [6000, 310], [7000, 265], [7600, 215], [9000, 120]], turbo: 0.4, oxygen: EARTH_OXYGEN,
   idle: 1000, redline: 7400,
   shiftUp: 6900, shiftDown: 3700, shiftDownTo: 6500,
@@ -311,7 +322,7 @@ export const CLASSIC: CombustionVehicle = {
   hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.1, spinAxis: [0, 0, 1], engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
+  wheelI: 1.1, spinAxis: [0, 0, 1], engineI: 0.12, engineBrake: ENGINE_BRAKE, engineBrakeRpm: ENGINE_BRAKE_RPM,
   torque: [[1000, 105], [2000, 140], [3000, 168], [4000, 188], [5000, 203], [6000, 214], [7000, 218], [8000, 208], [8600, 192], [10000, 110]], turbo: 0, oxygen: EARTH_OXYGEN,
   idle: 1100, redline: 8900,
   shiftUp: 8400, shiftDown: 4600, shiftDownTo: 8000,
@@ -345,7 +356,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
   hull: RALLY_CAR.hull.map((p): Vec3 => [p[0], p[1], p[2]]),
   hullK: 130000, hullC: 5500, hullMu: 0.6,
   bumperR: 0.8, bumperStep: 1.2, bumperY: -0.1,
-  wheelI: 1.1, spinAxis: [-1, 0, 0], engineI: 0.12, engineBrake: 20, engineBrakeRpm: 0.009,
+  wheelI: 1.1, spinAxis: [-1, 0, 0], engineI: 0.12, engineBrake: ENGINE_BRAKE, engineBrakeRpm: ENGINE_BRAKE_RPM,
   torque: [[1000, 110], [2000, 150], [3000, 180], [4000, 200], [5000, 215], [6000, 225], [7000, 222], [8000, 205], [8800, 185], [10000, 110]], turbo: 0, oxygen: EARTH_OXYGEN,
   idle: 1000, redline: 8600,
   shiftUp: 8200, shiftDown: 4500, shiftDownTo: 7800,

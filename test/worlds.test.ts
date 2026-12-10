@@ -51,8 +51,9 @@ test('an engine that burns its fuel in the air runs only where the air has the o
   }
   // under a dome of Earth's air every engine runs, in the world's gravity
   for (const car of VEHICLES) for (const env of WORLDS) assert.ok(engineRuns(setUpFor(car, env.gravity), underDome(env)), `${car.id} under a dome on ${env.id}`);
-  // the engine gives less torque in thinner air, until it cannot turn itself: for this car below about a quarter of Earth's oxygen
-  assert.ok(engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.3 }) && !engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.25 }));
+  // the engine gives less torque in thinner air, until it cannot turn itself: for this car below (15 + 0.0052 × 1000)
+  // / (0.9 × 150) of Earth's oxygen, its friction at idle over its torque there, about a seventh
+  assert.ok(engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.151 }) && !engineRuns(RALLY_CAR, { ...EARTH, oxygen: EARTH.oxygen * 0.149 }));
 });
 
 test('a car set up for another gravity rests as high, with as much travel left, as it does on the gravity it was made for', () => {

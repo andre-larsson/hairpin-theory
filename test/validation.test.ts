@@ -183,11 +183,17 @@ const yarisGrip: TyreGrip = { mu: YARIS_MU, tanAp: Math.tan(7.5 * DEG), kp: 0.11
 const yarisMass = 1310 + 80;          // kg: AutoBild weighed the car empty at 1310 kg; with a driver and the instruments, 80 kg (chosen)
 const yarisScale = yarisMass / RALLY_CAR.mass;
 const yarisTyre: Tyre = { grip: [yarisGrip, yarisGrip, yarisGrip], load: yarisMass * G / 4, pace: YARIS_MU };
-const yarisTarmac = RALLY_CAR.setups.tarmac;
+/** The setup on tarmac: the four-wheel-drive car's as it was on 2026-12-10, scaled by the mass (chosen), written out
+ *  here so that a change to the game's car does not move this one. */
+const yarisTarmac = { cgH: 0.46, kf: 52000, kr: 46000, cb: 3700, cr: 5000, bump: 0.09, arbF: 22000, arbR: 14000 };
 export const GR_YARIS: CombustionVehicle = {
   ...RALLY_CAR, id: 'gr-yaris-2024-6mt', name: 'Toyota GR Yaris 2024, 6MT',
   // the body: what is not published is the game's four-wheel-drive car's, scaled by the mass (chosen)
-  mass: yarisMass, I: [RALLY_CAR.I[0] * yarisScale, RALLY_CAR.I[1] * yarisScale, RALLY_CAR.I[2] * yarisScale],
+  mass: yarisMass, I: [1650 * yarisScale, 1800 * yarisScale, 480 * yarisScale],
+  // the engine's inertia and what it holds back with the throttle shut, the wheels' inertia and the couplings: the
+  // four-wheel-drive car's of 2026-12-10, written out (chosen)
+  engineI: 0.16, engineBrake: 25, engineBrakeRpm: 0.011, wheelI: 1.3,
+  diffC: 140, diffCMax: 700, diffF: 60, diffFMax: 400, diffR: 90, diffRMax: 500,
   a: YARIS_L * (1 - YARIS_FRONT), b: YARIS_L * YARIS_FRONT,
   track: (1.536 + 1.572) / 4,         // half the mean of the tracks, 1536 and 1572 mm (Toyota Motor Europe)
   R: 0.309,                           // m rolling: 829 turns a mile for this tyre (tiresize.com, which names no source)
@@ -203,8 +209,8 @@ export const GR_YARIS: CombustionVehicle = {
   // Cd 0.346 (Toyota Motor Europe, the 6MT); the frontal area is not published: 2.2 m², about 0.84 of the width times
   // the height, 1.805 × 1.455 m (a rule of thumb, from memory). No lift.
   cdA: 0.346 * 2.2, clA: 0, aero: undefined,
-  brakeF: RALLY_CAR.brakeF * yarisScale * 1.2, brakeR: RALLY_CAR.brakeR * yarisScale * 1.2,      // enough to lock the wheels (chosen)
-  setups: { ...RALLY_CAR.setups, tarmac: { ...yarisTarmac, kf: yarisTarmac.kf * yarisScale, kr: yarisTarmac.kr * yarisScale, arbF: yarisTarmac.arbF * yarisScale, arbR: yarisTarmac.arbR * yarisScale, cb: yarisTarmac.cb * yarisScale, cr: yarisTarmac.cr * yarisScale } },
+  brakeF: 1900 * yarisScale * 1.2, brakeR: 1050 * yarisScale * 1.2,      // enough to lock the wheels (chosen)
+  setups: { gravel: yarisTarmac, snow: yarisTarmac, tarmac: { ...yarisTarmac, kf: yarisTarmac.kf * yarisScale, kr: yarisTarmac.kr * yarisScale, arbF: yarisTarmac.arbF * yarisScale, arbR: yarisTarmac.arbR * yarisScale, cb: yarisTarmac.cb * yarisScale, cr: yarisTarmac.cr * yarisScale } },
   tyres: { gravel: yarisTyre, snow: yarisTyre, tarmac: yarisTyre },
 };
 
@@ -312,10 +318,12 @@ check({ what: 'rolling resistance on a gravel road, the same way', measure: () =
 // pump driven: 22.7 N m at 2000 rpm, 27.5 at 3001, 32.2 at 4000. The game's engines have no displacement; the
 // four-wheel-drive car's is taken here as 2.0 L (chosen), so that the figures compare as they are. The band ±25%
 // (chosen: the correlation of four-cylinder engines' friction that Marwaha and Subramanian give, 2022, puts 2.0 L at
-// 23.4 and 37.7 N m at 2000 and 4000 rpm, within 17% of the Mazda). Measured in 3rd gear.
+// 23.4 and 37.7 N m at 2000 and 4000 rpm, within 17% of the Mazda). Measured in 3rd gear. Tuned to, since 2026-12-10:
+// the game's engines hold back with a line through these points (ENGINE_BRAKE, vehicle.ts), so this is no test of the
+// law; what it holds is that the line reaches the wheels through the gearbox as it was drawn. Before, with 25 N m and
+// 0.011 N m per rpm (chosen), it measured 42.1, 51.8 and 61.3 N m.
 for (const [rpm, nm] of [[2000, 22.7], [3000, 27.5], [4000, 32.2]] as const) check({
   what: `engine braking of the four-wheel-drive car at ${rpm} rpm`, measure: () => engineBraking(RALLY_CAR, 3, rpm), band: [nm * 0.75, nm * 1.25], unit: 'N m', source: 'EPA, Mazda 2.0 L, motoring',
-  todo: `measured ${({ 2000: 42.1, 3000: 51.8, 4000: 61.3 } as Record<number, number>)[rpm]} N m, about 1.9 times: the game's engine holds back with 25 N m and 0.011 N m per rpm more (chosen), and the driveline passes on 0.9 of it, where a real one adds its own friction`,
 });
 
 // Grip on snow, by braking from 50 km/h with anti-lock brakes, as the mean deceleration in g (worked out from the

@@ -26,8 +26,9 @@ export interface BestTimes {
 // comes into it, found by a search along the line (to a micrometre, but where the ground steps: driving.md), and not
 // from two reads of the ground, which pressed it in too far on a slope it leant over (2026-12-10; in the sweeps of
 // driving.md, 12 of the autopilot's 122 races changed, by -0.2 to +0.9% of the pace, and 74 of the 122 of the keys'
-// driver at 0.85).
-export const BEST_VERSION = 'v8';
+// driver at 0.85). v9: the engines hold back less with the throttle closed, by a line through what the EPA measured of
+// a 2.0 L engine, a half to two thirds of what they did (2026-12-10; on Earth the autopilot's 32 races are 0 to 0.8% quicker).
+export const BEST_VERSION = 'v9';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

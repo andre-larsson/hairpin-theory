@@ -13,7 +13,8 @@ none; `underDome(world)`, the world's gravity with Earth's air) and `src/sim/veh
 (a) weight, drag and downforce use the environment as it is, and a combustion engine's torque the oxygen of its air:
 in proportion to it, up to the oxygen it is tuned for (`vehicle.oxygen`; no more above it, which its fuel system would
 not give), as `car.breath`; the pace's power alike. An engine runs where that torque at idle is more than its own
-friction there (`engineRuns` in `physics.ts`: about a quarter of Earth's oxygen for these engines); `createRace`
+friction there (`engineRuns` in `physics.ts`: a seventh to a fifth of Earth's oxygen for these engines, since their friction is the EPA's
+line of 2026-12-10, see `ENGINE_BRAKE` in `vehicle.ts`; with the friction before it, about a quarter); `createRace`
 refuses a car whose engine does not run, `makeCar` does not, so a test can put any car anywhere. (b) A number that
 Loose Gravel chose for the driver on Earth is written as chosen and scaled, so that on Earth the scale is exactly 1:
 by `gravity / CALIBRATION_GRAVITY` the 10 m/s² of the steering lock; by its square root (`car.speedScale`), which is

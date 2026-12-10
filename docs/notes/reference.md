@@ -144,10 +144,13 @@ rally car that could be compared (the Opel Corsa-e Rally drives its front wheels
 **The coefficients.** Rolled down a slope in neutral at a walking pace, the four-wheel-drive car's resistance to
 rolling is 0.0132 on tarmac and 0.0221 on gravel: within Wong's table 1.1 (Theory of Ground Vehicles, 4th ed., from
 Bosch; read in Wiley's excerpt of the chapter), 0.0114 to 0.0173 on sealed roads (with DeRaad's spread, quoted there)
-and 0.02 (rolled gravel) to 0.05 (an unpaved road). Its engine holds back with 42, 52 and 61 N m at 2000, 3000 and
+and 0.02 (rolled gravel) to 0.05 (an unpaved road). Its engine held back with 42, 52 and 61 N m at 2000, 3000 and
 4000 rpm (measured in 3rd gear against neutral, at the crankshaft): 1.9 times what the EPA measured from a warm
 Mazda 2.0 L with its throttle shut and its fuel cut (22.7, 27.5 and 32.2 N m; the test data package of 2018, read
-from its spreadsheet), todo. The game's engines have no displacement; this takes 2.0 L. The bands of the rolling
+from its spreadsheet). The game's engines have no displacement; this takes 2.0 L. Since 2026-12-10 every engine
+holds back with a line through the EPA's points (`ENGINE_BRAKE`, `vehicle.ts`), and measures 22.8, 27.4 and 32.0 N m:
+the check is tuned to, and holds only that the line reaches the wheels as drawn. Above 4000 rpm nothing measured
+holds it; a friction correlation rises faster than the line (71 N m at 7000 rpm against 51, see `ENGINE_BRAKE`). The bands of the rolling
 resistance catch 20% less of it and not 20% more (Wong's range is wide); the engine braking's ±25% and the bands of
 the game's cars were not checked for what they catch.
 
