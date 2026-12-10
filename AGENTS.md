@@ -58,6 +58,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - `hud.md`: the HUD and the brief, what each shows and when, the keys by the device, and what was seen.
 - `menu.md`: the menu's screens, keys and look, and what was seen; `menu-atlas.md`: the chart of the worlds; `menu-route.md`: a stage's route; `menu-recommend.md`: the recommended setup and what was measured for it.
 - `cameras-replays-ghosts.md`: the cameras and the look, the cabin and its glass, the record of a run, the replay, the ghost and its store.
+- `testing.md`: the tools for testing the handling (steps 9 to 16 of `docs/PLAN.md`): the testing mode (`?debug`, T) and what it shows, the options that switch things off, the hits, the trace of a run.
 - `film.md`: the trailer, its scenes, cameras, cuts and title, and its options.
 - A note's "see" names a section of any note. "The plan's step", in code and in the notes, is a step of the plan of 2026-12-08: 1 tyre lag and the heap, 2 reaction torque, 3 the centre of pressure and the wing, 4 damage by part, 5 grip along the road, 6 the soils, 7 tyres and energy (all in `driving.md`); 8 conditions (`picture-and-sound.md`); 9 more in the road (`stages.md`); then the menu; 10 a rally and 11 the rivals (`game.md`); 12 the stages the other way, the stage of the day and the courses on a world's land (`stages.md`), and the driver's setup (`game.md`).
 

@@ -119,7 +119,8 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    zone and the curve (`DEAD_ZONE` 0.1 and `CURVE` 1.6 in `src/input/pad.ts`); the steering after its smoothing
    (`car.steer`); and the front wheels' angle (`car.steerAngle`), which has the steering aid's correction in it
    (`AID_PAD` 0.4, `AID_KEYS` 0.85 in `physics.ts`). The aid's own correction is a local of the step (`ang +=` where
-   `opt.aids` is read): to show it, the step writes it to a field of the car.
+   `opt.aids` is read): to show it, the step writes it to a field of the car. Done on 2026-12-10: the testing mode
+   (`?debug`, or T), with the aid and the drawn wheel as bars too (`docs/notes/testing.md`). To judge with a gamepad.
 10. Options to switch things off [tool]. Keys of the address: `?aids=0`, `?aid=0.2` (the aid's share in place of
    `AID_PAD`), `?curve=1` (no curve after the dead zone). The page always drives with the aids (`{ aids: true }` in
    `src/main.ts`), and so does `tools/drive.ts`; only the reference has a race without them (`keys-no-aids`). A number

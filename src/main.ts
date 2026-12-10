@@ -32,10 +32,12 @@
 //   ?camera=cockpit start in the driver's seat, or bonnet, over the bonnet (C changes it)
 //   ?look=90        look that many degrees to the right of straight ahead (180: behind), for a picture
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
+//   ?debug          the testing mode, for looking at the handling (src/ui/telemetry.ts): a panel beside the HUD with
+//                   the steering from the stick to the front wheels. T turns it on and off at any time
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { DOME_FLOOR, type Land } from './sim/land.ts';
-import { autoDrive, placeCar } from './sim/physics.ts';
+import { autoDrive, placeCar, type Input } from './sim/physics.ts';
 import { COURSES, buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
@@ -64,6 +66,9 @@ import {
 } from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
+import { replayTelemetry, telemetryOf, type Telemetry } from './ui/telemetry.ts';
+import { createTelemetry } from './ui/telemetry-view.ts';
+import { STEERING_RATIO } from './render/car-view.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
 
@@ -121,6 +126,9 @@ function boot(query: URLSearchParams): void {
   // what drives: the keys, or a gamepad once it is touched; the help and the messages name its keys or its buttons.
   // The HUD as it was last shown, for tools/smoke.mjs.
   let device: Device = 'keys', lastHud: Hud | null = null;
+  // the testing mode (?debug, T), and what it showed last, for tools/smoke.mjs
+  const probe = createTelemetry(byId('probe'));
+  let probing = query.has('debug'), lastProbe: Telemetry | null = null;
   let rally: Rally | null = null;
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
@@ -410,6 +418,7 @@ function boot(query: URLSearchParams): void {
     sound.start();
     if (code === 'KeyM') { sound.mute(!sound.muted); return true; }
     if (screen) return screenKey(code);
+    if (code === 'KeyT') { probing = !probing; return true; }
     if (replay) return replayKey(replay, code);
     if (code === 'Escape') { showMenu(); return true; }
     if (code === 'KeyP') return pause(!paused);
@@ -457,10 +466,12 @@ function boot(query: URLSearchParams): void {
   else showMenu(true, first);
 
   // One tick of the fixed step: the same raceStep that the tests run. A gamepad that is touched drives; else the keys do.
-  let padInput: ReturnType<typeof pad.poll>['input'] = null;
+  // What drove the last tick, and the gamepad's stick as it is held, for the testing mode.
+  let padInput: ReturnType<typeof pad.poll>['input'] = null, padStick: number | null = null, lastInput: Input = { steer: 0, throttle: 0, brake: 0 };
   const tick = (dt: number): void => {
     const over = race.phase === 'done';
-    raceStep(race, skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read(), dt);
+    lastInput = skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read();
+    raceStep(race, lastInput, dt);
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
       if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
@@ -493,7 +504,7 @@ function boot(query: URLSearchParams): void {
     last = now;
     // the gamepad is read every frame, paused or not, so that Start can go on
     const polled = pad.poll((navigator.getGamepads?.() ?? []) as readonly (PadLike | null)[]);
-    padInput = polled.input;
+    padInput = polled.input; padStick = polled.stick;
     if (polled.input || polled.pressed.length) device = 'pad';
     for (const b of polled.pressed) { const code = PAD_KEYS[b]?.(); if (code) press(code); }
     // behind a screen with no run in progress, the camera goes round the car (still, for a driver who asks for less
@@ -512,6 +523,7 @@ function boot(query: URLSearchParams): void {
       view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
+      lastProbe = probing && !screen ? replayTelemetry(car, STEERING_RATIO) : null;
     } else {
       ticks = still ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
       const car = race.car;
@@ -525,7 +537,10 @@ function boot(query: URLSearchParams): void {
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally)) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best));
       }
+      // the stick as it is held while a gamepad drives, else what the driver asked for
+      lastProbe = probing && !screen ? telemetryOf(car, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, STEERING_RATIO) : null;
     }
+    probe.show(lastProbe);
     // the brief, before GO and while paused, with the keys of what drives
     const brief = !screen && !replay && (race.phase === 'countdown' || paused);
     panel.classList.toggle('brief', brief);
@@ -551,6 +566,8 @@ function boot(query: URLSearchParams): void {
     menu: () => screen && drawn ? menuData(drawn) : null,
     // the HUD as it was last shown, as data (a screen over it leaves it as it was), and what drives
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },
+    // the testing mode's readout as it was last shown, as data: null while it is off or a screen is open
+    probe: () => lastProbe,
   } });
   requestAnimationFrame(frame);
 }

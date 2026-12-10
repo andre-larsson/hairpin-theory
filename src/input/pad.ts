@@ -49,8 +49,9 @@ export function padLook(pad: PadLike): number | null {
 
 export interface Pad {
   /** Reads the first pad that is connected: what the driver does with it (null if nothing), the buttons that
-   *  went down since the last poll, each once, and where its right stick looks (null if nowhere). */
-  poll(pads: readonly (PadLike | null)[]): { input: Input | null; pressed: Button[]; look: number | null };
+   *  went down since the last poll, each once, where its right stick looks (null if nowhere), and the left stick
+   *  across as it is held, before the dead zone and the curve, for the testing mode (null with no pad). */
+  poll(pads: readonly (PadLike | null)[]): { input: Input | null; pressed: Button[]; look: number | null; stick: number | null };
 }
 
 export function createPad(): Pad {
@@ -58,11 +59,11 @@ export function createPad(): Pad {
   return {
     poll(pads) {
       const pad = pads.find(p => p && p.connected !== false) ?? null;
-      if (!pad) { was = new Set(); return { input: null, pressed: [], look: null }; }
+      if (!pad) { was = new Set(); return { input: null, pressed: [], look: null, stick: null }; }
       const now = new Set((Object.keys(BUTTONS) as Button[]).filter(b => pad.buttons[BUTTONS[b]]?.pressed));
       const pressed = [...now].filter(b => !was.has(b));
       was = now;
-      return { input: padInput(pad), pressed, look: padLook(pad) };
+      return { input: padInput(pad), pressed, look: padLook(pad), stick: pad.axes[0] ?? 0 };
     },
   };
 }

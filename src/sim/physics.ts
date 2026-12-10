@@ -68,6 +68,9 @@ export interface Car {
   right: Vec3; up: Vec3; fwd: Vec3;
   wheel: [Wheel, Wheel, Wheel, Wheel]; hullHint: number[];
   steer: number; steerAngle: number; throttle: number; brake: number; handbrake: boolean;
+  /** What the steering aid added to the front wheels' angle in the last step, rad: 0 without the aids, or below the
+   *  speed at which the aid works. Read by the testing mode (src/ui/telemetry.ts); the step does not read it. */
+  aid: number;
   gear: number; shiftT: number; rpm: number; boost: number; hold: boolean;
   /** How battered the car is, 0 to 1: every hard hit adds to it, and the bodywork's drag grows with it. Nothing on
    *  the car is broken while it is 0. */
@@ -164,7 +167,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
-    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
@@ -207,7 +210,7 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.vel = [0, 0, 0]; c.w = [0, 0, 0];
   for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; w.lagY = 0; w.heap = 0; w.sink = 0; }
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
-  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.air = 0;
+  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.aid = 0; c.air = 0;
   carBasis(c);
   mend(c, makeCar(st, c.spec, c.env));
 }
@@ -311,11 +314,13 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   c.steer += clamp(target - c.steer, -rate * dt, rate * dt);
   const lock = steerLock(c, vf);
   let ang = c.steer * lock;
+  c.aid = 0;
   if (opt.aids && vf > 4 * k) {
     // beta: how far the front of the car is sliding sideways. Looking a moment ahead (the yaw rate) lets the
     // wheels come back to centre before the tail has swung through, so a slide does not turn into a tank-slapper.
     const yaw = vdot(c.w, c.up), vlat = vdot(c.vel, c.right) - sp.a * yaw;
-    ang += (inp.analog ? AID_PAD : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
+    const aid = (inp.analog ? AID_PAD : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
+    ang += aid; c.aid = aid;
   }
   c.steerAngle = clamp(ang + c.pull * smooth(2 * k, 12 * k, c.speed), -sp.maxLock, sp.maxLock);
 

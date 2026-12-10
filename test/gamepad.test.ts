@@ -34,7 +34,7 @@ test('a button counts once when it goes down, and again only after it comes up',
   assert.deepEqual(p.poll([pad(0, { start: 1, rb: 1 })]).pressed, ['rb']);
   assert.deepEqual(p.poll([pad(0)]).pressed, []);
   assert.deepEqual(p.poll([pad(0, { start: 1 })]).pressed, ['start'], 'down again');
-  assert.deepEqual(p.poll([pad(0, { start: 1 }, false)]), { input: null, pressed: [], look: null }, 'a pad that is not connected is not read');
-  assert.deepEqual(p.poll([]), { input: null, pressed: [], look: null }, 'no pad');
+  assert.deepEqual(p.poll([pad(0, { start: 1 }, false)]), { input: null, pressed: [], look: null, stick: null }, 'a pad that is not connected is not read');
+  assert.deepEqual(p.poll([]), { input: null, pressed: [], look: null, stick: null }, 'no pad');
   assert.equal(p.poll([pad(0, { rt: 1 })]).input!.throttle, 1);
 });
