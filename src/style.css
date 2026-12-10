@@ -70,10 +70,11 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 0.25rem; background: color-mix(in srgb, var(--ink) 60%, transparent); box-shadow: 0 -1px 0 var(--ink); }      /* an edge of ink, for a lime bonnet under it */
 #hud .progress .fill { position: absolute; inset: 0; background: var(--lime); transform-origin: left; transform: scaleX(var(--p, 0)); }
 #hud .progress .tick { position: absolute; top: -0.25rem; bottom: 0; left: calc(var(--at) * 100%); width: 2px; background: var(--frost); }
+/* narrow: the call takes the top's whole width, so the clock goes to the bottom right */
 @media (max-width: 700px) {
   #hud .call { font-size: 2rem; }
-  #hud .time { right: 1rem; }
-  #hud .status { left: 1rem; }
+  #hud .time { top: auto; bottom: 1.5rem; right: 1rem; }
+  #hud .status { left: 1rem; max-width: 34%; }
   #hud .kmh { font-size: 2.6rem; }
   #hud .gear { font-size: 2rem; }
 }

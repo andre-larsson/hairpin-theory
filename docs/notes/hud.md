@@ -32,7 +32,8 @@ warning, cold for what is too cold to give all it can.
   record, and the replay's keys as its message.
 
 Type: 5 (the count), 3.4 (the speed), 2.6 (the call, the gear), 2 (the clock), 1.35 (the call after, the message), 1
-and 0.75rem; below 700 px wide the call, the speed and the gear are a step smaller.
+and 0.75rem. Below 700 px wide the call, the speed and the gear are a step smaller, and the clock with its split goes to
+the bottom right: at 390×844 a call such as "SQUARE RIGHT" ran into it at the top.
 
 ## The brief, and the keys by the device
 
@@ -57,11 +58,14 @@ arrow's heading bent 5% and the tyres shown always, the tests failed.
 Seen in headless Chrome at 1280×720 (`tools/shot.mjs`, pictures in `out/hud/`): Earth on snow (the halo keeps the
 frost text readable on white snow), Titan's orange sky with cold tyres and battery, the Moon from the cockpit (the speed
 sits on the drawn steering wheel, under the dials), rain paused with the brief, the result under a dome, a hairpin's
-call on COL DESCENT from the chase camera and from the bonnet in rain, and 390×844. From the bonnet the gear and the
+call on COL DESCENT from the chase camera and from the bonnet in rain, 390×844 with and without a call, and the smoke's
+pictures (`--shot`, `--split-shot`, `--replay-shot`, `--ghost-shot`): the brief paused from a gamepad with its
+buttons, the longest message (a split with a rival's gap), a replay's keys, and the ghost run, whose result's line
+names the gamepad's buttons. "go" stays up while paused within 0.9 s of GO, and a replay shows it at its start too. From the bonnet the gear and the
 progress's fill stood on the lime car and nearly went: the gear has a heavier halo and the hairline an edge of ink. The
 smoke drives with the keys and a made-up gamepad and reads the HUD as data: the brief is down while the car is driven,
-and paused from the gamepad, the HUD names its buttons ("Paused · Start: go on"). Not seen: a real gamepad, a weak
-graphics card, Safari, a phone's own browser.
+and paused from the gamepad, the HUD names its buttons ("Paused · Start: go on"). Not seen: a real gamepad, Firefox, a
+weak graphics card, Safari, a phone's own browser.
 
 ## Not done
 

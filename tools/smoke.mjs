@@ -104,7 +104,7 @@ try {
   const text = id => evaluate(`document.querySelector('#${id}').textContent`);
   // the HUD as the page last showed it (window.hairpin.hud, main.ts), as data, which a screen over it leaves as it was;
   // a field of it by its name: count (before GO), clock, speed, best, message
-  const hud = () => evaluate('JSON.stringify(window.hairpin.hud())').then(JSON.parse);
+  const hud = () => evaluate('JSON.stringify(window.hairpin?.hud() ?? null)').then(JSON.parse);
   const cell = async name => (await hud())?.[name];
   const picture = async file => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
   /** With --menu-shots, a picture of the screen that is open, by its name. */
