@@ -107,7 +107,7 @@ the battery's charge and temperatures, the rear wheels' toe, the time in the air
 road, and for each wheel its compression, its angle, its load and its slips; and in one number
 the bits: which wheels touch, which tyres are flat, the zone under each wheel, the hold, the handbrake, the race's
 phase, and a cut. The race's clock is kept beside the row as the race has it, in 64 bits: as a float of half the
-size, a result of 64.1 s is 64.09999, which the readout shows as a tenth less than the split beside it. The page
+size, a result of 64.1 s is 64.09999, which the HUD shows as a tenth less than the split beside it. The page
 calls it after `raceStep` and before it empties the race's events, which the record
 keeps with their ticks. A reset is a cut: the row of the tick in which the race said "reset" (the driver's own
 comes between two ticks and is read in the next) is marked, and nothing joins it to the row before. A record holds
@@ -132,9 +132,9 @@ On the page: V after the result shows the run again from a second before GO, fir
 stops it and lets it go on (at its end, from the start), ← and → jump 10 s, ↑ and ↓ change the speed (¼ to 4), C
 changes the camera, Enter drives again (in a rally, goes on), V or Esc goes back to the result. On a gamepad: X,
 A or Start, the d-pad, Y, B. The dust is the picture's own and is thrown again. The sound follows the record; the
-hits, the shifts and the co-driver's calls are heard at the run's own speed only. The readout shows the clock, the
-speed, the gear, the share of the stage and the last split as they were, and puts away the cells for what the
-record does not keep (the heat, the damage, the calls).
+hits, the shifts and the co-driver's calls are heard at the run's own speed only. The HUD shows the clock, the
+speed, the gear, the share of the stage and the last split as they were, and leaves out what the record does not
+keep (the heat, the damage, the calls).
 
 Not done: a replay of a run from an earlier visit (only the ghost's places are kept in the store), a replay while
 the race is paused, slow motion with the sound slowed, the ghost in a replay.

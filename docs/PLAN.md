@@ -90,8 +90,9 @@ The user drove with a gamepad on an RTX 4090, in Chrome and Firefox. The sound w
 
 ## Next steps, in order
 
-1. A HUD for driving [look]. Pick one of the mockups in `out/mockups` (the minimal HUD is one). Show the help only
-   before the start and when paused; show the gamepad's buttons when a gamepad drives.
+1. A HUD for driving [look]. Done on 2026-12-10: the minimal mockup, with the clock, the split, the car's state and
+   a warning in its style; the help before GO and while paused, with the gamepad's buttons once a gamepad drives
+   (`docs/notes/hud.md`). To judge in play.
 2. The cockpit's flashing [look]. First keep the cabin dry in rain; then find what flashes in dry weather.
 3. The co-driver [look]. A volume for the co-driver and one for the rest; the rest lower while the co-driver speaks;
    the calls early, normal or late, with normal as now.

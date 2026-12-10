@@ -1,0 +1,204 @@
+// What the HUD shows while the car is driven, as data: the call the car is coming to, with an arrow for a turn, and
+// the one after it; the speed and the gear; how far along the stage the car is; the clock, the last split and the
+// best; what the driver must hear now; and of the car's heat, charge and damage only what matters now. The page draws
+// it (src/ui/readout.ts). The keys and the gamepad's buttons are here too, by the device that drives. No DOM here, so
+// the tests can run it.
+
+import type { Note } from '../sim/stage.ts';
+import type { Car, Seen } from '../sim/physics.ts';
+import type { Best } from '../game/best.ts';
+import type { KeyHint } from '../game/menu.ts';
+import type { Moment } from '../game/replay.ts';
+import { raceProgress, raceTime, type Race } from '../game/race.ts';
+import { damageText } from './damage.ts';
+import { heatOf } from './heat.ts';
+
+/** "03:12.4" */
+export function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '--:--.-';
+  const tenths = Math.floor(seconds * 10 + 1e-6), m = Math.floor(tenths / 600), s = tenths / 10 - m * 60;
+  return String(m).padStart(2, '0') + ':' + s.toFixed(1).padStart(4, '0');
+}
+
+/** "+1.2" or "−0.8": a time against the best. */
+export function formatDelta(seconds: number): string {
+  const tenths = Math.round(seconds * 10);
+  return (tenths < 0 ? '−' : '+') + (Math.abs(tenths) / 10).toFixed(1);
+}
+
+/** "215" or "−179": a temperature in whole degrees, with the minus sign. */
+export const degrees = (c: number): string => { const r = Math.round(c); return (r < 0 ? '−' : '') + Math.abs(r); };
+
+const PLACES = ['1st', '2nd', '3rd'];
+/** "1st", "2nd", "3rd", "4th" */
+export const ordinal = (n: number): string => PLACES[n - 1] ?? n + 'th';
+
+/** "3rd, 1.2 s behind M. VIRTASALO", or in first place "1st, 2.3 s ahead of E. HALLGREN": where a time stands among
+ *  the rivals' (rivals.ts: Gap). */
+export function formatGap(g: { place: number; ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null }): string {
+  const s = (t: number): string => (Math.round(t * 10) / 10).toFixed(1) + ' s';
+  return ordinal(g.place) + (g.ahead ? `, ${s(g.ahead.gap)} behind ${g.ahead.name}` : g.behind ? `, ${s(g.behind.gap)} ahead of ${g.behind.name}` : '');
+}
+
+/** An arrow for a turn, in a box 100 by 100 with y down, as SVG draws it: the stem, the bend and a lead along the
+ *  new heading as a path to stroke, and the head as a triangle to fill. */
+export interface Arrow { d: string; head: string }
+/** How far a turn's arrow bends, degrees, by its severity: a hairpin (0) turns back, a six bends a little. Chosen to
+ *  read apart at a glance, not measured from the road. */
+export const BEND = [180, 130, 105, 85, 65, 45, 28];
+/** The arrow's sizes in the box: the bend's radius, the stem, the lead after the bend, the head's length and half
+ *  its width. Chosen, as it looked. */
+const R = 20, STEM = 34, LEAD = 10, HEAD = 20, HALF = 15;
+
+/** The arrow of a call: for a turn, bent by its severity, to its side; none for a crest, a finish or the like. */
+export function arrowOf(n: Note): Arrow | null {
+  if (n.kind !== 'turn' || n.sev === undefined) return null;
+  const a = (BEND[n.sev] ?? BEND[3]!) * Math.PI / 180, side = n.dir > 0 ? 1 : -1;
+  // up the stem from (0, 0), round the bend, on along the heading after it (hx, hy), then the head
+  const hx = side * Math.sin(a), hy = -Math.cos(a);
+  const p1 = [0, -STEM] as const, p2 = [side * R * (1 - Math.cos(a)), -STEM - R * Math.sin(a)] as const;
+  const p3 = [p2[0] + hx * LEAD, p2[1] + hy * LEAD] as const, tip = [p3[0] + hx * HEAD, p3[1] + hy * HEAD] as const;
+  const b1 = [p3[0] - hy * HALF, p3[1] + hx * HALF] as const, b2 = [p3[0] + hy * HALF, p3[1] - hx * HALF] as const;
+  // the box round all of it (past a right angle the bend rises above its ends), and the shift that centres it
+  const xs = [0, p1[0], p2[0], p3[0], tip[0], b1[0], b2[0]], ys = [0, p1[1], p2[1], p3[1], tip[1], b1[1], b2[1]];
+  if (a > Math.PI / 2) { xs.push(side * R); ys.push(-STEM - R); }
+  const dx = 50 - (Math.min(...xs) + Math.max(...xs)) / 2, dy = 50 - (Math.min(...ys) + Math.max(...ys)) / 2;
+  const f = (x: number): string => String(+x.toFixed(1)), at = (p: readonly [number, number]): string => `${f(p[0] + dx)} ${f(p[1] + dy)}`;
+  return {
+    d: `M ${at([0, 0])} L ${at(p1)} A ${R} ${R} 0 0 ${side > 0 ? 1 : 0} ${at(p2)} L ${at(p3)}`,
+    head: `${at(tip)} ${at(b1)} ${at(b2)}`,
+  };
+}
+
+/** A line of the car's state: what it is of, its value, and whether it is cold or hot enough to take from the car. */
+export interface StatusLine { label: string; value: string; tone: '' | 'hot' | 'cold' }
+
+export interface Hud {
+  /** A replay's moment: what its record does not keep (the calls, the heat, the damage, the best) is left out. */
+  replay: boolean;
+  /** Before GO: "ready", then 3, 2, 1; "go" for a moment after it; else ''. */
+  count: string;
+  /** The call the car is coming to, with the words after it ("3 RIGHT · OPENS"), its arrow, and the call after it;
+   *  at the result, the place among the rivals. */
+  call: string; arrow: Arrow | null; next: string;
+  clock: string;
+  /** The last split, or at the finish the time, and against the best run's at the same point ('' with no best). */
+  split: { label: string; time: string; delta: string; ahead: boolean } | null;
+  best: string;
+  speed: string; gear: string;
+  /** How far along the stage the car is, 0 to 1, and the splits' places on the same scale. */
+  progress: number; ticks: number[];
+  /** The car's heat, charge and damage, each only while it matters. */
+  status: StatusLine[];
+  /** What the driver must know now; `warn` when it is a warning (heat, the wrong way, stuck). */
+  message: string; warn: boolean;
+}
+
+/** How long "go" stays up after GO, s. Chosen. */
+const GO_SHOWN = 0.9;
+/** The splits, a third and two thirds of the way (race.ts). */
+const TICKS = [1 / 3, 2 / 3];
+
+const gearOf = (car: Seen): string => car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear);
+const countOf = (phase: string, count: number, clock: number): string =>
+  phase === 'countdown' ? (count > 3 ? 'ready' : String(Math.ceil(count))) : phase === 'run' && clock < GO_SHOWN ? 'go' : '';
+const callText = (n: Note): string => n.sub ? `${n.text} · ${n.sub}` : n.text;
+const share = (x: number): number => Math.min(1, Math.max(0, x));
+
+/** What the car's heat, charge and damage say now, where it matters: the tyres while cold or hot, a brake that fades, a
+ *  motor that is held back, the battery always (it runs down as fuel does), and the damage once there is any. */
+export function statusOf(car: Car): StatusLine[] {
+  const h = heatOf(car), out: StatusLine[] = [];
+  if (h.tyres && (h.tyreCold || h.tyreHot)) out.push({ label: 'Tyres', value: `${degrees(h.tyres[0])} / ${degrees(h.tyres[1])} °C`, tone: h.tyreHot ? 'hot' : 'cold' });
+  if (h.fading) out.push({ label: 'Brakes', value: degrees(h.brake) + ' °C', tone: 'hot' });
+  if (h.held && h.motor !== null) out.push({ label: 'Motors', value: degrees(h.motor) + ' °C', tone: 'hot' });
+  if (h.charge !== null) {
+    out.push({ label: 'Battery', value: Math.round(100 * h.charge) + ' %' + (h.pack === null ? '' : ' · ' + degrees(h.pack) + ' °C'),
+      tone: h.low || h.packHot ? 'hot' : h.packCold ? 'cold' : '' });
+  }
+  const hurt = damageText(car);
+  if (hurt) out.push({ label: 'Damage', value: hurt, tone: '' });
+  return out;
+}
+
+/** The HUD of a race as it is now. `message` is what the driver must know now and `warn` whether it warns; `best` is
+ *  the best run before this one. */
+export function hudOf(race: Race, message: string, warn: boolean, best: Best | null): Hud {
+  const car = race.car, result = race.result, clock = raceTime(race);
+  // the last split, or at the finish the time, against the same point of the best run
+  const i = race.splits.length, at = result ? result.time : race.splits[i - 1], than = result ? best?.time : best?.splits[i - 1];
+  const first = race.called[0], next = race.called[1];
+  return {
+    replay: false, count: countOf(race.phase, race.count, race.time),
+    // a call that is made later must not hide an earlier one: the first is the one the car is coming to
+    call: result ? `${ordinal(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : first ? callText(first) : '',
+    arrow: !result && first ? arrowOf(first) : null, next: !result && next ? callText(next) : '',
+    clock: formatTime(clock),
+    split: at === undefined ? null : { label: result ? 'Finish' : `Split ${i}`, time: formatTime(at), delta: than === undefined ? '' : formatDelta(at - than), ahead: than !== undefined && at < than },
+    best: best ? formatTime(best.time) : '',
+    speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
+    // over the line, the whole stage, wherever the run-off takes the car (past the road's end its place along the road
+    // can be read off another part of the road)
+    progress: result ? 1 : share(raceProgress(race)), ticks: TICKS,
+    status: statusOf(car), message, warn,
+  };
+}
+
+/** The HUD of a moment of a replay: the clock, the speed, the gear, how far along the stage the car is and the last
+ *  split, as they were then. */
+export function replayHud(m: Moment, car: Seen, message: string): Hud {
+  const at = m.result ?? m.splits[m.splits.length - 1];
+  return {
+    replay: true, count: countOf(m.phase, m.count, m.clock), call: '', arrow: null, next: '',
+    clock: formatTime(m.clock),
+    split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
+    best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
+    progress: m.result === null ? share(m.progress) : 1, ticks: TICKS, status: [], message, warn: false,
+  };
+}
+
+/** What drives the car: the keys or a gamepad. The help names its keys or its buttons. */
+export type Device = 'keys' | 'pad';
+
+/** The keys or the buttons that drive, for the help before GO and while paused (src/input/keys.ts, src/input/pad.ts,
+ *  and the gamepad's buttons in src/main.ts). With the autopilot, only those that do not drive. */
+export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean }): KeyHint[] {
+  const h = (key: string, does: string): KeyHint => ({ key, does });
+  if (device === 'pad') {
+    return [
+      ...(o.auto ? [] : [h('LS', 'steer'), h('RT', 'throttle'), h('LT', 'brake'), h('A', 'handbrake'), h('Back', 'back on the road')]),
+      ...(o.manual && !o.auto ? [h('RB LB', 'shift')] : []), ...(o.rally && !o.auto ? [h('X', 'fit a spare')] : []),
+      h('Y', 'camera'), h('RS', 'look'), h('Start', 'pause'),
+    ];
+  }
+  return [
+    ...(o.auto ? [] : [h('↑ ↓ ← →', 'drive'), h('Space', 'handbrake'), h('R', 'back on the road')]),
+    ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : [h('G', 'ghost')]),
+    h('C', 'camera'), h('Z X', 'look aside, both behind'), h('P', 'pause'), h('M', 'sound'), h('Esc', 'menu'),
+  ];
+}
+
+/** The keys or the buttons while paused: go on, start again (not in a rally, where a stage is driven once), the menu. */
+export function pausedHelp(device: Device, rally: boolean): KeyHint[] {
+  const pad = device === 'pad';
+  return [{ key: pad ? 'Start' : 'P', does: 'go on' }, ...(rally ? [] : [{ key: pad ? 'Back' : 'Enter', does: 'start again' }]), { key: pad ? 'B' : 'Esc', does: 'the menu' }];
+}
+
+/** The keys or the buttons after the result: `next` is what Enter does ("drive it again", "the next stage"…). */
+export function doneHelp(device: Device, rally: boolean, next: string): KeyHint[] {
+  const pad = device === 'pad';
+  return [{ key: pad ? 'Start' : 'Enter', does: next }, { key: pad ? 'X' : 'V', does: 'see it again' }, ...(rally ? [] : [{ key: pad ? 'B' : 'Esc', does: 'the menu' }])];
+}
+
+/** The keys or the buttons in a replay. The gamepad has no button to drive again from it: B leaves it first. */
+export function replayHelp(device: Device, rally: boolean, jump: number): KeyHint[] {
+  if (device === 'pad') return [{ key: 'A', does: 'stop and go' }, { key: '◂ ▸', does: `${jump} s` }, { key: '▴ ▾', does: 'speed' }, { key: 'Y', does: 'camera' }, { key: 'B', does: 'back' }];
+  return [{ key: 'Space', does: 'stop and go' }, { key: '← →', does: `${jump} s` }, { key: '↑ ↓', does: 'speed' }, { key: 'C', does: 'camera' },
+    { key: 'Enter', does: rally ? 'go on' : 'drive it again' }, { key: 'V', does: 'back' }];
+}
+
+/** The key or the button that puts the car back on the road. */
+export const resetKey = (device: Device): string => device === 'pad' ? 'Back' : 'R';
+
+/** "P: go on · Esc: the menu" */
+export const hintText = (hints: readonly KeyHint[]): string => hints.map(x => `${x.key}: ${x.does}`).join(' · ');

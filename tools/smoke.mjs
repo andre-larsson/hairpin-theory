@@ -5,7 +5,7 @@
 // along it and Esc puts back what was, and Enter on START drives the first choice. Then the keys and a gamepad; the
 // menu over the run, where RESUME goes on with it; the Moon and a course under a dome, chosen with the keys; the stage
 // changed ten times to see that what a stage holds on the graphics card is freed; and the setup. It reads the menu
-// from window.hairpin.menu(), as data. Then a rally, driven by the autopilot from just before each
+// from window.hairpin.menu() and the HUD from window.hairpin.hud(), as data. Then a rally, driven by the autopilot from just before each
 // stage's finish (?at): its tyres, its service and its result. Then the cockpit and a look behind, and a replay: a run
 // from just before the finish, shown again with V, through its cameras, stopped, jumped back and left. With
 // --ghost-shot, a ghost too: a small driver in the page drives a short stage of the driver's own with a made-up
@@ -102,6 +102,10 @@ try {
     throw new Error(`there is no row ${id} on the screen: ${JSON.stringify(await menu())}`);
   };
   const text = id => evaluate(`document.querySelector('#${id}').textContent`);
+  // the HUD as the page last showed it (window.hairpin.hud, main.ts), as data, which a screen over it leaves as it was;
+  // a field of it by its name: count (before GO), clock, speed, best, message
+  const hud = () => evaluate('JSON.stringify(window.hairpin.hud())').then(JSON.parse);
+  const cell = async name => (await hud())?.[name];
   const picture = async file => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
   /** With --menu-shots, a picture of the screen that is open, by its name. */
   const snap = async name => { if (menuShots) { await sleep(400); await picture(join(menuShots, name + '.png')); } };
@@ -143,32 +147,35 @@ try {
   }
   // the keys drive the car: hold the throttle from before GO until the car moves
   if (!query) {
-    const cell = label => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '${label}')?.lastChild.textContent`);
     await key('rawKeyDown', 'ArrowUp', 38);
-    try { await until('the car to move under the throttle key', async () => +(await cell('km/h')) > 8, 400); console.log('keys   the throttle key drives the car: ' + await cell('km/h') + ' km/h at ' + await cell('time')); }
+    try { await until('the car to move under the throttle key', async () => +(await cell('speed')) > 8, 400); console.log('keys   the throttle key drives the car: ' + await cell('speed') + ' km/h at ' + await cell('clock')); }
     finally { await key('keyUp', 'ArrowUp', 38); }
+    if ((await hud()).brief) problems.push('the brief is up while the car is driven');
     await key('rawKeyDown', 'KeyR', 82); await key('keyUp', 'KeyR', 82);
-    const said = await until('R to put the car back on the road', async () => { const m = await cell(''); return /\+5 s/.test(m) && m; }, 40);
+    const said = await until('R to put the car back on the road', async () => { const m = await cell('message'); return /\+5 s/.test(m) && m; }, 40);
     console.log('keys   R: "' + said + '"');
     // P pauses: the clock stops and says so; P again goes on; paused, Enter starts the stage again
     await press('KeyP', 80);
-    const held = await until('P to pause', async () => /^Paused/.test(await cell('')) && await cell('time'), 20);
+    const held = await until('P to pause', async () => /^Paused/.test(await cell('message')) && await cell('clock'), 20);
     await sleep(1200);
-    if (await cell('time') !== held) problems.push('the clock ran on while it was paused: ' + held + ', then ' + await cell('time'));
+    if (await cell('clock') !== held) problems.push('the clock ran on while it was paused: ' + held + ', then ' + await cell('clock'));
     await press('KeyP', 80);
-    await until('P to go on', async () => await cell('time') !== held, 40);
+    await until('P to go on', async () => await cell('clock') !== held, 40);
     await press('KeyP', 80);
-    await until('P to pause again', async () => /^Paused/.test(await cell('')), 20);
+    await until('P to pause again', async () => /^Paused/.test(await cell('message')), 20);
     await press('Enter', 13);
-    const again = await until('Enter to start again', async () => { const t = await cell('time'); return /^(ready|\d)$/.test(t) && t; }, 20);
+    const again = await until('Enter to start again', async () => { const t = await cell('count'); return /^(ready|\d)$/.test(t) && t; }, 20);
     console.log(`pause  P held the clock at ${held}; P went on; paused, Enter started again: "${again}"`);
     // a gamepad, made up in the page: the right trigger drives the car, and Start pauses
     await evaluate(`(() => { const b = () => Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { connected: true, axes: [0.3, 0, 0, 0], buttons: b() };
       pad.buttons[7] = { pressed: true, value: 1 }; window.__pad = pad; navigator.getGamepads = () => [pad]; })()`);
-    await until('the car to move under the right trigger', async () => +(await cell('km/h')) > 8, 400);
+    await until('the car to move under the right trigger', async () => +(await cell('speed')) > 8, 400);
     await evaluate(`window.__pad.buttons[9] = { pressed: true, value: 1 }`);
-    await until('Start to pause', async () => /^Paused/.test(await cell('')), 20);
-    console.log('pad    the right trigger drives the car: ' + await cell('km/h') + ' km/h; Start pauses');
+    await until('Start to pause', async () => /^Paused/.test(await cell('message')), 20);
+    // a gamepad drives: the brief is up, and the HUD names its buttons, not the keys
+    const padHud = await hud();
+    if (padHud.device !== 'pad' || !padHud.brief || !/^Paused · Start: go on/.test(padHud.message)) problems.push('paused with a gamepad, the HUD does not name its buttons: ' + JSON.stringify(padHud));
+    console.log('pad    the right trigger drives the car: ' + await cell('speed') + ' km/h; Start pauses: "' + padHud.message + '"');
     await evaluate(`navigator.getGamepads = () => []`);
   }
   await sleep(wait);
@@ -181,11 +188,11 @@ try {
   if (!query) {
     const place = () => evaluate('(() => { const c = window.hairpin.car(); return Math.hypot(c.pos[0], c.pos[2]); })()');
     await keysIn('Escape');
-    const clock = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === 'time')?.lastChild.textContent`);
+    const clock = () => cell('clock');
     const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
     await evaluate('void (window.__car = window.hairpin.car())');
     if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 9) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
-    if (await evaluate(`getComputedStyle(document.querySelector('#race')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
+    if (await evaluate(`getComputedStyle(document.querySelector('#hud')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
     // the same race: the car is the one that was behind the menu, and its clock goes on from where it stood
@@ -220,7 +227,7 @@ try {
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes back to the run as it was, paused
     await keysIn('Escape', 'Escape');
-    await until('Esc to go back, paused', async () => !(await menu()) && /^Paused/.test(await evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`)), 20);
+    await until('Esc to go back, paused', async () => !(await menu()) && /^Paused/.test(await cell('message')), 20);
     // the two courses under a dome, five times each: what the graphics card holds is the same on the same course
     const memory = () => evaluate('JSON.stringify(window.hairpin.memory())');
     await sleep(500);
@@ -259,7 +266,7 @@ try {
     await send('Page.navigate', { url: site + '?rally=forest-hills&auto=0.9&at=99999' });
     const tyres = await until('the rally\'s first tyres', async () => { const m = await menu(); return m?.id === 'tyres' && m; }, 100);
     if (tyres.focus !== 'start' || row(tyres, 'tyres')?.value !== 'Gravel' || row(tyres, 'spares')?.value !== 'One' || !/^forest and hills$/i.test(tyres.card.title) || tyres.card.sub !== 'Loop 1 of 2') problems.push('the rally\'s first screen is not as it should be: ' + JSON.stringify(tyres));
-    const message = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`);
+    const message = () => cell('message');
     const stage = async (n, next) => {
       await until(`stage ${n} to start`, async () => !(await menu()) && (await text('status')).includes(`stage ${n} of 4`), 100);
       await until(`stage ${n} to finish: "${next}"`, async () => (await message()) === next, 400);
@@ -293,7 +300,7 @@ try {
     await until('the rally\'s first tyres', async () => (await menu())?.id === 'tyres', 100);
     await keysIn('Enter');
     const car = expr => evaluate(`(() => { const c = window.hairpin.car(); return ${expr}; })()`);
-    const message = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`);
+    const message = () => cell('message');
     const toFinish = async next => {
       await key('rawKeyDown', 'ArrowUp', 38);
       try { await until(`the finish: "${next}"`, async () => (await message()) === next, 400); } finally { await key('keyUp', 'ArrowUp', 38); }
@@ -324,7 +331,7 @@ try {
     if (repaired !== 0) problems.push('the service did not repair the damper: ' + repaired);
     // the first split, from just before it: the time, the place among the rivals and the gap to the one ahead or behind
     await send('Page.navigate', { url: site + '?auto=0.9&at=2120' });
-    const said = () => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '')?.lastChild.textContent`);
+    const said = () => cell('message');
     const split = await until('the first split', async () => { const m = await said(); return /^Split 1/.test(m ?? '') && m; }, 600);
     if (!/^Split 1 · \d\d:\d\d\.\d · \d\w\w, \d+\.\d s (behind|ahead of) [A-Z]\. [A-Z]+$/.test(split)) problems.push('the split does not say the place and the gap: ' + split);
     if (splitShot) { mkdirSync(dirname(splitShot), { recursive: true }); writeFileSync(splitShot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
@@ -397,24 +404,23 @@ try {
     console.log(`rally  with the keys: "${fitted}"; the damper broken on stage 1 is on stage 2's car (${carried}); the service: ${service.rows.map(r => r.label).join(', ')}, "${service.card.facts[0]?.value} min"; on stage 3 it is repaired`);
   }
   if (!query) {
-    const cell = label => evaluate(`[...document.querySelectorAll('#race div')].find(d => d.firstChild.textContent === '${label}')?.lastChild.textContent`);
     const replay = async () => JSON.parse(await evaluate('JSON.stringify(window.hairpin.replay())'));
     // the driver's seat, looking behind: the cabin is drawn with no error of the graphics card
     await send('Page.navigate', { url: site + '?stage=3&camera=cockpit&look=180&auto=0.9&at=99999' });
     // a replay: the autopilot from 10 m before the finish to the result, then V
-    const done = await until('the result of a run from just before the finish', async () => { const m = await cell(''); return /V: see it again/.test(m) && m; }, 400);
+    const done = await until('the result of a run from just before the finish', async () => { const m = await cell('message'); return /V: see it again/.test(m) && m; }, 400);
     if (await replay()) problems.push('a replay is shown before V');
     await press('KeyV', 86);
-    const first = await until('V to show the run again', async () => { const r = await replay(); return r && /^Replay · trackside · 1×/.test(await cell('')) && r; }, 40);
-    const said = await cell('');
+    const first = await until('V to show the run again', async () => { const r = await replay(); return r && /^Replay · trackside · 1×/.test(await cell('message')) && r; }, 40);
+    const said = await cell('message');
     await until('the replay to go on', async () => (await replay()).tick > first.tick + 30, 200);
     if (replayShot) await picture(replayShot);      // from beside the road
-    if (await evaluate(`document.querySelector('#race').classList.contains('replay')`) !== true) problems.push('the readout does not put away what a replay does not keep');
+    if ((await hud()).replay !== true) problems.push('the readout does not put away what a replay does not keep');
     const cameras = [];
-    for (let i = 0; i < 4; i++) { await press('KeyC', 67); cameras.push((await until('C in a replay', async () => { const m = /^Replay · (\w+) ·/.exec(await cell('')); return m && m[1] !== cameras.at(-1) && (i || m[1] !== 'trackside') && m[1]; }, 40))); if (i === 1 && replayShot) await picture(replayShot.replace(/(\.\w+)$/, '-cockpit$1')); }
+    for (let i = 0; i < 4; i++) { await press('KeyC', 67); cameras.push((await until('C in a replay', async () => { const m = /^Replay · (\w+) ·/.exec(await cell('message')); return m && m[1] !== cameras.at(-1) && (i || m[1] !== 'trackside') && m[1]; }, 40))); if (i === 1 && replayShot) await picture(replayShot.replace(/(\.\w+)$/, '-cockpit$1')); }
     if (cameras.join() !== 'chase,cockpit,bonnet,trackside') problems.push('C in a replay does not go through its cameras: ' + cameras.join());
     await press('ArrowUp', 38);
-    await until('↑ to speed the replay up', async () => /· 2×/.test(await cell('')), 40);
+    await until('↑ to speed the replay up', async () => /· 2×/.test(await cell('message')), 40);
     await press('Space', 32);
     const held = await until('Space to stop the replay', async () => { const r = await replay(); return r.stopped && r; }, 40);
     await sleep(600);
@@ -425,10 +431,10 @@ try {
     await press('Space', 32);
     const end = await until('the replay to reach its end and stop there', async () => { const r = await replay(); return r.stopped && r.tick === r.last && r; }, 400);
     await press('Escape', 27);
-    await until('Esc to leave the replay, back to the result\'s line', async () => !(await replay()) && await cell('') === done, 40);
+    await until('Esc to leave the replay, back to the result\'s line', async () => !(await replay()) && await cell('message') === done, 40);
     await press('KeyV', 86); await until('V again', replay, 40);
     await press('Enter', 13);
-    const again = await until('Enter in a replay to drive again', async () => { const t = await cell('time'); return !(await replay()) && /^(ready|\d)$/.test(t) && t; }, 40);
+    const again = await until('Enter in a replay to drive again', async () => { const t = await cell('count'); return !(await replay()) && /^(ready|\d)$/.test(t) && t; }, 40);
     console.log(`replay "${done}"; V: "${said.slice(0, 40)}…", ${end.last + 1} ticks kept; C: ${cameras.join(', ')}; stopped, taken back, run to its end, left with Esc; Enter drives again: "${again}"`);
     if (ghostShot) {
       // a ghost: a best time needs a driver who is not the autopilot, so a small one in the page steers a made-up gamepad
@@ -441,17 +447,17 @@ try {
           const dx = st.px[i] - c.pos[0], dz = st.pz[i] - c.pos[2], turn = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
           pad.axes[0] = Math.max(-1, Math.min(1, turn * 2.5)); pad.buttons[7] = { pressed: c.speed < window.__speed, value: c.speed < window.__speed ? 1 : 0 }; }, 30); })()`);
       if (await evaluate('window.hairpin.ghost()')) problems.push('there is a ghost before any best time');
-      const best = await until('a best time by the driver in the page', async () => { const m = await cell(''); return /V: see it again/.test(m) && await cell('time'); }, 6000);
+      const best = await until('a best time by the driver in the page', async () => { const m = await cell('message'); return /see it again/.test(m) && await cell('clock'); }, 6000);
       await evaluate('window.__speed = 9');
       await press('Enter', 13);
-      await until('the run after the best time, with its ghost', async () => /^(ready|\d)$/.test(await cell('time')) && await evaluate('window.hairpin.ghost()'), 40);
+      await until('the run after the best time, with its ghost', async () => /^(ready|\d)$/.test(await cell('count')) && await evaluate('window.hairpin.ghost()'), 40);
       const kept = await evaluate(`Object.keys(localStorage).filter(k => k.startsWith('hairpin-theory/ghost/')).map(k => k.split('/').slice(0, 3).join('/') + ' ' + localStorage.getItem(k).length).join(', ')`);
       // the slower driver falls behind the ghost: 7 s into the run it is some 40 m ahead
-      await until('the ghost to pull ahead', async () => /^00:0[7-9]/.test(await cell('time')), 400);
+      await until('the ghost to pull ahead', async () => /^00:0[7-9]/.test(await cell('clock')), 400);
       await picture(ghostShot);
       // the next visit has it too: the page loaded again reads the ghost from the store
       await send('Page.navigate', { url: site + '?track=tarmac&km=1.5&corners=-2&hills=-1&crests=-1&trees=2' });
-      await until('the stage again', async () => (await text('status')).startsWith('OWN STAGE · 1.5 km of tarmac') && /^(ready|\d)$/.test(await cell('time')), 100);
+      await until('the stage again', async () => (await text('status')).startsWith('OWN STAGE · 1.5 km of tarmac') && /^(ready|\d)$/.test(await cell('count')), 100);
       const next = await evaluate('window.hairpin.ghost()'), bestNext = await cell('best');
       if (!next || bestNext !== best) problems.push(`the page loaded again does not have the best time and its ghost: best ${bestNext}, not ${best}; ghost ${next}`);
       console.log(`ghost  a best time of ${best} by a driver with a gamepad; the next run has its ghost (${kept}), and so has the page loaded again; picture in ${ghostShot}`);

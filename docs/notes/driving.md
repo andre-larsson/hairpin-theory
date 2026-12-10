@@ -86,10 +86,10 @@ next gear down, and the gearboxes, the automatic and the driver's shifts, pass o
 is never lost. A holed radiator lets an engine's coolant out (all of it in 40 s at 1), and an engine with less than
 half its coolant gives less power, half with none (`coolantShare`); it cools the electric motors' coolant less, so
 they get hot sooner, and in no air it changes nothing. The engine's sound follows the coolant. Every number of the
-damage is chosen, not measured. The readout has a "damage" row (`src/ui/damage.ts`), and the car is drawn with its
+damage is chosen, not measured. The HUD shows the damage once there is any (`src/ui/damage.ts`), and the car is drawn with its
 flat tyres on their rims and its rear wheels toed. `test/damage.test.ts` holds a closed form for each part (the flat's
 drag to 1%, the blown damper's push to 1%, the toed wheel's slip to 0.2%, the coolant to 1e-9 and the engine's push
-with a quarter of it to 0.5%, the motors in air and in none, the lost gears), which hit breaks what, and the readout's
+with a quarter of it to 0.5%, the motors in air and in none, the lost gears), which hit breaks what, and the HUD's
 words. Measured with `node tools/drive.ts`: the driver with keys finishes everything, but on north-cut on Earth, where
 it takes hits, its first puncture now costs it dearly, since it drives on at its pace.
 
@@ -192,7 +192,7 @@ work over its efficiency, and takes back what a braking one gives, its work time
 same work as the motors' heat, `motorLoss`); below 10% of its capacity it lets the motors draw less, in a straight
 line to none when empty (`batteryGive`), and above 95% it takes back less, to nothing when full (`batteryTake`): both
 exactly 1 between, and the car starts each stage at 90% (all chosen). The sound follows both (`motorVoice`). The
-readout shows the coolest and the hottest tyre (blue while cold) and the battery's share, and warns of tyres too hot
+HUD shows the coolest and the hottest tyre while they are cold (blue) or too hot, and the battery's share, and warns of tyres too hot
 and of a low battery (`src/ui/heat.ts`). What was measured with the window not yet in force: the hottest tyre on Earth
 rose 24 to 37 K above the air on tarmac and up to 139 K on gravel (the driver with keys on north-cut, sliding most);
 in the Moon's vacuum 10 to 17 K above its 330 K; on Mars up to 58 K; on Titan 1 to 2 K; on LHS 1140 b, under 1.87 g,
@@ -277,7 +277,7 @@ within that (`Carried.pack`), and a reset keeps it. Cold cells give the motors l
 to nothing at 60 °C. All chosen from what is commonly said of electric cars, none from a measured cell. The pace
 takes the share that the pack gives as it starts (`packPace`, as it takes an engine's `breath`), so the rivals and
 the autopilot's target are slower with it (in a rally the pace takes the standing share on every stage, though the
-pack that is carried is warmer: the driver gains a little on the rivals there). The readout shows the pack's
+pack that is carried is warmer: the driver gains a little on the rivals there). The HUD shows the pack's
 temperature after the charge, blue while it is cold and orange when too hot, and the driver is warned only of a hot
 one. No radiator for the pack in a stage, and no engine heat: a car with an engine feels the temperature only in how
 its brakes and tyres cool.

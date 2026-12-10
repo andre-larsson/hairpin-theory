@@ -5,7 +5,9 @@
 // the address, so that it can be kept and sent. A rally (src/game/rally.ts) runs its stages one after the other, with a
 // screen for each loop's tyres and spares, one for the service between the loops, and one for its result, in the
 // menu's frame. After a stage, V shows it again from its record (src/game/replay.ts), and the best run's car drives
-// beside the driver's as a ghost (src/game/ghost.ts).
+// beside the driver's as a ghost (src/game/ghost.ts). While the car is driven, the HUD (src/ui/hud.ts) shows the call,
+// the speed, the clock and what matters of the car; the brief, top left, shows the run, the keys (or the gamepad's
+// buttons, once a gamepad drives) and the world before GO and while paused.
 //
 //   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
@@ -57,8 +59,11 @@ import { createPad, type Button, type PadLike } from './input/pad.ts';
 import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type Look } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
+import {
+  doneHelp, drivingHelp, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, resetKey, type Device, type Hud,
+} from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
-import { createRaceReadout, formatDelta, formatGap, formatTime, ordinal, showEnvironment } from './ui/readout.ts';
+import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
 
@@ -108,11 +113,14 @@ function boot(query: URLSearchParams): void {
   const skill = query.has('auto') ? +(query.get('auto') ?? 0) || 0.9 : 0, manual = query.get('gearbox') === 'manual';
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
-  const readout = createRaceReadout(byId('race')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
+  const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
   const showEnv = (r: Run): void => showEnvironment(byId('env'), placeOf(r), r.env);
 
   // the run: what was chosen, the stage on the world's land, and the race on it; and the rally, if one is driven
   let run: Run, stage: Stage, race: Race, best: Best | null = null, message = '', messageFor = 0, snap = true, paused = false;
+  // what drives: the keys, or a gamepad once it is touched; the help and the messages name its keys or its buttons.
+  // The HUD as it was last shown, for tools/smoke.mjs.
+  let device: Device = 'keys', lastHud: Hud | null = null;
   let rally: Rally | null = null;
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
@@ -166,13 +174,11 @@ function boot(query: URLSearchParams): void {
     else return false;
     return true;
   };
-  const controls = (): string => skill ? 'the autopilot is driving'
-    : `arrows or WASD to drive, Space for the handbrake, R to get back on the road, C for the camera, Z and X to look to the sides (both: behind) or drag the mouse${manual ? ', E and Q to shift' : ''}${rally ? ', F to fit a spare' : ', G for the ghost'}, P to pause, M for the sound, Esc for the menu; or a gamepad`;
   const showStatus = (): void => {
     const able = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
     const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
-    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + ' · ' + controls();
+    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + (skill ? ' · the autopilot is driving' : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
   const begin = (c: Choice): void => {
@@ -424,7 +430,7 @@ function boot(query: URLSearchParams): void {
     }
     return false;
   };
-  const keys = createKeys(press);
+  const keys = createKeys(code => { device = 'keys'; return press(code); });
   // the gamepad's buttons, as the keys they stand for: on a screen the d-pad, A and B (and Start goes back); driving, A
   // is the handbrake, X fits a spare in a rally, and B opens the menu from a pause or after the finish
   const onScreen = (code: string) => (): string => screen || replay ? code : '';
@@ -457,23 +463,24 @@ function boot(query: URLSearchParams): void {
     raceStep(race, skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read(), dt);
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
-      if (e.type === 'go') say('Go', 0.9);
-      else if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
+      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
       else if (e.type === 'finish') {
         const fresh = !skill && !at && !rally && bests.offer(run.key, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than, 3);
         if (fresh) { freshBest = true; keepGhost(); }
       }
-      else if (e.type === 'done') {
-        const r = rally, last = r && r.leg + 1 >= r.def.loops[r.loop]!.length;
-        say((!r ? 'Enter: drive it again' : !last ? 'Enter: the next stage' : r.loop + 1 < r.def.loops.length ? 'Enter: to service' : 'Enter: the result') + ' · V: see it again' + (r ? '' : ' · Esc: the menu'), 1e9);
-        if (freshBest) keepGhost();
-      }
+      else if (e.type === 'done' && freshBest) keepGhost();
     }
     heard.push(...race.events);
     race.events.length = 0;
     if (messageFor > 0 && (messageFor -= dt) <= 0) message = '';
+  };
+  /** What Enter does after a stage: drive it again, or in a rally go on to the next stage, the service or the result. */
+  const afterStage = (): string => {
+    const r = rally;
+    if (!r) return 'drive it again';
+    return r.leg + 1 < r.def.loops[r.loop]!.length ? 'the next stage' : r.loop + 1 < r.def.loops.length ? 'to service' : 'the result';
   };
   const stepper = createStepper(), calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   // the picture's clock, which the rain, the wiper and the drops on the glass go by: the seconds driven; a replay shows
@@ -487,6 +494,7 @@ function boot(query: URLSearchParams): void {
     // the gamepad is read every frame, paused or not, so that Start can go on
     const polled = pad.poll((navigator.getGamepads?.() ?? []) as readonly (PadLike | null)[]);
     padInput = polled.input;
+    if (polled.input || polled.pressed.length) device = 'pad';
     for (const b of polled.pressed) { const code = PAD_KEYS[b]?.(); if (code) press(code); }
     // behind a screen with no run in progress, the camera goes round the car (still, for a driver who asks for less
     // motion); else it is where the driver looks: a look that the mouse left stays while nothing is driven
@@ -503,7 +511,7 @@ function boot(query: URLSearchParams): void {
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
       view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
       m.events = []; m.snap = false;
-      if (!screen) readout.replay(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · Space: stop and go · ← →: ${REPLAY_JUMP} s · ↑ ↓: speed · C: camera · Enter: ${rally ? 'go on' : 'drive it again'} · V: back`);
+      if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
     } else {
       ticks = still ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
       const car = race.car;
@@ -511,9 +519,17 @@ function boot(query: URLSearchParams): void {
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
       view.draw({ car, dt: still ? 0 : frameSeconds, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap });
-      if (!screen) readout.show(race, paused ? (rally ? 'Paused · P to go on · Esc for the menu' : 'Paused · P to go on · Enter to start again · Esc for the menu')
-        : message || (race.wrongWay ? 'Wrong way' : race.stuck ? 'R: back on the road' : heatWarning(race.car)), best);
+      if (!screen) {
+        // paused, the keys that go on; else what was said, the keys after the result, or a warning
+        const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
+        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally)) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
+        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best));
+      }
     }
+    // the brief, before GO and while paused, with the keys of what drives
+    const brief = !screen && !replay && (race.phase === 'countdown' || paused);
+    panel.classList.toggle('brief', brief);
+    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill }));
     heard.length = 0;
     snap = false;
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick
@@ -533,6 +549,8 @@ function boot(query: URLSearchParams): void {
   Object.assign(window, { hairpin: {
     memory: () => view.memory(), car: () => race.car, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,
+    // the HUD as it was last shown, as data (a screen over it leaves it as it was), and what drives
+    hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },
   } });
   requestAnimationFrame(frame);
 }

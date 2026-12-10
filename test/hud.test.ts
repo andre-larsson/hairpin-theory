@@ -1,0 +1,98 @@
+// The HUD as data (src/ui/hud.ts): the arrow of a call against its bend written out again, what the HUD shows of a
+// race at its moments, the car's state only where it matters, and the help by the device that drives.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EARTH } from '../src/sim/environment.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { createRace, raceStep } from '../src/game/race.ts';
+import { STAGES, type Note } from '../src/sim/stage.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { ELECTRIC, RALLY_CAR } from '../src/sim/vehicle.ts';
+import { autopilot } from './support.ts';
+import { BEND, arrowOf, doneHelp, drivingHelp, hintText, hudOf, pausedHelp, replayHelp, statusOf } from '../src/ui/hud.ts';
+
+const turn = (sev: number, dir: number): Note => ({ s: 0, s1: 10, kind: 'turn', dir, sev, text: `${sev} ${dir > 0 ? 'RIGHT' : 'LEFT'}`, sub: '', dist: 0, icon: 'turn', spoken: '' });
+const numbers = (text: string): number[] => text.match(/-?\d+(\.\d+)?/g)!.map(Number);
+
+test('the arrow of a turn: its head points along the bend its severity has, to its side, and it fits its box', () => {
+  for (let sev = 0; sev <= 6; sev++) for (const dir of [1, -1]) {
+    const a = arrowOf(turn(sev, dir))!, d = numbers(a.d), head = numbers(a.head);
+    // the path's last point is the lead's end; the head's first point is its tip, and its base is across the heading
+    const end = d.slice(-2), tip = head.slice(0, 2), b1 = head.slice(2, 4), b2 = head.slice(4, 6);
+    const hx = tip[0]! - end[0]!, hy = tip[1]! - end[1]!, len = Math.hypot(hx, hy), bend = BEND[sev]! * Math.PI / 180;
+    // the heading after the bend, with y down: a right turn of a degrees from straight up
+    assert.ok(Math.abs(hx / len - dir * Math.sin(bend)) < 0.01 && Math.abs(hy / len + Math.cos(bend)) < 0.01, `severity ${sev}, dir ${dir}: the head points ${hx / len}, ${hy / len}`);
+    assert.ok(Math.abs((b1[0]! + b2[0]!) / 2 - end[0]!) < 0.1 && Math.abs((b1[1]! + b2[1]!) / 2 - end[1]!) < 0.1, 'the head sits on the lead\'s end');
+    // the stem goes straight up from its foot
+    assert.equal(d[0], d[2]); assert.ok(d[3]! < d[1]!);
+    for (const x of [...d, ...head]) assert.ok(x > -1 && x < 101, `severity ${sev}: ${x} is out of the box`);
+  }
+  // a left turn is a right turn mirrored about the box's middle
+  // (the base's two corners change places in the mirror)
+  const r = numbers(arrowOf(turn(3, 1))!.head).map((x, i) => i % 2 ? x : 100 - x), l = numbers(arrowOf(turn(3, -1))!.head);
+  [0, 1, 4, 5, 2, 3].forEach((j, i) => assert.ok(Math.abs(r[j]! - l[i]!) < 0.11, `the head's ${i}th number: ${r[j]} mirrored, and ${l[i]}`));
+  assert.equal(arrowOf({ ...turn(3, 1), kind: 'crest', sev: undefined }), null);
+});
+
+test('the HUD of a race: the count before GO, then the call the car comes to, the speed, the splits and the result', () => {
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
+  const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
+  assert.equal(hudOf(race, '', false, null).count, 'ready');
+  while (race.count > 2.5) raceStep(race, idle, STEP);
+  assert.equal(hudOf(race, '', false, null).count, '3');
+  while (race.phase === 'countdown') raceStep(race, idle, STEP);
+  assert.equal(hudOf(race, '', false, null).count, 'go');
+  const drive = autopilot(0.9);
+  let seenCall = false, seenSplit = false;
+  while (race.phase !== 'done') {
+    raceStep(race, race.phase === 'run' ? drive(race) : idle, STEP); race.events.length = 0;
+    const h = hudOf(race, 'a message', false, { time: 1, splits: [0.5, 0.75] });
+    assert.equal(h.speed, String(Math.round(Math.abs(race.car.speedF) * 3.6)));
+    assert.ok(h.progress >= 0 && h.progress <= 1);
+    const first = race.called[0];
+    if (!race.result && first) { seenCall = true; assert.equal(h.call, first.sub ? `${first.text} · ${first.sub}` : first.text); }
+    if (!race.result && race.splits.length) {
+      seenSplit = true;
+      // the split against the best run's at the same point: far slower than a best of 0.5 s
+      assert.equal(h.split?.label, `Split ${race.splits.length}`); assert.match(h.split!.delta, /^\+\d+\.\d$/); assert.equal(h.split!.ahead, false);
+    }
+  }
+  assert.ok(seenCall && seenSplit);
+  const done = hudOf(race, '', false, null), place = race.result!.standings.findIndex(s => s.you) + 1;
+  assert.equal(done.call, `${place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : place + 'th'} of ${race.result!.standings.length}`);
+  assert.equal(done.split?.label, 'Finish'); assert.equal(done.split?.delta, '');
+  assert.equal(done.arrow, null); assert.equal(done.next, '');
+});
+
+test('the car\'s state shows only what matters: cold tyres, a battery, damage; nothing on the reference\'s car at rest', () => {
+  const st = generateStage(STAGES[0]!);
+  const gas = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }).car, ev = createRace(st, ELECTRIC, EARTH, { aids: true, auto: true }).car;
+  assert.deepEqual(statusOf(gas), [], 'the reference\'s car has no tyre heat, no battery and no damage');
+  const lines = statusOf(ev);
+  assert.deepEqual(lines.map(l => [l.label, l.tone]), [['Tyres', 'cold'], ['Battery', '']], 'the electric car starts on cold tyres, with its battery');
+  for (const w of ev.wheel) w.tyreTemp = ev.tyreBase + ev.tyreWindow!.warm;
+  assert.deepEqual(statusOf(ev).map(l => l.label), ['Battery'], 'warm tyres are not shown');
+  ev.damage = 0.23; ev.parts.flat[1] = 1;
+  const hurt = statusOf(ev).find(l => l.label === 'Damage');
+  assert.equal(hurt?.value, 'body 23% · flat FR');
+});
+
+test('the help names the keys, or the gamepad\'s buttons once a gamepad drives', () => {
+  // the result's line with the keys, as the page said it before the HUD
+  assert.equal(hintText(doneHelp('keys', false, 'drive it again')), 'Enter: drive it again · V: see it again · Esc: the menu');
+  assert.equal(hintText(doneHelp('keys', true, 'the next stage')), 'Enter: the next stage · V: see it again');
+  assert.equal(hintText(doneHelp('pad', false, 'drive it again')), 'Start: drive it again · X: see it again · B: the menu');
+  assert.equal(hintText(pausedHelp('pad', true)), 'Start: go on · B: the menu', 'a rally\'s stage is not started again');
+  // no key of the keyboard among the gamepad's, and none of the gamepad's among the keys
+  const pad = new Set(['LS', 'RS', 'RT', 'LT', 'A', 'B', 'X', 'Y', 'Back', 'Start', 'RB LB', '◂ ▸', '▴ ▾']);
+  for (const o of [{ manual: true, rally: true, auto: false }, { manual: false, rally: false, auto: false }, { manual: false, rally: false, auto: true }]) {
+    for (const h of [...drivingHelp('pad', o), ...replayHelp('pad', o.rally, 10)]) assert.ok(pad.has(h.key), `${h.key} is not a button of the gamepad`);
+    for (const h of [...drivingHelp('keys', o), ...replayHelp('keys', o.rally, 10)]) assert.ok(!pad.has(h.key), `${h.key} is a button of the gamepad`);
+  }
+  // the autopilot drives: no key or button that drives is offered
+  assert.ok(!drivingHelp('keys', { manual: true, rally: false, auto: true }).some(h => /drive|handbrake|shift/.test(h.does)));
+  assert.ok(!drivingHelp('pad', { manual: true, rally: false, auto: true }).some(h => /steer|throttle|brake|shift/.test(h.does)));
+  // with the gears by hand, a way to shift
+  assert.ok(drivingHelp('keys', { manual: true, rally: false, auto: false }).some(h => h.key === 'E Q'));
+  assert.ok(drivingHelp('pad', { manual: true, rally: false, auto: false }).some(h => h.key === 'RB LB'));
+});

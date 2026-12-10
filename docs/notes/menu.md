@@ -23,7 +23,8 @@ under its step. A "◂ Back" button in the corner does what Esc does, for a fing
 The type keeps five sizes (2.6, 2, 1.35, 1, 0.85 and 0.75 rem) and the space five steps (0.25, 0.5, 1, 1.5 and
 2.5 rem); the root's size follows the window (`clamp(12px, 1.45vh + 0.22vw, 24px)`), so the frame is the same at
 1280×720 and at 2560×1440. Below 700 px wide it is one column: the card under the list and scrolling with it, the
-picture dimmed whole, and the keys left out of the foot. The race's panel, top left while driving, is as it was.
+picture dimmed whole, and the keys left out of the foot. While driving there is no panel but the brief before GO
+and while paused: the HUD (`hud.md`).
 
 ## The screens
 
