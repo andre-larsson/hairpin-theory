@@ -2,7 +2,7 @@
 // clock. An element is built when the shape of what it shows changes (a bar more or less), and otherwise only its
 // numbers are written.
 
-import type { Bar, Line, Telemetry, WheelProbe } from './telemetry.ts';
+import type { Bar, Line, PaceChart, Telemetry, WheelProbe } from './telemetry.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** How far from its middle the friction circle's box reaches, in the slip at the tyre's peak: a slip past it is drawn
@@ -33,6 +33,7 @@ export function createTelemetry(el: HTMLElement): TelemetryView {
     }
     list.forEach((l, i) => set(lineValues[i]!, l.value));
   };
+  const chartBox = add('section', 'chart', el), chartHead = add('h2', '', chartBox), chart = paceChart(chartBox);
   const hits = add('section', 'hits', el), hitsHead = add('h2', '', hits), hitLines = add('div', 'lines', hits);
   let barShape = '', hitShape = '', barRows: { fill: HTMLElement; text: HTMLElement }[] = [];
   const showBars = (list: readonly Bar[]): void => {
@@ -55,10 +56,13 @@ export function createTelemetry(el: HTMLElement): TelemetryView {
     show(t) {
       el.hidden = !t;
       if (!t) return;
+      steering.hidden = !t.steering.length; wheelBox.hidden = !t.wheels.length; carBox.hidden = !t.car.length;
       set(head, `Steering · lock ${t.lock}`);
       showBars(t.steering);
       t.wheels.forEach((w, i) => cells[i]?.show(w));
       showLines(t.car);
+      chartBox.hidden = !t.chart;
+      if (t.chart) { set(chartHead, 'Against the pace · ' + t.chart.sum); chart.show(t.chart); }
       const h = t.hits, shape = h.lines.join('\n');
       hits.hidden = !h.lines.length && !h.light;
       set(hitsHead, `Hits · ${h.lines.length + h.more} broke something` + (h.light ? ` · ${h.light} broke nothing` : ''));
@@ -92,6 +96,34 @@ function wheelCell(to: HTMLElement): { show(w: WheelProbe): void } {
       if (name.textContent !== w.name) name.textContent = w.name;
       while (lines.length < w.lines.length) { const p = document.createElement('span'); text.append(p); lines.push(p); }
       lines.forEach((p, i) => { const v = w.lines[i] ?? ''; if (p.textContent !== v) p.textContent = v; p.hidden = !v; });
+    },
+  };
+}
+
+/** The chart against the pace: above, the pace's speed (quiet) and the car's (lime) along the stage; below, the time
+ *  lost to the pace by each place, from its zero line; and where a replay is, as an upright line. */
+function paceChart(to: HTMLElement): { show(c: PaceChart): void } {
+  const W = 200, TOP = 62, GAP = 6, H = 100, svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); to.append(svg);
+  const make = (tag: string, cls: string): SVGElement => { const x = document.createElementNS(SVG, tag); x.setAttribute('class', cls); svg.append(x); return x; };
+  const zero = make('line', 'zero'), ref = make('polyline', 'ref'), car = make('polyline', 'you'), lost = make('polyline', 'lost'), now = make('line', 'now');
+  const labels = document.createElement('div'); labels.className = 'scale'; to.append(labels);
+  let drawn: PaceChart['points'] | null = null;
+  return {
+    show(c) {
+      if (c.points !== drawn) {
+        drawn = c.points;
+        const top = Math.max(1, ...c.points.map(p => Math.max(p.v, p.ref))), most = Math.max(1, ...c.points.map(p => Math.abs(p.lost)));
+        const x = (at: number): string => (at / c.length * W).toFixed(1), y = (v: number): string => (TOP - v / top * TOP).toFixed(1);
+        const mid = TOP + GAP + (H - TOP - GAP) / 2, ly = (t: number): string => (mid - t / most * (H - TOP - GAP) / 2).toFixed(1);
+        ref.setAttribute('points', c.points.map(p => `${x(p.at)},${y(p.ref)}`).join(' '));
+        car.setAttribute('points', c.points.map(p => `${x(p.at)},${y(p.v)}`).join(' '));
+        lost.setAttribute('points', c.points.map(p => `${x(p.at)},${ly(p.lost)}`).join(' '));
+        for (const [k, v] of Object.entries({ x1: 0, x2: W, y1: mid, y2: mid })) zero.setAttribute(k, String(v));
+        labels.textContent = `${Math.round(top)} km/h at the top · time lost ±${most.toFixed(1)} s · ${(c.length / 1000).toFixed(1)} km`;
+      }
+      now.style.display = c.now === null ? 'none' : '';
+      if (c.now !== null) { const at = (Math.max(0, Math.min(c.length, c.now)) / c.length * W).toFixed(1); for (const [k, v] of Object.entries({ x1: at, x2: at, y1: 0, y2: H })) now.setAttribute(k, String(v)); }
     },
   };
 }

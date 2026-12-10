@@ -7,11 +7,13 @@ import { STEP } from '../src/game/stepper.ts';
 import { createRace, raceStep, type Race } from '../src/game/race.ts';
 import { AID_PAD, autoDrive, steerLock, type Hurt, type Input } from '../src/sim/physics.ts';
 import { createRecording, record } from '../src/game/replay.ts';
+import { paceTime } from '../src/sim/pace.ts';
+import { DOME_STAGES } from '../src/sim/stage.ts';
 import { STAGES } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { RALLY_CAR, WING_E, withWing } from '../src/sim/vehicle.ts';
 import { vlen } from '../src/sim/util.ts';
-import { angleText, broke, carLines, forceLines, hitText, hitsOf, shareText, steeringOf, telemetryOf, wheelProbe, yawOf } from '../src/ui/telemetry.ts';
+import { angleText, broke, carLines, forceLines, paceChart, paceLine, hitText, hitsOf, shareText, steeringOf, telemetryOf, wheelProbe, yawOf } from '../src/ui/telemetry.ts';
 import { launch, makePad, padCar, step } from './pad.ts';
 import { fullState, keysDriver } from './support.ts';
 
@@ -156,4 +158,24 @@ test('the forces in the step: no tyre gives more than the most it can, and the a
     assert.equal(value('Wing') === undefined, !w, 'the wing is shown where there is one');
     assert.match(value('Grip')!, /^×\d\.\d\d$/);
   }
+});
+
+test('against the pace: the time lost by each place is the clock less the pace\'s time to there, and at the line the result less the pace\'s', () => {
+  const st = generateStage(DOME_STAGES.find(d => d.id === 'crater-ring')!), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), rec = createRecording(race.car);
+  for (let t = 0; t < 40000 && race.phase !== 'done'; t++) {
+    raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, 0.9) : IDLE, STEP); record(rec, race); race.events.length = 0;
+    if (t === 3000) assert.match(paceLine(race.pace, race.car).value, /^\d+ km\/h · [+−±]\d+$/);
+  }
+  const c = paceChart(rec, race.pace, rec.ticks - 1, null), len = st.finishS - st.startS, end = c.points[c.points.length - 1]!;
+  assert.ok(c.points.length > 200 && c.points.every((p, i) => i === 0 || p.at > c.points[i - 1]!.at), 'a point every 10 m, along the stage');
+  assert.equal(end.at, len, 'the last point is at the finish line');
+  assert.ok(Math.abs(end.lost - (race.result!.time - race.pace.refTime)) < 1e-9, `at the line ${end.lost}, the result less the pace's time ${race.result!.time - race.pace.refTime}`);
+  // the clock at each point, from the pace's own time to there (pace.ts): it goes on, from the start line, which the
+  // car comes to a second after GO from where it waits behind it, to the result
+  const clocks = c.points.map(p => p.lost + paceTime(race.pace, st, st.startS + p.at));
+  assert.ok(clocks.every((t, i) => i === 0 || t >= clocks[i - 1]! - 0.02) && clocks[0]! < 2 && Math.abs(clocks.at(-1)! - race.result!.time) < 1e-6, 'the clock along the stage: ' + clocks.slice(0, 3).join(' '));
+  // the autopilot drives at 0.9 of the pace's speeds, and a little below them where it falls behind them
+  const shares = c.points.filter(p => p.at > 100 && p.ref > 30).map(p => p.v / p.ref).sort((a, b) => a - b), median = shares[shares.length >> 1]!;
+  assert.ok(median > 0.8 && median < 0.95, 'the car\'s speed over the pace\'s, the median: ' + median);
+  assert.match(c.sum, /^pace \d\d:\d\d\.\d · \d\d:\d\d\.\d · \+\d+\.\d s$/);
 });

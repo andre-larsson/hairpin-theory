@@ -541,7 +541,7 @@ function boot(query: URLSearchParams): void {
       view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
-      lastProbe = probing && !screen ? replayTelemetry(r, DRAWN) : null;
+      lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
     } else {
       ticks = still ? 0 : stepper.advance(frameSeconds, dt => { seconds += dt; tick(dt); });
       const car = race.car;
@@ -580,7 +580,7 @@ function boot(query: URLSearchParams): void {
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });
   Object.assign(window, { hairpin: {
-    memory: () => view.memory(), car: () => race.car, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
+    memory: () => view.memory(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,
     // the HUD as it was last shown, as data (a screen over it leaves it as it was), and what drives
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },

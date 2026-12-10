@@ -146,7 +146,9 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    gravel and ×0.74 on Mars.
 14. The speed against the reference speeds [tool]. The car's speed beside `race.pace.vref` at the same place along the
    stage, as a line on the HUD or a chart after the stage: where a driver loses time to the pace, and so to the
-   rivals. The page gives the car to the tools (`window.hairpin.car()`) but not the race.
+   rivals. The page gives the car to the tools (`window.hairpin.car()`) but not the race. Done on 2026-12-10: the
+   pace's speed beside the car's, and after the stage and in a replay a chart with the time lost
+   (`docs/notes/testing.md`); the page gives the race too.
 15. Slow motion while driving [tool]. `?slow=0.25`, and a key that goes on one tick (1/60 s, `STEP`) while paused. A
    replay can already run at a quarter of the speed.
 16. A trace of a run as a file [tool]. In Node, `tools/drive.ts --trace out/run.csv`: chosen fields of one race at each

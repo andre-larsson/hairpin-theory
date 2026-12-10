@@ -154,3 +154,27 @@ wing at 0.6: on Earth, the rally car at 75 km/h weighed 11.6 kN, its grip ×0.77
 the wing's downforce 1% of the weight each. On Mars the electric car (the only one that runs there) at 33 km/h weighed
 5.0 kN and gripped ×0.74: about as much for its load as on Earth, so at those moments Mars's "less grip" was the
 weight, not the grip for the weight; the air there gave next to nothing. One moment each, not a measurement.
+
+## Against the pace (step 14)
+
+The pace (`race.pace`, `src/sim/pace.ts`) is the reference speeds that the autopilot and the rivals go by: a rival's
+time is the pace's time times `PAR` 1.12 and their own factors (`src/game/rivals.ts`). While the car is driven, the
+panel's car lines have the pace's speed where the car is, against the car's ("Pace 71 km/h · −16").
+
+Over the finish line, and in a replay, a chart (`paceChart`): along the whole stage, the pace's speed (quiet) and the
+car's (lime) the first time it came to each place, a point every 10 m (fewer on a stage longer than 2.4 km); and under
+them, in hot, the time lost to the pace by each place: the race's clock there, penalties and all, less the pace's
+time from where the car was at GO (the start line, or the place of `?at`). Its head sums it ("pace 00:49.1 · 00:53.6
+· +4.5 s"); in a replay an upright line is where the replay is. The finish line is a point of its own, so the last
+point's time lost is the result less the pace's time to the last bit. Over the line the panel shows only the chart and
+the hits: the car runs off and parks. The page gives the race to the tools now (`window.hairpin.race()`), and the
+record keeps the car's place along the road and its speed, which the chart reads (`alongAt`, `speedAt`).
+
+`test/telemetry.test.ts`: the autopilot at 0.9 round CRATER RING: a point every 10 m; at the line the time lost is the
+result less the pace's time; the clock at each point, from the time lost and the pace's own time to there
+(`paceTime`), goes on from the start line, a second after GO, to the result; the median of the car's speed over the
+pace's is between 0.8 and 0.95. With the pace's time to each place 1% long, the test failed.
+
+Seen in headless Chrome (`out/probe/pace.png`, `pace-replay.png`): CRATER RING from 1700 m with the autopilot, 4.5 s
+lost to the pace over the last 900 m; and from 2000 m, its replay with the line where it was. The chart first counted
+the pace's time from the start line, which put a run from `?at` 67 s ahead: it counts from where the car was at GO.

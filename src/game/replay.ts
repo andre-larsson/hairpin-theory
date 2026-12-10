@@ -84,6 +84,9 @@ const flag = (rec: Recording, tick: number, bit: number, bits = 1): number => nu
 export const cutAt = (rec: Recording, tick: number): boolean => tick > 0 && tick < rec.ticks && flag(rec, tick, F_CUT) === 1;
 /** The race's clock at a tick, s: below zero before GO, and the result from the finish line on. */
 export const clockAt = (rec: Recording, tick: number): number => rec.clocks[Math.floor(tick / BLOCK)]![tick % BLOCK]!;
+/** How far along the road the car was at a tick, m (its `s`), and how fast it went, m/s. */
+export const alongAt = (rec: Recording, tick: number): number => num(rec, tick, S);
+export const speedAt = (rec: Recording, tick: number): number => Math.hypot(num(rec, tick, VEL), num(rec, tick, VEL + 1), num(rec, tick, VEL + 2));
 /** Where the car was at a tick: its place and the way it stood. */
 export function placeAt(rec: Recording, tick: number): { pos: Vec3; q: Quat } {
   return { pos: [num(rec, tick, POS), num(rec, tick, POS + 1), num(rec, tick, POS + 2)], q: [num(rec, tick, Q), num(rec, tick, Q + 1), num(rec, tick, Q + 2), num(rec, tick, Q + 3)] };
