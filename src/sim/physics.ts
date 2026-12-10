@@ -565,15 +565,17 @@ function carSub(c: Car, dt: number, opt: Options): void {
     if (uy > 0.25) {
       const wx = P[0] + hx, wy = P[1] + hy, wz = P[2] + hz;
       let t = (wy - groundAt(st, wx, wz, w.hint, _g).h) / uy;
+      const near = _g.i, nearZone = _g.zone;      // the road's sample nearest the wheel's top, and what is under it
       let gx = wx - ux * t, gz = wz - uz * t;
       groundAt(st, gx, gz, _g.i, _g);
       const reach = w.free + sp.R - FLAT_DROP * c.parts.flat[i]!;      // a flat tyre: the rim sits lower
       if (Math.abs((wy - _g.h) / uy - t) * Math.hypot(ux, uz) > RAY_GAP) {
-        // the two guesses are far apart: where the line meets the ground, if it does within the wheel's reach
-        t = meetAlong(st, wx, wy, wz, ux, uy, uz, reach, _g.i);
-        if (t > reach) { w.hint = _g.i; w.zone = _g.zone; ct.on = false; w.comp = Math.max(0, w.comp - dt * 1.5); w.load = 0; continue; }
+        // the two guesses are far apart, and the second may be on another leg of the road: where the line meets the
+        // ground, if it does within the wheel's reach, read from the road's sample nearest the wheel
+        t = meetAlong(st, wx, wy, wz, ux, uy, uz, reach, near);
+        if (t > reach) { w.hint = near; w.zone = nearZone; ct.on = false; w.comp = Math.max(0, w.comp - dt * 1.5); w.load = 0; continue; }
         gx = wx - ux * t; gz = wz - uz * t;
-        groundAt(st, gx, gz, _g.i, _g);
+        groundAt(st, gx, gz, near, _g);
       }
       const zone = _g.zone, ground = c.ground[zone]!;
       // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)

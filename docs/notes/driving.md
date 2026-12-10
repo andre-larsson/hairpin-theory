@@ -406,10 +406,14 @@ wheel is pressed in at most 0.38 m of the 0.75 m to its top.
 The fix (`carSub`, pass 1), on `main` since 2026-12-10 as the user asked. Where the two guesses are more than
 `RAY_GAP` (0.5 m, chosen: above the reference's 0.32 m) apart across the ground, the wheel's meeting is found along
 its reach (`meetAlong`): none if the reach's end is above the ground, else by halves to a hundredth of a millimetre,
-and the ground is read again there. And a wheel is pressed in no further than its top (`t` at least 0): past that the
-body is in the ground, and its own points push it out, as they push no harder past half a metre in. Neither acts
-anywhere in the reference, which is unchanged. Below `RAY_GAP` the old guesses' error is left: on the mountainside a
-wheel can touch with its reach up to 0.20 m clear of the ground, at 1.2 kN.
+and the ground is read again there; both from the road's sample nearest the wheel's top, since the second guess may
+have been on another leg of the road. And a wheel is pressed in no further than its top (`t` at least 0): past that
+the body is in the ground, and its own points push it out, as they push no harder past half a metre in. Neither acts
+anywhere in the reference, which is unchanged. Below `RAY_GAP` the old guesses' error is left, and it grows with the
+slope: the wheel meets the ground at a height that the ground has within 0.5 m across, which on the 2 in 1 walls of
+a cut is a metre of height. On the mountainside a wheel touched with its reach 0.20 m clear of the ground, at 1.2 kN;
+and one whose line came into the ground 0.13 m from its top was pressed in to its top, 0.64 m, where the ground had
+it at 0.51 m.
 
 After it the same sweeps have no race faster than 58.8 m/s (the electric car on BASALT YARD on LHS 1140 b, the
 autopilot, as before) and no tyre over 242 °C (the same race as before). It changed 59 of the 122 races of the keys'
@@ -417,13 +421,27 @@ driver, which crashes, and none of the 122 of the autopilot; in some the keys' d
 on COL DESCENT: 206 hits before, 69 after), since phantom contacts had thrown it into things. The tyre's heat is not
 clamped: with the loads gone, so is the heat. The best times' version is raised to v7 (`best.ts`).
 
-`test/wheel-ground.test.ts`: on the mountainside where the car was thrown and beside it, over 3,360 places, heights
-and leans of the car up to 74°, a wheel whose reach goes 10 cm or more into the ground (by a march of a millimetre at
-a time) touches, and one whose reach stays more than `RAY_GAP` clear of it does not; a level car sunk into the ground
-pushes on each wheel at most what its spring, bump stop and anti-roll bar give at its top; and the car as it was
-before the tick that threw it, to the last bit, gains no more speed in six ticks than gravity gives. With `RAY_GAP` at
-Infinity the first and the last fail (a wheel 0.69 m clear touched with 7.7 kN; without the gate, in the grid, wheels
-17 m over the ground touched); with no limit at the wheel's top the second does (153 kN where 125 kN is the most).
+The race it was found in, after the fix: 1603.6 s, 48 resets and 122 hits (the keys' driver at 1.15 crashes), a top
+speed of 28.8 m/s and a tyre at 179 °C. Its largest gain of speed in one tick, out of resets, is 1.86 m/s at 2.9 m/s,
+8679 m along: a hit on a tree or a rock while the car spun at 5.3 rad/s, which turned spin into speed (the car's
+energy of motion fell from 32.5 to 28.0 kJ, its spin's share from 26.8 to 12.6 kJ). In 138 of its 81,815 ticks it
+gained more than gravity alone gives in a tick (0.16 m/s), and in none more than 2 m/s; those were not looked at one
+by one.
+
+`test/wheel-ground.test.ts`: on the mountainside where the car was thrown and beside it, and on both walls of a cut on
+SWITCHBACKS at 4540 m (2 in 1), over 5,600 heights and leans of the car up to 74°, held to a march of a millimetre at
+a time along each wheel's reach: a wheel whose reach is in the ground all along its last 0.1 m of height touches; one
+that touches meets the ground at a height that the ground has within `RAY_GAP` across of where it meets it, and one
+pressed in to its top has ground within `RAY_GAP` of that top above it (each to 0.1 m, for the roughness that the
+march does not see); and where the two guesses are more than `RAY_GAP` apart, it meets the ground where the march
+first comes into it, to 0.1 m of height along the leant line. A level car sunk into the ground pushes on each wheel
+at most what its spring, bump stop and anti-roll bar give at its top; and the car as it was before the tick that
+threw it, to the last bit, gains no more speed in six ticks than gravity gives. With `RAY_GAP` at Infinity the first
+and the last fail (a wheel met the ground 0.20 m over the highest ground within 0.5 m of it, its reach 0.31 m clear
+of the ground; without the gate, in an earlier grid of the mountainside alone, wheels 17 m over the ground touched);
+with no limit at the wheel's top the first and the second do (153 kN where 125 kN is the most); with `meetAlong`
+giving the reach's end, or with its halves the wrong way round, the first does. Not held: the road's sample it reads
+from; in the test's places no other leg of the road is near.
 
 Not done: a wheel of a car leant past 75.5° is not looked for at all, so as the car comes back it can touch at once
 with its wheel well in, now within its reach; and the meeting found exactly everywhere, which would take out the error
