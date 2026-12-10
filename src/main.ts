@@ -33,7 +33,9 @@
 //   ?look=90        look that many degrees to the right of straight ahead (180: behind), for a picture
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?debug          the testing mode, for looking at the handling (src/ui/telemetry.ts): a panel beside the HUD with
-//                   the steering from the stick to the front wheels. T turns it on and off at any time
+//                   the steering from the stick to the front wheels, the wheels, the forces, the speed against the
+//                   pace and the hits. T turns it on and off at any time; in it, L saves the record of the run (or of
+//                   the replay) as a table, a CSV file (src/game/trace.ts)
 //   ?aids=0         for testing, the car with no aids: no steering aid, no brake aid, no traction control; ?aid=0.2
 //                   the steering aid's share with a gamepad (0 to 1; 0.4 as built); ?curve=1 the stick's curve past
 //                   its dead zone (1, none, to 3; 1.6 as built); ?slow=0.25 the whole game at a quarter of its speed
@@ -49,6 +51,7 @@ import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
+import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, aboutRun, choiceOf, paramsOf, rallyKeyOf, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
@@ -201,6 +204,13 @@ function boot(query: URLSearchParams): void {
     else if (code === 'KeyC') { replayCamera = (replayCamera + 1) % REPLAY_CAMERAS.length; snap = true; looks.ahead(); }
     else return false;
     return true;
+  };
+  /** Saves the record of the run, or of the replay that is shown, as a table: a CSV file that the browser downloads. */
+  const saveRecord = (): void => {
+    const r = replay ? replay.rec : rec, url = URL.createObjectURL(new Blob([recordTable(r)], { type: 'text/csv' })), a = document.createElement('a');
+    a.href = url; a.download = `hairpin-${run.def.id}-${run.vehicle.id}-${run.world.id}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say(`The record saved · ${r.ticks} ticks`, 2);
   };
   const showStatus = (): void => {
     const able = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
@@ -440,6 +450,7 @@ function boot(query: URLSearchParams): void {
     if (code === 'KeyM') { sound.mute(!sound.muted); return true; }
     if (screen) return screenKey(code);
     if (code === 'KeyT') { probing = !probing; return true; }
+    if (code === 'KeyL' && probing) { saveRecord(); return true; }
     if (replay) return replayKey(replay, code);
     if (code === 'Escape') { showMenu(); return true; }
     if (code === 'KeyP') return pause(!paused);
@@ -592,6 +603,8 @@ function boot(query: URLSearchParams): void {
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },
     // the testing mode's readout as it was last shown, as data: null while it is off or a screen is open
     probe: () => lastProbe,
+    // the record of the run (or of the replay) as a table, as L saves it in the testing mode
+    record: () => recordTable(replay ? replay.rec : rec),
     // every hit of the run (or of the replay, to where it is) that broke something, in words, and those that did not
     hits: () => hitsOf(replay ? replay.rec : rec, replay ? Math.floor(replay.tick) : rec.ticks, Infinity),
   } });

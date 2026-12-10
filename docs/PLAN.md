@@ -156,6 +156,7 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    tick (it keeps only the most, the least and the totals now). In the page, the record of a run as a file. Both hold
    the car's states, never its inputs: inputs replayed on another engine end kilometres away (AGENTS.md:
    Determinism). Two traces, from before and after a change, drawn together, show what the change did to the handling.
+   Done on 2026-12-10: in the page, L in the testing mode (`docs/notes/testing.md`); nothing draws two traces yet.
 
 ## Decisions for the user
 

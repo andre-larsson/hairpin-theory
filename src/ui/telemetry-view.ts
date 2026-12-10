@@ -35,6 +35,7 @@ export function createTelemetry(el: HTMLElement): TelemetryView {
   };
   const chartBox = add('section', 'chart', el), chartHead = add('h2', '', chartBox), chart = paceChart(chartBox);
   const hits = add('section', 'hits', el), hitsHead = add('h2', '', hits), hitLines = add('div', 'lines', hits);
+  add('p', 'foot', el).textContent = 'T: off · L: the record as a file';
   let barShape = '', hitShape = '', barRows: { fill: HTMLElement; text: HTMLElement }[] = [];
   const showBars = (list: readonly Bar[]): void => {
     const shape = list.map(b => b.label).join('|');

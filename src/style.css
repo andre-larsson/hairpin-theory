@@ -101,6 +101,7 @@ main.brief #hud .calls { visibility: hidden; }
 #probe .chart .now { stroke: var(--frost); stroke-width: 1; vector-effect: non-scaling-stroke; }
 #probe .chart .scale { margin-top: 0.2rem; color: var(--quiet); }
 #probe .lines { font-weight: 600; color: var(--quiet); }
+#probe .foot { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--slate3); color: var(--quiet); }
 #probe .lines p + p { margin-top: 0.2rem; }
 #probe .fill { position: absolute; top: 0; bottom: 0; left: calc(50% + var(--from, 0) * 50%); right: calc(50% - var(--to, 0) * 50%); background: var(--lime); }
 

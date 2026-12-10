@@ -7,7 +7,7 @@
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog|dust] [--hour day|low|night]
 //                       [--reverse] [--ride 1] [--springs -2] [--brakes 2] [--diff -1] [--gearing 1] [--air-pace]
-//                       [--aids 0] [--aid 0.2] [--hits]
+//                       [--aids 0] [--aid 0.2] [--hits] [--trace out/run.csv]
 //
 // --gravity, --air and --temperature change the world's (in m/s², kg/m³ and K; src/sim/environment.ts: ownWorld, as the page's own
 // world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion. A
@@ -27,10 +27,14 @@
 // uses its grip (docs/notes/menu-recommend.md). For testing the handling (docs/notes/testing.md): --aids 0 drives with
 // no aids (no steering aid, no brake aid, no traction control), and --aid the steering aid's share for an analog
 // driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do. --hits lists
-// after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText).
+// after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText). --trace
+// writes one race, tick by tick, as a table (src/game/trace.ts: the car's states, never its inputs), for drawing beside
+// another; it takes one race only: one car, one course, one driver.
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { writeFileSync } from 'node:fs';
 import { createRace, raceStep, raceTime } from '../src/game/race.ts';
+import { TRACE_COLUMNS, traceRow } from '../src/game/trace.ts';
 import { broke, hitText } from '../src/ui/telemetry.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { CALIBRATION_GRAVITY, HOURS, WEATHERS, WORLDS, inConditions, offered, ownWorld, underDome, type Conditions, type Environment } from '../src/sim/environment.ts';
@@ -85,7 +89,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   return { vref: v, refTime: t, jumps };
 }
 
-interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; aid?: number }
+interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; aid?: number; trace?: string }
 interface Result { job: Job; hitLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
 
 
@@ -103,11 +107,12 @@ function drive(job: Job): Result {
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
   const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
   let ticks = 0, resets = 0, hits = 0, brake = 0, motor = 0, top = 0, tyre = race.car.wheel[0].tyreTemp, give = 1;
-  const hitLines: string[] = [];
+  const hitLines: string[] = [], trace = job.trace ? [TRACE_COLUMNS.join(',')] : null;
   const pack0 = race.car.packTemp;
   const charge = race.car.charge;
   while (race.phase !== 'done' && ticks < 200000) {
-    raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP); ticks++;
+    raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP);
+    trace?.push(traceRow(race, ticks)); ticks++;
     for (const e of race.events) {
       if (e.type === 'reset') resets++; else if (e.type === 'hit' && !e.ground) hits++;
       if (e.type === 'hit' && e.hurt && broke(e.hurt)) hitLines.push(hitText(e.hurt, !!e.ground, race.st.startS, raceTime(race)));
@@ -117,6 +122,7 @@ function drive(job: Job): Result {
     for (const w of c.wheel) { brake = Math.max(brake, w.brakeTemp); tyre = Math.max(tyre, w.tyreTemp); }
     motor = Math.max(motor, c.motorTemp[0], c.motorTemp[1]); top = Math.max(top, c.speed); give = Math.min(give, packGive(c));
   }
+  if (trace && job.trace) writeFileSync(job.trace, trace.join('\n') + '\n');
   return { job, hitLines, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
 }
 
@@ -143,7 +149,7 @@ if (!isMainThread) {
   }
   const aid = arg('--aid') === undefined ? undefined : Number(arg('--aid'));
   if (aid !== undefined && !(aid >= 0 && aid <= 1)) throw new Error('--aid: a share from 0 to 1');
-  const jobs: Job[] = [];
+  const jobs: Job[] = [], trace = arg('--trace');
   // the courses, and those on the world's landforms (stage.ts: LAND_STAGES), each also the other way (its id with
   // -reverse); --reverse turns every one
   const courses = [...COURSES, ...LAND_STAGES.filter(d => d.world === base.id)];
@@ -151,7 +157,8 @@ if (!isMainThread) {
   for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of stages)
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
       jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: Number(arg('--wing') ?? -1), tune, pack: arg('--pack') !== 'none', airPace: args.includes('--air-pace'),
-        aids: arg('--aids') !== '0', ...(aid === undefined ? {} : { aid }) });
+        aids: arg('--aids') !== '0', ...(aid === undefined ? {} : { aid }), ...(trace ? { trace } : {}) });
+  if (trace && jobs.length !== 1) throw new Error(`--trace takes one race, not ${jobs.length}: name one car (--cars), one course (--stages) and one driver (--drivers)`);
 
   console.log(`${inConditions(world, conditions).id}: gravity ${world.gravity} m/s², air ${world.airDensity} kg/m³, oxygen ${world.oxygen.toPrecision(3)} kg/m³, ${inConditions(world, conditions).temperature} K; `
     + `${jobs.length} races on ${Math.min(jobs.length, availableParallelism())} threads; each car set up for ${jobs[0]?.setup ? 'this gravity' : 'Earth'}${jobs[0] && jobs[0].wing >= 0 ? `, with the wing at ${jobs[0].wing}` : ''}`
@@ -177,5 +184,6 @@ if (!isMainThread) {
       (r.job.car === 'electric' && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.job.car === 'electric' && r.job.pack ? r.give.toFixed(2) : '–').padStart(11)].join('  '));
     if (args.includes('--hits')) for (const l of r.hitLines) console.log('    ' + l);
   }
+  if (trace) console.log(`wrote  ${trace}`);
   console.log(`${((performance.now() - started) / 1000).toFixed(1)} s, against ${results.reduce((t, r) => t + r.seconds, 0).toFixed(0)} s one after another`);
 }

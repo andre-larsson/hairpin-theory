@@ -196,3 +196,30 @@ countdown the race's clock went on by 0.025 s a frame with `?slow=0.25` against 
 frame is the most, `MAX_TICKS`), a quarter of the frame's 0.1 s; and paused, six presses of the full stop took the
 countdown on by six ticks, exactly. The brief said "for testing: slow 0.25×; no best time is kept". `test/hud.test.ts`
 holds the paused line with the full stop. Not seen: slow motion at a real frame rate.
+
+## A run as a table (step 16)
+
+`src/game/trace.ts` writes a run as CSV: a row a tick, a column a number, the car's states and never the driver's
+inputs (AGENTS.md: Determinism). Two kinds, with the same names for the columns they share, in the same order, so
+that two files can be drawn together (one from Node, one from the page, before and after a change):
+
+- `tools/drive.ts --trace out/run.csv`: one race as it is driven (one car, one course, one driver; more is refused),
+  with every number the testing mode shows: the tick and the race's clock (below zero before GO) and phase; the
+  place, `s`, the speed and the speed along the car, the yaw rate, the wheels' angle, the pedals, the handbrake, the
+  gear, the revs, the damage and the wheels on the ground; for each wheel (`fl_`, `fr_`, `rl_`, `rr_`) whether it
+  touches, its travel, load and slips; and then what only a car that drives has: the steering before the aid and the
+  aid, the air's forces, and for each wheel its spin, its tyre's forces and grip, and its tyre's and brake's heat.
+  CRATER RING by the autopilot: 8,517 rows, 4.8 MB.
+- In the page, with the testing mode on, L saves the record of the run, or of the replay that is shown, as a file
+  (`hairpin-<course>-<car>-<world>-<time>.csv`), and `window.hairpin.record()` gives the same text: the columns that
+  the record has, which are the first ones of a trace. The record keeps 32-bit floats, so its numbers are good to
+  about seven digits (a place to a millimetre); the speed along the car is the tick's axes, the trace's the last
+  substep's.
+
+Numbers are written whole, or to seven digits. Drawing two traces together is left to whatever reads CSV.
+
+`test/trace.test.ts`: 2400 ticks of the electric car round BASALT YARD, traced and recorded: a row a tick in both; the
+record's columns are a trace's first; in every seventh row each shared column agrees to what a float holds; the aid is
+not always 0, and the front left tyre's force is within its grip. With the record's yaw rate written the other way
+round, the test failed. Seen in headless Chrome: L 600 m into NORTH CUT said "The record saved · 213 ticks", and the
+panel's foot names T and L.
