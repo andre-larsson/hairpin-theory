@@ -403,17 +403,17 @@ come into the ground (the ground without its roughness, at the reach's end), and
 reference the two are at most 0.32 m apart (FROST LINE at 95 m, the car leant 34° on a bank, a real contact), and a
 wheel is pressed in at most 0.38 m of the 0.75 m to its top.
 
-The fix (`carSub`, pass 1), on `main` since 2026-12-10 as the user asked. Where the two guesses are more than
-`RAY_GAP` (0.5 m, chosen: above the reference's 0.32 m) apart across the ground, the wheel's meeting is found along
-its reach (`meetAlong`): none if the reach's end is above the ground, else by halves to a hundredth of a millimetre,
-and the ground is read again there; both from the road's sample nearest the wheel's top, since the second guess may
-have been on another leg of the road. And a wheel is pressed in no further than its top (`t` at least 0): past that
-the body is in the ground, and its own points push it out, as they push no harder past half a metre in. Neither acts
-anywhere in the reference, which is unchanged. Below `RAY_GAP` the old guesses' error is left, and it grows with the
-slope: the wheel meets the ground at a height that the ground has within 0.5 m across, which on the 2 in 1 walls of
-a cut is a metre of height. On the mountainside a wheel touched with its reach 0.20 m clear of the ground, at 1.2 kN;
-and one whose line came into the ground 0.13 m from its top was pressed in to its top, 0.64 m, where the ground had
-it at 0.51 m.
+The fix (`carSub`, pass 1, v7), on `main` since 2026-12-10 as the user asked, and replaced the same day by the search of
+"Where a wheel meets the ground" (v8), below. Where the two guesses were more than `RAY_GAP` (0.5 m, chosen: above
+the reference's 0.32 m) apart across the ground, the wheel's meeting was found along its reach (`meetAlong`): none if
+the reach's end was above the ground, else by halves to a hundredth of a millimetre, and the ground was read again
+there; both from the road's sample nearest the wheel's top, since the second guess may have been on another leg of the
+road. And a wheel is pressed in no further than its top (`t` at least 0, which v8 keeps): past that the body is in the
+ground, and its own points push it out, as they push no harder past half a metre in. Neither acted anywhere in the
+reference, which was unchanged. Below `RAY_GAP` the old guesses' error was left, and it grew with the slope: the wheel
+met the ground at a height that the ground has within 0.5 m across, which on the 2 in 1 walls of a cut is a metre of
+height. On the mountainside a wheel touched with its reach 0.20 m clear of the ground, at 1.2 kN; and one whose line
+came into the ground 0.13 m from its top was pressed in to its top, 0.64 m, where the ground had it at 0.51 m.
 
 After it the same sweeps have no race faster than 58.8 m/s (the electric car on BASALT YARD on LHS 1140 b, the
 autopilot, as before) and no tyre over 242 °C (the same race as before). It changed 59 of the 122 races of the keys'
@@ -428,21 +428,137 @@ energy of motion fell from 32.5 to 28.0 kJ, its spin's share from 26.8 to 12.6 k
 gained more than gravity alone gives in a tick (0.16 m/s), and in none more than 2 m/s; those were not looked at one
 by one.
 
-`test/wheel-ground.test.ts`: on the mountainside where the car was thrown and beside it, and on both walls of a cut on
-SWITCHBACKS at 4540 m (2 in 1), over 5,600 heights and leans of the car up to 74°, held to a march of a millimetre at
-a time along each wheel's reach: a wheel whose reach is in the ground all along its last 0.1 m of height touches; one
-that touches meets the ground at a height that the ground has within `RAY_GAP` across of where it meets it, and one
-pressed in to its top has ground within `RAY_GAP` of that top above it (each to 0.1 m, for the roughness that the
-march does not see); and where the two guesses are more than `RAY_GAP` apart, it meets the ground where the march
-first comes into it, to 0.1 m of height along the leant line. A level car sunk into the ground pushes on each wheel
-at most what its spring, bump stop and anti-roll bar give at its top; and the car as it was before the tick that
-threw it, to the last bit, gains no more speed in six ticks than gravity gives. With `RAY_GAP` at Infinity the first
-and the last fail (a wheel met the ground 0.20 m over the highest ground within 0.5 m of it, its reach 0.31 m clear
-of the ground; without the gate, in an earlier grid of the mountainside alone, wheels 17 m over the ground touched);
-with no limit at the wheel's top the first and the second do (153 kN where 125 kN is the most); with `meetAlong`
-giving the reach's end, or with its halves the wrong way round, the first does. Not held: the road's sample it reads
-from; in the test's places no other leg of the road is near.
+`test/wheel-ground.test.ts` held the fix to a march along each wheel's reach, within `RAY_GAP` of where it met the
+ground; it now holds the search of v8 (below). The race it was found in is still held there: the car as it was before
+the tick that threw it, to the last bit, gains no more speed in six ticks than gravity gives.
 
 Not done: a wheel of a car leant past 75.5° is not looked for at all, so as the car comes back it can touch at once
-with its wheel well in, now within its reach; and the meeting found exactly everywhere, which would take out the error
-below `RAY_GAP`, is a change of the driving of its own that records the reference again.
+with its wheel well in, now within its reach. The meeting found exactly everywhere, which takes out the error below
+`RAY_GAP`, is v8: "Where a wheel meets the ground".
+
+## Where a wheel meets the ground
+
+Since 2026-12-10 (`BEST_VERSION` v8). The fix of v7 above left the two guesses where they were within `RAY_GAP` of
+each other, and they were off wherever the car leant over a slope. On a plane, with κ the ground's slope along the
+way the car leans times the tangent of the lean, the line from a wheel's top meets the ground at t₀ / (1 − κ), where
+t₀ is the first guess, and the second guess is t₀ (1 + κ): off by κ² of the depth, so the wheel was always pressed in
+too far; where the ground bends between the two reads (the road's edge and crown, a ditch, a cell of the land grid)
+either way. Measured with a hook that changed nothing (the reference held with it on), every wheel in every substep
+of the 64 races on Earth (every car and course; the autopilot and the keys at 0.85), against the line's first
+crossing of the ground found by steps of 2 cm and halving, the error in the spring's push as a share of the wheel's
+load at rest:
+
+| ground | wheels touching, in substeps | error under 0.1% | over 10% | largest |
+| --- | --- | --- | --- | --- |
+| road (and its other surface past a change) | 17.7 M | 94% | 0.005% | 46 mm, 76% |
+| verge | 0.59 M | 52% | 2.4% | 290 mm, 14 times |
+| off the road | 0.94 M | 61% | 7.5% | 329 mm, 19 times |
+
+And 7,000 wheels touched where their lines did not come into the ground (on the verges and off the road), and 11
+did not touch where they did.
+
+The search (`meetGround`, `carSub`'s pass 1):
+
+- The ground is as the wheel feels it (`feltAt`): the ground, less a rut's dip, with the bumps of its zone (noise2),
+  less how far the wheel has sunk. Before, the dip and the bumps were added where the second guess read the ground,
+  and the zone, the surface map and the ground's slope were read there too, while the point of contact was on the
+  line, up to 0.5 m from it; now each is read where the line meets the ground.
+- f(t) is how far the line, t down from the wheel's top, is over that ground. With f(0) ≤ 0 the wheel is pressed in to
+  its top, as in v7. The first guess is v7's: where the line comes down to the ground as if it were level.
+- Where uy > steep · lean the line can meet the ground once only: the secant from the top, its slope held to what the
+  ground allows (from uy − steep · lean to uy + steep · lean). On a plane it is exact at the second read, where the
+  old guesses stopped. Leaning further, steps of f / (uy + steep · lean) down the line, which cannot pass a meeting,
+  and no shorter than `MIN_STEP`, 2 mm.
+- Once it has a point above the ground and one in it: regula falsi with the Illinois rule, to `MEET_TOL`, a micrometre.
+  A read exactly on the ground ends it: a wheel upright over level ground (the test pad) is there at the first guess.
+  Without that, it halved down the whole reach, 21 reads a wheel, and the tests on the pad ran three times slower.
+- `steep`: `Grid.steep`, the land grid's steepest cell (world.ts, after the road's parts shape the land; exact for
+  the grid), no less than `ROAD_STEEP` (3.5) for the road's own ground, and `BUMPS_STEEP` (0.5) more. Both chosen:
+  sampled 1 cm apart within 25 m of the road on the ten courses on each world's land, the road's ground rose at most
+  2.44 (COL DESCENT) and the grid at most 4.35 (SWITCHBACKS; COL DESCENT 3.09); the bumps rise at most 0.22 (0.065 m
+  high at most, noise2 at 3.4 per metre) and ruts of 0.04 m 0.25.
+- Soft ground: the meeting is found on the ground before the wheel sinks, the sinking is from the soil there (from the
+  last substep's load, as before), and the line is followed further down to the ground lowered by it.
+- The wheel's top is read from the road's sample it had before; if that read finds another sample nearest, the top
+  is read again from that one, and the line is followed from it. Between two legs of the road the ground that a read
+  finds depends on the sample it starts from (`projectStage` looks ten samples either way of it first), and the line
+  must start on the ground it is followed on: without the second read, twice in 19.3 M wheels on Earth (a car leant
+  75.5° off the road), the top read 74 and 107 mm lower than from the sample it found, and the wheel was pressed in to
+  its top where its line met the ground 0.5 m down. It changes nothing in the reference, and 2 of the keys' 122 races
+  at 0.85 and 5 at 1.15.
+- `RAY_GAP`, `meetAlong` and the gate are gone.
+
+How close (a hook again, on the final code; the same 64 races on Earth, 19.3 M wheels in substeps; each wheel's line
+marched by half a millimetre and halved to a nanometre, on the ground as the wheel feels it): 515 wheels differ from
+the march by more than 0.1 mm, or touch where it does not or the other way:
+
+- 506 meet the ground at a later crossing of the line, up to 27 mm further down (mostly on the verge and the road; 13
+  of them leant past the once rule). Each is at a step in the ground: below, "Not done".
+- 4, on the verge, meet the ground up to 28 mm before the march's first crossing, where the line goes into a step of
+  the ground and out again within the march's half millimetre: the search is right, and the march passed it.
+- 5 miss where the line goes into the ground less than a micrometre, at the end of the reach.
+
+On the Moon (its 72 races, 15.8 M wheels, 233,000 of them touching on soil they had sunk into), 561: 560 later
+crossings at steps, up to 28 mm (35 of them sunk), and one wheel that misses where its line goes 2.1 mm into a step
+of the ground on the verge and out again before the end of its reach, which the once rule does not foresee. In the
+reference (1.94 M wheels), 6 meet the ground at a later crossing, up to 5.4 mm further down, and every other within
+0.1 mm of the march.
+
+What it costs: the reads of the ground (`feltAt`, each a `groundAt` and an `underfoot`), the top's read counted: 3.0
+for a wheel on the road, 4.0 on the verge and 3.5 off it, where the line meets the ground once; 12.5 where the car
+leans further (1.8% of the wheels), at most 242 of the 400 allowed (`MEET_READS`); and one more where the wheel's
+nearest road sample changes (samples 2 m apart: at 30 m/s, one substep in 16), for the top's second read (these counts were taken before
+it). Before, two reads of the ground and one of the surface map. Two more reads for the ground's slope are as before.
+The reference (`tools/record.ts --check`) takes 3.64 s in Node against 3.09 s, 0.55 s more over at least 931 s
+driven: about 10 µs a tick.
+
+What it changed:
+
+- The reference, recorded again. On its three stages the autopilot's times are the same to the millisecond (297.050,
+  280.083 and 354.283 s), and one split moves by 0.01 s (NORTH CUT, 102.07 to 102.08 s). In the short runs on FROST
+  LINE, the post run's ground hit after the post is gone (damage 0.299 to 0.293), and the run with keys and no aids,
+  which spins with the handbrake from tick 300, is 0.5 m higher by tick 360 and touches the ground twice at 4.9 m/s
+  (damage 0.013): the runs part where the spin starts.
+- The sweeps (`tools/drive.ts --drivers auto,keys`, on Earth clear and in rain, the Moon, Mars, Titan and LHS
+  1140 b, the keys at 0.85 and at 1.15, against the same before it): no race is faster than 58.8 m/s or has a tyre
+  over 276 °C. The autopilot's: 12 of 122 changed, by −0.17% to +0.92% of the pace (Titan's BASALT YARD in the classic
+  car), with no reset or hit before or after. The keys' driver at 0.85: 74 of 122 changed, with 62 resets against 45
+  and 196 hits against 228; at 1.15 (it crashes) all 121 that both ran, with 1,742 resets against 1,701. These are one
+  run each. At nine skills from 0.8496 to 0.8504, on Earth clear and in rain (the 64 races, 576 runs), 424 resets
+  against 404, runs with a reset 104 against 111, and 1,789 hits against 1,854: about as many. Race by race they move
+  both ways, more than a race's spread: up most on NORTH CUT in the classic car (clear, 13 to 39 resets in nine runs)
+  and MILL RACE in the rally car (rain, 3 to 17); down on FROST LINE in the electric car (10 to 0) and NORTH CUT in it
+  in rain (90 to 75). Why, race by race, is not looked into.
+- The tests: `worlds.test.ts`, the Moon with keys on NORTH CUT: 1.43 of the pace with one reset, where it was 1.26
+  (1.28 and 1.88 at 0.8 and 0.9, against 1.31 and 2.66 before), against a bound of 1.4, now 1.5. `recommend.test.ts`:
+  the steep wing on RIDGE ROAD in the electric car, at nine skills about 0.85, is still slower than as built in all
+  nine and goes off in all nine, by less: a median of 397.9 s and 2 resets, against 720.4 s and 17 before; the run the
+  test drives, 370.2 s with one reset, is held to slower with a reset, no longer to half as slow again with more than
+  five (menu-recommend.md).
+
+`test/wheel-ground.test.ts`, the ground as the wheel feels it written out again: on the mountainside of COL DESCENT
+and in the cut on SWITCHBACKS, 5,600 heights and leans up to 74°, each wheel touches where its line comes into the
+ground within its reach (by a march of a millimetre and halving), and nowhere else, and meets it where the line first
+comes into it, to 10 µm; on a plane tilted up to 2.9 in 1, where the meeting has a closed form, to 10 µm, and on the
+Moon's soil lowered by the wheel's sinking; over a fin 1 m high that a leaning line goes into and out of before it
+comes down to the ground beyond, and over a cliff at 15 in 1, at the first crossing. A line that goes into the ground
+and out again within a step may be passed, no deeper than (uy + steep · lean) · `MIN_STEP` / 2, and on the stages,
+where the ground steps, a later crossing is allowed, one in a thousand at most; there were none. Put in on purpose,
+each of these makes it fail: every lean taken as one that meets the ground once; the bumps not felt; the sinking
+added after the search; `MEET_TOL` at a millimetre; the search ended at the first point in the ground; the grid's
+steepest not counted. Not held: the clamp of the secant's slope, which on a land grid never acts (only a true step
+of the ground can make it), and the top's second read (none of the test's places has two legs of the road near);
+with either taken out the tests pass.
+
+Not done:
+
+- The ground steps where two road samples meet on the inside of a corner: a point near the road is projected on one
+  segment or the next, and the road's numbers, taken along each, differ there (24 mm on COL DESCENT at 7486 m, 2.9 m
+  left of the middle, and up to 66 mm on that stage). It steps too where two zones meet, by the difference of their
+  bumps (a few centimetres at most). There a line can come into the ground, out and in again, and the search can
+  find the later meeting, up to 28 mm further down (about one wheel in 30,000 on Earth and the Moon; in the
+  reference 6, up to 5.4 mm), or, rarely, miss a meeting where the line goes into a step and out again (once on the
+  Moon, 2.1 mm in). Making the ground whole there is a change of the ground of its own.
+- A wheel is a line down the car's up axis, not a round tyre: a kerb in front of the wheel, or a slope that the
+  tyre's shoulder would meet first, is not met. And a wheel of a car leant past 75.5° is not looked for.
+- Not measured again: the other sections' numbers, and menu-recommend.md's wing tables, were measured before v8.

@@ -100,6 +100,13 @@ grip only adds a margin that they do not use, while its drag slows them on the s
 Steep, the keys driver went off more on Earth's open stages (44 resets against 22 ± 8), and on Earth's ridge-road in
 the electric car took 911.2 s with 22 resets against 361.5 s with none.
 
+Since a wheel meets the ground where its line first comes into it (2026-12-10, `BEST_VERSION` v8; driving.md, "Where
+a wheel meets the ground"), that race was driven at nine skills, 0.8496 to 0.8504, before and after. As built, 361.3
+to 361.7 s with no reset, both. With the wing steep, before: 366.0 to 995.8 s (median 720.4), 0 to 27 resets (median
+17); after: 369.2 to 898.6 s (median 397.9), 1 to 22 resets (median 2), every run slower than every run as built. So
+steep still costs this driver, and less than it did. The tables and the runs in this note were measured before v8 and
+have not been measured again.
+
 ### With drivers that know the air
 
 A driver who takes each corner as fast as the wing's grip allows gains more. `--air-pace` has both drivers go by
@@ -233,7 +240,7 @@ sets it up) is told to be set up first.
 of why that has a number; the same answer for a world of the driver's own with a world's gravity and air; the
 basis written out again from the laws; the settings as built on every world and dome, and the wing at half or none
 in each case that was measured; the savings above; and, driven in the test, the game's keys driver on Earth's
-ridge-road in the electric car, as built (361.5 s, no reset) and much slower with the wing steep.
+ridge-road in the electric car, as built (361.5 s, no reset) and slower, off the road, with the wing steep.
 
 ## Limits
 

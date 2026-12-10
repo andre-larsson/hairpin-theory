@@ -23,7 +23,7 @@ export function makePad(surface: Surface): Stage {
     px: zeros(), py: zeros(), pz: f([PAD / 2, PAD / 2 - DS, PAD / 2 - 2 * DS]), tx: zeros(), tz: f([-1, -1, -1]),      // the road runs north
     kap: zeros(), bank: zeros(), hw: f([3, 3, 3]), dl: zeros(), dr: zeros(),
     crests: [], heading0: 0, hcell: 20, hw_: 1, hash: new Map(), notes: [],
-    grid: { nx: 2, nz: 2, cell: PAD, h: new Float32Array(4), dm: new Float32Array(4).fill(1e6) },
+    grid: { nx: 2, nz: 2, cell: PAD, h: new Float32Array(4), dm: new Float32Array(4).fill(1e6), steep: 0 },
     gates: [], obst: { list: [], cell: 8, w: 1, map: new Map() }, chunkSize: 80, chunkW: 1,
     inst: { spruce: none(), birch: none(), rock: none(), fern: none(), tuft: none() },
   };

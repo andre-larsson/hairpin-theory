@@ -169,14 +169,32 @@ const HEAP_BUILD = 1, HEAP_SLIP = 0.5;
 // before the substep is taken at the midpoint (see "integrate"). Chosen: the reference reaches 7.9e-5, on the ground; the
 // accuracy test's 0.2% in half a second is about 3e-5 a substep.
 const SPIN_GAIN = 1e-4;
-// Where a wheel meets the ground: the ground is read below the wheel's top, and then where the line along the car's
-// up axis comes down to that height, and the wheel meets it where it comes down to the height read there. That is
-// right where the ground is about level over the way between the two; where the car leans far over a steep slope, the
-// first guess can go far off, and the second with it: a car on its side in the air 16 m over a mountainside met it
-// 25 m into the ground and was thrown at 104 m/s (docs/notes/driving.md, "A wheel that met the ground far off").
-// Where the two guesses are more than RAY_GAP apart across the ground, the wheel's meeting is found along its reach.
-// Chosen: the reference reaches 0.32 m, with the car leant 34° on a bank.
-const RAY_GAP = 0.5;
+// Where a wheel meets the ground: the first point, going down the line along the car's up axis from the wheel's top to
+// the end of its reach, where the line comes into the ground as the wheel feels it (feltAt: the ruts, the bumps, and
+// how far the wheel has sunk). It is found by the secant from the wheel's top, to MEET_TOL along the line, and between
+// a point above the ground and one in it where the ground has a kink or a step (meetGround; docs/notes/driving.md,
+// "Where a wheel meets the ground"). It was found from two reads of the ground once, which was off by κ² of the depth,
+// κ being the ground's slope along the way the car leans times the tangent of the lean, and far off where κ nears 1.
+const MEET_TOL = 1e-6;
+// The line comes into the ground once only, where the ground along the way the car leans is less steep than the line
+// is upright: where uy > steep · lean (lean being the line's sideways share, hypot(ux, uz)). There the meeting found
+// is the first. Where the car leans further, the line is stepped down by no more than the ground can rise to meet it:
+// from a point `f` above the ground, the ground is not met within f / (uy + steep · lean). `steep` is the stage's
+// steepest: its land grid's (Grid.steep, the steepest cell), but no less than ROAD_STEEP for the road's own ground,
+// and BUMPS_STEEP more for the bumps and ruts. ROAD_STEEP is chosen: sampled 1 cm apart within 25 m of the road on
+// every course on every world, the road's ground rose at most 2.44 (COL DESCENT); the land grid at most 4.35
+// (SWITCHBACKS). BUMPS_STEEP is chosen too: the bumps (noise2, at most 0.065 m high and 3.4 per metre) rise at most
+// 0.22, and ruts of 0.04 m 0.25. Where the ground is steeper than that, or steps (where the road's samples meet on the
+// inside of a corner, by up to 66 mm), the meeting found can be a later one.
+const ROAD_STEEP = 3.5, BUMPS_STEEP = 0.5;
+// The steps down a leaning line are no shorter than MIN_STEP, so that where the line goes into the ground and out again
+// within a step it can be passed: it went into it by no more than (uy + steep · lean) · MIN_STEP / 2, the most that
+// the ground can rise to meet it there (a few millimetres). Chosen: in all the races on Earth, a line went into the
+// ground and out again within its reach, at 5 mm apart, once in 19 million wheels' substeps, with the car leant 45
+// to 60°.
+const MIN_STEP = 0.002;
+// No more reads than this for a wheel: the steps down the reach and the halving after them (it has not been reached).
+const MEET_READS = 400;
 
 function torqueAt(sp: CombustionVehicle, rpm: number): number {
   const T = sp.torque;
@@ -223,16 +241,56 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   return c;
 }
 
-const _g = {} as Ground, _g2 = {} as Ground, _g3 = {} as Ground;
-/** How far along the line down the car's up axis from a wheel's top at (wx, wy, wz), within `reach`, the line comes
- *  into the ground: Infinity if its end is above the ground, and 0 if the top is in it. By halves, to a hundredth of a
- *  millimetre; on ground that is smooth over a wheel's reach the line comes into it once, and this finds where. */
-function meetAlong(st: Stage, wx: number, wy: number, wz: number, ux: number, uy: number, uz: number, reach: number, hint: number): number {
-  const above = (t: number): number => wy - uy * t - groundAt(st, wx - ux * t, wz - uz * t, hint, _g3).h;
-  if (!(above(reach) <= 0)) return Infinity;
-  if (above(0) <= 0) return 0;
-  let a = 0, b = reach;
-  while (b - a > 1e-5) { const m = (a + b) / 2; if (above(m) > 0) a = m; else b = m; }
+const _g = {} as Ground, _g2 = {} as Ground;
+const _under = {} as Underfoot;
+let _uf: Underfoot | null = null;      // what is underfoot where feltAt read last, on a road with a surface map
+let _felt = 0;                         // how far above the ground the line is where meetGround stopped (in it: ≤ 0)
+/** The height of the ground as a wheel feels it at (x, z): the ground, less a rut's dip, with the bumps of what lies
+ *  there, less how far the wheel has sunk into it. It leaves the ground read there in _g, and what is underfoot in _uf. */
+function feltAt(c: Car, x: number, z: number, hint: number, sink: number): number {
+  const st = c.st, zone = groundAt(st, x, z, hint, _g).zone, ground = c.ground[zone]!;
+  // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)
+  _uf = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under, c.wet[zone]) : null;
+  return (_uf ? _g.h - _uf.dip + (ground.rough + _uf.rough) * noise2(x * 0.8, z * 0.8, 9) : _g.h + ground.rough * noise2(x * 0.8, z * 0.8, 9)) - sink;
+}
+/** How far down the line along the car's up axis (ux, uy, uz) from a wheel's top at (wx, wy, wz) the line first comes
+ *  into the ground as the wheel feels it (feltAt, `sink` below the ground), from `from`, where it is `above` over it
+ *  (> 0), to `reach`: Infinity if it does not, or if the ground is not there. It leaves the ground read where it
+ *  stops (_g, _uf, _felt). `lean` is hypot(ux, uz), and `steep` the steepest the ground gets (see MEET_TOL). */
+function meetGround(c: Car, wx: number, wy: number, wz: number, ux: number, uy: number, uz: number, lean: number, steep: number,
+  reach: number, hint: number, sink: number, from: number, above: number): number {
+  // how fast the line can come down to the ground, per metre along it, at most and (where it meets it once) at least
+  const once = uy > steep * lean, rise = uy + steep * lean, fall = uy - steep * lean;
+  let a = from, fa = above, b = Infinity, fb = 0, side = 0, p = from, fp = above;
+  // the first guess: where the line comes down to the ground as if it were level; leaning, a step it cannot pass
+  let t = once ? from + above / uy : from + Math.max(above / rise, MIN_STEP);
+  for (let n = 0; n < MEET_READS; n++) {
+    if (b === Infinity && t > reach) t = reach;
+    const f = wy - uy * t - feltAt(c, wx - ux * t, wz - uz * t, hint, sink);
+    if (f !== f) return Infinity;
+    _felt = f;
+    if (f === 0) return t;      // on it exactly, as a wheel upright over level ground is at the first guess
+    // a point in the ground and one above it; where the same one moves twice, the other counts for half (Illinois)
+    if (f <= 0) { if (b !== Infinity && side < 0) fa /= 2; b = t; fb = f; side = -1; }
+    else { if (b !== Infinity && side > 0) fb /= 2; a = t; fa = f; side = 1; }
+    let next: number;
+    if (b === Infinity) {
+      if (t >= reach) return Infinity;      // the end of the reach is above the ground
+      // the secant, but no steeper nor flatter than the ground lets the line come down to it (across a step it would
+      // be, and stop short); leaning, a step it cannot pass
+      if (once) next = t - f / Math.max(-rise, Math.min((f - fp) / (t - p), -fall));
+      else next = t + Math.max(f / rise, MIN_STEP);
+    } else {
+      if (b - a <= MEET_TOL) break;
+      next = (a * fb - b * fa) / (fb - fa);
+      if (Math.abs(next - t) <= MEET_TOL) return t;
+      if (!(next > a && next < b)) next = (a + b) / 2;
+    }
+    if (Math.abs(next - t) <= MEET_TOL) return t;
+    p = t; fp = f; t = next;
+  }
+  if (b === Infinity) return Infinity;
+  if (t !== b) _felt = wy - uy * b - feltAt(c, wx - ux * b, wz - uz * b, hint, sink);      // where it is in the ground
   return b;
 }
 function groundNormal(st: Stage, x: number, z: number, hint: number, h0: number): Vec3 {
@@ -489,7 +547,6 @@ function spinLimit(u: number, v: number, dir: number, kp: number, floor: number)
 }
 
 const _ct = [{}, {}, {}, {}] as [Contact, Contact, Contact, Contact];
-const _under = {} as Underfoot;
 const _braked = new Float64Array(4);      // the heat that each wheel's brake took in this substep, J
 const _tyreHeat = new Float64Array(4);    // the heat that went into each tyre in this substep, J
 const _om0 = new Float64Array(4);         // each wheel's spin at the start of the substep, rad/s
@@ -556,7 +613,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   const lf = clamp(sp.diffF * (wh[0].omega - wh[1].omega), -sp.diffFMax, sp.diffFMax), lr = clamp(sp.diffR * (wh[2].omega - wh[3].omega), -sp.diffRMax, sp.diffRMax);
   const drive0 = Tf / 2 - lf, drive1 = Tf / 2 + lf, drive2 = Tr / 2 - lr, drive3 = Tr / 2 + lr;
 
-  // ---- pass 1: where each wheel meets the ground ----
+  // ---- pass 1: where each wheel meets the ground (see MEET_TOL) ----
+  const lean = Math.hypot(ux, uz), steep = Math.max(st.grid.steep, ROAD_STEEP) + BUMPS_STEEP;
   let grounded = 0;
   for (let i = 0; i < 4; i++) {
     const w = wh[i]!, ct = _ct[i]!;
@@ -564,43 +622,38 @@ function carSub(c: Car, dt: number, opt: Options): void {
     ct.on = false; w.contact = false;
     if (uy > 0.25) {
       const wx = P[0] + hx, wy = P[1] + hy, wz = P[2] + hz;
-      let t = (wy - groundAt(st, wx, wz, w.hint, _g).h) / uy;
-      const near = _g.i, nearZone = _g.zone;      // the road's sample nearest the wheel's top, and what is under it
-      let gx = wx - ux * t, gz = wz - uz * t;
-      groundAt(st, gx, gz, _g.i, _g);
       const reach = w.free + sp.R - FLAT_DROP * c.parts.flat[i]!;      // a flat tyre: the rim sits lower
-      if (Math.abs((wy - _g.h) / uy - t) * Math.hypot(ux, uz) > RAY_GAP) {
-        // the two guesses are far apart, and the second may be on another leg of the road: where the line meets the
-        // ground, if it does within the wheel's reach, read from the road's sample nearest the wheel
-        t = meetAlong(st, wx, wy, wz, ux, uy, uz, reach, near);
-        if (t > reach) { w.hint = near; w.zone = nearZone; ct.on = false; w.comp = Math.max(0, w.comp - dt * 1.5); w.load = 0; continue; }
-        gx = wx - ux * t; gz = wz - uz * t;
-        groundAt(st, gx, gz, near, _g);
-      }
-      const zone = _g.zone, ground = c.ground[zone]!;
-      // where the road's surface changes along it and across it, what is underfoot here (stage.ts: underfoot)
-      const under = st.patch && _g.i >= 0 ? underfoot(st.patch, _g.i, _g.t, _g.d, zone, c.tyre.grip[zone]!.mu, c.tyre.grip[1].mu, _under, c.wet[zone]) : null;
-      let gh = under ? _g.h - under.dip + (ground.rough + under.rough) * noise2(gx * 0.8, gz * 0.8, 9) : _g.h + ground.rough * noise2(gx * 0.8, gz * 0.8, 9);
+      // the wheel's top over the ground, and the road's sample nearest it, from which the ground is read down the line;
+      // the top is read again from that sample, if it is another, since between two legs of the road the ground that
+      // a read finds depends on the sample it starts from (projectStage), and the line must start on the ground it
+      // is followed on
+      let top = wy - feltAt(c, wx, wz, w.hint, 0), nearZone = _g.zone;
+      const near = _g.i;
+      if (near !== w.hint) { top = wy - feltAt(c, wx, wz, near, 0); nearZone = _g.zone; }
+      // a wheel is pressed in to its top and no further: past that the body is in the ground, and the body's points
+      // push it out (as they stop pushing harder at half a metre in)
+      let t = top > 0 ? meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, 0, 0, top) : top === top ? 0 : Infinity;
+      if (t === 0) _felt = top;
       // soft ground: the wheel sinks by its load (that of the last substep), and sinks in as it rolls over the tyre's
-      // radius, as the tread relaxes; it does not sink into any other
-      const soil = ground.soil;
+      // radius, as the tread relaxes; it does not sink into any other. The ground it feels is lower by that, so the
+      // line comes into it further down.
+      const soil = t < reach ? c.ground[_g.zone]!.soil : undefined;
       if (soil) {
         const rolled = dt * Math.max(Math.hypot(V[0], V[1], V[2]), RELAX_FLOOR * c.speedScale) / sp.R;
         w.sink += (sinkage(soil, c.env.gravity, w.load, 2 * sp.R, TREAD) - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
-        gh -= w.sink;
+        if (_felt + w.sink > 0) t = meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, w.sink, t, _felt + w.sink);
       } else w.sink = 0;
-      t = (wy - gh) / uy; w.hint = _g.i; w.zone = _g.zone;
-      // a wheel is pressed in to its top and no further: past that the body is in the ground, and the body's points
-      // push it out (as they stop pushing harder at half a metre in)
-      if (t < 0) t = 0;
-      const comp = w.free + sp.R - FLAT_DROP * c.parts.flat[i]! - t;      // a flat tyre: the rim sits lower
-      if (comp > 0 && gh === gh) {
+      if (!(t < reach)) { w.hint = near; w.zone = nearZone; }      // the end of its reach is above the ground
+      else {
+        const zone = _g.zone, ground = c.ground[zone]!, under = _uf, gx = wx - ux * t, gz = wz - uz * t;
+        w.hint = _g.i; w.zone = zone;
+        const comp = reach - t;
         const hint = _g.i, e = 0.4, h1 = groundAt(st, gx + e, gz, hint, _g2).h, h2 = groundAt(st, gx, gz + e, hint, _g2).h;
         let nx = (_g.h - h1) / e, ny = 1, nz = (_g.h - h2) / e; if (nx !== nx || nz !== nz) { nx = 0; nz = 0; }
         if (under && under.dipSlope) { nx -= under.dipSlope * st.tz[hint]!; nz += under.dipSlope * st.tx[hint]!; }      // a rut's sides, across the road
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1; ct.soil = soil;
+        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
         if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;

@@ -185,12 +185,15 @@ test('with keys, where every input is all or nothing, a car set up for the Moon 
   // The motors of a car set up for the Moon give what the Moon's grip can use, and its tyres' compound is made for the
   // heat that the Moon's gravity puts into them (setUpFor): from cold, as every race starts. With Earth's compound
   // they took the whole stage to warm (they reached the window at about 630 s of a 635 s pace), and the driver left
-  // the road and was held by the grass of Earth's land, on which this stage is built (1.68 of the pace).
+  // the road and was held by the grass of Earth's land, on which this stage is built (1.68 of the pace). The keys at
+  // 0.85 of the pace leave the road here and there, and where they leave it is chance: since a wheel meets the ground
+  // where its line does (2026-12-10) they take 1.43 of the pace with one reset (1.28 at 0.8, 1.88 at 0.9); before, 1.26
+  // (1.31 at 0.8, 2.66 at 0.9).
   const st = generateStage(STAGES[0]!), race = createRace(st, setUpFor(ELECTRIC, MOON.gravity), MOON, { aids: true, auto: true });
   const { resets } = runRace(race, keysDriver(0.85)), result = race.result;
   assert.ok(result && race.phase === 'done', 'it finishes');
   assert.ok(resets <= 1, 'with at most one reset: ' + resets);
-  assert.ok(result.time < race.pace.refTime * 1.4, `${result.time} s against a pace of ${race.pace.refTime} s`);
+  assert.ok(result.time < race.pace.refTime * 1.5, `${result.time} s against a pace of ${race.pace.refTime} s`);
 });
 
 test('on the Moon, a car that flies upside down is put back on the road when it lands, not in the air', () => {

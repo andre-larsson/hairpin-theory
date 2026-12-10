@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -89,8 +89,23 @@ function buildTerrain(st: Stage, land: Land): void {
       if (form) h[o] += (formHeight(st, x, z) - sf / sw) * smooth(FORM_VERGE[0], FORM_VERGE[1], d);
     }
   }
-  st.grid = { nx, nz, cell: GRID, h, dm };
+  st.grid = { nx, nz, cell: GRID, h, dm, steep: 0 };
   if (st.parts) partsTerrain(st);
+  st.grid.steep = steepest(st.grid);
+}
+
+/** The steepest slope of the land between the points of its grid: on a cell, the land is the blend of its four
+ *  corners, and its slope along x is never more than the larger of the rises along its two x edges, nor along z.
+ *  A cell with a corner that is not built (NaN) is not land. */
+export function steepest(g: Grid): number {
+  const h = g.h, nx = g.nx;
+  let most = 0;
+  for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
+    const o = ix + iz * nx, a = h[o]!, b = h[o + 1]!, c = h[o + nx]!, d = h[o + nx + 1]!;
+    const s = Math.hypot(Math.max(Math.abs(b - a), Math.abs(d - c)), Math.max(Math.abs(c - a), Math.abs(d - b))) / g.cell;
+    if (s > most) most = s;      // NaN is never more
+  }
+  return most;
 }
 
 /** What the parts of a road (stage.ts: RoadParts) make of the land: a gully under each bridge, running across the road

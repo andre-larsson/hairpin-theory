@@ -52,7 +52,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 - `reference.md`: what the reference holds and how it is recorded, the determinism findings as measured, and the accuracy tests.
 - `cars-and-worlds.md`: the rules for the environment and the vehicle, the four cars, what was measured on each world, LHS 1140 b, and a stage, a world and a car of the driver's own.
-- `driving.md`: tyre lag and the heap, reaction torque, the centre of pressure and the wing, damage by part, grip along the road, the soils, the tyres' heat and the battery, the brakes' and motors' heat, cold and the battery's pack.
+- `driving.md`: tyre lag and the heap, reaction torque, the centre of pressure and the wing, damage by part, grip along the road, the soils, the tyres' heat and the battery, the brakes' and motors' heat, cold and the battery's pack, where a wheel meets the ground.
 - `picture-and-sound.md`: the light of each world, rain, fog, night, a low sun, a storm of dust, the dust the wheels throw, the land of each world, the sound.
 - `stages.md`: the domes, the mountain stage, more in the road and jumps, each stage the other way, the stage of the day, courses on a world's landforms.
 - `game.md`: the choice and its address, a rally, the rivals, the driver's setup.

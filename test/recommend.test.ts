@@ -150,10 +150,14 @@ test('measured: the time that the wing at half saves a driver who uses its grip 
   }
 });
 
-test('measured: the keys driver is much slower with the steep wing that the recommendation turns down (the electric car on Earth\'s ridge-road)', () => {
+test('measured: the keys driver is slower and goes off with the steep wing that the recommendation turns down (the electric car on Earth\'s ridge-road)', () => {
   // Measured with tools/drive.ts on 2026-12-08: as built, 361.5 s with no reset, and 361.3 to 361.6 s at skills a
-  // ten-thousandth to three either side of 0.85; with the wing steep, 911.2 s and 22 resets. The game's keys driver
-  // does not use a wing's grip: the steep wing is driven against the car with the recommended setup and no wing.
+  // ten-thousandth to four either side of 0.85; with the wing steep, 911.2 s and 22 resets. Since a wheel meets the
+  // ground where its line does (2026-12-10, v8), at those nine skills: as built the same; steep, slower in all nine
+  // and off the road in all nine, 369.2 to 898.6 s (median 397.9) with 1 to 22 resets (median 2), and at 0.85 370.2 s
+  // with one; the same nine before v8, 366.0 to 995.8 s (median 720.4) with 0 to 27 (median 17). The game's keys
+  // driver does not use a wing's grip: the steep wing is driven against the car with the recommended setup and no
+  // wing.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, EARTH.land), r = recommendedFor(ELECTRIC, EARTH, 'tarmac');
   const run = (v: Vehicle): { time: number; resets: number } => {
     const race = createRace(st, v, EARTH, { aids: true, auto: true }), { resets } = runRace(race, keysDriver(0.85));
@@ -163,5 +167,5 @@ test('measured: the keys driver is much slower with the steep wing that the reco
   const got = run(withTune(ELECTRIC, r.tune)), steep = run(withWing(ELECTRIC, 1));
   assert.notEqual(r.wing, 1, 'the wing is never recommended steep');
   assert.ok(Math.abs(got.time - 361.5) < 0.5 && got.resets === 0, `as built: ${got.time} s, ${got.resets} resets`);
-  assert.ok(steep.time > got.time * 1.5 && steep.resets > 5, `steep: ${steep.time} s, ${steep.resets} resets`);
+  assert.ok(steep.time > got.time && steep.resets > 0, `steep: ${steep.time} s, ${steep.resets} resets`);
 });

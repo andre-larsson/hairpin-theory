@@ -133,7 +133,8 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    the top speed and the hottest tyre: the electric car on COL DESCENT in rain, by the keys' driver at 1.15 of the
    pace, reached 782.5 m/s and a tyre at 12,611 °C, on the commit before these tools too: the simulation blows up
    there (`docs/notes/testing.md`). Fixed on 2026-12-10, a [driving] change of its own: a wheel was taken to meet
-   the ground 25 m into it (`docs/notes/driving.md`, "A wheel that met the ground far off").
+   the ground 25 m into it (`docs/notes/driving.md`, "A wheel that met the ground far off"); and since the same day
+   (v8) a wheel meets the ground where its line first comes into it, everywhere ("Where a wheel meets the ground").
 12. A telemetry mode of the HUD [tool], behind a key or `?debug`. For each wheel: its load, its slip as a friction
    circle (`slipX` along and `slipY` across, each over the slip at the tyre's peak; `slip`, their length, is 1 at the
    peak, where the force is greatest), its suspension's travel

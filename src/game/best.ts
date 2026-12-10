@@ -22,8 +22,12 @@ export interface BestTimes {
 // tumbles goes another way from there (2026-12-08; how many races it changes is not measured yet: driving.md). v7: a
 // wheel meets the ground within its reach and is pressed in no further than its top, so a car far over on its side
 // over a steep slope is no longer thrown (2026-12-10; in the sweeps of driving.md, 59 of the 122 races of the keys'
-// driver, which crashes, changed, and none of the autopilot's 122).
-export const BEST_VERSION = 'v7';
+// driver, which crashes, changed, and none of the autopilot's 122). v8: a wheel meets the ground where its line first
+// comes into it, found by a search along the line (to a micrometre, but where the ground steps: driving.md), and not
+// from two reads of the ground, which pressed it in too far on a slope it leant over (2026-12-10; in the sweeps of
+// driving.md, 12 of the autopilot's 122 races changed, by -0.2 to +0.9% of the pace, and 74 of the 122 of the keys'
+// driver at 0.85).
+export const BEST_VERSION = 'v8';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

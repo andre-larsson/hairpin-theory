@@ -214,7 +214,9 @@ export interface Projection { i: number; t: number; d: number; s: number }
 /** What groundAt writes: the projection, and the height and the zone of the ground there. */
 export interface Ground extends Projection { h: number; zone: number }
 // The next four are built by world.ts.
-export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; dm: Float32Array }
+/** The land on a grid of `cell` metres. `steep`: the steepest slope of any of its cells, rise per metre (the land is
+ *  no steeper than that between its points; physics.ts finds where a wheel meets it by that). */
+export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; dm: Float32Array; steep: number }
 export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
 export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
 export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
