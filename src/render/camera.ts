@@ -54,8 +54,9 @@ export interface Spring { omega: Vec3; zeta: Vec3; most: number }
  *  that a landing dips it and it bounces back up by nearly half the dip. It stops 1.2 m from where it rests, well
  *  inside the 2.65 m that the nearest chase camera stands off. Chosen. */
 export const ARM: Spring = { omega: [4.5, 7, 4.5], zeta: [0.35, 0.25, 0.35], most: 1.2 };
-/** The arm for a driver who asks for less motion: as stiff, and damped so that it does not swing past. */
-export const CALM_ARM: Spring = { omega: ARM.omega, zeta: [1, 1, 1], most: ARM.most };
+/** The arm for a driver who asks for less motion: damped so that it does not swing past, and as stiff as the arm was
+ *  before it was made springier, so that it lags no more than it did (0.39 m at 1 g). */
+export const CALM_ARM: Spring = { omega: [5, 8, 5], zeta: [1, 1, 1], most: ARM.most };
 /** The driver's head on the neck, along the car's right, up and back. A seated body shakes most at 4 to 6 Hz up and
  *  down (from memory: Griffin, Handbook of Human Vibration, 1990); across and along the car, held by the seat and the
  *  harness, the head is taken to swing at 3 Hz (chosen): braking at 1 g moves it 2.8 cm forward. It stops 6 cm from
@@ -67,7 +68,7 @@ export const NECK: Spring = { omega: [TAU * 3, TAU * 5, TAU * 3], zeta: [0.4, 0.
  *  rate. Chosen, and to be tuned by eye. */
 export const SHAKE = {
   /** A change of the car's velocity beyond what this acceleration gives in the frame, m/s², is a hit: about 3 g, over
-   *  what driving gives on the ground (measured, a race at 0.9 of the pace: at most 2.6 g on Earth; 3.6 g on LHS
+   *  what driving gives on the ground (measured, races at 0.9 of the pace: at most 2.5 g on Earth; 3.6 g on LHS
    *  1140 b, over 3 g in 10 ticks of 15 549). Hits into trees are 10 to 120 g, a landing that bottoms out 5 to 80 g. */
   hit: 30,
   /** The change beyond it that shakes the camera fully, m/s. */

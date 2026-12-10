@@ -258,7 +258,7 @@ test('the chase camera hangs on a spring: braking brings it nearer by a/ω², a 
   setVel(l, [0, -4, 0]); ch.follow(l, 'chase', AHEAD, 1 / 60, true, true);
   setVel(l, [0, 0, 0]);
   for (let i = 0; i < 240; i++) assert.ok(ch.follow(l, 'chase', AHEAD, 1 / 60, false, true).eye[1] - rest <= 1e-12);
-  assert.deepEqual(CALM_ARM.omega, ARM.omega);
+  assert.ok(CALM_ARM.omega.every((w, k) => w >= ARM.omega[k]!), 'the calm arm lags no more than the arm');
   // a hit that stops the car from 30 m/s in a tick: the camera comes no nearer than its stop
   const h = moving(), hc = createChaser(), was = rested(h, 'chase').eye;
   setVel(h, vscale3(h.fwd, 30)); hc.follow(h, 'chase', AHEAD, 1 / 60, true);
@@ -408,6 +408,13 @@ test('in the cockpit and from the chase camera a hit shakes the picture; not in 
     assert.ok(most > 0.2 * SHAKE.pitch, `${mode}: turned up to ${most} rad`);
     assert.ok(angle(dir(s), rest) < 1e-9, `${mode}: still after it died down`);
     if (mode === 'cockpit') assert.ok(len(sub(s.up, c.up)) < 1e-9);
+    // a landing after half a second in the air at 5 m/s down, its fall taken up over 10 ticks: the picture turns
+    const l = moving(), lc = createChaser(), lrest = dir(rested(l, mode));
+    lc.follow(l, mode, AHEAD, 1 / 60, true);
+    for (let i = 1; i <= 30; i++) { l.air = i / 60; setVel(l, [0, -5 * i / 30, 0]); lc.follow(l, mode, AHEAD, 1 / 60, false); }
+    let turn = 0;
+    for (let i = 1; i <= 60; i++) { l.air = 0; setVel(l, [0, Math.min(0, -5 + 0.5 * i), 0]); turn = Math.max(turn, angle(dir(lc.follow(l, mode, AHEAD, 1 / 60, false)), lrest)); }
+    assert.ok(turn > 0.1 * SHAKE.pitch, `${mode}: a landing turned the picture up to ${turn} rad`);
     // calm: nothing turns. A snap: the shake is gone. A frame of no seconds: the hit in it is let go
     for (const how of ['calm', 'snap', 'paused'] as const) {
       const q = moving(), qc = createChaser();

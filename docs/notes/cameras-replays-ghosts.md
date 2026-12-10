@@ -37,9 +37,9 @@ paused. `?look=90` holds a look, for a picture.
 
 ### The arm, the neck and the shake
 
-As the user asked on 2026-12-10 ("sprung camera, and camera shake on jumps/landing"), and later the same day, having
-driven it ("make camera even springier, and add more camera shake when colliding with objects/after jumps"): the arm
-was made less damped and a little softer, and the shake (below) was added. The chase camera hangs on an
+As the user asked on 2026-12-10 ("sprung camera, and camera shake on jumps/landing"), and later the same day ("can you
+make camera even springier, and add more camera shake when colliding with objects/after jumps"): the arm was made
+less damped and a little softer, and the shake (below) was added. The chase camera hangs on an
 arm, and the driver's head on the neck: each a mass on a spring and a damper at a point of the car (`Mount`, `sway`
 in `camera.ts`). The mass keeps its velocity as the car's changes and the spring pulls it back, so under an
 acceleration a it stands a/ω² from where it rests, and after a sudden change it swings. The input is how the car's
@@ -76,7 +76,8 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
   - A hit is a change of the car's velocity beyond what 3 g (`SHAKE.hit`, 30 m/s²) gives in the frame, or in a tick
     where the frame is shorter (at 144 frames a second a tick's whole change falls in one frame); 6 m/s beyond it
     shakes fully. 3 g is over what driving gives on the ground: measured per tick in races at 0.9 of the pace, at
-    most 2.0 g on RIDGE ROAD, 2.6 g on FROST LINE, 1.4 g on Mars and 1.1 g on the Moon; 3.6 g on LHS 1140 b's
+    most 1.9 g on NORTH CUT, 2.0 g on RIDGE ROAD, 2.5 g on COL DESCENT (2.6 g on FROST LINE at 1.0 of the pace),
+    1.4 g on Mars and 1.1 g on the Moon; 3.6 g on LHS 1140 b's
     RIDGE ROAD, over 3 g in 10 ticks of 15 549, for a strength of 0.016 at the most (the picture turns by its
     square, nothing). Hits into trees are 10 to 120 g in a tick, and shake the camera fully from about 8 m/s.
   - A landing is the frame where the car has a wheel on the ground after more than 0.15 s in the air. It adds the
@@ -87,14 +88,18 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
     only. The velocity is the one where the car had been in the air the longest, as a replay draws a frame partway
     between two ticks, and the frame before it lands may be partway into the landing. A hard landing that bottoms
     out is also a hit (5 to 80 g), and adds to it.
-  - It is read from the same velocity as the arm, so a replay and the film shake as the race did. The noise is read
-    at the chaser's own clock, which goes by the frames' seconds: a replay shakes as hard, though not along the same
-    noise. A frame of no seconds moves nothing and lets go what happened in it, `snap` and a change of camera put
+  - It is read from the same velocity as the arm, so a replay and the film shake as the race did: a landing as hard,
+    and a hit less where the screen shows more frames than there are ticks, as a replay spreads a tick's change over
+    the frames between two ticks and each frame is allowed its 3 g (at 144 frames a second, a hit of 4 m/s shakes at
+    0.40 against 0.58 in the race, one of 6 m/s at 0.74 against 0.92; from 8 m/s, as most hits into trees are,
+    fully in both). The noise is read at the chaser's own clock, which goes by the frames' seconds, so a replay does
+    not shake along the same noise. A frame of no seconds moves nothing and lets go what happened in it, `snap` and a change of camera put
     it at rest, and a driver who asks for less motion is not shaken.
   - It turns the chase camera and the driver's eye. Not the bonnet: bolted to the body, it already shakes as the
     body does. Not the cameras beside the road: the car does not hit them.
 - A driver who asks for less motion (`prefers-reduced-motion`, as the menu's slow swing): the arm is damped
-  critically (`CALM_ARM`), so it lags and does not swing past, the head stays still, and nothing shakes.
+  critically and as stiff as it was before the second ask (`CALM_ARM`, ω 5 and 8 rad/s: 0.39 m at 1 g), so it lags
+  no more than it did and does not swing past, the head stays still, and nothing shakes.
 
 Measured (a scratch script that drives a race with the autopilot at 0.9 of the pace and moves the arm, the neck
 and the shake at 144 and 60 frames a second, with the ticks at 60, as the page does), with the arm and the shake of
@@ -103,7 +108,8 @@ the second ask: on NORTH CUT on Earth landings from 2.9, 3.4, 3.7, 5.3 and 6.5 m
 shake the camera at 0.32, 0.76, 0.80, 1 and 1 (the picture turned by 0.10, 0.58, 0.64, 1 and 1 of the most); the
 eye moves 32, 35, 40, 57 and 60 mm (at its stop). On the ground the arm leans 25 cm as the car corners and brakes
 (the median of the frames; 32 cm at the 95th percentile; it was 20 and 25 cm), RIDGE ROAD on tarmac 32 cm, and
-nothing shakes away from a landing or a hit, on any of the courses below. FROST LINE: landings shake at 0.20 to 1.
+nothing shakes away from a landing or a hit, on any of the courses below. FROST LINE (at 1.0 of the pace): landings
+shake at 0.20 to 1.
 On the Moon in the electric car (CRATER RING) a landing from 2.2 m/s dips the arm 19 cm and shakes at 0.42, the
 lean is 5 cm; on Mars (DUNE CORRIDOR) landings shake at 0.08 to 1; on LHS 1140 b (1.8 g) landings from 4.9, 6.5 and
 8.7 m/s dip the arm 89, 97 and 115 cm and shake fully, and the arm leans 36 cm on NORTH CUT and 61 cm on RIDGE ROAD
@@ -116,14 +122,15 @@ Looked at in headless Chrome on 2026-12-10 (`tools/shot.mjs`, the autopilot on N
 7 m/s by a script at 15 m/s): from the chase camera 0.17 s after it lands, the camera lower and less of the roof
 seen than in steady driving; from the cabin 0.08 s after, the cabin a few pixels off where it was, nothing of it cut
 by the near plane. The trailer (`node tools/film.mjs --preview 15`): its chase scene on LHS 1140 b (one car drives
-the whole film, so no cut changes the velocity the arm reads) at 9.5 and 10.5 s, the car framed as before. The user then drove
-it, and asked for more.
+the whole film, so no cut changes the velocity the arm reads) at 9.5 and 10.5 s, the car framed as before. Not looked
+at: either in motion (a still cannot show a swing; the user had not driven it), a real tree hit in the browser.
 
 The shake and the springier arm, looked at in headless Chrome on 2026-12-10 (`tools/shot.mjs --eval`, the autopilot
 on NORTH CUT at 1200 m, the car's velocity cut to 0.35 of it at 10 m/s by a script, the picture 0.12 s after, against
 one without): from the chase camera the arm swung in toward the car and the picture rolled a few degrees; from the
 cabin the dashboard and the roof's bar rolled, nothing of the cabin cut by the near plane. The car thrown up at
-6 m/s in the countdown: no error. `npm run smoke` ran clean. The trailer (`node tools/film.mjs --preview 15`): its
+6 m/s in the countdown and the picture 0.06 s after it landed: lower and rolled a little against the steady one, but
+the car came down elsewhere, so it shows little. `npm run smoke` ran clean. The trailer (`node tools/film.mjs --preview 15`): its
 chase scene on LHS 1140 b at 9.5 and 10.5 s, the car framed as before and the picture level. Not looked at: either in motion (a still cannot show a
 shake or a swing), a real tree hit in the browser, the angles and the strengths by eye: they are to be tuned.
 
@@ -275,8 +282,8 @@ way the ground faces, across the road as it climbs and falls; the shake: none fo
 60 and 144 frames a second, a hit of 4 m/s in a tick by what is over 3 g against the formula and dying down
 evenly, a landing by its fall at each frame rate and as a replay draws it between ticks, onto a slope by the speed
 across it, none for a hop of 8 ticks, the picture turned by no more than the angles times the square; from the
-cabin and the chase camera a hit turns the picture within that and still after it, and none when calm, after a
-snap or in a frame of no seconds), `test/glass.test.ts` (each pane at
+cabin and the chase camera a hit turns the picture within that and still after it, a landing turns it, and none
+when calm, after a snap or in a frame of no seconds; the calm arm as stiff as the arm or stiffer), `test/glass.test.ts` (each pane at
 corners of the cabin's shell, the shell open over it, facing the driver, inside the body and 12 mm inside the
 body's own pane, for every car; what a pane mirrors against Fresnel's equations; the driver's look through the
 screen, under the band, with nine tenths or more let through; streaks in, across and out of the cabin; the wiper
