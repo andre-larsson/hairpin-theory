@@ -46,12 +46,17 @@ export function makeTextures(): Textures {
   const FONT = '"Chakra Petch", "Arial Narrow", sans-serif';
 
   // ---- ground ----
-  px(L.GRAVEL, (x, y) => {                    // u runs across the road: two worn wheel tracks, rougher middle and edges
-    const t = Math.abs(x / S - 0.5), track = Math.exp(-Math.pow((t - 0.2) / 0.075, 2));
-    let c: RGB = mix([138, 136, 128], [182, 180, 172], track);
-    c = add(c, (grain(x >> 1, y >> 1, 1) - 0.5) * 34 * (1 - 0.6 * track) + (pn(x, y, 8, 2) - 0.5) * 20);
-    if (grain(x >> 1, y >> 1, 3) > 0.94 - 0.05 * (1 - track)) c = add(c, grain(x >> 1, y >> 1, 4) > 0.5 ? -36 : 24);
-    return mix(c, [108, 114, 96], smooth(0.4, 0.5, t + (pn(x, y, 16, 5) - 0.5) * 0.09) * 0.8);
+  // u runs across the road. Loose gravel, as the driving has it (since the playtest of 2026-12-11, where the road read
+  // as packed and flat): two lanes that the wheels have swept down to the darker, browner bed, with stones still lying
+  // in them, and between and beside them the stones they threw out, heaped pale, each stone a block with its shadow
+  px(L.GRAVEL, (x, y) => {
+    const t = Math.abs(x / S - 0.5), track = Math.exp(-Math.pow((t - 0.2 + (pn(x, y, 4, 2) - 0.5) * 0.05) / 0.07, 2));
+    let c: RGB = mix([172, 168, 158], [122, 112, 96], track * 0.9);
+    c = add(c, (pn(x, y, 8, 2) - 0.5) * 18 + (grain(x >> 1, y >> 1, 1) - 0.5) * (40 - 26 * track));
+    // stones: many and bright in the heaps, few in the lanes; and the dark between them
+    const g = grain(x >> 1, y >> 1, 3), many = 0.3 - 0.24 * track;
+    if (g > 1 - many) c = add(c, 18 + 34 * grain(x >> 1, y >> 1, 4)); else if (g < many * 0.7) c = add(c, -46);
+    return mix(c, [108, 114, 96], smooth(0.42, 0.5, t + (pn(x, y, 16, 5) - 0.5) * 0.09) * 0.8);
   });
   px(L.SHOULDER, (x, y) => {
     let c = add([122, 121, 108], (grain(x >> 1, y >> 1, 6) - 0.5) * 34 + (pn(x, y, 8, 7) - 0.5) * 20);
@@ -225,7 +230,7 @@ export function makeTextures(): Textures {
   px(L.TITAN_SHOULDER, loose([94, 82, 68], [118, 104, 86], 128, 0.1));
   // Earth with no air: its mineral soil with nothing growing in it, and the gravel road and its verge with no moss
   px(L.BARE, loose([104, 94, 80], [134, 122, 104], 136, 0.06));
-  px(L.BARE_ROAD, graded([138, 136, 128], [176, 174, 166], [118, 112, 100], 140));
+  px(L.BARE_ROAD, graded([168, 164, 154], [126, 118, 104], [118, 112, 100], 140));
   px(L.BARE_SHOULDER, loose([112, 108, 96], [140, 134, 120], 144, 0.09));
   px(L.ICE, stone([164, 162, 156], [204, 202, 196], 132, [140, 138, 134]));
   px(L.TREAD, (x, y) => {

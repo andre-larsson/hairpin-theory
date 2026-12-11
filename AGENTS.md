@@ -46,7 +46,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - The car: `src/sim/vehicle.ts` (the numbers, `setUpFor`, `withWing`, `withTune`, `withBuild`), `src/sim/physics.ts` (the step, damage, heat, the battery), `src/sim/soil.ts`, `src/sim/pace.ts` (the reference speeds, which the autopilot and the rivals go by), `src/sim/environment.ts` (the worlds, the weather and the hours).
 - The driver's aids and anti-lag: `src/game/assists.ts`; the test tracks: `proving.ts`; the figures of a run: `measure.ts`; the lab: `lab.ts`.
 - The race: `src/game/race.ts`; a rally: `rally.ts`; rivals: `rivals.ts`; the record and the replay: `replay.ts`; the ghost and its store: `ghost.ts`.
-- The picture: `src/render/light.ts` (each world's light), `gl.ts` (the shaders), `models.ts` (the car, its cabin, the scenery), `camera.ts`, `glass.ts` (the panes, the wiper, the drops), `dust.ts`, `rain.ts`, `far-land.ts`, `view.ts`.
+- The picture: `src/render/light.ts` (each world's light), `gl.ts` (the shaders), `models.ts` (the car, its cabin, the scenery), `camera.ts`, `glass.ts` (the panes, the wiper, the drops), `dust.ts`, `tracks.ts` (the wheels' marks), `rain.ts`, `far-land.ts`, `view.ts`.
 - The sound: `src/audio/mix.ts` (the numbers), `air.ts` (the gases), `engine-model.ts` (the engine, sample by sample) and `voices.ts` (each car's engine and pipes), `sound.ts`.
 
 ## Notes by topic (`docs/notes/`)
@@ -54,7 +54,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - `reference.md`: what the reference holds and how it is recorded, the determinism findings as measured, the accuracy tests, and the validation against real cars and the literature (a draft).
 - `cars-and-worlds.md`: the rules for the environment and the vehicle, the four cars, what was measured on each world, LHS 1140 b, and a stage, a world and a car of the driver's own.
 - `driving.md`: tyre lag and the heap, reaction torque, the centre of pressure and the wing, damage by part, grip along the road, the soils, the tyres' heat and the battery, the brakes' and motors' heat, cold and the battery's pack, where a wheel meets the ground.
-- `picture-and-sound.md`: the light of each world, rain, fog, night, a low sun, a storm of dust, the dust the wheels throw, the land of each world, the sound.
+- `picture-and-sound.md`: the light of each world, rain, fog, night, a low sun, a storm of dust, the dust the wheels throw, the look of loose ground and the wheels' marks, the land of each world, the sound.
 - `stages.md`: the domes, the mountain stage, more in the road and jumps, each stage the other way, the stage of the day, courses on a world's landforms.
 - `game.md`: the choice and its address, a rally, the rivals, the driver's setup.
 - `hud.md`: the HUD and the brief, what each shows and when, the keys by the device, and what was seen.

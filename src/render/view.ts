@@ -14,7 +14,8 @@ import type { Quat, Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
-import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial } from './gl.ts';
+import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
+import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
 import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, stepDust, type DustAir, type Grain } from './dust.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
@@ -107,6 +108,10 @@ export function createView(canvas: HTMLCanvasElement): View {
   const dustMesh = new Mesh(dustGeo, dustMaterial(world, dustAlbedo, stoneAlbedo));
   dustMesh.frustumCulled = false; dustMesh.renderOrder = 3; dustMesh.layers.set(NO_SHADOW_LAYER);
   scene.add(dustMesh);
+  // the wheels' marks on the ground
+  const tracks = createTracks(), trackGeo = trackGeometry(tracks.pos, tracks.shade), trackMesh = new Mesh(trackGeo, trackMaterial(world));
+  trackMesh.frustumCulled = false; trackMesh.renderOrder = 1; trackMesh.layers.set(NO_SHADOW_LAYER);
+  scene.add(trackMesh);
   let grain: Grain = STONE, air: DustAir = { density: 0, viscosity: 0, path: Infinity, gravity: 0 };
   let wet = false, shown: Stage | null = null;
   let stage: StageView | null = null, car: CarView | null = null, ghost: GhostView | null = null;
@@ -115,7 +120,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   return {
     show(st, vehicle, planet, env) {
       const conditions = env.conditions;
-      shown = st; grain = dustOf(st, env); air = dustAir(env); clearDust(dust);
+      shown = st; grain = dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
@@ -180,6 +185,14 @@ export function createView(canvas: HTMLCanvasElement): View {
         raiseDust(dust, f.car, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
         dustGeo.instanceCount = dust.drawn;
         dustGeo.getAttribute('inst').needsUpdate = true; dustGeo.getAttribute('depth').needsUpdate = true;
+        if (f.dt > 0) layTracks(tracks, f.car, wet);
+        const fresh = takeFresh(tracks);
+        if (fresh.length) {
+          const p = trackGeo.getAttribute('position') as BufferAttribute, s = trackGeo.getAttribute('shade') as BufferAttribute;
+          p.clearUpdateRanges(); s.clearUpdateRanges();
+          for (const [first, n] of fresh) { p.addUpdateRange(first * 12, n * 12); s.addUpdateRange(first * 4, n * 4); }
+          p.needsUpdate = true; s.needsUpdate = true;
+        }
       }
       if (shadows) {
         // the box: ahead of the eye, at the car's height

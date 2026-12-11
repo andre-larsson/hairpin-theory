@@ -197,7 +197,7 @@ G. More varied rallies: some that make the most of the differences between stage
    theme. Done on 2026-12-11: a rally's stage can fix its world, weather, hour, direction and length, and six rallies
    are made of that: FIVE WORLDS, UNDER GLASS, ALL WEATHERS, SPRINT CUP, THERE AND BACK, TARMAC NIGHTS
    (`docs/notes/game.md`, Rallies whose stages fix their own world and weather).
-H. The look and the sound of grip [look]: the gravel on Earth drives well but looks like a packed, flat road with
+H. (Done on 2026-12-11 for the picture: gravel drawn as loose stones with swept lanes, and the wheels' marks on the ground; the sound left as it is: `docs/notes/picture-and-sound.md`, The look of loose ground, and the wheels' marks.) The look and the sound of grip [look]: the gravel on Earth drives well but looks like a packed, flat road with
    good grip, when it is loose gravel and sand over a base; the physics is fine. The picture, the dust and the sound
    should say what the surface is and when the car's grip goes. Tyre tracks.
 I. A driving school, on the stages that are there where it can be.

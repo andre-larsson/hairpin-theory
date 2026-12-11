@@ -344,3 +344,34 @@ Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.t
 - Not done: the triggers' own motors (`trigger-rumble`: the brake's trigger for a locking wheel, the throttle's for
   wheelspin), and anything for the anti-lock's pulsing.
 
+## The look of loose ground, and the wheels' marks
+
+Since 2026-12-11, from the user's playtest: Earth's gravel looked like a packed, flat road with good grip, while it
+drives as loose gravel (the driving was right), and tyre tracks were asked for (`docs/PLAN.md`, H). The picture only:
+nothing in sim or game changed, and the reference is as it was.
+
+- The gravel road's texture (`L.GRAVEL` in `textures.ts`) was pale lanes on a grey bed with fine grain. It is now
+  two lanes swept by the wheels down to a darker, browner bed, with few stones in them, and between and beside them
+  the stones thrown out: pale, many, each a block with a dark gap by it. Earth's gravel with no air (`L.BARE_ROAD`)
+  has its lanes darker than its bed too, as the roads of the other worlds had. The colours are chosen.
+- The wheels' marks (`src/render/tracks.ts`, drawn by `trackMaterial` in `gl.ts`): a ring of 8192 quads, one from
+  each wheel each 0.3 m, 0.2 m wide, on the ground under the wheel's contact point, drawn as a darkening of the
+  ground (black with the mark's strength as its share), thinner through haze and gone past 160 m. On loose ground
+  (gravel, snow, grass, a soil) a wheel that rolls leaves 0.4 of the darkest mark and one whose tread slides at 4 m/s
+  or more all of it (gravel 0.42 of the ground's light, snow 0.2, grass 0.3); on a hard road only a tread that slides
+  leaves anything, rubber, from 1.5 m/s to 0.5 at 6 m/s under the tyre's full load, and nothing in the wet. Every
+  number there is chosen.
+- The marks are the car's that is shown: the driver's, or the replay's. The ghost leaves none. They go when the
+  stage is shown again and when the car is put more than 3 m away between two frames (a start, a reset, a replay
+  sought); a change of camera keeps them. The last 600 m or so are kept. One geometry is made once, so the count of
+  what the graphics card holds does not grow (the smoke's memory check).
+- `test/tracks.test.ts`: the count of quads against the distance driven, each a tyre wide and ending under a wheel;
+  none from a wheel that rolls on dry tarmac, rubber from locked wheels, none in the wet; the ring across its end.
+- Seen in headless Chrome at 1280×720 and 640×360: the gravel road before and after from the chase camera at
+  `?at=1200` (it reads as loose stones with two swept lanes); two pressed lines behind the car on FROST LINE's snow;
+  no mark behind a car at 166 km/h on the tarmac test ground. On gravel the marks are faint against the stones. Not
+  seen: rubber from a slide on tarmac, the marks at night, from the seat, or in a replay.
+- Not done: the sound was left as it is (the grit, the roar and the rumble already differ by ground and rise with
+  the slide; a change to them needs an ear); a mark's edge is hard; marks do not fill with snow or fade with age; the
+  snow and tarmac textures are as they were.
+

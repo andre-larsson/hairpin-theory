@@ -345,6 +345,37 @@ void main() {
   vec3 c = vCol * vKept + uFogCol * (1.0 - vKept);
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), a);
 }`;
+const TRACK_VS = `
+in vec3 position; in float shade;
+uniform mat4 viewMatrix, projectionMatrix;
+uniform highp vec3 uEye, uExt;
+out float vShade;
+void main() {
+  highp float far = length(uEye - position);
+  // a mark darkens the ground under it; through haze less of that is seen, and far off it is too thin to draw
+  vShade = shade * exp(-(uExt.x + uExt.y + uExt.z) / 3.0 * far) * (1.0 - smoothstep(90.0, 160.0, far));
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}`;
+const TRACK_FS = `
+precision highp float;
+in float vShade; out vec4 o;
+void main() { o = vec4(0.0, 0.0, 0.0, vShade); }`;
+/** The wheels' marks (tracks.ts): quads on the ground that take a share of its light. */
+export function trackMaterial(w: World): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: TRACK_VS, fragmentShader: TRACK_FS, uniforms: { uEye: w.uEye, uExt: w.uExt },
+    transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
+export function trackGeometry(pos: Float32Array, shade: Float32Array): BufferGeometry {
+  const g = new BufferGeometry(), n = shade.length / 4, index = new Uint32Array(n * 6);
+  for (let k = 0; k < n; k++) index.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3], k * 6);
+  const p = new BufferAttribute(pos, 3), s = new BufferAttribute(shade, 1);
+  p.setUsage(DynamicDrawUsage); s.setUsage(DynamicDrawUsage);
+  g.setAttribute('position', p); g.setAttribute('shade', s); g.setIndex(new BufferAttribute(index, 1));
+  g.boundingSphere = new Sphere(new Vector3(), Infinity);
+  return g;
+}
 /** The dust's puffs and the stones (dust.ts), as quads that face the eye, lit by the world's light and seen through its
  *  haze. Its geometry: a quad, with `inst` (the middle and the size) and `depth` for each puff and stone. */
 export function dustMaterial(w: World, albedo: Vector3, stone: Vector3): RawShaderMaterial {
