@@ -39,15 +39,16 @@ import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './l
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
-import { RALLIES, legsOf, type RallyDef } from './rally.ts';
+import { RALLIES, courseById, legsOf, type RallyDef } from './rally.ts';
+import { LESSONS, barOf, figureText, lessonOf, type Lesson } from './school.ts';
 import { RIVALS } from './rivals.ts';
 import type { Route } from './route.ts';
 
-export type ScreenId = 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab';
+export type ScreenId = 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab' | 'school';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 /** What the page must do after a key: drive the choice, go on with the run that is paused behind the menu, go back to
  *  that run as it was (paused, or on a rally's screen), or nothing. */
-export type MenuAct = 'none' | 'drive' | 'resume' | 'back';
+export type MenuAct = 'none' | 'drive' | 'resume' | 'back' | 'lesson';
 
 /** The driver's own rear wing and setup, kept while a preset is chosen, so that it can be chosen again. */
 export type OwnSetup = Pick<Choice, 'wing' | keyof Tune>;
@@ -79,6 +80,10 @@ export interface MenuContext {
   best(key: string): string;
   /** The route of a course on a land (route.ts), or null where there is none to show. */
   route(def: StageDef, land: Land): Route | null;
+  /** The driving school (school.ts): a lesson's best figure once it is passed, or null; and its bar. Without them
+   *  no lesson counts as passed, and the bars of the lessons on stages are not said as times. */
+  figure?(lesson: Lesson): number | null;
+  bar?(lesson: Lesson): number;
 }
 
 /** A gauge of steps: how many, the one that is set (−1: none of them), and the car as built; a slider, for a setting
@@ -127,7 +132,7 @@ export interface Screen {
   /** Whether Esc goes anywhere. */
   back: boolean;
 }
-export interface MenuResult { state: MenuState; act: MenuAct }
+export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson': the lesson of the driving school to drive. */ lesson?: string }
 
 // ---- what a choice is ----
 
@@ -237,7 +242,7 @@ const past = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature' | '
 const cycle = <T>(list: readonly T[], at: number, dir: 1 | -1): T => list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length]!;
 
 const PARENT: Record<Exclude<ScreenId, 'hub'>, [ScreenId, string]> = {
-  event: ['hub', 'event'], map: ['hub', 'world'], stage: ['hub', 'stage'], car: ['hub', 'car'], setup: ['hub', 'setup'], assists: ['hub', 'assists'], lab: ['hub', 'lab'], custom: ['map', CUSTOM], own: ['stage', 'own'],
+  event: ['hub', 'event'], map: ['hub', 'world'], stage: ['hub', 'stage'], car: ['hub', 'car'], setup: ['hub', 'setup'], assists: ['hub', 'assists'], lab: ['hub', 'lab'], school: ['hub', 'school'], custom: ['map', CUSTOM], own: ['stage', 'own'],
 };
 /** The screens where the driver chooses one thing, which Esc puts back as it was. */
 const CHOOSE_ONE: readonly ScreenId[] = ['event', 'map', 'stage', 'car'];
@@ -325,6 +330,7 @@ function presets(s: MenuState): Preset[] {
 const FOV_NOTE = 'The field of view from top to bottom, in the chase camera, the cockpit and the bonnet: 68° in the cockpit as standard.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
 const ASSISTS_NOTE = 'The anti-lock brakes, the traction control and the steering help, each at its level. They can be set over a paused run, and the car has them as it goes on. A best time with other levels than Standard is kept apart.';
+const SCHOOL_NOTE = 'The driving school: short lessons, each with one thing to do and a bar to pass, in the four-wheel-drive car on Earth.';
 const LAB_NOTE = 'For testing: parts of the physics switched off, to find out what each does to the car. A run in the lab keeps no best time. The test tracks are at the foot of the stages.';
 const RUMBLE_NOTE = 'How hard a gamepad\'s motors turn: a kick for a hit or a landing, a buzz for the ground under the tyres and for tyres that slide or spin.';
 
@@ -367,6 +373,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'car', label: 'Car', value: r.base.name, step: d => { const n = stepItems(car.items, d); return n && withChoice(s, n); }, enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' ') }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
+    line({ id: 'school', label: 'School', value: `${LESSONS.filter(q => ctx.figure?.(q) != null).length} of ${LESSONS.length} passed`, enter: () => open(s, 'school', LESSONS.find(q => ctx.figure?.(q) == null)?.id ?? LESSONS[0]!.id), note: SCHOOL_NOTE }),
     line({ id: 'lab', label: 'Lab', value: c.lab ? sentence(labWords(c.lab)) : 'Off', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
@@ -658,6 +665,22 @@ function setupCard(s: MenuState, l: Line): Card {
   return card;
 }
 
+/** The driving school: its lessons, each with its best figure once passed. Enter drives the lesson. */
+function schoolLines(s: MenuState, ctx: MenuContext): Line[] {
+  return LESSONS.map((q, i) => {
+    const best = ctx.figure?.(q) ?? null;
+    return line({ id: q.id, label: q.name, value: best === null ? 'Not passed' : 'Passed · ' + figureText(q, best), group: i ? '' : 'Lessons', enter: () => ({ state: s, act: 'lesson', lesson: q.id }), note: q.tip });
+  });
+}
+function schoolCard(ctx: MenuContext, l: Line): Card {
+  const q = lessonOf(l.id) ?? LESSONS[0]!, d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);
+  return {
+    title: q.name, sub: `${d?.name ?? ''}${q.leg.short ? ' SPRINT' : ''} · Earth · four-wheel drive`, route: null,
+    facts: [{ label: 'Bar', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best === null ? 'Not passed yet' : figureText(q, best) }],
+    lines: [q.task, q.tip], table: [], note: 'Enter drives the lesson. The assists are as you have set them.',
+  };
+}
+
 /** The lab: each part of the physics on a switch. It is part of the choice, so Esc on the hub's child keeps it as a
  *  setup's changes are kept. */
 function labLines(s: MenuState): Line[] {
@@ -719,6 +742,7 @@ function linesOf(s: MenuState, ctx: MenuContext): Line[] {
     case 'setup': return setupLines(s);
     case 'assists': return assistLines(s);
     case 'lab': return labLines(s);
+    case 'school': return schoolLines(s, ctx);
   }
 }
 /** The focused row's place: where its id is gone (RESUME, when the run has ended), the first row. */
@@ -727,7 +751,7 @@ function focusIn(lines: readonly Line[], id: string): number {
   return i >= 0 ? i : Math.max(0, lines.findIndex(l => l.id === 'start'));
 }
 
-const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab' };
+const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'hub') return [MOVE, CHANGE, { key: 'Enter', does: 'choose' }, ...(ctx.running ? [{ key: 'Esc', does: 'back to the run' }] : [])];
@@ -755,6 +779,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     case 'setup': card = setupCard(s, l); break;
     case 'assists': card = assistCard(s, ctx, l); break;
     case 'lab': card = labCard(s, l); break;
+    case 'school': card = schoolCard(ctx, l); break;
   }
   const rows = lines.map(({ id, label, value, steps, gauge, group, off, current, action }): MenuRow => ({ id, label, value, steps, gauge, group, off, current, action }));
   return {

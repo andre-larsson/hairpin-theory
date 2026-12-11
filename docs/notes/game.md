@@ -174,3 +174,32 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
 - Limits: a loop's tyres are chosen once though its stages may be on different worlds' ground (the screen lists
   them); the rivals' field is the same on every world; a rally of the driver's own is not there.
 
+## The driving school
+
+Since 2026-12-11, at the user's request (`docs/PLAN.md`, I): "driving school (reuse tracks if possible)". The
+lessons, their order, their words and their bars are a first set, chosen without the user: the content is the user's
+to change. `src/game/school.ts`; the hub's row School and its screen (`menu.ts`); `?lesson=launch`.
+
+- Seven lessons, each a short drive with one thing to do and a bar: THE START (the tarmac straight: 0 to 100 km/h in
+  6 s), BRAKING (the same: from 100 km/h to rest in 42 m), BRAKING ON GRAVEL (the gravel straight: in 47 m), JUMPS
+  (the six jumps on gravel: to the finish in 75 s with no more than 0.03 of damage), CORNERS (NORTH CUT's sprint),
+  HAIRPINS (SWITCHBACKS' sprint) and SNOW (FROST LINE's sprint), the last three within the time of the car's pace over
+  the stage divided by 0.7 (2:05, 3:05 and 2:03).
+- Every lesson is on Earth, clear and by day, in the four-wheel-drive car as built (`resolveLesson`), so that a bar
+  means the same for everyone; the assists are the driver's. The choice behind the lesson stays as it was, as in a
+  rally's stage, and START on the hub drives that choice again.
+- Judged from the figures of the run (`measure.ts`: the first 0 to 100, the first stop from 100) or at the finish;
+  the page says "Passed · 5.2 s (the bar is 6.0 s)" or "Not yet · …". A pass keeps its figure under `school:<id>` in
+  the store of best times (not for the autopilot or a run altered for testing); the hub says "3 of 7 passed". A
+  lesson's run keeps no best time for its track.
+- Where the bars come from, measured in Node (`test/school.test.ts` holds each): flat out the car reaches 100 km/h in
+  5.0 s; with the brake held it stops from 100 km/h in 38.9 m on tarmac (44.4 m with the wheels locked and no
+  anti-lock, which fails) and 43.3 m on gravel (49.3 m at six tenths of the brake, which fails); held to 97 km/h it
+  crosses the jumps in 58.5 s with 0.02 of damage, and flat out with 0.07, which fails; the autopilot at 0.8 of the
+  pace passes each stage's bar by a tenth with no reset, and at 0.6 fails it.
+- Seen in headless Chrome: the School screen with CORNERS' card and its bar, and THE START driven by the autopilot
+  from `?lesson=launch`, with its verdict read from `window.hairpin.lesson()`. Not driven by hand: whether the bars
+  are right for a person, and the tips' wording, are untried.
+- Limits: no lesson shows a line to follow, a ghost of a good run or marks on the ground; there are no medals above a
+  pass; the smoke does not go through a lesson; the screen's footer still says that ← → change something.
+

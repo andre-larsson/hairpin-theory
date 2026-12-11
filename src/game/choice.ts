@@ -16,6 +16,7 @@ import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
 import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
+import type { Lesson } from './school.ts';
 import { RALLIES, courseById, legOf, legsOf, type LegDef, type RallyDef } from './rally.ts';
 import { recommendedFor, type Recommended } from './recommend.ts';
 
@@ -201,6 +202,12 @@ export function resolve(choice: Choice, leg?: LegDef): Run {
   const legs = legsOf(x), all = new Map<string, string>();
   for (const l of legs) for (const [id, why] of one(choice, l).refused) if (!all.has(id)) all.set(id, why);
   return one(choice, leg ?? legs[0]!, all);
+}
+
+/** What a lesson of the driving school runs (school.ts): its track on Earth as it is, clear and by day, in the first
+ *  car as built. The run's `choice` stays the driver's, so that the menu and the address keep what they had. */
+export function resolveLesson(choice: Choice, lesson: Lesson): Run {
+  return { ...one({ ...FIRST_CHOICE }, { ...lesson.leg, world: EARTH.id, weather: 'clear', hour: 'day' }), choice };
 }
 
 function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>): Run {

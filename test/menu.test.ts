@@ -3,6 +3,7 @@
 // of random keys after which every state still makes sense.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LESSONS, barOf } from '../src/game/school.ts';
 import { choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
@@ -33,21 +34,21 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the hub: its rows, START or RESUME first, and what Enter and Esc ask the page to do', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Lab', 'Weather', 'Time of day', 'FOV', 'Shake', 'Rumble']);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'School', 'Lab', 'Weather', 'Time of day', 'FOV', 'Shake', 'Rumble']);
   assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action);
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the hub goes nowhere');
   assert.equal(v.back, false);
   // a run paused behind the menu: RESUME first and focused; Esc goes back to it as it was
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
-  assert.equal(w.rows.length, 14); assert.equal(w.rows[w.focus]!.id, 'resume');
+  assert.equal(w.rows.length, 15); assert.equal(w.rows[w.focus]!.id, 'resume');
   assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
   assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['drive']);
   // when the run has ended, RESUME is gone and the keys are on START
   assert.equal(focused(p, idle).id, 'start');
   // ↑ ↓ go round past the ends
   assert.equal(focused(keys(s, ['up']).s).id, 'rumble');
-  assert.equal(focused(keys(s, down(13)).s).id, 'start');
+  assert.equal(focused(keys(s, down(14)).s).id, 'start');
 });
 
 test('the hub steps each row: the five worlds round, the cars past those that cannot run, the weather past what is not offered', () => {
@@ -376,7 +377,7 @@ test('the field of view\'s slider: a press along it sets the degree nearest ther
 
 test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {
   const R = rng(17), all: MenuKey[] = ['up', 'down', 'left', 'right', 'enter', 'back'];
-  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, assists: 1, lab: 1, custom: 2, own: 2 } as const;
+  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, assists: 1, lab: 1, school: 1, custom: 2, own: 2 } as const;
   let s = openMenu(FIRST_CHOICE, false, true), drives = 0, ctx = idle;
   for (let i = 0; i < 1500; i++) {
     if (i % 400 === 0) ctx = ctx === idle ? busy : idle;
@@ -414,4 +415,26 @@ test('a struck row does not step, a number between the steps goes to the step pa
   const moon = openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric', air: 2 }, false), hub = screen(to(moon, 'world'));
   assert.equal(hub.rows[hub.focus]!.value, 'Moon'); assert.doesNotMatch(hub.footer, /custom/i);
   assert.equal(screen(keys(to(moon, 'world'), ['enter']).s).chart!.chosen, 'moon');
+});
+
+test('the driving school: the hub counts the lessons passed, the screen lists them, and Enter asks the page for the lesson', () => {
+  const passed: MenuContext = { ...idle, figure: l => l.id === 'launch' ? 5.21 : null, bar: l => barOf(l, 100) };
+  const hub = screen(openMenu(FIRST_CHOICE, false), passed).rows.find(r => r.id === 'school')!;
+  assert.equal(hub.value, `1 of ${LESSONS.length} passed`);
+  assert.equal(screen(openMenu(FIRST_CHOICE, false)).rows.find(r => r.id === 'school')!.value, `0 of ${LESSONS.length} passed`);
+  // opened: on the first lesson that is not passed
+  let s = openMenu(FIRST_CHOICE, false);
+  s = keys(s, ['down', 'down', 'down', 'down', 'down', 'down', 'down', 'enter'], passed).s;
+  const v = screen(s, passed);
+  assert.equal(v.id, 'school'); assert.equal(v.title, 'Driving school'); assert.deepEqual(v.rows.map(r => r.id), LESSONS.map(l => l.id));
+  assert.equal(v.rows[0]!.value, 'Passed · 5.2 s'); assert.equal(v.rows[1]!.value, 'Not passed'); assert.equal(v.rows[v.focus]!.id, 'braking');
+  assert.equal(v.card.title, 'BRAKING'); assert.match(v.card.sub, /^STRAIGHT · Earth/); assert.deepEqual(v.card.lines, [LESSONS[1]!.task, LESSONS[1]!.tip]);
+  assert.deepEqual(v.card.facts, [{ label: 'Bar', value: '42.0 m' }, { label: 'Best', value: 'Not passed yet' }]);
+  const r = pressMenu(s, 'enter', passed);
+  assert.equal(r.act, 'lesson'); assert.equal(r.lesson, 'braking'); assert.equal(r.state.choice, s.choice, 'the choice is as it was');
+  // a lesson on a stage: its bar from the pace, as a time; with no pace to ask, as a share
+  const corners = screen(keys(s, ['down', 'down', 'down'], passed).s, passed).card;
+  assert.equal(corners.title, 'CORNERS'); assert.match(corners.sub, /^NORTH CUT SPRINT/); assert.equal(corners.facts[0]!.value, '2:22.9');
+  assert.equal(screen(keys(s, ['down', 'down', 'down']).s).card.facts[0]!.value, '70% of the pace');
+  assert.equal(pressMenu(s, 'back', passed).state.screen, 'hub');
 });

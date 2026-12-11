@@ -20,6 +20,8 @@
 //   ?short=1        the stage's sprint, its first third, where it has one (src/sim/stage.ts: sprintOf)
 //   ?test=strip     a test track in place of a stage (src/game/proving.ts): strip, jumps or open, on ?ground=tarmac,
 //                   gravel or snow
+//   ?lesson=launch  a lesson of the driving school (src/game/school.ts): launch, braking, loose, jumps, corners,
+//                   hairpins, snow; on Earth in the first car as built, whatever else the address names
 //   ?lab=damage.heat  for testing, parts of the physics switched off (src/game/lab.ts): damage, heat, air, lag; no
 //                   best time is kept
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
@@ -58,13 +60,15 @@ import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { assistKey, assistOptions } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { createMeter, measureText, type Measure } from './game/measure.ts';
+import { barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { buildPace, paceTime } from './sim/pace.ts';
 import { loadPrefs, savePrefs } from './game/prefs.ts';
 import { createHaptics } from './input/haptics.ts';
 import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
 import { recordTable } from './game/trace.ts';
-import { CHOICE_KEYS, aboutRun, choiceOf, firstCourse, legLine, paramsOf, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
@@ -169,6 +173,8 @@ function boot(query: URLSearchParams): void {
   const probe = createTelemetry(byId('probe'));
   let probing = query.has('debug'), lastProbe: Telemetry | null = null;
   let rally: Rally | null = null;
+  // a lesson of the driving school (game/school.ts), if one is driven, and whether this run of it has its verdict
+  let lesson: Lesson | null = null, judged = false, verdictText = '';
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
   let rec: Recording, ghost: Ghost | null = null, ghostOn = true, freshBest = false;
@@ -184,11 +190,11 @@ function boot(query: URLSearchParams): void {
   // levels other than Standard are kept apart (keyNow), and a run in which a level changed after GO keeps none
   // (`mixed`; in a rally, a change at any time after its first stage began).
   let mixed = false, rallyMixed = false, runKey = '';
-  const untimed = (): boolean => !!at || altered.length > 0 || !!run.choice.lab || stepped || mixed || (!!rally && (rallyStepped || rallyMixed));
+  const untimed = (): boolean => !!lesson || !!at || altered.length > 0 || !!run.choice.lab || stepped || mixed || (!!rally && (rallyStepped || rallyMixed));
   const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
   const keyNow = (): string => run.key + assistKey(prefs, turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
-  const optionsNow = (): Options => ({ aids, auto: !manual, ...labParts(run.choice.lab).options, ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
+  const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
   const ticking = (): boolean => probing || slow < 1;
   const start = (): Race => {
@@ -210,7 +216,8 @@ function boot(query: URLSearchParams): void {
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused) || (away && race.phase === 'done'));
   const again = (): boolean => {
     race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
-    rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead();
+    rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false;
+    if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
     ghost = best && !untimed() ? ghosts.get(runKey, best.time) : null;
     return true;
@@ -250,12 +257,13 @@ function boot(query: URLSearchParams): void {
     const able = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
     const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
+    if (lesson) { byId('status').textContent = `DRIVING SCHOOL · ${lesson.name} · ${lesson.task}` + (skill ? ' · the autopilot is driving' : ''); return; }
     byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + (skill ? ' · the autopilot is driving' : '')
       + (altered.length || run.choice.lab ? ` · for testing: ${[...altered, labWords(run.choice.lab)].filter(Boolean).join(', ')}; no best time is kept` : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
   const begin = (c: Choice, leg?: LegDef): void => {
-    run = resolve(c, leg);
+    run = lesson ? resolveLesson(c, lesson) : resolve(c, leg);
     stage = generateStage(run.def, run.world.land);
     view.show(stage, run.vehicle, run.world, run.env); stale = true;
     showEnv(run);
@@ -297,7 +305,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), best: key => { const v = menuState ? resolve(menuState.choice).base : run.vehicle, b = bests.get(key + assistKey(menuState?.prefs ?? prefs, v.powertrain === 'combustion' && v.turbo > 0)); return b ? formatTime(b.time) : ''; }, route: routeFor,
+    today: dayOf(new Date()), running: behind(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const v = menuState ? resolve(menuState.choice).base : run.vehicle, b = bests.get(key + assistKey(menuState?.prefs ?? prefs, v.powertrain === 'combustion' && v.turbo > 0)); return b ? formatTime(b.time) : ''; }, route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -405,11 +413,11 @@ function boot(query: URLSearchParams): void {
     following = window.setTimeout(() => {
       if (screen !== 'menu' || !menuState || behind() || sameChoice(menuState.choice, run.choice)) return;
       // begin leaves the race to go: under the menu it waits, paused, as at the first visit
-      begin(menuState.choice); started = false; pause(true);
+      lesson = null; begin(menuState.choice); started = false; pause(true);
       show();
     }, FOLLOW);
   };
-  const after = ({ state, act }: MenuResult): void => {
+  const after = ({ state, act, lesson: asked }: MenuResult): void => {
     menuState = state;
     if (state.prefs !== prefs) {
       const was = assistKey(prefs, turbo());
@@ -425,6 +433,7 @@ function boot(query: URLSearchParams): void {
       }
     }
     if (act === 'drive') drive(state.choice);
+    else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l); }
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
     else { show(); follow(); }
   };
@@ -468,6 +477,7 @@ function boot(query: URLSearchParams): void {
     const x = RALLIES.find(y => y.id === c.rally), d = x ? { ...c, stage: firstCourse(x) } : c;
     close();
     if (!fromAddress) at = 0;
+    const taught = !!lesson; lesson = null;
     started = true; look = AHEAD;
     if (x) {
       // a rally starts with its first loop's tyres: those for the first course on the world's land
@@ -476,15 +486,37 @@ function boot(query: URLSearchParams): void {
       rally = createRally(x, landStage(run.def, run.world.land).surface); rallyStepped = false; rallyMixed = false;
       tyres = rally.tyres; spares = 1;
       openRally('tyres');
-    } else if (!rally && sameChoice(d, run.choice)) again();
+    } else if (!rally && !taught && sameChoice(d, run.choice)) again();
     else { rally = null; begin(d); }
     const q = new URLSearchParams(location.search);
-    for (const k of [...CHOICE_KEYS, 'at', 'check']) q.delete(k);
+    for (const k of [...CHOICE_KEYS, 'at', 'check', 'lesson']) q.delete(k);
     for (const [k, v] of paramsOf(x ? { ...d, stage: 0 } : d)) q.set(k, v);
     const text = q.toString();
     history.replaceState(null, '', text ? '?' + text : location.pathname);
   };
   // each stage of a rally as the rally has it (its own world, weather, hour, direction or length): the choice stays the rally's
+  /** Drives a lesson of the driving school: the choice behind it stays as it is, and the address names the lesson. */
+  const driveLesson = (c: Choice, l: Lesson): void => {
+    close(); at = 0; started = true; look = AHEAD; rally = null; lesson = l;
+    begin(c);
+    const q = new URLSearchParams(location.search); q.delete('at'); q.delete('check'); q.set('lesson', l.id);
+    history.replaceState(null, '', '?' + q.toString());
+  };
+  /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered. */
+  const judge = (v: Verdict): void => {
+    judged = true; verdictText = v.text; say(v.text, 7);
+    if (v.passed && !skill && !altered.length && !stepped) bests.offer(lessonKey(lesson!), { time: v.figure, penalty: 0, splits: [], standings: [] });
+  };
+  /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */
+  const bars = new Map<string, number>();
+  const lessonBar = (l: Lesson): number => {
+    let b = bars.get(l.id);
+    if (b === undefined) {
+      const r = resolveLesson(FIRST_CHOICE, l), st = l.goal.kind === 'pace' ? generateStage(r.def, r.world.land) : null;
+      b = barOf(l, st ? paceTime(buildPace(st, r.vehicle, r.env), st, st.finishS ?? 0) : 0); bars.set(l.id, b);
+    }
+    return b;
+  };
   const beginRallyStage = (): void => begin(run.choice, legNow(rally!));
   /** After a rally's stage: the next stage, the service or the result. */
   const onInRally = (): boolean => {
@@ -555,7 +587,9 @@ function boot(query: URLSearchParams): void {
   // loop's tyres; one that names a run, the autopilot or a place starts it, as it names it
   const named = [...CHOICE_KEYS, 'auto', 'at'].some(k => query.has(k)), first = named ? choiceOf(query) : recommendedChoice(choiceOf(query));
   begin({ ...first, rally: '' });
-  if (first.rally) drive(first, true);
+  const taught = lessonOf(query.get('lesson') ?? '');
+  if (taught) driveLesson(first, taught);
+  else if (first.rally) drive(first, true);
   else if (named) started = true;
   else showMenu(true, first);
 
@@ -566,11 +600,16 @@ function boot(query: URLSearchParams): void {
     const over = race.phase === 'done';
     lastInput = skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read();
     raceStep(race, lastInput, dt);
-    if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) { measured.push({ ...m }); say(measureText(m), 4); }
+    if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) {
+      measured.push({ ...m });
+      const v = lesson && !judged ? judgeMeasure(lesson, m) : null;
+      if (v) judge(v); else if (!lesson || !judged) say(measureText(m), 4);
+    }
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
       if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; meter.reset(); }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
+      else if (e.type === 'finish' && lesson) { if (!judged) judge(judgeFinish(lesson, e.time, race.car.damage, lessonBar(lesson))); }
       else if (e.type === 'finish') {
         const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : mixed ? 'Finish · no best time: the assists changed on the way' : 'Finish' + than, 3);
@@ -682,6 +721,8 @@ function boot(query: URLSearchParams): void {
     memory: () => view.memory(), draws: () => draws,
     // on a test track, what was measured in this run
     measures: () => measured,
+    // the lesson of the driving school that is driven, and its verdict once this run has one
+    lesson: () => lesson ? { id: lesson.id, judged, verdict: judged ? verdictText : '' } : null,
     // what the gamepad's motors were last asked for
     rumble: () => lastRumble, fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,

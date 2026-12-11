@@ -200,10 +200,13 @@ G. More varied rallies: some that make the most of the differences between stage
 H. (Done on 2026-12-11 for the picture: gravel drawn as loose stones with swept lanes, and the wheels' marks on the ground; the sound left as it is: `docs/notes/picture-and-sound.md`, The look of loose ground, and the wheels' marks.) The look and the sound of grip [look]: the gravel on Earth drives well but looks like a packed, flat road with
    good grip, when it is loose gravel and sand over a base; the physics is fine. The picture, the dust and the sound
    should say what the surface is and when the car's grip goes. Tyre tracks.
-I. A driving school, on the stages that are there where it can be.
+I. A driving school, on the stages that are there where it can be. Done on 2026-12-11 as a first set of seven
+   lessons on the test tracks and three stages' sprints, each with a bar (`docs/notes/game.md`, The driving school).
 
 ## Decisions for the user
 
+- The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11).
+- The sound of the ground and of grip (H): left as it is; what should be heard is the user's to say.
 - Best times with other assist levels than Standard: kept apart from Standard's now, each combination under its own
   key, and none for a run in which a level changed. The other way would be one best time whatever the aids.
 - A car made for the Moon.

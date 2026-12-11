@@ -7,6 +7,7 @@ import { type Car, type Parts } from '../sim/physics.ts';
 import type { Hour, Weather } from '../sim/environment.ts';
 import { COURSES, LAND_STAGES, type StageDef, type Surface } from '../sim/stage.ts';
 import { packStart, withSpares, type Vehicle } from '../sim/vehicle.ts';
+import { TEST_GROUNDS, TEST_KINDS, testStage } from './proving.ts';
 import type { Race, Standing } from './race.ts';
 import { totalStandings } from './rivals.ts';
 
@@ -71,7 +72,11 @@ export const RALLIES: readonly RallyDef[] = [
 /** Every stage of a rally, in the order they are driven. */
 export const legsOf = (x: RallyDef): LegDef[] => x.loops.flat().map(legOf);
 /** A course by its id: one of COURSES, or one on a world's land. */
-export const courseById = (id: string): StageDef | undefined => COURSES.find(c => c.id === id) ?? LAND_STAGES.find(c => c.id === id);
+export const courseById = (id: string): StageDef | undefined => {
+  // (a test track's id names its kind and its ground: "test-jumps-gravel")
+  const [, kind, ground] = /^test-([a-z]+)-([a-z]+)$/.exec(id) ?? [], k = TEST_KINDS.find(x => x === kind), g = TEST_GROUNDS.find(x => x === ground);
+  return k && g ? testStage(k, g) : COURSES.find(c => c.id === id) ?? LAND_STAGES.find(c => c.id === id);
+};
 
 /** Changing a wheel on a stage, with the clock running, s (chosen: about two minutes for a crew, quoted from memory). */
 export const SPARE_TIME = 120;
