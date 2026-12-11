@@ -319,3 +319,28 @@ Not done: the intake's noise, the valvetrain's and the gears' noise, the turbo's
 crackle (fuel that burns in the pipe), waves that go back up the primaries (the pipes are delays, and only the tail
 rings), the silencer as a chamber of its own (it is a low-pass), the pipes' cooling along their length, the pressure of
 the air outside (the model works in units of it, and air.ts takes the air's own part).
+
+## The controller's rumble
+
+Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.ts` is the numbers and
+`src/input/haptics.ts` the browser's part.
+
+- The strong motor is for blows: a hit by its speed over 8 m/s (into an obstacle or down onto the ground), a landing
+  by the speed of the fall over 6 m/s after at least 0.25 s in the air. A kick dies down in a fifth of a second.
+- The weak motor is for the tyres: the texture of the ground under each wheel that touches (its `rough` over the
+  verge's 0.022 m, by the speed up to 25 m/s times the car's `speedScale`, at most 0.3), and each tyre's slip past its
+  peak (from 0.9 of the peak's slip, fully at 1.8; at most 0.7 with all four). So the verge buzzes about twice as much
+  as the gravel road and tarmac hardly at all, and a slide or wheelspin is felt over either. A gear going in is a
+  small tick; half of a kick goes to the weak motor too.
+- Only while a gamepad drives: not for the autopilot, in a replay, paused or behind a screen. The setting is on the
+  hub under Gamepad, Off and 25% to 100% (`prefs.ts`), kept with the field of view and the shake.
+- The browser: a gamepad with `vibrationActuator.playEffect` gets `dual-rumble` effects of 120 ms, replaced every
+  50 ms, so the motors stop by themselves if the page stops asking; one with only the older `hapticActuators[0].pulse`
+  gets the stronger of the two on its one motor. Read from MDN on 2026-12-11; which browsers have which was not on the
+  pages as read, so the code asks the gamepad.
+- Every number is chosen. Checked: the arithmetic (`test/rumble.test.ts`), and in headless Chrome that a made-up
+  gamepad that drives is asked for a buzz and none while paused (`window.hairpin.rumble()`). Not checked: a real
+  gamepad in the hand, in any browser. To judge in play: the strengths, and whether the texture's steady buzz tires.
+- Not done: the triggers' own motors (`trigger-rumble`: the brake's trigger for a locking wheel, the throttle's for
+  wheelspin), and anything for the anti-lock's pulsing.
+

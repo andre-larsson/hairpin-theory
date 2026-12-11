@@ -112,7 +112,7 @@ try {
   if (!query) {
     // a bare address opens on the menu's hub, on START, with the first stage chosen and its route on the card
     const first = await menu();
-    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,weather,hour,fov,shake' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,weather,hour,fov,shake,rumble' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
       problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');
@@ -175,11 +175,16 @@ try {
     await evaluate(`(() => { const b = () => Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { connected: true, axes: [0.3, 0, 0, 0], buttons: b() };
       pad.buttons[7] = { pressed: true, value: 1 }; window.__pad = pad; navigator.getGamepads = () => [pad]; })()`);
     await until('the car to move under the right trigger', async () => +(await cell('speed')) > 8, 400);
+    // the gamepad's motors: the ground under the tyres buzzes while it drives; paused, nothing is asked of them
+    const buzz = await evaluate('window.hairpin.rumble()');
+    if (!(buzz.weak > 0 && buzz.weak <= 1 && buzz.strong >= 0)) problems.push('a gamepad drives and its motors are not asked for the ground: ' + JSON.stringify(buzz));
     await evaluate(`window.__pad.buttons[9] = { pressed: true, value: 1 }`);
     await until('Start to pause', async () => /^Paused/.test(await cell('message')), 20);
     // a gamepad drives: the brief is up, and the HUD names its buttons, not the keys
     const padHud = await hud();
     if (padHud.device !== 'pad' || !padHud.brief || !/^Paused · Start: go on/.test(padHud.message)) problems.push('paused with a gamepad, the HUD does not name its buttons: ' + JSON.stringify(padHud));
+    const rest = await evaluate('window.hairpin.rumble()');
+    if (rest.weak || rest.strong) problems.push('paused, the gamepad still rumbles: ' + JSON.stringify(rest));
     console.log('pad    the right trigger drives the car: ' + await cell('speed') + ' km/h; Start pauses: "' + padHud.message + '"');
     await evaluate(`navigator.getGamepads = () => []`);
   }
@@ -196,7 +201,7 @@ try {
     const clock = () => cell('clock');
     const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
     await evaluate('void (window.__car = window.hairpin.car())');
-    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 11) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
+    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 12) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
     if (await evaluate(`getComputedStyle(document.querySelector('#hud')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
@@ -224,7 +229,7 @@ try {
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to +2° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     await keysIn('Escape'); await until('Esc to go back to the run', async () => !(await menu()), 20);
     // a choice with a run behind the menu changes nothing in the picture until it is driven

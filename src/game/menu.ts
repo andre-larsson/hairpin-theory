@@ -3,8 +3,8 @@
 // it. The page (src/main.ts) hands it what it cannot know: today's date, whether a run is in progress behind it, the
 // best times and the stages' routes; src/ui/menu.ts draws a screen. Nothing here needs a browser.
 //
-//   hub     the choice, a row for each part of it, and START; and under them the cameras' field of view and shake,
-//           which are the page's and not the choice's (prefs.ts)
+//   hub     the choice, a row for each part of it, and START; and under them the cameras' field of view and shake
+//           and the gamepad's rumble, which are the page's and not the choice's (prefs.ts)
 //   event   a time trial, a rally, or the stage of the day
 //   map     the worlds on a chart (atlas.ts), and a world of the driver's own off it
 //   custom  that world: the world it is based on, and its gravity, its air and its temperature
@@ -31,7 +31,7 @@ import {
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
+import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, type RallyDef } from './rally.ts';
 import { RIVALS } from './rivals.ts';
@@ -317,6 +317,7 @@ function presets(s: MenuState): Preset[] {
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
 const FOV_NOTE = 'The field of view from top to bottom, in the chase camera, the cockpit and the bonnet: 68° in the cockpit as standard.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
+const RUMBLE_NOTE = 'How hard a gamepad\'s motors turn: a kick for a hit or a landing, a buzz for the ground under the tyres and for tyres that slide or spin.';
 
 const PRESET_NOTES: Record<Preset, string> = {
   recommended: 'The rear wing and the setup that suit this car on this world and this ground. They follow the world, the car and the stage as they change.',
@@ -360,6 +361,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     // "Field of view" in the label is cut short beside its gauge at 1280×720; the note says it in words
     line({ id: 'fov', label: 'FOV', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting('fov', FOV_STEPS, true) }),
     line({ id: 'shake', label: 'Shake', value: shakeName(s.prefs.shake), note: SHAKE_NOTE, ...setting('shake', SHAKE_STEPS) }),
+    line({ id: 'rumble', label: 'Rumble', value: shakeName(s.prefs.rumble), group: 'Gamepad', note: RUMBLE_NOTE, ...setting('rumble', RUMBLE_STEPS) }),
   ];
 }
 /** A world as it is: a course on a landform stays chosen only on its own world. */

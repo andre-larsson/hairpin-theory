@@ -2,7 +2,7 @@
 // was kept; where there is no store, or what is in it is not a setting, the page starts as it would on a first visit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS, fovName, loadPrefs, savePrefs, shakeName, type Prefs } from '../src/game/prefs.ts';
+import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, loadPrefs, savePrefs, shakeName, type Prefs } from '../src/game/prefs.ts';
 import type { Store } from '../src/game/best.ts';
 
 const memory = (): Store & { kept: Map<string, string> } => {
@@ -17,8 +17,9 @@ test('the field of view and the shake are kept and read back at each step, under
   FOV_STEPS.forEach((x, i) => { if (i) assert.equal(x - FOV_STEPS[i - 1]!, 1); });
   for (const old of [-20, -15, -10, -5, 0, 5, 10, 15, 20]) assert.ok(FOV_STEPS.includes(old), `${old}°`);
   assert.deepEqual(SHAKE_STEPS, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]);
-  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1 });
-  const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.map(shake => ({ fov, shake })));
+  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, rumble: 1 });
+  assert.deepEqual(RUMBLE_STEPS, [0, 0.25, 0.5, 0.75, 1]);
+  const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.flatMap(shake => RUMBLE_STEPS.map(rumble => ({ fov, shake, rumble }))));
   for (const p of every) {
     const st = memory();
     savePrefs(st, p);
@@ -33,17 +34,20 @@ test('with no store, nothing kept, or what is kept not a step, each setting is a
   assert.deepEqual(loadPrefs(null), DEFAULT_PREFS);
   assert.deepEqual(loadPrefs(memory()), DEFAULT_PREFS);
   for (const bad of ['{', 'null', '7', '[]', '{}', '{"shake":"1"}', '{"shake":0.3}', '{"shake":-1}', '{"shake":2}', '{"shake":null}',
-    '{"fov":"5"}', '{"fov":2.5}', '{"fov":-21}', '{"fov":21}', '{"fov":-25}', '{"fov":25}', '{"fov":null}', '{"fov":0.25,"shake":5}']) {
+    '{"fov":"5"}', '{"fov":2.5}', '{"fov":-21}', '{"fov":21}', '{"fov":-25}', '{"fov":25}', '{"fov":null}', '{"fov":0.25,"shake":5}', '{"rumble":0.3}', '{"rumble":1.25}', '{"rumble":"1"}']) {
     assert.deepEqual(loadPrefs(holding(bad)), DEFAULT_PREFS, bad);
   }
   // one that is a step is kept beside one that is not, or is not there: as a visit before the field of view kept it
-  assert.deepEqual(loadPrefs(holding('{"shake":0.75}')), { fov: 0, shake: 0.75 });
-  assert.deepEqual(loadPrefs(holding('{"fov":-10}')), { fov: -10, shake: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":15,"shake":0.3}')), { fov: 15, shake: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":7.5,"shake":0.5}')), { fov: 0, shake: 0.5 });
-  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5}')), { fov: 7, shake: 0.5 });
+  assert.deepEqual(loadPrefs(holding('{"shake":0.75}')), { fov: 0, shake: 0.75, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":-10}')), { fov: -10, shake: 1, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":15,"shake":0.3}')), { fov: 15, shake: 1, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7.5,"shake":0.5}')), { fov: 0, shake: 0.5, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5}')), { fov: 7, shake: 0.5, rumble: 1 });
+  // the rumble on its own, as a store from before it was kept has none
+  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5,"rumble":0.25}')), { fov: 7, shake: 0.5, rumble: 0.25 });
+  assert.deepEqual(loadPrefs(holding('{"rumble":0}')), { fov: 0, shake: 1, rumble: 0 });
   const refuses: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); } };
-  assert.doesNotThrow(() => savePrefs(refuses, { fov: 5, shake: 0.5 }));
+  assert.doesNotThrow(() => savePrefs(refuses, { fov: 5, shake: 0.5, rumble: 1 }));
   assert.deepEqual(loadPrefs(refuses), DEFAULT_PREFS);
-  assert.doesNotThrow(() => savePrefs(null, { fov: 5, shake: 0.5 }));
+  assert.doesNotThrow(() => savePrefs(null, { fov: 5, shake: 0.5, rumble: 1 }));
 });

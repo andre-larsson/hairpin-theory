@@ -170,7 +170,9 @@ A. Paused or in the background, the page kept a processor busy [look]. Done on 2
    camera stops going round the car while the window is not the one in use. The smoke counts the pictures drawn while
    paused (`window.hairpin.draws()`): none in 0.6 s. Not measured: the processor's use in the user's Chrome; the
    audio is suspended while paused, as before (`state` in `src/audio/sound.ts`).
-B. The controller's rumble [look].
+B. The controller's rumble [look]. Done on 2026-12-11: a kick for a hit or a landing, a buzz for the ground under the
+   tyres and for tyres past their peak; a setting on the hub (`docs/notes/picture-and-sound.md`, The controller's
+   rumble). Not felt on a real gamepad yet: to judge in play.
 C. Assists in more detail [tool or driving]: the strength of each (the brakes' anti-lock, the wheelspin's limit, the
    steering aid), set in a menu while driving, as a driver sets them in a real car.
 D. Anti-lag for the turbo [driving for the car that has it on]: to choose, with it or without.

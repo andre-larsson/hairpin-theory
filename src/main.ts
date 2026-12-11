@@ -51,6 +51,8 @@ import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { loadPrefs, savePrefs } from './game/prefs.ts';
+import { createHaptics } from './input/haptics.ts';
+import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
 import { recordTable } from './game/trace.ts';
@@ -181,11 +183,13 @@ function boot(query: URLSearchParams): void {
   // the sound: what the driver hears (src/audio/). It starts on the first key or click, as browsers ask, and it is
   // handed the race's events of each frame, which tick() gathers before it empties the list.
   const sound = createSound({ engine: engineModule }), heard: RaceEvent[] = [];
+  // the gamepad's motors, while a gamepad drives: not for the autopilot's driving, in a replay, paused or behind a screen
+  const rumbler = createRumbler(), haptics = createHaptics();
   /** The sound is still while nothing moves: a hidden page, a pause, a screen, a replay that is stopped. One rule,
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused));
   const again = (): boolean => {
-    race = start(); best = rally ? null : bests.get(run.key); message = ''; snap = true; paused = false; stepped = false; keys.release(); heard.length = 0; sound.reset();
+    race = start(); best = rally ? null : bests.get(run.key); message = ''; snap = true; paused = false; stepped = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset();
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead();
     // the ghost is the best run's, for a run that can set a best time
     ghost = best && !untimed() ? ghosts.get(run.key, best.time) : null;
@@ -555,7 +559,7 @@ function boot(query: URLSearchParams): void {
   // it, or in a replay that is stopped, nothing moves, and drawing the scene at the display's rate kept a processor
   // and the graphics card busy for nothing (the user's playtest of 2026-12-11). `stale` asks for a picture whatever
   // the frame holds: a new size, or a new stage, car or world to show.
-  let drawnAs = '', draws = 0, focused = true;
+  let drawnAs = '', draws = 0, focused = true, lastRumble = STILL;
   const draw = (f: Parameters<View['draw']>[0]): void => {
     const c = f.car, l = f.look, g = f.ghost, near = (x: number): number => Math.round(x * 1e4);
     const as = f.dt ? '' : [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], f.time, f.camera, near(l.yaw), near(l.pitch), near(l.zoom), g ? g.pos.join() + g.q.join() : '', f.brake, f.snap, f.calm, f.shake, f.fov].join();
@@ -568,7 +572,8 @@ function boot(query: URLSearchParams): void {
     const frameSeconds = Math.min(0.1, (now - last) / 1000 || 0), still = paused || !!screen;
     last = now;
     // the gamepad is read every frame, paused or not, so that Start can go on
-    const polled = pad.poll((navigator.getGamepads?.() ?? []) as readonly (PadLike | null)[]);
+    const pads = navigator.getGamepads?.() ?? [], polled = pad.poll(pads as readonly (PadLike | null)[]);
+    let shaking = STILL;
     padInput = polled.input; padStick = polled.stick;
     if (polled.input || polled.pressed.length) device = 'pad';
     for (const b of polled.pressed) { const code = PAD_KEYS[b]?.(); if (code) press(code); }
@@ -594,6 +599,7 @@ function boot(query: URLSearchParams): void {
       ticks = still ? 0 : stepper.advance(frameSeconds * slow, dt => { seconds += dt; tick(dt); });
       const car = race.car;
       sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
+      if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
       draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
@@ -606,6 +612,8 @@ function boot(query: URLSearchParams): void {
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;
     }
+    lastRumble = shaking;
+    haptics.play(pads.find(p => p && p.connected) ?? null, shaking, now);
     probe.show(lastProbe);
     // the brief, while paused, with the keys of what drives; before GO the HUD has the picture to itself, as the user
     // asked on 2026-12-11, so that the stage's progress is there from the count on
@@ -633,7 +641,9 @@ function boot(query: URLSearchParams): void {
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });
   Object.assign(window, { hairpin: {
-    memory: () => view.memory(), draws: () => draws, fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
+    memory: () => view.memory(), draws: () => draws,
+    // what the gamepad's motors were last asked for
+    rumble: () => lastRumble, fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,
     // the HUD as it was last shown, as data (a screen over it leaves it as it was), and what drives
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },
