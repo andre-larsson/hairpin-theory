@@ -113,6 +113,12 @@ test('what is driven: its rows, START first, and the pause over a run', () => {
   const home = keys(to(p, 'home', busy), ['enter'], busy).s;
   assert.equal(home.screen, 'home'); assert.equal(focused(home, busy).id, 'drive'); assert.deepEqual(keys(home, ['enter'], busy).acts, ['drive']);
   assert.equal(pressMenu(home, 'back', busy).state.screen, 'pause'); assert.deepEqual(keys(home, ['back', 'back'], busy).acts, ['back']);
+  assert.equal(screen(home, busy).rows[0]!.tag, 'The paused run ends', 'the tile says what driving does to the run');
+  // what is set on the way is the next run's: back on the pause, the choice, its card and its foot are the run's again
+  const moon = keys(tile(home, 'free', busy), ['down', 'down', 'right'], busy).s;
+  assert.equal(moon.choice.world, 'moon'); assert.equal(keys(moon, ['back'], busy).s.choice.world, 'moon', 'kept on the home');
+  const again = keys(moon, ['back', 'back'], busy).s;
+  assert.equal(again.screen, 'pause'); assert.equal(again.choice, p.choice); assert.equal(again.preset, p.preset); assert.equal(screen(again, busy).footer, w.footer); assert.equal(focused(again, busy).id, 'home');
   // the assists open from what is driven too, and come back there
   const a = keys(to(openMenu(FIRST_CHOICE, false), 'assists'), ['enter']).s;
   assert.equal(a.screen, 'assists'); assert.equal(pressMenu(a, 'back', idle).state.screen, 'hub'); assert.equal(focused(pressMenu(a, 'back', idle).state).id, 'assists');
@@ -463,6 +469,21 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
     s = r.state;
   }
   assert.ok(drives > 0);
+  // and from the pause, over a run: the same, and on the pause the choice is the run's
+  let p = openMenu(FIRST_CHOICE, true), asked = new Set<string>();
+  for (let i = 0; i < 3000; i++) {
+    const v = screenOf(p, busy), way = [...p.opened.map(o => o.screen), p.screen];
+    assert.ok(v.focus >= 0 && v.focus < v.rows.length, `${i}: ${v.id}`);
+    assert.equal(way[0], 'pause', `${i}: ${way.join()}`); assert.equal(new Set(way).size, way.length, `${i}: ${way.join()}`);
+    if (p.screen === 'pause') assert.ok(sameChoice(p.choice, FIRST_CHOICE), `${i}: the pause has the run's choice`);
+    seen.add(p.screen);
+    const r = R() < 0.1 ? clickMenu(p, Math.floor(R() * v.rows.length), (Math.floor(R() * 3) - 1) as -1 | 0 | 1, busy) : pressMenu(p, all[Math.floor(R() * all.length)]!, busy);
+    asked.add(r.act);
+    // the page closes the menu on these; the walk goes on from the pause
+    p = r.act === 'none' ? r.state : openMenu(FIRST_CHOICE, true);
+  }
+  for (const act of ['resume', 'restart', 'back', 'drive']) assert.ok(asked.has(act), `the walk asked for ${act}`);
+  assert.ok(seen.has('pause'));
   for (const id of ['home', 'hub', 'event', 'map', 'custom', 'stage', 'car', 'setup', 'assists', 'lab', 'school', 'options']) assert.ok(seen.has(id), `the walk came to ${id}`);
 });
 

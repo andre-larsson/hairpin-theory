@@ -296,7 +296,8 @@ function open(s: MenuState, screen: ScreenId, focus: string): MenuResult {
 function leave(s: MenuState, keep: boolean): MenuResult {
   const was = s.opened[s.opened.length - 1], opened = s.opened.slice(0, -1);
   if (!was) return none(s);
-  return none({ ...s, ...(keep ? {} : keptOf(was)), screen: was.screen, focus: was.focus, opened });
+  // the pause is the run's: back on it, the choice is the run's again, whatever was set on the way
+  return none({ ...s, ...(keep && was.screen !== 'pause' ? {} : keptOf(was)), screen: was.screen, focus: was.focus, opened });
 }
 
 /** The menu as it opens on a choice: on the home, on the tile that drives it; with a run in progress, on the pause, on
@@ -352,8 +353,9 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
   const stages = COURSES.length + LAND_STAGES.length;
   return [
     line({
-      id: 'drive', size: 'wide', label: best ? 'Drive again' : 'Drive', value: x ? x.name : r.def.name, detail: driveLine(c), tag: best ? `Best ${best}` : '',
-      enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'Drives this choice: the run behind the menu ends.' : '',
+      id: 'drive', size: 'wide', label: best ? 'Drive again' : 'Drive', value: x ? x.name : r.def.name, detail: driveLine(c),
+      // the home has no card for a note: over a run, the tile says what driving does to it
+      tag: ctx.running ? 'The paused run ends' : best ? `Best ${best}` : '', enter: () => ({ state: s, act: 'drive' }),
     }),
     ...(day && dayRun ? [line({
       id: 'day', size: 'tile', label: 'Stage of the day', value: dayRun.def.name, detail: lengthOf(dayRun.def, dayRun.world.land), tag: dayBest ? `Best ${dayBest}` : 'No time yet',

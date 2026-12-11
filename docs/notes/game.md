@@ -113,7 +113,7 @@ goes back and drives (`--setup-shot` takes its picture).
 ## The driver's aids at their levels
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, C): the aids that a driver can turn in a real car, set in the
-menu, also over a paused run. `src/game/assists.ts`; the hub's row Assists opens its screen.
+menu, also over a paused run. `src/game/assists.ts`; the row Assists opens its screen, on the hub and on the pause.
 
 - Three aids, each Off, Low, Standard or High. The anti-lock (`Options.abs`) and the traction control (`Options.tc`)
   take a share of the slip at which the tyres grip best: the aid lets a wheel reach that share of what Standard lets
@@ -183,7 +183,7 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, I): "driving school (reuse tracks if possible)". The
 lessons, their order, their words and their bars are a first set, chosen without the user: the content is the user's
-to change. `src/game/school.ts`; the hub's row School and its screen (`menu.ts`); `?lesson=launch`.
+to change. `src/game/school.ts`; the home's tile School (the hub's row until 2026-12-11) and its screen (`menu.ts`); `?lesson=launch`.
 
 - Seven lessons, each a short drive with one thing to do and a bar: THE START (the tarmac straight: 0 to 100 km/h in
   6 s), BRAKING (the same: from 100 km/h to rest in 42 m), BRAKING ON GRAVEL (the gravel straight: in 47 m), JUMPS
@@ -195,7 +195,7 @@ to change. `src/game/school.ts`; the hub's row School and its screen (`menu.ts`)
   rally's stage, and START on the hub drives that choice again.
 - Judged from the figures of the run (`measure.ts`: the first 0 to 100, the first stop from 100) or at the finish;
   the page says "Passed · 5.2 s (the bar is 6.0 s)" or "Not yet · …". A pass keeps its figure under `school:<id>` in
-  the store of best times (not for the autopilot or a run altered for testing); the hub says "3 of 7 passed". A
+  the store of best times (not for the autopilot or a run altered for testing); the home's tile says "3 of 7 passed". A
   lesson's run keeps no best time for its track.
 - Where the bars come from, measured in Node (`test/school.test.ts` holds each): flat out the car reaches 100 km/h in
   5.0 s; with the brake held it stops from 100 km/h in 38.9 m on tarmac (44.4 m with the wheels locked and no

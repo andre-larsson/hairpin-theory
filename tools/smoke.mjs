@@ -231,7 +231,16 @@ try {
     const went = await until('the clock to go on after RESUME', async () => { const c = await clock(); return /^\d\d:\d\d\.\d$/.test(c) && c > read && c; }, 60);
     if (!/^\d\d:\d\d\.\d$/.test(read) || !await evaluate('window.__car === window.hairpin.car()')) problems.push(`RESUME started another race: the clock was at ${read}, then ${went}`);
     if (Math.abs(await place() - stood) > 30) problems.push('RESUME did not go on with the race that was behind the menu: the car is ' + (await place()) + ' m from the middle, not ' + stood);
-    // the cameras' field of view and shake, the hub's last rows, over the run: → → makes the view 2° wider, and the
+    // Restart stage on the pause: the menu closes, the stage is at its start again, counting down, and then its clock
+    // runs from nothing (it is not left paused)
+    await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
+    await focusOn('restart'); await keysIn('Enter');
+    const counting = await until('Restart to start the stage again', async () => { const t = !(await menu()) && await cell('count'); return /^(ready|\d)$/.test(t) && t; }, 20);
+    if (await evaluate('window.__car === window.hairpin.car()')) problems.push('Restart went on with the car that was behind the menu');
+    const fresh = await until('the clock to run after Restart', async () => { const c = await clock(); return /^00:0\d\.\d$/.test(c) && c > '00:00.0' && c; }, 500);      // headless Chrome counts down slowly
+    if (fresh >= went) problems.push(`Restart did not start the clock again: ${fresh} after ${went}`);
+    console.log(`pause  Restart stage: "${counting}", then the clock at ${fresh} (it was at ${went})`);
+    // the cameras' field of view and shake, the options' rows, over the run: → → makes the view 2° wider, and the
     // mouse pressed on its slider a quarter of the way along and dragged to three quarters 10° wider, which the
     // picture behind the menu takes at once (the run is still, so the chase camera's speed is too), and ← makes the
     // shake 75%; the page keeps both, and the choice and the address stay as they were (the page loaded again has

@@ -97,7 +97,7 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
     it at rest, and a driver who asks for less motion is not shaken.
   - It turns the chase camera and the driver's eye. Not the bonnet: bolted to the body, it already shakes as the
     body does. Not the cameras beside the road: the car does not hit them.
-  - The driver sets how far (Shake, under Camera, the hub's last row, `src/game/prefs.ts`): the three angles times Off,
+  - The driver sets how far (Shake, under Camera on the Options screen, which was the hub's last row until 2026-12-11, `src/game/prefs.ts`): the three angles times Off,
     25%, 50% and so on to 150%, by default 100%; the shake's strength and its square are as they were, and the eye
     does not move with it. It is kept between visits under a key of its own (`hairpin-theory/prefs`), outside the
     choice, so it is in no address and no key of a best time, and changing it rebuilds nothing. Asked for by the
@@ -162,7 +162,7 @@ the same setting (the cockpit's 68° is 101° across at 16:9, 116° at 3440×144
 at 60 m/s; the cockpit 68°; the bonnet 64°; the cameras beside the road a long lens that keeps about 14 m of road in
 the picture's height (7° to 55°).
 
-- The driver sets it (FOV, under Camera on the hub, `src/game/prefs.ts`): Standard, and 1° to 20° more or fewer by
+- The driver sets it (FOV, under Camera on the Options screen, on the hub until 2026-12-11, `src/game/prefs.ts`): Standard, and 1° to 20° more or fewer by
   the degree on a slider (by 5° until the user asked for a slider on 2026-12-11; a field of view kept then reads
   back as it was), added to the chase camera's, the cockpit's and the bonnet's (`follow`'s `wider` in `camera.ts`), so the chase
   camera still widens with speed. In the cockpit that is 48° to 88° high (at 88°, 120° across at 16:9 and 133° at

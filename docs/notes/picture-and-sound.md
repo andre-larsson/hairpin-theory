@@ -395,7 +395,7 @@ Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.t
   as the gravel road and tarmac hardly at all, and a slide or wheelspin is felt over either. A gear going in is a
   small tick; half of a kick goes to the weak motor too.
 - Only while a gamepad drives: not for the autopilot, in a replay, paused or behind a screen. The setting is on the
-  hub under Gamepad, Off and 25% to 100% (`prefs.ts`), kept with the field of view and the shake.
+  Options screen under Gamepad (the hub until 2026-12-11), Off and 25% to 100% (`prefs.ts`), kept with the field of view and the shake.
 - The browser: a gamepad with `vibrationActuator.playEffect` gets `dual-rumble` effects of 120 ms, replaced every
   50 ms, so the motors stop by themselves if the page stops asking; one with only the older `hapticActuators[0].pulse`
   gets the stronger of the two on its one motor. Read from MDN on 2026-12-11; which browsers have which was not on the

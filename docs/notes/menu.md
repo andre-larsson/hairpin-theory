@@ -54,7 +54,8 @@ drive, how the car is, and the page's settings.
 - The pause, where the menu opens over a run or over a rally's screen: Resume, Restart stage, Assists, Options and
   Main menu, with the stage's card. Restart is what Enter does on a paused run (`again` in `src/main.ts`); in a rally
   it is struck, with "A stage of a rally is driven once." Main menu opens the home over the run, which stays paused
-  behind it until another starts; Esc there is the pause again.
+  behind it until another starts (the wide tile then says "The paused run ends"); Esc there is the pause again, and
+  on the pause the choice is the run's again, whatever was set on the way.
 - Each screen goes back to the screen and the row it was opened from: the state's `opened` is a stack of those
   (before, each screen had one parent). The first screen is the home or the pause; Esc on it goes back to the run if
   there is one.
@@ -68,15 +69,16 @@ counts, the keys over the tiles and at the edges, that moving chooses nothing, e
 tile, the rally list from the home and Enter on to the hub; the hub's nine rows; the pause's rows, Restart asked for
 and struck, the assists and the options from the pause and from the hub and back to their rows, the home from the
 pause; and the random walk, now 6000 keys, after each of which the way to the screen starts at the home or the pause
-and passes no screen twice. With an error put in on purpose each failed: a key up or down that loses its column,
+and passes no screen twice; and a walk of 3000 from the pause, where the choice is the run's each time the walk is
+back on it, and which asks for resume, restart, back and drive. With an error put in on purpose each failed: a key up or down that loses its column,
 Restart not struck in a rally, a tile that does not choose its event, Esc that comes back on another row.
 
 Seen in headless Chrome on 2026-12-11 (`tools/shot.mjs`): the home at 1280×720, at 2560×1080 (with the Rally tile lit)
 and at 390×844 (the tiles two by two, a tile's figure under its lines), the pause and the options over `?stage=0`
-at 1280×720, and the list of rallies. `npm run smoke` passed: it opens on the home, goes to free drive by its tile,
-finds the pause over a run and over a rally's service, sets the field of view, the shake and the assists from the
-pause, and reaches the stage of the day's hub through the pause and the home. Not seen: the pause on a phone, the
-home with a best time or a rally chosen (tested as data only), a real gamepad, Safari.
+at 1280×720, the pause at 390×844 (its card under its rows), and the list of rallies. `npm run smoke` passed: it opens on the home, goes to free drive by its tile,
+finds the pause over a run and over a rally's service, starts the stage again with Restart (another car, counting
+down, then the clock from nothing: headless Chrome takes some 20 s over the countdown), sets the field of view, the shake and the assists from the
+pause, and reaches the stage of the day's hub through the pause and the home. Not seen: the home with a best time or a rally chosen (tested as data only), a real gamepad, Safari.
 
 Not done, of what was proposed: a result screen after a time trial (retry, next, replay), a briefing before the
 start, a first visit that drives before any menu, the last drive kept between visits, pictures of the stages on

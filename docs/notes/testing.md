@@ -275,7 +275,7 @@ distance and the time; a jump of a quarter of a second or more, how far along th
 
 ## The lab
 
-`src/game/lab.ts`, the hub's row Lab: parts of the physics on a switch, to find out what each does. Part of the
+`src/game/lab.ts`, the home's Lab (the hub's row until 2026-12-11): parts of the physics on a switch, to find out what each does. Part of the
 choice (`?lab=damage.heat`), since it rebuilds the car; a run with any of it off keeps no best time and no ghost,
 and the status line says "for testing: no damage, …".
 
