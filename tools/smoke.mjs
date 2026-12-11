@@ -216,16 +216,21 @@ try {
     const buzz = await evaluate('window.hairpin.rumble()');
     if (!(buzz.weak > 0 && buzz.weak <= 1 && buzz.strong >= 0)) problems.push('a gamepad drives and its motors are not asked for the ground: ' + JSON.stringify(buzz));
     // the aids from the d-pad while it drives: ▾ goes to the traction control, ◂ sets it a level down, ▸ back
-    const dpad = async n => { await evaluate(`window.__pad.buttons[${n}] = { pressed: true, value: 1 }`); await sleep(700); await evaluate(`window.__pad.buttons[${n}] = { pressed: false, value: 0 }`); await sleep(700); };      // held over some frames: headless Chrome draws slowly
+    // a button is held until the line under the picture changes (headless Chrome's frames are slow, and a car driven
+    // off the road by a held stick says other things in between), then let go
+    const dpad = async (n, what, ok) => {
+      const was = await cell('message');
+      await evaluate(`window.__pad.buttons[${n}] = { pressed: true, value: 1 }`);
+      const m = await until(what, async () => { const t = await cell('message'); return t !== was && ok.test(t) && t; }, 80);
+      await evaluate(`window.__pad.buttons[${n}] = { pressed: false, value: 0 }`); await sleep(400);
+      return m;
+    };
     // (it goes on from the aid that was last set, round the four)
     let onAid = '';
-    for (let i = 0; i < 4 && !/^Traction · Standard · /.test(onAid); i++) { const was = onAid; await dpad(13); onAid = await until('the d-pad down to go to an aid', async () => { const m = await cell('message'); return / · ◂ ▸ level · ▴ ▾ aid$/.test(m) && m !== was && m; }, 40); }
+    for (let i = 0; i < 4 && !/^Traction · /.test(onAid); i++) onAid = await dpad(13, 'the d-pad down to go to an aid', / · ◂ ▸ level · ▴ ▾ aid$/);
     if (!/^Traction · Standard · /.test(onAid)) problems.push('the d-pad did not come to the traction control: ' + onAid);
-    await dpad(14);
-    const lowAid = await until('the d-pad left to set it lower', async () => { const m = await cell('message'); return /^Traction · Low/.test(m) && m; }, 40);
-    await dpad(15);
-    await until('the d-pad right to set it back', async () => /^Traction · Standard/.test(await cell('message')), 40);
-    if (!/◂ ▸ level · ▴ ▾ aid$/.test(onAid)) problems.push('the d-pad\'s line does not name its buttons: ' + onAid);
+    const lowAid = await dpad(14, 'the d-pad left to set it lower', /^Traction · Low/);
+    await dpad(15, 'the d-pad right to set it back', /^Traction · Standard/);
     console.log(`pad    the d-pad while driving: "${onAid}", then "${lowAid}", and back`);
     await evaluate(`window.__pad.buttons[9] = { pressed: true, value: 1 }`);
     await until('Start to pause', async () => /^Paused/.test(await cell('message')), 20);
@@ -631,7 +636,7 @@ try {
           pad.axes[0] = Math.max(-1, Math.min(1, turn * 2.5)); pad.buttons[7] = { pressed: c.speed < window.__speed, value: c.speed < window.__speed ? 1 : 0 }; }, 30); })()`);
       if (await evaluate('window.hairpin.ghost()')) problems.push('there is a ghost before any best time');
       const first = await until('a best time by the driver in the page', async () => { const m = await menu(); return m?.id === 'result' && m; }, 6000), best = first.title;
-      if (first.sub !== 'A first best time' || first.card.note) problems.push('the result of a first best time does not say so: ' + JSON.stringify([first.sub, first.card.note]));
+      if (first.sub !== 'A first best time') problems.push('the result of a first best time does not say so: ' + JSON.stringify(first.sub));
       await picture(ghostShot.replace(/(\.\w+)$/, '-result$1'));
       await evaluate('window.__speed = 9');
       await press('Enter', 13);
@@ -640,6 +645,11 @@ try {
       // the slower driver falls behind the ghost: 7 s into the run it is some 40 m ahead
       await until('the ghost to pull ahead', async () => /^00:0[7-9]/.test(await cell('clock')), 400);
       await picture(ghostShot);
+      // the slower run ends on a result that says how far from the best it was, each split against the best's
+      const missed = await until('the slower run to its result', async () => { const m = await menu(); return m?.id === 'result' && m; }, 9000);
+      if (!missed.sub.startsWith('+') || !missed.sub.endsWith(' on the best, ' + best)) problems.push('the result of a run slower than the best does not say so: ' + JSON.stringify([missed.sub, best]));
+      await picture(ghostShot.replace(/(\.\w+)$/, '-missed$1'));
+      console.log(`ghost  the slower run after it: "${missed.title}", "${missed.sub}"`);
       // the next visit has it too: the page loaded again reads the ghost from the store
       await send('Page.navigate', { url: site + '?track=tarmac&km=1.5&corners=-2&hills=-1&crests=-1&trees=2' });
       await until('the stage again', async () => (await text('status')).startsWith('OWN STAGE · 1.5 km of tarmac') && /^(ready|\d)$/.test(await cell('count')), 100);

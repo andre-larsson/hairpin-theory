@@ -299,5 +299,7 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
   #menu > .foot { padding: 0.5rem 1rem; }
   /* a tile's figure under its lines, so that its label has the tile's width */
   #menu .row.tile:not(.small) { grid-template: "label" auto "value" auto "detail" auto "tag" auto / minmax(0, 1fr); }
+  /* the three over the stages: a third of a narrow screen each, so the value goes under its label */
+  #menu[data-screen="stage"] .row.tile.small { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
   #menu > .foot > .keys { display: none; }
 }

@@ -134,9 +134,11 @@ Seen in headless Chrome on 2026-12-11: the result at 1280×720 of a run by the a
 of NORTH CUT and of CRATER RING (the time as the title, the rows, the card with its note that no time is kept; a run
 from along the stage has no splits and no rivals' places, which would mean nothing). `npm run smoke` reads the
 result as data, puts it away with Esc and brings it back, watches the replay from it and comes back to it on its
-Watch replay row. Not seen: the result of a run that set or missed a best time (its words are tested as data; the
-smoke's `--ghost-shot` drives one and takes its picture, but that run was stopped before its end on a loaded
-machine), and the splits' column against a best.
+Watch replay row. With `--ghost-shot` the smoke drives a stage of the driver's own twice with a made-up gamepad and
+reads both results; their pictures were looked at: the first, "01:41.4" over "A first best time", with the splits,
+the driver eighth of eight in the standings and Next stage struck (a stage of the driver's own has none); the slower
+one, "02:43.6" over "+62.3 on the best, 01:41.4", with a Best row and a column of each split against the best's
+(+20.7, +41.5, +62.3). Not seen: a new best over an older one (its words are tested as data).
 
 ## The rest of the menu around the racing (2026-12-11)
 
@@ -192,16 +194,18 @@ screen's; a picture named for each course whichever way and however far, a file 
 phases by hand with one step now, those before done and those after ahead); `test/assists.test.ts` (a step stops at
 Off and High, round it goes Standard, High, Off, Low, Standard).
 
-Seen in headless Chrome on 2026-12-11 (`tools/shot.mjs`, and the smoke's `--menu-shots`): at 1280×720 the first
-visit, the map with its button on Mars, a rally's hub with its path, the build with power at 125% (the card's power
-243 kW), the stage's list with COL DESCENT's picture over its route (the card just fits the height), the cars on the
-Moon with Your build under them, and a lesson's result ("Passed", by the autopilot); at 390×844 the first visit, a
-rally's hub (the path runs off the right edge and scrolls) and the stage's list. The ten pictures were each looked
-at. `npm run smoke` passed: it finds the first visit and goes on to the home, sets the traction control with the
-key 2 while the stage counts down ("Traction · High", kept as 3, then Off, Low, Standard), sets the build from the
-cars, opens a later visit on the last drive, and reads a lesson's result. Not seen: a gamepad's d-pad setting an aid
-(the made-up gamepad of the smoke does not press it), a rally's path with stages driven (tested as data), the
-picture of a result after the first, Safari, a phone.
+Seen in headless Chrome on 2026-12-11 (`tools/shot.mjs`, and the smoke's `--menu-shots` and `--service-shot`): at
+1280×720 the first visit, the map with its button on Mars, a rally's hub with its path and its service after two
+stages (the two behind with their times, Service lime, the rest ahead), the build, the stages' tiles on the Moon (two
+by two under the three small ones, the two domes with the dome in their pictures, the lit tile framed in lime), the
+home after the tiles' columns changed, and a lesson's result ("Passed", by the autopilot); at 390×844 the first
+visit and a rally's hub (the path runs off the right edge and scrolls). The 42 pictures were looked at on sheets.
+`npm run smoke` passed: it finds the first visit and goes on to the home, sets the traction control with the key 2
+and the anti-lag with 4 while the stage counts down, sets the traction control from a made-up gamepad's d-pad (held
+over 0.7 s: headless Chrome's frames are slow), finds a tile in the grid of stages, builds the driver's own car from
+the cars, opens a later visit on the last drive, and reads a lesson's result. The stages' tiles at 390×844: two by
+two with their pictures, and the three small ones a third of the width each, the value under its label (on one line
+the third was cut at the edge). Not seen: Safari, a real phone, a real gamepad.
 
 Not done:
 - A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).
