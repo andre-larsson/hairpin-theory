@@ -29,7 +29,7 @@
 // one is behind the menu. On the home the keys move over the tiles and choose nothing: a tile's choice is made by
 // Enter, so that the picture behind is not built again for each tile passed.
 
-import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
+import { EARTH, WORLDS, ownWorld, type Conditions, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
 import { BUILD_KEYS, TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
@@ -74,7 +74,9 @@ export interface MenuState extends Kept {
    *  when it changes. */
   prefs: Prefs;
   /** The driver's own car, kept while a car as built is chosen. */
-  garage: Garage;
+  /** The cars of the driver's own, each one of the four built otherwise (one as built is not built yet), at most
+   *  GARAGE_MOST of them; `slot` is the one the build screen builds, and `garage` is that one. */
+  cars: readonly Garage[]; slot: number; garage: Garage;
   /** The row the keys are on, by its id. */
   focus: string;
   /** What was kept when each screen on the way here opened, and the screen and the row it was opened from: the first
@@ -331,9 +333,9 @@ function leave(s: MenuState, keep: boolean): MenuResult {
 /** The menu as it opens on a choice: on the home, on the tile that drives it; with a run in progress, on the pause, on
  *  RESUME. On a new visit the choice is the recommendation for it; else the preset is what the choice's wing and setup
  *  are. */
-export function openMenu(c: Choice, running: boolean, fresh = false, prefs: Prefs = DEFAULT_PREFS, on: '' | 'result' | 'first' = ''): MenuState {
-  const preset: Preset = fresh ? 'recommended' : presetOf(c);
-  return settle({ screen: on || (running ? 'pause' : 'home'), focus: on === 'result' ? 'retry' : running ? 'resume' : 'drive', choice: c, preset, own: preset === 'own' ? ownOf(c) : null, custom: customOf(c), trial: trialOf(c), opened: [], prefs, garage: garageOf(c) });
+export function openMenu(c: Choice, running: boolean, fresh = false, prefs: Prefs = DEFAULT_PREFS, on: '' | 'result' | 'first' = '', kept: readonly Garage[] = []): MenuState {
+  const preset: Preset = fresh ? 'recommended' : presetOf(c), { cars, slot } = garageWith(kept, c);
+  return settle({ screen: on || (running ? 'pause' : 'home'), focus: on === 'result' ? 'retry' : running ? 'resume' : 'drive', choice: c, preset, own: preset === 'own' ? ownOf(c) : null, custom: customOf(c), trial: trialOf(c), opened: [], prefs, cars, slot, garage: cars[slot]! });
 }
 
 // The home, the pause and the options.
@@ -592,10 +594,10 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
       enter: () => open(s, 'stage', x ? 'rally:0:0' : stageId(c)),
     }),
     line({
-      id: 'car', label: 'Car', value: ownCar(c) ? `Your car · ${r.base.name}` : r.base.name, enter: () => open(s, 'car', ownCar(c) ? 'own' : 'car:' + r.base.id), note: reasonsOf(car).join(' '),
+      id: 'car', label: 'Car', value: ownCar(c) ? `Your car · ${r.base.name}` : r.base.name, enter: () => open(s, 'car', ownCar(c) ? ownId(Math.max(0, s.cars.findIndex(g => sameCar(g, garageOf(c))))) : 'car:' + r.base.id), note: reasonsOf(car).join(' '),
       // ← → go through the cars as built that run here and, once it is built, the driver's own
       step: d => {
-        const g = s.garage, list: Choice[] = [...VEHICLES.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, mass: 1, power: 1, grip: 1 })), ...(ownCar({ ...c, ...g }) && !r.refused.get(g.car) ? [{ ...c, ...g }] : [])];
+        const list: Choice[] = [...VEHICLES.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, mass: 1, power: 1, grip: 1 })), ...s.cars.filter(g => ownCar({ ...c, ...g }) && !r.refused.get(g.car)).map(g => ({ ...c, ...g }))];
         return list.length > 1 ? withChoice(s, cycle(list, list.findIndex(x => sameChoice(x, c)), d)) : null;
       },
     }),
@@ -715,6 +717,8 @@ function stageLines(s: MenuState): Line[] {
   // dome, a test track) is the tile's label, so that the domes are found; over them, small, how they are driven
   // each course as the choice would drive it: its sprint, where it has one and the sprint is asked for
   const sized = (d: StageDef): StageDef => c.short && sprintable(d) ? sprintOf(d) : d;
+  // the weather and the hour of each tile's picture: the choice's, as that stage has them (a dome has neither)
+  const seen = (to: Partial<Choice>): Conditions => resolve({ ...c, ...to }).conditions;
   return [
     line({ id: 'direction', size: 'small', label: 'Direction', value: c.reverse ? 'Reverse' : 'Forward', step: () => withChoice(s, { ...c, reverse: !c.reverse }), note: 'Each stage can be driven the other way, from its finish to its start.' }),
     line({
@@ -730,7 +734,7 @@ function stageLines(s: MenuState): Line[] {
       return line({
         id: i.id, size: 'tile', label: own ? 'Your own' : i.def.dome ? 'Under a dome' : i.id.startsWith('test:') ? 'Test track' : i.id.startsWith('land:') ? `On ${the(r.home)}` : 'Stage',
         value: own ? 'Own stage' : i.def.name, detail: own ? `${t.km} km · ${t.surface}` : `${sized(i.def).km} km · ${onLand(sized(i.def), land).label.toLowerCase()}`,
-        picture: pictureOf(i.def, r.home.id), current: i.id === now, pick: u => withChoice(u, { ...u.choice, ...i.choice, reverse: u.choice.reverse }),
+        picture: pictureOf(i.def, r.home.id, seen(i.choice)), current: i.id === now, pick: u => withChoice(u, { ...u.choice, ...i.choice, reverse: u.choice.reverse }),
         enter: own ? () => open(s, 'own', 'surface') : back, note: own ? 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees. Enter sets it.' : i.def.dome ? dome : i.id.startsWith('test:') ? TEST_NOTES[i.id.slice(5) as TestKind] : '',
       });
     }),
@@ -748,14 +752,18 @@ function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   if (x) {
     // the stage as the rally drives it, on the land of the world it is on
     const [, i, j] = l.id.split(':'), q = rallyRuns(c, x)[+i!]?.[+j!] ?? r;
-    return { ...courseCard(q.def, q.world.land, '', l.note, ctx), picture: pictureOf(q.def, q.home.id) };
+    return { ...courseCard(q.def, q.world.land, '', l.note, ctx), picture: pictureOf(q.def, q.home.id, q.conditions) };
   }
   // (a time trial's stages have their pictures on their tiles)
   return courseCard(r.def, r.world.land, r.key, l.note || (r.def.dome ? 'Earth\'s air under a dome: every car runs.' : ''), ctx);
 }
 /** The picture of a stage on a world, "north-cut.moon": its course's, whichever way and however far it is driven (a
- *  landform's on its own world); none for a test track or a stage of the driver's own. */
-export const pictureOf = (def: StageDef, world: string): string => { const d = [...COURSES, ...LAND_STAGES].find(q => def.id === q.id || def.id.startsWith(q.id + '-')); return d ? `${d.id}.${d.world ?? world}` : ''; };
+ *  landform's on its own world); in a weather or at an hour that is not a clear day, that picture,
+ *  "north-cut.earth.rain.night"; none for a test track or a stage of the driver's own. */
+export function pictureOf(def: StageDef, world: string, at: { weather: string; hour: string } = { weather: 'clear', hour: 'day' }): string {
+  const d = [...COURSES, ...LAND_STAGES].find(q => def.id === q.id || def.id.startsWith(q.id + '-'));
+  return d ? `${d.id}.${d.world ?? world}` + (at.weather === 'clear' && at.hour === 'day' ? '' : `.${at.weather}.${at.hour}`) : '';
+}
 
 // A stage of the driver's own.
 
@@ -779,27 +787,47 @@ function ownCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 /** The car of the driver's own: a car and what is built otherwise on it. */
 export interface Garage { car: string; mass: number; power: number; grip: number }
 const AS_BUILT_CAR = { mass: 1, power: 1, grip: 1 };
-const garageOf = (c: Choice): Garage => ({ car: c.car, mass: c.mass, power: c.power, grip: c.grip });
+/** How many cars of the driver's own there can be. Chosen. */
+export const GARAGE_MOST = 3;
+export const garageOf = (c: Choice): Garage => ({ car: c.car, mass: c.mass, power: c.power, grip: c.grip });
 /** Whether a choice drives a car built otherwise than as built: the driver's own. */
 const ownCar = (c: Choice): boolean => c.mass !== 1 || c.power !== 1 || c.grip !== 1;
-/** A choice with the driver's own car, kept as the garage's. */
-const withGarage = (s: MenuState, c: Choice): MenuState => withChoice({ ...s, garage: garageOf(c) }, c);
-/** The cars: the four as built, and the driver's own, which is one of them built otherwise. Choosing a car as built
- *  leaves the driver's own in the garage, as it was. */
+const sameCar = (a: Garage, b: Garage): boolean => a.car === b.car && a.mass === b.mass && a.power === b.power && a.grip === b.grip;
+const ownId = (k: number): string => k ? `own:${k + 1}` : 'own';
+/** The cars kept, with the choice's among them where it is one of the driver's own (in the place of one not built yet,
+ *  else after them, else in the first's place), and which of them the choice drives. There is always one. */
+function garageWith(kept: readonly Garage[], c: Choice): { cars: Garage[]; slot: number } {
+  const cars = kept.slice(0, GARAGE_MOST).map(g => ({ ...g })), mine = garageOf(c);
+  if (!ownCar(c)) return { cars: cars.length ? cars : [mine], slot: 0 };
+  let slot = cars.findIndex(g => sameCar(g, mine));
+  if (slot < 0) { slot = cars.findIndex(g => !ownCar({ ...c, ...g })); if (slot < 0) slot = cars.length < GARAGE_MOST ? cars.length : 0; cars[slot] = mine; }
+  return { cars, slot };
+}
+/** A choice with the driver's own car, kept as the garage's: in the place that is being built. */
+const withGarage = (s: MenuState, c: Choice): MenuState => { const g = garageOf(c); return withChoice({ ...s, garage: g, cars: Object.assign([...s.cars], { [s.slot]: g }) }, c); };
+/** The cars: the four as built, and the driver's own, each one of them built otherwise. Choosing a car as built
+ *  leaves the driver's own in the garage, as they were. Once every car of the driver's own is built there is a
+ *  place for one more, up to GARAGE_MOST. */
 function carLines(s: MenuState): Line[] {
-  const c = s.choice, r = resolve(c), own = ownCar(c), g = s.garage, base = VEHICLES.find(v => v.id === g.car) ?? VEHICLES[0]!, built = buildText({ ...c, ...g });
+  const c = s.choice, r = resolve(c), own = ownCar(c), isBuilt = (g: Garage): boolean => ownCar({ ...c, ...g }), driven = own ? s.cars.findIndex(g => sameCar(g, garageOf(c))) : -1;
+  const places: Garage[] = [...s.cars, ...(s.cars.every(isBuilt) && s.cars.length < GARAGE_MOST ? [{ car: c.car, ...AS_BUILT_CAR }] : [])];
   return [...VEHICLES.map(v => line({
     id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere({ ...c, ...AS_BUILT_CAR }, r, v)) / 1000)} kW`, current: v === r.base && !own, off: r.refused.get(v.id) ?? '',
     pick: t => withChoice(t, { ...t.choice, car: v.id, ...AS_BUILT_CAR }), enter: () => leave(s, true),
-  })), line({
-    // not built yet, it is the way to the build, of the car that is chosen
-    id: 'own', label: 'Your car', value: built ? base.name : 'Not built yet', group: 'Your own', current: own, off: built ? r.refused.get(base.id) ?? '' : '',
-    ...(built ? { pick: (t: MenuState) => withChoice(t, { ...t.choice, ...t.garage }) } : {}), enter: () => open(s, 'build', 'based'), note: BUILD_NOTE,
+  })), ...places.map((g, k) => {
+    const base = VEHICLES.find(v => v.id === g.car) ?? VEHICLES[0]!, built = isBuilt(g);
+    // the build is of this place: of the car as it is kept there, or, not built yet, of the car that is chosen as built
+    const here = (t: MenuState): MenuState => { const at = built ? g : { car: t.choice.car, ...AS_BUILT_CAR }; return withChoice({ ...t, slot: k, garage: at, cars: Object.assign([...t.cars], { [k]: at }) }, { ...t.choice, ...at }); };
+    return line({
+      // not built yet, it is the way to the build
+      id: ownId(k), label: k ? `Your car ${k + 1}` : 'Your car', value: built ? base.name : 'Not built yet', ...(k ? {} : { group: 'Your own' }), current: k === driven, off: built ? r.refused.get(base.id) ?? '' : '',
+      ...(built ? { pick: (t: MenuState) => withChoice({ ...t, slot: k, garage: g }, { ...t.choice, ...g }) } : {}), enter: () => open(here(s), 'build', 'based'), note: (built ? buildText({ ...c, ...g }) + '. ' : '') + BUILD_NOTE,
+    });
   })];
 }
 /** "Mass 120% · Power 150%": what of a choice's build is not as built, or ''. */
 const buildText = (c: Choice): string => buildRows(c).map((row, i) => c[BUILD_KEYS[i]!] === 1 ? '' : `${sentence(row.label)} ${Math.round(c[BUILD_KEYS[i]!] * 100)}%`).filter(Boolean).join(' · ');
-const BUILD_NOTE = 'A car of your own: one of the four, with its mass, its power and its tyres\' grip built otherwise. Enter builds it. The rivals drive the same build, and a best time with it is kept apart.';
+const BUILD_NOTE = `A car of your own: one of the four, with its mass, its power and its tyres' grip built otherwise. Enter builds it. You can keep ${GARAGE_MOST}. The rivals drive the same build, and a best time with it is kept apart.`;
 /** The build: the car of the driver's own, as the car it is based on and its mass, power and grip against that car
  *  as built. Every change is kept, in the choice and in the garage; Enter and Done go back to what is driven, Esc to
  *  the cars. */
@@ -1046,7 +1074,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     case 'custom': card = customCard(s, l); break;
     case 'stage': card = stageCard(s, ctx, l); break;
     case 'own': card = ownCard(s, ctx, l); break;
-    case 'car': card = l.id === 'own' ? { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note } : carCard(s, l); break;
+    case 'car': card = l.id.startsWith('own') ? { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note } : carCard(s, l); break;
     case 'build': card = { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note }; break;
     case 'setup': card = setupCard(s, l); break;
     case 'assists': card = assistCard(s, ctx, l); break;

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FIRST_CHOICE, sameChoice, type Choice } from '../src/game/choice.ts';
-import { loadLast, saveLast } from '../src/game/last.ts';
+import { loadGarage, loadLast, saveGarage, saveLast } from '../src/game/last.ts';
 import { RALLIES } from '../src/game/rally.ts';
 
 const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, m }; };
@@ -28,4 +28,18 @@ test('the last drive is read back as it was kept; a first visit, and a store wit
   for (const text of ['', '{', '{"stage":1}', '"x"', '7']) { const t = store(); t.m.set('hairpin-theory/last', text); assert.equal(loadLast(t), null, text); }
   assert.doesNotThrow(() => saveLast({ getItem: () => null, setItem: () => { throw new Error('full'); } }, FIRST_CHOICE));
   assert.equal(loadLast({ getItem: () => { throw new Error('private'); }, setItem: () => {} }), null);
+});
+
+test('the cars of the driver\'s own are read back as they were kept; a first visit has none, and what is not a car is the first car as built', () => {
+  assert.deepEqual(loadGarage(null), []); assert.deepEqual(loadGarage(store()), []);
+  const cars = [{ car: 'classic', mass: 0.8, power: 1.25, grip: 1 }, { car: 'electric', mass: 1, power: 1, grip: 1.1 }];
+  const s = store(); saveGarage(s, cars);
+  assert.deepEqual(loadGarage(s), cars); assert.deepEqual([...s.m.keys()], ['hairpin-theory/garage']);
+  // beside the last drive, each under its own key
+  saveLast(s, FIRST_CHOICE); assert.deepEqual(loadGarage(s), cars); assert.ok(sameChoice(loadLast(s)!, FIRST_CHOICE));
+  for (const text of ['', '{', '"x"', '7', '{"car":"classic"}']) { const t = store(); t.m.set('hairpin-theory/garage', text); assert.deepEqual(loadGarage(t), [], text); }
+  // a car that is not one of the four, and no more than three
+  const t = store(); t.m.set('hairpin-theory/garage', JSON.stringify([[['car', 'hovercraft'], ['power', '1.25']], [], [], [], []]));
+  assert.deepEqual(loadGarage(t), [{ car: FIRST_CHOICE.car, mass: 1, power: 1.25, grip: 1 }, ...Array(2).fill({ car: FIRST_CHOICE.car, mass: 1, power: 1, grip: 1 })]);
+  assert.doesNotThrow(() => saveGarage({ getItem: () => null, setItem: () => { throw new Error('full'); } }, cars));
 });

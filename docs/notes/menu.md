@@ -222,12 +222,30 @@ drive's picture on its card, the chart with the Moon's picture over its facts an
 the panel during the countdown with Traction High in lime; at 390×844 the panel is at the top on the left, over the
 sky and clear of the car (at the foot it lay over the car's tail).
 
+Pictures in the weather and at the hour, and a garage (2026-12-11, last). A stage's picture follows the weather and
+the hour chosen, as that stage has them: `pictureOf(def, world, conditions)` names "north-cut.earth.rain.night", and
+a clear day is the picture as it was. There is one for each combination the game offers (written out in the test:
+rain and fog on Earth's open courses, with no rain on snow; dust on Mars's; a low sun and night on the open courses
+and landforms of the four worlds that turn; none under a dome, whose picture stays), 103 of them, taken by
+`node tools/pictures.mjs --conditions`. They are files of their own that the page fetches when a tile shows them.
+The driver's own cars are up to three (`GARAGE_MOST`, chosen): `MenuState.cars`, each one of the four built
+otherwise, and `slot`, the one the build screen builds. Under the four cars as built there is a row for each, "Your
+car", "Your car 2", "Your car 3", and, once every one is built, a place not built yet for the next. Choosing one
+drives its build; Enter builds it; a car as built leaves them as they were; the hub's Car row goes through the four
+and all of them. They are kept between visits (`last.ts`: `loadGarage`, `saveGarage`, under `hairpin-theory/garage`,
+each read back by the rules of an address), and a choice whose build is not among them (an address, the last drive)
+takes a place not built yet, else the first's. Tests: `test/menu.test.ts` (three cars built one after the other, each
+its own build and best-time key, the hub's row through seven, a later visit with the cars kept; the pictures' files
+against the list written out, and every tile's picture in every weather and at every hour on every world a file),
+`test/last.test.ts` (the garage read back, junk, no more than three). Three errors put in on purpose each failed a
+test. Seen at 1280×720: twelve of the pictures on a sheet (a low sun, night with the car's lamps on the road, rain,
+fog, the dust of Mars, the Moon's low sun and night; a night's picture is nearly black but for the lamps, as the night
+is), the stages' tiles in fog, each with its fog and the two domes clear, and the cars with two of the driver's own
+built and a place for a third ("Your car · Four-wheel drive", "Your car 2 · Front-wheel drive", "Your car 3 · Not
+built yet"), which the page kept in its store.
+
 Not done:
 - A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).
-- A stage's picture does not follow the weather or the hour: one for each of five weathers and four hours would be
-  some 900 pictures. The picture behind the menu is the game itself and does follow them.
-- The driver's own car is one, and it is kept between visits only as part of the last drive. A second was not asked
-  for.
 - Safari, a real phone and a real gamepad cannot be tried from here: the user's to see.
 
 ## The screens
