@@ -31,6 +31,7 @@ import { ATLAS, CUSTOM, atlasStep, worldFacts } from './atlas.ts';
 import {
   buildOf, buildRows, buildWhy, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
+  firstCourse, legLine, rallyRuns,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistKey, assistText, type AssistKey } from './assists.ts';
@@ -38,7 +39,7 @@ import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './l
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
-import { RALLIES, type RallyDef } from './rally.ts';
+import { RALLIES, legsOf, type RallyDef } from './rally.ts';
 import { RIVALS } from './rivals.ts';
 import type { Route } from './route.ts';
 
@@ -141,7 +142,7 @@ const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.
 const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
 const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.own, custom: s.custom, trial: s.trial });
 const rallyOf = (c: Choice): RallyDef | undefined => RALLIES.find(x => x.id === c.rally);
-const firstOf = (x: RallyDef): number => COURSES.findIndex(s => s.id === x.loops[0]![0]);
+const firstOf = (x: RallyDef): number => firstCourse(x);
 /** The event of a choice: a time trial, a rally by its id, or the stage of the day. */
 const eventOf = (c: Choice): string => c.rally ? 'rally:' + c.rally : c.day && !c.track && !c.test ? 'day' : 'trial';
 const stagesIn = (x: RallyDef): number => x.loops.reduce((n, l) => n + l.length, 0);
@@ -354,7 +355,8 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'start', label: 'Start', action: true, enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'Drives this choice: the run behind the menu ends.' : '' }),
     line({ id: 'event', label: 'Event', value: eventName(c), step: d => chooseEvent(s, cycle(events, e, d)), enter: () => open(s, 'event', eventOf(c)), note: EVENT_NOTES[x ? 'rally' : day ? 'day' : 'trial'] }),
     line({
-      id: 'world', label: 'World', value: r.home.name + (changed(c) ? ' · custom' : ''), enter: () => open(s, 'map', changed(c) ? CUSTOM : c.world),
+      id: 'world', label: 'World', value: x && legsOf(x).every(q => q.world) ? 'The rally\'s own' : r.home.name + (changed(c) ? ' · custom' : ''), enter: () => open(s, 'map', changed(c) ? CUSTOM : c.world),
+      off: x && legsOf(x).every(q => q.world) ? 'This rally names the world of each of its stages.' : '',
       step: d => { const w = cycle(WORLDS, world, d); return withChoice(s, worldChoice(c, w.id)); }, note: WORLD_LINES[r.home.id] ?? '',
     }),
     line({
@@ -385,7 +387,7 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
     return {
       title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops, ${x.service} min of service between them`, route: null,
       facts: [{ label: 'Car', value: r.base.name }, { label: 'Best', value: best || 'No result yet with this car' }],
-      lines: [world, ...loopLines(x, r.world.land)], table: [], note: '',
+      lines: [x.about, ...(legsOf(x).every(q => q.world) ? [] : [world]), ...loopLines(c, x)], table: [], note: '',
     };
   }
   const best = ctx.best(r.key);
@@ -396,7 +398,7 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
   };
 }
 /** "Loop 1: NORTH CUT 6.4 km of gravel, MILL RACE 5.6 km of gravel". */
-const loopLines = (x: RallyDef, land: Land): string[] => x.loops.map((l, i) => `Loop ${i + 1}: ` + l.map(id => { const d = COURSES.find(s => s.id === id)!; return `${onLand(d, land).name} ${lengthOf(d, land)}`; }).join(', '));
+const loopLines = (c: Choice, x: RallyDef): string[] => rallyRuns(c, x).map((l, i) => `Loop ${i + 1}: ` + l.map(r => legLine(r).replace(' · ', ' ')).join(', '));
 
 // Event.
 
@@ -414,7 +416,7 @@ function eventCard(s: MenuState, ctx: MenuContext, l: Line): Card {
     return {
       title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops`, route: null,
       facts: [{ label: 'Service', value: `${x.service} min` }, { label: 'Rivals', value: String(RIVALS.length) }, { label: 'Best', value: best || 'No result yet with this car' }],
-      lines: loopLines(x, r.world.land), table: [], note: l.note,
+      lines: [x.about, ...loopLines(c, x)], table: [], note: l.note,
     };
   }
   if (eventOf(c) === 'day') {
@@ -481,10 +483,8 @@ function customCard(s: MenuState, l: Line): Card {
 function stageLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), land = r.world.land, back = () => leave(s, true);
   if (x) {
-    return x.loops.flatMap((l, i) => l.map((id, j) => {
-      const d = COURSES.find(q => q.id === id)!;
-      return line({ id: `rally:${i}:${j}`, label: onLand(d, land).name, value: `${d.km} km · ${onLand(d, land).label.toLowerCase()}`, group: j ? '' : `Loop ${i + 1}`, enter: back, note: 'A rally drives its stages as they are.' });
-    }));
+    return rallyRuns(c, x).flatMap((l, i) => l.map((q, j) =>
+      line({ id: `rally:${i}:${j}`, label: q.onLand.name, value: legLine(q, ' · ').slice(q.onLand.name.length + 3), group: j ? '' : `Loop ${i + 1}`, enter: back, note: 'A rally drives its stages as they are.' })));
   }
   const now = stageId(c), dome = 'Earth\'s air under a dome: every car runs.';
   // each course as the choice would drive it: its sprint, where it has one and the sprint is asked for
@@ -519,8 +519,9 @@ function courseCard(def: StageDef, land: Land, best: string, note: string, ctx: 
 function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const c = s.choice, r = resolve(c), x = rallyOf(c);
   if (x) {
-    const [, i, j] = l.id.split(':'), d = COURSES.find(q => q.id === x.loops[+i!]?.[+j!]) ?? r.def;
-    return courseCard(d, r.world.land, '', l.note, ctx);
+    // the stage as the rally drives it, on the land of the world it is on
+    const [, i, j] = l.id.split(':'), q = rallyRuns(c, x)[+i!]?.[+j!] ?? r;
+    return courseCard(q.def, q.world.land, '', l.note, ctx);
   }
   return courseCard(r.def, r.world.land, ctx.best(r.key), l.note || (r.def.dome ? 'Earth\'s air under a dome: every car runs.' : ''), ctx);
 }

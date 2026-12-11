@@ -194,7 +194,9 @@ F. Test tracks (0 to 100 km/h on each surface, a jump, a place to roam) and a la
    heat, the air on the body and the turbo's lag each on a switch (`docs/notes/testing.md`: The test tracks, The
    figures of a run, The lab). A run in the lab keeps no best time; the straight and the jumps keep theirs.
 G. More varied rallies: some that make the most of the differences between stages, worlds and weathers, some with a
-   theme.
+   theme. Done on 2026-12-11: a rally's stage can fix its world, weather, hour, direction and length, and six rallies
+   are made of that: FIVE WORLDS, UNDER GLASS, ALL WEATHERS, SPRINT CUP, THERE AND BACK, TARMAC NIGHTS
+   (`docs/notes/game.md`, Rallies whose stages fix their own world and weather).
 H. The look and the sound of grip [look]: the gravel on Earth drives well but looks like a packed, flat road with
    good grip, when it is loose gravel and sand over a base; the physics is fine. The picture, the dust and the sound
    should say what the surface is and when the car's grip goes. Tyre tracks.

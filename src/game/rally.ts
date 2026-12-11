@@ -4,15 +4,26 @@
 // browser: the page shows the rally and asks for its choices; the tests drive one.
 
 import { type Car, type Parts } from '../sim/physics.ts';
-import { COURSES, type StageDef, type Surface } from '../sim/stage.ts';
+import type { Hour, Weather } from '../sim/environment.ts';
+import { COURSES, LAND_STAGES, type StageDef, type Surface } from '../sim/stage.ts';
 import { packStart, withSpares, type Vehicle } from '../sim/vehicle.ts';
 import type { Race, Standing } from './race.ts';
 import { totalStandings } from './rivals.ts';
 
+/** A stage of a rally: a course (of COURSES, or a course on a world's land), and what this stage fixes whatever the
+ *  menu says: the world it is on (as that world is), its weather, its hour, that it is driven the other way, or that
+ *  its sprint is driven. What it does not fix is the choice's. */
+export interface LegDef { course: string; world?: string; weather?: Weather; hour?: Hour; reverse?: boolean; short?: boolean }
+/** A stage by its course's id alone is that course as the choice has it. */
+export type Leg = string | LegDef;
+export const legOf = (l: Leg): LegDef => typeof l === 'string' ? { course: l } : l;
+
 export interface RallyDef {
   id: string; name: string;
-  /** The courses of each loop, by id, in the order they are driven. */
-  loops: readonly (readonly string[])[];
+  /** In a line, what the rally is, for the menu. */
+  about: string;
+  /** The stages of each loop, in the order they are driven. */
+  loops: readonly (readonly Leg[])[];
   /** The service between two loops, min (chosen: 30, as a service in the middle of a rally's day is, quoted from
    *  memory). */
   service: number;
@@ -22,10 +33,45 @@ export interface RallyDef {
  *  different tyres, and one loop has both surfaces in it. */
 export const RALLIES: readonly RallyDef[] = [
   // gravel in the forest, then tarmac in the hills, the last stage turning to gravel past its hairpins
-  { id: 'forest-hills', name: 'FOREST AND HILLS', loops: [['north-cut', 'mill-race'], ['ridge-road', 'switchbacks']], service: 30 },
+  { id: 'forest-hills', name: 'FOREST AND HILLS', about: 'Gravel in the forest, then tarmac in the hills.', loops: [['north-cut', 'mill-race'], ['ridge-road', 'switchbacks']], service: 30 },
   // snow and the icy mountain road, then the forest
-  { id: 'snow-and-ice', name: 'SNOW AND ICE', loops: [['frost-line', 'col-descent'], ['north-cut', 'switchbacks']], service: 30 },
+  { id: 'snow-and-ice', name: 'SNOW AND ICE', about: 'Snow and the icy mountain road, then the forest.', loops: [['frost-line', 'col-descent'], ['north-cut', 'switchbacks']], service: 30 },
+  // ---- since 2026-12-11: rallies whose stages fix their own world, weather, hour, direction or length ----
+  // as unlike one another as the stages come: each on another world, under another gravity and in other air. Only a
+  // car that needs no oxygen runs them all
+  { id: 'five-worlds', name: 'FIVE WORLDS', about: 'A stage on each world, from Earth\'s forest to a world of another star. Only a car that needs no air runs them all.', service: 30, loops: [
+    [{ course: 'north-cut', world: 'earth', weather: 'rain' }, { course: 'crater-rim', world: 'moon', short: true }, { course: 'mill-race', world: 'mars', weather: 'dust' }],
+    // (the Moon's and Titan's stages are their sprints: at those worlds' speeds the whole stages take 12 and 13 minutes)
+    [{ course: 'dune-corridor', world: 'titan', short: true }, { course: 'ridge-road', world: 'lhs1140b' }],
+  ] },
+  // the domes: Earth's air under each world's gravity, so that every car runs, on four short courses
+  { id: 'under-glass', name: 'UNDER GLASS', about: 'The domes of four worlds: Earth\'s air under each world\'s gravity, so every car runs.', service: 20, loops: [
+    [{ course: 'crater-ring', world: 'moon' }, { course: 'basalt-yard', world: 'mars' }],
+    [{ course: 'crater-ring', world: 'titan' }, { course: 'basalt-yard', world: 'lhs1140b' }],
+  ] },
+  // Earth in every weather and at every hour that it has
+  { id: 'all-weathers', name: 'ALL WEATHERS', about: 'Earth in rain, in fog, under a low sun and at night.', service: 30, loops: [
+    [{ course: 'north-cut', world: 'earth', weather: 'rain' }, { course: 'mill-race', world: 'earth', weather: 'fog' }],
+    [{ course: 'ridge-road', world: 'earth', hour: 'low' }, { course: 'col-descent', world: 'earth', hour: 'night' }],
+  ] },
+  // six sprints, for a rally in a quarter of an hour
+  { id: 'sprint-cup', name: 'SPRINT CUP', about: 'Six sprints, a third of a stage each: a rally in a quarter of an hour.', service: 20, loops: [
+    [{ course: 'north-cut', short: true }, { course: 'mill-race', short: true }, { course: 'frost-line', short: true }],
+    [{ course: 'ridge-road', short: true }, { course: 'switchbacks', short: true }, { course: 'col-descent', short: true }],
+  ] },
+  // each road, and then the same road back
+  { id: 'there-and-back', name: 'THERE AND BACK', about: 'Each road, and then the same road the other way.', service: 30, loops: [
+    ['north-cut', { course: 'north-cut', reverse: true }], ['ridge-road', { course: 'ridge-road', reverse: true }],
+  ] },
+  // tarmac only, by night at its end
+  { id: 'tarmac-nights', name: 'TARMAC NIGHTS', about: 'Tarmac only: the ridge, the hairpins\' sprint, and the mountain road down in the dark.', service: 30, loops: [
+    [{ course: 'ridge-road', hour: 'low' }, { course: 'switchbacks', short: true }], [{ course: 'ridge-road', reverse: true, hour: 'night' }, { course: 'col-descent', hour: 'night' }],
+  ] },
 ];
+/** Every stage of a rally, in the order they are driven. */
+export const legsOf = (x: RallyDef): LegDef[] => x.loops.flat().map(legOf);
+/** A course by its id: one of COURSES, or one on a world's land. */
+export const courseById = (id: string): StageDef | undefined => COURSES.find(c => c.id === id) ?? LAND_STAGES.find(c => c.id === id);
 
 /** Changing a wheel on a stage, with the clock running, s (chosen: about two minutes for a crew, quoted from memory). */
 export const SPARE_TIME = 120;
@@ -51,7 +97,7 @@ export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pul
 }
 
 /** A stage's time with its penalties, and each rival's (Infinity for one who retired). */
-export interface StageTime { course: string; time: number; penalty: number; rivals: (readonly [name: string, time: number])[] }
+export interface StageTime { course: string; /** The stage as it was driven: "NORTH CUT SPRINT". */ name: string; time: number; penalty: number; rivals: (readonly [name: string, time: number])[] }
 export type RallyPhase = 'tyres' | 'stage' | 'service' | 'done';
 
 export interface Rally {
@@ -78,9 +124,10 @@ export function createRally(def: RallyDef, tyres: Surface): Rally {
 
 /** The course that runs next. */
 export const courseOf = (r: Rally): StageDef => {
-  const id = r.def.loops[Math.min(r.loop, r.def.loops.length - 1)]![r.leg]!;
-  return COURSES.find(c => c.id === id)!;
+  return courseById(legNow(r).course)!;
 };
+/** The stage that runs next, with what it fixes. */
+export const legNow = (r: Rally): LegDef => legOf(r.def.loops[Math.min(r.loop, r.def.loops.length - 1)]![r.leg]!);
 /** The vehicle as the rally fits it: the loop's tyres, and the spares it carries. */
 export const rallyVehicle = <V extends Vehicle>(r: Rally, v: V): V => withSpares({ ...v, fitted: r.tyres }, r.spares);
 /** The time of the rally: the stages' with their penalties, and the lateness at service. */
@@ -107,7 +154,7 @@ export function startStage(r: Rally, race: Race): void {
  *  or its end. */
 export function endStage(r: Rally, race: Race): void {
   if (r.phase !== 'stage' || !race.result) throw new Error('the stage has no result');
-  r.times.push({ course: courseOf(r).id, time: race.result.time, penalty: race.result.penalty, rivals: race.rivals.map(x => [x.name, x.time] as const) });
+  r.times.push({ course: courseOf(r).id, name: race.st.def.name, time: race.result.time, penalty: race.result.penalty, rivals: race.rivals.map(x => [x.name, x.time] as const) });
   r.carried = carriedOf(race.car);
   if (++r.leg < r.def.loops[r.loop]!.length) return;
   r.loop++; r.leg = 0;

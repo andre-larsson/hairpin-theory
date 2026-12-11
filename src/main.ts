@@ -51,7 +51,7 @@
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
 import { DOME_FLOOR, type Land } from './sim/land.ts';
 import { autoDrive, placeCar, type Input, type Options } from './sim/physics.ts';
-import { COURSES, buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
+import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
@@ -64,14 +64,14 @@ import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
 import { recordTable } from './game/trace.ts';
-import { CHOICE_KEYS, aboutRun, choiceOf, paramsOf, rallyKeyOf, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
+import { CHOICE_KEYS, aboutRun, choiceOf, firstCourse, legLine, paramsOf, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
-  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type Rally,
+  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
 } from './game/rally.ts';
 import { createSound } from './audio/sound.ts';
 // the engine model's AudioWorklet: Vite bundles the module and gives its address
@@ -254,8 +254,8 @@ function boot(query: URLSearchParams): void {
       + (altered.length || run.choice.lab ? ` · for testing: ${[...altered, labWords(run.choice.lab)].filter(Boolean).join(', ')}; no best time is kept` : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
-  const begin = (c: Choice): void => {
-    run = resolve(c);
+  const begin = (c: Choice, leg?: LegDef): void => {
+    run = resolve(c, leg);
     stage = generateStage(run.def, run.world.land);
     view.show(stage, run.vehicle, run.world, run.env); stale = true;
     showEnv(run);
@@ -300,7 +300,7 @@ function boot(query: URLSearchParams): void {
     today: dayOf(new Date()), running: behind(), best: key => { const v = menuState ? resolve(menuState.choice).base : run.vehicle, b = bests.get(key + assistKey(menuState?.prefs ?? prefs, v.powertrain === 'combustion' && v.turbo > 0)); return b ? formatTime(b.time) : ''; }, route: routeFor,
   });
 
-  const loopCourses = (r: Rally): string[] => r.def.loops[r.loop]!.map(id => { const d = landStage(COURSES.find(x => x.id === id)!, run.world.land); return `${d.name} · ${d.km} km of ${d.label.toLowerCase()}`; });
+  const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
   const soFar = (r: Rally): string[] => {
     if (!r.times.length) return [];
     const st = rallyStandings(r), i = st.findIndex(s => s.you);
@@ -312,7 +312,7 @@ function boot(query: URLSearchParams): void {
     const st = rallyStandings(r), first = st[0]!.time, gap = (t: number): string => t < 59.95 ? formatDelta(t) : '+' + formatTime(t);
     return [
       { cells: ['Stage times'], mark: false },
-      ...r.times.map((t, i) => ({ cells: [String(i + 1), COURSES.find(c => c.id === t.course)!.name, formatTime(t.time), t.penalty ? `+${t.penalty} s` : ''], mark: false })),
+      ...r.times.map((t, i) => ({ cells: [String(i + 1), t.name, formatTime(t.time), t.penalty ? `+${t.penalty} s` : ''], mark: false })),
       ...(r.late ? [{ cells: ['', 'Lateness at service', `+${r.late} s`, ''], mark: false }] : []),
       { cells: ['Standings'], mark: false },
       ...st.map((s, i) => ({ cells: Number.isFinite(s.time) ? [String(i + 1), s.name, formatTime(s.time), i ? gap(s.time - first) : ''] : ['–', s.name, 'out', ''], mark: s.you })),
@@ -465,7 +465,7 @@ function boot(query: URLSearchParams): void {
   /** Drives a choice: one stage, or a rally from its start; the address then names it. A run that the address names
    *  keeps its place along the stage (?at); one chosen in the menu starts at the start. */
   const drive = (c: Choice, fromAddress = false): void => {
-    const x = RALLIES.find(y => y.id === c.rally), d = x ? { ...c, stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) } : c;
+    const x = RALLIES.find(y => y.id === c.rally), d = x ? { ...c, stage: firstCourse(x) } : c;
     close();
     if (!fromAddress) at = 0;
     started = true; look = AHEAD;
@@ -484,7 +484,8 @@ function boot(query: URLSearchParams): void {
     const text = q.toString();
     history.replaceState(null, '', text ? '?' + text : location.pathname);
   };
-  const beginRallyStage = (): void => begin({ ...run.choice, stage: COURSES.indexOf(courseOf(rally!)) });
+  // each stage of a rally as the rally has it (its own world, weather, hour, direction or length): the choice stays the rally's
+  const beginRallyStage = (): void => begin(run.choice, legNow(rally!));
   /** After a rally's stage: the next stage, the service or the result. */
   const onInRally = (): boolean => {
     const r = rally!;

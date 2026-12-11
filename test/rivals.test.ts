@@ -99,7 +99,7 @@ test('the standings at a split and at the finish, the gap to the rival ahead and
   assert.deepEqual(total.map(s => [s.name, s.time]), [['A', 61], ['YOU', 65], ['B', Infinity]]);
   // a rally keeps each stage's rival times, and its standings add them up with the driver's lateness
   const rally = createRally(RALLIES[0]!, 'gravel');
-  rally.times = [{ course: 'north-cut', time: 300, penalty: 0, rivals: [['A', 290], ['B', 310]] }, { course: 'mill-race', time: 250, penalty: 0, rivals: [['A', 262], ['B', 240]] }];
+  rally.times = [{ course: 'north-cut', name: 'NORTH CUT', time: 300, penalty: 0, rivals: [['A', 290], ['B', 310]] }, { course: 'mill-race', name: 'MILL RACE', time: 250, penalty: 0, rivals: [['A', 262], ['B', 240]] }];
   rally.late = 10;
   assert.deepEqual(rallyStandings(rally).map(s => [s.name, s.time]), [['B', 550], ['A', 552], ['YOU', 560]]);
 });

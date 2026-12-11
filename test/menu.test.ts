@@ -137,7 +137,7 @@ test('the event: a rally keeps the time trial\'s stage for when it comes back; t
   assert.deepEqual(v.rows.map(r => r.id), ['trial', ...RALLIES.map(x => 'rally:' + x.id), 'day']);
   s = keys(s, ['down']).s;
   assert.equal(s.choice.rally, RALLIES[0]!.id); assert.equal(s.choice.reverse, false);
-  assert.ok(screen(s).card.lines.length === RALLIES[0]!.loops.length && screen(s).card.facts.some(f => f.label === 'Rivals'));
+  assert.ok(screen(s).card.lines.length === 1 + RALLIES[0]!.loops.length && screen(s).card.lines[0] === RALLIES[0]!.about && screen(s).card.facts.some(f => f.label === 'Rivals'));
   s = keys(s, ['up', 'enter']).s;
   assert.deepEqual([s.choice.rally, s.choice.stage, s.choice.reverse], ['', 2, true]);
   // the stage of the day

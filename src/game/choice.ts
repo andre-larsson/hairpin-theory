@@ -16,7 +16,7 @@ import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
 import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
-import { RALLIES } from './rally.ts';
+import { RALLIES, courseById, legOf, legsOf, type LegDef, type RallyDef } from './rally.ts';
 import { recommendedFor, type Recommended } from './recommend.ts';
 
 export interface Choice {
@@ -177,24 +177,49 @@ export interface Run {
 /** The course on a landform that a choice runs: only on its own world, and not in a rally or on a day's stage. */
 const landOf = (c: Choice, world: string): StageDef | undefined => c.rally || c.day ? undefined : LAND_STAGES.find(d => d.id === c.land && d.world === world);
 
+/** The place in COURSES of a rally's first course (0 where it is a course on a world's land): what `stage` holds while
+ *  the rally is chosen. */
+export const firstCourse = (x: RallyDef): number => Math.max(0, COURSES.findIndex(s => s.id === legOf(x.loops[0]![0]!).course));
+/** A rally's stages as a choice runs them, loop by loop. */
+export const rallyRuns = (c: Choice, x: RallyDef): Run[][] => { const of = c.rally === x.id ? c : { ...c, rally: x.id }; return x.loops.map(loop => loop.map(l => resolve(of, legOf(l)))); };
+/** What a stage of a rally is, in a line: "NORTH CUT · 6.4 km of gravel", with the world, the weather and the hour that
+ *  are not the choice's own or the plain ones: "· Mars · dust". */
+export function legLine(r: Run, sep = ' of '): string {
+  const c = r.conditions, more = [r.home.id !== r.choice.world || r.def.dome ? r.home.name + (r.def.dome ? ', under a dome' : '') : '', c.weather !== 'clear' ? c.weather : '', c.hour === 'low' ? 'a low sun' : c.hour === 'night' ? 'night' : ''].filter(Boolean);
+  return `${r.onLand.name} · ${r.def.km} km${sep}${r.onLand.label.toLowerCase()}` + (more.length ? ' · ' + more.join(' · ') : '');
+}
+
 /** Whether a choice asks for a sprint where one can be driven: a time trial on a course. */
 export const sprints = (c: Choice): boolean => c.short && !c.rally && !c.day && !c.track && !c.test;
 
-export function resolve(c: Choice): Run {
+/** What a choice runs. A rally's choice runs its first stage; with `leg`, that stage of it. A stage of a rally may fix
+ *  its own world, weather, hour, direction and length (rally.ts: LegDef); the run's `choice` stays the rally's, so
+ *  that none of it reaches the address or the menu. A car is refused in a rally if any of its stages refuses it. */
+export function resolve(choice: Choice, leg?: LegDef): Run {
+  const x = RALLIES.find(y => y.id === choice.rally);
+  if (!x) return one(choice, undefined);
+  const legs = legsOf(x), all = new Map<string, string>();
+  for (const l of legs) for (const [id, why] of one(choice, l).refused) if (!all.has(id)) all.set(id, why);
+  return one(choice, leg ?? legs[0]!, all);
+}
+
+function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>): Run {
+  // a stage that names its world is on that world as it is
+  const c: Choice = leg ? { ...choice, ...(leg.world ? { world: leg.world, gravity: 0, air: 1, temperature: 0 } : {}), weather: leg.weather ?? choice.weather, hour: leg.hour ?? choice.hour } : choice;
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
-  const course = c.test && !c.rally ? testStage(c.test, c.ground) : c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
-  const sized = sprints(c) && sprintable(course) ? sprintOf(course) : course;
-  const def = c.reverse && !c.rally ? otherWay(sized) : sized;
+  const course = leg ? courseById(leg.course) ?? COURSES[0]! : c.test && !c.rally ? testStage(c.test, c.ground) : c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const sized = (leg ? !!leg.short : sprints(c)) && sprintable(course) ? sprintOf(course) : course;
+  const def = (leg ? !!leg.reverse : c.reverse && !c.rally) ? otherWay(sized) : sized;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
   const conditions = offered(world, def.surface, !!def.dome, c);
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
   const build = buildOf(c), off = labParts(c.lab).off, built = (v: Vehicle): Vehicle => withBuild(v, build);
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
   const setUp = (v: Vehicle): Vehicle => withLab(withWing(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing), off);
-  const refused = new Map(VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air ${world === home ? 'of ' + world.name : 'here'} has too little.`]));
+  const refused = new Map([...VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air ${world === home ? 'of ' + world.name : 'here'} has too little.`] as const), ...(refusedToo ?? [])]);
   const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
   return {
-    choice: c, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
+    choice, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
     key: bestKey(def.id, env.id, carKey(base.id, c), c.setUp),
   };
 }
@@ -205,7 +230,7 @@ export function resolve(c: Choice): Run {
 export function rallyKeyOf(c: Choice): string {
   const x = RALLIES.find(y => y.id === c.rally);
   if (!x) throw new RangeError('no rally: ' + c.rally);
-  const runs = x.loops.flat().map(id => resolve({ ...c, stage: COURSES.findIndex(s => s.id === id) })), first = runs[0]!;
+  const runs = legsOf(x).map(l => resolve(c, l)), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
   return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, carKey(first.base.id, c), c.setUp);
 }
@@ -214,8 +239,7 @@ export function rallyKeyOf(c: Choice): string {
  *  world if the choice says so, with no wing and as built; in the air it is driven in; on the ground of its stage on
  *  the world's land. For a rally, on the ground of its first stage, and that holds for the whole rally. */
 export function recommendationOf(c: Choice): Recommended {
-  const x = RALLIES.find(y => y.id === c.rally), first = x ? { stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) } : {};
-  const r = resolve({ ...c, ...first, wing: -1, ...AS_BUILT });
+  const r = resolve({ ...c, wing: -1, ...AS_BUILT });
   return recommendedFor(r.vehicle, r.env, r.onLand.surface);
 }
 /** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
@@ -264,7 +288,7 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     // the way the stage is driven: a rally's stages are driven as they are
     { label: 'way', items: [['Forward', false], ['Reverse', true]].map(([name, x]) => ({ name: name as string, choice: { ...c, reverse: x as boolean }, current: !c.rally && c.reverse === x, off: c.rally ? 'A rally drives its stages as they are.' : '' })) },
     // a rally starts at its first course
-    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, reverse: false, day: '', land: '', track: '', test: '', stage: COURSES.findIndex(s => s.id === x.loops[0]![0]) }, current: c.rally === x.id, off: '' })) },
+    { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, reverse: false, day: '', land: '', track: '', test: '', stage: firstCourse(x) }, current: c.rally === x.id, off: '' })) },
     // a course on a landform stays chosen only on its own world
     { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id, land: LAND_STAGES.some(d => d.id === c.land && d.world === x.id) ? c.land : '' }, current: x === r.home, off: '' })) },
     // the world with a gravity and an air of the driver's own (planetRows)

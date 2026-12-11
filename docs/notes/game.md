@@ -143,3 +143,34 @@ menu, also over a paused run. `src/game/assists.ts`; the hub's row Assists opens
 - Not done: the brakes' balance and the differentials on the same screen (they are in the setup, which a run is built
   with); a key or a button that changes a level without the menu; the level on the HUD.
 
+## Rallies whose stages fix their own world and weather
+
+Since 2026-12-11, at the user's request for more varied rallies, some that make the most of the differences between
+stages, worlds and weathers and some with a theme (`docs/PLAN.md`, G). `LegDef` in `src/game/rally.ts`; `resolve(c,
+leg)`, `rallyRuns` and `legLine` in `choice.ts`.
+
+- A stage of a rally is a course, and what that stage fixes whatever the menu says: its world (as that world is: no
+  gravity or air of the driver's own), its weather, its hour, that it is driven the other way, or that its sprint is
+  driven. A stage given by its course's id alone is the course as the choice has it, as in the first two rallies.
+- `resolve(choice)` of a rally's choice runs its first stage, and `resolve(choice, leg)` that stage; the run's
+  `choice` stays the rally's, so nothing that a stage fixes reaches the address or the menu's choice (before, the
+  page drove each stage by writing the course into the choice's `stage`). The car is set up for the gravity of each
+  stage's world as it is for any run there.
+- A car is refused for a rally if any of its stages refuses it, so that one car drives them all: FIVE WORLDS is the
+  electric car's only. The best time's key is the rally's, by its first stage's world and conditions and the car.
+- The rallies (eight): FOREST AND HILLS and SNOW AND ICE as before; FIVE WORLDS (NORTH CUT on Earth in rain, CRATER
+  RIM's sprint on the Moon, MILL RACE on Mars in a storm of dust; DUNE CORRIDOR's sprint on Titan, RIDGE ROAD on
+  LHS 1140 b); UNDER GLASS (the two dome courses on the Moon and Mars, then on Titan and LHS 1140 b: Earth's air
+  under four gravities, every car); ALL WEATHERS (Earth in rain, fog, a low sun and at night); SPRINT CUP (six
+  sprints); THERE AND BACK (NORTH CUT and RIDGE ROAD, each and then the other way); TARMAC NIGHTS (tarmac, at a low
+  sun and at night). The stages and their order are chosen.
+- Driven from start to end by the autopilot at 0.85 of the pace, in Node, each with no reset: UNDER GLASS 17 min,
+  ALL WEATHERS 26, SPRINT CUP 13, THERE AND BACK 23, TARMAC NIGHTS 24. FIVE WORLDS took 43 min with the Moon's and
+  Titan's whole stages (12 and 13 min each, at those worlds' speeds), so those two are their sprints; the electric
+  car ended each stage with 0.70 to 0.88 of its charge. `test/rally.test.ts` holds that what each stage fixes is
+  offered there, that one car runs every stage, and drives two stages of UNDER GLASS on two worlds.
+- Seen in headless Chrome: the Event screen's list and FIVE WORLDS' stages on the Stage screen, each with its world.
+  Not driven by hand; the tyres' screen for a loop on another world has not been looked at.
+- Limits: a loop's tyres are chosen once though its stages may be on different worlds' ground (the screen lists
+  them); the rivals' field is the same on every world; a rally of the driver's own is not there.
+

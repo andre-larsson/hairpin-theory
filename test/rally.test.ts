@@ -5,26 +5,94 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import {
-  LATE_PER_MINUTE, RALLIES, SPARE_TIME, courseOf, createRally, endStage, fitSpare, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage,
+  LATE_PER_MINUTE, RALLIES, SPARE_TIME, courseById, courseOf, createRally, legNow, legOf, legsOf, endStage, fitSpare, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage,
 } from '../src/game/rally.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH } from '../src/sim/environment.ts';
+import { EARTH, notOffered } from '../src/sim/environment.ts';
+import { FIRST_CHOICE, legLine, rallyKeyOf, rallyRuns, resolve, type Choice } from '../src/game/choice.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { makeCar } from '../src/sim/physics.ts';
-import { COURSES, DS, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
-import { CLASSIC, ELECTRIC, OTHER_SURFACE, SPARE_BEHIND, SPARE_MASS, withSpares } from '../src/sim/vehicle.ts';
+import { DS, ROAD_STAGES, STAGES, sprintable } from '../src/sim/stage.ts';
+import { CLASSIC, ELECTRIC, OTHER_SURFACE, SPARE_BEHIND, SPARE_MASS, VEHICLES, withSpares } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, runRace } from './support.ts';
 
 const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
 
-test('every rally is made of courses, and its loops need different tyres', () => {
+test('every rally is made of courses, and the first two rallies\' loops need different tyres', () => {
   for (const def of RALLIES) {
-    const surfaces = def.loops.map(l => l.map(id => COURSES.find(c => c.id === id)!.surface));
+    const surfaces = def.loops.map(l => l.map(leg => courseById(legOf(leg).course)?.surface));
     assert.ok(surfaces.flat().every(Boolean), def.id);
-    assert.notDeepEqual(surfaces[0], surfaces[1], def.id);
+    if (RALLIES.indexOf(def) < 2) assert.notDeepEqual(surfaces[0], surfaces[1], def.id);
     assert.equal(stagesOf(createRally(def, 'gravel')), def.loops.flat().length);
+    assert.ok(def.about.length > 20 && def.loops.length === 2 && def.loops.every(l => l.length >= 2), def.id);
   }
+  assert.equal(new Set(RALLIES.map(r => r.id)).size, RALLIES.length); assert.equal(RALLIES.length, 8);
+});
+
+test('a stage that fixes its world, its weather, its hour, its direction or its length is driven so, whatever the choice says; the choice stays the rally\'s', () => {
+  for (const def of RALLIES) {
+    // a choice that says other things than any stage fixes
+    const c: Choice = { ...FIRST_CHOICE, rally: def.id, world: 'mars', weather: 'clear', hour: 'day', car: 'electric', reverse: true, short: true, gravity: 5 };
+    const runs = rallyRuns(c, def).flat(), legs = legsOf(def);
+    assert.equal(runs.length, legs.length);
+    runs.forEach((r, i) => {
+      const leg = legs[i]!, what = `${def.id} stage ${i + 1}`, course = courseById(leg.course)!;
+      assert.equal(r.choice, c, what);
+      assert.equal(r.home.id, leg.world ?? 'mars', what);
+      if (leg.world) assert.equal(r.world, r.home, `${what}: a world that a stage names is as it is`);
+      // what the stage fixes is offered there: nothing is asked for that the course does not have
+      assert.equal(notOffered(r.world, r.def.surface, !!r.def.dome, leg.weather ?? 'clear', leg.hour ?? 'day'), '', what);
+      if (leg.weather) assert.equal(r.conditions.weather, leg.weather, what);
+      if (leg.hour) assert.equal(r.conditions.hour, leg.hour, what);
+      assert.equal(!!r.def.reverse, !!leg.reverse, what); assert.equal(!!r.def.short, !!leg.short, what);
+      if (leg.short) assert.ok(sprintable(course), what);
+      // a course on a world's land is driven on that world
+      if (course.world) assert.equal(leg.world, course.world, what);
+      // set up for the gravity of the world it is on
+      assert.equal(r.vehicle.setupGravity, r.env.gravity, what);
+      assert.ok(!r.refused.has(r.base.id), `${what}: ${r.base.id} runs`);
+    });
+    // one car, the same on every stage, runs them all; a car that one stage refuses is refused on all
+    assert.equal(new Set(runs.map(r => r.base.id)).size, 1, def.id);
+    for (const r of runs) assert.deepEqual([...r.refused.keys()].sort(), [...runs[0]!.refused.keys()].sort(), def.id);
+    assert.ok(VEHICLES.some(v => !runs[0]!.refused.has(v.id)), def.id);
+    // the key of its best time is one, whichever stage is asked, and does not change with what the stages fix
+    assert.equal(rallyKeyOf(c), rallyKeyOf({ ...c, stage: 3 })); assert.ok(rallyKeyOf(c).includes(def.id));
+    // without a stage named, a rally's choice runs its first stage
+    assert.equal(resolve(c).def.id, runs[0]!.def.id);
+  }
+  // the worlds' rally: five worlds, and only the car that needs no air
+  const tour = rallyRuns({ ...FIRST_CHOICE, rally: 'five-worlds' }, RALLIES.find(r => r.id === 'five-worlds')!).flat();
+  assert.deepEqual(tour.map(r => r.home.id), ['earth', 'moon', 'mars', 'titan', 'lhs1140b']);
+  assert.equal(tour[0]!.base.id, 'electric'); assert.deepEqual([...tour[0]!.refused.keys()].sort(), ['classic', 'front', 'rally-car']);
+  assert.equal(tour[2]!.conditions.weather, 'dust'); assert.equal(tour[0]!.conditions.weather, 'rain');
+  // under the domes every car runs, under each world's gravity
+  const glass = rallyRuns({ ...FIRST_CHOICE, rally: 'under-glass' }, RALLIES.find(r => r.id === 'under-glass')!).flat();
+  assert.equal(glass[0]!.refused.size, 0); assert.equal(glass[0]!.base.id, 'rally-car');
+  assert.deepEqual(glass.map(r => Math.round(r.env.gravity * 100) / 100), glass.map(r => Math.round(r.home.gravity * 100) / 100));
+  assert.equal(new Set(glass.map(r => r.env.gravity)).size, 4);
+  // the sprints' rally is about a third as long as its stages
+  const cup = rallyRuns({ ...FIRST_CHOICE, rally: 'sprint-cup' }, RALLIES.find(r => r.id === 'sprint-cup')!).flat();
+  assert.ok(cup.every(r => r.def.short) && cup.reduce((km, r) => km + r.def.km, 0) < 16);
+  assert.match(legLine(tour[2]!), /^MILL RACE · 5\.6 km of .* · Mars · dust$/); assert.equal(legLine(resolve(FIRST_CHOICE)), 'NORTH CUT · 6.4 km of gravel');
+});
+
+test('two stages of a rally on two worlds, driven by the autopilot: the car set up for each, and what the first leaves on it stays for the second', () => {
+  const def = RALLIES.find(r => r.id === 'under-glass')!, c: Choice = { ...FIRST_CHOICE, rally: def.id }, r = createRally(def, 'tarmac');
+  startLoop(r, 'tarmac', 0);
+  const gravities: number[] = [];
+  for (let leg = 0; leg < 2; leg++) {
+    const run = resolve(c, legNow(r)), race = createRace(generateStage(run.def, run.world.land), rallyVehicle(r, run.vehicle), run.env, { aids: true, auto: true }, run.rivalCar);
+    startStage(r, race);
+    if (leg === 0) race.car.parts.damper[1] = 0.4; else assert.equal(race.car.parts.damper[1], 0.4);
+    gravities.push(race.car.env.gravity);
+    const { resets } = runRace(race, autopilot(0.85));
+    assert.ok(race.result, `${run.def.id} on ${run.home.name}: it finishes, with ${resets} resets`);
+    endStage(r, race);
+    assert.equal(r.times[leg]!.name, run.def.name);
+  }
+  assert.equal(r.phase, 'service'); assert.ok(gravities[0]! < 2 && gravities[1]! > 3, `${gravities}`);
 });
 
 test('a loop driven by the autopilot: what the first stage leaves on the car stays for the second, and service repairs what is chosen', () => {
