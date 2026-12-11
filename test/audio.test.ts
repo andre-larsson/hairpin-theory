@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { POPS, REFRACTORY, TURBO_BLADE_PASS, createMixer, firingPulses, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { CABIN_TOP, POPS, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
@@ -288,6 +288,55 @@ test('the wind grows with the cube of the speed and with the density of the air,
   for (const env of WORLDS) assert.equal(wind(env, 30).body, 0);
 });
 
+test('the wind is low, as in a cabin: its band is centred at 12 times the speed, between 80 and 1800 Hz', () => {
+  const wind = (v: number) => voicesOf(carIn(ELECTRIC, EARTH, { v }), EARTH).wind;
+  assert.equal(wind(25).freq, 300);
+  assert.equal(wind(40).freq, 480);
+  assert.equal(wind(2).freq, 80);
+  assert.equal(wind(400).freq, 1800);
+});
+
+test('the tyres\' noise comes in sprays on gravel and not on tarmac; the wandering gain keeps the power, and moves as one pole at its frequency does', () => {
+  const tyres = (surface: Surface, zone = 0) => voicesOf(carIn(RALLY_CAR, EARTH, { surface, zone, v: 25, slip: 1 }), EARTH);
+  assert.equal(tyres('gravel').roar.spray, 1);
+  assert.equal(tyres('gravel').grit.spray, 1);
+  assert.equal(tyres('tarmac').roar.spray, 0);
+  for (const surface of ['gravel', 'snow', 'tarmac'] as const) for (const zone of [0, 1, 2]) {
+    const t = tyres(surface, zone);
+    for (const b of [t.roar, t.grit]) assert.ok(b.spray >= 0 && b.spray <= 1, `${surface}, zone ${zone}: ${b.spray}`);
+  }
+  // a car off the ground makes no tyre noise, and its sprays are a number all the same
+  const flying = carIn(RALLY_CAR, EARTH); for (const w of flying.wheel) w.contact = false;
+  assert.equal(voicesOf(flying, EARTH).roar.spray, 0);
+  // the gain, by a count that is the same in every run
+  let seed = 12345;
+  const random = (): number => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const rate = 8000, g = sprayGains(rate * 240, rate, random);
+  let power = 0, sum = 0, sq = 0;
+  const ln = Array.from(g, x => Math.log(x));
+  for (let i = 0; i < g.length; i++) { power += g[i]! * g[i]!; sum += ln[i]!; sq += ln[i]! * ln[i]!; }
+  const mean = sum / g.length, sd = Math.sqrt(sq / g.length - mean * mean);
+  // the mean of exp(2σn − 2σ²) over a bell of unit variance is 1: the band is as loud on average as without sprays
+  assert.ok(Math.abs(power / g.length - 1) < 0.05, 'mean square ' + power / g.length);
+  // the level's spread is σ nepers, 20σ/ln 10 dB: 3.2 dB
+  assert.ok(Math.abs(sd - SPRAY.sigma) < 0.01 && Math.abs(20 * sd / Math.LN10 - 3.2) < 0.1, 'spread ' + sd);
+  assert.ok(Math.abs(mean + SPRAY.sigma * SPRAY.sigma) < 0.02, 'mean of the logarithm ' + mean);
+  // a noise through one pole at f is like itself after a time t by exp(−2πft): by 1/e after 1/(2πf)
+  const lag = Math.round(rate / (TAU * SPRAY.hz));
+  let c = 0; for (let i = lag; i < ln.length; i++) c += (ln[i]! - mean) * (ln[i - lag]! - mean);
+  assert.ok(Math.abs(c / (ln.length - lag) / (sd * sd) - Math.exp(-TAU * SPRAY.hz * lag / rate)) < 0.03, 'after ' + lag + ' samples: ' + c / (ln.length - lag) / (sd * sd));
+});
+
+test('the tyres and the wind lose their top in the cabin: a filter of one pole, all of the sound far below its frequency and half its power there', () => {
+  const rate = 48000, { feedforward: [b], feedback: [one, a] } = onePole(CABIN_TOP, rate);
+  assert.equal(one, 1);
+  // the response of y = b x − a y′ at a frequency: |b / (1 + a e^(−iw))|²
+  const power = (f: number): number => { const w = TAU * f / rate; return b * b / (1 + 2 * a * Math.cos(w) + a * a); };
+  assert.ok(Math.abs(power(0) - 1) < 1e-12, 'at rest ' + power(0));
+  assert.ok(Math.abs(10 * Math.log10(power(CABIN_TOP)) + 3) < 0.5, 'at its frequency ' + 10 * Math.log10(power(CABIN_TOP)) + ' dB');
+  assert.ok(Math.abs(10 * Math.log10(power(200))) < 0.02 && power(12000) < power(CABIN_TOP));
+});
+
 test('one blow of the body is one impact however many events it comes as; a landing and a shift are heard', () => {
   const mixer = createMixer(), car = carIn(RALLY_CAR, EARTH);
   let mix = mixer.step(car, EARTH, 1 / 60, ROUGH);
@@ -378,6 +427,11 @@ test('with WebAudio, every parameter it is given is a number, and pausing and mu
       ctx.time += 0.2;
     }
     assert.ok(ctx.log.length > 300, 'it plays: ' + ctx.log.length);
+    // a browser with no filter of one pole plays all the same
+    const plain = fakeContext(false) as { createIIRFilter?: unknown; log: unknown[] }, other = createSound({ context: () => plain, speech: null });
+    delete plain.createIIRFilter;
+    other.start(); other.update(carIn(RALLY_CAR, EARTH, { slip: 1.3 }), EARTH, 1 / 60, ROUGH);
+    assert.ok(plain.log.length > 50, 'without it: ' + plain.log.length);
     for (const [what, value] of ctx.log) assert.ok(Number.isFinite(value), what + ' is ' + value);
     assert.ok(spoken.includes('six left, four left, over crest'), 'the calls of a frame are one breath: ' + spoken.join(' | '));
     sound.pause(true); sound.pause(false); sound.mute(true);
@@ -545,6 +599,7 @@ function fakeContext(broken: boolean) {
     /** The last value given to each gain, in the order they were made (0 for one never moved). */
     gainValues: () => gains.map(g => g.at(-1) ?? 0),
     createGain: () => node('gain'), createBiquadFilter: () => node('filter'), createOscillator: () => node('oscillator'),
+    createIIRFilter: () => node('iir'),
     createBufferSource: () => node('source'), createDynamicsCompressor: () => node('compressor'),
     createBuffer: (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
     createPeriodicWave: () => ({}),

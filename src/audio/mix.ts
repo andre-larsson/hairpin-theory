@@ -26,6 +26,9 @@ export interface Paths { body: number; air: number }
 export interface Tone extends Paths { freq: number }
 /** A band of noise: its centre, Hz, and its sharpness (centre over width). */
 export interface Band extends Paths { freq: number; q: number }
+/** A band whose level comes in sprays, as stones and snow are thrown: `spray` is the share of its level, 0 to 1,
+ *  that wanders as SPRAY says; the rest is steady. */
+export interface Sprayed extends Band { spray: number }
 
 export interface EngineSound extends Paths {
   /** 0 for an electric car. */
@@ -78,9 +81,9 @@ export interface Mix {
   /** Tyres sliding on a hard surface: the squeal through the air, the judder up the suspension (scrub). */
   squeal: Band; scrub: Band;
   /** Stones or snow, thrown at the arches and the floor, and crushed under the tyres. */
-  grit: Band;
+  grit: Sprayed;
   /** The tyres on the road's texture: the roar through the air, the rumble up the suspension. */
-  roar: Band; rumble: Band;
+  roar: Sprayed; rumble: Band;
   wind: Band;
   /** What struck since the last mix, strongest first. */
   impacts: Impact[];
@@ -91,7 +94,12 @@ export interface Mix {
 // ---- how loud each source is at its loudest, through the car (BODY) and through the air on Earth (AIR) ----
 const ENGINE_BODY = 0.3, ENGINE_AIR = 0.5, TURBO_AIR = 0.05;
 const MOTOR_BODY = 0.25, MOTOR_AIR = 0.3, INVERTER_BODY = 0.01, INVERTER_AIR = 0.04;
-const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, GRIT_BODY = 0.25, GRIT_AIR = 0.1, ROAR_AIR = 0.1, RUMBLE_BODY = 0.12, WIND_AIR = 0.12;
+const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, RUMBLE_BODY = 0.12;
+/** The grit, the roar and the wind, fitted on 2026-12-11 to a recording made inside a rally car on a gravel stage
+ *  (see the notes, The tyres and the wind): the grit and the roar 0.52 of what they were (0.25, 0.1 and 0.1) and
+ *  the wind 0.47 of its 0.12, so that the steady level from 2 to 10 kHz, against the level from 100 Hz to 1 kHz, is
+ *  within 3 dB of the recording's in every third octave. */
+const GRIT_BODY = 0.13, GRIT_AIR = 0.052, ROAR_AIR = 0.052, WIND_AIR = 0.0564;
 const IMPACT: Record<ImpactKind, Paths> = {
   hit: { body: 0.8, air: 0.7 }, scrape: { body: 0.7, air: 0.3 }, land: { body: 0.7, air: 0.2 },
   shift: { body: 0.6, air: 0.06 }, click: { body: 0.1, air: 0 }, pop: { body: 0.12, air: 0.5 },
@@ -105,6 +113,36 @@ export const POPS = { throttle: 0.2, boost: 0.5, after: 0.15, every: [0.09, 0.26
  *  frequencies and hold back the high: a low-pass at this frequency, Hz. In a road car, the sound through the
  *  structure gives way to the sound through the air at a few hundred hertz. */
 export const BODY_CUTOFF = 700;
+/** The tyres and the wind lose their top on the way into the cabin: one pole at this frequency, Hz, fitted with
+ *  their levels to the same recording (above 10 kHz the recording falls faster still). The engine is not behind it:
+ *  its sound was set by ear as it is. */
+export const CABIN_TOP = 6000;
+/** A filter of one pole at a frequency, for a sample rate: y = (1 − a) x + a y′ with a = exp(−2π f / rate), as the
+ *  coefficients WebAudio's IIR filter takes. */
+export function onePole(freq: number, rate: number): { feedforward: [number]; feedback: [number, number] } {
+  const a = Math.exp(-TAU * freq / rate);
+  return { feedforward: [1 - a], feedback: [1, -a] };
+}
+/** Sprays: on gravel the level of the tyres' noise is not steady. In two recordings made inside cars at speed, the
+ *  level above 2 kHz moves 10 to 13 dB more than a steady noise's at 2 to 16 times a second, 8 dB more at 32 Hz, 4 dB
+ *  at 64 Hz, and hardly more above 250 Hz (see the notes). So the band's gain wanders: exp(sigma·n − sigma²), with n
+ *  a noise of unit variance through one pole at `hz`, which keeps the band's power what it was on average (the mean
+ *  of exp(2·sigma·n) is exp(2·sigma²)). Both numbers are fitted to the recording; `seconds` is the length of the
+ *  loop that sound.ts plays. */
+export const SPRAY = { sigma: 0.37, hz: 27, seconds: 12 } as const;
+/** The wandering gain of SPRAY, `length` samples of it at a sample rate. */
+export function sprayGains(length: number, rate: number, random: () => number = Math.random): Float32Array {
+  const out = new Float32Array(length), a = Math.exp(-TAU * SPRAY.hz / rate);
+  let y = 0, power = 0;
+  // the sum of three draws is near enough to a bell; the first pass only brings the filter to its steady state
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < length; i++) {
+    y = a * y + (1 - a) * (random() + random() + random() - 1.5);
+    if (pass) { out[i] = y; power += y * y; }
+  }
+  const k = power > 0 ? 1 / Math.sqrt(power / length) : 0;
+  for (let i = 0; i < length; i++) out[i] = Math.exp(SPRAY.sigma * out[i]! * k - SPRAY.sigma * SPRAY.sigma);
+  return out;
+}
 
 /** The engine's level rises 25 dB for ten times the revs, and 8 dB from a closed throttle to an open one: about
  *  30 dB from idle to full power at the redline, as in a rally car's cabin. A choice, not a measurement. */
@@ -278,7 +316,7 @@ function motorSound(car: Seen, level: number): { motors: [MotorVoice, MotorVoice
 
 function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble'> {
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5);      // vden: as the tyre model measures the slip
-  let squeal = 0, scrub = 0, grit = 0, gritF = 0, roar = 0, roarF = 0, rumble = 0, rumbleL = 0, loadSum = 0;
+  let squeal = 0, scrub = 0, grit = 0, gritF = 0, gritS = 0, roar = 0, roarF = 0, roarS = 0, rumble = 0, rumbleL = 0, loadSum = 0;
   for (const w of car.wheel) {
     if (!w.contact) continue;
     const zone = car.ground[w.zone] ?? car.ground[0], gs = GROUND_SOUNDS[zone.kind], grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
@@ -293,8 +331,8 @@ function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'gr
     // the bumps of the ground move the wheel up and down at a speed that goes with their height and the car's speed
     const ru = zone.rough / 0.01 * Math.min(2, v / 20);
     squeal += sq * sq; scrub += sc * sc; loadSum += load * sq * sq;
-    grit += gr * gr; gritF += gr * gr * gs.gritHz;
-    roar += ro * ro; roarF += ro * ro * gs.roarHz;
+    grit += gr * gr; gritF += gr * gr * gs.gritHz; gritS += gr * gr * gs.spray;
+    roar += ro * ro; roarF += ro * ro * gs.roarHz; roarS += ro * ro * gs.spray;
     rumble += ru * ru; rumbleL += ru * ru * gs.wavelength;
   }
   // four wheels alike sum to what one of them is alone
@@ -304,15 +342,17 @@ function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'gr
   return {
     squeal: { freq: clamp(800 + 150 * squealLoad, 700, 1200), q: 12, body: 0, air: SQUEAL_AIR * Math.min(1.5, sq) * level },
     scrub: { freq: 140, q: 1.2, body: SCRUB_BODY * Math.min(1.5, sc), air: 0 },
-    grit: { freq: grit > 0 ? gritF / grit : 2000, q: 0.9, body: GRIT_BODY * Math.min(1.5, gr), air: GRIT_AIR * Math.min(1.5, gr) * level },
-    roar: { freq: (roar > 0 ? roarF / roar : 1000) * (0.8 + 0.4 * Math.min(1, v / 40)), q: 0.8, body: 0, air: ROAR_AIR * Math.min(2.5, ro) * level },
+    grit: { freq: grit > 0 ? gritF / grit : 2000, q: 0.9, body: GRIT_BODY * Math.min(1.5, gr), air: GRIT_AIR * Math.min(1.5, gr) * level, spray: grit > 0 ? gritS / grit : 0 },
+    roar: { freq: (roar > 0 ? roarF / roar : 1000) * (0.8 + 0.4 * Math.min(1, v / 40)), q: 0.8, body: 0, air: ROAR_AIR * Math.min(2.5, ro) * level, spray: roar > 0 ? roarS / roar : 0 },
     rumble: { freq: clamp(v / wavelength, 30, 300), q: 0.8, body: RUMBLE_BODY * Math.min(2, ru) * (1 + car.damage), air: 0 },
   };
 }
 
 function windSound(car: Seen, air: Air): Band {
   const u = car.speed;      // the air stands still: there is no weather yet
-  return { freq: clamp(40 * u, 80, 5000), q: 0.5, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
+  // low: in a cabin the wind's noise is level from 160 to 315 Hz and falls above (a saloon in a wind tunnel, Oettle
+  // 2013; see the notes), so its band is centred at 12 times the speed, 300 Hz at 25 m/s, where it was 40 times
+  return { freq: clamp(12 * u, 80, 1800), q: 0.6, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
 }
 
 /** Between two impacts of a kind, at least this long, s: one blow of the body can come as many events, one for each

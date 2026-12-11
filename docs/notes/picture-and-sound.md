@@ -260,7 +260,69 @@ rpm for about a second while
 the speed goes from 1.5 to 10 m/s, so the sound there is steady. Louder than the engine's noise and not changed: on
 tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz with Q 12), 5 dB(A) under the note;
 on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at
-25 to 30 m/s, a roar that fills 2 to 12 kHz.
+25 to 30 m/s, a roar that fills 2 to 12 kHz (since fitted to a cabin: see The tyres and the wind, below).
+
+### The tyres and the wind
+
+Asked by the user on 2026-12-11: the tyres did not sound right, and sounded of wind. The sound only: nothing in
+sim or game changed, and the reference is as it was. What is here was chosen by the user's ear from renders of one
+drive (the rally car, the keys' driver at 0.95, the first 30 s of NORTH CUT, the engine on), one change to a file,
+and then fitted to a recording; the files and the tools are in `out/tyres2/` (not in the repo).
+
+- The cause, measured with each source alone: the roar and the wind were the same sound, steady white noise
+  through one wide band (A-weighted centres 2.66 and 2.74 kHz, levels 1 to 2 dB apart), flat from 1 to 4 kHz and
+  5 dB down at 8 kHz. With the grit they were about 15 dB(A) over the engine at 24 m/s with the throttle closed.
+- The reference: the sound of a video from inside a rally car on a whole gravel stage (Oliver Solberg, Roger
+  Albert Clark Rally 2023, Sweet Lamb Hafren; YouTube vHlwSVRM_04; a link, as its sound cannot go in the repo),
+  measured with `out/tyres2/harness/refs/`: third octaves as the median over time, so that speech and single
+  events do not count, each against the file's own level from 100 Hz to 1 kHz. Its highs do not follow its
+  engine (r = -0.04 between the 80 to 700 Hz and the 2.5 to 5 kHz levels). Not known: the camera's microphone and
+  what it does to the level, and what YouTube's coding does to the fine grain.
+- Level and top: `GRIT_BODY`, `GRIT_AIR` and `ROAR_AIR` are 0.52 of what they were and `WIND_AIR` 0.47, and the
+  squeal, the grit, the roar and the wind go through one pole at 6 kHz (`CABIN_TOP`, `onePole`). Through the real
+  code the steady level is within 2.5 dB of the recording's in every third octave from 2 to 10 kHz (it was 4 to
+  9 dB over it from 2 to 8 kHz); at 12.8 kHz it is still 6 dB over, and at 1.6 kHz 5 dB under. The engine is not
+  behind the pole: it was set by ear as it is.
+- The wind low: its band is centred at 12 times the speed (300 Hz at 25 m/s), where it was 40 times. In a
+  cabin the wind's noise is level from 160 to 315 Hz and falls above, and leads the road's noise only above
+  2 kHz at 130 km/h (Oettle 2013, a Durham doctoral thesis, a saloon on the road and in a wind tunnel; read by a
+  subagent from the full text and its figures, not opened again). Its level law is unchanged.
+- Sprays: with the level and the spectrum right, the user still heard wind, "a seashell", and more small stones
+  in the recording. Measured: the recording's level above 2 kHz moves more than a steady noise's, by 11, 13, 10,
+  9, 8, 4.5 and 3 dB in the octaves of modulation from 2 to 128 Hz (4 to 8 kHz band), and by 2 dB or less above
+  250 Hz; a second recording, inside an electric rally car, shows the same. Speech also moves at about 4 Hz, and
+  the co-driver is in the recording: the 8 to 12 kHz band shows it too, so it is not all speech. So the roar's and
+  the grit's gain wanders (`SPRAY`, `sprayGains`): exp(sigma n - sigma^2) with sigma 0.37 and n a noise through
+  one pole at 27 Hz, both fitted, which leaves the power as it was on average. Through the real code: 8, 12, 8,
+  8, 7, 4 and 2.5 dB in the same octaves; in the 4 to 8 kHz band the kurtosis in 100 ms is 3.6 (the recording
+  3.4, before 3.0) and the peak over the median level in 4 ms steps 4.5 dB (4.3, before 2.3). Each ground has a
+  share (`GROUND_SOUNDS.spray`): gravel all, tarmac none, and snow, deep snow and grass a half, chosen and not
+  heard. The sprays are random; nothing in the race moves them.
+- What the literature gave (a subagent read the full texts and read the figures by eye, to 1 or 2 dB; the lines
+  quoted from the first were checked in its text): on gravel the stones lift the cabin's 2 to 8 kHz bands by
+  about 20 dB over a smooth road in the same car, their noise is "clearly visible from approximately 1.3 to
+  20 kHz", sparse below 30 km/h and within 1 dB from 50 to 90 km/h, and the octave levels fall about 5 dB an
+  octave from 2 to 8 kHz (Kebig 2013, "Developing measures against gravel noise in cars", a Chalmers master's
+  thesis done at Porsche); the recording falls 4.5. On sealed roads a cabin's band levels fall 6 to 8 dB an
+  octave above some hundreds of hertz (Wyerman and Cerrato Jay, SAE 2007-01-2247; Kovachev et al. 2023, J.
+  Phys.: Conf. Ser. 2675, 012014). Not found: a spectrum from inside a rally car, the loss through a stripped
+  body, how many stones strike in a second.
+- Measured before and after through the real code, the whole 30 s, dB(A): gravel -24.1 to -25.1 (at 6 to 9 s,
+  throttle closed at 24 to 30 m/s, -23.3 to -25.7), tarmac -24.4 to -25.4, snow -25.9 to -26.5, the electric
+  car on gravel -23.3 to -24.2 (`out/tyres2/final/`). The render of the real code is the file the user chose
+  (`gravel-13`) within 0.6 dB in every third octave from 1.6 to 12.8 kHz.
+- Tried and not kept: two game recordings (DiRT Rally and DiRT Rally 2.0) have short bursts above 3 kHz, 3 to 4
+  a second; they are in the centre of the stereo picture to -42 dB and the two looked at are consonants: the
+  co-driver, as the user heard, and not stones. Single stone strikes on panels, a pitched squeal, and the noise
+  as many small strikes were rendered and not chosen.
+- `test/audio.test.ts` holds the wind's centre, the sprays' shares, the wandering gain to its laws (mean power
+  1, a spread of 20 sigma / ln 10 dB, like itself by 1/e after 1/(2 pi f)) and the pole to its response; five
+  errors put in on purpose each failed it. Checked: `npm run check`, the tests, the reference, the build and
+  `npm run smoke`. Not checked: by ear in play; tarmac, snow and the electric car by ear at all.
+- Not done: the stones' noise does not level off with speed as measured (it grows with the speed to 37 m/s);
+  the sprays follow nothing real (the wheels' loads in the simulator move 0.11 rms at 2 to 30 Hz, too little
+  alone; loose patches of the road could move them); a chirp of the turbo when the throttle lifts for a gear, as
+  the user heard in a game; a reference for tarmac and for snow.
 
 ### The engine model
 

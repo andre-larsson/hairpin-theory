@@ -7,6 +7,9 @@
 //   source ─┬─ body gain ─ low-pass (BODY_CUTOFF) ────────────────────┬─ master ─ compressor ─ speakers
 //           └─ air gain ── high shelf and low-pass (the air outside) ──┘
 //
+// The tyres and the wind go to the high shelf through one pole more, the top they lose on the way into the cabin
+// (CABIN_TOP); and the roar's and the grit's level wanders as sprays do (SPRAY), by a gain that a loop moves.
+//
 // Nothing here touches the browser until start(), which the page calls when the player first presses a key: a
 // browser lets a page make sound only after the player has done something on it. Where WebAudio or speech is
 // missing, or throws, there is no sound and no error, and the race goes on.
@@ -17,7 +20,7 @@ import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
 import { ENGINE_PROCESSOR, normalGains, type EngineVoice, type Gains } from './engine-model.ts';
-import { BODY_CUTOFF, GRAIN_Q, createMixer, firingPulses, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
+import { BODY_CUTOFF, CABIN_TOP, GRAIN_Q, SPRAY, createMixer, firingPulses, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Sprayed, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -169,9 +172,12 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   body.connect(master); shelf.connect(airLow).connect(master);
   shelf.gain.value = 0;
 
-  const ways = (): Ways => {
+  // the way into the cabin for the tyres and the wind: where a browser has no such filter, they keep their top
+  const pole = onePole(CABIN_TOP, ctx.sampleRate), cabin: AudioNode = typeof ctx.createIIRFilter === 'function' ? ctx.createIIRFilter(pole.feedforward, pole.feedback) : gain(1);
+  cabin.connect(shelf);
+  const ways = (air: AudioNode = shelf): Ways => {
     const w = { input: gain(1), body: gain(), air: gain() };
-    w.input.connect(w.body).connect(body); w.input.connect(w.air).connect(shelf);
+    w.input.connect(w.body).connect(body); w.input.connect(w.air).connect(air);
     return w;
   };
   const setWays = (w: Ways, p: Paths, k = 1): void => { set(w.body.gain, p.body * k); set(w.air.gain, p.air * k); };
@@ -185,10 +191,26 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   /** A band of noise passes power in proportion to its width: this makes up for it, so that a band's gain is its
    *  loudness whatever its width. */
   const makeUp = (freq: number, q: number): number => Math.min(30, Math.sqrt(nyquist / Math.max(1, Math.PI / 2 * freq / q)));
-  const band = (): ((b: Band) => void) => {
-    const s = noiseSource(), f = filter('bandpass', 1000), w = ways();
+  /** A band of noise; `air` is where its way through the air goes. */
+  const band = (air: AudioNode = shelf): ((b: Band) => void) => {
+    const s = noiseSource(), f = filter('bandpass', 1000), w = ways(air);
     s.connect(f).connect(w.input); play(s, true);
     return b => { set(f.frequency, hz(b.freq)); set(f.Q, b.q); setWays(w, b, makeUp(b.freq, b.q)); };
+  };
+  // the sprays' wandering gain, a loop that each sprayed band plays from its own place
+  const sprayLength = Math.round(ctx.sampleRate * SPRAY.seconds), sprays = ctx.createBuffer(1, sprayLength, ctx.sampleRate);
+  sprays.getChannelData(0).set(sprayGains(sprayLength, ctx.sampleRate));
+  /** A band of noise whose level comes in sprays: its gain is the steady share plus the sprayed share times the loop. */
+  const sprayed = (air: AudioNode): ((b: Sprayed) => void) => {
+    const s = noiseSource(), f = filter('bandpass', 1000), level = gain(1), w = ways(air), loop = ctx.createBufferSource(), share = gain();
+    loop.buffer = sprays; loop.loop = true;
+    s.connect(f).connect(level).connect(w.input); loop.connect(share).connect(level.gain);
+    play(s, true); loop.start(0, Math.random() * SPRAY.seconds); sources.push(loop);
+    return b => {
+      set(f.frequency, hz(b.freq)); set(f.Q, b.q); setWays(w, b, makeUp(b.freq, b.q));
+      const k = clamp(b.spray, 0, 1);
+      set(level.gain, 1 - k); set(share.gain, k);
+    };
   };
   const tone = (wave?: PeriodicWave): { osc: OscillatorNode; w: Ways; apply: (t: Tone) => void } => {
     const osc = ctx.createOscillator(), w = ways();
@@ -259,7 +281,7 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   const whine = motorWave(ctx), motors = [tone(whine), tone(whine)];
   const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
-  const squeal = band(), scrub = band(), grit = band(), roar = band(), rumble = band(), wind = band();
+  const squeal = band(cabin), scrub = band(), grit = sprayed(cabin), roar = sprayed(cabin), rumble = band(), wind = band(cabin);
   for (const s of [rich, soft, pulse, carrier, below, above]) play(s);
   play(grain, true);
 
