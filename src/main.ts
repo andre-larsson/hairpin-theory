@@ -147,6 +147,8 @@ function boot(query: URLSearchParams): void {
   const showEnv = (r: Run): void => showEnvironment(byId('env'), placeOf(r), r.env);
 
   // the run: what was chosen, the stage on the world's land, and the race on it; and the rally, if one is driven
+  /** Asks for a picture whatever the frame holds (see `draw`): a new size, or a new stage, car or world to show. */
+  let stale = true;
   let run: Run, stage: Stage, race: Race, best: Best | null = null, message = '', messageFor = 0, snap = true, paused = false;
   // what drives: the keys, or a gamepad once it is touched; the help and the messages name its keys or its buttons.
   // The HUD as it was last shown, for tools/smoke.mjs.
@@ -231,7 +233,7 @@ function boot(query: URLSearchParams): void {
   const begin = (c: Choice): void => {
     run = resolve(c);
     stage = generateStage(run.def, run.world.land);
-    view.show(stage, run.vehicle, run.world, run.env);
+    view.show(stage, run.vehicle, run.world, run.env); stale = true;
     showEnv(run);
     again();
     showStatus();
@@ -549,6 +551,18 @@ function boot(query: URLSearchParams): void {
   // each moment at the clock it had in the run (recFrom is the clock at the record's first tick), back and forth
   let seconds = 0, recFrom = 0, last = 0, running = false, swing = SWING_FROM;
   const ghostPlace: Parameters<typeof ghostAt>[2] = { pos: [0, 0, 0], q: [0, 0, 0, 1] };
+  // A picture that would come out as the last one did is not drawn again: paused, behind a screen with a run under
+  // it, or in a replay that is stopped, nothing moves, and drawing the scene at the display's rate kept a processor
+  // and the graphics card busy for nothing (the user's playtest of 2026-12-11). `stale` asks for a picture whatever
+  // the frame holds: a new size, or a new stage, car or world to show.
+  let drawnAs = '', draws = 0, focused = true;
+  const draw = (f: Parameters<View['draw']>[0]): void => {
+    const c = f.car, l = f.look, g = f.ghost, near = (x: number): number => Math.round(x * 1e4);
+    const as = f.dt ? '' : [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], f.time, f.camera, near(l.yaw), near(l.pitch), near(l.zoom), g ? g.pos.join() + g.q.join() : '', f.brake, f.snap, f.calm, f.shake, f.fov].join();
+    if (!stale && as && as === drawnAs) return;
+    drawnAs = as; stale = false; draws++;
+    view.draw(f);
+  };
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     const frameSeconds = Math.min(0.1, (now - last) / 1000 || 0), still = paused || !!screen;
@@ -561,7 +575,7 @@ function boot(query: URLSearchParams): void {
     // behind a screen with no run in progress, the camera goes round the car (still, for a driver who asks for less
     // motion); else it is where the driver looks: a look that the mouse left stays while nothing is driven
     const round = !!screen && !inProgress();
-    if (round) { if (!calm.matches) swing += frameSeconds * SWING_RATE; look = { yaw: SWING * Math.sin(swing), pitch: ORBIT_PITCH, zoom: ORBIT_ZOOM }; }
+    if (round) { if (!calm.matches && focused) swing += frameSeconds * SWING_RATE; look = { yaw: SWING * Math.sin(swing), pitch: ORBIT_PITCH, zoom: ORBIT_ZOOM }; }
     else look = easeLook(look, looks.read(!screen && keys.held('KeyZ'), !screen && keys.held('KeyX'), screen ? null : polled.look ?? fixedLook, paused || !!replay || race.phase === 'done'), frameSeconds);
     let ticks = 0;
     if (replay) {
@@ -571,7 +585,7 @@ function boot(query: URLSearchParams): void {
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
-      view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
+      draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, r.rec.car.st, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
       lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
@@ -582,7 +596,7 @@ function boot(query: URLSearchParams): void {
       sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      view.draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
+      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
@@ -603,8 +617,11 @@ function boot(query: URLSearchParams): void {
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick
     if (!running && (ticks > 0 || screen)) { running = true; document.documentElement.dataset.state = 'running'; }
   };
-  window.addEventListener('resize', () => view.resize());
+  window.addEventListener('resize', () => { view.resize(); stale = true; });
   view.resize();
+  // behind the menu the camera goes round the car only while the window is the one in use
+  window.addEventListener('blur', () => { focused = false; });
+  window.addEventListener('focus', () => { focused = true; });
   // for tools/smoke.mjs: that a stage that is replaced frees what it held on the graphics card, the picture's field of
   // view, which the driver's setting widens, and the car, to break its parts as a hit would and see that a rally
   // carries them and its service repairs them; and the screen that is open, as data (null with none): its id, its
@@ -616,7 +633,7 @@ function boot(query: URLSearchParams): void {
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });
   Object.assign(window, { hairpin: {
-    memory: () => view.memory(), fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
+    memory: () => view.memory(), draws: () => draws, fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,
     // the HUD as it was last shown, as data (a screen over it leaves it as it was), and what drives
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },

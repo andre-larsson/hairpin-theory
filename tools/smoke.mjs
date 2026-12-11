@@ -157,7 +157,12 @@ try {
     // P pauses: the clock stops and says so; P again goes on; paused, Enter starts the stage again
     await press('KeyP', 80);
     const held = await until('P to pause', async () => /^Paused/.test(await cell('message')) && await cell('clock'), 20);
-    await sleep(1200);
+    await sleep(600);
+    // paused, the picture is not drawn again: the scene drawn at the display's rate kept the processor busy
+    const drawsHeld = await evaluate('window.hairpin.draws()');
+    await sleep(600);
+    const drawsThen = await evaluate('window.hairpin.draws()');
+    if (drawsThen !== drawsHeld) problems.push(`paused, the picture was drawn ${drawsThen - drawsHeld} more times in 0.6 s`);
     if (await cell('clock') !== held) problems.push('the clock ran on while it was paused: ' + held + ', then ' + await cell('clock'));
     await press('KeyP', 80);
     await until('P to go on', async () => await cell('clock') !== held, 40);

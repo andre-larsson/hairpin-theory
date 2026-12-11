@@ -160,6 +160,30 @@ and Titan; 14 is for step 7. What each would read was read from the code on 2026
    Determinism). Two traces, from before and after a change, drawn together, show what the change did to the handling.
    Done on 2026-12-10: in the page, L in the testing mode (`docs/notes/testing.md`); nothing draws two traces yet.
 
+## The playtest of 2026-12-11
+
+Requests, not only priorities: each is done in turn, one commit each, in this order (the first is a bug).
+
+A. Paused or in the background, the page kept a processor busy [look]. Done on 2026-12-11: the frame drew the whole
+   scene at the display's rate while nothing moved. A picture that would come out as the last did is not drawn again
+   (`draw` in `src/main.ts`: paused, behind a screen over a run, a replay that is stopped), and behind the menu the
+   camera stops going round the car while the window is not the one in use. The smoke counts the pictures drawn while
+   paused (`window.hairpin.draws()`): none in 0.6 s. Not measured: the processor's use in the user's Chrome; the
+   audio is suspended while paused, as before (`state` in `src/audio/sound.ts`).
+B. The controller's rumble [look].
+C. Assists in more detail [tool or driving]: the strength of each (the brakes' anti-lock, the wheelspin's limit, the
+   steering aid), set in a menu while driving, as a driver sets them in a real car.
+D. Anti-lag for the turbo [driving for the car that has it on]: to choose, with it or without.
+E. Shorter versions of the stages, for the busy driver.
+F. Test tracks (0 to 100 km/h on each surface, a jump, a place to roam) and a lab (a car's settings, and parts of the
+   physics on and off, for testing). No best times there.
+G. More varied rallies: some that make the most of the differences between stages, worlds and weathers, some with a
+   theme.
+H. The look and the sound of grip [look]: the gravel on Earth drives well but looks like a packed, flat road with
+   good grip, when it is loose gravel and sand over a base; the physics is fine. The picture, the dust and the sound
+   should say what the surface is and when the car's grip goes. Tyre tracks.
+I. A driving school, on the stages that are there where it can be.
+
 ## Decisions for the user
 
 - A car made for the Moon.
