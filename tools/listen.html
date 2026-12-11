@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hairpin Theory — tyre &amp; wind listening lab</title>
+<style>
+  body { background:#101418; color:#d8dee6; font:15px/1.45 system-ui, sans-serif; margin:2rem auto; max-width:960px; padding:0 1rem; }
+  h1 { font-size:1.35rem; } h2 { font-size:1.05rem; margin-top:2rem; }
+  button, select { font:inherit; background:#1d2632; color:#d8dee6; border:1px solid #3a4a5c; border-radius:6px; padding:.35rem .7rem; }
+  button:hover { background:#27364a; } button.on { background:#2e5f43; border-color:#4c9a6a; }
+  label { display:inline-flex; gap:.35rem; align-items:center; margin:.2rem .9rem .2rem 0; }
+  input[type=range] { width:220px; vertical-align:middle; }
+  fieldset { border:1px solid #33404f; border-radius:8px; margin:.7rem 0; }
+  legend { color:#9fb2c8; padding:0 .4rem; }
+  table { border-collapse:collapse; margin:.5rem 0; font-variant-numeric:tabular-nums; }
+  th, td { border:1px solid #33404f; padding:.2rem .55rem; text-align:right; } th:first-child, td:first-child { text-align:left; }
+  .read { color:#9fd8b4; font-weight:600; } .dim { color:#8fa2b8; }
+  #spectrum { width:100%; height:180px; background:#0b0f13; border:1px solid #33404f; border-radius:8px; }
+  a { color:#8fc3ff; } li { margin:.35rem 0; }
+</style>
+</head>
+<body>
+<h1>Tyre &amp; wind listening lab</h1>
+<p>The game's tyre and wind sounds only (the engine is silent), at a steady speed you choose — the same isolation
+as the measurement renders, so each ingredient can be heard on its own. For the full sound including the engine,
+drive the game itself. The wiring below is the tyre/wind part of <code>src/audio/sound.ts</code> on Earth's air
+(whose shelf and cut-off are flat, so they are left out); the numbers come from <code>voicesOf</code> in
+<code>src/audio/mix.ts</code> for a car held at the speed, surface and slip set here.</p>
+
+<p>
+  <button id="play">▶ Play</button>
+  <button id="rec">● Record</button>
+  <span id="recState" class="dim"></span>
+  <label>level <input id="level" type="range" min="0" max="1.5" step="0.01" value="0.8"></label>
+</p>
+
+<fieldset><legend>Car</legend>
+  <label>surface <select id="surface">
+    <option value="tarmac">tarmac</option><option value="gravel" selected>gravel</option>
+    <option value="snow">snow</option><option value="deepsnow">deep snow</option><option value="grass">grass</option>
+  </select></label>
+  <label>speed <input id="speed" type="range" min="0" max="45" step="0.5" value="25"> <span id="speedOut" class="read"></span></label>
+  <label>slip <input id="slip" type="range" min="0" max="1.6" step="0.05" value="0.2"></label>
+  <label><input id="airborne" type="checkbox"> airborne (wind only)</label>
+</fieldset>
+
+<fieldset><legend>Implementation</legend>
+  <button data-preset="before">Before (to 2026-12-11)</button>
+  <button data-preset="after" class="on">After (now)</button>
+  <button data-preset="tyres">Tyres only</button>
+  <button data-preset="wind">Wind only</button>
+  <div>
+    <label><input id="optFlutter" type="checkbox" checked> flutter (texture crackle / gust swells)</label>
+    <label><input id="optTread" type="checkbox" checked> tread hum</label>
+    <label><input id="optHiss" type="checkbox" checked> hiss band</label>
+    <label><input id="optWind" type="checkbox" checked> wind</label>
+  </div>
+  <div>
+    <label>wind centre <select id="windCentre"><option value="new">low, 12× speed (now)</option><option value="old">old, 40× speed</option></select></label>
+    <label>roar <select id="roarKind"><option value="new">peak Q1.5 fixed (now)</option><option value="old">broad Q0.8 (before)</option></select></label>
+  </div>
+</fieldset>
+
+<canvas id="spectrum" width="920" height="180"></canvas>
+<p class="dim">Octave bands, A-weighted level relative to the total. RMS now: <span id="rms" class="read">—</span></p>
+<table id="mixTable"></table>
+<p class="dim" id="mixNote"></p>
+
+<h2>Reference listening (real cars and games — links only)</h2>
+<p>Copyrighted audio — broadcast WRC onboard footage and the recordings in EA Sports WRC / DiRT Rally 2.0 /
+Richard Burns Rally — cannot be copied into this repo, so these are places to listen, not files to embed.
+Freely licensed recordings may be reused with their attribution noted.</p>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=wAYyhtkjzTA" target="_blank" rel="noopener">Real cabin, gravel at speed: full Ouninpohja onboard, Rovanperä/Halttunen, WRC Finland 2025 (WRC's YouTube)</a> —
+    engine and transmission dominate, but the stones on the arches and floor and the surface changes are the cabin reference.</li>
+  <li><a href="https://commons.wikimedia.org/wiki/File:Skoda_Fabia_R5_Jyv%C3%A4skyl%C3%A4n_Talviralli_2023_Kuohu.opus" target="_blank" rel="noopener">Real, freely licensed (CC BY 4.0, Antti Leppänen): Škoda Fabia R5 pass-by, Jyväskylän Talviralli 2023 (Wikimedia Commons)</a> —
+    trackside on snow, so exterior: tyre crunch and thrown stones, not cabin balance. Ford Fiesta RS WRC/Rally3/Rally4 and others from the same event are in Commons' <a href="https://commons.wikimedia.org/wiki/Category:Sounds_of_racing_automobiles" target="_blank" rel="noopener">Sounds of racing automobiles</a>.</li>
+  <li><a href="https://commons.wikimedia.org/wiki/File:Toyota_WRC_Celica_ST205_GT-Four_(1995).ogg" target="_blank" rel="noopener">Real, CC BY-SA 3.0 (Edvvc): Toyota Celica ST205 GT-Four WRC starting a stage, Goodwood 2009</a> — exterior, mostly engine and gravel launch.</li>
+  <li><a href="https://freesound.org/people/jaromarsalek/sounds/377133/" target="_blank" rel="noopener">Freesound: rally car pass-by, Rally Slušovice 2016 (Zoom H2n)</a> — licence on the page; exterior.</li>
+  <li>Games (watch/listen, don't rip): <a href="https://www.youtube.com/watch?v=6OMOLqYwpSY" target="_blank" rel="noopener">EA Sports WRC, Escort Mk6 cockpit gameplay</a> and
+    <a href="https://www.youtube.com/watch?v=Y4Je1pXJZlg" target="_blank" rel="noopener">EA WRC 23 POV, Ford Puma Rally1</a>.
+    Codemasters capture real exhaust, transmission, turbo and trackside audio for these cars (EA's WRC 24 deep dive);
+    a hands-on describes the cockpit on gravel as dominated by transmission whine and stones hitting the chassis
+    (<a href="https://traxion.gg/a-genre-defining-rally-sim-hands-on-with-ea-sports-wrc/" target="_blank" rel="noopener">Traxion</a>) — the stone/gravel layer is the part above to compare against <i>grit</i> here.</li>
+</ul>
+
+<script type="module">
+import { voicesOf, treadPartials } from '../src/audio/mix.ts';
+import { BODY_CUTOFF } from '../src/audio/mix.ts';
+import { EARTH } from '../src/sim/environment.ts';
+import { makeCar, placeCar } from '../src/sim/physics.ts';
+import { GROUND, STAGES } from '../src/sim/stage.ts';
+import { ELECTRIC } from '../src/sim/vehicle.ts';
+import { generateStage } from '../src/sim/world.ts';
+
+const $ = id => document.getElementById(id);
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+// a real car, held at the controls' speed/surface/slip (its engine silent: revs 0, and not wired here anyway)
+const ST = generateStage(STAGES[0]);
+const car = makeCar(ST, ELECTRIC, EARTH);
+placeCar(car, ST.startS + 50, 0);
+car.rpm = 0; car.throttle = 0; car.gear = 3; car.hold = false; car.shiftT = 0; car.onGround = 4; car.air = 0; car.damage = 0;
+
+function seen() {
+  const surface = $('surface').value, v = +$('speed').value, slip = +$('slip').value, air = $('airborne').checked;
+  car.ground = GROUND[surface]; car.tyre = ELECTRIC.tyres[surface];
+  car.speed = v; car.speedF = v; car.vel = [0, 0, -v];
+  for (const w of car.wheel) {
+    w.contact = !air; w.zone = 0; w.load = car.tyre.load; w.omega = v / ELECTRIC.R;
+    w.slip = slip; w.slipX = slip * 0.6; w.slipY = slip * 0.8;
+  }
+  return voicesOf(car, EARTH);
+}
+
+// the before/after switches, applied to the mix the game would play now
+function variant(mix) {
+  const v = +$('speed').value;
+  const bands = [mix.squeal, mix.scrub, mix.grit, mix.roar, mix.rumble, mix.hiss, mix.wind];
+  if (!$('optFlutter').checked) for (const b of bands) b.flutter = 0;
+  if (!$('optTread').checked) { mix.tread.body = 0; mix.tread.air = 0; }
+  if (!$('optHiss').checked) { mix.hiss.body = 0; mix.hiss.air = 0; }
+  if (!$('optWind').checked) mix.wind.air = 0;
+  if ($('windCentre').value === 'old') { mix.wind.freq = clamp(40 * v, 80, 5000); mix.wind.q = 0.5; mix.wind.flutter = 0; }
+  if ($('roarKind').value === 'old') {
+    const base = mix.roar.freq / (0.9 + 0.2 * Math.min(1, v / 40));
+    mix.roar.freq = base * (0.8 + 0.4 * Math.min(1, v / 40)); mix.roar.q = 0.8; mix.roar.air *= 0.1 / 0.08;
+  }
+  return mix;
+}
+
+// ---- the graph: the tyre/wind part of sound.ts ----
+let ctx = null, nodes = null, analyser = null, recorder = null, chunks = [], treadPitches = 0;
+function build(c) {
+  const nyquist = c.sampleRate / 2, top = nyquist * 0.9;
+  const hz = f => clamp(f, 1, top);
+  const set = (p, v, tau = 0.03) => { if (Number.isFinite(v)) p.setTargetAtTime(v, c.currentTime, tau); };
+  const gain = (value = 0) => { const g = c.createGain(); g.gain.value = value; return g; };
+  const filter = (type, freq, q = Math.SQRT1_2) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz(freq); f.Q.value = q; return f; };
+  const master = gain(0), squeeze = c.createDynamicsCompressor();
+  squeeze.threshold.value = -18; squeeze.knee.value = 12; squeeze.ratio.value = 4; squeeze.attack.value = 0.005; squeeze.release.value = 0.25;
+  master.connect(squeeze).connect(c.destination);
+  analyser = c.createAnalyser(); analyser.fftSize = 2048; squeeze.connect(analyser);
+  const body = filter('lowpass', BODY_CUTOFF); body.connect(master);
+  const ways = () => { const w = { input: gain(1), body: gain(), air: gain() }; w.input.connect(w.body).connect(body); w.input.connect(w.air).connect(master); return w; };
+  const setWays = (w, p, k = 1) => { set(w.body.gain, p.body * k); set(w.air.gain, p.air * k); };
+  const noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const noiseSource = () => { const s = c.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s; };
+  const makeUp = (freq, q) => Math.min(30, Math.sqrt(nyquist / Math.max(1, Math.PI / 2 * freq / q)));
+  const band = () => {
+    const s = noiseSource(), f = filter('bandpass', 1000), w = ways(), mod = gain(1);
+    const ctrl = noiseSource(), ctrlFilter = filter('lowpass', 40), ctrlGain = gain();
+    s.connect(f).connect(mod).connect(w.input);
+    ctrl.connect(ctrlFilter).connect(ctrlGain).connect(mod.gain);
+    s.start(0, Math.random() * 2); ctrl.start(0, Math.random() * 2);
+    return b => {
+      set(f.frequency, hz(b.freq)); set(f.Q, b.q); setWays(w, b, makeUp(b.freq, b.q));
+      set(ctrlFilter.frequency, hz(b.flutterHz), 0.15);
+      set(ctrlGain.gain, Math.min(1000, b.flutter * Math.sqrt(3 * c.sampleRate / (Math.PI * Math.max(0.5, b.flutterHz)))), 0.25);
+      set(mod.gain, 1 / Math.hypot(1, b.flutter), 0.15);
+    };
+  };
+  const toneWays = () => { const osc = c.createOscillator(), w = ways(); osc.connect(w.input); osc.start(); return { osc, w }; };
+  set(master.gain, 0.35 * +$('level').value, 0.05);
+  return { master, set, hz, setWays, band, tread: toneWays(), bands: { squeal: band(), scrub: band(), grit: band(), roar: band(), rumble: band(), hiss: band(), wind: band() } };
+}
+
+const aWeight = f => { const f2 = f * f; return (12194 ** 2 * f2 ** 2) / ((f2 + 20.6 ** 2) * Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2)); };
+const octaves = [[31,62],[62,125],[125,250],[250,500],[500,1000],[1000,2000],[2000,4000],[4000,8000],[8000,16000]];
+function drawSpectrum() {
+  const cv = $('spectrum'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+  if (!analyser) return;
+  const bins = new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(bins);
+  const sr = ctx.sampleRate, df = sr / analyser.fftSize;
+  const power = octaves.map(([lo, hi]) => {
+    let s = 0;
+    for (let i = 1; i < bins.length; i++) { const f = i * df; if (f >= lo && f < hi) s += Math.pow(10, bins[i] / 10) * aWeight(f) ** 2; }
+    return s;
+  });
+  const total = power.reduce((a, b) => a + b, 0) || 1e-30;
+  const bw = cv.width / octaves.length;
+  octaves.forEach(([lo], i) => {
+    const db = power[i] > 0 ? 10 * Math.log10(power[i] / total) : -36, h = clamp((db + 36) / 36, 0, 1) * (cv.height - 24);
+    g.fillStyle = '#4c9a6a'; g.fillRect(i * bw + 3, cv.height - 16 - h, bw - 6, h);
+    g.fillStyle = '#d8dee6'; g.font = '11px system-ui'; g.textAlign = 'center';
+    g.fillText(lo >= 1000 ? `${lo / 1000}k` : `${lo}`, i * bw + bw / 2, cv.height - 4);
+    g.fillText(`${db.toFixed(0)} dB`, i * bw + bw / 2, cv.height - 20 - h);
+  });
+  const td = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(td);
+  const rms = Math.sqrt(td.reduce((s, x) => s + x * x, 0) / td.length);
+  $('rms').textContent = rms > 0 ? `${(20 * Math.log10(rms)).toFixed(1)} dBFS` : '—';
+}
+
+let mixShown = '';
+function showMix(mix) {
+  const row = (name, b) => `<tr><td>${name}</td><td>${b.freq.toFixed(0)}</td><td>${b.q}</td><td>${b.body.toFixed(3)}</td><td>${b.air.toFixed(3)}</td><td>${b.flutter.toFixed(2)} @ ${b.flutterHz.toFixed(1)} Hz</td></tr>`;
+  const html = `<tr><th>source</th><th>Hz</th><th>Q</th><th>body</th><th>air</th><th>flutter</th></tr>` +
+    row('roar', mix.roar) + row('hiss', mix.hiss) + row('grit', mix.grit) + row('wind', mix.wind) + row('squeal', mix.squeal) +
+    `<tr><td>tread hum</td><td>${(mix.tread.freq * mix.tread.pitches).toFixed(0)} (= ${mix.tread.freq.toFixed(1)} rev/s × ${mix.tread.pitches})</td><td>—</td><td>${mix.tread.body.toFixed(3)}</td><td>${mix.tread.air.toFixed(3)}</td><td>—</td></tr>`;
+  if (html !== mixShown) { mixShown = html; $('mixTable').innerHTML = html; }
+  $('mixNote').textContent = 'As played through the toggles above (before/after transforms applied). The game itself always plays the After row.';
+}
+
+function frame() {
+  const mix = variant(seen());
+  showMix(mix);
+  if (nodes) {
+    for (const k of ['squeal','scrub','grit','roar','rumble','hiss','wind']) nodes.bands[k](mix[k]);
+    const tr = mix.tread;
+    if (tr.pitches !== treadPitches) {
+      treadPitches = tr.pitches;
+      if (treadPitches > 0) { const p = treadPartials(treadPitches); nodes.tread.osc.setPeriodicWave(ctx.createPeriodicWave(p.real, p.imag)); }
+    }
+    nodes.set(nodes.tread.osc.frequency, nodes.hz(tr.freq), 0.02);
+    nodes.setWays(nodes.tread.w, tr);
+    nodes.set(nodes.master.gain, 0.35 * +$('level').value, 0.05);
+  }
+  drawSpectrum();
+  requestAnimationFrame(frame);
+}
+
+const preset = name => {
+  const set = (id, on) => { $(id).checked = on; };
+  document.querySelector('[data-preset="before"]').classList.toggle('on', name === 'before');
+  document.querySelector('[data-preset="after"]').classList.toggle('on', name === 'after');
+  if (name === 'before') { set('optFlutter', false); set('optTread', false); set('optHiss', false); set('optWind', true); $('windCentre').value = 'old'; $('roarKind').value = 'old'; }
+  if (name === 'after') { set('optFlutter', true); set('optTread', true); set('optHiss', true); set('optWind', true); $('windCentre').value = 'new'; $('roarKind').value = 'new'; }
+  if (name === 'tyres') { set('optFlutter', true); set('optTread', true); set('optHiss', true); set('optWind', false); $('windCentre').value = 'new'; $('roarKind').value = 'new'; }
+  if (name === 'wind') { set('optFlutter', true); set('optTread', true); set('optHiss', true); set('optWind', true); $('airborne').checked = true; $('windCentre').value = 'new'; $('roarKind').value = 'new'; }
+  if (name !== 'wind') $('airborne').checked = false;
+};
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => preset(b.dataset.preset)));
+$('speed').addEventListener('input', () => { $('speedOut').textContent = `${(+$('speed').value * 3.6).toFixed(0)} km/h`; });
+$('speed').dispatchEvent(new Event('input'));
+
+let playing = false;
+$('play').addEventListener('click', async () => {
+  if (!ctx) {
+    ctx = new AudioContext();
+    nodes = build(ctx);
+  }
+  // not ctx.state: a context a browser lets start at once is already running, and would read as "stop" here
+  if (playing) { await ctx.suspend(); playing = false; $('play').textContent = '▶ Play'; $('play').classList.remove('on'); }
+  else { try { await ctx.resume(); } catch { /* a browser may hold it back until a real press */ } if (ctx.state === 'running') { playing = true; $('play').textContent = '⏸ Stop'; $('play').classList.add('on'); } }
+});
+$('rec').addEventListener('click', async () => {
+  if (!ctx) { $('play').click(); }
+  if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+  const dest = ctx.createMediaStreamDestination();
+  analyser.connect(dest);
+  chunks = []; recorder = new MediaRecorder(dest.stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    analyser.disconnect(dest);
+    const url = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
+    const a = document.createElement('a'); a.href = url; a.download = `tyres-${$('surface').value}-${$('speed').value}ms.webm`; a.textContent = 'download recording'; a.style.marginLeft = '1rem';
+    $('recState').replaceChildren(a);
+  };
+  recorder.start(); $('rec').textContent = '⏹ Stop & download'; $('recState').textContent = 'recording…';
+  setTimeout(() => { if (recorder?.state === 'recording') recorder.stop(); $('rec').textContent = '● Record'; }, 15000);
+});
+requestAnimationFrame(frame);
+window.lab = { ctx: () => ctx, mix: () => variant(seen()) };   // for poking in the console
+// ?demo starts the sound on load where the browser allows it (the spectrum then draws without a click)
+if (new URLSearchParams(location.search).has('demo')) $('play').click();
+</script>
+</body>
+</html>

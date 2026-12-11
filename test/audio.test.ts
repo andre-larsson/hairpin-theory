@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { POPS, REFRACTORY, TURBO_BLADE_PASS, createMixer, firingPulses, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { POPS, REFRACTORY, TURBO_BLADE_PASS, createMixer, firingPulses, treadPartials, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
@@ -286,6 +286,75 @@ test('the wind grows with the cube of the speed and with the density of the air,
   assert.ok(Math.abs(wind(EARTH, 30).air / wind(EARTH, 20).air - 1.5 ** 3) < 1e-12);
   assert.ok(wind(MARS, 20).air < wind(EARTH, 20).air / 30 && wind(MOON, 40).air === 0);
   for (const env of WORLDS) assert.equal(wind(env, 30).body, 0);
+});
+
+test('the tyres do not sound like the wind: the wind sits low and swells slowly, the tyres peak near 1 kHz, hiss above it and flutter fast, and hum at the tread\'s pitch-passing frequency', () => {
+  const at = (surface: Surface, v: number, slip = 0.2) => voicesOf(carIn(ELECTRIC, EARTH, { surface, v, slip }), EARTH);
+  // the wind's band is centred where cabin wind noise peaks at highway speed and the tyres' peak where Sandberg
+  // and Ejsmont put tyre/road noise, so at 25 m/s the two centres are more than an octave apart, on every ground
+  for (const surface of ['tarmac', 'gravel', 'snow'] as Surface[]) {
+    const m = at(surface, 25);
+    assert.ok(m.wind.freq < 0.5 * m.roar.freq, `${surface}: wind ${m.wind.freq} Hz against roar ${m.roar.freq} Hz`);
+    assert.ok(m.hiss.freq > 4 * m.wind.freq && m.hiss.air > 0, `${surface}: the hiss at ${m.hiss.freq} Hz`);
+    assert.ok(m.wind.flutterHz < 1 && m.wind.flutter > 0.3, `${surface}: the wind swells over seconds`);
+    assert.ok(m.roar.flutterHz > 10 * m.wind.flutterHz, `${surface}: the tyres flutter at ${m.roar.flutterHz} Hz`);
+  }
+  // through the filters as WebAudio makes them (the RBJ bandpass, written out again here): at the tyres' peak the
+  // wind is well down from its own peak, the roar is well down at the wind's centre, and the hiss barely reaches it
+  const bp = (f: number, f0: number, q: number): number => {
+    const fs = 48000, w0 = 2 * Math.PI * f0 / fs, alpha = Math.sin(w0) / (2 * q), w = 2 * Math.PI * f / fs;
+    const nr = alpha * (1 - Math.cos(2 * w)), ni = alpha * Math.sin(2 * w);
+    const dr = 1 + alpha - 2 * Math.cos(w0) * Math.cos(w) + (1 - alpha) * Math.cos(2 * w);
+    const di = 2 * Math.cos(w0) * Math.sin(w) - (1 - alpha) * Math.sin(2 * w);
+    return Math.hypot(nr, ni) / Math.hypot(dr, di);
+  };
+  const db = (x: number): number => 20 * Math.log10(x);
+  const t25 = at('tarmac', 25);
+  assert.ok(db(bp(t25.roar.freq, t25.wind.freq, t25.wind.q)) < -5, 'the wind at the roar\'s peak');
+  assert.ok(db(bp(t25.wind.freq, t25.roar.freq, t25.roar.q)) < -10, 'the roar at the wind\'s centre');
+  assert.ok(db(bp(t25.wind.freq, t25.hiss.freq, t25.hiss.q)) < -15, 'the hiss at the wind\'s centre');
+  // the roar's peak is a resonance of the tyre: it barely moves with speed; the wind's centre goes with the speed
+  assert.ok(at('tarmac', 40).roar.freq / at('tarmac', 10).roar.freq < 1.3, 'the roar\'s peak stands still');
+  assert.ok(at('tarmac', 40).wind.freq / at('tarmac', 10).wind.freq > 3, 'the wind\'s centre goes with the speed');
+  // the flutter: deep and fast on gravel (stones), shallow on tarmac, and faster the faster the car goes, at the
+  // rate the texture changes under the wheels
+  const g25 = at('gravel', 25);
+  assert.ok(g25.grit.flutter > 0.7 && g25.hiss.flutter > 0.5 && g25.grit.flutterHz > 25, `gravel crackles: ${g25.grit.flutter} at ${g25.grit.flutterHz} Hz`);
+  assert.ok(t25.hiss.flutter < 0.3 && t25.roar.flutter < 0.2, 'on tarmac the tyres only stir');
+  assert.ok(at('gravel', 20).grit.flutterHz / at('gravel', 10).grit.flutterHz > 1.8, 'the flutter quickens with the speed');
+  assert.ok(Math.abs(at('tarmac', 30).hiss.air / at('tarmac', 10).hiss.air - 3 ** 1.75) < 0.01 * 3 ** 1.75, 'the hiss rises with the speed as the roar does');
+  // the tread's hum: its frequency is the wheels' turning rate, its partials gather at the pitch count (the
+  // pitch-passing frequency, speed/circumference × pitches), spread so no one partial is a tone, and its crest
+  // is low enough for the level to be heard
+  for (const [surface, pitches] of [['tarmac', 64], ['gravel', 44], ['snow', 56]] as [Surface, number][]) {
+    const m = at(surface, 25), tr = m.tread;
+    assert.ok(Math.abs(tr.freq - 25 / ELECTRIC.R / TAU) < 1e-9, `${surface}: turning at ${tr.freq} Hz`);
+    assert.equal(tr.pitches, pitches, `${surface}: ${pitches} pitches`);
+    assert.ok(Math.abs(tr.freq * tr.pitches - 25 / (TAU * ELECTRIC.R) * pitches) < 1e-6, `${surface}: pitch-passing at ${tr.freq * pitches} Hz`);
+    assert.ok(tr.air > 0 && tr.body > 0, `${surface}: the hum is heard both ways`);
+  }
+  for (const n of [44, 64]) {
+    const { real, imag } = treadPartials(n), power = Array.from({ length: real.length }, (_, k) => real[k]! ** 2 + imag[k]! ** 2);
+    const total = power.reduce((s, x) => s + x, 0);
+    const main = power.flatMap((x, k) => k >= 0.7 * n && k <= 1.4 * n ? [x] : []).reduce((s, x) => s + x, 0);
+    assert.ok(main / total > 0.6, `${n} pitches: most of the hum at the pitch count`);
+    const centroid = power.reduce((s, x, k) => s + x * k, 0) / total / n;
+    assert.ok(centroid > 1.1 && centroid < 1.5, `${n} pitches: the hum's centre at ${centroid.toFixed(2)} times the pitch count`);
+    assert.ok(Math.max(...power) / total < 0.08, `${n} pitches: no single partial is a tone`);
+    const M = 4096, x = Array.from({ length: M }, (_, j) => real.reduce((s, r, k) => s + r * Math.cos(TAU * k * j / M) + imag[k]! * Math.sin(TAU * k * j / M), 0));
+    const peak = Math.max(...x.map(Math.abs)), rms = Math.sqrt(x.reduce((s, v) => s + v * v, 0) / M) / peak;
+    assert.ok(rms > 0.25 && rms < 0.45, `${n} pitches: rms/peak ${rms.toFixed(2)}`);
+    if (n === 64) {      // under the roar, but not lost in it: its rms is a sixth to a half of the roar's gain
+      const treadRms = t25.tread.air * rms;
+      assert.ok(treadRms > 0.15 * t25.roar.air && treadRms < 0.55 * t25.roar.air, `the hum's rms ${treadRms} against the roar's ${t25.roar.air}`);
+    }
+  }
+  // louder with the speed (35 dB for ten times the speed, as the roar), smeared out by a sliding tread, and
+  // silent through no air
+  assert.ok(Math.abs(at('tarmac', 30).tread.air / at('tarmac', 10).tread.air - 3 ** 1.75) < 0.01 * 3 ** 1.75, 'the hum rises with the speed');
+  assert.ok(at('tarmac', 25, 1.3).tread.air < 0.6 * t25.tread.air, 'a sliding tread hums less');
+  const moon = voicesOf(carIn(ELECTRIC, MOON, { surface: 'tarmac', v: 25 }), MOON);
+  assert.equal(moon.tread.air, 0); assert.ok(moon.tread.body > 0 && moon.hiss.air === 0);
 });
 
 test('one blow of the body is one impact however many events it comes as; a landing and a shift are heard', () => {

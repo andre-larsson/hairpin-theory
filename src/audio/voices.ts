@@ -77,11 +77,20 @@ export interface GroundSound {
   roar: number; roarHz: number;
   /** The wavelength, m, of the texture whose bumps come up the suspension as a rumble: at v m/s it rumbles at v/λ Hz. */
   wavelength: number;
+  /** The hiss of the texture and of the air the tread pumps out, through the air, and the centre of its band, Hz:
+   *  above the roar's peak, where the wind has little (see mix.ts). */
+  hiss: number; hissHz: number;
+  /** The hum of the tread pattern (mix.ts, treadPartials): its share, and the pitches round the tyre. */
+  pattern: number; pitches: number;
+  /** How much the grit, the hiss and the roar flutter as the texture changes under the wheels, 0 to 1: the crackle of
+   *  loose stones against the steady rush of the wind. The texture changes over `flutterLen`, m (chosen per ground:
+   *  patches of gravel are shorter than stretches of tarmac), so the flutter's rate goes with the speed. */
+  crackle: number; flutterLen: number;
 }
 export const GROUND_SOUNDS: Readonly<Record<GroundZone['kind'], GroundSound>> = {
-  tarmac: { squeal: 1, grit: 0, gritHz: 3000, roar: 1, roarHz: 1000, wavelength: 0.12 },
-  gravel: { squeal: 0, grit: 1, gritHz: 2600, roar: 0.8, roarHz: 1300, wavelength: 0.07 },
-  snow: { squeal: 0.12, grit: 0.35, gritHz: 1100, roar: 0.45, roarHz: 700, wavelength: 0.2 },
-  deepsnow: { squeal: 0, grit: 0.3, gritHz: 500, roar: 0.3, roarHz: 450, wavelength: 0.3 },
-  grass: { squeal: 0, grit: 0.15, gritHz: 1500, roar: 0.4, roarHz: 600, wavelength: 0.25 },
+  tarmac: { squeal: 1, grit: 0, gritHz: 3000, roar: 1, roarHz: 1000, wavelength: 0.12, hiss: 0.5, hissHz: 3800, pattern: 0.55, pitches: 64, crackle: 0.18, flutterLen: 1.6 },
+  gravel: { squeal: 0, grit: 1, gritHz: 2600, roar: 0.8, roarHz: 1300, wavelength: 0.07, hiss: 0.75, hissHz: 4200, pattern: 0.3, pitches: 44, crackle: 0.85, flutterLen: 0.55 },
+  snow: { squeal: 0.12, grit: 0.35, gritHz: 1100, roar: 0.45, roarHz: 700, wavelength: 0.2, hiss: 0.3, hissHz: 1900, pattern: 0.18, pitches: 56, crackle: 0.35, flutterLen: 0.9 },
+  deepsnow: { squeal: 0, grit: 0.3, gritHz: 500, roar: 0.3, roarHz: 450, wavelength: 0.3, hiss: 0.15, hissHz: 1200, pattern: 0.06, pitches: 56, crackle: 0.25, flutterLen: 1.1 },
+  grass: { squeal: 0, grit: 0.15, gritHz: 1500, roar: 0.4, roarHz: 600, wavelength: 0.25, hiss: 0.12, hissHz: 1600, pattern: 0, pitches: 48, crackle: 0.15, flutterLen: 1.4 },
 };

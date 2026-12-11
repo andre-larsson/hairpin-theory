@@ -17,7 +17,7 @@ import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
 import { ENGINE_PROCESSOR, normalGains, type EngineVoice, type Gains } from './engine-model.ts';
-import { BODY_CUTOFF, GRAIN_Q, createMixer, firingPulses, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
+import { BODY_CUTOFF, GRAIN_Q, createMixer, firingPulses, treadPartials, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -186,9 +186,24 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
    *  loudness whatever its width. */
   const makeUp = (freq: number, q: number): number => Math.min(30, Math.sqrt(nyquist / Math.max(1, Math.PI / 2 * freq / q)));
   const band = (): ((b: Band) => void) => {
-    const s = noiseSource(), f = filter('bandpass', 1000), w = ways();
-    s.connect(f).connect(w.input); play(s, true);
-    return b => { set(f.frequency, hz(b.freq)); set(f.Q, b.q); setWays(w, b, makeUp(b.freq, b.q)); };
+    const s = noiseSource(), f = filter('bandpass', 1000), w = ways(), mod = gain(1);
+    // the flutter: a second noise, smoothed by a low-pass at the flutter's rate, swings this band's level about
+    // its mean (mod's gain is 1 plus it). White noise through that low-pass has about √(π·rate/(3·fs)) rms, so
+    // ctrlGain scales it back to the depth the mix asks for (about: the low-pass is two-pole, not one).
+    const ctrl = noiseSource(), ctrlFilter = filter('lowpass', 40), ctrlGain = gain();
+    s.connect(f).connect(mod).connect(w.input);
+    ctrl.connect(ctrlFilter).connect(ctrlGain).connect(mod.gain);
+    play(s, true); play(ctrl, true);
+    return b => {
+      set(f.frequency, hz(b.freq)); set(f.Q, b.q); setWays(w, b, makeUp(b.freq, b.q));
+      set(ctrlFilter.frequency, hz(b.flutterHz), 0.15);
+      // slowly: the control filter is still travelling to its rate when the sound starts, and a fast gain would
+      // let its wide-open noise through at hundreds of times its proper swing for a moment
+      set(ctrlGain.gain, Math.min(1000, b.flutter * Math.sqrt(3 * ctx.sampleRate / (Math.PI * Math.max(0.5, b.flutterHz)))), 0.25);
+      // the flutter moves the level in time without adding power: gained by 1 with a flutter of rms d, the band's
+      // mean square is 1 + d², so its rest level is set to 1/√(1+d²)
+      set(mod.gain, 1 / Math.hypot(1, b.flutter), 0.15);
+    };
   };
   const tone = (wave?: PeriodicWave): { osc: OscillatorNode; w: Ways; apply: (t: Tone) => void } => {
     const osc = ctx.createOscillator(), w = ways();
@@ -259,7 +274,8 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   const whine = motorWave(ctx), motors = [tone(whine), tone(whine)];
   const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
-  const squeal = band(), scrub = band(), grit = band(), roar = band(), rumble = band(), wind = band();
+  const squeal = band(), scrub = band(), grit = band(), roar = band(), rumble = band(), hiss = band(), wind = band();
+  const treadTone = tone(); let treadPitches = 0;
   for (const s of [rich, soft, pulse, carrier, below, above]) play(s);
   play(grain, true);
 
@@ -310,7 +326,15 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       const inv = mix.inverter;
       set(carrier.frequency, hz(inv.carrier)); set(below.frequency, hz(inv.carrier - inv.spread)); set(above.frequency, hz(inv.carrier + inv.spread));
       setWays(inverter, inv);
-      squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind);
+      squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); hiss(mix.hiss); wind(mix.wind);
+      // the tread's hum: its wave gathers at the pitch count, so it is remade when the ground under the wheels
+      // (and with it the pitches) changes
+      const tr = mix.tread;
+      if (tr.pitches !== treadPitches) {
+        treadPitches = tr.pitches;
+        if (treadPitches > 0) { const p = treadPartials(treadPitches); treadTone.osc.setPeriodicWave(ctx.createPeriodicWave(p.real, p.imag)); }
+      }
+      treadTone.apply(tr);
       for (const i of mix.impacts.slice(0, IMPACTS_PER_FRAME)) strike(i);
     },
     state(paused, muted) {

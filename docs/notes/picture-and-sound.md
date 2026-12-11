@@ -255,12 +255,68 @@ The engine's sound was measured by offline renders in headless Chrome: the rally
 CUT and RIDGE ROAD, each source alone, A-weighted. In first gear the combustion noise is 6.2 to 6.5 dB(A) under the
 note and pulses at the firing; the note's A-weighted centroid is about 500 Hz. As the turbo spins up, its whistle is
 56 dB(A) under the note. The user listened to renders of it on 2026-12-09: the hiss and the whine were gone, and what
-still sounded like wind was likely the tyres' roar, which is fine for now. At the start the revs stay at 4000 to 4700
+still sounded like wind was likely the tyres' roar (taken up under "The tyres and the wind", below). At the start the revs stay at 4000 to 4700
 rpm for about a second while
 the speed goes from 1.5 to 10 m/s, so the sound there is steady. Louder than the engine's noise and not changed: on
 tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz with Q 12), 5 dB(A) under the note;
 on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at
 25 to 30 m/s, a roar that fills 2 to 12 kHz.
+
+### The tyres and the wind
+
+Asked by the user on 2026-12-11: the tyre noise sounded too much like wind. The picture only, as the engine model:
+nothing in sim or game changed, and the reference is as it was. The cause, measured from the mix's own numbers
+through the bandpass responses WebAudio makes (the RBJ form, integrated numerically): at 25 m/s on tarmac the wind
+was a band at 1000 Hz with Q 0.5 and the roar one at 1050 Hz with Q 0.8, and their A-weighted octave levels agreed
+within 2 to 4 dB in every band from 125 Hz to 8 kHz, both steady filtered noise, so there was nothing for an ear to
+tell them apart by. Four differences, each a measurement or a chosen number, now separate them.
+
+- Place. The wind's centre is 12× the speed (300 Hz at 25 m/s): measured cabin wind noise peaks in the 250 to
+  400 Hz bands at 100 km/h in one operational-path study (read in a search's summary). The roar stays a resonance
+  near its ground's peak (1000 Hz on tarmac, Sandberg and Ejsmont as before), barely moving with speed (a factor
+  0.9 to 1.1 to 40 m/s), and sharper (Q 0.8 to 1.5). Above it sits a hiss band (3800 Hz on tarmac, 4200 on gravel,
+  shares chosen per ground in `GROUND_SOUNDS`), the texture and the air the tread pumps out. `WIND_AIR` rose
+  0.12 to 0.16 (chosen) so the wind stays about as loud A-weighted at 25 m/s as it was (calculated −23.5 to
+  −22.8 on the same relative scale; its level law ρU³/c is unchanged).
+- Timescale. Every band's level now flutters (`Band.flutter`, `flutterHz` in `mix.ts`): a second noise smoothed
+  by a low-pass at the flutter's rate swings it in `sound.ts`, its gain normalised back to the depth asked for
+  (about, as the note there says) and its rest level set to 1/√(1+d²) so the flutter adds no power. The wind
+  swells slowly and deep (0.6 Hz, 0.45: gusts). The tyres flutter at v/flutterLen (capped 1.5 to 45 Hz; the
+  texture changes over 0.55 m of gravel and 1.6 m of tarmac, chosen), deepest in the grit on gravel (0.85) and
+  shallowest on tarmac.
+- Pitch. The tread hums at the pitch-passing frequency, speed/circumference × pitches (about 900 Hz at 100 km/h
+  for a 64-pitch tyre, as the literature gives it in a search's summary): an oscillator at the wheels' turning
+  rate whose partials gather at the pitch count and its multiples, spread ±16 to 24% because makers vary pitch
+  lengths (shortest to longest at least 1:1.4, in the TU/e report on tyre/road noise, read in the same summary)
+  to spread a tone into a hum. 64 pitches on tarmac, 44 on gravel, 56 on snow (chosen per ground); a sliding
+  tread smears it (less, past a slip of 0.7). Schroeder phases keep the wave's crest near 3 (rms/peak 0.35,
+  measured from the wave), where scattered phases would waste the level at a crest near 11. Its level follows
+  the roar's speed law, as a share per ground (chosen): at 25 m/s on tarmac its rms is about 0.4 of the roar's
+  gain, held by the test between a sixth and a half.
+- Balance kept. Split across the roar (gain 0.08, was 0.1), the hiss and the hum, the tyres' A-weighted total at
+  25 m/s calculates within 1 dB of what the roar and grit gave before, on tarmac, gravel and snow.
+
+Measured in offline renders in headless Chrome through the real graph (a car at a steady 25 m/s with its engine
+silent, `out/tyres/`, before and after; the files are there to listen to): A-weighted totals rose 1.1 dB on
+tarmac, 0.8 on gravel and 2.3 on snow (the renders carry their own noise and the compressor, so read them to
+about a decibel); the level's envelope variation (std/mean of 50 ms rms) went 0.03 to 0.19 on tarmac, 0.06 to
+0.13 on gravel and 0.06 to 0.22 on snow, and the wind alone now swells over seconds (slow variation 0.19, was
+0.00) with its 4 to 8 kHz down 2.8 dB and its 125 to 500 Hz up 12 dB at the same level law. One fault the renders
+caught: the flutter's control filter starts at 40 Hz and its gain now ramps in 0.25 s, where a fast ramp let the
+wide-open control noise through at a burst when the sound starts. `test/audio.test.ts` holds the separation to
+the RBJ responses written out again there, to the pitch-passing formula, and to the hum wave's spectrum, crest
+and spread; putting the wind's old centre (40× the speed) and scattered phases back each failed it. Checked:
+`npm run check`, the tests, the build and `npm run smoke` in headless Chrome. `tools/listen.html` (under
+`npm run dev`, at `tools/listen.html`) plays the same tyre/wind graph live with the before/after presets and each
+ingredient on a switch, a spectrum and a recorder; seen in headless Chrome loading, playing and drawing its
+spectrum with no console error (it caught one fault of its own: a context a browser lets start running read as
+"stop" in its Play button). References for the ear, links only since broadcast and game audio cannot be copied
+into the repo: WRC's full Ouninpohja onboard (Rovanperä, 2025) for a real cabin on gravel; Wikimedia Commons
+pass-bys under CC licences (a Škoda Fabia R5 at the 2023 Jyväskylän Talviralli, CC BY 4.0) for exterior stone
+crunch; EA Sports WRC cockpit videos for how Codemasters present stones and transmission in the cabin. Not
+checked: by ear in play (the
+steady renders have no engine and no speed changing), Safari, a phone, or the processor cost of the seven extra
+noise loops.
 
 ### The engine model
 
@@ -375,7 +431,7 @@ nothing in sim or game changed, and the reference is as it was.
   darker: two lines behind the car on the gravel test ground at 140 km/h. The open ground shows the road's lanes as
   stripes, one pair each tile. Not
   seen: rubber from a slide on tarmac, the marks at night, from the seat, or in a replay.
-- Not done: the sound was left as it is (the grit, the roar and the rumble already differ by ground and rise with
-  the slide; a change to them needs an ear); a mark's edge is hard; marks do not fill with snow or fade with age; the
-  snow and tarmac textures are as they were.
+- Not done: a mark's edge is hard; marks do not fill with snow or fade with age; the
+  snow and tarmac textures are as they were. (The sound was left as it was then; it has since changed — see "The
+  tyres and the wind", above.)
 
