@@ -24,14 +24,8 @@ import { GROUND_SOUNDS, cylindersOf, engineVoiceOf, motorSoundOf, type MotorSoun
 export interface Paths { body: number; air: number }
 /** A tone, Hz. */
 export interface Tone extends Paths { freq: number }
-/** A band of noise: its centre, Hz, and its sharpness (centre over width); and its flutter: the depth, 0 to 1, at
- *  which a smoothed random signal at `flutterHz`, Hz swings its level about its mean. The wind swells slowly (a
- *  fraction of a hertz, deep); the tyres flutter fast, at the rate the texture changes under them, which goes with
- *  the speed. That difference of timescale is what tells the driver the rush is the road and not the air. */
-export interface Band extends Paths { freq: number; q: number; flutter: number; flutterHz: number }
-/** The hum of the tread pattern: a wave at the wheels' turning rate (freq, Hz) whose partials gather at the tread's
- *  pitch-passing frequency (treadPartials). */
-export interface Tread extends Tone { pitches: number }
+/** A band of noise: its centre, Hz, and its sharpness (centre over width). */
+export interface Band extends Paths { freq: number; q: number }
 
 export interface EngineSound extends Paths {
   /** 0 for an electric car. */
@@ -85,9 +79,8 @@ export interface Mix {
   squeal: Band; scrub: Band;
   /** Stones or snow, thrown at the arches and the floor, and crushed under the tyres. */
   grit: Band;
-  /** The tyres on the road's texture: the roar through the air, the rumble up the suspension, the hiss above the
-   *  roar's peak and the hum of the tread pattern. */
-  roar: Band; rumble: Band; hiss: Band; tread: Tread;
+  /** The tyres on the road's texture: the roar through the air, the rumble up the suspension. */
+  roar: Band; rumble: Band;
   wind: Band;
   /** What struck since the last mix, strongest first. */
   impacts: Impact[];
@@ -98,7 +91,7 @@ export interface Mix {
 // ---- how loud each source is at its loudest, through the car (BODY) and through the air on Earth (AIR) ----
 const ENGINE_BODY = 0.3, ENGINE_AIR = 0.5, TURBO_AIR = 0.05;
 const MOTOR_BODY = 0.25, MOTOR_AIR = 0.3, INVERTER_BODY = 0.01, INVERTER_AIR = 0.04;
-const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, GRIT_BODY = 0.25, GRIT_AIR = 0.1, ROAR_AIR = 0.08, HISS_AIR = 0.09, TREAD_BODY = 0.18, TREAD_AIR = 0.16, RUMBLE_BODY = 0.12, WIND_AIR = 0.16;
+const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, GRIT_BODY = 0.25, GRIT_AIR = 0.1, ROAR_AIR = 0.1, RUMBLE_BODY = 0.12, WIND_AIR = 0.12;
 const IMPACT: Record<ImpactKind, Paths> = {
   hit: { body: 0.8, air: 0.7 }, scrape: { body: 0.7, air: 0.3 }, land: { body: 0.7, air: 0.2 },
   shift: { body: 0.6, air: 0.06 }, click: { body: 0.1, air: 0 }, pop: { body: 0.12, air: 0.5 },
@@ -283,10 +276,9 @@ function motorSound(car: Seen, level: number): { motors: [MotorVoice, MotorVoice
   return { motors: [front, rear], inverter: { carrier: ms.carrier, spread, body: INVERTER_BODY * e, air: INVERTER_AIR * e * level } };
 }
 
-function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble' | 'hiss' | 'tread'> {
+function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble'> {
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5);      // vden: as the tyre model measures the slip
   let squeal = 0, scrub = 0, grit = 0, gritF = 0, roar = 0, roarF = 0, rumble = 0, rumbleL = 0, loadSum = 0;
-  let hiss = 0, hissF = 0, pat = 0, patP = 0, revW = 0, rev = 0, crackW = 0, crack = 0, lenW = 0, flutterLen = 0;
   for (const w of car.wheel) {
     if (!w.contact) continue;
     const zone = car.ground[w.zone] ?? car.ground[0], gs = GROUND_SOUNDS[zone.kind], grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
@@ -298,74 +290,29 @@ function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'gr
     const sc = smooth(0.8, 1.5, w.slip) * friction;
     const gr = gs.grit * (0.5 * Math.min(1.5, v / 25) + 0.8 * smooth(0.4, 1.2, w.slip) * friction);
     const ro = gs.roar * Math.min(2.5, (v / ROAR_SPEED) ** ROAR_EXPONENT);
-    const hi = gs.hiss * Math.min(2.5, (v / ROAR_SPEED) ** ROAR_EXPONENT);
-    // a tread that slides smears its pattern: the blows of its blocks no longer land one pitch apart (chosen)
-    const rolling = clamp(1 - 0.75 * smooth(0.7, 1.5, w.slip), 0.25, 1);
-    const pa = gs.pattern * rolling * Math.min(2.5, (v / ROAR_SPEED) ** ROAR_EXPONENT);
     // the bumps of the ground move the wheel up and down at a speed that goes with their height and the car's speed
     const ru = zone.rough / 0.01 * Math.min(2, v / 20);
     squeal += sq * sq; scrub += sc * sc; loadSum += load * sq * sq;
     grit += gr * gr; gritF += gr * gr * gs.gritHz;
     roar += ro * ro; roarF += ro * ro * gs.roarHz;
-    hiss += hi * hi; hissF += hi * hi * gs.hissHz;
-    pat += pa * pa; patP += pa * pa * gs.pitches;
-    revW += load; rev += load * Math.abs(w.omega);
-    crackW += load; crack += load * gs.crackle; lenW += load; flutterLen += load * gs.flutterLen;
     rumble += ru * ru; rumbleL += ru * ru * gs.wavelength;
   }
   // four wheels alike sum to what one of them is alone
   const sum = (x: number): number => Math.sqrt(x) / 2;
-  const sq = sum(squeal), sc = sum(scrub), gr = sum(grit), ro = sum(roar), ru = sum(rumble), hi = sum(hiss), pa = sum(pat);
+  const sq = sum(squeal), sc = sum(scrub), gr = sum(grit), ro = sum(roar), ru = sum(rumble);
   const wavelength = rumble > 0 ? rumbleL / rumble : 0.1, squealLoad = squeal > 0 ? loadSum / squeal : 1;
-  // the flutter's rate: the texture changes over flutterLen metres, so it changes v/flutterLen times a second. A
-  // stone patch at 25 m/s is gone in a fiftieth of a second; a gust of wind takes seconds (windSound).
-  const crackle = crackW > 0 ? crack / crackW : 0;
-  const flutterHz = clamp(v / (lenW > 0 ? flutterLen / lenW : 1), 1.5, 45);
-  const still = { flutter: 0, flutterHz };
   return {
-    squeal: { freq: clamp(800 + 150 * squealLoad, 700, 1200), q: 12, body: 0, air: SQUEAL_AIR * Math.min(1.5, sq) * level, ...still },
-    scrub: { freq: 140, q: 1.2, body: SCRUB_BODY * Math.min(1.5, sc), air: 0, ...still },
-    grit: { freq: grit > 0 ? gritF / grit : 2000, q: 0.9, body: GRIT_BODY * Math.min(1.5, gr), air: GRIT_AIR * Math.min(1.5, gr) * level, flutter: crackle, flutterHz },
-    // the roar's peak is the horn of the tyre meeting the road and the pipe of its tread grooves (Sandberg and
-    // Ejsmont: tyre/road noise peaks at about 1 kHz): a resonance of the tyre, so its frequency barely moves with
-    // speed, and sharper than the wind's rush, which has no resonance to hold it to a band.
-    roar: { freq: (roar > 0 ? roarF / roar : 1000) * (0.9 + 0.2 * Math.min(1, v / 40)), q: 1.5, body: 0, air: ROAR_AIR * Math.min(2.5, ro) * level, flutter: 0.45 * crackle, flutterHz },
-    rumble: { freq: clamp(v / wavelength, 30, 300), q: 0.8, body: RUMBLE_BODY * Math.min(2, ru) * (1 + car.damage), air: 0, ...still },
-    // above the roar's peak: the texture itself and the air the tread pumps out of its grooves. On gravel the same
-    // stones that grit carries to the arches hiss here too.
-    hiss: { freq: (hiss > 0 ? hissF / hiss : 3800) * (0.9 + 0.2 * Math.min(1, v / 40)), q: 0.9, body: 0, air: HISS_AIR * Math.min(2.5, hi) * level, flutter: 0.7 * crackle, flutterHz },
-    // the tread's pattern: at the wheels' turning rate, with its partials at the pitch-passing frequency
-    tread: { freq: revW > 0 ? rev / revW / TAU : 0, pitches: pat > 0 ? Math.round(patP / pat) : 0, body: TREAD_BODY * Math.min(2.5, pa), air: TREAD_AIR * Math.min(2.5, pa) * level },
+    squeal: { freq: clamp(800 + 150 * squealLoad, 700, 1200), q: 12, body: 0, air: SQUEAL_AIR * Math.min(1.5, sq) * level },
+    scrub: { freq: 140, q: 1.2, body: SCRUB_BODY * Math.min(1.5, sc), air: 0 },
+    grit: { freq: grit > 0 ? gritF / grit : 2000, q: 0.9, body: GRIT_BODY * Math.min(1.5, gr), air: GRIT_AIR * Math.min(1.5, gr) * level },
+    roar: { freq: (roar > 0 ? roarF / roar : 1000) * (0.8 + 0.4 * Math.min(1, v / 40)), q: 0.8, body: 0, air: ROAR_AIR * Math.min(2.5, ro) * level },
+    rumble: { freq: clamp(v / wavelength, 30, 300), q: 0.8, body: RUMBLE_BODY * Math.min(2, ru) * (1 + car.damage), air: 0 },
   };
-}
-
-/** The tread pattern's wave (treadPartials): partials of the wheels' turning rate gathered at the pitch count and
- *  its multiples, spread as variable pitch spreads them. A tyre's tread blocks strike the road once a pitch, so
- *  the blows come at speed/pitch-length = (turns/s × pitches) Hz — about 900 Hz at 100 km/h for a 64-pitch tyre,
- *  as the literature gives it (read in a search's summary). Equal pitches would make one tone; makers vary the
- *  pitch lengths, the shortest to the longest by at least 1:1.4, to spread that tone into a hum, which is the
- *  ±20% spread here (chosen). */
-export function treadPartials(pitches: number): { real: Float32Array; imag: Float32Array } {
-  const K = Math.ceil(3 * pitches), real = new Float32Array(K + 1), imag = new Float32Array(K + 1);
-  for (let k = 1; k <= K; k++) {
-    const a = Math.exp(-0.5 * ((k - pitches) / (0.16 * pitches)) ** 2)
-      + 0.5 * Math.exp(-0.5 * ((k - 2 * pitches) / (0.2 * pitches)) ** 2)
-      + 0.22 * Math.exp(-0.5 * ((k - 3 * pitches) / (0.24 * pitches)) ** 2);
-    // Schroeder phases: WebAudio scales the wave to a peak of 1, and phases that line up (or scatter at the
-    // golden angle) would leave a crest factor near 11, wasting the level; these keep it near 3, so the hum's
-    // rms is about a third of its gain (measured from the wave; the divisor is chosen to that end).
-    const phase = -Math.PI * k * (k - 1) / (1.5 * pitches);
-    real[k] = a * Math.cos(phase); imag[k] = a * Math.sin(phase);
-  }
-  return { real, imag };
 }
 
 function windSound(car: Seen, air: Air): Band {
   const u = car.speed;      // the air stands still: there is no weather yet
-  // centred low, where measured cabin wind noise peaks at highway speed (the 250 to 400 Hz bands at 100 km/h in
-  // one operational-path study, read in a search's summary), below the tyres' peak at about 1 kHz; and swelling
-  // slowly, over seconds, as gusts come and go. Its level is windLevel's (ρU³/c), unchanged.
-  return { freq: clamp(12 * u, 80, 1800), q: 0.6, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)), flutter: 0.45, flutterHz: 0.6 };
+  return { freq: clamp(40 * u, 80, 5000), q: 0.5, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
 }
 
 /** Between two impacts of a kind, at least this long, s: one blow of the body can come as many events, one for each
