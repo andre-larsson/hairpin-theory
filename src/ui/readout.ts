@@ -52,10 +52,11 @@ export function createHud(el: HTMLElement): HudView {
   const split = add('div', 'split', time), splitName = label(split, ''), splitTime = add('b', '', split), delta = add('b', 'delta', split);
   const bestRow = add('div', 'best', time); label(bestRow, 'Best'); const best = add('b', '', bestRow);
   const message = add('div', 'message');
+  const aids = add('div', 'aids'), aidRow = add('div', 'row', aids), aidHint = add('div', 'hint', aids);
   const speedBox = add('div', 'speed'), speed = add('b', 'kmh', speedBox), gear = add('b', 'gear', speedBox); label(speedBox, 'km/h', 'unit');
   const status = add('div', 'status');
   const stage = createStrip(add('div', 'stage'));
-  let drawnStatus = '', drawnArrow = '';
+  let drawnStatus = '', drawnArrow = '', drawnAids = '';
   const set = (at: Element, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   const showStatus = (lines: readonly StatusLine[]): void => {
     const key = lines.map(l => `${l.label}|${l.value}|${l.tone}`).join('\n');
@@ -84,6 +85,12 @@ export function createHud(el: HTMLElement): HudView {
       if (h.split) { set(splitName, h.split.label); set(splitTime, h.split.time); set(delta, h.split.delta); delta.classList.toggle('ahead', h.split.ahead); }
       bestRow.hidden = !h.best; set(best, h.best);
       set(message, h.message); message.classList.toggle('warn', h.warn);
+      const aidsKey = h.aids.map(a => `${a.label}=${a.value}${a.on ? '*' : ''}`).join('|');
+      if (aidsKey !== drawnAids) {
+        drawnAids = aidsKey; aids.hidden = !h.aids.length;
+        aidRow.replaceChildren(...h.aids.map(a => { const d = document.createElement('div'); if (a.on) d.className = 'on'; label(d, a.label); add('b', '', d).textContent = a.value; return d; }));
+      }
+      set(aidHint, h.aidHint);
       set(speed, h.speed); set(gear, h.gear);
       showStatus(h.status);
       stage.show(h.strip, h.at, h.distance);

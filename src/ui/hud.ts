@@ -4,6 +4,7 @@
 // charge and damage only what matters now. The page draws it (src/ui/readout.ts). The keys and the gamepad's buttons
 // are here too, by the device that drives. No DOM here, so the tests can run it.
 
+import type { AidRow } from '../game/assists.ts';
 import type { Note, Road } from '../sim/stage.ts';
 import type { Car, Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
@@ -96,6 +97,8 @@ export interface Hud {
   status: StatusLine[];
   /** What the driver must know now; `warn` when it is a warning (heat, the wrong way, stuck). */
   message: string; warn: boolean;
+  /** The aids, while they are being set in a drive (none otherwise), and how they are set with the device that drives. */
+  aids: readonly AidRow[]; aidHint: string;
 }
 
 /** How long "go" stays up after GO, s. Chosen. */
@@ -147,7 +150,7 @@ export function statusOf(car: Car): StatusLine[] {
 
 /** The HUD of a race as it is now. `message` is what the driver must know now and `warn` whether it warns; `best` is
  *  the best run before this one. */
-export function hudOf(race: Race, message: string, warn: boolean, best: Best | null): Hud {
+export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = ''): Hud {
   const car = race.car, result = race.result, clock = raceTime(race);
   // the last split, or at the finish the time, against the same point of the best run
   const i = race.splits.length, at = result ? result.time : race.splits[i - 1], than = result ? best?.time : best?.splits[i - 1];
@@ -164,7 +167,7 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     // over the line, the whole stage, wherever the run-off takes the car (past the road's end its place along the road
     // can be read off another part of the road)
     ...along(race.st, result ? 1 : share(raceProgress(race))),
-    status: statusOf(car), message, warn,
+    status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '',
   };
 }
 
@@ -177,7 +180,7 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
     clock: formatTime(m.clock),
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
-    ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false,
+    ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '',
   };
 }
 

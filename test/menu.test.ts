@@ -633,7 +633,16 @@ test('a time trial\'s stages are tiles, each with the picture of its course on t
   assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, test: 'strip' }).def, 'earth'), ''); assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, track: 'gravel' }).def, 'earth'), '');
   // a file for each course on each world and for each landform on its own, and none besides
   const files = readdirSync(new URL('../src/pictures/', import.meta.url)).map(f => f.replace(/\.jpg$/, '')).sort();
-  assert.deepEqual(files, [...WORLDS.flatMap(w => COURSES.map(d => `${d.id}.${w.id}`)), ...LAND_STAGES.map(d => `${d.id}.${d.world}`)].sort());
+  assert.deepEqual(files, [...WORLDS.flatMap(w => COURSES.map(d => `${d.id}.${w.id}`)), ...LAND_STAGES.map(d => `${d.id}.${d.world}`), ...VEHICLES.map(v => 'car.' + v.id)].sort());
+  // each car's card has the car's picture, and the driver's own the picture of the car it is built from
+  const cars = keys(to(openMenu({ ...FIRST_CHOICE, car: VEHICLES[1]!.id }, false), 'car'), ['enter']).s;
+  assert.equal(screen(cars).card.picture, 'car.' + VEHICLES[1]!.id);
+  for (const v of VEHICLES) assert.equal(screen({ ...cars, focus: 'car:' + v.id }).card.picture, 'car.' + v.id);
+  assert.equal(screen({ ...cars, focus: 'own' }).card.picture, 'car.' + VEHICLES[1]!.id);
+  // each world's card on the chart has a picture of that world, and a world of the driver's own the one it is based on
+  const chart = keys(to(openMenu({ ...FIRST_CHOICE, world: 'mars', car: 'electric' }, false), 'world'), ['enter']).s;
+  assert.equal(chart.screen, 'map');
+  for (const w of WORLDS) { const p = screen({ ...chart, focus: w.id }).card.picture ?? ''; assert.ok(p.endsWith('.' + w.id) && files.includes(p), w.id + ': ' + p); }
   // every tile's picture on every world is one of them
   for (const w of WORLDS) for (const r of screen(keys(to(openMenu({ ...FIRST_CHOICE, world: w.id, car: 'electric' }, false), 'stage'), ['enter']).s).rows) if (r.picture) assert.ok(files.includes(r.picture), r.picture);
   // a rally's stages are rows to read, with the stage's picture on the card

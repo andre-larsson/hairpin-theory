@@ -3,7 +3,7 @@
 //
 //   npm run build && node tools/pictures.mjs [north-cut.moon …]
 //
-// With no id, all of them (some 42, ten minutes): every course on every world, and a landform on its own world. It needs google-chrome and ffmpeg. Look at each picture
+// With no id, all of them (some 46, ten minutes): every course on every world, a landform on its own world, and the four cars (car.classic). It needs google-chrome and ffmpeg. Look at each picture
 // after it is taken: where the car faces a bank or a tree, give the stage another place here.
 
 import { execFileSync } from 'node:child_process';
@@ -21,12 +21,14 @@ const SHOTS = {};
 for (const w of WORLDS) COURSES.forEach((id, i) => { SHOTS[`${id}.${w}`] = `stage=${i}&world=${w}${w === 'earth' ? '' : '&car=electric'}&at=${i === 3 || i === 4 ? 700 : 1200}`; });
 SHOTS['crater-rim.moon'] = 'land=crater-rim&world=moon&car=electric&at=1200';
 SHOTS['dune-corridor.titan'] = 'land=dune-corridor&world=titan&car=electric&at=1200';
+// the four cars, each from its front quarter on NORTH CUT on Earth, standing at the same place
+for (const id of ['rally-car', 'classic', 'front', 'electric']) SHOTS['car.' + id] = `stage=0&car=${id}&at=1200&look=150`;
 const asked = process.argv.slice(2), ids = asked.length ? asked : Object.keys(SHOTS);
 mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true });
 for (const id of ids) {
   if (!SHOTS[id]) { console.error('no such stage: ' + id); process.exit(2); }
   const png = join(tmp, id + '.png');
-  execFileSync(process.execPath, [join(root, 'tools', 'shot.mjs'), png, '--query', SHOTS[id] + '&auto=0.9', '--size', '960x540', '--wait', '1500',
+  execFileSync(process.execPath, [join(root, 'tools', 'shot.mjs'), png, '--query', SHOTS[id] + (id.startsWith('car.') ? '' : '&auto=0.9'), '--size', '960x540', '--wait', '1500',
     '--eval', "(document.querySelectorAll('#panel, #hud, #menu').forEach(e => { e.style.display = 'none'; }), 'clean')"], { stdio: 'inherit' });
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-vf', 'scale=480:270:flags=lanczos', '-q:v', '5', join(out, id + '.jpg')]);
   rmSync(png);

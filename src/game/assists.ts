@@ -55,6 +55,14 @@ export function stepAssist<T extends Assists>(a: T, key: AssistKey, dir: 1 | -1,
   return { ...a, [key]: round ? (to + n) % n : Math.max(0, Math.min(n - 1, to)) };
 }
 /** "Traction · Low": an aid and its level, as the driver is told while driving. */
+/** One of the aids on the panel that is up while they are set in a drive: its name, its level, and whether the keys are on it. */
+export interface AidRow { label: string; value: string; on: boolean }
+/** The aids as the panel shows them while driving: the three, then the anti-lag where the engine has a turbo; `at`
+ *  is the one the keys are on. */
+export function aidPanel(a: Assists, turbo: boolean, at: number): AidRow[] {
+  return [...ASSIST_KEYS.map((k, i) => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[level(a[k])]!, on: i === at })),
+    ...(turbo ? [{ label: 'Anti-lag', value: a.antilag === 1 ? 'On' : 'Off', on: at === ASSIST_KEYS.length }] : [])];
+}
 export const assistLine = (a: Assists, key: AssistKey): string => `${ASSIST_LABELS[key]} · ${ASSIST_LEVELS[level(a[key])]}`;
 
 export const ANTILAG_NOTE = 'Keeps the turbo turning while you are off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';

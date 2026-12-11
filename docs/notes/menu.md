@@ -134,11 +134,12 @@ Seen in headless Chrome on 2026-12-11: the result at 1280×720 of a run by the a
 of NORTH CUT and of CRATER RING (the time as the title, the rows, the card with its note that no time is kept; a run
 from along the stage has no splits and no rivals' places, which would mean nothing). `npm run smoke` reads the
 result as data, puts it away with Esc and brings it back, watches the replay from it and comes back to it on its
-Watch replay row. With `--ghost-shot` the smoke drives a stage of the driver's own twice with a made-up gamepad and
-reads both results; their pictures were looked at: the first, "01:41.4" over "A first best time", with the splits,
-the driver eighth of eight in the standings and Next stage struck (a stage of the driver's own has none); the slower
-one, "02:43.6" over "+62.3 on the best, 01:41.4", with a Best row and a column of each split against the best's
-(+20.7, +41.5, +62.3). Not seen: a new best over an older one (its words are tested as data).
+Watch replay row. With `--ghost-shot` the smoke drives a stage of the driver's own three times with a made-up gamepad
+and reads each result; their pictures were looked at: the first, the time over "A first best time", with the splits,
+the driver eighth of eight in the standings and Next stage struck (a stage of the driver's own has none); a faster
+one, "01:41.3" over "A new best · −24.0", with a row "The best before 02:05.2" and each split against it (−7.9,
+−16.0, −24.0); and a slower one, "02:43.6" over "+62.4 on the best, 01:41.3", with a Best row and each split against
+the best's (+20.7, +41.5, +62.4).
 
 ## The rest of the menu around the racing (2026-12-11)
 
@@ -207,11 +208,26 @@ the cars, opens a later visit on the last drive, and reads a lesson's result. Th
 two with their pictures, and the three small ones a third of the width each, the value under its label (on one line
 the third was cut at the edge). Not seen: Safari, a real phone, a real gamepad.
 
+The cards' pictures and the aids' panel (2026-12-11, after the rest). A car's card has the car's picture
+(`car.classic`: the four from their front quarter at one place of NORTH CUT, taken by `tools/pictures.mjs`; the
+driver's own car has the picture of the car it is built from), and a world's card on the chart the picture of NORTH
+CUT on that world (a world of the driver's own: the one it is based on). While the aids are set in a drive, with the
+keys 1 to 4 or a gamepad's d-pad, a panel is up at the foot on the left for 4 s after the last press (`aidPanel` in
+`assists.ts`, the HUD's `aids`): the three aids and, with a turbo, the anti-lag, each with its level, the one the keys
+are on lime with a lime rule before it, and under them how they are set with the device that drives. It takes the
+place of the line that was said at the message's place, over the car. Tests: `test/menu.test.ts` (each car's and each
+world's card names a picture that is a file, 46 files and none besides), `test/assists.test.ts` (the panel's rows
+written out). Three errors put in on purpose each failed a test. Seen at 1280×720: the cars with the rear-wheel
+drive's picture on its card, the chart with the Moon's picture over its facts and the button under them in view, and
+the panel during the countdown with Traction High in lime; at 390×844 the panel lies over the car's tail (a phone
+has neither the keys nor a d-pad).
+
 Not done:
 - A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).
-- The cars' and the worlds' cards have no pictures, and a stage's picture does not follow the weather or the hour.
-- The driver's own car is one, and it is kept between visits only as part of the last drive.
-- The aids while driving have no panel that stays up.
+- A stage's picture does not follow the weather or the hour: one for each of five weathers and four hours would be
+  some 900 pictures. The picture behind the menu is the game itself and does follow them.
+- The driver's own car is one, and it is kept between visits only as part of the last drive. A second was not asked
+  for.
 - Safari, a real phone and a real gamepad cannot be tried from here: the user's to see.
 
 ## The screens

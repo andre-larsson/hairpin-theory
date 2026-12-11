@@ -132,6 +132,8 @@ try {
   // a field of it by its name: count (before GO), clock, speed, best, message
   const hud = () => evaluate('JSON.stringify(window.hairpin?.hud() ?? null)').then(JSON.parse);
   const cell = async name => (await hud())?.[name];
+  // the aid the keys are on, on the panel that is up while the aids are set: "Traction · Low", and with a gamepad how it is set
+  const aid = async () => { const h = await hud(), a = h?.aids?.find(x => x.on); return a ? `${a.label} · ${a.value}${h.device === 'pad' ? ' · ' + h.aidHint : ''}` : ''; };
   const picture = async file => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
   /** With --menu-shots, a picture of the screen that is open, by its name. */
   const snap = async name => { if (menuShots) { await sleep(400); await picture(join(menuShots, name + '.png')); } };
@@ -219,9 +221,9 @@ try {
     // a button is held until the line under the picture changes (headless Chrome's frames are slow, and a car driven
     // off the road by a held stick says other things in between), then let go
     const dpad = async (n, what, ok) => {
-      const was = await cell('message');
+      const was = await aid();
       await evaluate(`window.__pad.buttons[${n}] = { pressed: true, value: 1 }`);
-      const m = await until(what, async () => { const t = await cell('message'); return t !== was && ok.test(t) && t; }, 80);
+      const m = await until(what, async () => { const t = await aid(); return t !== was && ok.test(t) && t; }, 80);
       await evaluate(`window.__pad.buttons[${n}] = { pressed: false, value: 0 }`); await sleep(400);
       return m;
     };
@@ -275,15 +277,15 @@ try {
     // the aids while driving: 2 steps the traction control a level up, which is said under the picture and kept; three
     // more go round by Off and Low to Standard again
     await press('Digit2', 50);
-    const said = await until('2 to set the traction control', async () => { const m = await cell('message'); return /^Traction · /.test(m) && m; }, 40);
+    const said = await until('2 to set the traction control', async () => { const m = await aid(); return /^Traction · /.test(m) && m; }, 40);
     const keptAid = JSON.parse(await evaluate(`localStorage.getItem('hairpin-theory/prefs')`))?.tc;
     const round = [];
-    for (let i = 0; i < 3; i++) { await press('Digit2', 50); round.push(await until('2 again', async () => { const m = await cell('message'); return /^Traction · /.test(m) && m !== (round.at(-1) ?? said) && m; }, 40)); }
+    for (let i = 0; i < 3; i++) { await press('Digit2', 50); round.push(await until('2 again', async () => { const m = await aid(); return /^Traction · /.test(m) && m !== (round.at(-1) ?? said) && m; }, 40)); }
     if (said !== 'Traction · High' || keptAid !== 3 || round.join() !== 'Traction · Off,Traction · Low,Traction · Standard' || JSON.parse(await evaluate(`localStorage.getItem('hairpin-theory/prefs')`))?.tc !== 2) problems.push(`the aids while driving are not as they should be: "${said}", kept ${keptAid}, then ${round.join()}`);
     await press('Digit4', 52);
-    const lag = await until('4 for the anti-lag', async () => { const m = await cell('message'); return /^Anti-lag · /.test(m) && m; }, 40);
+    const lag = await until('4 for the anti-lag', async () => { const m = await aid(); return /^Anti-lag · /.test(m) && m; }, 40);
     await press('Digit4', 52);
-    const lagOff = await until('4 again', async () => { const m = await cell('message'); return /^Anti-lag · /.test(m) && m !== lag && m; }, 40);
+    const lagOff = await until('4 again', async () => { const m = await aid(); return /^Anti-lag · /.test(m) && m !== lag && m; }, 40);
     if (lag !== 'Anti-lag · On' || lagOff !== 'Anti-lag · Off') problems.push(`the anti-lag while driving is not as it should be: "${lag}", "${lagOff}"`);
     console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}; 4: "${lag}", "${lagOff}"`);
     // the cameras' field of view and shake, the options' rows, over the run: → → makes the view 2° wider, and the
@@ -630,14 +632,22 @@ try {
       await send('Page.navigate', { url: site + '?track=tarmac&km=1.5&corners=-2&hills=-1&crests=-1&trees=2' });
       await until('the stage for the ghost', async () => (await text('status')).startsWith('OWN STAGE · 1.5 km of tarmac'), 100);
       await evaluate(`(() => { const pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-        navigator.getGamepads = () => [pad]; window.__speed = 15;
+        navigator.getGamepads = () => [pad]; window.__speed = 12;
         setInterval(() => { const c = window.hairpin.car(), st = c.st, ds = st.length / (st.n - 1), i = Math.min(st.n - 1, Math.round(c.s / ds) + 6);
           const dx = st.px[i] - c.pos[0], dz = st.pz[i] - c.pos[2], turn = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
           pad.axes[0] = Math.max(-1, Math.min(1, turn * 2.5)); pad.buttons[7] = { pressed: c.speed < window.__speed, value: c.speed < window.__speed ? 1 : 0 }; }, 30); })()`);
       if (await evaluate('window.hairpin.ghost()')) problems.push('there is a ghost before any best time');
-      const first = await until('a best time by the driver in the page', async () => { const m = await menu(); return m?.id === 'result' && m; }, 6000), best = first.title;
+      const first = await until('a best time by the driver in the page', async () => { const m = await menu(); return m?.id === 'result' && m; }, 6000);
       if (first.sub !== 'A first best time') problems.push('the result of a first best time does not say so: ' + JSON.stringify(first.sub));
       await picture(ghostShot.replace(/(\.\w+)$/, '-result$1'));
+      // a faster run: a new best over the first, and its result says by how much
+      await evaluate('window.__speed = 15');
+      await press('Enter', 13);
+      await until('the faster run to start', async () => !(await menu()), 40);
+      const second = await until('a new best over the first', async () => { const m = await menu(); return m?.id === 'result' && m; }, 6000), best = second.title;
+      if (!second.sub.startsWith('A new best · −')) problems.push('the result of a new best does not say so: ' + JSON.stringify([second.sub, first.title]));
+      await picture(ghostShot.replace(/(\.\w+)$/, '-new$1'));
+      console.log(`ghost  a first best of ${first.title}, then "${second.title}", "${second.sub}"`);
       await evaluate('window.__speed = 9');
       await press('Enter', 13);
       await until('the run after the best time, with its ghost', async () => /^(ready|\d)$/.test(await cell('count')) && await evaluate('window.hairpin.ghost()'), 40);

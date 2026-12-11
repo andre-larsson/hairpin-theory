@@ -55,6 +55,15 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .delta.ahead { color: var(--lime); }
 #hud .message { position: absolute; left: 50%; bottom: 7.5rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); text-align: center; font-size: 1.35rem; text-wrap: balance; }
 #hud .message.warn { color: var(--hot); }
+/* the aids, while they are set in a drive: a short list at the foot on the left, over the car's status, clear of the car and of the message;
+   the one the keys are on is lime, with a lime rule before it */
+#hud .aids { position: absolute; left: 2rem; bottom: 8.5rem; width: max-content; max-width: calc(100% - 4rem); }
+#hud .aids .row > div { display: grid; grid-template-columns: 6.5rem auto; align-items: baseline; gap: 0.75rem; padding: 0.15rem 0 0.15rem 0.75rem; border-left: 3px solid transparent; }
+#hud .aids .row b { font-size: 1.35rem; }
+#hud .aids .row > .on { border-left-color: var(--lime); }
+#hud .aids .row > .on b { color: var(--lime); }
+#hud .aids .hint { margin: 0.5rem 0 0 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; color: var(--frost); }
+@media (max-width: 700px) { #hud .aids { left: 1rem; } #hud .aids .row b { font-size: 1rem; } }
 #hud.replay .message { font-size: 1rem; text-transform: none; }      /* a replay's keys, which are many */
 #hud .speed { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: grid; grid-template: "kmh gear" auto "unit ." auto / auto auto; column-gap: 0.75rem; align-items: baseline; }
 #hud .kmh { grid-area: kmh; font-size: 3.4rem; line-height: 1; }

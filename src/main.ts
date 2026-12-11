@@ -61,7 +61,7 @@ import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { ASSIST_KEYS, NO_TURBO, assistLine, assistOptions, assistText, stepAssist } from './game/assists.ts';
+import { ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { createMeter, measureText, type Measure } from './game/measure.ts';
 import { LESSONS, barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
@@ -174,7 +174,7 @@ function boot(query: URLSearchParams): void {
   let stale = true;
   /** The window is not the one in use, or the page is hidden (see `leave`). */
   let away = false;
-  let run: Run, stage: Stage, race: Race, best: Best | null = null, message = '', messageFor = 0, snap = true, paused = false;
+  let run: Run, stage: Stage, race: Race, best: Best | null = null, message = '', messageFor = 0, aidsFor = 0, snap = true, paused = false;
   // what drives: the keys, or a gamepad once it is touched; the help and the messages name its keys or its buttons.
   // The HUD as it was last shown, for tools/smoke.mjs.
   let device: Device = 'keys', lastHud: Hud | null = null;
@@ -226,7 +226,7 @@ function boot(query: URLSearchParams): void {
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused) || (away && race.phase === 'done'));
   const again = (): boolean => {
-    race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
+    race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
@@ -460,10 +460,12 @@ function boot(query: URLSearchParams): void {
   // The aids while driving, as a driver sets them in a real car: the gamepad's d-pad goes through them (▴ ▾) and sets
   // the level of the one it is on (◂ ▸); on the keys, 1, 2 and 3 step the anti-lock, the traction control and the
   // steering help a level up, and from High to Off. What is set is said for a moment under the picture.
+  /** The aids' panel stays up this long after the last key on it, s. Chosen. */
+  const AIDS_SHOWN = 4;
   let aidAt = 0;
   const quickAid = (code: string): boolean => {
     // after the three aids, the anti-lag, where the car's engine has a turbo: on or off (the key 4)
-    const n = ASSIST_KEYS.length + (turbo() ? 1 : 0), digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), hint = device === 'pad' ? ' · ◂ ▸ level · ▴ ▾ aid' : '';
+    const n = ASSIST_KEYS.length + (turbo() ? 1 : 0), digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), shown = (): true => { aidsFor = AIDS_SHOWN; message = ''; messageFor = 0; return true; };
     if (digit === 3 && !turbo()) { say(NO_TURBO, 2.5); return true; }
     if (digit >= 0) aidAt = digit;
     else if (code === 'AidPrev' || code === 'AidNext') aidAt = (aidAt + (code === 'AidPrev' ? n - 1 : 1)) % n;
@@ -472,13 +474,11 @@ function boot(query: URLSearchParams): void {
     if (!key) {
       if (digit >= 0) setPrefs({ ...prefs, antilag: prefs.antilag ? 0 : 1 });
       else if (code === 'AidLess' || code === 'AidMore') setPrefs({ ...prefs, antilag: code === 'AidMore' ? 1 : 0 });
-      say(`Anti-lag · ${prefs.antilag ? 'On' : 'Off'}` + hint, 2.5);
-      return true;
+      return shown();
     }
     if (digit >= 0) setPrefs(stepAssist(prefs, key, 1, true));
     else if (code === 'AidLess' || code === 'AidMore') setPrefs(stepAssist(prefs, key, code === 'AidLess' ? -1 : 1));
-    say(assistLine(prefs, key) + hint, 2.5);
-    return true;
+    return shown();
   };
   const after = ({ state, act, lesson: asked }: MenuResult): void => {
     menuState = state;
@@ -689,6 +689,7 @@ function boot(query: URLSearchParams): void {
     heard.push(...race.events);
     race.events.length = 0;
     if (messageFor > 0 && (messageFor -= dt) <= 0) message = '';
+    if (aidsFor > 0) aidsFor -= dt;
   };
   /** What Enter does after a stage: drive it again, or in a rally go on to the next stage, the service or the result. */
   const afterStage = (): string => {
@@ -755,7 +756,7 @@ function boot(query: URLSearchParams): void {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
-        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best));
+        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && !paused && (race.phase === 'run' || race.phase === 'countdown') ? aidPanel(prefs, turbo(), aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : `1 2 3${turbo() ? ' 4' : ''} · again for the next level`));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;

@@ -111,7 +111,12 @@ test('anti-lag holds the boost through a lift, so the car pulls sooner after it,
 });
 
 test('an aid set while driving goes a level at a time and stops at Off and High; one key that steps it goes round', async () => {
-  const { assistLine, stepAssist } = await import('../src/game/assists.ts');
+  const { assistLine, stepAssist, aidPanel } = await import('../src/game/assists.ts');
+  // the panel: the three aids by name with their levels, the anti-lag only with a turbo, and one row lit
+  const shown = aidPanel({ abs: 0, tc: 1, steer: 3, antilag: 1 }, true, 1);
+  assert.deepEqual(shown, [{ label: 'Anti-lock', value: 'Off', on: false }, { label: 'Traction', value: 'Low', on: true }, { label: 'Steering', value: 'High', on: false }, { label: 'Anti-lag', value: 'On', on: false }]);
+  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2 }, false, 0).map(r => r.label + ' ' + r.value + (r.on ? '*' : '')), ['Anti-lock Standard*', 'Traction Standard', 'Steering Standard']);
+  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2 }, true, 3).filter(r => r.on).map(r => r.label + ' ' + r.value), ['Anti-lag Off']);
   const a: Assists = { abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 };
   // up from Standard is High, and High again stays; down goes Low, Off, Off; the other aids are as they were
   assert.deepEqual(stepAssist(a, 'tc', 1), { ...a, tc: 3 }); assert.deepEqual(stepAssist({ ...a, tc: 3 }, 'tc', 1), { ...a, tc: 3 });

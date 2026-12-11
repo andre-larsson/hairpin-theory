@@ -49,6 +49,7 @@ test('the HUD of a race: the count before GO, then the call the car comes to, th
   while (race.phase !== 'done') {
     raceStep(race, race.phase === 'run' ? drive(race) : idle, STEP); race.events.length = 0;
     const h = hudOf(race, 'a message', false, { time: 1, splits: [0.5, 0.75] });
+    assert.deepEqual([h.aids, h.aidHint], [[], '']);
     assert.equal(h.speed, String(Math.round(Math.abs(race.car.speedF) * 3.6)));
     assert.ok(h.progress >= 0 && h.progress <= 1);
     // the stage's strip, made once, with the car on it as high up it as it has come, and the way driven in tenths of

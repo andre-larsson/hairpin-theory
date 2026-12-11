@@ -147,7 +147,7 @@ export interface MenuRow {
 export interface Fact { label: string; value: string; share?: number }
 export interface Card {
   title: string; sub: string;
-  /** A picture of what the card is about, by its name (a course's id: src/pictures/), or none. */
+  /** A picture of what the card is about, by its name in src/pictures/ ("north-cut.moon" for a stage or a world, "car.classic" for a car), or none. */
   picture?: string;
   route: Route | null;
   facts: Fact[];
@@ -670,7 +670,8 @@ function mapCard(s: MenuState, l: Line): Card {
   const b = BODIES.find(x => x.id === l.id)!, custom = b.id === CUSTOM, c = custom ? { ...s.choice, ...s.custom } : worldChoice(s.choice, b.world);
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, w = custom ? ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature) : home;
   const { facts, driving } = factsOf(w, custom);
-  return { title: b.name, sub: custom ? customText(s.custom) || `Based on ${home.name}, as it is` : b.what, route: null, facts, lines: [], table: [], note: driving };
+  // the world's picture is its NORTH CUT (a world of the driver's own: the one it is based on)
+  return { title: b.name, sub: custom ? customText(s.custom) || `Based on ${home.name}, as it is` : b.what, route: null, facts, lines: [], table: [], note: driving, picture: `${COURSES[0]!.id}.${home.id}` };
 }
 
 // The custom world.
@@ -836,7 +837,7 @@ function carCard(s: MenuState, l: Line): Card {
       // the label is set in capitals, so the unit goes with the number
       { label: 'Per tonne', value: `${Math.round(per(v))} kW`, share: per(v) / most(per) },
     ],
-    lines: [], table: [], note: [l.off, here].filter(Boolean).join(' '),
+    lines: [], table: [], note: [l.off, here].filter(Boolean).join(' '), picture: 'car.' + v.id,
   };
 }
 
