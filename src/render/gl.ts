@@ -33,7 +33,7 @@ import { BAND, FILM, MIRRORED, PANES, SHELL } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import type { Chunk } from './stage-mesh.ts';
 import { TEX, type Textures } from './textures.ts';
-import { L } from './theme.ts';
+import { L, layerKinds } from './theme.ts';
 
 const VS = `
 in vec3 position;
@@ -87,8 +87,43 @@ uniform float uWet;      // 1 in the rain
 // the lamps: where each is, the beam's axis and its up, its intensity in the picture's units (0 by day) and the
 // tangents of its spread across and up
 uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
-in vec2 vUV; in vec4 vColor; in vec3 vAlbedo, vN, vV; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow; in highp vec3 vPos;
+in highp vec2 vUV; in vec4 vColor; in vec3 vAlbedo, vN, vV; flat in vec2 vLayer; in float vBlend; in highp float vDist; in highp vec3 vShadow; in highp vec3 vPos;
 out vec4 o;
+#ifdef VARY
+// The land's textures without their repeat (since the playtest of 2026-12-11, where the same 4 m of grass and 6.4 m of
+// road showed again and again into the distance). The plane of the texture is cut into its tiles, and each tile draws
+// its own piece of the texture: moved by a whole number of texels (so the texels of two tiles lie on one grid),
+// mirrored, and on the ground turned. The borders between tiles are bent by slow waves, so they are not a square
+// net, and across the last part of a tile it fades into the next, the brighter texel first, as the two layers of the
+// land blend. A road's texture has its lanes across u: its tiles are cut along v only, and u is only mirrored.
+// BAND, WARP and WAVES are chosen.
+const float KIND[${L.COUNT}] = float[${L.COUNT}](${layerKinds().map(k => k.toFixed(1)).join(', ')});      // theme.ts: layerKinds
+const float BAND = 0.22, WARP = 0.45; const vec2 WAVES = vec2(4.3, 9.7);
+highp uint hashCell(highp vec2 c) { highp uvec2 q = uvec2(ivec2(c)) * uvec2(1597334673u, 3812015801u); return (q.x ^ q.y) * 1597334673u; }
+vec4 piece(float layer, bool road, highp vec2 cell, highp vec2 dx, highp vec2 dy) {
+  highp uint n = hashCell(cell);
+  highp vec2 q = vUV - cell, off = vec2(n & 127u, (n >> 7) & 127u) / 128.0, sgn = vec2((n & 16384u) != 0u ? -1.0 : 1.0, (n & 32768u) != 0u ? -1.0 : 1.0);
+  if (road) { q.x = vUV.x; off.x = 0.0; }
+  else if ((n & 65536u) != 0u) { q = q.yx; dx = dx.yx; dy = dy.yx; }
+  return textureGrad(uTex, vec3(q * sgn + off, layer), dx, dy);
+}
+vec4 over(vec4 a, vec4 b, float k) { return mix(a, b, smoothstep(0.3, 0.7, k + (b.g - a.g) * 0.8)); }
+vec4 laid(float layer, highp vec2 w, highp vec2 dx, highp vec2 dy) {
+  float kind = KIND[int(layer + 0.5)];
+  if (kind < 0.5) return textureGrad(uTex, vec3(vUV, layer), dx, dy);
+  bool road = kind < 1.5;
+  highp vec2 cell = floor(w); vec2 k = smoothstep(1.0 - BAND, 1.0, w - cell);
+  if (road) { cell.x = 0.0; k.x = 0.0; }
+  vec4 a = piece(layer, road, cell, dx, dy);
+  if (k.x > 0.0) a = over(a, piece(layer, road, cell + vec2(1.0, 0.0), dx, dy), k.x);
+  if (k.y > 0.0) {
+    vec4 b = piece(layer, road, cell + vec2(0.0, 1.0), dx, dy);
+    if (k.x > 0.0) b = over(b, piece(layer, road, cell + vec2(1.0, 1.0), dx, dy), k.x);
+    a = over(a, b, k.y);
+  }
+  return a;
+}
+#endif
 highp vec3 lamp(highp vec3 at, highp vec3 n) {
   highp vec3 d = vPos - at; highp float r2 = max(dot(d, d), 1e-4), r = sqrt(r2);
   highp float ahead = dot(d, uLampDir);
@@ -98,9 +133,19 @@ highp vec3 lamp(highp vec3 at, highp vec3 n) {
   return vec3(uLampI * exp(-0.5 * (h * h + v * v)) * max(dot(n, -d / r), 0.0) / r2) * exp(-uExt * r);
 }
 void main() {
+#ifdef VARY
+  highp vec2 dx = dFdx(vUV), dy = dFdy(vUV);
+  // two waves a way, of lengths that share nothing with the tile's: a noise here cost a third of the pictures where
+  // the processor draws them (headless Chrome, the smoke)
+  highp vec2 w = vUV + 0.25 * WARP * (sin(vUV.yx * WAVES.x + vec2(0.0, 2.0)) + sin((vUV.xy + vUV.yx * 0.6) * WAVES.y + vec2(4.0, 1.0)));
+  vec4 a = laid(vLayer.x, w, dx, dy);
+  if (vBlend > 0.004) {
+    vec4 b = laid(vLayer.y, w, dx, dy);
+#else
   vec4 a = texture(uTex, vec3(vUV, vLayer.x));
   if (vBlend > 0.004) {
     vec4 b = texture(uTex, vec3(vUV, vLayer.y));
+#endif
     a = mix(a, b, smoothstep(0.3, 0.7, vBlend + (a.g - 0.5) * 0.5));
   }
   // the share of the sun that reaches this point: 1 outside the map, fading to it near the map's edge
@@ -235,6 +280,8 @@ export interface MaterialOptions {
   blend?: boolean;
   /** Lit by this and not by the world's light: for lamps. `amb` lights it from every side, unless `ground` is given. */
   amb?: Vector3; ground?: Vector3; sunCol?: Vector3;
+  /** For the land and the road: each tile of a texture draws its own piece of it, so that nothing repeats (FS: VARY). */
+  varied?: boolean;
 }
 /** A material that draws with the world's shader. Meshes that are not instanced get one instance that changes nothing. */
 export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMaterial {
@@ -244,7 +291,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
       ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uGround: o.ground ? { value: o.ground } : o.amb ? { value: o.amb } : w.uGround,
       uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uF0: { value: o.gloss?.f0 ?? 0 }, uRough: { value: o.gloss?.roughness ?? 1 }, uAlpha: { value: o.blend ? 1 : 0 },
     },
-    side: FrontSide,
+    side: FrontSide, defines: o.varied ? { VARY: 1 } : {},
     transparent: !!o.blend, depthWrite: !o.blend,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });

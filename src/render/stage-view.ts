@@ -23,8 +23,9 @@ export interface StageView {
 export function createStageView(st: Stage, world: World): StageView {
   const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
-  const solid = worldMaterial(world);
-  owned.push(solid);
+  // the land's textures are laid without their repeat (gl.ts: VARY)
+  const solid = worldMaterial(world), ground = worldMaterial(world, { varied: true });
+  owned.push(solid, ground);
   const keep = <T extends BufferGeometry>(g: T): T => { owned.push(g); return g; };
   const add = (g: BufferGeometry, material: Material, chunk: Chunk, near = false, far = false): void => {
     const mesh = new Mesh(g, material); mesh.matrixAutoUpdate = false;
@@ -37,12 +38,12 @@ export function createStageView(st: Stage, world: World): StageView {
   const far = buildFarLand(st);
   if (far) {
     const farG = keep(meshGeometry(far.mesh));
-    for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), solid); m.matrixAutoUpdate = false; group.add(m); }
+    for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), ground); m.matrixAutoUpdate = false; group.add(m); }
   }
   // the land and the road are drawn at every distance, as the far land is, which leaves out the cells they cover;
   // three.js leaves out a chunk that is not in the picture
   for (const c of [...land.chunks.map(c => chunkGeometry(landG, c)), ...road.chunks.map(c => chunkGeometry(roadG, c))]) {
-    const m = new Mesh(keep(c), solid); m.matrixAutoUpdate = false; group.add(m);
+    const m = new Mesh(keep(c), ground); m.matrixAutoUpdate = false; group.add(m);
   }
   // The gates are seen from their front faces only, like the rest: the tape is two sheets in one place, one facing
   // each way, and with both faces drawn the two fight for every pixel.

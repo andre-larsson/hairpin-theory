@@ -148,7 +148,7 @@ try {
   // the keys drive the car: hold the throttle from before GO until the car moves
   if (!query) {
     await key('rawKeyDown', 'ArrowUp', 38);
-    try { await until('the car to move under the throttle key', async () => +(await cell('speed')) > 8, 400); console.log('keys   the throttle key drives the car: ' + await cell('speed') + ' km/h at ' + await cell('clock')); }
+    try { await until('the car to move under the throttle key', async () => +(await cell('speed')) > 8, 800); console.log('keys   the throttle key drives the car: ' + await cell('speed') + ' km/h at ' + await cell('clock')); }
     finally { await key('keyUp', 'ArrowUp', 38); }
     if ((await hud()).brief) problems.push('the brief is up while the car is driven');
     await key('rawKeyDown', 'KeyR', 82); await key('keyUp', 'KeyR', 82);

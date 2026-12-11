@@ -64,3 +64,13 @@ export const LAND_THEMES: Record<Land['id'], Record<Surface, Theme>> = {
 };
 /** How a stage looks: by its surface, on its land, and under a dome by the dome. */
 export const themeOf = (def: StageDef, land: Land = EARTH_LAND): Theme => (def.dome ? DOME_THEMES : LAND_THEMES[land.id])[def.surface];
+
+/** How each layer is laid when it is drawn on the land (gl.ts, the varied shader): 0 as it is, 1 a road (u runs across
+ *  it, so only its length is varied), 2 ground (varied both ways). From the themes: a layer that is any theme's road
+ *  is a road. */
+export function layerKinds(): number[] {
+  const kinds = new Array<number>(L.COUNT).fill(0), all = [...Object.values(LAND_THEMES), DOME_THEMES].flatMap(t => Object.values(t));
+  for (const t of all) for (const l of [t.shoulder, t.ground, t.rock]) kinds[l] = 2;
+  for (const t of all) kinds[t.road] = 1;
+  return kinds;
+}

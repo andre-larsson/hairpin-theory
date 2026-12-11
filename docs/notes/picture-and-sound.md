@@ -431,6 +431,21 @@ nothing in sim or game changed, and the reference is as it was.
   darker: two lines behind the car on the gravel test ground at 140 km/h. The open ground shows the road's lanes as
   stripes, one pair each tile. Not
   seen: rubber from a slide on tarmac, the marks at night, from the seat, or in a replay.
+- The land's textures without their repeat (the same playtest: the grass showed the same 4 m and the road the same
+  6.4 m again and again into the distance). In the shader only (`VARY` in `gl.ts`, the material `varied` that
+  `stage-view.ts` gives the land, the road and the far land): the meshes and their texture coordinates are as they
+  were, as the reference holds them. The plane of a texture is cut into its tiles, and each tile draws its own piece:
+  moved by a whole number of texels, mirrored, and on the ground turned a quarter. The borders are bent by slow
+  waves (0.45 of a tile, two each way) and over the last 0.22 of a tile it gives way to the next, the brighter
+  texel first, so there is no square net and no soft band. A road's layer (`layerKinds` in `theme.ts`: any theme's
+  road) keeps u, which runs across it with its lanes: its tiles are cut along its length only and u is only
+  mirrored. One sample inside a tile, up to four in a corner, with the gradients of the coordinates as they were
+  (`textureGrad`), or every border would draw its smallest picture. The numbers are chosen. Seen from fixed places
+  (`?at=`) before and after: gravel, tarmac and snow roads, the grass beside them, Mars's ground (its rows of dark
+  specks are gone). Not seen: on a real graphics card, in motion, at night, the far land by itself.
+  Where the processor draws the picture (headless Chrome) it costs about a third of the pictures (32 against 46 in
+  16 s at 1280×720), nearly all of it `textureGrad`; the smoke's wait for the car to move, which was near its end
+  already, is twice as long. What it costs a graphics card was not measured.
 - Not done: a mark's edge is hard; marks do not fill with snow or fade with age; the
   snow and tarmac textures are as they were. (The sound was left as it was then; it has since changed — see "The
   tyres and the wind", above.)
