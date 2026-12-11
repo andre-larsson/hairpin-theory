@@ -1,15 +1,16 @@
 // What the HUD shows while the car is driven, as data: the call the car is coming to, with an arrow for a turn, and
-// the one after it; the speed and the gear; how far along the stage the car is; the clock, the last split and the
-// best; what the driver must hear now; and of the car's heat, charge and damage only what matters now. The page draws
-// it (src/ui/readout.ts). The keys and the gamepad's buttons are here too, by the device that drives. No DOM here, so
-// the tests can run it.
+// the one after it; the speed and the gear; how far along the stage the car is, on the stage's road unrolled into a
+// strip that runs up; the clock, the last split and the best; what the driver must hear now; and of the car's heat,
+// charge and damage only what matters now. The page draws it (src/ui/readout.ts). The keys and the gamepad's buttons
+// are here too, by the device that drives. No DOM here, so the tests can run it.
 
-import type { Note } from '../sim/stage.ts';
+import type { Note, Road } from '../sim/stage.ts';
 import type { Car, Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
 import type { KeyHint } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
+import { SPLIT_SHARES, stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
 import { damageText } from './damage.ts';
 import { heatOf } from './heat.ts';
 
@@ -87,7 +88,10 @@ export interface Hud {
   best: string;
   speed: string; gear: string;
   /** How far along the stage the car is, 0 to 1, and the splits' places on the same scale. */
-  progress: number; ticks: number[];
+  progress: number; ticks: readonly number[];
+  /** The stage's road unrolled into a strip that runs up (route.ts: stripOf), the same for the whole stage; the car's
+   *  place on it; and the way driven of the whole ("0.7 / 6.4 km"). */
+  strip: Strip; at: Point; distance: string;
   /** The car's heat, charge and damage, each only while it matters. */
   status: StatusLine[];
   /** What the driver must know now; `warn` when it is a warning (heat, the wrong way, stuck). */
@@ -96,8 +100,6 @@ export interface Hud {
 
 /** How long "go" stays up after GO, s. Chosen. */
 const GO_SHOWN = 0.9;
-/** The splits, a third and two thirds of the way (race.ts). */
-const TICKS = [1 / 3, 2 / 3];
 
 /** The gear as the HUD shows it: R, N, D in the electric car, else its number. */
 export const gearOf = (car: Seen): string => car.gear < 0 ? 'R' : car.gear === 0 ? 'N' : car.spec.powertrain === 'electric' ? 'D' : String(car.gear);
@@ -105,6 +107,27 @@ const countOf = (phase: string, count: number, clock: number): string =>
   phase === 'countdown' ? (count > 3 ? 'ready' : String(Math.ceil(count))) : phase === 'run' && clock < GO_SHOWN ? 'go' : '';
 const callText = (n: Note): string => n.sub ? `${n.text} · ${n.sub}` : n.text;
 const share = (x: number): number => Math.min(1, Math.max(0, x));
+
+/** "0.7 / 6.4 km": the way driven in tenths of a kilometre, cut down so that the whole shows at the finish and not
+ *  before it, and the stage's length. */
+export function distanceText(share: number, metres: number): string {
+  const all = Math.round(metres / 100), done = share >= 1 ? all : Math.min(all, Math.floor(share * metres / 100));
+  return `${(done / 10).toFixed(1)} / ${(all / 10).toFixed(1)} km`;
+}
+
+/** Each stage's strip, made once: the HUD is made every frame. */
+const strips = new WeakMap<Road, Strip>();
+/** The strip of a stage's road (route.ts: stripOf). */
+function stripFor(road: Road): Strip {
+  let s = strips.get(road);
+  if (!s) { s = stripOf(road); strips.set(road, s); }
+  return s;
+}
+/** The strip, where the car is on it and how far it has come, `progress` of the way. */
+const along = (road: Road, progress: number): Pick<Hud, 'progress' | 'ticks' | 'strip' | 'at' | 'distance'> => {
+  const strip = stripFor(road);
+  return { progress, ticks: SPLIT_SHARES, strip, at: stripAt(strip, progress), distance: distanceText(progress, strip.length) };
+};
 
 /** What the car's heat, charge and damage say now, where it matters: the tyres while cold or hot, a brake that fades, a
  *  motor that is held back, the battery always (it runs down as fuel does), and the damage once there is any. */
@@ -140,21 +163,21 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
     // over the line, the whole stage, wherever the run-off takes the car (past the road's end its place along the road
     // can be read off another part of the road)
-    progress: result ? 1 : share(raceProgress(race)), ticks: TICKS,
+    ...along(race.st, result ? 1 : share(raceProgress(race))),
     status: statusOf(car), message, warn,
   };
 }
 
-/** The HUD of a moment of a replay: the clock, the speed, the gear, how far along the stage the car is and the last
- *  split, as they were then. */
-export function replayHud(m: Moment, car: Seen, message: string): Hud {
+/** The HUD of a moment of a replay of a run on `road`: the clock, the speed, the gear, how far along the stage the car
+ *  is and the last split, as they were then. */
+export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hud {
   const at = m.result ?? m.splits[m.splits.length - 1];
   return {
     replay: true, count: countOf(m.phase, m.count, m.clock), call: '', arrow: null, next: '',
     clock: formatTime(m.clock),
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
-    progress: m.result === null ? share(m.progress) : 1, ticks: TICKS, status: [], message, warn: false,
+    ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false,
   };
 }
 

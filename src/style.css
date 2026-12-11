@@ -19,7 +19,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: var(--ink)
 main { position: fixed; inset: 0; pointer-events: none; }
 kbd { padding: 0 0.25rem; font: inherit; color: var(--frost); border: 1px solid var(--slate3); }
 
-/* The brief: the game's name, the run, the keys and the world, top left, before GO and while paused (main.brief) */
+/* The brief: the game's name, the run, the keys and the world, top left, while paused (main.brief) */
 #brief { position: absolute; left: 1.2rem; top: 1.2rem; max-width: min(34rem, calc(100% - 2.4rem)); padding: 0.9rem 1.2rem 1rem; background: color-mix(in srgb, var(--slate) 88%, transparent); border-left: 0.35rem solid var(--lime); }
 main:not(.brief) > #brief { display: none; }
 h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
@@ -32,7 +32,7 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 
 /* The HUD: no panels. Text stands on the picture with a soft halo of ink; frost for values, lime the one accent, hot
    for a warning, cold for what is too cold to give all it can. The call at the top, the clock top right, the speed
-   at the foot, the car's state bottom left, and the stage's progress as a hairline along the bottom edge; the middle
+   at the foot, the car's state bottom left, and the stage's progress as a thin strip up the left edge; the middle
    of the picture stays clear but for the count before GO. Type: 5, 3.4, 2.6, 2, 1.35, 1 and 0.75rem. */
 #hud { position: absolute; inset: 0; text-transform: uppercase; font-variant-numeric: tabular-nums; line-height: 1.2;
   text-shadow: 0 0 0.06em var(--ink), 0 0 0.18em color-mix(in srgb, var(--ink) 85%, transparent), 0 0 0.45em color-mix(in srgb, var(--ink) 60%, transparent), 0 0 1em color-mix(in srgb, var(--ink) 35%, transparent); }
@@ -67,9 +67,20 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .status b.long { white-space: normal; text-transform: none; }      /* the broken parts, which can be many */
 #hud .status b.hot { color: var(--hot); }      /* a brake that fades, a motor held back, tyres too hot, a low battery */
 #hud .status b.cold { color: var(--cold); }      /* tyres that are still cold, a cold battery */
-#hud .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 0.25rem; background: color-mix(in srgb, var(--ink) 60%, transparent); box-shadow: 0 -1px 0 var(--ink); }      /* an edge of ink, for a lime bonnet under it */
-#hud .progress .fill { position: absolute; inset: 0; background: var(--lime); transform-origin: left; transform: scaleX(var(--p, 0)); }
-#hud .progress .tick { position: absolute; top: -0.25rem; bottom: 0; left: calc(var(--at) * 100%); width: 2px; background: var(--frost); }
+/* the stage's progress, up the left edge between the brief and the car's state: the road unrolled, the start at the
+   foot and the finish at the top, the way driven in lime and the rest quiet, and the car a dot (src/ui/readout.ts).
+   Its sizes are in the strip's units, 100 of them its height. Put away while the brief is up, as the calls are. */
+#hud .stage { position: absolute; left: 2rem; top: 50%; transform: translateY(-50%); display: grid; justify-items: start; gap: 0.5rem; }
+main.brief #hud .stage { visibility: hidden; }
+#hud .strip { height: 20rem; width: auto; overflow: visible;
+  filter: drop-shadow(0 0 0.04rem var(--ink)) drop-shadow(0 0 0.15rem color-mix(in srgb, var(--ink) 60%, transparent)); }
+#hud .strip polyline { fill: none; stroke-width: 1.4; stroke-linejoin: round; }      /* round: the hairpins fold the line back */
+#hud .strip .rest { stroke: color-mix(in srgb, var(--frost) 70%, transparent); }
+#hud .strip .done { stroke: var(--lime); stroke-width: 1.8; }
+#hud .strip .tick { stroke: var(--frost); stroke-width: 1; }
+#hud .strip .finish .light { fill: var(--frost); }
+#hud .strip .finish .dark { fill: var(--ink); }
+#hud .strip .car { fill: var(--lime); stroke: var(--ink); stroke-width: 0.8; }
 /* The testing mode (?debug, or T): a panel on the right under the clock, for looking at the handling. A tool, not
    the game's look: small type on a plate of ink, numbers in columns. A bar grows from its middle, lime. */
 #probe { position: absolute; right: 2rem; top: 8.5rem; width: 20rem; max-width: calc(100% - 2rem); max-height: calc(100% - 10rem); overflow: hidden; padding: 0.6rem 0.8rem;

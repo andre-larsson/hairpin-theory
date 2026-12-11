@@ -2,9 +2,9 @@
 // pz, every DS m) and its gates, and to the race's rule for the splits, written out again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLATTEST, MAP, routeDrawing, routeOf, scaleBar, splitAt, type Point, type Route } from '../src/game/route.ts';
+import { FLATTEST, MAP, STRIP_WANDER, routeDrawing, routeOf, scaleBar, splitAt, stripAt, stripOf, type Point, type Route } from '../src/game/route.ts';
 import { MARS, MOON } from '../src/sim/environment.ts';
-import { COURSES, DS, LAND_STAGES, ROAD_STAGES, STAGES, otherWay, type Stage, type StageDef } from '../src/sim/stage.ts';
+import { COURSES, DS, LAND_STAGES, ROAD_STAGES, STAGES, otherWay, type Road, type Stage, type StageDef } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 
 const NORTH_CUT = STAGES[0]!, SWITCHBACKS = ROAD_STAGES[1]!, CRATER_RING = COURSES.find(d => d.id === 'crater-ring')!, COL = COURSES.find(d => d.id === 'col-descent')!;
@@ -195,4 +195,62 @@ test('the drawing: the road within a map 100 wide, as tall as the route or a fif
   const line: Point[] = [[0, 0], [10, 0], [10, 10]], [a, b] = splitAt(line, 1.25);
   assert.deepEqual(a, [[0, 0], [10, 0], [10, 2.5]]); assert.deepEqual(b, [[10, 2.5], [10, 10]]);
   assert.deepEqual(splitAt(line, -1), [line, []]);
+});
+
+// ---- the road unrolled into a strip, for the HUD ----
+
+/** A road of its own: n samples DS apart along it, at (x(i), z(i)), flat. Enough of a road for routeOf. */
+const madeRoad = (n: number, x: (i: number) => number, z: (i: number) => number): Road => {
+  const px = Float32Array.from({ length: n }, (_, i) => x(i)), pz = Float32Array.from({ length: n }, (_, i) => z(i));
+  const tx = px.map((_, i) => (px[Math.min(i + 1, n - 1)]! - px[Math.max(i - 1, 0)]!)), tz = pz.map((_, i) => (pz[Math.min(i + 1, n - 1)]! - pz[Math.max(i - 1, 0)]!));
+  return { n, startS: 0, finishS: (n - 1) * DS, px, py: new Float32Array(n), pz, tx, tz } as unknown as Road;
+};
+
+test('the strip runs up from the start line at its foot to the finish at its top, evenly along the road, both ends on its middle', () => {
+  each((name, st) => {
+    const strip = stripOf(st), n = strip.line.length;
+    assert.equal(strip.length, st.finishS - st.startS, name);
+    strip.line.forEach(([, y], k) => assert.ok(Math.abs(y - (100 - 100 * k / (n - 1))) < 1e-9, `${name}: sample ${k} at ${y}`));
+    assert.ok(Math.abs(strip.line[0]![0]) < 1e-3 && Math.abs(strip.line[n - 1]![0]) < 1e-3, `${name}: the ends on the middle`);
+    assert.ok(strip.line.every(([x]) => Math.abs(x) <= STRIP_WANDER + 1e-9), `${name}: within the wander`);
+    // the splits a third and two thirds of the way up (race.ts), and a place at a share of the way at that height
+    assert.deepEqual(strip.splits.map(p => +p[1].toFixed(9)), [+(200 / 3).toFixed(9), +(100 / 3).toFixed(9)], name);
+    assert.ok(dist(stripAt(strip, 0), strip.line[0]!) < 1e-9 && dist(stripAt(strip, 1), strip.line[n - 1]!) < 1e-9, `${name}: the ends`);
+    for (const share of [0.001, 0.25, 0.5, 0.77, 0.999]) assert.ok(Math.abs(stripAt(strip, share)[1] - 100 * (1 - share)) < 1e-9, `${name}: at ${share}`);
+  });
+});
+
+test('across, the strip is how far the road lies from the line between its ends, to the right of the way it runs, at one scale', () => {
+  each((name, st) => {
+    // a sample of the strip on every other road sample: strip sample k is road sample i0 + 2k
+    const [i0, i1] = ends(st), strip = stripOf(st, (i1 - i0) / 2 + 1), len = st.finishS - st.startS;
+    // the road's own distance from the line between the start line and the finish, seen from above with north up:
+    // to the right of the way from the one to the other is east of a road that runs north (x east, z south)
+    const ax = st.px[i0]!, az = st.pz[i0]!, dx = st.px[i1]! - ax, dz = st.pz[i1]! - az, d = Math.hypot(dx, dz);
+    const off = strip.line.map((_, k) => ((st.px[i0 + 2 * k]! - ax) * -dz + (st.pz[i0 + 2 * k]! - az) * dx) / d);
+    const most = Math.max(...off.map(Math.abs)), scale = Math.min(100 / len, STRIP_WANDER / most);
+    strip.line.forEach(([x], k) => assert.ok(Math.abs(x - off[k]! * scale) < 2e-3, `${name}: sample ${k}, ${x} against ${off[k]! * scale}`));
+    // a road that wanders far is drawn to the wander's edge; one that wanders little at the scale it has along
+    const widest = Math.max(...strip.line.map(([x]) => Math.abs(x)));
+    if (most * 100 / len > STRIP_WANDER) assert.ok(Math.abs(widest - STRIP_WANDER) < 1e-9, name); else assert.ok(Math.abs(widest - most * 100 / len) < 1e-6, name);
+  });
+  // the other way: the same strip turned end over end, and mirrored, as its right is the first way's left
+  const a = stripOf(stages.get('switchbacks')!), b = stripOf(stages.get('switchbacks the other way')!), n = a.line.length;
+  for (let k = 0; k < n; k++) assert.ok(Math.abs(a.line[k]![0] + b.line[n - 1 - k]![0]) < 1e-4, `sample ${k}: ${a.line[k]![0]} and ${b.line[n - 1 - k]![0]}`);
+});
+
+test('the strip of a road of its own: a bend to the east is to the right, one too wide is drawn narrower, and a loop goes by north', () => {
+  // 1 km north, bending out to the east by A and back: at one scale, A is A / 10 of the strip's 100
+  const n = 501, bend = (a: number): Road => madeRoad(n, i => a * Math.sin(Math.PI * i / (n - 1)), i => -i * DS), len = (n - 1) * DS;
+  const small = stripOf(bend(30), 101), west = stripOf(bend(-30), 101), wide = stripOf(bend(200), 101);
+  small.line.forEach(([x], k) => {
+    const shape = Math.sin(Math.PI * k / 100);
+    assert.ok(Math.abs(x - 30 * shape * 100 / len) < 1e-3, `sample ${k}: ${x}`);
+    assert.ok(Math.abs(west.line[k]![0] + x) < 1e-4, `sample ${k}: west is left`);
+    assert.ok(Math.abs(wide.line[k]![0] - STRIP_WANDER * shape) < 1e-3, `sample ${k}: ${wide.line[k]![0]}, drawn narrower`);
+  });
+  // a ring that ends where it starts, round to the east: no way from the start to the finish, so north stands for it,
+  // and the ring lies east of its start, as wide as the wander lets it be
+  const ring = madeRoad(n, i => 100 * (1 - Math.cos(2 * Math.PI * i / (n - 1))), i => -100 * Math.sin(2 * Math.PI * i / (n - 1)));
+  stripOf(ring, 101).line.forEach(([x], k) => assert.ok(Math.abs(x - STRIP_WANDER * (1 - Math.cos(2 * Math.PI * k / 100)) / 2) < 1e-3, `sample ${k}: ${x}`));
 });

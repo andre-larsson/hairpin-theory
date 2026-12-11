@@ -41,3 +41,10 @@ Not done: the splits are not marked on the profile, and nothing on the map says 
 Since the join: where everything is drawn (`routeDrawing` in `src/game/route.ts`: the fit into a map 100 wide, the
 two grounds' parts, the splits' ticks, the scale bar's share, the height's line) is numbers that `test/route.test.ts`
 holds; `src/ui/route.ts` only makes the elements from them.
+
+The HUD's progress (2026-12-11, `docs/notes/hud.md`) is the same road unrolled: `stripOf(road)` takes `routeOf` at
+`STRIP_SAMPLES` (201) samples and gives, up a strip 100 tall, the way along the road, and across it the road's distance
+from the line between its ends, at one scale or narrower (`STRIP_WANDER`); `stripAt` is the place a share of the way
+along. Drawn at one scale the courses on Earth's land would reach 3.6 (ridge-road) to 16 (mill-race) to a side, and
+crater-rim on the Moon's 29. Against 4001 samples, 201 put the line at most 0.13 of its units off (ridge-road), on every
+course both ways.

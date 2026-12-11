@@ -7,8 +7,8 @@
 // screen for each loop's tyres and spares, one for the service between the loops, and one for its result, in the
 // menu's frame. After a stage, V shows it again from its record (src/game/replay.ts), and the best run's car drives
 // beside the driver's as a ghost (src/game/ghost.ts). While the car is driven, the HUD (src/ui/hud.ts) shows the call,
-// the speed, the clock and what matters of the car; the brief, top left, shows the run, the keys (or the gamepad's
-// buttons, once a gamepad drives) and the world before GO and while paused.
+// the speed, the clock and what matters of the car, from the count before GO on; the brief, top left, shows the run,
+// the keys (or the gamepad's buttons, once a gamepad drives) and the world while paused.
 //
 //   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
@@ -565,7 +565,7 @@ function boot(query: URLSearchParams): void {
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
       view.draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
       m.events = []; m.snap = false;
-      if (!screen) hud.show(lastHud = replayHud(m, car, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
+      if (!screen) hud.show(lastHud = replayHud(m, car, r.rec.car.st, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
       lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
     } else {
       // slow motion (?slow): the simulation's clock goes slower than the page's, in ticks of the same length
@@ -585,8 +585,9 @@ function boot(query: URLSearchParams): void {
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;
     }
     probe.show(lastProbe);
-    // the brief, before GO and while paused, with the keys of what drives
-    const brief = !screen && !replay && (race.phase === 'countdown' || paused);
+    // the brief, while paused, with the keys of what drives; before GO the HUD has the picture to itself, as the user
+    // asked on 2026-12-11, so that the stage's progress is there from the count on
+    const brief = !screen && !replay && paused;
     panel.classList.toggle('brief', brief);
     if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill }));
     heard.length = 0;

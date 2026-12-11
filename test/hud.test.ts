@@ -9,7 +9,9 @@ import { STAGES, type Note } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { ELECTRIC, RALLY_CAR } from '../src/sim/vehicle.ts';
 import { autopilot } from './support.ts';
-import { BEND, arrowOf, doneHelp, drivingHelp, hintText, hudOf, pausedHelp, replayHelp, statusOf } from '../src/ui/hud.ts';
+import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, pausedHelp, replayHelp, replayHud, statusOf } from '../src/ui/hud.ts';
+import { stripAt } from '../src/game/route.ts';
+import { createRecording, createReplay, record } from '../src/game/replay.ts';
 
 const turn = (sev: number, dir: number): Note => ({ s: 0, s1: 10, kind: 'turn', dir, sev, text: `${sev} ${dir > 0 ? 'RIGHT' : 'LEFT'}`, sub: '', dist: 0, icon: 'turn', spoken: '' });
 const numbers = (text: string): number[] => text.match(/-?\d+(\.\d+)?/g)!.map(Number);
@@ -42,13 +44,18 @@ test('the HUD of a race: the count before GO, then the call the car comes to, th
   assert.equal(hudOf(race, '', false, null).count, '3');
   while (race.phase === 'countdown') raceStep(race, idle, STEP);
   assert.equal(hudOf(race, '', false, null).count, 'go');
-  const drive = autopilot(0.9);
+  const drive = autopilot(0.9), strip = hudOf(race, '', false, null).strip, len = race.st.finishS - race.st.startS;
   let seenCall = false, seenSplit = false;
   while (race.phase !== 'done') {
     raceStep(race, race.phase === 'run' ? drive(race) : idle, STEP); race.events.length = 0;
     const h = hudOf(race, 'a message', false, { time: 1, splits: [0.5, 0.75] });
     assert.equal(h.speed, String(Math.round(Math.abs(race.car.speedF) * 3.6)));
     assert.ok(h.progress >= 0 && h.progress <= 1);
+    // the stage's strip, made once, with the car on it as high up it as it has come, and the way driven in tenths of
+    // a kilometre, cut down
+    assert.equal(h.strip, strip);
+    assert.ok(Math.abs(h.at[1] - 100 * (1 - h.progress)) < 1e-9);
+    if (!race.result) assert.equal(h.distance, `${(Math.floor(h.progress * len / 100) / 10).toFixed(1)} / ${(len / 1000).toFixed(1)} km`);
     const first = race.called[0];
     if (!race.result && first) { seenCall = true; assert.equal(h.call, first.sub ? `${first.text} · ${first.sub}` : first.text); }
     if (!race.result && race.splits.length) {
@@ -62,6 +69,28 @@ test('the HUD of a race: the count before GO, then the call the car comes to, th
   assert.equal(done.call, `${place === 1 ? '1st' : place === 2 ? '2nd' : place === 3 ? '3rd' : place + 'th'} of ${race.result!.standings.length}`);
   assert.equal(done.split?.label, 'Finish'); assert.equal(done.split?.delta, '');
   assert.equal(done.arrow, null); assert.equal(done.next, '');
+  // over the line, the car at the top of the strip, and the whole stage driven
+  assert.equal(done.progress, 1); assert.deepEqual(done.at, stripAt(strip, 1)); assert.equal(done.distance, '6.4 / 6.4 km');
+});
+
+test('the way driven: in tenths of a kilometre, cut down, so that the whole shows only over the line', () => {
+  assert.equal(distanceText(0, 6400), '0.0 / 6.4 km');
+  assert.equal(distanceText(0.5, 6400), '3.2 / 6.4 km');
+  assert.equal(distanceText(0.999, 6400), '6.3 / 6.4 km');
+  assert.equal(distanceText(1, 6400), '6.4 / 6.4 km');
+  // a stage that is not a whole tenth long: its length rounded, and the way driven never more than it
+  assert.equal(distanceText(0.999, 2260), '2.2 / 2.3 km');
+  assert.equal(distanceText(1, 2260), '2.3 / 2.3 km');
+  assert.equal(distanceText(0.999, 2340), '2.3 / 2.3 km');
+});
+
+test('a replay\'s HUD has the run\'s strip, with the car on it as far along as the record has it', () => {
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true }), rec = createRecording(race.car), drive = autopilot(0.9);
+  const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
+  while (race.phase !== 'done' && race.time < 20) { raceStep(race, race.phase === 'run' ? drive(race) : idle, STEP); record(rec, race); race.events.length = 0; }
+  const replay = createReplay(rec), m = replay.seek(replay.last), h = replayHud(m, replay.car, race.st, '');
+  assert.equal(h.strip, hudOf(race, '', false, null).strip, 'the same strip as the run\'s');
+  assert.ok(m.progress > 0.05 && Math.abs(h.at[1] - 100 * (1 - m.progress)) < 1e-9, `${m.progress} of the way`);
 });
 
 test('the car\'s state shows only what matters: cold tyres, a battery, damage; nothing on the reference\'s car at rest', () => {

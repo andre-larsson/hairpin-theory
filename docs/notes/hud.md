@@ -26,10 +26,24 @@ warning, cold for what is too cold to give all it can.
 - Bottom left, each only while it matters (`statusOf`): the tyres while cold (blue) or too hot, a brake that fades, a
   motor that is held back, the battery always in the electric car (it runs down as fuel does), and the damage once
   there is any. The brakes' and the motors' heat in between are no longer shown.
-- Along the bottom edge: the stage's progress as a lime hairline, with ticks at the splits (a third and two thirds);
-  full from the result on.
-- In a replay: the clock, the speed, the gear, the progress and the last split, as `replayHud` takes them from the
-  record, and the replay's keys as its message.
+- Left, between the brief's place and the car's state, centred on the picture's height, from the count before GO on:
+  the stage's progress, since
+  2026-12-11, after a mockup the user gave (a vertical line from the start at the foot to the finish at the top,
+  `START`, `CP 1`, `CP 2`, `YOU` and a heading on it), made smaller and without the labels so that it does not draw the
+  eye from the road. It took the place of the lime hairline along the bottom edge. Above it the way driven, "0.7 /
+  6.4 km" (`distanceText`: tenths of a kilometre cut down, so the whole shows only over the line); under it the road
+  unrolled into a strip 20rem tall (`stripOf` in `src/game/route.ts`, made once for each stage, `stripFor`), the way
+  driven in lime and the rest in frost at 70%, the splits as ticks across it, the finish as a chequered band across
+  its top (two rows of six, after the user found a chequer of four too small at 2576×991),
+  and the car as a lime dot edged in ink. Full from the result on. Put away while the brief is up (paused), as the
+  calls are: on a narrow picture the brief, taller there, would run over its top.
+- The strip: up it, the way along the road at one scale; across it, how far the road lies to the right or the left
+  of the straight line from the start line to the finish (north where the two meet), at the same scale, or narrower
+  where it would reach more than `STRIP_WANDER` (5 of the strip's 100) to a side, as most courses would. So a
+  stage's wander and its hairpins show (switchbacks' lacets zigzag), and the dot goes up as the car goes along the
+  road, never down, unlike a map's, through a hairpin.
+- In a replay: the clock, the speed, the gear, the progress on the run's strip and the last split, as `replayHud`
+  takes them from the record, and the replay's keys as its message.
 
 Type: 5 (the count), 3.4 (the speed), 2.6 (the call, the gear), 2 (the clock), 1.35 (the call after, the message), 1
 and 0.75rem. Below 700 px wide the call, the speed and the gear are a step smaller, and the clock with its split goes to
@@ -38,7 +52,9 @@ the bottom right: at 390×844 a call such as "SQUARE RIGHT" ran into it at the t
 ## The brief, and the keys by the device
 
 The brief is the old panel's card, top left: the game's name, the run (`#status`), the keys and the world. It is up
-before GO and while paused (`main.brief`), and not while the car is driven, in a replay or after the result. The keys
+while paused (`main.brief`), and not before GO, while the car is driven, in a replay or after the result. Until
+2026-12-11 it was up before GO too; the user asked for the HUD, with the stage's progress, from the count on. So the
+keys are first seen paused, and the run's line (its stage, its length, a run for testing) only there. The keys
 are chips, as in the menu's foot. They are the keyboard's until a gamepad is touched (its stick past the dead zone, a
 trigger or a button), and the gamepad's from then until a key goes down (`device` in `src/main.ts`): `drivingHelp`,
 `pausedHelp`, `doneHelp` and `replayHelp` give both, and the messages that name keys (paused, after the result, stuck,
@@ -53,7 +69,13 @@ sits on the lead's end, it fits its box, and a left turn mirrors a right one; a 
 that `race.called` has first, the speed in km/h, the split against a best, and at the result the place; the car's state
 shows nothing on the reference's car at rest, cold tyres and the battery on the electric car, and the damage's words;
 the help's keys and buttons do not mix, and the result's line with the keys is the one the page said before. With the
-arrow's heading bent 5% and the tyres shown always, the tests failed.
+arrow's heading bent 5% and the tyres shown always, the tests failed. The progress: the race's HUD keeps one strip,
+puts the car on it as high as it has come and says the way driven in cut-down tenths, the result at the top, "6.4 /
+6.4 km"; a replay's HUD has the run's strip; `test/route.test.ts` holds the strip to the road's own samples (its
+distance from the line between the ends, written out again, at one scale), to the other way turned end over end and
+mirrored, and to roads made in the test (a bend to the east is to the right, one too wide is drawn at the wander's
+edge, a ring goes by north). With the strip's side turned, its wander 5% wider and the way driven rounded, the tests
+failed.
 
 Seen in headless Chrome at 1280×720 (`tools/shot.mjs`, pictures in `out/hud/`): Earth on snow (the halo keeps the
 frost text readable on white snow), Titan's orange sky with cold tyres and battery, the Moon from the cockpit (the speed
@@ -67,7 +89,19 @@ smoke drives with the keys and a made-up gamepad and reads the HUD as data: the 
 and paused from the gamepad, the HUD names its buttons ("Paused · Start: go on"). Not seen: a real gamepad, Firefox, a
 weak graphics card, Safari, a phone's own browser.
 
+The progress on the left, seen on 2026-12-11 in headless Chrome (pictures in `out/strip/`): north-cut at 1280×720
+and 1920×1080, frost-line on snow (the frost line reads on white snow by its halo), switchbacks on Mars with the
+electric car's state under it, col-descent from the cockpit (over the side window), north-cut from the bonnet (clear
+of the lime bonnet), ridge-road at 390×844, and the smoke's pictures: the first split (the dot on its tick), a replay
+under a dome near its finish, and paused, where it is put away; the result at 2560×1080, the dot on the chequer;
+and the count at 2576×991 ("ready", the brief no longer up, the strip there with its band of a finish). The smoke
+passed with the brief put away before GO (paused from the gamepad, the brief is up and names its buttons).
+At 1280×720 its line is about 3 px wide, 3.6 where driven; at first it was under 2 px and hard to see on dark ground.
+Not seen: 3440×1440 (headless Chrome's software drawing did not give the picture in 60 s), a real graphics card,
+Firefox.
+
 ## Not done
 
 - A HUD the driver can turn off or make fuller (the brakes' and the motors' heat always, as the old panel had them).
 - The distance a call has to the next ("100") is not shown; the co-driver says it.
+- The progress shows no rival and no ghost on the strip, and nothing of the road's height.

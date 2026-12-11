@@ -140,3 +140,50 @@ export function routeDrawing(route: Route): RouteDrawing {
   const [topFirst, topOther] = splitAt(top, cut);
   return { box: [-pad, -pad, 100 + 2 * pad, down * k + 2 * pad], road, other, splits, finish: onMap(route.finish), start: onMap(route.start), bar: { metres, share: metres / wide }, top, topFirst, topOther };
 }
+
+// ---- the road unrolled into a strip that runs up, for the HUD (src/ui/hud.ts, drawn by src/ui/readout.ts) ----
+
+/** Samples of the strip, evenly along the road: one every 50 m of a 10 km stage, every 11 m of a 2.2 km one. Chosen,
+ *  and measured against 4001 on every course both ways: the line is at most 0.13 of the strip's units off (ridge-road),
+ *  under a pixel on the HUD, where the strip is 20rem tall, 480 px at the most. */
+export const STRIP_SAMPLES = 201;
+/** How far the strip may reach to either side of its middle, in its own units, 100 of which are its height. A road
+ *  that wanders further from the straight line between its ends is drawn narrower across than along. Chosen by eye:
+ *  drawn at one scale, the courses on Earth's land would reach 3.6 (ridge-road) to 16 (mill-race) to a side, and
+ *  crater-rim on the Moon's 29, so most are drawn narrower. */
+export const STRIP_WANDER = 5;
+/** Its box, in its units: the strip with room round it for the marks (the finish's chequer, the car). */
+export const STRIP_BOX: readonly [number, number, number, number] = [-STRIP_WANDER - 3, -3, 2 * STRIP_WANDER + 6, 106];
+
+export interface Strip {
+  /** The road from the start line (y 100, the foot) to the finish (y 0, the top), evenly along it, and across it how
+   *  far it lies to the right (+x) or the left of the straight line from the start line to the finish: at the scale
+   *  it has along, or less, so that it keeps within STRIP_WANDER. */
+  line: Point[];
+  /** The splits' places on it. */
+  splits: Point[];
+  /** Metres from the start line to the finish. */
+  length: number;
+}
+
+/** A stage's road unrolled into a strip. North up stands in for the line between the ends where they meet. */
+export function stripOf(road: Road, samples = STRIP_SAMPLES): Strip {
+  const r = routeOf(road, samples), n = r.line.length / 2, length = road.finishS - road.startS;
+  const [sx, sy] = r.start, chord = Math.hypot(r.finish[0] - sx, r.finish[1] - sy) * r.scale;
+  // the way from the start line to the finish, with y down: its right is (−uy, ux), east when it runs north
+  const [ux, uy] = chord >= 1 ? [(r.finish[0] - sx) / chord * r.scale, (r.finish[1] - sy) / chord * r.scale] : [0, -1];
+  const off: number[] = [];
+  for (let k = 0; k < n; k++) off.push(((r.line[k * 2]! - sx) * -uy + (r.line[k * 2 + 1]! - sy) * ux) * r.scale);
+  const most = Math.max(...off.map(Math.abs)), across = Math.min(100 / length, most > 0 ? STRIP_WANDER / most : Infinity);
+  const line = off.map((o, k): Point => [o * across, 100 - 100 * k / (n - 1)]);
+  const strip: Strip = { line, splits: [], length };
+  strip.splits = SPLIT_SHARES.map(share => stripAt(strip, share));
+  return strip;
+}
+
+/** The place on a strip `share` of the way from the start line to the finish, between the two samples round it. */
+export function stripAt(strip: Strip, share: number): Point {
+  const { line } = strip, f = Math.min(Math.max(share, 0), 1) * (line.length - 1), i = Math.min(Math.floor(f), line.length - 2), t = f - i;
+  const a = line[i]!, b = line[i + 1]!;
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
