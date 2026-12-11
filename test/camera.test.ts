@@ -487,3 +487,27 @@ test('a picture wider than 16:9 is shaken less, so that its side edges move as a
     assert.ok(most > 0.2 * SHAKE.pitch, `${mode}: turned up to ${most} rad`);
   }
 });
+
+test('the driver\'s field of view widens the chase camera, the cockpit and the bonnet by its degrees, and moves nothing', () => {
+  // the lenses as built, written out again: the chase camera 60° and a fifth of a degree for each m/s to 72°, the
+  // cockpit 68°, the bonnet 64°; the cameras beside the road keep theirs, which hold the car at one size
+  const built = { chase: (v: number): number => 60 + Math.min(12, v / 5), cockpit: (): number => 68, bonnet: (): number => 64 } as const;
+  for (const speed of [0, 20, 80]) for (const wider of [-20, -5, 0, 10, 20]) {
+    const car = carAt(400, speed);
+    for (const mode of REPLAY_CAMERAS) {
+      const as = createChaser().follow(car, mode, look(0.4, -0.1), 1 / 60, true), s = createChaser().follow(car, mode, look(0.4, -0.1), 1 / 60, true, false, 1, WIDE, wider);
+      assert.equal(s.fov, mode === 'trackside' ? as.fov : built[mode](speed) + wider, `${mode} at ${speed} m/s, ${wider}°`);
+      assert.deepEqual([s.eye, s.at, s.up, s.near], [as.eye, as.at, as.up, as.near], `${mode}: the shot is where it was`);
+    }
+  }
+  // and through a hit: the arm, the neck and the shake move as they did, frame by frame
+  for (const mode of ['cockpit', 'chase'] as const) {
+    const cars = [moving(), moving()], ch = [createChaser(), createChaser()], wider = [0, 15];
+    cars.forEach((c, i) => { setVel(c, vscale3(c.fwd, 10)); ch[i]!.follow(c, mode, AHEAD, 1 / 60, true, false, 1, WIDE, wider[i]); setVel(c, [0, 0, 0]); });
+    for (let frame = 0; frame < 60; frame++) {
+      const [a, b] = ch.map((x, i) => x.follow(cars[i]!, mode, AHEAD, 1 / 60, false, false, 1, WIDE, wider[i])) as [Shot, Shot];
+      assert.deepEqual([b.eye, b.at, b.up], [a.eye, a.at, a.up], `${mode} at ${frame}`);
+      assert.equal(b.fov, a.fov + 15);
+    }
+  }
+});

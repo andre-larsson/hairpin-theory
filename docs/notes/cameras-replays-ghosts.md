@@ -153,6 +153,42 @@ the car came down elsewhere, so it shows little. `npm run smoke` ran clean. The 
 chase scene on LHS 1140 b at 9.5 and 10.5 s, the car framed as before and the picture level. Not looked at: either in motion (a still cannot show a
 shake or a swing), a real tree hit in the browser, the angles and the strengths by eye: they are to be tuned.
 
+### The field of view
+
+As the user asked on 2026-12-11 ("add a FOV slider"). A camera's field of view is the picture's height in degrees, as
+three.js's camera takes it; the width follows from the window's shape, so a wider window sees more to the sides at
+the same setting (the cockpit's 68° is 101° across at 16:9, 116° at 3440×1440, and 35° on a phone upright at
+390×844). The cameras as built, all chosen: the chase camera 60°, and a fifth of a degree more for each m/s to 72°
+at 60 m/s; the cockpit 68°; the bonnet 64°; the cameras beside the road a long lens that keeps about 14 m of road in
+the picture's height (7° to 55°).
+
+- The driver sets it (FOV, under Camera on the hub, `src/game/prefs.ts`): Standard, and 5° to 20° more or fewer by
+  5°, added to the chase camera's, the cockpit's and the bonnet's (`follow`'s `wider` in `camera.ts`), so the chase
+  camera still widens with speed. In the cockpit that is 48° to 88° high (at 88°, 120° across at 16:9 and 133° at
+  3440×1440). One number in degrees for the three rather than one field of view for all, as they differ; the steps
+  and the range are chosen. The cameras beside the road keep their lens, which holds the car at one size, and the
+  film (`src/film.ts`) keeps its own. It is kept with the shake, under the same key and outside the choice: in no
+  address and no key of a best time, and changing it rebuilds nothing. A store from before it, with the shake
+  only, keeps its shake.
+- Nothing else moves: the eye, where it looks, the arm, the neck and the shake are as they were. The shake's angles
+  are the camera's own, so with a narrower view a hit moves the middle of the picture further across the screen (by
+  1/tan of half the view), as a longer lens does, and with a wider one less; the roll moves the edges as before. It
+  was left so.
+
+Looked at in headless Chrome on 2026-12-11 (`tools/shot.mjs`, `?camera=cockpit&at=1200&auto=0.9`, set on the hub
+over the run): the cockpit at 1280×720 at 48°, 68° and 88°, and at 3440×1440 at 88°: the cabin's shell holds at the
+edges at the widest, the roof and the cage across the top and the doors at the sides; at 3440×1440 the corner at
+the lower right is the handbrake's red handle, about 70° to the right of the eye. The chase camera at 40° and 80°
+and the bonnet at 44° and 84°, at 1280×720, the car standing at the start (so the chase camera's widening with the
+speed was seen in the test only). The hub at −20° and +10°, the chase camera going round the car behind it.
+`npm run smoke`: the picture behind the menu over a paused run from 60.68° to 70.68° high as the row stepped to
++10°. Not looked at: a replay's cameras at the ends of the range, and any of it by a driver on a real screen.
+
+Not done: a field of view true to the screen (one that shows the road as large as the window over it would, for a
+screen at arm's length: about 27° high for a 27-inch 16:9 or a 34-inch 21:9 screen 0.7 m from the eye, by
+arithmetic, 2·atan(0.168 m / 0.7 m)) is narrower than the narrowest step, and is not offered; nor one setting for
+each camera.
+
 ## The cabin
 
 `buildCockpit` in `models.ts`. The body's panels are drawn from outside only, so from inside there is nothing of
@@ -307,7 +343,11 @@ setting: at 0.5 and 1.5 the picture turned 0.5 and 1.5 times as far as at 1, to 
 between the shots' axes, at Off not at all, and the eye the same at each; the picture's width: the roll's movement
 at the side edges, half the width times the share, the same as 16:9's for 2560×1080, 3440×1440, 32:9 and 4:1, and
 the whole share for a phone upright, 4:3, 16:10 and 1720×1440; through the camera, at 3440×1440 the picture turned
-16:9 over its width of what it does at 16:9, at 1720×1440 the same, and at 50% half of that, to 2%), `test/glass.test.ts` (each pane at
+16:9 over its width of what it does at 16:9, at 1720×1440 the same, and at 50% half of that, to 2%; the driver's
+field of view: each camera's field of view against its lens written out again, at 0, 20 and 80 m/s and from 20°
+fewer to 20° more, with the cameras beside the road as they were, and the eye, where it looks, up and the near
+plane the same; through a hit, from the cabin and the chase camera, the shot the same frame by frame but for its
+field of view), `test/glass.test.ts` (each pane at
 corners of the cabin's shell, the shell open over it, facing the driver, inside the body and 12 mm inside the
 body's own pane, for every car; what a pane mirrors against Fresnel's equations; the driver's look through the
 screen, under the band, with nine tenths or more let through; streaks in, across and out of the cabin; the wiper
@@ -317,7 +357,8 @@ off, a stop that keeps the speed going into it, the neck's axis along the car th
 the frame's seconds and not the tick's, the shake not squared, the roll the wrong way, the landing read at the last
 frame of the flight, or straight down and not across the ground, the ground's facing the wrong way, a shake when
 calm, the driver's setting applied to the shake's strength and so turning the picture by its square; the share
-for the width by its square root, a narrower picture shaken more, and the width left out in the camera; a pane 1 cm off, one face of glass instead of two, the screen left out of the
+for the width by its square root, a narrower picture shaken more, and the width left out in the camera; the
+bonnet's field of view left as built, and the cameras beside the road widened too; a pane 1 cm off, one face of glass instead of two, the screen left out of the
 shell, the wipe 10 ms late, a wiper that clears nothing, a film of depth 0.012.
 
 `npm run smoke` shows a run again with V, goes through its cameras, stops it, takes it back, runs it to its end and

@@ -32,13 +32,18 @@ and while paused: the HUD (`hud.md`).
   day, each with what is chosen. ← → step through each where that makes sense (the five worlds as they are, a time
   trial's stages, the cars, the presets of the setup, the weather and the hours); Enter opens the row's screen. The
   card is the stage: its route, its length and ground, the car, the best time with it, and the world in one line.
-  Under them, headed Camera, Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by
-  quarters on a gauge with 100% marked, stepped with ← →, Enter or a click (`cameras-replays-ghosts.md`, The arm,
-  the neck and the shake). It is the page's and not the choice's (`src/game/prefs.ts`): the state holds it apart
-  from what Esc puts back, the page keeps it in the browser's storage when it changes, and the foot, the address
-  and the picture behind do not change with it. It is on the hub so that it can be set over a paused run and
-  RESUME goes on with it. "Camera shake" in one label was cut short where the row is lit at 1280×720 (its ◂ ▸
-  and gauge take the room), so the heading says what it shakes.
+  Under them, headed Camera, FOV: the field of view of the cameras that follow the car, Standard and 5° to 20°
+  more or fewer from top to bottom, on a gauge of nine with Standard marked (`cameras-replays-ghosts.md`, The field
+  of view); and Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by quarters on a gauge
+  with 100% marked (The arm, the neck and the shake). Each is stepped with ← →, Enter or a click, and stops at its
+  ends. They are the page's and not the choice's (`src/game/prefs.ts`): the state holds them apart from what Esc
+  puts back, the page keeps them in the browser's storage when they change, and the foot and the address do not
+  change with them. The picture behind the menu takes the field of view as it steps, so the driver sees what it
+  does (over a paused run, through the camera that was driving); the shake shows only in a hit. They are on the
+  hub so that they can be set over a paused run and RESUME goes on with them. "Camera shake" in one label was cut
+  short where the row is lit at 1280×720 (its ◂ ▸ and gauge take the room), so the heading says what it shakes;
+  "Field of view" would be cut beside its gauge of nine whether lit or not, so the label is FOV and the card's note
+  says it in words.
 - Event: the time trial, the rallies, the stage of the day. The card says what each is.
 - World: the chart of the worlds fills the screen, with the card over its right side. ← → go through the worlds by
   their distance, ↑ ↓ to the custom world and back; a click on a body focuses it and a second click is Enter. On a
@@ -71,7 +76,7 @@ knows and the menu does not: today, whether something is behind the menu, the be
 
 The state keeps the choice, the preset, the driver's own setup, the custom world and the time trial's stage, and a
 stack of these as they were when each screen was opened; and apart from them the driver's settings for the page
-(the camera's shake), which `openMenu` is given and the page keeps when a key changes them. On a screen where the driver chooses one thing (event,
+(the cameras' field of view and shake), which `openMenu` is given and the page keeps when a key changes them. On a screen where the driver chooses one thing (event,
 world, stage, car) Enter keeps it and Esc leaves it as it was. On a screen where the driver sets things (custom
 world, own stage, setup) every change is kept; Enter there (and DONE) goes back to the hub, and Esc goes back one
 screen. A click on a row that steps steps it; a click elsewhere is Enter.
@@ -113,14 +118,18 @@ the cars and the weather from the hub; the lists to choose one from (stages, dom
 card's bars); the event screen, the time trial's stage kept through a rally, the stage of the day struck where it
 cannot be driven, and a rally's stages to read only; the map's order and the custom world; the setup's presets, the
 recommendation that follows the world, an address that keeps a steep wing as the driver's own on the Moon, and the
-wing's gauge; a stage of your own; the camera's shake (its steps and gauge, stopping at its ends, the choice and
-the foot the same as it steps, kept through Esc on a screen that puts the choice back, opened on what the page
-kept, and from a share between the steps to the next); and 1500 random keys and clicks, after each of which the
-screen has its focus on one of its rows, the stack is as deep as the screen, the choice resolves, a recommended
-preset is the recommendation, and the shake is one of its steps. `test/prefs.test.ts`: the shake kept and read back
-at each step under one key, and a first visit's where there is no store, nothing in it or not a step. With an error
-put in on purpose each failed: the shake's step made through the choice, the row going round past its ends, any
-number read back from the store.
+wing's gauge; a stage of your own; the camera's shake and the field of view (their steps and gauges, stopping at
+their ends, the choice, the foot and the other setting the same as one steps, kept through Esc on a screen that
+puts the choice back, opened on what the page kept, and from a number between the steps to the next); and 1500
+random keys and clicks, after each of which the screen has its focus on one of its rows, the stack is as deep as the
+screen, the choice resolves, a recommended preset is the recommendation, and the shake and the field of view are
+each one of their steps. `test/prefs.test.ts`: the two kept and read back at each pair of steps under one key; a
+first visit's where there is no store, nothing in it or not a step; and each read on its own, so a store from before
+the field of view (only the shake) keeps its shake, and one setting that is not a step leaves the other as it was
+kept. With an error put in on purpose each failed: the shake's step made through the choice, the row going round
+past its ends, any number read back from the store; for the field of view, the step going round past its ends, a
+step that puts the shake back as it was on a first visit, any number read back, and one setting that is not a step
+dropping both.
 
 Seen in headless Chrome (`tools/shot.mjs`), at 1280×720 and 390×844: the hub, the event, the map, the custom world,
 the stage, the stage of your own, the car, the setup, a rally's tyres (`?rally=forest-hills`) and a paused run's hub
@@ -156,6 +165,14 @@ and at 2560×1080, a window of an ultrawide's shape, where the type is larger an
 lines just above the foot (the first note, of five lines, ran under it, so it was cut to that). `npm run smoke`
 sets it to 75% over a run, sees it kept in the browser's storage with the foot and the address as they were, and
 the page loaded again opening with 75%.
+
+The field of view, seen in headless Chrome on 2026-12-11 (`tools/shot.mjs`): the hub at 1280×720 with the row lit
+at +10° and at −20° (the picture behind the menu, the camera going round the car, wider and narrower with it), at
+2560×1080, where the card holds the note's three lines just above the foot (a first note of four lines at 1280×720
+was cut to that), and at 390×844, where the row and its gauge fit (the card is under the list; its note there was not looked at). `npm run smoke`
+sets it to +10° over a run and sees the picture behind the menu 10° higher at once
+(`window.hairpin.fov()`), the two settings kept in the browser's storage as `{"fov":10,"shake":0.75}` with the foot
+and the address as they were, and the page loaded again opening with both.
 
 Fixed after a review: a struck row does not step (on Earth the set up row changed the best time's key); a number
 between the steps (`?mass=1.1`, `?gravity=4.2`) is shown and steps to the step past it; more air on a world with none

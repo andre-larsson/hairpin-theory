@@ -50,6 +50,9 @@ export interface Frame {
   /** How far a hit or a landing turns the picture, as a share of what camera.ts sets: the driver's setting
    *  (game/prefs.ts); 1 if not given. On a picture wider than 16:9 the camera turns it down further (shakeForWidth). */
   shake?: number;
+  /** Degrees more (or fewer) of view from top to bottom for the cameras that follow the car: the driver's setting
+   *  (game/prefs.ts); 0 if not given. */
+  fov?: number;
   /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
    *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
    *  that would otherwise move on its own. */
@@ -65,6 +68,8 @@ export interface View {
   resize(): void;
   /** How many geometries and textures the graphics card holds: a stage that is replaced must free its own. */
   memory(): { geometries: number; textures: number };
+  /** The field of view of the picture last drawn, degrees from top to bottom: for tools/smoke.mjs. */
+  fov(): number;
 }
 
 /** Throws when the browser has no WebGL 2. */
@@ -144,7 +149,7 @@ export function createView(canvas: HTMLCanvasElement): View {
         camera.position.copy(f.eye.position); camera.quaternion.copy(f.eye.quaternion);
         if (camera.fov !== f.eye.fov || camera.near !== f.eye.near) { camera.fov = f.eye.fov; camera.near = f.eye.near; camera.updateProjectionMatrix(); }
       } else {
-        const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap, f.calm, f.shake, camera.aspect);
+        const shot = chaser.follow(f.car, f.camera, f.look, f.dt, f.snap, f.calm, f.shake, camera.aspect, f.fov);
         camera.position.set(shot.eye[0], shot.eye[1], shot.eye[2]); camera.up.set(shot.up[0], shot.up[1], shot.up[2]); camera.lookAt(shot.at[0], shot.at[1], shot.at[2]);
         if (camera.fov !== shot.fov || camera.near !== shot.near) { camera.fov = shot.fov; camera.near = shot.near; camera.updateProjectionMatrix(); }
       }
@@ -191,6 +196,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       renderer.render(scene, camera);
     },
     memory: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
+    fov: () => camera.fov,
     resize() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;

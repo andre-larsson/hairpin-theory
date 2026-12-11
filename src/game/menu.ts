@@ -3,8 +3,8 @@
 // it. The page (src/main.ts) hands it what it cannot know: today's date, whether a run is in progress behind it, the
 // best times and the stages' routes; src/ui/menu.ts draws a screen. Nothing here needs a browser.
 //
-//   hub     the choice, a row for each part of it, and START; and under them the camera's shake, which is the page's
-//           and not the choice's (prefs.ts)
+//   hub     the choice, a row for each part of it, and START; and under them the cameras' field of view and shake,
+//           which are the page's and not the choice's (prefs.ts)
 //   event   a time trial, a rally, or the stage of the day
 //   map     the worlds on a chart (atlas.ts), and a world of the driver's own off it
 //   custom  that world: the world it is based on, and its gravity, its air and its temperature
@@ -31,7 +31,7 @@ import {
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { DEFAULT_PREFS, SHAKE_STEPS, shakeName, type Prefs } from './prefs.ts';
+import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, type RallyDef } from './rally.ts';
 import { RIVALS } from './rivals.ts';
@@ -311,7 +311,8 @@ function presets(s: MenuState): Preset[] {
   const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0 });
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
-// short, so that the card holds it under a stage's route on a wide screen (at 2560×1080 the type is larger)
+// short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
+const FOV_NOTE = 'The field of view from top to bottom, in the chase camera, the cockpit and the bonnet: 68° in the cockpit as standard.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
 
 const PRESET_NOTES: Record<Preset, string> = {
@@ -325,7 +326,18 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const events = eventItems(s, ctx), e = events.findIndex(i => i.id === eventOf(c));
   const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r), st = stages.findIndex(i => i.id === stageId(c));
   const ps = presets(s), car = row('car'), weather = row('weather'), hour = row('hour');
-  const world = WORLDS.indexOf(r.home), shakeAt = SHAKE_STEPS.indexOf(s.prefs.shake);
+  const world = WORLDS.indexOf(r.home);
+  /** A setting of the page's, on a gauge of its steps; from a value between them, ← → go to the step past it that way. */
+  const setting = <K extends keyof Prefs>(k: K, steps: readonly number[]): Pick<Line, 'gauge' | 'step'> => {
+    const at = steps.indexOf(s.prefs[k]);
+    return {
+      gauge: { steps: steps.length, at, built: steps.indexOf(DEFAULT_PREFS[k]) },
+      step: d => {
+        const x = steps[at >= 0 ? at + d : d > 0 ? steps.findIndex(y => y > s.prefs[k]) : steps.findLastIndex(y => y < s.prefs[k])];
+        return x === undefined ? null : { ...s, prefs: { ...s.prefs, [k]: x } };
+      },
+    };
+  };
   return [
     ...(ctx.running ? [line({ id: 'resume', label: 'Resume', enter: () => ({ state: s, act: 'resume' }), note: 'Back to the run, where it was.' })] : []),
     line({ id: 'start', label: 'Start', action: true, enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'Drives this choice: the run behind the menu ends.' : '' }),
@@ -343,15 +355,9 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
-    line({
-      id: 'shake', label: 'Shake', value: shakeName(s.prefs.shake), group: 'Camera', note: SHAKE_NOTE,
-      gauge: { steps: SHAKE_STEPS.length, at: shakeAt, built: SHAKE_STEPS.indexOf(DEFAULT_PREFS.shake) },
-      // from a share between the steps, to the step past it that way
-      step: d => {
-        const x = SHAKE_STEPS[shakeAt >= 0 ? shakeAt + d : d > 0 ? SHAKE_STEPS.findIndex(y => y > s.prefs.shake) : SHAKE_STEPS.findLastIndex(y => y < s.prefs.shake)];
-        return x === undefined ? null : { ...s, prefs: { ...s.prefs, shake: x } };
-      },
-    }),
+    // "Field of view" in the label is cut short beside its gauge at 1280×720; the note says it in words
+    line({ id: 'fov', label: 'FOV', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting('fov', FOV_STEPS) }),
+    line({ id: 'shake', label: 'Shake', value: shakeName(s.prefs.shake), note: SHAKE_NOTE, ...setting('shake', SHAKE_STEPS) }),
   ];
 }
 /** A world as it is: a course on a landform stays chosen only on its own world. */

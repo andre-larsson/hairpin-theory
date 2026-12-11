@@ -112,7 +112,7 @@ try {
   if (!query) {
     // a bare address opens on the menu's hub, on START, with the first stage chosen and its route on the card
     const first = await menu();
-    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,weather,hour,shake' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,weather,hour,fov,shake' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
       problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');
@@ -191,7 +191,7 @@ try {
     const clock = () => cell('clock');
     const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
     await evaluate('void (window.__car = window.hairpin.car())');
-    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 10) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
+    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 11) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
     if (await evaluate(`getComputedStyle(document.querySelector('#hud')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
@@ -199,15 +199,20 @@ try {
     const went = await until('the clock to go on after RESUME', async () => { const c = await clock(); return /^\d\d:\d\d\.\d$/.test(c) && c > read && c; }, 60);
     if (!/^\d\d:\d\d\.\d$/.test(read) || !await evaluate('window.__car === window.hairpin.car()')) problems.push(`RESUME started another race: the clock was at ${read}, then ${went}`);
     if (Math.abs(await place() - stood) > 30) problems.push('RESUME did not go on with the race that was behind the menu: the car is ' + (await place()) + ' m from the middle, not ' + stood);
-    // the camera's shake, the hub's last row, over the run: ← makes it 75%, which the page keeps, and the choice and
-    // the address stay as they were (the page loaded again has it: below)
+    // the cameras' field of view and shake, the hub's last rows, over the run: → → makes the view 10° wider, which the
+    // picture behind the menu takes at once (the run is still, so the chase camera's speed is too), and ← makes the
+    // shake 75%; the page keeps both, and the choice and the address stay as they were (the page loaded again has
+    // them: below)
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
-    const search = await evaluate('location.search'), foot = (await menu()).footer;
+    const search = await evaluate('location.search'), foot = (await menu()).footer, fov = await evaluate('window.hairpin.fov()');
+    await focusOn('fov'); await keysIn('ArrowRight'); await keysIn('ArrowRight');
+    await until('→ → on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '+10°', 20);
+    const wider = await until('the picture behind the menu 10° wider', async () => { const f = await evaluate('window.hairpin.fov()'); return f === fov + 10 && f; }, 20);
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"shake":0.75}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the camera's shake is not kept apart from the choice: ${kept}; "${shaken.footer}"`);
-    console.log(`shake  set to ${shaken.rows.find(r => r.id === 'shake').value} over the run, kept as ${kept}; the choice as it was`);
+    if (kept !== '{"fov":10,"shake":0.75}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    console.log(`camera the field of view set to ${shaken.rows.find(r => r.id === 'fov').value} over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     await keysIn('Escape'); await until('Esc to go back to the run', async () => !(await menu()), 20);
     // a choice with a run behind the menu changes nothing in the picture until it is driven
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
@@ -488,14 +493,16 @@ try {
     }
   }
   if (!query) {
-    // the page loaded again has the camera's shake as it was set above; → puts it back
+    // the page loaded again has the cameras' field of view and shake as they were set above; ← ← and → put them back
     await send('Page.navigate', { url: site });
     const again = await until('the hub loaded again', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 100);
-    const was = again.rows.find(r => r.id === 'shake')?.value;
-    if (was !== '75%') problems.push('the page loaded again does not have the camera\'s shake as it was set: ' + was);
+    const was = ['fov', 'shake'].map(id => again.rows.find(r => r.id === id)?.value).join(', ');
+    if (was !== '+10°, 75%') problems.push('the page loaded again does not have the cameras\' settings as they were set: ' + was);
+    await focusOn('fov'); await keysIn('ArrowLeft'); await keysIn('ArrowLeft');
+    await until('← ← on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === 'Standard', 20);
     await focusOn('shake'); await keysIn('ArrowRight');
     await until('→ on the camera\'s shake', async () => (await menu())?.rows.find(r => r.id === 'shake')?.value === '100%', 20);
-    console.log(`shake  the page loaded again has ${was}; put back to ${await evaluate(`localStorage.getItem('hairpin-theory/prefs')`)}`);
+    console.log(`camera the page loaded again has ${was}; put back to ${await evaluate(`localStorage.getItem('hairpin-theory/prefs')`)}`);
     // a short film (src/film.ts, tools/film.mjs), small: a frame of its first shot, of its second and of its title, each a PNG
     await send('Page.navigate', { url: site + '?film&size=480x270&fps=30&scenes=earth,moon&seconds=2&title=6' });
     const film = await until('the film\'s scenes', async () => JSON.parse(await evaluate('window.film ? JSON.stringify({ ...window.film, frame: 0, piece: 0 }) : ""') || 'null'), 200);

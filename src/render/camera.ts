@@ -216,15 +216,17 @@ export interface Chaser {
    *  stills the arm, the head and the shake. `calm`, for a driver who asks for less motion: the arm does not swing past
    *  where it rests, the head stays still in the seat, and nothing shakes. `shake`, the driver's setting (game/prefs.ts):
    *  a hit or a landing turns the picture by this share of `SHAKE`'s angles, 1 if not given, and by less on a picture
-   *  wider for its height than `WIDE` (`aspect`, WIDE if not given: shakeForWidth); the eye stays where it is. */
-  follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number, aspect?: number): Shot;
+   *  wider for its height than `WIDE` (`aspect`, WIDE if not given: shakeForWidth); the eye stays where it is. `wider`,
+   *  the driver's setting too: degrees more (or fewer) of view from top to bottom, from the chase camera, the cockpit
+   *  and the bonnet, 0 if not given; a camera beside the road keeps the lens that holds the car at one size. */
+  follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number, aspect?: number, wider?: number): Shot;
 }
 
 export function createChaser(): Chaser {
   const g = {} as Ground;
   let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]);
   return {
-    follow(car, mode, look, dt, snap, calm = false, setting = 1, aspect = WIDE) {
+    follow(car, mode, look, dt, snap, calm = false, setting = 1, aspect = WIDE, wider = 0) {
       const P = car.pos;
       if (snap || last !== mode) { m = mountAt(car.vel); sh = shakeAt(car.vel); }
       jolt(sh, car, dt, () => groundFacing(car, g));
@@ -249,7 +251,7 @@ export function createChaser(): Chaser {
         shot = {
           eye: [ex, Math.max(P[1] + 2.0 + r[1] - dist * Math.sin(tilt), (gh === gh ? gh : -1e9) + 0.7), ez],
           at: [P[0] + dx * 5 + r[0], P[1] + 0.7 + r[1], P[2] + dz * 5 + r[2]], up: [0, 1, 0],
-          fov: 60 + Math.min(12, car.speed * 0.2), near: 0.3,
+          fov: 60 + Math.min(12, car.speed * 0.2) + wider, near: 0.3,
         };
         shot = turned(shot, shake);
       } else if (mode === 'cockpit') {
@@ -259,10 +261,10 @@ export function createChaser(): Chaser {
         if (calm) m = mountAt(car.vel);
         else sway(m, car.vel, [car.right, car.up, vscale(car.fwd, -1)], NECK, dt);
         const eye = inCar(car, vadd(SEAT, m.x)), d = gaze(car, look, 0.07);
-        shot = turned({ eye, at: vadd(eye, vscale(d, 10)), up: [car.up[0], car.up[1], car.up[2]], fov: 68, near: 0.12 }, shake);
+        shot = turned({ eye, at: vadd(eye, vscale(d, 10)), up: [car.up[0], car.up[1], car.up[2]], fov: 68 + wider, near: 0.12 }, shake);
       } else if (mode === 'bonnet') {
         const eye = inCar(car, BONNET), d = gaze(car, look, 0.09);
-        shot = { eye, at: vadd(eye, vscale(d, 10)), up: vnorm(vadd(vscale(car.up, 0.7), [0, 0.3, 0])), fov: 64, near: 0.2 };
+        shot = { eye, at: vadd(eye, vscale(d, 10)), up: vnorm(vadd(vscale(car.up, 0.7), [0, 0.3, 0])), fov: 64 + wider, near: 0.2 };
       } else {
         // a long lens that keeps the car as large as it was: about 14 m of the road from top to bottom
         const eye = postOf(car.st, car.s), far = Math.hypot(P[0] - eye[0], P[1] - eye[1], P[2] - eye[2]);
