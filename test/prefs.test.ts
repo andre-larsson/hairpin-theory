@@ -17,9 +17,9 @@ test('the field of view and the shake are kept and read back at each step, under
   FOV_STEPS.forEach((x, i) => { if (i) assert.equal(x - FOV_STEPS[i - 1]!, 1); });
   for (const old of [-20, -15, -10, -5, 0, 5, 10, 15, 20]) assert.ok(FOV_STEPS.includes(old), `${old}°`);
   assert.deepEqual(SHAKE_STEPS, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]);
-  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, rumble: 1 });
+  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, rumble: 1, abs: 2, tc: 2, steer: 2 });
   assert.deepEqual(RUMBLE_STEPS, [0, 0.25, 0.5, 0.75, 1]);
-  const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.flatMap(shake => RUMBLE_STEPS.map(rumble => ({ fov, shake, rumble }))));
+  const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.flatMap(shake => RUMBLE_STEPS.map(rumble => ({ ...DEFAULT_PREFS, fov, shake, rumble }))));
   for (const p of every) {
     const st = memory();
     savePrefs(st, p);
@@ -38,16 +38,19 @@ test('with no store, nothing kept, or what is kept not a step, each setting is a
     assert.deepEqual(loadPrefs(holding(bad)), DEFAULT_PREFS, bad);
   }
   // one that is a step is kept beside one that is not, or is not there: as a visit before the field of view kept it
-  assert.deepEqual(loadPrefs(holding('{"shake":0.75}')), { fov: 0, shake: 0.75, rumble: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":-10}')), { fov: -10, shake: 1, rumble: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":15,"shake":0.3}')), { fov: 15, shake: 1, rumble: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":7.5,"shake":0.5}')), { fov: 0, shake: 0.5, rumble: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5}')), { fov: 7, shake: 0.5, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"shake":0.75}')), { ...DEFAULT_PREFS, fov: 0, shake: 0.75, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":-10}')), { ...DEFAULT_PREFS, fov: -10, shake: 1, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":15,"shake":0.3}')), { ...DEFAULT_PREFS, fov: 15, shake: 1, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7.5,"shake":0.5}')), { ...DEFAULT_PREFS, fov: 0, shake: 0.5, rumble: 1 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5}')), { ...DEFAULT_PREFS, fov: 7, shake: 0.5, rumble: 1 });
   // the rumble on its own, as a store from before it was kept has none
-  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5,"rumble":0.25}')), { fov: 7, shake: 0.5, rumble: 0.25 });
-  assert.deepEqual(loadPrefs(holding('{"rumble":0}')), { fov: 0, shake: 1, rumble: 0 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5,"rumble":0.25}')), { ...DEFAULT_PREFS, fov: 7, shake: 0.5, rumble: 0.25 });
+  assert.deepEqual(loadPrefs(holding('{"rumble":0}')), { ...DEFAULT_PREFS, fov: 0, shake: 1, rumble: 0 });
+  // each aid at its level, on its own; a level that is none of them is Standard
+  for (const k of ['abs', 'tc', 'steer'] as const) for (const x of [0, 1, 2, 3]) assert.deepEqual(loadPrefs(holding(JSON.stringify({ [k]: x }))), { ...DEFAULT_PREFS, [k]: x });
+  for (const bad of ['{"abs":4}', '{"tc":-1}', '{"steer":1.5}', '{"abs":"0"}']) assert.deepEqual(loadPrefs(holding(bad)), DEFAULT_PREFS, bad);
   const refuses: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); } };
-  assert.doesNotThrow(() => savePrefs(refuses, { fov: 5, shake: 0.5, rumble: 1 }));
+  assert.doesNotThrow(() => savePrefs(refuses, { ...DEFAULT_PREFS, fov: 5, shake: 0.5, rumble: 1 }));
   assert.deepEqual(loadPrefs(refuses), DEFAULT_PREFS);
-  assert.doesNotThrow(() => savePrefs(null, { fov: 5, shake: 0.5, rumble: 1 }));
+  assert.doesNotThrow(() => savePrefs(null, { ...DEFAULT_PREFS, fov: 5, shake: 0.5, rumble: 1 }));
 });

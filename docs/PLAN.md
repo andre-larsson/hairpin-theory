@@ -173,8 +173,10 @@ A. Paused or in the background, the page kept a processor busy [look]. Done on 2
 B. The controller's rumble [look]. Done on 2026-12-11: a kick for a hit or a landing, a buzz for the ground under the
    tyres and for tyres past their peak; a setting on the hub (`docs/notes/picture-and-sound.md`, The controller's
    rumble). Not felt on a real gamepad yet: to judge in play.
-C. Assists in more detail [tool or driving]: the strength of each (the brakes' anti-lock, the wheelspin's limit, the
-   steering aid), set in a menu while driving, as a driver sets them in a real car.
+C. Assists in more detail: the strength of each (the brakes' anti-lock, the wheelspin's limit, the steering aid), set
+   in a menu while driving, as a driver sets them in a real car. Done on 2026-12-11: Off, Low, Standard and High for
+   each, on a screen of the hub that is there over a paused run; Standard drives as before, so the reference and the
+   best times stay (`docs/notes/game.md`, The driver's aids at their levels). To judge in play.
 D. Anti-lag for the turbo [driving for the car that has it on]: to choose, with it or without.
 E. Shorter versions of the stages, for the busy driver.
 F. Test tracks (0 to 100 km/h on each surface, a jump, a place to roam) and a lab (a car's settings, and parts of the
@@ -188,6 +190,8 @@ I. A driving school, on the stages that are there where it can be.
 
 ## Decisions for the user
 
+- Best times with other assist levels than Standard: kept apart from Standard's now, each combination under its own
+  key, and none for a run in which a level changed. The other way would be one best time whatever the aids.
 - A car made for the Moon.
 - Tyres made for each world, with their own grip, wear and temperature. The Apollo rover had wire-mesh wheels (from
   memory: look it up before it goes into the code).

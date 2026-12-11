@@ -109,3 +109,35 @@ gearing, that each setting changes a short run on the pad, and that the autopilo
 of each with no reset in 1.05 to 1.25 of the pace; on the Moon's north-cut the electric car at each extreme drove it
 in 1.135 to 1.136 of the pace with no reset. `npm run smoke` opens the setup from the menu, makes the springs stiffer,
 goes back and drives (`--setup-shot` takes its picture).
+
+## The driver's aids at their levels
+
+Since 2026-12-11, at the user's request (`docs/PLAN.md`, C): the aids that a driver can turn in a real car, set in the
+menu, also over a paused run. `src/game/assists.ts`; the hub's row Assists opens its screen.
+
+- Three aids, each Off, Low, Standard or High. The anti-lock (`Options.abs`) and the traction control (`Options.tc`)
+  take a share of the slip at which the tyres grip best: the aid lets a wheel reach that share of what Standard lets
+  it (1.7 times the peak's slip under the brake; the peak's slip under power, with nothing left at twice it) before it
+  steps in. Low is 1.6 and 2, High 0.8 and 0.8, Off none of the aid. The steering help (`Options.aid` with a gamepad,
+  `aidKeys` with the keys) is 0, 0.5, 1 or 1.5 of Standard's share (0.4 and 0.85). The levels are chosen.
+- Standard gives the step no number at all, and the step reads the old expression where none is given, so the
+  reference holds (`npm run record -- --check`).
+- Measured on 2026-12-11, in Node, from rest flat out for 3 s and then the brake to a stop, on RIDGE ROAD (tarmac):
+  the mean of the most a wheel slips, Off / Low / Standard / High, is 0.10 / 0.09 / 0.07 / 0.06 for the
+  four-wheel-drive car and 1.04 / 0.19 / 0.10 / 0.09 for the electric car; the least a braked wheel rolls, of the
+  car's speed, is 0 (locked) / 0.66 / 0.77 / 0.80 and 0 / 0.63 / 0.75 / 0.79. At High the rear-wheel-drive and the
+  front-wheel-drive car are slower off the line on tarmac (10.6 and 11.2 m/s after 3 s against 15.0 and 12.9): High
+  was 0.6 at first, which held them to 7 to 8 m/s, and was raised to 0.8. On gravel the front wheels lock on the
+  straight at every level, as the brake aid means them to (driving.md: the heap).
+- They are the page's (`prefs.ts`), not the choice's: kept between visits, not in the address. A change reaches the
+  car behind the menu at its next tick (`race.opt`).
+- Best times: at Standard the key is as it was. With any other level the key gets `|aids:` and the three levels, so
+  such a time and its ghost are kept apart, as a build's are; a run in which a level changed after GO keeps none, and
+  nor does a rally in which one changed after its first stage began. This is a default to be confirmed by the user
+  (`docs/PLAN.md`, Decisions for the user). The rivals drive by the pace and do not change.
+- `?aids=0` still takes every aid away, and `?aid=` is over the steering help's level; both keep no best time.
+- Seen in headless Chrome at 1280×720: the screen with its three gauges and the card; the smoke sets the traction
+  control off over a run and reads what the step is given. Not driven by hand at any level but Standard.
+- Not done: the brakes' balance and the differentials on the same screen (they are in the setup, which a run is built
+  with); a key or a button that changes a level without the menu; the level on the HUD.
+

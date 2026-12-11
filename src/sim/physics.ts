@@ -131,8 +131,13 @@ export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos'
   & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant'> };
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
-/** `aid`, for testing (?aid in the address): the steering aid's share with a gamepad, in place of AID_PAD. */
-export interface Options { aids: boolean; auto: boolean; aid?: number }
+/** `aid`: the steering aid's share with a gamepad, in place of AID_PAD (the driver's setting, or ?aid in the address
+ *  for testing), and `aidKeys` with the keys, in place of AID_KEYS. `tc`: of the slip at which the tyres grip best, the
+ *  share that the traction control holds the driven wheels to (1 with none given; more lets them spin more; 0 is no
+ *  traction control). `abs`: likewise the share of the slip at which the brake lets go of a locking wheel (1 with none
+ *  given; more lets it slip further first; 0 is no anti-lock). With none of them given the step does the arithmetic it
+ *  did before they were there (game/assists.ts gives none at Standard). */
+export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number }
 /** Where one wheel meets the ground, for the length of one substep. */
 interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
@@ -421,7 +426,7 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
     // beta: how far the front of the car is sliding sideways. Looking a moment ahead (the yaw rate) lets the
     // wheels come back to centre before the tail has swung through, so a slide does not turn into a tank-slapper.
     const yaw = vdot(c.w, c.up), vlat = vdot(c.vel, c.right) - sp.a * yaw;
-    const aid = (inp.analog ? (opt.aid ?? AID_PAD) : AID_KEYS) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
+    const aid = (inp.analog ? (opt.aid ?? AID_PAD) : (opt.aidKeys ?? AID_KEYS)) * (c.handbrake ? 0.35 : 1) * (Math.atan2(vlat, Math.max(vf, 3 * k)) + yaw * (AID_LOOK / k)) * smooth(4 * k, 11 * k, vf);      // the handbrake is for turning the car: the aid mostly lets it
     ang += aid; c.aid = aid;
   }
   c.steerAngle = clamp(ang + c.pull * smooth(2 * k, 12 * k, c.speed), -sp.maxLock, sp.maxLock);
@@ -565,7 +570,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
   let Tf = 0, Tr = 0, reflF = 0, reflR = 0;      // the torque that reaches each axle, and the inertia of the engine or a motor as each front and each rear wheel feels it
   let shaftF = 0, shaftR = 0;                     // the torque on the shaft of the front and of the rear motor in this substep, N m
   // with aids, the drive is held to the wheelspin at which the tyres grip best (see spinLimit)
-  const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? roadGrip(c).kp : 0, floor = 3 * c.speedScale, dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0;
+  const v = V[0] * fx + V[1] * fy + V[2] * fz, kp = opt.aids ? opt.tc === undefined ? roadGrip(c).kp : roadGrip(c).kp * opt.tc : 0, floor = 3 * c.speedScale, dir = c.gear > 0 ? 1 : c.gear < 0 ? -1 : 0;
   if (sp.powertrain === 'combustion') {
     // the engine turns with the axles in the shares that they get of its torque
     const front = sp.driveFront, wEng = front * wF + (1 - front) * wR;
@@ -724,7 +729,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // The brake lets go of a locking wheel. On loose ground, where a locked wheel pushes up a heap and stops the car
     // shorter, it lets the front wheels lock while the driver does not steer, and lets go of them as soon as they do;
     // the rear wheels it keeps rolling, since locked rear wheels let the tail come round.
-    if (opt.aids && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (1 - 1.7 * S.kp) && !(w.front && ct.heap > 0 && Math.abs(c.steer) < AID_STRAIGHT)) brakeT *= c.brakeRelease;
+    if (opt.aids && opt.abs !== 0 && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (opt.abs === undefined ? 1 - 1.7 * S.kp : 1 - 1.7 * opt.abs * S.kp) && !(w.front && ct.heap > 0 && Math.abs(c.steer) < AID_STRAIGHT)) brakeT *= c.brakeRelease;
     // The tyre answers a change in the wheel's speed within the substep: `stiff` is by how much it resists one. The
     // drive and the brake are both answered so, so that at a steady pull or a steady stop the tyre pushes the car
     // with the torque that the drive or the brake puts on the wheel, and no more.

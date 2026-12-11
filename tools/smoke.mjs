@@ -112,7 +112,7 @@ try {
   if (!query) {
     // a bare address opens on the menu's hub, on START, with the first stage chosen and its route on the card
     const first = await menu();
-    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,weather,hour,fov,shake,rumble' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,assists,weather,hour,fov,shake,rumble' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
       problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');
@@ -201,7 +201,7 @@ try {
     const clock = () => cell('clock');
     const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
     await evaluate('void (window.__car = window.hairpin.car())');
-    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 12) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
+    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 13) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
     if (await evaluate(`getComputedStyle(document.querySelector('#hud')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
@@ -229,8 +229,25 @@ try {
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75,"rumble":1}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to +2° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
+    // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
+    // which is said on the hub; then back to Standard, which gives the step nothing
+    await focusOn('assists'); await keysIn('Enter');
+    const aidRows = await until('the assists', async () => { const m = await menu(); return m?.id === 'assists' && m; }, 20);
+    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,done' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
+    await focusOn('tc'); await keysIn('ArrowLeft', 'ArrowLeft');
+    await until('the traction control off', async () => (await menu())?.rows.find(r => r.id === 'tc')?.value === 'Off', 20);
+    const given = await evaluate('JSON.stringify(window.hairpin.race().opt)');
+    if (given !== '{"aids":true,"auto":true,"tc":0}') problems.push('the car behind the menu does not have the traction control off: ' + given);
+    await keysIn('Escape');
+    const onHub = await until('the hub', async () => { const m = await menu(); return m?.id === 'hub' && m.rows.find(r => r.id === 'assists')?.value; }, 20);
+    if (onHub !== 'TC Off') problems.push('the hub does not say which aid is off: ' + onHub);
+    await keysIn('Enter'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
+    await until('the hub', async () => (await menu())?.id === 'hub', 20);
+    const standard = await evaluate('JSON.stringify(window.hairpin.race().opt)');
+    if (standard !== '{"aids":true,"auto":true}') problems.push('at Standard the step is given more than before: ' + standard);
+    console.log(`aids   ${aidRows.rows.slice(0, 3).map(r => r.label).join(', ')}; the traction control off over the run: the step given ${given}, the hub "${onHub}"; back at Standard: ${standard}`);
     await keysIn('Escape'); await until('Esc to go back to the run', async () => !(await menu()), 20);
     // a choice with a run behind the menu changes nothing in the picture until it is driven
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);

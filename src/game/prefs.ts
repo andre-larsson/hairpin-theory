@@ -1,8 +1,9 @@
 // What the driver sets for the page, not for a run: how wide the cameras that follow the car see, how far a hit or
-// a hard landing shakes them, and how hard a gamepad rumbles. They are kept between visits in a store that the page gives (the browser's
+// a hard landing shakes them, how hard a gamepad rumbles, and the level of each of the driver's aids. They are kept between visits in a store that the page gives (the browser's
 // localStorage), under a key of their own, and are not part of the choice: they are not in the address, nor in the key
 // of a best time or a ghost, and changing them rebuilds nothing. Nothing here needs a browser.
 
+import { ASSIST_STEPS, STANDARD } from './assists.ts';
 import type { Store } from './best.ts';
 
 /** The field of view, as degrees more or fewer than the chase camera, the cockpit and the bonnet have from the
@@ -19,8 +20,9 @@ export const SHAKE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
 /** The controller's rumble, as a share of what input/rumble.ts asks of a gamepad's motors: off, then by quarters to
  *  all of it. The steps are chosen. */
 export const RUMBLE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];
-export interface Prefs { fov: number; shake: number; rumble: number }
-export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1 };
+/** `abs`, `tc` and `steer` are the driver's aids, each at its level (assists.ts). */
+export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number }
+export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD };
 
 const KEY = 'hairpin-theory/prefs';
 
@@ -30,7 +32,7 @@ export function loadPrefs(store: Store | null): Prefs {
     const p: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
     const kept = p && typeof p === 'object' ? p as Partial<Record<keyof Prefs, unknown>> : {};
     const step = (k: keyof Prefs, steps: readonly number[]): number => { const x = kept[k]; return typeof x === 'number' && steps.includes(x) ? x : DEFAULT_PREFS[k]; };
-    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS) };
+    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS) };
   } catch { return DEFAULT_PREFS; }
 }
 

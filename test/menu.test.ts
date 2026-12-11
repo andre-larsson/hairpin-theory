@@ -33,21 +33,21 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the hub: its rows, START or RESUME first, and what Enter and Esc ask the page to do', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Weather', 'Time of day', 'FOV', 'Shake', 'Rumble']);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day', 'FOV', 'Shake', 'Rumble']);
   assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action);
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the hub goes nowhere');
   assert.equal(v.back, false);
   // a run paused behind the menu: RESUME first and focused; Esc goes back to it as it was
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
-  assert.equal(w.rows.length, 12); assert.equal(w.rows[w.focus]!.id, 'resume');
+  assert.equal(w.rows.length, 13); assert.equal(w.rows[w.focus]!.id, 'resume');
   assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
   assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['drive']);
   // when the run has ended, RESUME is gone and the keys are on START
   assert.equal(focused(p, idle).id, 'start');
   // ↑ ↓ go round past the ends
   assert.equal(focused(keys(s, ['up']).s).id, 'rumble');
-  assert.equal(focused(keys(s, down(11)).s).id, 'start');
+  assert.equal(focused(keys(s, down(12)).s).id, 'start');
 });
 
 test('the hub steps each row: the five worlds round, the cars past those that cannot run, the weather past what is not offered', () => {
@@ -320,8 +320,8 @@ test('the field of view: a setting under the choice, on a slider by the degree f
   const car = to(wide, 'car'), was = car.choice.car, back = keys(keys(car, ['enter', 'down']).s, ['back']).s;
   assert.equal(back.choice.car, was); assert.equal(back.prefs.fov, 10);
   // the menu opens on what the page kept; from a number between the steps, ← → go to the step past it
-  assert.equal(focused(to(openMenu(FIRST_CHOICE, false, false, { fov: -10, shake: 1, rumble: 1 }), 'fov')).value, '\u221210°');
-  const between = to(openMenu(FIRST_CHOICE, false, false, { fov: 7.5, shake: 1, rumble: 1 }), 'fov');
+  assert.equal(focused(to(openMenu(FIRST_CHOICE, false, false, { ...DEFAULT_PREFS, fov: -10, shake: 1, rumble: 1 }), 'fov')).value, '\u221210°');
+  const between = to(openMenu(FIRST_CHOICE, false, false, { ...DEFAULT_PREFS, fov: 7.5, shake: 1, rumble: 1 }), 'fov');
   assert.equal(focused(between).gauge!.at, -1);
   assert.equal(pressMenu(between, 'right', idle).state.prefs.fov, 8); assert.equal(pressMenu(between, 'left', idle).state.prefs.fov, 7);
 });
@@ -354,7 +354,7 @@ test('the field of view\'s slider: a press along it sets the degree nearest ther
 
 test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {
   const R = rng(17), all: MenuKey[] = ['up', 'down', 'left', 'right', 'enter', 'back'];
-  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, custom: 2, own: 2 } as const;
+  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, assists: 1, custom: 2, own: 2 } as const;
   let s = openMenu(FIRST_CHOICE, false, true), drives = 0, ctx = idle;
   for (let i = 0; i < 1500; i++) {
     if (i % 400 === 0) ctx = ctx === idle ? busy : idle;

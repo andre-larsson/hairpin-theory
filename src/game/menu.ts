@@ -11,6 +11,7 @@
 //   stage   the stages, those under a dome and a stage of the driver's own; in a rally, its stages, to read
 //   own     a stage of the driver's own (own.ts)
 //   car     the four cars
+//   assists the driver's aids, each at its level (assists.ts): the page's, as the camera's settings are
 //   setup   the preset, the car set up for the world, the rear wing, the driver's setup and the build
 //
 // In a list to choose one from (event, map, stage, car), moving to a row chooses what it holds, so that the card and
@@ -31,13 +32,14 @@ import {
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
+import { ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistKey, assistText, type AssistKey } from './assists.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, type RallyDef } from './rally.ts';
 import { RIVALS } from './rivals.ts';
 import type { Route } from './route.ts';
 
-export type ScreenId = 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup';
+export type ScreenId = 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 /** What the page must do after a key: drive the choice, go on with the run that is paused behind the menu, go back to
  *  that run as it was (paused, or on a rally's screen), or nothing. */
@@ -231,7 +233,7 @@ const past = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature' | '
 const cycle = <T>(list: readonly T[], at: number, dir: 1 | -1): T => list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length]!;
 
 const PARENT: Record<Exclude<ScreenId, 'hub'>, [ScreenId, string]> = {
-  event: ['hub', 'event'], map: ['hub', 'world'], stage: ['hub', 'stage'], car: ['hub', 'car'], setup: ['hub', 'setup'], custom: ['map', CUSTOM], own: ['stage', 'own'],
+  event: ['hub', 'event'], map: ['hub', 'world'], stage: ['hub', 'stage'], car: ['hub', 'car'], setup: ['hub', 'setup'], assists: ['hub', 'assists'], custom: ['map', CUSTOM], own: ['stage', 'own'],
 };
 /** The screens where the driver chooses one thing, which Esc puts back as it was. */
 const CHOOSE_ONE: readonly ScreenId[] = ['event', 'map', 'stage', 'car'];
@@ -317,6 +319,7 @@ function presets(s: MenuState): Preset[] {
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
 const FOV_NOTE = 'The field of view from top to bottom, in the chase camera, the cockpit and the bonnet: 68° in the cockpit as standard.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
+const ASSISTS_NOTE = 'The anti-lock brakes, the traction control and the steering help, each at its level. They can be set over a paused run, and the car has them as it goes on. A best time with other levels than Standard is kept apart.';
 const RUMBLE_NOTE = 'How hard a gamepad\'s motors turn: a kick for a hit or a landing, a buzz for the ground under the tyres and for tyres that slide or spin.';
 
 const PRESET_NOTES: Record<Preset, string> = {
@@ -356,6 +359,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     }),
     line({ id: 'car', label: 'Car', value: r.base.name, step: d => { const n = stepItems(car.items, d); return n && withChoice(s, n); }, enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' ') }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
+    line({ id: 'assists', label: 'Assists', value: assistText(s.prefs), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
     // "Field of view" in the label is cut short beside its gauge at 1280×720; the note says it in words
@@ -637,6 +641,26 @@ function setupCard(s: MenuState, l: Line): Card {
   return card;
 }
 
+/** The driver's aids, each on a gauge of its levels. They are the page's, so Esc does not put them back. */
+function assistLines(s: MenuState): Line[] {
+  const done = () => leave(s, true);
+  const to = (k: AssistKey, x: number | undefined): MenuState | null => x === undefined || x === s.prefs[k] ? null : { ...s, prefs: { ...s.prefs, [k]: x } };
+  return [
+    ...ASSIST_KEYS.map(k => line({
+      id: k, label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '', gauge: { steps: ASSIST_STEPS.length, at: ASSIST_STEPS.indexOf(s.prefs[k]), built: STANDARD },
+      step: d => to(k, ASSIST_STEPS[ASSIST_STEPS.indexOf(s.prefs[k]) + d]), enter: done, note: ASSIST_NOTES[k],
+    })),
+    line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
+  ];
+}
+function assistCard(s: MenuState, ctx: MenuContext, l: Line): Card {
+  return {
+    title: 'Assists', sub: assistText(s.prefs), route: null, facts: ASSIST_KEYS.map(k => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '' })), table: [],
+    lines: [ctx.running ? 'The car behind the menu has them as it goes on.' : '', assistKey(s.prefs) ? 'A best time with these levels is kept apart from one at Standard; a run in which they change keeps none.' : ''].filter(Boolean),
+    note: l.note,
+  };
+}
+
 // ---- the screens ----
 
 function linesOf(s: MenuState, ctx: MenuContext): Line[] {
@@ -649,6 +673,7 @@ function linesOf(s: MenuState, ctx: MenuContext): Line[] {
     case 'own': return ownLines(s);
     case 'car': return carLines(s);
     case 'setup': return setupLines(s);
+    case 'assists': return assistLines(s);
   }
 }
 /** The focused row's place: where its id is gone (RESUME, when the run has ended), the first row. */
@@ -657,7 +682,7 @@ function focusIn(lines: readonly Line[], id: string): number {
   return i >= 0 ? i : Math.max(0, lines.findIndex(l => l.id === 'start'));
 }
 
-const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup' };
+const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'hub') return [MOVE, CHANGE, { key: 'Enter', does: 'choose' }, ...(ctx.running ? [{ key: 'Esc', does: 'back to the run' }] : [])];
@@ -683,6 +708,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     case 'own': card = ownCard(s, ctx, l); break;
     case 'car': card = carCard(s, l); break;
     case 'setup': card = setupCard(s, l); break;
+    case 'assists': card = assistCard(s, ctx, l); break;
   }
   const rows = lines.map(({ id, label, value, steps, gauge, group, off, current, action }): MenuRow => ({ id, label, value, steps, gauge, group, off, current, action }));
   return {
