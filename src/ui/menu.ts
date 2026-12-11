@@ -1,5 +1,5 @@
 // The menu's screens, drawn: a header with the game's name and the screen's title; the list of rows on the left, the
-// row that the keys are on lit by a bar that moves to it; the card on the right, with a stage's route or the chart of
+// row that the keys are on lit by a bar that moves to it (on the home the rows are tiles, and the tile is lit); the card on the right, with a stage's route or the chart of
 // the worlds where the screen has one; and a line at the foot with the whole choice and the screen's keys. It is handed
 // a screen (src/game/menu.ts: Screen) and says what the driver clicked: it knows nothing of choices, and the keys and
 // the gamepad are read by the page.
@@ -65,9 +65,15 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) rows.addEventListener(end, () => { sliding = null; });
 
   const rowOf = (r: MenuRow, n: number, focus: boolean): HTMLButtonElement => {
-    const b = make('button', ['row', focus ? 'focus' : '', r.current ? 'current' : '', r.off ? 'off' : '', r.action ? 'action' : ''].filter(Boolean).join(' '));
+    const b = make('button', ['row', r.size ? 'tile ' + r.size : '', focus ? 'focus' : '', r.current ? 'current' : '', r.off ? 'off' : '', r.action ? 'action' : ''].filter(Boolean).join(' '));
     b.type = 'button';
     b.dataset.row = String(n);
+    if (r.size) {
+      // a tile: what it is, small; what it drives, large; a line under it, and a figure in its corner
+      b.append(make('span', 'label', r.label), ...(r.tag ? [make('span', 'tag', r.tag)] : []), ...(r.value ? [make('span', 'value', r.value)] : []), ...(r.detail ? [make('span', 'detail', r.detail)] : []));
+      b.addEventListener('click', () => { b.blur(); on.click(n, 0); });
+      return b;
+    }
     // a slider keeps the room of its ◂ ▸ when it is not focused, so that it stays where it was pressed
     const value = make('span', 'value'), arrows = r.steps && !r.off && (focus || !!r.gauge?.slider), arrow = (a: string): HTMLElement => make('span', focus ? 'step' : 'step unlit', a);
     if (arrows) value.append(arrow('◂'));
@@ -127,6 +133,7 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       was = s.id;
       el.dataset.screen = s.id;
       el.classList.toggle('chart', !!s.chart);
+      el.classList.toggle('tiles', s.tiles);
       title.textContent = s.title; sub.textContent = s.sub; sub.hidden = !s.sub; back.hidden = !s.back;
       rows.replaceChildren(...s.rows.flatMap((r, n) => {
         const row = rowOf(r, n, n === s.focus);
@@ -135,6 +142,7 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       chart.hidden = !s.chart;
       if (s.chart) atlas.show(s.chart);
       showCard(s.card);
+      card.hidden = !s.card.title;
       choice.textContent = s.footer;
       keys.replaceChildren(...s.keys.map(k => {
         const span = make('span');
@@ -144,7 +152,8 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       }));
       // the bar under the focused row, which is kept in view (on the chart's screen the list shows on a narrow screen only)
       const lit = rows.querySelector<HTMLElement>('.row.focus');
-      bar.hidden = !lit;
+      // a tile is lit itself
+      bar.hidden = !lit || s.tiles;
       if (lit) {
         if (fresh) bar.classList.add('jump');
         bar.style.transform = `translateY(${lit.offsetTop}px)`; bar.style.height = `${lit.offsetHeight}px`;

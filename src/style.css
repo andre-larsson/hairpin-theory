@@ -146,9 +146,9 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 #menu > .head > .game { grid-area: game; font-size: 1rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 #menu > .head > .title { grid-area: title; font-size: 2rem; line-height: 1; text-transform: uppercase; }
 #menu > .head > .sub { grid-area: sub; font-size: 1rem; color: var(--quiet); }
-#menu[data-screen="hub"] > .head { grid-template: "title back" auto "sub sub" auto / minmax(0, 1fr) auto; row-gap: 0.5rem; padding-top: 2.5rem; padding-bottom: 1.5rem; }
-#menu[data-screen="hub"] > .head > .game { display: none; }
-#menu[data-screen="hub"] > .head > .title { font-size: 2.6rem; }
+#menu[data-screen="home"] > .head { grid-template: "title back" auto "sub sub" auto / minmax(0, 1fr) auto; row-gap: 0.5rem; padding-top: 2.5rem; padding-bottom: 1.5rem; }
+#menu[data-screen="home"] > .head > .game { display: none; }
+#menu[data-screen="home"] > .head > .title { font-size: 2.6rem; }
 #menu > .head > .back { grid-area: back; align-self: center; padding: 0.25rem 0.5rem; font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em;
   background: color-mix(in srgb, var(--ink) 88%, transparent); border: 1px solid var(--slate3); }
 #menu > .head > .back:hover, #menu > .head > .back:focus-visible { color: var(--frost); border-color: var(--frost); outline: none; }
@@ -196,6 +196,26 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 #menu .rows > .group { margin-top: 1rem; padding: 0.5rem 1rem 0.25rem; border-top: 1px solid var(--slate3); font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 #menu .rows > .group:first-child { margin-top: 0; }
 
+/* the home's tiles: a wide one for what is driven next, the others two by two, and small ones at the foot. A tile says
+   what it is, small, and what it drives, large; the tile the keys are on is lime, cut at a slant as the bar is */
+#menu.tiles > .body { grid-template-columns: minmax(0, 38rem) minmax(0, 1fr) 22rem; }
+#menu.tiles .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+#menu .row.tile { display: grid; grid-template: "label tag" auto "value value" auto "detail detail" auto / minmax(0, 1fr) auto; align-content: start; gap: 0.25rem 1rem; height: auto; min-height: 6.5rem; padding: 1rem;
+  background: color-mix(in srgb, var(--slate) 88%, transparent); }
+#menu .row.tile.wide { grid-column: 1 / -1; min-height: 7.5rem; }
+#menu .row.tile .label { grid-area: label; font-size: 0.75rem; font-weight: 600; color: var(--quiet); letter-spacing: 0.08em; }
+#menu .row.tile .tag { grid-area: tag; font-size: 0.85rem; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#menu .row.tile .value { grid-area: value; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1.35rem; font-weight: 700; text-transform: uppercase; }
+#menu .row.tile.wide .value { font-size: 2rem; line-height: 1.1; }
+#menu .row.tile .detail { grid-area: detail; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; }
+#menu .row.tile.small { display: flex; justify-content: flex-start; gap: 0.5rem; min-height: 0; padding: 0.5rem 1rem; background: none; }
+#menu .row.tile.small .label { font-size: 0.85rem; color: var(--frost); }
+#menu .row.tile.small .value { font-size: 0.85rem; font-weight: 600; text-transform: none; color: var(--quiet); }
+#menu .row.tile.focus { background: var(--lime); clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 100%, 0 100%); }
+#menu .row.tile.small.focus { clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); }
+#menu .row.tile.focus > span { color: var(--ink); }
+#menu .row.tile:not(.focus):hover .value, #menu .row.tile.small:not(.focus):hover .label { color: var(--lime); }
+
 /* the card: what is focused, its figure, its facts and a note */
 #menu .card { grid-area: 1 / 3; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 1.5rem; background: color-mix(in srgb, var(--slate) 88%, transparent); }
 /* a stage's route: as wide as the card, and as tall as its width makes it (route.css) */
@@ -241,7 +261,7 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
   main.menu { background: color-mix(in srgb, var(--ink) 80%, transparent); }
   #menu::before { display: none; }
   /* the game's name is left to the hub */
-  #menu > .head, #menu[data-screen="hub"] > .head { padding: 1.5rem 1rem 1rem; }
+  #menu > .head, #menu[data-screen="home"] > .head { padding: 1.5rem 1rem 1rem; }
   #menu > .head > .game { display: none; }
   #menu > .body { display: block; overflow-y: auto; padding: 0 1rem 1rem; }
   #menu .list, #menu .card { max-height: none; overflow: visible; }
@@ -251,5 +271,7 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
   #menu > .body > .chart > svg { max-height: none; }
   #menu.chart > .body > .list { display: block; }
   #menu > .foot { padding: 0.5rem 1rem; }
+  /* a tile's figure under its lines, so that its label has the tile's width */
+  #menu .row.tile:not(.small) { grid-template: "label" auto "value" auto "detail" auto "tag" auto / minmax(0, 1fr); }
   #menu > .foot > .keys { display: none; }
 }

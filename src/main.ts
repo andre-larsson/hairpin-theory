@@ -132,7 +132,7 @@ function byId(id: string): HTMLElement {
 const placeOf = (r: Run): string => r.world.name + (r.world === r.home ? '' : ' · changed') + (r.def.dome ? ' · under a dome' : '');
 
 /** A row of a rally's screen. */
-const row = (id: string, label: string, value = '', more: Partial<MenuRow> = {}): MenuRow => ({ id, label, value, steps: false, gauge: null, group: '', off: '', current: false, action: false, ...more });
+const row = (id: string, label: string, value = '', more: Partial<MenuRow> = {}): MenuRow => ({ id, label, value, steps: false, gauge: null, group: '', off: '', current: false, action: false, detail: '', tag: '', size: '', ...more });
 
 function boot(query: URLSearchParams): void {
   let view: View;
@@ -286,7 +286,7 @@ function boot(query: URLSearchParams): void {
 
   // The screens, over the whole page in place of the race's panel: the menu (src/game/menu.ts), which holds a choice of
   // its own until START; and a rally's tyres for a loop, its service and its result, built here in the same frame. Esc
-  // from a rally's screen opens the menu, and Esc on the menu's hub goes back to where it was opened from: the run as it
+  // from a rally's screen opens the menu, and Esc on the menu's first screen (its pause) goes back to where it was opened from: the run as it
   // was (paused) or that screen. While one is open nothing moves.
   type RallyKind = 'tyres' | 'service' | 'result';
   let screen: 'menu' | RallyKind | null = null, menuState: MenuState | null = null, from: RallyKind | null = null, focus = 0, drawn: Screen | null = null;
@@ -308,7 +308,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
+    today: dayOf(new Date()), running: behind(), norestart: rally ? 'A stage of a rally is driven once.' : '', figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -338,7 +338,7 @@ function boot(query: URLSearchParams): void {
         { key: 'Enter', does: enter }, ...(enter === 'the menu' ? [] : [{ key: 'Esc', does: 'the menu' }])];
       return {
         id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
-        chart: null, footer: choiceLine(run.choice), keys, back: true,
+        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true,
       };
     };
     if (kind === 'tyres') {
@@ -384,7 +384,7 @@ function boot(query: URLSearchParams): void {
     show();
   };
   /** The menu, on a choice: on a new visit, the recommendation for it. Opened with Esc from a rally's screen (`back`),
-   *  RESUME and Esc on its hub go back there. */
+   *  RESUME and Esc on its pause go back there. */
   const showMenu = (fresh = false, choice: Choice = run.choice, back: RallyKind | null = null): void => {
     from = back;
     menuState = openMenu(choice, behind(), fresh, prefs);
@@ -437,6 +437,7 @@ function boot(query: URLSearchParams): void {
     if (act === 'drive') drive(state.choice);
     else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l); }
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
+    else if (act === 'restart') { close(); again(); }
     else { show(); follow(); }
   };
   const rallyKey = (k: MenuKey): void => {
@@ -715,7 +716,7 @@ function boot(query: URLSearchParams): void {
   // title, the focused row's id, each row, the card and the foot
   const menuData = (s: Screen) => ({
     id: s.id, title: s.title, focus: s.rows[s.focus]?.id ?? '', running: behind(),
-    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge })),
+    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size })),
     card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });

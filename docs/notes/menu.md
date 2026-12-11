@@ -1,7 +1,10 @@
 # The menu
 
 The menu as it was made again on 2026-12-08, over the whole page: a hub and the screens it opens, the rally's own
-screens in the same frame, and the picture of the choice behind it. The choice itself, its address and its rows are in
+screens in the same frame, and the picture of the choice behind it. Since 2026-12-11 it opens on a home of tiles, and
+over a run on a pause (The home, the pause and the options, below): the hub is what is driven, before it is. Where a
+passage below says that the menu opens on the hub, or that a setting of the page's is on the hub, read it with that
+section. The choice itself, its address and its rows are in
 `game.md` (The choice and its address) and `cars-and-worlds.md` (A stage, a world and a car of the driver's own); the
 chart of the worlds and a stage's route have parts of their own (`src/game/atlas.ts`, `src/game/route.ts`), and so has
 the recommended setup (`src/game/recommend.ts`).
@@ -25,6 +28,60 @@ The type keeps five sizes (2.6, 2, 1.35, 1, 0.85 and 0.75 rem) and the space fiv
 1280×720 and at 2560×1440. Below 700 px wide it is one column: the card under the list and scrolling with it, the
 picture dimmed whole, and the keys left out of the foot. While driving there is no panel but the brief before GO
 and while paused: the HUD (`hud.md`).
+
+## The home, the pause and the options (2026-12-11)
+
+The user asked on 2026-12-11 for a menu around the racing in place of a list of settings, after a survey of the menus
+of racing games (the user's document "Racing game menu design map": drive within a minute, short paths for what is
+done often, the car in the picture, one look, Restart never buried in a pause, no mode hidden). Mockups of six
+screens were made with codex (`out/mockups/v2`, not in git); the user said they need not be followed exactly. This is
+the first part: where the menu opens. The fourteen rows of the hub were three kinds of thing in one list: what to
+drive, how the car is, and the page's settings.
+
+- The home, where the menu opens with nothing behind it: tiles. A wide one, lit, is the choice as it is ("Drive", or
+  "Drive again" with its best time once there is one): Enter drives it. Under it, two by two: Stage of the day
+  (today's stage, its best time or "No time yet"), Rally (the rallies; the one chosen, once one is), Free drive (any
+  world, stage and car) and School (the next lesson, and how many are passed). At the foot, small: Options and Lab.
+  The counts on the tiles are the lists' lengths. There is no card: the car stays in the picture. The keys move over
+  the tiles in two directions and stay at an edge. A tile chooses on Enter and not as the keys pass it, so the
+  picture behind is not built again for each tile passed.
+- Stage of the day and Free drive open the hub with that event chosen; Rally opens the list of the rallies alone, on
+  the one chosen or the first, and Enter there goes on to the hub. The hub's title is the event's (Time trial,
+  Rally, Stage of the day). Esc on the hub goes back to the home and keeps what was set, so the wide tile then
+  drives it; Esc on the list of rallies puts back what was chosen.
+- The hub keeps START, Event, World, Stage, Car, Setup, Assists, Weather and Time of day. The school and the lab are
+  the home's; the field of view, the shake and the rumble are the Options screen's, which has a Done row.
+- The pause, where the menu opens over a run or over a rally's screen: Resume, Restart stage, Assists, Options and
+  Main menu, with the stage's card. Restart is what Enter does on a paused run (`again` in `src/main.ts`); in a rally
+  it is struck, with "A stage of a rally is driven once." Main menu opens the home over the run, which stays paused
+  behind it until another starts; Esc there is the pause again.
+- Each screen goes back to the screen and the row it was opened from: the state's `opened` is a stack of those
+  (before, each screen had one parent). The first screen is the home or the pause; Esc on it goes back to the run if
+  there is one.
+
+Made in `src/game/menu.ts` (`homeLines`, `gridOf`, `tileStep`, `pauseLines`, `optionLines`; a row has `detail`, `tag`
+and `size`, a screen `tiles`; the context says why a run cannot start again), drawn by `src/ui/menu.ts` (a tile is a
+button of its own shape, lit itself; a card with no title is not drawn) and the CSS under "the home's tiles".
+
+Tests (`test/menu.test.ts`): the home's tiles and their sizes, the wide tile's words with and without a best time, the
+counts, the keys over the tiles and at the edges, that moving chooses nothing, each tile's screen and Esc back to the
+tile, the rally list from the home and Enter on to the hub; the hub's nine rows; the pause's rows, Restart asked for
+and struck, the assists and the options from the pause and from the hub and back to their rows, the home from the
+pause; and the random walk, now 6000 keys, after each of which the way to the screen starts at the home or the pause
+and passes no screen twice. With an error put in on purpose each failed: a key up or down that loses its column,
+Restart not struck in a rally, a tile that does not choose its event, Esc that comes back on another row.
+
+Seen in headless Chrome on 2026-12-11 (`tools/shot.mjs`): the home at 1280×720, at 2560×1080 (with the Rally tile lit)
+and at 390×844 (the tiles two by two, a tile's figure under its lines), the pause and the options over `?stage=0`
+at 1280×720, and the list of rallies. `npm run smoke` passed: it opens on the home, goes to free drive by its tile,
+finds the pause over a run and over a rally's service, sets the field of view, the shake and the assists from the
+pause, and reaches the stage of the day's hub through the pause and the home. Not seen: the pause on a phone, the
+home with a best time or a rally chosen (tested as data only), a real gamepad, Safari.
+
+Not done, of what was proposed: a result screen after a time trial (retry, next, replay), a briefing before the
+start, a first visit that drives before any menu, the last drive kept between visits, pictures of the stages on
+cards, the build moved to the car, a rally as a path, and an overlay for the aids while driving. The Event row is
+still on the hub, beside the tiles that choose the event.
 
 ## The screens
 
