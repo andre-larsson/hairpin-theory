@@ -7,7 +7,7 @@ import { AID_KEYS, AID_PAD, ANTILAG, carStep, makeCar, placeCar, type Car, type 
 import { STAGES } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { ABS_SLIP, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistKey, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
+import { ABS_SLIP, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
 
 const STEP = 1 / 60, tarmac = generateStage(STAGES.find(d => d.surface === 'tarmac')!);
 const at = (a: Partial<Assists>): Assists => ({ abs: STANDARD, tc: STANDARD, steer: STANDARD, ...a });
@@ -15,7 +15,7 @@ const opt = (a: Partial<Assists>): Options => ({ aids: true, auto: true, ...assi
 
 test('Standard gives the step nothing, so it does what it did; each other level gives its share, and its own key and words', () => {
   assert.deepEqual(assistOptions(at({})), {});
-  assert.equal(assistKey(at({})), ''); assert.equal(assistText(at({})), 'Standard');
+  assert.equal(assistText(at({})), 'Standard');
   assert.deepEqual(ASSIST_LEVELS, ['Off', 'Low', 'Standard', 'High']);
   assert.deepEqual(assistOptions(at({ abs: 0 })), { abs: 0 });
   assert.deepEqual(assistOptions(at({ tc: 1 })), { tc: TC_SLIP[1] });
@@ -25,17 +25,14 @@ test('Standard gives the step nothing, so it does what it did; each other level 
   assert.deepEqual([...STEER_SHARE], [0, 0.5, 1, 1.5]);
   // a level that is none of them is Standard
   assert.deepEqual(assistOptions({ abs: 7, tc: -1, steer: 1.5 }), {});
-  // every setting but Standard has a key of its own, and says what is not Standard
-  const keys = new Set<string>();
-  for (const abs of [0, 1, 2, 3]) for (const tc of [0, 1, 2, 3]) for (const steer of [0, 1, 2, 3]) keys.add(assistKey({ abs, tc, steer }));
-  assert.equal(keys.size, 64);
-  assert.equal(assistKey(at({ tc: 0 })), '|aids:202');
+  // every setting says what is not Standard, each in words of its own (a best time is noted with them)
+  const said = new Set<string>();
+  for (const abs of [0, 1, 2, 3]) for (const tc of [0, 1, 2, 3]) for (const steer of [0, 1, 2, 3]) said.add(assistText({ abs, tc, steer }));
+  assert.equal(said.size, 64);
   assert.equal(assistText({ abs: 1, tc: 0, steer: 2 }), 'ABS Low · TC Off');
   // the anti-lag: only on, and only in a car with a turbo, is it given, said and in the key
   assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }), { antilag: true });
   assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }, false), {}); assert.deepEqual(assistOptions({ ...at({}), antilag: 0 }), {});
-  assert.equal(assistKey({ ...at({}), antilag: 1 }), '|aids:222a'); assert.equal(assistKey({ ...at({}), antilag: 1 }, false), '');
-  assert.equal(assistKey({ ...at({ tc: 0 }), antilag: 1 }), '|aids:202a');
   assert.equal(assistText({ ...at({ tc: 0 }), antilag: 1 }), 'TC Off · Anti-lag'); assert.equal(assistText({ ...at({}), antilag: 1 }, false), 'Standard');
 });
 

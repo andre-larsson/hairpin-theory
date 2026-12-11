@@ -5,11 +5,11 @@ import type { RaceResult } from './race.ts';
 
 /** The part of the browser's Storage that this needs, and that the ghosts need (ghost.ts): they also take things out. */
 export interface Store { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem?(key: string): void }
-export interface Best { time: number; splits: number[] }
+export interface Best { time: number; splits: number[]; /** The driver's aids it was set with, as the page writes them; not there in a time from before 2026-12-11. */ aids?: string }
 export interface BestTimes {
   get(key: string): Best | null;
   /** Keeps the result if it is faster than the best, and says whether it was. */
-  offer(key: string, result: RaceResult): boolean;
+  offer(key: string, result: RaceResult, aids?: string): boolean;
 }
 
 // v2: the brake in the implicit step (f3d7396) changed the driving everywhere, and the bare land of the other worlds
@@ -54,10 +54,10 @@ export function createBestTimes(store: Store | null): BestTimes {
   };
   return {
     get: read,
-    offer(key, result) {
+    offer(key, result, aids) {
       const best = read(key);
       if (best && best.time <= result.time) return false;
-      const b: Best = { time: result.time, splits: result.splits.slice() };
+      const b: Best = { time: result.time, splits: result.splits.slice(), ...(aids ? { aids } : {}) };
       memory.set(key, b);
       try { store?.setItem(PREFIX + key, JSON.stringify(b)); } catch { /* kept in memory */ }
       return true;

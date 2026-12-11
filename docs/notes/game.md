@@ -131,11 +131,13 @@ menu, also over a paused run. `src/game/assists.ts`; the hub's row Assists opens
   straight at every level, as the brake aid means them to (driving.md: the heap).
 - They are the page's (`prefs.ts`), not the choice's: kept between visits, not in the address. A change reaches the
   car behind the menu at its next tick (`race.opt`).
-- Best times: at Standard the key is as it was. With any other level the key gets `|aids:` and the three levels, so
-  such a time and its ghost are kept apart, as a build's are; a run in which a level changed after GO keeps none, and
-  nor does a rally in which one changed after its first stage began. The finish says so ("no best time: the assists
-  changed on the way"), and the key is held from the run's start, so a ghost goes where its time went. This is a default to be confirmed by the user
-  (`docs/PLAN.md`, Decisions for the user). The rivals drive by the pace and do not change.
+- Best times: one for each course, world and car whatever the aids, as the user decided on 2026-12-11 (before, each
+  combination of levels had a key of its own, `|aids:…`, and a run in which a level changed kept none; times kept
+  under such keys are no longer read, and those at Standard are where they were). A best time holds the aids it was
+  set with as the page writes them (`Best.aids`: "Standard", "TC Off · Anti-lag", or "changed on the way" for a run
+  or a rally in which a level changed after it began), a card in the menu says them under the time ("Set with"),
+  and a finish that does not beat a best set with other aids says which. So there is one ghost too, the best run's.
+  A time from before has no aids to say.
 - `?aids=0` still takes every aid away, and `?aid=` is over the steering help's level; both keep no best time.
 - Seen in headless Chrome at 1280×720: the screen with its three gauges and the card; the smoke sets the traction
   control off over a run and reads what the step is given. Not driven by hand at any level but Standard.

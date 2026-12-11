@@ -438,3 +438,13 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   assert.equal(screen(keys(s, ['down', 'down', 'down']).s).card.facts[0]!.value, '70% of the pace');
   assert.equal(pressMenu(s, 'back', passed).state.screen, 'hub');
 });
+
+test('a best time on a card says which assists it was set with, where that is known', () => {
+  const kept: MenuContext = { ...idle, best: () => '05:12.3', bestAids: () => 'TC Off · Anti-lag' }, old: MenuContext = { ...idle, best: () => '05:12.3' };
+  const hub = openMenu(FIRST_CHOICE, false);
+  assert.deepEqual(screen(hub, kept).card.facts.slice(-2), [{ label: 'Best', value: '05:12.3' }, { label: 'Set with', value: 'TC Off · Anti-lag' }]);
+  assert.equal(screen(hub, old).card.facts.some(f => f.label === 'Set with'), false);
+  assert.equal(screen(hub, { ...idle, bestAids: () => 'Standard' }).card.facts.some(f => f.label === 'Set with'), false, 'no time, nothing to say');
+  const stage = keys(hub, ['down', 'down', 'down', 'enter'], kept).s;
+  assert.ok(screen(stage, kept).card.facts.some(f => f.label === 'Set with' && f.value === 'TC Off · Anti-lag'));
+});

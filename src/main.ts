@@ -57,7 +57,7 @@ import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { assistKey, assistOptions } from './game/assists.ts';
+import { assistOptions, assistText } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { createMeter, measureText, type Measure } from './game/measure.ts';
 import { barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
@@ -190,9 +190,11 @@ function boot(query: URLSearchParams): void {
   // levels other than Standard are kept apart (keyNow), and a run in which a level changed after GO keeps none
   // (`mixed`; in a rally, a change at any time after its first stage began).
   let mixed = false, rallyMixed = false, runKey = '';
-  const untimed = (): boolean => !!lesson || !!at || altered.length > 0 || !!run.choice.lab || stepped || mixed || (!!rally && (rallyStepped || rallyMixed));
+  const untimed = (): boolean => !!lesson || !!at || altered.length > 0 || !!run.choice.lab || stepped || (!!rally && rallyStepped);
   const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
-  const keyNow = (): string => run.key + assistKey(prefs, turbo());
+  // one best time whatever the driver's aids (the user's decision of 2026-12-11): the time says which it was set with
+  const keyNow = (): string => run.key;
+  const aidsNow = (changed: boolean): string => changed ? 'changed on the way' : assistText(prefs, turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
   const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
@@ -306,7 +308,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const v = menuState ? resolve(menuState.choice).base : run.vehicle, b = bests.get(key + assistKey(menuState?.prefs ?? prefs, v.powertrain === 'combustion' && v.turbo > 0)); return b ? formatTime(b.time) : ''; }, route: routeFor,
+    today: dayOf(new Date()), running: behind(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -421,16 +423,15 @@ function boot(query: URLSearchParams): void {
   const after = ({ state, act, lesson: asked }: MenuResult): void => {
     menuState = state;
     if (state.prefs !== prefs) {
-      const was = assistKey(prefs, turbo());
+      const was = assistText(prefs, turbo());
       prefs = state.prefs; savePrefs(storage(), prefs);
-      if (assistKey(prefs, turbo()) !== was) {
+      if (assistText(prefs, turbo()) !== was) {
         // the car behind the menu has the aids from its next tick; before GO the best time and its ghost are those
         // of the new levels, and after it the run keeps none
         race.opt = optionsNow();
         // (the key is held from the run's start, so that the ghost of a run that set a best time goes where the time went)
         if (rally && (rally.times.length > 0 || (rally.phase === 'stage' && race.phase === 'run'))) rallyMixed = true;
         if (race.phase === 'run') mixed = true;
-        else if (race.phase === 'countdown') { runKey = keyNow(); best = rally ? null : bests.get(runKey); ghost = best && !untimed() ? ghosts.get(runKey, best.time) : null; }
       }
     }
     if (act === 'drive') drive(state.choice);
@@ -526,9 +527,9 @@ function boot(query: URLSearchParams): void {
     if (r.phase === 'stage') beginRallyStage();
     else if (r.phase === 'service') { repairs = new Set(); openRally('service'); }
     else {
-      const total = rallyTime(r), key = rallyKeyOf(run.choice) + assistKey(prefs, turbo()), was = bests.get(key);
-      const fresh = !skill && !untimed() && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] });
-      resultNote = fresh ? (was ? `A new best · ${formatDelta(total - was.time)}` : 'A first best time') : rallyMixed ? 'No best time: the assists changed on the way' : was ? `Best ${formatTime(was.time)} · ${formatDelta(total - was.time)}` : '';
+      const total = rallyTime(r), key = rallyKeyOf(run.choice), was = bests.get(key);
+      const fresh = !skill && !untimed() && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] }, aidsNow(rallyMixed));
+      resultNote = fresh ? (was ? `A new best · ${formatDelta(total - was.time)}` : 'A first best time') : was ? `Best ${formatTime(was.time)} · ${formatDelta(total - was.time)}` : '';
       openRally('result');
     }
     return true;
@@ -612,8 +613,8 @@ function boot(query: URLSearchParams): void {
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
       else if (e.type === 'finish' && lesson) { if (!judged) judge(judgeFinish(lesson, e.time, race.car.damage, lessonBar(lesson))); }
       else if (e.type === 'finish') {
-        const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
-        say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : mixed ? 'Finish · no best time: the assists changed on the way' : 'Finish' + than, 3);
+        const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!, aidsNow(mixed)), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
+        say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than + (best?.aids && best.aids !== aidsNow(mixed) ? ` · the best was set with ${best.aids}` : ''), 3);
         if (fresh) { freshBest = true; keepGhost(); }
       }
       else if (e.type === 'done' && freshBest) keepGhost();

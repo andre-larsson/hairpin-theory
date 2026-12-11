@@ -46,3 +46,15 @@ test('a store that refuses or holds nonsense does not stop the game: the best is
     assert.equal(createBestTimes(junk).get(key), null, v);
   }
 });
+
+test('a best time says which aids it was set with: the faster run\'s, whatever the slower one had', () => {
+  const store = new Map<string, string>(), a = createBestTimes({ getItem: k => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v); } });
+  const run = (time: number) => ({ time, penalty: 0, splits: [time / 2], standings: [] });
+  assert.equal(a.offer('k', run(300), 'TC Off'), true); assert.equal(a.get('k')!.aids, 'TC Off');
+  assert.equal(a.offer('k', run(310), 'Standard'), false); assert.equal(a.get('k')!.aids, 'TC Off', 'a slower run changes nothing');
+  assert.equal(a.offer('k', run(290), 'Standard'), true); assert.equal(a.get('k')!.aids, 'Standard');
+  // kept in the store, and read back by another visit; a time from before has none
+  const b = createBestTimes({ getItem: k => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v); } });
+  assert.deepEqual(b.get('k'), { time: 290, splits: [145], aids: 'Standard' });
+  assert.equal(a.offer('old', run(100)), true); assert.equal('aids' in a.get('old')!, false);
+});

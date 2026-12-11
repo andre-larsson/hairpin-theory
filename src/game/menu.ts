@@ -34,7 +34,7 @@ import {
   firstCourse, legLine, rallyRuns,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistKey, assistText, type AssistKey } from './assists.ts';
+import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistText, type AssistKey } from './assists.ts';
 import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
@@ -78,6 +78,9 @@ export interface MenuContext {
   running: boolean;
   /** The best time kept under a key (best.ts), written as the page writes times, or ''. */
   best(key: string): string;
+  /** The assists that the best time under a key was set with ("Standard", "TC Off · Anti-lag"), or '' where that
+   *  is not known. */
+  bestAids?(key: string): string;
   /** The route of a course on a land (route.ts), or null where there is none to show. */
   route(def: StageDef, land: Land): Route | null;
   /** The driving school (school.ts): a lesson's best figure once it is passed, or null; and its bar. Without them
@@ -227,6 +230,11 @@ interface Line extends MenuRow {
 // a row that is struck does not step: ← →, a click and the gamepad leave it as it is
 const line = (l: Partial<Line> & { id: string; label: string }): Line =>
   ({ value: '', gauge: null, group: '', off: '', current: false, action: false, note: '', ...l, steps: !!l.step && !l.off, ...(l.off ? { step: undefined, slide: undefined } : {}) });
+/** A best time as facts: the time, and under it the assists it was set with, where that is known. */
+const bestFacts = (ctx: MenuContext, key: string, without: string): Fact[] => {
+  const best = ctx.best(key), aids = best ? ctx.bestAids?.(key) ?? '' : '';
+  return [{ label: 'Best', value: best || without }, ...(aids ? [{ label: 'Set with', value: aids }] : [])];
+};
 const none = (state: MenuState): MenuResult => ({ state, act: 'none' });
 
 /** The item `dir` steps to from the current one of a menu row (choice.ts: stepRow), as a choice; or null. */
@@ -390,17 +398,15 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
   const c = s.choice, r = resolve(c), x = rallyOf(c), env = r.env, n = (v: number): number => +v.toFixed(2);
   const world = `${r.home.name}${changed(c) ? ' · custom' : ''} · ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³ · ${celsius(env.temperature)}${r.def.dome && !x ? ' under the dome' : ''}`;
   if (x) {
-    const best = ctx.best(rallyKeyOf(c));
     return {
       title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops, ${x.service} min of service between them`, route: null,
-      facts: [{ label: 'Car', value: r.base.name }, { label: 'Best', value: best || 'No result yet with this car' }],
+      facts: [{ label: 'Car', value: r.base.name }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet with this car')],
       lines: [x.about, ...(legsOf(x).every(q => q.world) ? [] : [world]), ...loopLines(c, x)], table: [], note: '',
     };
   }
-  const best = ctx.best(r.key);
   return {
     title: r.def.name, sub: lengthOf(r.def, r.world.land) + (r.def.dome ? ' under a dome of Earth\'s air' : ''), route: ctx.route(r.def, r.world.land),
-    facts: [{ label: 'Car', value: r.base.name }, { label: 'Best', value: best || 'No time yet with this car' }],
+    facts: [{ label: 'Car', value: r.base.name }, ...bestFacts(ctx, r.key, 'No time yet with this car')],
     lines: [world], table: [], note: r.unoffered,
   };
 }
@@ -419,20 +425,19 @@ function eventLines(s: MenuState, ctx: MenuContext): Line[] {
 function eventCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const c = s.choice, r = resolve(c), x = rallyOf(c);
   if (x) {
-    const best = ctx.best(rallyKeyOf(c));
     return {
       title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops`, route: null,
-      facts: [{ label: 'Service', value: `${x.service} min` }, { label: 'Rivals', value: String(RIVALS.length) }, { label: 'Best', value: best || 'No result yet with this car' }],
+      facts: [{ label: 'Service', value: `${x.service} min` }, { label: 'Rivals', value: String(RIVALS.length) }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet with this car')],
       lines: [x.about, ...loopLines(c, x)], table: [], note: l.note,
     };
   }
   if (eventOf(c) === 'day') {
     return {
       title: r.def.name, sub: lengthOf(r.def, r.world.land), route: ctx.route(r.def, r.world.land),
-      facts: [{ label: 'Day', value: c.day }, { label: 'Best', value: ctx.best(r.key) || 'No time yet with this car' }], lines: [], table: [], note: l.note,
+      facts: [{ label: 'Day', value: c.day }, ...bestFacts(ctx, r.key, 'No time yet with this car')], lines: [], table: [], note: l.note,
     };
   }
-  return { title: 'Time trial', sub: `${r.def.name} · ${lengthOf(r.def, r.world.land)}`, route: ctx.route(r.def, r.world.land), facts: [{ label: 'Best', value: ctx.best(r.key) || 'No time yet with this car' }], lines: [], table: [], note: l.note };
+  return { title: 'Time trial', sub: `${r.def.name} · ${lengthOf(r.def, r.world.land)}`, route: ctx.route(r.def, r.world.land), facts: [...bestFacts(ctx, r.key, 'No time yet with this car')], lines: [], table: [], note: l.note };
 }
 
 // The map.
@@ -518,9 +523,9 @@ function stageLines(s: MenuState): Line[] {
 }
 /** A stage's card: its route (which says the climb and the descent), its name, its length and ground, and the best time
  *  with this car. */
-function courseCard(def: StageDef, land: Land, best: string, note: string, ctx: MenuContext): Card {
+function courseCard(def: StageDef, land: Land, key: string, note: string, ctx: MenuContext): Card {
   const route = ctx.route(def, land);
-  const facts: Fact[] = [{ label: 'Length', value: `${def.km} km` }, { label: 'Ground', value: onLand(def, land).label.toLowerCase() }, { label: 'Best', value: best || 'No time yet with this car' }];
+  const facts: Fact[] = [{ label: 'Length', value: `${def.km} km` }, { label: 'Ground', value: onLand(def, land).label.toLowerCase() }, ...(key ? bestFacts(ctx, key, 'No time yet with this car') : [{ label: 'Best', value: 'No time yet with this car' }])];
   return { title: onLand(def, land).name, sub: def.dome ? 'Under a dome' : def.reverse ? (def.short ? 'A sprint, the other way' : 'The other way') : def.short ? `The first third of ${def.short.name}` : def.form ? 'On this world\'s land' : '', route, facts, lines: [], table: [], note };
 }
 function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
@@ -530,7 +535,7 @@ function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
     const [, i, j] = l.id.split(':'), q = rallyRuns(c, x)[+i!]?.[+j!] ?? r;
     return courseCard(q.def, q.world.land, '', l.note, ctx);
   }
-  return courseCard(r.def, r.world.land, ctx.best(r.key), l.note || (r.def.dome ? 'Earth\'s air under a dome: every car runs.' : ''), ctx);
+  return courseCard(r.def, r.world.land, r.key, l.note || (r.def.dome ? 'Earth\'s air under a dome: every car runs.' : ''), ctx);
 }
 
 // A stage of the driver's own.
@@ -547,7 +552,7 @@ function ownLines(s: MenuState): Line[] {
 }
 function ownCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const r = resolve(s.choice);
-  return { ...courseCard(r.def, r.world.land, ctx.best(r.key), l.note, ctx), title: 'Own stage', sub: lengthOf(r.def, r.world.land) };
+  return { ...courseCard(r.def, r.world.land, r.key, l.note, ctx), title: 'Own stage', sub: lengthOf(r.def, r.world.land) };
 }
 
 // Car.
@@ -723,7 +728,7 @@ function assistCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const turbo = hasTurbo(resolve(s.choice).base);
   return {
     title: 'Assists', sub: assistText(s.prefs, turbo), route: null, facts: ASSIST_KEYS.map(k => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '' })), table: [],
-    lines: [ctx.running ? 'The car behind the menu has them as it goes on.' : '', assistKey(s.prefs, turbo) ? 'A best time with these levels is kept apart from one at Standard; a run in which they change keeps none.' : ''].filter(Boolean),
+    lines: [ctx.running ? 'The car behind the menu has them as it goes on.' : '', 'One best time is kept whatever the assists, and it says which it was set with: beat it, or find the levels that do.'].filter(Boolean),
     note: l.off || l.note,
   };
 }

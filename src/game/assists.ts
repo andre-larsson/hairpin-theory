@@ -48,14 +48,6 @@ export function assistText(a: Assists, turbo = true): string {
   return said.length ? said.join(' · ') : 'Standard';
 }
 
-/** What a best time's key gets for these levels: nothing at Standard, so the times kept before there were levels stay
- *  where they are; else the three levels, and an `a` with the anti-lag on in a car that has a turbo, so a time with
- *  other aids is kept apart, as a car with a build is. */
-export function assistKey(a: Assists, turbo = true): string {
-  const lag = a.antilag === 1 && turbo;
-  return ASSIST_KEYS.every(k => level(a[k]) === STANDARD) && !lag ? '' : `|aids:${ASSIST_KEYS.map(k => level(a[k])).join('')}${lag ? 'a' : ''}`;
-}
-
 export const ANTILAG_NOTE = 'Keeps the turbo turning while you are off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
 export const NO_TURBO = 'This car\'s engine has no turbo.';
 export const ASSIST_NOTES: Record<AssistKey, string> = {

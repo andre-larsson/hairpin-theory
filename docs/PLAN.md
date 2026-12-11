@@ -207,8 +207,8 @@ I. A driving school, on the stages that are there where it can be. Done on 2026-
 
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11).
 - The sound of the ground and of grip (H): left as it is; what should be heard is the user's to say.
-- Best times with other assist levels than Standard: kept apart from Standard's now, each combination under its own
-  key, and none for a run in which a level changed. The other way would be one best time whatever the aids.
+- Best times with other assist levels than Standard: decided by the user on 2026-12-11: one best time whatever the
+  aids, which says the aids it was set with (done: `docs/notes/game.md`).
 - A car made for the Moon.
 - Tyres made for each world, with their own grip, wear and temperature. The Apollo rover had wire-mesh wheels (from
   memory: look it up before it goes into the code).
