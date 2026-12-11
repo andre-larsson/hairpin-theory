@@ -357,8 +357,9 @@ nothing in sim or game changed, and the reference is as it was.
 - The wheels' marks (`src/render/tracks.ts`, drawn by `trackMaterial` in `gl.ts`): a ring of 8192 quads, one from
   each wheel each 0.3 m, 0.2 m wide, on the ground under the wheel's contact point, drawn as a darkening of the
   ground (black with the mark's strength as its share), thinner through haze and gone past 160 m. On loose ground
-  (gravel, snow, grass, a soil) a wheel that rolls leaves 0.45 of the darkest mark and one whose tread slides at 4 m/s
-  or more all of it (gravel 0.6 of the ground's light, snow 0.2, grass 0.35); on a hard road only a tread that slides
+  (gravel, snow, grass, a soil) a wheel that rolls leaves 0.25 of the darkest mark and one whose tread slides at 4 m/s
+  or more all of it (gravel 0.4 of the ground's light, snow 0.28, grass 0.3; the user found the first marks of a
+  rolling wheel on gravel, 0.27, too dark: it is 0.1 now, ground that is disturbed, and the dark marks are a slide's); on a hard road only a tread that slides
   leaves anything, rubber, from 1.5 m/s to 0.5 at 6 m/s under the tyre's full load, and nothing in the wet. Every
   number there is chosen.
 - The marks are the car's that is shown: the driver's, or the replay's. The ghost leaves none. They go when the

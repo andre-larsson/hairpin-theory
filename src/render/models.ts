@@ -52,6 +52,9 @@ export function buildCarBody(car: Vehicle): MeshData {
     quadF(mb, [HW, yM, zT], [HW, yM, zH], [HW, yH, zH], [HW, yT, zT], X, 0, 0, 0.3, 0.4);
     mb.layer = L.PAINT; mb.col = mud;
     quadF(mb, [HW, yB, zT], [HW, yB, zN], [HW, yM, zN], [HW, yM, zT], X, 0, 0, 3, 0.2);
+    // the shoulder: from the top of the side in to the foot of the greenhouse, which stands 4 cm inside it (without it
+    // the ground showed through the car along its waist: the user's picture of 2026-12-11)
+    quadF(mb, A, [HW, yC, zC], [HW, yH, zH], B, [0, 1, 0], 0, 0, 2, 0.1);
     // greenhouse side and its two windows
     paint(0.97);
     quadF(mb, B, A, D, E, X, 0, 0, 2, 0.5);
