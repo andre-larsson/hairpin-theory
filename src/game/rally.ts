@@ -141,6 +141,25 @@ export const stagesOf = (r: Rally): number => r.def.loops.reduce((n, l) => n + l
 /** The rally's standings after the stages driven: a rival who retired from a stage is out of the rally. */
 export const rallyStandings = (r: Rally): Standing[] => totalStandings(r.times.map(t => t.rivals), rallyTime(r));
 
+/** A rally as a path: each stage in order, a service between the loops, and the finish; what is behind, where the
+ *  rally is now and what is ahead, with the time of each stage driven. With no rally under way (`r` null), all of
+ *  it is ahead. Choosing a loop's tyres, the rally is at the loop's first stage. */
+export interface PathStep { kind: 'stage' | 'service' | 'finish'; label: string; state: 'done' | 'now' | 'next'; time: number | null }
+export function rallyPath(def: RallyDef, r: Rally | null): PathStep[] {
+  const out: PathStep[] = [], driven = r?.times.length ?? 0;
+  let i = 0;
+  def.loops.forEach((loop, l) => {
+    for (const leg of loop.map(legOf)) {
+      const t = r?.times[i], name = (courseById(leg.course)?.name ?? leg.course) + (leg.short ? ' SPRINT' : '');
+      out.push({ kind: 'stage', label: t?.name ?? name, state: i < driven ? 'done' : r && i === driven && (r.phase === 'tyres' || r.phase === 'stage') ? 'now' : 'next', time: t?.time ?? null });
+      i++;
+    }
+    if (l + 1 < def.loops.length) out.push({ kind: 'service', label: 'Service', state: r && r.served.length > l ? 'done' : r && r.phase === 'service' && r.loop === l + 1 ? 'now' : 'next', time: null });
+  });
+  out.push({ kind: 'finish', label: 'Finish', state: r?.phase === 'done' ? 'now' : 'next', time: null });
+  return out;
+}
+
 /** Fits the tyres and the spares for the loop that comes, and goes on to its first stage. A new set has no flat. */
 export function startLoop(r: Rally, tyres: Surface, spares: number): void {
   if (r.phase !== 'tyres') throw new Error('the rally is not choosing tyres');

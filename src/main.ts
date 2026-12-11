@@ -5,10 +5,14 @@
 // the autopilot or a place, starts that run at once. Esc opens the menu at any time, and START writes the choice into
 // the address, so that it can be kept and sent. A rally (src/game/rally.ts) runs its stages one after the other, with a
 // screen for each loop's tyres and spares, one for the service between the loops, and one for its result, in the
-// menu's frame. After a stage, V shows it again from its record (src/game/replay.ts), and the best run's car drives
+// menu's frame. A time trial's run ends on the menu's result screen (the time, its splits against the best, Retry,
+// the next stage, the replay). After a stage, V shows it again from its record (src/game/replay.ts), and the best run's car drives
 // beside the driver's as a ghost (src/game/ghost.ts). While the car is driven, the HUD (src/ui/hud.ts) shows the call,
 // the speed, the clock and what matters of the car, from the count before GO on; the brief, top left, shows the run,
 // the keys (or the gamepad's buttons, once a gamepad drives) and the world while paused.
+//
+// A bare address opens on the last drive, on the menu's home; on a first visit, on one tile that drives a sprint.
+// Driving, 1 2 3 (or a gamepad's d-pad) set the driver's aids.
 //
 //   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
@@ -57,12 +61,13 @@ import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { assistOptions, assistText } from './game/assists.ts';
+import { ASSIST_KEYS, assistLine, assistOptions, assistText, stepAssist } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { createMeter, measureText, type Measure } from './game/measure.ts';
-import { barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { LESSONS, barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
-import { loadPrefs, savePrefs } from './game/prefs.ts';
+import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
+import { loadLast, saveLast } from './game/last.ts';
 import { createHaptics } from './input/haptics.ts';
 import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
@@ -70,12 +75,12 @@ import { createRecording, createReplay, record, type Moment, type Recording, typ
 import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
+  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import {
-  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
+  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
 } from './game/rally.ts';
 import { createSound } from './audio/sound.ts';
 // the engine model's AudioWorklet: Vite bundles the module and gives its address
@@ -111,6 +116,10 @@ const GHOST_CLEAR = 4;
 const SCREEN_KEYS: Readonly<Record<string, MenuKey>> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'enter', Escape: 'back' };
 /** How long after the menu's choice last changed the picture is built for it, ms. */
 const FOLLOW = 350;
+// The pictures of the stages for the menu's cards, by the course's id: taken by the game itself (tools/pictures.mjs).
+const STAGE_PICTURES: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('./pictures/*.jpg', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.replace(/^.*\/|\.jpg$/g, ''), url]));
+/** Seconds from a lesson's verdict to its result screen: time to read the verdict over the car. Chosen. */
+const VERDICT_HOLD = 3;
 /** Behind the menu with no run in progress, the camera swings slowly round the car from one side to the other: the
  *  chase camera with a look that turns this far either way from behind, rad, at this rate, rad/s of the swing's phase
  *  (one swing in about 40 s), from this phase; a little above the car and a little nearer. It stays behind the car: in
@@ -218,7 +227,7 @@ function boot(query: URLSearchParams): void {
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused) || (away && race.phase === 'done'));
   const again = (): boolean => {
     race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
-    rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false;
+    rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
     ghost = best && !untimed() ? ghosts.get(runKey, best.time) : null;
@@ -233,10 +242,15 @@ function boot(query: URLSearchParams): void {
     looks.ahead(); sound.reset(); heard.length = 0;
     return true;
   };
-  const leaveReplay = (): boolean => { replay = null; moment = null; snap = true; looks.ahead(); sound.reset(); hush(); heard.length = 0; return true; };
+  /** Leaves the replay: for the result it was opened from, on its row there, or (`on`) to go on to another run. */
+  const leaveReplay = (on = false): boolean => {
+    replay = null; moment = null; snap = true; looks.ahead(); sound.reset(); hush(); heard.length = 0;
+    if (!on && finish && !verdict) showResult('replay');
+    return true;
+  };
   const replayKey = (r: Replay, code: string): boolean => {
     if (code === 'KeyV' || code === 'Escape') return leaveReplay();
-    if (code === 'Enter') { leaveReplay(); return rally ? onInRally() : again(); }
+    if (code === 'Enter') { leaveReplay(true); return rally ? onInRally() : again(); }
     if (code === 'Space' || code === 'KeyP') {
       if (replayPaused && r.tick >= r.last) moment = r.seek(0);      // at its end, it starts again
       replayPaused = !replayPaused; hush();
@@ -294,6 +308,10 @@ function boot(query: URLSearchParams): void {
   /** A run is in progress when the driver started it (START, or an address that names one) and it has not reached its
    *  result, or while a rally is under way. The countdown that a bare address builds behind the first menu is not one. */
   let started = false;
+  // a time trial's run at its finish, for the result screen (menu.ts: Finish), which opens once the run is over
+  let finish: Finish | null = null, resultDue = false;
+  // a lesson's verdict, for the same screen, which opens a moment after it is said (the clock that `seconds` has then)
+  let verdict: MenuContext['verdict'] = null, resultAt = 0;
   const inProgress = (): boolean => (started && race.phase !== 'done') || (!!rally && rally.phase !== 'done');
   /** Whether there is something behind the menu to go back to: a run in progress, or a rally's screen. */
   const behind = (): boolean => inProgress() || from !== null;
@@ -308,7 +326,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), norestart: rally ? 'A stage of a rally is driven once.' : '', figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
+    today: dayOf(new Date()), running: behind(), finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -338,7 +356,7 @@ function boot(query: URLSearchParams): void {
         { key: 'Enter', does: enter }, ...(enter === 'the menu' ? [] : [{ key: 'Esc', does: 'the menu' }])];
       return {
         id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
-        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true,
+        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', path: rallyPath(r.def, r),
       };
     };
     if (kind === 'tyres') {
@@ -385,9 +403,16 @@ function boot(query: URLSearchParams): void {
   };
   /** The menu, on a choice: on a new visit, the recommendation for it. Opened with Esc from a rally's screen (`back`),
    *  RESUME and Esc on its pause go back there. */
-  const showMenu = (fresh = false, choice: Choice = run.choice, back: RallyKind | null = null): void => {
+  const showMenu = (fresh = false, choice: Choice = run.choice, back: RallyKind | null = null, first = false): void => {
     from = back;
-    menuState = openMenu(choice, behind(), fresh, prefs);
+    menuState = openMenu(choice, behind(), fresh, prefs, first ? 'first' : '');
+    enter('menu');
+  };
+  /** The result of a time trial, over the car where it stopped: opened when the run is over, after its replay, and by
+   *  Esc where it was put away. */
+  const showResult = (focus = 'retry'): void => {
+    from = null;
+    menuState = { ...openMenu(run.choice, false, false, prefs, 'result'), focus };
     enter('menu');
   };
   const openRally = (kind: RallyKind, again = false): void => {
@@ -420,24 +445,41 @@ function boot(query: URLSearchParams): void {
       show();
     }, FOLLOW);
   };
+  /** The driver's settings, changed: kept, and the car has the aids from its next tick. */
+  const setPrefs = (next: Prefs): void => {
+    const was = assistText(prefs, turbo());
+    prefs = next; savePrefs(storage(), prefs);
+    if (assistText(prefs, turbo()) !== was) {
+      // before GO the best time and its ghost are those of the new levels, and after it the run keeps none
+      race.opt = optionsNow();
+      // (the key is held from the run's start, so that the ghost of a run that set a best time goes where the time went)
+      if (rally && (rally.times.length > 0 || (rally.phase === 'stage' && race.phase === 'run'))) rallyMixed = true;
+      if (race.phase === 'run') mixed = true;
+    }
+  };
+  // The aids while driving, as a driver sets them in a real car: the gamepad's d-pad goes through them (▴ ▾) and sets
+  // the level of the one it is on (◂ ▸); on the keys, 1, 2 and 3 step the anti-lock, the traction control and the
+  // steering help a level up, and from High to Off. What is set is said for a moment under the picture.
+  let aidAt = 0;
+  const quickAid = (code: string): boolean => {
+    const n = ASSIST_KEYS.length, digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(code);
+    if (digit >= 0) aidAt = digit;
+    else if (code === 'AidPrev' || code === 'AidNext') aidAt = (aidAt + (code === 'AidPrev' ? n - 1 : 1)) % n;
+    const key = ASSIST_KEYS[aidAt]!;
+    if (digit >= 0) setPrefs(stepAssist(prefs, key, 1, true));
+    else if (code === 'AidLess' || code === 'AidMore') setPrefs(stepAssist(prefs, key, code === 'AidLess' ? -1 : 1));
+    say(assistLine(prefs, key) + (device === 'pad' ? ' · ◂ ▸ level · ▴ ▾ aid' : ''), 2.5);
+    return true;
+  };
   const after = ({ state, act, lesson: asked }: MenuResult): void => {
     menuState = state;
-    if (state.prefs !== prefs) {
-      const was = assistText(prefs, turbo());
-      prefs = state.prefs; savePrefs(storage(), prefs);
-      if (assistText(prefs, turbo()) !== was) {
-        // the car behind the menu has the aids from its next tick; before GO the best time and its ghost are those
-        // of the new levels, and after it the run keeps none
-        race.opt = optionsNow();
-        // (the key is held from the run's start, so that the ghost of a run that set a best time goes where the time went)
-        if (rally && (rally.times.length > 0 || (rally.phase === 'stage' && race.phase === 'run'))) rallyMixed = true;
-        if (race.phase === 'run') mixed = true;
-      }
-    }
+    if (state.prefs !== prefs) setPrefs(state.prefs);
     if (act === 'drive') drive(state.choice);
     else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l); }
+    else if (act === 'back' && state.screen === 'result') close();
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
     else if (act === 'restart') { close(); again(); }
+    else if (act === 'replay') { close(); showReplay(); }
     else { show(); follow(); }
   };
   const rallyKey = (k: MenuKey): void => {
@@ -472,14 +514,16 @@ function boot(query: URLSearchParams): void {
     slide: (n, share) => { if (screen === 'menu') after(slideMenu(menuState!, n, share, context())); },
     pick: id => { if (screen === 'menu') after(pickBody(menuState!, id, context())); },
     back: () => { screenKey('Escape'); },
-  });
+    confirm: () => { screenKey('Enter'); },
+  }, STAGE_PICTURES);
 
   /** Drives a choice: one stage, or a rally from its start; the address then names it. A run that the address names
    *  keeps its place along the stage (?at); one chosen in the menu starts at the start. */
   const drive = (c: Choice, fromAddress = false): void => {
     const x = RALLIES.find(y => y.id === c.rally), d = x ? { ...c, stage: firstCourse(x) } : c;
     close();
-    if (!fromAddress) at = 0;
+    // what the menu drives is kept as the last drive, which the next visit opens on
+    if (!fromAddress) { at = 0; saveLast(storage(), c); }
     const taught = !!lesson; lesson = null;
     started = true; look = AHEAD;
     if (x) {
@@ -508,6 +552,7 @@ function boot(query: URLSearchParams): void {
   /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered. */
   const judge = (v: Verdict): void => {
     judged = true; verdictText = v.text; say(v.text, 7);
+    verdict = { lesson: lesson!.id, passed: v.passed, text: v.text }; resultAt = seconds + VERDICT_HOLD;
     if (v.passed && !skill && !altered.length && !stepped) bests.offer(lessonKey(lesson!), { time: v.figure, penalty: 0, splits: [], standings: [] });
   };
   /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */
@@ -539,11 +584,13 @@ function boot(query: URLSearchParams): void {
   const press = (code: string): boolean => {
     sound.start();
     if (code === 'KeyM') { sound.mute(!sound.muted); return true; }
+    // on the result V is its Watch replay, as it is over the parked car
+    if (screen === 'menu' && menuState?.screen === 'result' && code === 'KeyV') { close(); return showReplay(); }
     if (screen) return screenKey(code);
     if (code === 'KeyT') { probing = !probing; return true; }
     if (code === 'KeyL' && probing) { saveRecord(); return true; }
     if (replay) return replayKey(replay, code);
-    if (code === 'Escape') { showMenu(); return true; }
+    if (code === 'Escape') { if ((finish || verdict) && race.phase === 'done') showResult(); else showMenu(); return true; }
     if (code === 'KeyP') return pause(!paused);
     if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; looks.ahead(); return true; }
     if (code === 'KeyV') return showReplay();
@@ -554,6 +601,7 @@ function boot(query: URLSearchParams): void {
     // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
     if (code === 'Period' && paused && ticking()) { seconds += STEP; tick(STEP); stepped = true; if (rally) rallyStepped = true; return true; }
     if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF';      // nothing moves while it is paused
+    if (/^(Digit[123]|Aid(Prev|Next|Less|More))$/.test(code)) return (race.phase === 'run' || race.phase === 'countdown') && quickAid(code);
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
     if (code === 'KeyF' && rally) {
@@ -567,13 +615,14 @@ function boot(query: URLSearchParams): void {
   const keys = createKeys(code => { device = 'keys'; return press(code); }, screenRepeat);
   // the gamepad's buttons, as the keys they stand for: on a screen the d-pad, A and B (and Start goes back); driving, A
   // is the handbrake, X fits a spare in a rally, and B opens the menu from a pause or after the finish
-  const onScreen = (code: string) => (): string => screen || replay ? code : '';
+  // (driving, the d-pad sets the aids: see quickAid)
+  const onScreen = (code: string, driving: string) => (): string => screen || replay ? code : paused || race.phase === 'done' ? '' : driving;
   const pad = createPad(curve), PAD_KEYS: Partial<Record<Button, () => string>> = {
     rb: () => screen ? '' : 'KeyE', lb: () => screen ? '' : 'KeyQ', y: () => screen ? '' : 'KeyC', x: () => screen ? '' : replay || race.phase === 'done' ? 'KeyV' : 'KeyF',
     back: () => screen ? '' : paused ? 'Enter' : 'KeyR',
     start: () => screen ? 'Escape' : replay ? 'Space' : race.phase === 'done' ? 'Enter' : 'KeyP',
     // on a screen and in a replay, the d-pad is the arrows; in a replay A stops it and lets it go on
-    a: () => screen ? 'Enter' : replay ? 'Space' : '', up: onScreen('ArrowUp'), down: onScreen('ArrowDown'), left: onScreen('ArrowLeft'), right: onScreen('ArrowRight'),
+    a: () => screen ? 'Enter' : replay ? 'Space' : '', up: onScreen('ArrowUp', 'AidPrev'), down: onScreen('ArrowDown', 'AidNext'), left: onScreen('ArrowLeft', 'AidLess'), right: onScreen('ArrowRight', 'AidMore'),
     b: () => screen || replay || paused || race.phase === 'done' ? 'Escape' : '',
   };
   // The window is not the one in use, or the page is hidden: a run pauses; a replay that plays stops; and after the
@@ -588,13 +637,16 @@ function boot(query: URLSearchParams): void {
 
   // a bare address opens on the menu, on the recommendation for its choice; one that names a rally opens on its first
   // loop's tyres; one that names a run, the autopilot or a place starts it, as it names it
-  const named = [...CHOICE_KEYS, 'auto', 'at'].some(k => query.has(k)), first = named ? choiceOf(query) : recommendedChoice(choiceOf(query));
+  // a bare address opens on the last drive, on the home, where one press drives it again; on a first visit, on a
+  // sprint of the first stage and one tile that drives it
+  const named = [...CHOICE_KEYS, 'auto', 'at'].some(k => query.has(k)), lastDrive = named ? null : loadLast(storage());
+  const first = named ? choiceOf(query) : lastDrive ?? recommendedChoice({ ...choiceOf(query), short: true });
   begin({ ...first, rally: '' });
   const taught = lessonOf(query.get('lesson') ?? '');
   if (taught) driveLesson(first, taught);
   else if (first.rally) drive(first, true);
   else if (named) started = true;
-  else showMenu(true, first);
+  else { showMenu(!lastDrive, first, null, !lastDrive); follow(); }
 
   // One tick of the fixed step: the same raceStep that the tests run. A gamepad that is touched drives; else the keys do.
   // What drove the last tick, and the gamepad's stick as it is held, for the testing mode.
@@ -617,8 +669,13 @@ function boot(query: URLSearchParams): void {
         const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!, aidsNow(mixed)), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than + (best?.aids && best.aids !== aidsNow(mixed) ? ` · the best was set with ${best.aids}` : ''), 3);
         if (fresh) { freshBest = true; keepGhost(); }
+        if (!rally) {
+          const why = skill ? 'The autopilot drove: no best time is kept.' : untimed() ? 'A run for testing, or one not from the start: no best time is kept.' : !fresh && best?.aids && best.aids !== aidsNow(mixed) ? `The best was set with ${best.aids}.` : '';
+          // a run from along the stage (?at) has no splits and no place among the rivals that mean anything
+          finish = { ...race.result!, ...(at ? { splits: [], standings: [] } : {}), was: best, fresh, note: why, clock: formatTime, delta: formatDelta };
+        }
       }
-      else if (e.type === 'done' && freshBest) keepGhost();
+      else if (e.type === 'done') { if (freshBest) keepGhost(); resultDue = !!finish; }
     }
     heard.push(...race.events);
     race.events.length = 0;
@@ -677,6 +734,8 @@ function boot(query: URLSearchParams): void {
     } else {
       // slow motion (?slow): the simulation's clock goes slower than the page's, in ticks of the same length
       ticks = still ? 0 : stepper.advance(frameSeconds * slow, dt => { seconds += dt; tick(dt); });
+      if (resultAt && seconds >= resultAt) { resultAt = 0; resultDue = true; }
+      if (resultDue) { resultDue = false; if (!screen) showResult(verdict?.passed && lessonOf(verdict.lesson) !== LESSONS[LESSONS.length - 1] ? 'next' : 'retry'); }
       const car = race.car;
       sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
@@ -715,9 +774,9 @@ function boot(query: URLSearchParams): void {
   // carries them and its service repairs them; and the screen that is open, as data (null with none): its id, its
   // title, the focused row's id, each row, the card and the foot
   const menuData = (s: Screen) => ({
-    id: s.id, title: s.title, focus: s.rows[s.focus]?.id ?? '', running: behind(),
+    id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, focus: s.rows[s.focus]?.id ?? '', running: behind(),
     rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size })),
-    card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
+    card: { title: s.card.title, sub: s.card.sub, picture: s.card.picture ?? '', route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });
   Object.assign(window, { hairpin: {

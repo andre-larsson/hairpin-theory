@@ -102,6 +102,8 @@ The user drove with a gamepad on an RTX 4090, in Chrome and Firefox. The sound w
 4. The menu [look]. The build (mass, power, grip) moves from the setup to the car, as a car of the driver's own. A
    clear button to choose a world. A clearer choice of course, with a picture of each, so that the domes are found.
    The game can take the pictures itself (`tools/shot.mjs` with `?at=`); `out/mockups` has world-picker cards.
+   Done on 2026-12-11 with the menu around the racing (`docs/notes/menu.md`): the build is a screen under the cars,
+   the world's card has a button, and a stage's card has a picture that `tools/pictures.mjs` takes.
 5. The road's edge and the wet ground [look]. Look at both at COL DESCENT, then decide. If the sim's ground has the
    step too, it is [driving].
 6. Damage [driving, if changed]. Find how fast the hits at the start of COL DESCENT were and what each did, and

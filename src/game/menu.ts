@@ -38,7 +38,7 @@ import { ATLAS, CUSTOM, atlasStep, worldFacts } from './atlas.ts';
 import {
   buildOf, buildRows, buildWhy, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
-  firstCourse, legLine, rallyRuns,
+  firstCourse, legLine, rallyRuns, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -46,16 +46,17 @@ import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './l
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
-import { RALLIES, courseById, legsOf, type RallyDef } from './rally.ts';
+import { RALLIES, courseById, legsOf, rallyPath, type PathStep, type RallyDef } from './rally.ts';
 import { LESSONS, barOf, figureText, lessonOf, type Lesson } from './school.ts';
 import { RIVALS } from './rivals.ts';
+import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
 
-export type ScreenId = 'home' | 'pause' | 'options' | 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab' | 'school';
+export type ScreenId = 'home' | 'first' | 'pause' | 'result' | 'options' | 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'build' | 'setup' | 'assists' | 'lab' | 'school';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 /** What the page must do after a key: drive the choice, go on with the run that is paused behind the menu, go back to
  *  that run as it was (paused, or on a rally's screen), start its stage again, or nothing. */
-export type MenuAct = 'none' | 'drive' | 'resume' | 'back' | 'lesson' | 'restart';
+export type MenuAct = 'none' | 'drive' | 'resume' | 'back' | 'lesson' | 'restart' | 'replay';
 
 /** The driver's own rear wing and setup, kept while a preset is chosen, so that it can be chosen again. */
 export type OwnSetup = Pick<Choice, 'wing' | keyof Tune>;
@@ -80,7 +81,23 @@ export interface MenuState extends Kept {
 }
 
 /** What the menu is handed. */
+/** A time trial's run that reached its finish, as the page knows it: the time with its penalties in it, the times at
+ *  the splits, the best time as it was before this run (the store holds this run's once it is the best), whether
+ *  this run is the best now, a line where it is not kept or the best was set otherwise, the rivals' places, and how
+ *  the page writes a time and a difference. */
+export interface Finish {
+  time: number; penalty: number; splits: readonly number[];
+  was: { time: number; splits: readonly number[] } | null;
+  fresh: boolean; note: string; standings: readonly Standing[];
+  clock(seconds: number): string; delta(seconds: number): string;
+}
 export interface MenuContext {
+  /** The run behind the menu is at its result: the result screen's. */
+  finish?: Finish | null;
+  /** The rally under way behind the menu, as a path (rally.ts: rallyPath): the pause's. */
+  path?: PathStep[];
+  /** The lesson behind the menu was judged: its id, whether it passed, and the verdict in words (school.ts). */
+  verdict?: { lesson: string; passed: boolean; text: string } | null;
   /** Today, YYYY-MM-DD, in UTC: the stage of the day's. */
   today: string;
   /** A run is in progress behind the menu: the driver started it and it has not reached its result, or a rally is
@@ -126,6 +143,8 @@ export interface MenuRow {
 export interface Fact { label: string; value: string; share?: number }
 export interface Card {
   title: string; sub: string;
+  /** A picture of what the card is about, by its name (a course's id: src/pictures/), or none. */
+  picture?: string;
   route: Route | null;
   facts: Fact[];
   lines: string[];
@@ -153,6 +172,11 @@ export interface Screen {
   footer: string; keys: KeyHint[];
   /** Whether Esc goes anywhere. */
   back: boolean;
+  /** A rally as a path, over the screen's rows: its stages, services and finish, with where it is; or none. */
+  path: PathStep[];
+  /** A button on the card that does what Enter does, in words ("Choose Mars"): where a pointer has no other clear
+   *  way to keep what is shown; else ''. */
+  confirm: string;
 }
 export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson': the lesson of the driving school to drive. */ lesson?: string }
 
@@ -303,9 +327,9 @@ function leave(s: MenuState, keep: boolean): MenuResult {
 /** The menu as it opens on a choice: on the home, on the tile that drives it; with a run in progress, on the pause, on
  *  RESUME. On a new visit the choice is the recommendation for it; else the preset is what the choice's wing and setup
  *  are. */
-export function openMenu(c: Choice, running: boolean, fresh = false, prefs: Prefs = DEFAULT_PREFS): MenuState {
+export function openMenu(c: Choice, running: boolean, fresh = false, prefs: Prefs = DEFAULT_PREFS, on: '' | 'result' | 'first' = ''): MenuState {
   const preset: Preset = fresh ? 'recommended' : presetOf(c);
-  return settle({ screen: running ? 'pause' : 'home', focus: running ? 'resume' : 'drive', choice: c, preset, own: preset === 'own' ? ownOf(c) : null, custom: customOf(c), trial: trialOf(c), opened: [], prefs });
+  return settle({ screen: on || (running ? 'pause' : 'home'), focus: on === 'result' ? 'retry' : running ? 'resume' : 'drive', choice: c, preset, own: preset === 'own' ? ownOf(c) : null, custom: customOf(c), trial: trialOf(c), opened: [], prefs });
 }
 
 // The home, the pause and the options.
@@ -395,6 +419,18 @@ function tileStep(lines: readonly Line[], i: number, key: 'up' | 'down' | 'left'
   return to ? to[Math.min(x, to.length - 1)]! : i;
 }
 
+/** A first visit: one tile that drives, and under it the way to everything else. One way: the home has nothing under it. */
+function firstLines(s: MenuState): Line[] {
+  const c = s.choice, r = resolve(c);
+  return [
+    line({ id: 'drive', size: 'wide', label: 'Drive', value: r.def.name, detail: driveLine(c), tag: sprints(c) ? 'A sprint to begin with' : '', enter: () => ({ state: s, act: 'drive' }) }),
+    line({ id: 'menu', size: 'small', label: 'Menu', value: `${WORLDS.length} worlds, rallies, the driving school`, 
+      // the sprint was to begin with: the home has the stage whole
+      enter: () => none({ ...withChoice(s, { ...c, short: false }), screen: 'home', focus: 'drive', opened: [] }),
+    }),
+  ];
+}
+
 function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   const r = resolve(s.choice);
   return [
@@ -404,6 +440,71 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'The cameras\' field of view and shake, and the gamepad\'s rumble.' }),
     line({ id: 'home', label: 'Main menu', enter: () => open(s, 'home', 'drive'), note: 'The run stays behind the menu, paused, until another starts.' }),
   ];
+}
+
+// The result of a time trial.
+
+/** The stage after this one, in the list it is from: the stages and this world's landforms and domes, or the test
+ *  tracks; after the last, the first. None for the stage of the day or a stage of the driver's own. */
+function nextStage(c: Choice): StageItem | null {
+  if (eventOf(c) !== 'trial' || c.track) return null;
+  const all = stageItems(c, resolve(c)), list = all.filter(i => i.id !== 'own' && i.id.startsWith('test:') === !!c.test), at = list.findIndex(i => i.id === stageId(c));
+  return at < 0 || list.length < 2 ? null : list[(at + 1) % list.length]!;
+}
+/** The school from a lesson's result, one way: the home, and its list of lessons over it. */
+const toSchool = (s: MenuState, lesson: string): MenuResult => open({ ...s, screen: 'home', focus: 'school', opened: [] }, 'school', lesson);
+function resultLines(s: MenuState, ctx: MenuContext): Line[] {
+  const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
+  if (judged) {
+    // a lesson of the school: again, the lesson after it, or the list
+    const after = LESSONS[LESSONS.indexOf(judged) + 1];
+    return [
+      line({ id: 'retry', label: 'Retry', action: !ctx.verdict!.passed || !after, enter: () => ({ state: s, act: 'restart' }), note: judged.tip }),
+      line({ id: 'next', label: 'Next lesson', value: after?.name ?? '', action: ctx.verdict!.passed && !!after, off: after ? '' : 'This is the last lesson.', enter: () => ({ state: s, act: 'lesson', lesson: after!.id }), note: after?.task ?? '' }),
+      line({ id: 'school', label: 'Driving school', enter: () => toSchool(s, judged.id), note: 'The list of the lessons.' }),
+      line({ id: 'home', label: 'Main menu', enter: () => none({ ...s, screen: 'home', focus: 'drive', opened: [] }), note: 'Leaves the lesson.' }),
+    ];
+  }
+  const c = s.choice, next = nextStage(c);
+  const why = eventOf(c) === 'day' ? 'The stage of the day is one stage.' : c.track ? 'A stage of your own has none after it.' : '';
+  return [
+    line({ id: 'retry', label: 'Retry', action: true, enter: () => ({ state: s, act: 'restart' }), note: 'The stage again, from its start.' }),
+    line({ id: 'next', label: 'Next stage', value: next?.def.name ?? '', off: next ? '' : why || 'There is no other stage.', enter: () => ({ state: withChoice(s, next!.choice), act: 'drive' }), note: next ? `${next.def.name}, with the same car, on the same world.` : '' }),
+    line({ id: 'replay', label: 'Watch replay', enter: () => ({ state: s, act: 'replay' }), note: 'The run again, from its record.' }),
+    // one way: with no run in progress the picture follows the home's choice, so this run is not kept behind it
+    line({ id: 'home', label: 'Main menu', enter: () => none({ ...s, screen: 'home', focus: 'drive', opened: [] }), note: 'Leaves this result.' }),
+  ];
+}
+/** What the result's title says of the time: a first best, a new best, or how far from the best it was. */
+function resultWords(f: Finish): string {
+  if (f.fresh) return f.was ? `A new best · ${f.delta(f.time - f.was.time)}` : 'A first best time';
+  return f.was ? `${f.delta(f.time - f.was.time)} on the best, ${f.clock(f.was.time)}` : '';
+}
+function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
+  const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
+  if (judged) return { ...schoolCard(ctx, line({ id: judged.id, label: judged.name })), lines: [judged.task], note: l.off || l.note };
+  const r = resolve(s.choice), f = ctx.finish;
+  const base = { title: r.def.name, sub: `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
+  if (!f) return { ...base, facts: [], table: [], note: l.off || l.note };
+  // each split against the best run's time there, where that run kept its splits
+  const versus = !!f.was && f.was.splits.length > 0;
+  // with no splits (a run from along the stage) the time is said once, above
+  const splits = f.splits.length ? [...f.splits.map((t, i): [string, number] => [`Split ${i + 1}`, t]), ['Finish', f.time] as [string, number]] : [];
+  const beside = (i: number): number | undefined => i < f.splits.length ? f.was?.splits[i] : f.was?.time;
+  return {
+    ...base,
+    facts: [
+      { label: 'Time', value: f.clock(f.time) },
+      ...(f.penalty ? [{ label: 'Penalties in it', value: `${f.penalty} s` }] : []),
+      ...(f.was ? [{ label: f.fresh ? 'The best before' : 'Best', value: f.clock(f.was.time) }] : []),
+    ],
+    table: [
+      ...(versus ? [{ cells: ['', 'Time', 'Best'], mark: false, head: true }] : []),
+      ...splits.map(([name, t], i) => { const b = beside(i); return { cells: versus ? [name, f.clock(t), b === undefined ? '' : f.delta(t - b)] : [name, f.clock(t)], mark: false }; }),
+      ...(f.standings.length ? [{ cells: ['Standings'], mark: false }, ...f.standings.map((x, i) => ({ cells: [`${i + 1} · ${x.name}`, f.clock(x.time), ...(versus ? [''] : [])], mark: x.you }))] : []),
+    ],
+    note: l.off || f.note || l.note,
+  };
 }
 
 // The hub.
@@ -466,24 +567,25 @@ const PRESET_NOTES: Record<Preset, string> = {
 
 function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today), row = (label: string) => rows.find(q => q.label === label)!;
-  const events = eventItems(s, ctx), e = events.findIndex(i => i.id === eventOf(c));
+  // the home's tiles choose the event; a rally's hub has a row for which rally
+  const rallies = eventItems(s, ctx).filter(i => i.id.startsWith('rally:')), e = rallies.findIndex(i => i.id === eventOf(c));
   const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r), st = stages.findIndex(i => i.id === stageId(c));
   const ps = presets(s), car = row('car'), weather = row('weather'), hour = row('hour');
   const world = WORLDS.indexOf(r.home);
   return [
     line({ id: 'start', label: 'Start', action: true, enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'Drives this choice: the run behind the menu ends.' : '' }),
-    line({ id: 'event', label: 'Event', value: eventName(c), step: d => chooseEvent(s, cycle(events, e, d)), enter: () => open(s, 'event', eventOf(c)), note: EVENT_NOTES[x ? 'rally' : day ? 'day' : 'trial'] }),
+    ...(x ? [line({ id: 'event', label: 'Rally', value: x.name, step: d => chooseEvent(s, cycle(rallies, e, d)), enter: () => open(s, 'event', eventOf(c)), note: EVENT_NOTES.rally })] : []),
     line({
       id: 'world', label: 'World', value: x && legsOf(x).every(q => q.world) ? 'The rally\'s own' : r.home.name + (changed(c) ? ' · custom' : ''), enter: () => open(s, 'map', changed(c) ? CUSTOM : c.world),
       off: x && legsOf(x).every(q => q.world) ? 'This rally names the world of each of its stages.' : '',
-      step: d => { const w = cycle(WORLDS, world, d); return withChoice(s, worldChoice(c, w.id)); }, note: WORLD_LINES[r.home.id] ?? '',
+      step: d => { const w = cycle(WORLDS, world, d); return withChoice(s, worldChoice(c, w.id)); },
     }),
     line({
       id: 'stage', label: 'Stage', value: x ? `${stagesIn(x)} stages in ${x.loops.length} loops` : c.track ? 'Own stage' : r.def.name,
       off: day ? 'The stage of the day is the same for everyone.' : '', ...(stages.length ? { step: (d: 1 | -1) => withChoice(s, cycle(stages, st, d).choice) } : {}),
       enter: () => open(s, 'stage', x ? 'rally:0:0' : stageId(c)),
     }),
-    line({ id: 'car', label: 'Car', value: r.base.name, step: d => { const n = stepItems(car.items, d); return n && withChoice(s, n); }, enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' ') }),
+    line({ id: 'car', label: 'Car', value: r.base.name + (buildText(c) ? ' · your build' : ''), step: d => { const n = stepItems(car.items, d); return n && withChoice(s, n); }, enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' ') }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
@@ -506,7 +608,8 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
   return {
     title: r.def.name, sub: lengthOf(r.def, r.world.land) + (r.def.dome ? ' under a dome of Earth\'s air' : ''), route: ctx.route(r.def, r.world.land),
     facts: [{ label: 'Car', value: r.base.name }, ...bestFacts(ctx, r.key, 'No time yet with this car')],
-    lines: [world], table: [], note: r.unoffered,
+    // the briefing: the world in figures, and in a line what it does to the driving (a custom world has none written)
+    lines: [world, ...(changed(c) || r.def.dome ? [] : [WORLD_LINES[r.home.id] ?? ''].filter(Boolean))], table: [], note: r.unoffered,
   };
 }
 /** "Loop 1: NORTH CUT 6.4 km of gravel, MILL RACE 5.6 km of gravel". */
@@ -518,29 +621,21 @@ const loopLines = (c: Choice, x: RallyDef): string[] => rallyRuns(c, x).map((l, 
 const fromHome = (s: MenuState): boolean => s.opened[s.opened.length - 1]?.screen === 'home';
 function eventLines(s: MenuState, ctx: MenuContext): Line[] {
   const now = eventOf(s.choice), home = fromHome(s);
-  // from the home's tile, the rallies alone, and Enter goes on to what is driven, which Esc leaves for the home
-  return eventItems(s, ctx).filter(e => !home || e.id.startsWith('rally:')).map(e => line({
-    id: e.id, label: e.name, value: e.value, group: home ? '' : e.group, current: e.id === now, pick: t => chooseEvent(t, e),
-    enter: () => home ? none({ ...s, screen: 'hub', focus: 'start' }) : leave(s, true),
-    note: EVENT_NOTES[e.id === 'trial' ? 'trial' : e.id === 'day' ? 'day' : 'rally'],
+  // the rallies: from the home's tile Enter goes on to what is driven, which Esc leaves for the home; from the hub's
+  // row it goes back there
+  return eventItems(s, ctx).filter(e => e.id.startsWith('rally:')).map(e => line({
+    id: e.id, label: e.name, value: e.value, current: e.id === now, pick: t => chooseEvent(t, e),
+    enter: () => home ? none({ ...s, screen: 'hub', focus: 'start' }) : leave(s, true), note: EVENT_NOTES.rally,
   }));
 }
 function eventCard(s: MenuState, ctx: MenuContext, l: Line): Card {
-  const c = s.choice, r = resolve(c), x = rallyOf(c);
-  if (x) {
-    return {
-      title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops`, route: null,
-      facts: [{ label: 'Service', value: `${x.service} min` }, { label: 'Rivals', value: String(RIVALS.length) }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet with this car')],
-      lines: [x.about, ...loopLines(c, x)], table: [], note: l.note,
-    };
-  }
-  if (eventOf(c) === 'day') {
-    return {
-      title: r.def.name, sub: lengthOf(r.def, r.world.land), route: ctx.route(r.def, r.world.land),
-      facts: [{ label: 'Day', value: c.day }, ...bestFacts(ctx, r.key, 'No time yet with this car')], lines: [], table: [], note: l.note,
-    };
-  }
-  return { title: 'Time trial', sub: `${r.def.name} · ${lengthOf(r.def, r.world.land)}`, route: ctx.route(r.def, r.world.land), facts: [...bestFacts(ctx, r.key, 'No time yet with this car')], lines: [], table: [], note: l.note };
+  const c = s.choice, x = rallyOf(c);
+  if (!x) return hubCard(s, ctx);
+  return {
+    title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops`, route: null,
+    facts: [{ label: 'Service', value: `${x.service} min` }, { label: 'Rivals', value: String(RIVALS.length) }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet with this car')],
+    lines: [x.about, ...loopLines(c, x)], table: [], note: l.note,
+  };
 }
 
 // The map.
@@ -636,10 +731,13 @@ function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   if (x) {
     // the stage as the rally drives it, on the land of the world it is on
     const [, i, j] = l.id.split(':'), q = rallyRuns(c, x)[+i!]?.[+j!] ?? r;
-    return courseCard(q.def, q.world.land, '', l.note, ctx);
+    return { ...courseCard(q.def, q.world.land, '', l.note, ctx), picture: pictureOf(q.def) };
   }
-  return courseCard(r.def, r.world.land, r.key, l.note || (r.def.dome ? 'Earth\'s air under a dome: every car runs.' : ''), ctx);
+  return { ...courseCard(r.def, r.world.land, r.key, l.note || (r.def.dome ? 'Earth\'s air under a dome: every car runs.' : ''), ctx), picture: pictureOf(r.def) };
 }
+/** The picture of a stage: its course's, whichever way and however far it is driven; none for a test track or a
+ *  stage of the driver's own. */
+export const pictureOf = (def: StageDef): string => [...COURSES, ...LAND_STAGES].find(d => def.id === d.id || def.id.startsWith(d.id + '-'))?.id ?? '';
 
 // A stage of the driver's own.
 
@@ -662,10 +760,30 @@ function ownCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 
 function carLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c);
-  return VEHICLES.map(v => line({
+  return [...VEHICLES.map(v => line({
     id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere(c, r, v)) / 1000)} kW`, current: v === r.base, off: r.refused.get(v.id) ?? '',
     pick: t => withChoice(t, { ...t.choice, car: v.id }), enter: () => leave(s, true),
-  }));
+  })), line({ id: 'build', label: 'Your build', value: buildText(c) || 'As built', group: 'Your own', enter: () => open(s, 'build', 'build:' + BUILD_KEYS[0]), note: BUILD_NOTE })];
+}
+/** "Mass 120% · Power 150%": what of a choice's build is not as built, or ''. */
+const buildText = (c: Choice): string => buildRows(c).map((row, i) => c[BUILD_KEYS[i]!] === 1 ? '' : `${sentence(row.label)} ${Math.round(c[BUILD_KEYS[i]!] * 100)}%`).filter(Boolean).join(' · ');
+const BUILD_NOTE = 'The car built otherwise: its mass, its power and its tyres\' grip. The rivals drive the same build, and a best time with it is kept apart.';
+/** The build: the car of the driver's own, as mass, power and grip against the car as built. Every change is kept;
+ *  Enter and Done go back to what is driven, Esc to the cars. */
+function buildLines(s: MenuState): Line[] {
+  const c = s.choice, build = buildRows(c), notes = buildWhy(c), done = () => leave(leave(s, true).state, true);
+  const as = { mass: 1, power: 1, grip: 1 };
+  return [
+    ...build.map((row, i) => {
+      const items = row.items, at = items.findIndex(x => x.current), k = BUILD_KEYS[i]!;
+      return line({
+        id: 'build:' + k, label: sentence(row.label), value: items[at]?.name ?? `${Math.round(c[k] * 100)}%`, gauge: { steps: items.length, at, built: items.findIndex(x => x.name === 'Standard') }, enter: done,
+        note: notes[i] ?? '', step: d => { const j = at < 0 ? past(items, k, c[k], d) : at + d; return j < 0 || j >= items.length ? null : withChoice(s, items[j]!.choice); },
+      });
+    }),
+    line({ id: 'reset', label: 'Reset', action: true, enter: () => none(withChoice(s, { ...c, ...as })), note: 'The car as built.' }),
+    line({ id: 'done', label: 'Done', action: true, enter: done }),
+  ];
 }
 function carCard(s: MenuState, l: Line): Card {
   const c = s.choice, r = resolve(c), all = VEHICLES.map(v => carHere(c, r, v)), v = all[VEHICLES.findIndex(x => 'car:' + x.id === l.id)] ?? all[0]!;
@@ -696,7 +814,7 @@ function setupLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c), ps = presets(s), done = () => leave(s, true);
   const earth = Math.abs(r.env.gravity - r.base.setupGravity) < 1e-9;
   const wingAt = WING_NAMES.findIndex(([, x]) => x === c.wing);
-  const tune = tuneRows(c), tuneNotes = tuneWhy(c), build = buildRows(c), buildNotes = buildWhy(c);
+  const tune = tuneRows(c), tuneNotes = tuneWhy(c);
   const gaugeOf = (items: readonly Item[], built: number): Gauge => ({ steps: items.length, at: items.findIndex(i => i.current), built });
   return [
     line({ id: 'preset', label: 'Preset', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: done, note: PRESET_NOTES[s.preset] }),
@@ -719,13 +837,6 @@ function setupLines(s: MenuState): Line[] {
       return line({
         id: 'tune:' + k, label: TUNE_LABELS[k], value: items[at]?.name ?? String(c[k]), group: i ? '' : 'Setup', gauge: gaugeOf(items, 2), enter: done, note: tuneNotes[i]!,
         step: d => { const j = at < 0 ? -1 : at + d; return j < 0 || j >= items.length ? null : ownSetup(s, items[j]!.choice); },
-      });
-    }),
-    ...build.map((row, i) => {
-      const items = row.items, at = items.findIndex(x => x.current);
-      return line({
-        id: 'build:' + BUILD_KEYS[i], label: sentence(row.label), value: items[at]?.name ?? `${Math.round(c[BUILD_KEYS[i]!] * 100)}%`, group: i ? '' : 'Build', gauge: gaugeOf(items, items.findIndex(x => x.name === 'Standard')), enter: done,
-        note: buildNotes[i] ?? '', step: d => { const j = at < 0 ? past(items, BUILD_KEYS[i]!, c[BUILD_KEYS[i]!], d) : at + d; return j < 0 || j >= items.length ? null : withChoice(s, items[j]!.choice); },
       });
     }),
     line({ id: 'done', label: 'Done', action: true, enter: done }),
@@ -841,7 +952,9 @@ function assistCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 function linesOf(s: MenuState, ctx: MenuContext): Line[] {
   switch (s.screen) {
     case 'home': return homeLines(s, ctx);
+    case 'first': return firstLines(s);
     case 'pause': return pauseLines(s, ctx);
+    case 'result': return resultLines(s, ctx);
     case 'options': return optionLines(s);
     case 'hub': return hubLines(s, ctx);
     case 'event': return eventLines(s, ctx);
@@ -850,6 +963,7 @@ function linesOf(s: MenuState, ctx: MenuContext): Line[] {
     case 'stage': return stageLines(s);
     case 'own': return ownLines(s);
     case 'car': return carLines(s);
+    case 'build': return buildLines(s);
     case 'setup': return setupLines(s);
     case 'assists': return assistLines(s);
     case 'lab': return labLines(s);
@@ -861,12 +975,14 @@ function focusIn(lines: readonly Line[], id: string): number {
   return Math.max(0, lines.findIndex(l => l.id === id));
 }
 
-const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', pause: 'Paused', options: 'Options', hub: 'Time trial', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school' };
+const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', first: 'Hairpin Theory', pause: 'Paused', result: 'Finish', options: 'Options', hub: 'Time trial', event: 'Rally', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', build: 'Your build', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   const run: KeyHint[] = ctx.running && !s.opened.length ? [{ key: 'Esc', does: 'back to the run' }] : s.opened.length ? [{ key: 'Esc', does: 'back' }] : [];
   if (s.screen === 'home') return [{ key: '↑ ↓ ← →', does: 'move' }, { key: 'Enter', does: 'choose' }, ...run];
+  if (s.screen === 'first') return [{ key: 'Enter', does: s.focus === 'menu' ? 'the menu' : 'drive' }, MOVE];
   if (s.screen === 'pause') return [MOVE, { key: 'Enter', does: 'choose' }, ...run];
+  if (s.screen === 'result') return [MOVE, { key: 'Enter', does: 'choose' }, { key: 'Esc', does: 'the car' }];
   if (s.screen === 'options') return [MOVE, CHANGE, { key: 'Esc', does: 'done' }];
   if (s.screen === 'hub') return [MOVE, CHANGE, { key: 'Enter', does: 'choose' }, ...run];
   if (s.screen === 'map') return [{ key: '← →', does: 'worlds' }, { key: '↑ ↓', does: 'custom world' }, { key: 'Enter', does: s.focus === CUSTOM ? 'set it' : 'keep' }, { key: 'Esc', does: 'as it was' }];
@@ -874,7 +990,7 @@ function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'stage' && rallyOf(s.choice)) return [MOVE, { key: 'Enter/Esc', does: 'back' }];
   if (CHOOSE_ONE.includes(s.screen)) return [{ key: '↑ ↓', does: 'choose' }, ...(s.screen === 'stage' ? [CHANGE] : []), { key: 'Enter', does: 'keep' }, { key: 'Esc', does: 'as it was' }];
   // the custom world and a stage of your own: Enter keeps what is set there and goes back to the hub, Esc to the map or the stages
-  if (s.screen === 'custom' || s.screen === 'own') return [MOVE, CHANGE, { key: 'Enter', does: 'done' }, { key: 'Esc', does: s.screen === 'custom' ? 'the map' : 'the stages' }];
+  if (s.screen === 'custom' || s.screen === 'own' || s.screen === 'build') return [MOVE, CHANGE, { key: 'Enter', does: 'done' }, { key: 'Esc', does: s.screen === 'custom' ? 'the map' : s.screen === 'own' ? 'the stages' : 'the cars' }];
   return [MOVE, CHANGE, { key: 'Enter/Esc', does: 'done' }];
 }
 
@@ -883,26 +999,32 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   const lines = linesOf(s, ctx), focus = focusIn(lines, s.focus), l = lines[focus]!;
   let card: Card;
   switch (s.screen) {
-    case 'home': card = { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '' }; break;
+    case 'home': case 'first': card = { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '' }; break;
     case 'pause': case 'hub': card = hubCard(s, ctx); card.note = l.off || l.note || card.note; break;
+    case 'result': card = resultCard(s, ctx, l); break;
     case 'options': card = { title: 'Options', sub: '', route: null, facts: [], lines: ['They are kept on this device, and a run that is paused goes on with them.'], table: [], note: l.note }; break;
     case 'event': card = eventCard(s, ctx, l); break;
     case 'map': card = mapCard(s, l); break;
     case 'custom': card = customCard(s, l); break;
     case 'stage': card = stageCard(s, ctx, l); break;
     case 'own': card = ownCard(s, ctx, l); break;
-    case 'car': card = carCard(s, l); break;
+    case 'car': card = l.id === 'build' ? { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note } : carCard(s, l); break;
+    case 'build': card = { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note }; break;
     case 'setup': card = setupCard(s, l); break;
     case 'assists': card = assistCard(s, ctx, l); break;
     case 'lab': card = labCard(s, l); break;
     case 'school': card = schoolCard(ctx, l); break;
   }
   const rows = lines.map(({ id, label, value, steps, gauge, group, off, current, action, detail, tag, size }): MenuRow => ({ id, label, value, steps, gauge, group, off, current, action, detail, tag, size }));
-  const title = s.screen === 'hub' ? eventName(s.choice).split(' · ')[0]! : s.screen === 'event' && fromHome(s) ? 'Rally' : TITLES[s.screen];
+  const f = s.screen === 'result' && !ctx.verdict ? ctx.finish : null, judged = s.screen === 'result' ? ctx.verdict : null;
+  const title = judged ? (judged.passed ? 'Passed' : 'Not yet') : f ? f.clock(f.time) : s.screen === 'hub' ? eventName(s.choice).split(' · ')[0]! : TITLES[s.screen];
   return {
-    id: s.screen, title, sub: s.screen === 'home' ? 'Rally stages on five worlds.' : '', rows, focus, tiles: s.screen === 'home', card,
+    id: s.screen, title, sub: s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : '', rows, focus, tiles: s.screen === 'home' || s.screen === 'first', card,
     chart: s.screen === 'map' ? { focus: l.id, chosen: changed(s.choice) ? CUSTOM : s.choice.world, custom: customText(s.custom) } : null,
-    footer: choiceLine(s.choice), keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running,
+    footer: choiceLine(s.choice), keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running || s.screen === 'result',
+    // a rally's path: on what is driven, all of it ahead; on the pause, as the rally under way has it
+    path: s.screen === 'pause' ? ctx.path ?? [] : (s.screen === 'hub' || s.screen === 'event') && rallyOf(s.choice) ? rallyPath(rallyOf(s.choice)!, null) : [],
+    confirm: s.screen !== 'map' ? '' : l.id === CUSTOM ? 'Set the custom world' : `Choose ${l.label}`,
   };
 }
 
@@ -920,10 +1042,10 @@ export function pressMenu(s: MenuState, key: MenuKey, ctx: MenuContext, repeat =
   // a key held down goes on only where it slides: ← → on a slider; elsewhere it does what it did once
   if (repeat && !((key === 'left' || key === 'right') && l.slide)) return none(s);
   if (key === 'back') {
-    if (!s.opened.length) return { state: s, act: ctx.running ? 'back' : 'none' };
+    if (!s.opened.length) return { state: s, act: ctx.running || s.screen === 'result' ? 'back' : 'none' };
     return leave(s, !CHOOSE_ONE.includes(s.screen));
   }
-  if (s.screen === 'home' && key !== 'enter') return none(focusOn(s, lines, tileStep(lines, i, key)));
+  if ((s.screen === 'home' || s.screen === 'first') && key !== 'enter') return none(focusOn(s, lines, tileStep(lines, i, key)));
   if (s.screen === 'map' && key !== 'enter') return none(focusOn(s, lines, lines.findIndex(x => x.id === atlasStep(l.id, key))));
   if (key === 'up' || key === 'down') return none(focusOn(s, lines, (i + (key === 'up' ? n - 1 : 1)) % n));
   if (key === 'left' || key === 'right') return none(l.step?.(key === 'left' ? -1 : 1) ?? s);

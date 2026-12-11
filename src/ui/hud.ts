@@ -192,12 +192,15 @@ export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean
     return [
       ...(o.auto ? [] : [h('LS', 'steer'), h('RT', 'throttle'), h('LT', 'brake'), h('A', 'handbrake'), h('Back', 'back on the road')]),
       ...(o.manual && !o.auto ? [h('RB LB', 'shift')] : []), ...(o.rally && !o.auto ? [h('X', 'fit a spare')] : []),
+      // the aids while driving: the d-pad goes through them and sets the one it is on
+      ...(o.auto ? [] : [h('▴ ▾', 'an aid'), h('◂ ▸', 'its level')]),
       h('Y', 'camera'), h('RS', 'look'), h('Start', 'pause'),
     ];
   }
   return [
     ...(o.auto ? [] : [h('↑ ↓ ← →', 'drive, or WASD'), h('Space', 'handbrake'), h('R', 'back on the road')]),
     ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : [h('G', 'ghost')]),
+    ...(o.auto ? [] : [h('1 2 3', 'anti-lock, traction, steering help')]),
     h('C', 'camera'), h('Z X', 'look aside, both behind'), h('P', 'pause'), h('M', 'sound'), h('Esc', 'menu'),
   ];
 }

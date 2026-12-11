@@ -48,6 +48,15 @@ export function assistText(a: Assists, turbo = true): string {
   return said.length ? said.join(' · ') : 'Standard';
 }
 
+/** An aid a level up or down, for setting it while driving: it stops at Off and at High, or with `round` goes on from
+ *  High to Off (one key that steps it). A level that is not one of the steps counts as Standard. */
+export function stepAssist<T extends Assists>(a: T, key: AssistKey, dir: 1 | -1, round = false): T {
+  const n = ASSIST_STEPS.length, to = level(a[key]) + dir;
+  return { ...a, [key]: round ? (to + n) % n : Math.max(0, Math.min(n - 1, to)) };
+}
+/** "Traction · Low": an aid and its level, as the driver is told while driving. */
+export const assistLine = (a: Assists, key: AssistKey): string => `${ASSIST_LABELS[key]} · ${ASSIST_LEVELS[level(a[key])]}`;
+
 export const ANTILAG_NOTE = 'Keeps the turbo turning while you are off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
 export const NO_TURBO = 'This car\'s engine has no turbo.';
 export const ASSIST_NOTES: Record<AssistKey, string> = {

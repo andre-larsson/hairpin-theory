@@ -17,8 +17,13 @@ export interface MenuActions {
   pick(id: string): void;
   /** The back button: as Esc. */
   back(): void;
+  /** The card's button: as Enter. */
+  confirm(): void;
 }
 export interface Menu { show(screen: Screen): void }
+
+/** A stage's time on a rally's path: "04:31.2". */
+const clock = (t: number): string => { const tenths = Math.round(t * 10), m = Math.floor(tenths / 600); return `${String(m).padStart(2, '0')}:${((tenths - m * 600) / 10).toFixed(1).padStart(4, '0')}`; };
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -27,14 +32,15 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', tex
   return e;
 };
 
-export function createMenu(el: HTMLElement, on: MenuActions): Menu {
+export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<Record<string, string>> = {}): Menu {
   // the parts that stay from screen to screen: the bar keeps its place, so that it can move to the next row
   const head = make('header', 'head'), game = make('p', 'game', 'Hairpin Theory'), title = make('h2', 'title'), sub = make('p', 'sub'), back = make('button', 'back', '◂ Back');
   const body = make('div', 'body'), list = make('div', 'list'), bar = make('div', 'bar'), rows = make('div', 'rows'), chart = make('div', 'chart'), card = make('aside', 'card');
   const foot = make('footer', 'foot'), choice = make('p', 'choice'), keys = make('p', 'keys');
   back.type = 'button';
   back.addEventListener('click', () => { back.blur(); on.back(); });
-  head.append(game, title, sub, back);
+  const path = make('ol', 'path');
+  head.append(game, title, sub, back, path);
   list.append(bar, rows);
   body.append(chart, list, card);
   foot.append(choice, keys);
@@ -42,7 +48,12 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   const atlas = createAtlas(chart, { pick: id => on.pick(id) });
   // the card's parts: the figure holds a stage's route, which src/ui/route.ts draws in a box of its own
   const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
-  card.append(figure, cardTitle, cardSub, facts, lines, table, note);
+  const confirm = make('button', 'confirm');
+  confirm.type = 'button';
+  confirm.addEventListener('click', () => { confirm.blur(); on.confirm(); });
+  const picture = make('img', 'picture');
+  picture.alt = '';
+  card.append(picture, figure, cardTitle, cardSub, facts, lines, table, note, confirm);
   let shownRoute: Card['route'] | undefined, was = '';
   // a slider pressed: it follows the pointer, held by the list, until the pointer lets go; its row is drawn again as
   // it changes, so the track is found again at each move
@@ -105,6 +116,10 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   const showCard = (c: Card): void => {
     if (c.route !== shownRoute) { drawRoute(figure, c.route); shownRoute = c.route; }
     figure.hidden = !c.route;
+    // a picture where the card names one that the page has
+    const src = c.picture ? pictures[c.picture] ?? '' : '';
+    if (src && picture.getAttribute('src') !== src) picture.src = src;
+    picture.hidden = !src;
     cardTitle.textContent = c.title; cardSub.textContent = c.sub; cardSub.hidden = !c.sub;
     facts.replaceChildren(...c.facts.map(f => {
       const d = make('div', 'fact'), dt = make('dt', '', f.label), dd = make('dd', '', f.value);
@@ -143,6 +158,15 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       if (s.chart) atlas.show(s.chart);
       showCard(s.card);
       card.hidden = !s.card.title;
+      confirm.textContent = s.confirm; confirm.hidden = !s.confirm;
+      // a rally's path: each step with its name, and its time once driven; a service and the finish are marks
+      path.hidden = !s.path.length;
+      path.replaceChildren(...s.path.map(p => {
+        const li = make('li', `${p.kind} ${p.state}`);
+        li.append(make('span', 'name', p.label), ...(p.time === null ? [] : [make('span', 'time', clock(p.time))]));
+        if (p.state === 'now') li.setAttribute('aria-current', 'step');
+        return li;
+      }));
       choice.textContent = s.footer;
       keys.replaceChildren(...s.keys.map(k => {
         const span = make('span');

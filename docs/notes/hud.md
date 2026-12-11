@@ -51,6 +51,10 @@ the bottom right: at 390×844 a call such as "SQUARE RIGHT" ran into it at the t
 
 ## The brief, and the keys by the device
 
+(Since 2026-12-11 the brief's keys include the aids while driving: 1 2 3 on the keys, the d-pad on a gamepad; and a
+time trial's or a lesson's run ends on the menu's result screen, with the line of keys under it once Esc puts it away:
+`menu.md`.)
+
 The brief is the old panel's card, top left: the game's name, the run (`#status`), the keys and the world. It is up
 while paused (`main.brief`), and not before GO, while the car is driven, in a replay or after the result. Until
 2026-12-11 it was up before GO too; the user asked for the HUD, with the stage's progress, from the count on. So the

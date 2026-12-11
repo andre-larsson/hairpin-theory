@@ -90,6 +90,9 @@ result.
 
 ## The driver's setup
 
+(The build, of mass, power and grip, is set on a screen under the cars since 2026-12-11, not on the setup's:
+`menu.md`, The rest of the menu around the racing.)
+
 `withTune(vehicle, tune)` in `vehicle.ts` (`Tune`: `ride`, `springs`, `brakes`, `diff`, `gearing`, each a whole step
 from −2 to 2; as built, all 0, it gives the car itself): the ride height 2 cm a step (each surface's `cgH`: the
 springs as long as they need to be, so the body and its centre of mass rest higher); the springs and the anti-roll
@@ -114,6 +117,8 @@ goes back and drives (`--setup-shot` takes its picture).
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, C): the aids that a driver can turn in a real car, set in the
 menu, also over a paused run. `src/game/assists.ts`; the row Assists opens its screen, on the hub and on the pause.
+While driving they are set from the gamepad's d-pad, or with the keys 1, 2 and 3 (`menu.md`: The rest of the menu
+around the racing).
 
 - Three aids, each Off, Low, Standard or High. The anti-lock (`Options.abs`) and the traction control (`Options.tc`)
   take a share of the slip at which the tyres grip best: the aid lets a wheel reach that share of what Standard lets

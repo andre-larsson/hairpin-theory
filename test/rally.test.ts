@@ -189,3 +189,35 @@ test('tyres made for another surface grip its road less by a tenth, keep their o
   assert.equal(onTarmac.tyre.grip[3]!.mu, CLASSIC.tyres.gravel.grip[0].mu * OTHER_SURFACE);
   assert.equal(onGravel.tyre.grip[0].mu, CLASSIC.tyres.tarmac.grip[0].mu * OTHER_SURFACE);
 });
+
+test('a rally as a path: its stages in order with a service between the loops and the finish; what is driven is behind with its time, and one step is where the rally is', async () => {
+  const { RALLIES, createRally, rallyPath, legsOf, courseById } = await import('../src/game/rally.ts');
+  for (const def of RALLIES) {
+    const all = rallyPath(def, null), stages = def.loops.reduce((n, l) => n + l.length, 0);
+    // a count: every stage, a service for each loop but the last, and the finish; with no rally under way, all ahead
+    assert.equal(all.length, stages + def.loops.length - 1 + 1, def.id);
+    assert.deepEqual(all.filter(p => p.kind === 'stage').map(p => p.label.replace(/ SPRINT$/, '')), legsOf(def).map(l => courseById(l.course)!.name));
+    assert.ok(all.every(p => p.state === 'next' && p.time === null)); assert.equal(all[all.length - 1]!.kind, 'finish');
+    // the services stand after each loop's last stage
+    let at = 0;
+    def.loops.slice(0, -1).forEach(l => { at += l.length; assert.equal(all[at]!.kind, 'service'); at++; });
+    // walked through by hand, as the rally's phases go: at each moment one step is now, those before it done, those after it ahead
+    const r = createRally(def, 'gravel'), check = (now: number, what: string): void => {
+      const p = rallyPath(def, r);
+      assert.deepEqual(p.map(x => x.state), p.map((_, i) => i < now ? 'done' : i === now ? 'now' : 'next'), `${def.id}: ${what}`);
+    };
+    let step = 0, driven = 0;
+    def.loops.forEach((loop, l) => {
+      r.phase = 'tyres'; r.loop = l; r.leg = 0; check(step, 'tyres');
+      loop.forEach((_, k) => {
+        r.phase = 'stage'; r.leg = k; check(step, 'stage');
+        r.times.push({ course: '', name: 'DRIVEN ' + driven, time: 100 + driven, penalty: 0, rivals: [] }); driven++; step++;
+      });
+      if (l + 1 < def.loops.length) { r.phase = 'service'; r.loop = l + 1; r.leg = 0; check(step, 'service'); r.served.push(10); step++; }
+    });
+    r.phase = 'done'; r.loop = def.loops.length; check(step, 'done');
+    // a stage driven has the name it was driven under and its time
+    const done = rallyPath(def, r).filter(p => p.kind === 'stage');
+    assert.deepEqual(done.map(p => [p.label, p.time]), done.map((_, i) => ['DRIVEN ' + i, 100 + i]));
+  }
+});

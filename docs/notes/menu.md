@@ -80,10 +80,127 @@ finds the pause over a run and over a rally's service, starts the stage again wi
 down, then the clock from nothing: headless Chrome takes some 20 s over the countdown), sets the field of view, the shake and the assists from the
 pause, and reaches the stage of the day's hub through the pause and the home. Not seen: the home with a best time or a rally chosen (tested as data only), a real gamepad, Safari.
 
-Not done, of what was proposed: a result screen after a time trial (retry, next, replay), a briefing before the
-start, a first visit that drives before any menu, the last drive kept between visits, pictures of the stages on
-cards, the build moved to the car, a rally as a path, and an overlay for the aids while driving. The Event row is
-still on the hub, beside the tiles that choose the event.
+What was not done then is listed under the next part.
+
+## The result of a time trial, and the hub as the briefing (2026-12-11)
+
+The second part of the menu around the racing (see The home, the pause and the options).
+
+- The result: when a time trial's run is over (3 s after the line, where the line under the picture used to be all
+  there was), a screen opens over the car where it stopped. Its title is the time; under it, "A new best · −1.2 s",
+  "A first best time", or how far it was from the best and what the best is. The rows are Retry (lit: Enter drives the
+  stage again, as Enter did before), Next stage (the stage after this one in the list of stages, with the same car
+  on the same world: the open stages, this world's landforms and the domes in a round, or the test tracks in theirs;
+  struck for the stage of the day and a stage of the driver's own, with why), Watch replay and Main menu. The card
+  has the stage, the car and the world, the time, its penalties, the best as it was before the run, each split and
+  the finish with its difference from the best run's time there (a best from before splits were kept has none, and
+  then the column is not drawn), and the rivals' places with the driver's row marked. Its note says where a run keeps
+  no best time (the autopilot drove; a run for testing or from along the stage) or that the best was set with other
+  assists.
+- Esc puts the result away: the car and the line with its keys, as before; Esc there brings it back (it opened the
+  menu). V on the result is Watch replay. A replay that is left goes back to the result, on its Watch replay row;
+  Enter in a replay drives again, as before. Main menu is one way: with no run in progress the picture follows the
+  home's choice, so the run could not be kept behind it.
+- Not for a rally: its stages go on to the next, the service and its own result.
+- A lesson of the school has the same screen, 3 s after its verdict is said (`VERDICT_HOLD` in `src/main.ts`,
+  chosen): the title is "Passed" or "Not yet", with the verdict's figures under it; the rows are Retry, Next lesson
+  (struck after the last), Driving school (the list, on this lesson, over the home) and Main menu. Passed, Next
+  lesson is the lit action and the keys open on it; not yet, Retry. The card is the lesson's, as in the list. A
+  lesson judged by a figure on a test track is judged while the car still moves: the screen opens over it, paused.
+- The hub is the briefing. No screen was put between START and the countdown: it would cost a press before every
+  run, and the hub is already the screen before a drive. Its card has the stage's route, the car, the best time, the
+  world in figures and now, always, the line of what the world does to the driving (it was the World row's note; a
+  custom world and a dome's air have none written). The Event row is gone from a single stage's hub, since the home's
+  tiles choose the event and the hub's title says it; a rally's hub has a Rally row in its place (← → through the
+  rallies, Enter to their list). The Event screen is the list of the rallies only.
+
+Made in `src/game/menu.ts` (`Finish`, which the page fills at the line with the best as it was before the run, since
+the store holds the new time by then; `resultLines`, `nextStage`, `resultCard`; `openMenu`'s fifth argument opens on
+the result, a third first screen beside the home and the pause; the act `replay`) and joined in `src/main.ts`
+(`showResult`, opened from the frame after the tick that ended the run).
+
+Tests (`test/menu.test.ts`): the title, the words under it for a new best, a slower run, a first time and a run that
+keeps none; the splits' differences as sums done by hand (80 − 81.5, 170.25 − 169, 250.5 − 252); a best without
+splits; the acts of Retry, Watch replay and Esc; Next stage through the whole round of stages on Earth and back to
+the first, onto Titan's landform, from one test track to the next, and struck for the stage of the day and a stage
+of the driver's own; Main menu with nothing under it; a walk of 1500 keys from the result; the hub's rows with and
+without a rally, the Rally row's steps and its list; and the card's lines on Earth, on the Moon, on a custom world
+and under a dome. With an error put in on purpose each failed: a split set against the next split's best, Next stage
+offered for the stage of the day, the round stopping at its last stage, Main menu stacked over the result, the
+difference of a new best with its sign turned; the dome's card with the world's line, the Rally row stepping through
+every event, and that row on a time trial's hub.
+
+Seen in headless Chrome on 2026-12-11: the result at 1280×720 of a run by the autopilot from just before the finish
+of NORTH CUT and of CRATER RING (the time as the title, the rows, the card with its note that no time is kept; a run
+from along the stage has no splits and no rivals' places, which would mean nothing). `npm run smoke` reads the
+result as data, puts it away with Esc and brings it back, watches the replay from it and comes back to it on its
+Watch replay row. Not seen: the result of a run that set or missed a best time (its words are tested as data; the
+smoke's `--ghost-shot` drives one and takes its picture, but that run was stopped before its end on a loaded
+machine), and the splits' column against a best.
+
+## The rest of the menu around the racing (2026-12-11)
+
+The third part, which ends what was proposed (see the two parts above), with step 4 of `docs/PLAN.md`.
+
+- A first visit drives: with no last drive kept, the bare address opens on one wide tile, DRIVE, a sprint of the first
+  stage on Earth (2.2 km, "A sprint to begin with"), and under it a small one, Menu, which opens the home with the
+  stage whole. Enter drives at once. One way: the home has nothing under it.
+- The last drive is kept between visits (`src/game/last.ts`: the choice as its address would name it, under
+  `hairpin-theory/last` in the browser's storage), each time the menu drives a choice. A later visit opens on the
+  home with it, so the wide tile drives it again with its best time. A run named by an address is not kept, nor a
+  lesson.
+- The build is the car's (step 4 of the plan): under the four cars, "Your build" (what is not as built, "Power
+  125%", or "As built") opens a screen with Mass, Power, Tyres' grip, Reset and Done, with the car's card (its
+  power, mass and power per tonne move as they are set). The setup's screen has none of it. The keys on the row
+  choose nothing; Enter and Done on the build go back to what is driven, Esc to the cars, where Esc puts back what
+  was when the cars were opened, as on the map and the custom world. The hub's Car row says "· your build". The
+  build is still one for every car, as the choice holds it.
+- A clear button to choose a world (step 4): the world's card has a lime button, "Choose Mars" (or "Set the custom
+  world"), which does what Enter does; a screen's `confirm` says it, and only the map has one.
+- A picture of each stage (step 4): the stage's card has a picture of its course over its route, for every course
+  and landform (`src/pictures/`, ten JPEGs of 480×270, 220 kB in all), taken by the game itself with
+  `tools/pictures.mjs` (the chase camera some way along the stage, nothing over the picture; the open stages on
+  Earth, the domes and the crater on the Moon, the dunes on Titan). The picture is the course's on whatever world
+  is chosen: it does not follow the world, the weather or the car. The two courses under a dome show the dome. A
+  test track and a stage of the driver's own have none.
+- A rally as a path: over the rows of a rally's hub, its list, its tyres, its service, its result and the pause over
+  it, a strip of its stages in order with a service between the loops and the finish (`rallyPath` in
+  `src/game/rally.ts`); what is driven has its time and a frost line, where the rally is now is lime, and the rest
+  is ahead.
+- The aids while driving: the gamepad's d-pad goes through the anti-lock, the traction control and the steering
+  help (▴ ▾) and sets the one it is on a level down or up (◂ ▸); on the keys 1, 2 and 3 step each a level up and
+  from High round to Off (`stepAssist` in `src/game/assists.ts`, `quickAid` in `src/main.ts`). What is set is said
+  for 2.5 s under the picture ("Traction · Low"), is kept as the menu's is, and a run in which it changes keeps no
+  best time, as from the pause. Not an overlay of rows: one line, so that nothing covers the road.
+
+Tests: `test/last.test.ts` (six choices kept and read back the same, the last kept is the one read, a first visit
+and a store with something else give none, a store that refuses is no error); `test/menu.test.ts` (the first
+visit's two tiles, its keys, Enter driving the sprint and the home with the stage whole; a lesson's result with its
+titles, its action by the verdict, the next lesson asked for, the last lesson's struck row and the school's list
+over the home; the build's rows, its card's power by the step, Esc and Done, Reset; the map's button and no other
+screen's; a picture named for each course whichever way and however far, a file for each and none besides);
+`test/rally.test.ts` (the path's count of steps for every rally, the services' places, and a walk through the
+phases by hand with one step now, those before done and those after ahead); `test/assists.test.ts` (a step stops at
+Off and High, round it goes Standard, High, Off, Low, Standard).
+
+Seen in headless Chrome on 2026-12-11 (`tools/shot.mjs`, and the smoke's `--menu-shots`): at 1280×720 the first
+visit, the map with its button on Mars, a rally's hub with its path, the build with power at 125% (the card's power
+243 kW), the stage's list with COL DESCENT's picture over its route (the card just fits the height), the cars on the
+Moon with Your build under them, and a lesson's result ("Passed", by the autopilot); at 390×844 the first visit, a
+rally's hub (the path runs off the right edge and scrolls) and the stage's list. The ten pictures were each looked
+at. `npm run smoke` passed: it finds the first visit and goes on to the home, sets the traction control with the
+key 2 while the stage counts down ("Traction · High", kept as 3, then Off, Low, Standard), sets the build from the
+cars, opens a later visit on the last drive, and reads a lesson's result. Not seen: a gamepad's d-pad setting an aid
+(the made-up gamepad of the smoke does not press it), a rally's path with stages driven (tested as data), the
+picture of a result after the first, Safari, a phone.
+
+Not done:
+- A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).
+- The stage's list is rows with a picture on the card, not a grid of picture cards.
+- The pictures do not follow the world chosen, and the cars' and the worlds' cards have none.
+- The build is one for all cars, not a fifth car in the list.
+- The aids while driving have no panel that stays up, and anti-lag is not among them.
+- The first visit's screen and the last drive were not tried over a real second visit by the user.
 
 ## The screens
 
@@ -260,7 +377,6 @@ is not a custom world.
 ## Not done
 
 - Safari, a real gamepad and a finger on a real phone were not seen.
-- The world picker has no clear button to choose and confirm (the user's playtest, `docs/PLAN.md`).
 - A choose-one screen chooses on the first tap, so on a phone a card is read only after the choice.
 - At 2560×1080 the hub's card has room for about three lines of note under a stage's route; the other rows' notes
   were not looked at there.

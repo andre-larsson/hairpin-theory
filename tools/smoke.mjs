@@ -16,7 +16,7 @@
 //   npm run build && node tools/smoke.mjs [--shot out/smoke.png] [--query auto=0.9] [--wait 12000] [--size 390x844]
 //                                         [--service-shot out/service.png] [--split-shot out/split.png]
 //                                         [--setup-shot out/setup.png] [--own-shot out/own.png]
-//                                         [--replay-shot out/replay.png] [--ghost-shot out/ghost.png]
+//                                         [--replay-shot out/replay.png] [--result-shot out/result.png] [--ghost-shot out/ghost.png]
 //                                         [--menu-shots out/menu]      (a folder: a picture of each screen it opens)
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
@@ -33,7 +33,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
 const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
-const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot'), ownShot = arg('--own-shot'), replayShot = arg('--replay-shot'), ghostShot = arg('--ghost-shot'), menuShots = arg('--menu-shots');
+const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot'), ownShot = arg('--own-shot'), replayShot = arg('--replay-shot'), resultShot = arg('--result-shot'), ghostShot = arg('--ghost-shot'), menuShots = arg('--menu-shots');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -107,7 +107,8 @@ try {
       const m = await menu();
       if (m?.focus === id) return m;
       const here = m?.rows.some(r => r.id === id);
-      if (m?.id === 'home') { await keysIn('ArrowUp', 'ArrowUp', 'ArrowUp', ...TILES[here ? id : OPTIONS.includes(id) ? 'options' : 'free'], ...(here ? [] : ['Enter'])); if (here) return menu(); }
+      if (m?.id === 'first') await keysIn('ArrowDown', 'Enter');
+      else if (m?.id === 'home') { await keysIn('ArrowUp', 'ArrowUp', 'ArrowUp', ...TILES[here ? id : OPTIONS.includes(id) ? 'options' : 'free'], ...(here ? [] : ['Enter'])); if (here) return menu(); }
       else if (here) await keysIn('ArrowDown');
       else if (m?.id === 'pause') { await focusOn(OPTIONS.includes(id) ? 'options' : 'home'); await keysIn('Enter'); }
       else if (m?.id === 'options' || m?.id === 'assists') await keysIn('Escape');
@@ -128,13 +129,18 @@ try {
   if (!query) {
     // a bare address opens on the menu's home, on the tile that drives the first stage; free drive is what is driven,
     // on START, with the stage's route on the card
-    const home = await menu();
+    // a first visit (nothing kept) opens on one tile that drives a sprint of the first stage; under it, the home
+    const visit = await menu();
+    if (visit?.id !== 'first' || visit.rows.map(r => r.id).join() !== 'drive,menu' || visit.focus !== 'drive' || visit.running || !/SPRINT|NORTH CUT/.test(row(visit, 'drive').value) || !/sprint/i.test(row(visit, 'drive').tag)) problems.push('a first visit does not open as it should: ' + JSON.stringify(visit));
+    await snap('first');
+    await keysIn('ArrowDown', 'Enter');
+    const home = await until('the home from a first visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
     if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,school,options,lab' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^EARTH · NORTH CUT · /.test(home.footer))
       problems.push('the bare address does not open on the home as it should: ' + JSON.stringify(home));
     await snap('home');
     await focusOn('free'); await keysIn('Enter');
     const first = await until('free drive', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
-    if (first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,assists,weather,hour' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    if (first.rows.map(r => r.id).join() !== 'start,world,stage,car,setup,assists,weather,hour' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
       problems.push('free drive does not open as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${home.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; free drive: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');
@@ -240,6 +246,15 @@ try {
     const fresh = await until('the clock to run after Restart', async () => { const c = await clock(); return /^00:0\d\.\d$/.test(c) && c > '00:00.0' && c; }, 500);      // headless Chrome counts down slowly
     if (fresh >= went) problems.push(`Restart did not start the clock again: ${fresh} after ${went}`);
     console.log(`pause  Restart stage: "${counting}", then the clock at ${fresh} (it was at ${went})`);
+    // the aids while driving: 2 steps the traction control a level up, which is said under the picture and kept; three
+    // more go round by Off and Low to Standard again
+    await press('Digit2', 50);
+    const said = await until('2 to set the traction control', async () => { const m = await cell('message'); return /^Traction · /.test(m) && m; }, 40);
+    const keptAid = JSON.parse(await evaluate(`localStorage.getItem('hairpin-theory/prefs')`))?.tc;
+    const round = [];
+    for (let i = 0; i < 3; i++) { await press('Digit2', 50); round.push(await until('2 again', async () => { const m = await cell('message'); return /^Traction · /.test(m) && m !== (round.at(-1) ?? said) && m; }, 40)); }
+    if (said !== 'Traction · High' || keptAid !== 3 || round.join() !== 'Traction · Off,Traction · Low,Traction · Standard' || JSON.parse(await evaluate(`localStorage.getItem('hairpin-theory/prefs')`))?.tc !== 2) problems.push(`the aids while driving are not as they should be: "${said}", kept ${keptAid}, then ${round.join()}`);
+    console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}`);
     // the cameras' field of view and shake, the options' rows, over the run: → → makes the view 2° wider, and the
     // mouse pressed on its slider a quarter of the way along and dragged to three quarters 10° wider, which the
     // picture behind the menu takes at once (the run is still, so the chase camera's speed is too), and ← makes the
@@ -317,7 +332,7 @@ try {
     await until('Esc to open the menu again', menu, 20);
     await focusOn('car'); await keysIn('Enter');
     const domeMenu = await until('the cars under the dome', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 4 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
+    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 5 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes back to the run as it was, paused
@@ -343,7 +358,7 @@ try {
     const setup = await until('the setup\'s screen', async () => { const m = await menu(); return m?.id === 'setup' && m; }, 20);
     await focusOn('tune:springs'); await keysIn('ArrowRight');
     const stiff = await menu(), tunes = setup.rows.filter(r => r.id.startsWith('tune:'));
-    if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,build:mass,build:power,build:grip,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'As built'))
+    if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'As built'))
       || !/^Recommended for the Moon$/.test(row(setup, 'preset').value) || row(stiff, 'preset').value !== 'Your own' || row(stiff, 'tune:springs').value !== 'Stiff' || !/stiffer|Stiffer/.test(stiff.card.note))
       problems.push('the setup\'s screen is not as it should be: ' + JSON.stringify(stiff));
     if (setupShot) await picture(setupShot);
@@ -464,8 +479,8 @@ try {
     const dayHome = await until('the home over the run', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
     await focusOn('day'); await keysIn('Enter');
     const dayMenu = await until('the stage of the day, before it is driven', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
-    if (row(dayMenu, 'event')?.value !== 'Stage of the day' || dayMenu.title !== 'Stage of the day' || !daily.startsWith(row(dayHome, 'drive').value) || !/the stage of the day$/.test(dayMenu.footer.split(' · FOUR-WHEEL')[0])) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayHome) + JSON.stringify(dayMenu));
-    console.log(`day    "${daily.split(' · the autopilot')[0]}"; the event row: ${row(dayMenu, 'event')?.value}`);
+    if (row(dayMenu, 'event') || dayMenu.title !== 'Stage of the day' || !daily.startsWith(row(dayHome, 'drive').value) || !/the stage of the day$/.test(dayMenu.footer.split(' · FOUR-WHEEL')[0])) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayHome) + JSON.stringify(dayMenu));
+    console.log(`day    "${daily.split(' · the autopilot')[0]}"; the hub's title: ${dayMenu.title}`);
     // a course on a landform, on its own world: the Moon's crater rim, current in the list of stages
     await send('Page.navigate', { url: site + '?world=moon&land=crater-rim&auto=0.9' });
     await until('the crater rim', async () => (await text('status')).includes('CRATER RIM · 5.2 km of regolith'), 100);
@@ -506,12 +521,16 @@ try {
     if (ownShot) await picture(ownShot.replace(/(\.\w+)$/, '-planet$1'));
     await focusOn('done'); await keysIn('Enter');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
-    await focusOn('setup'); await keysIn('Enter');
-    const build = await until('the setup\'s screen', async () => { const m = await menu(); return m?.id === 'setup' && m; }, 20);
+    // the build is the car's: under the cars, Your build
+    await focusOn('car'); await keysIn('Enter'); await focusOn('build');
+    if (row(await menu(), 'build')?.value !== 'Mass 120% · Power 150%') problems.push('the cars\' row of the build does not say it: ' + JSON.stringify(await menu()));
+    await keysIn('Enter');
+    const build = await until('the build\'s screen', async () => { const m = await menu(); return m?.id === 'build' && m; }, 20);
     if (ownShot) await picture(ownShot.replace(/(\.\w+)$/, '-build$1'));
     const set = ['gravity', 'air', 'temperature'].map(k => row(planet, k)?.value).join(), built = ['mass', 'power', 'grip'].map(k => row(build, 'build:' + k)?.value).join();
     if (chart.chart?.chosen !== 'custom' || chart.focus !== 'custom' || set !== '5 m/s²,×2,−23 °C' || built !== '120%,150%,Standard') problems.push('the custom world\'s or the build\'s screen is not as it should be: ' + JSON.stringify(planet) + JSON.stringify(build));
-    await keysIn('Escape'); await focusOn('start'); await keysIn('Enter');
+    await focusOn('done'); await keysIn('Enter'); await until('the hub after the build', async () => (await menu())?.id === 'hub', 20);
+    await focusOn('start'); await keysIn('Enter');
     await until('the longer own stage', async () => !(await menu()) && (await text('status')).startsWith('OWN STAGE · 4 km of tarmac'), 100);
     const ownAddress = await evaluate('location.search');
     if (ownAddress !== '?auto=0.9&car=electric&track=tarmac&km=4&corners=2&gravity=5&air=2&temperature=250&mass=1.2&power=1.5') problems.push('the address of the driver\'s own things is not as it should be: ' + ownAddress);
@@ -523,7 +542,15 @@ try {
     // the driver's seat, looking behind: the cabin is drawn with no error of the graphics card
     await send('Page.navigate', { url: site + '?stage=3&camera=cockpit&look=180&auto=0.9&at=99999' });
     // a replay: the autopilot from 10 m before the finish to the result, then V
-    const done = await until('the result of a run from just before the finish', async () => { const m = await cell('message'); return /V: see it again/.test(m) && m; }, 400);
+    // the result screen opens once the run is over: its time as the title, Retry first; Esc puts it away, over the car
+    // with its line, and Esc again brings it back
+    const result = await until('the result screen of a run from just before the finish', async () => { const m = await menu(); return m?.id === 'result' && m; }, 400);
+    if (result.rows.map(r => r.id).join() !== 'retry,next,replay,home' || result.focus !== 'retry' || !/^\d\d:\d\d\.\d$/.test(result.title) || result.card.facts[0]?.value !== result.title || !/autopilot/.test(result.card.note)) problems.push('the result screen is not as it should be: ' + JSON.stringify(result));
+    if (resultShot) await picture(resultShot);
+    await keysIn('Escape');
+    const done = await until('Esc to put the result away', async () => { const m = !(await menu()) && await cell('message'); return /V: see it again/.test(m) && m; }, 40);
+    await keysIn('Escape');
+    await until('Esc to bring the result back', async () => (await menu())?.id === 'result', 40);
     if (await replay()) problems.push('a replay is shown before V');
     await press('KeyV', 86);
     const first = await until('V to show the run again', async () => { const r = await replay(); return r && /^Replay · trackside · 1×/.test(await cell('message')) && r; }, 40);
@@ -546,11 +573,26 @@ try {
     await press('Space', 32);
     const end = await until('the replay to reach its end and stop there', async () => { const r = await replay(); return r.stopped && r.tick === r.last && r; }, 400);
     await press('Escape', 27);
-    await until('Esc to leave the replay, back to the result\'s line', async () => !(await replay()) && await cell('message') === done, 40);
-    await press('KeyV', 86); await until('V again', replay, 40);
+    // the replay goes back to the result it was asked from, on its row; Enter there shows it again
+    const after = await until('Esc to leave the replay, back to the result', async () => { const m = await menu(); return !(await replay()) && m?.id === 'result' && m; }, 40);
+    if (after.focus !== 'replay') problems.push('after the replay the result is not on its Watch replay row: ' + after.focus);
+    await keysIn('Enter'); await until('Watch replay', async () => !(await menu()) && await replay(), 40);
     await press('Enter', 13);
     const again = await until('Enter in a replay to drive again', async () => { const t = await cell('count'); return !(await replay()) && /^(ready|\d)$/.test(t) && t; }, 40);
     console.log(`replay "${done}"; V: "${said.slice(0, 40)}…", ${end.last + 1} ticks kept; C: ${cameras.join(', ')}; stopped, taken back, run to its end, left with Esc; Enter drives again: "${again}"`);
+    // the last drive is kept: the bare address opens on the home, on the stage last driven from the menu
+    await send('Page.navigate', { url: site });
+    await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
+    const again2 = await until('the home on a later visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 40);
+    const lastKept = await evaluate(`localStorage.getItem('hairpin-theory/last')`);
+    if (!lastKept || again2.focus !== 'drive' || !again2.footer.includes(row(again2, 'drive').value)) problems.push('a later visit does not open on the last drive: ' + lastKept + ' ' + JSON.stringify(again2));
+    // a lesson of the school, the start from rest to 100 km/h, driven by the autopilot: its result screen, with the verdict
+    await send('Page.navigate', { url: site + '?lesson=launch&auto=1' });
+    await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
+    const taught = await until('the result of a lesson', async () => { const m = await menu(); return m?.id === 'result' && m; }, 1500);
+    if (!/^(Passed|Not yet)$/.test(taught.title) || taught.rows.map(r => r.id).join() !== 'retry,next,school,home' || !taught.sub) problems.push('the result of a lesson is not as it should be: ' + JSON.stringify(taught));
+    await snap('lesson-result');
+    console.log(`visit  a later visit opens on "${row(again2, 'drive').value}" (kept: ${lastKept}); a lesson's result: "${taught.title}", "${taught.sub}", ${taught.rows.map(r => r.label).join(', ')}`);
     if (ghostShot) {
       // a ghost: a best time needs a driver who is not the autopilot, so a small one in the page steers a made-up gamepad
       // at the road ahead and holds 15 m/s, on the shortest stage of the driver's own; the run after it has the ghost
@@ -562,7 +604,9 @@ try {
           const dx = st.px[i] - c.pos[0], dz = st.pz[i] - c.pos[2], turn = Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz);
           pad.axes[0] = Math.max(-1, Math.min(1, turn * 2.5)); pad.buttons[7] = { pressed: c.speed < window.__speed, value: c.speed < window.__speed ? 1 : 0 }; }, 30); })()`);
       if (await evaluate('window.hairpin.ghost()')) problems.push('there is a ghost before any best time');
-      const best = await until('a best time by the driver in the page', async () => { const m = await cell('message'); return /see it again/.test(m) && await cell('clock'); }, 6000);
+      const first = await until('a best time by the driver in the page', async () => { const m = await menu(); return m?.id === 'result' && m; }, 6000), best = first.title;
+      if (first.sub !== 'A first best time' || first.card.note) problems.push('the result of a first best time does not say so: ' + JSON.stringify([first.sub, first.card.note]));
+      await picture(ghostShot.replace(/(\.\w+)$/, '-result$1'));
       await evaluate('window.__speed = 9');
       await press('Enter', 13);
       await until('the run after the best time, with its ghost', async () => /^(ready|\d)$/.test(await cell('count')) && await evaluate('window.hairpin.ghost()'), 40);

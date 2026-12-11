@@ -109,3 +109,20 @@ test('anti-lag holds the boost through a lift, so the car pulls sooner after it,
   assert.ok(on.after - on.lifted > off.after - off.lifted + 0.2, `back on the throttle a second gave ${off.after - off.lifted} m/s, with anti-lag ${on.after - on.lifted}`);
   for (const v of VEHICLES.filter(x => x.powertrain !== 'combustion' || !x.turbo)) assert.deepEqual(drive(v, true).state, drive(v, false).state, v.name);
 });
+
+test('an aid set while driving goes a level at a time and stops at Off and High; one key that steps it goes round', async () => {
+  const { assistLine, stepAssist } = await import('../src/game/assists.ts');
+  const a: Assists = { abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 };
+  // up from Standard is High, and High again stays; down goes Low, Off, Off; the other aids are as they were
+  assert.deepEqual(stepAssist(a, 'tc', 1), { ...a, tc: 3 }); assert.deepEqual(stepAssist({ ...a, tc: 3 }, 'tc', 1), { ...a, tc: 3 });
+  assert.deepEqual([1, 2, 3].reduce(x => stepAssist(x, 'abs', -1), a), { ...a, abs: 0 });
+  // round: Standard, High, Off, Low, Standard
+  const round: number[] = []; let r = a;
+  for (let i = 0; i < 4; i++) { r = stepAssist(r, 'steer', 1, true); round.push(r.steer); }
+  assert.deepEqual(round, [3, 0, 1, 2]); assert.deepEqual(r, a);
+  assert.equal(stepAssist({ ...a, tc: 0 }, 'tc', -1, true).tc, 3);
+  // a level that is no step counts as Standard
+  assert.equal(stepAssist({ ...a, abs: 7 }, 'abs', -1).abs, 1);
+  assert.equal(assistLine({ ...a, tc: 1 }, 'tc'), 'Traction · Low'); assert.equal(assistLine(a, 'abs'), 'Anti-lock · Standard');
+  assert.equal(ASSIST_LEVELS.length, 4);
+});
