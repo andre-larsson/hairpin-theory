@@ -619,6 +619,24 @@ try {
     const again2 = await until('the home on a later visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 40);
     const lastKept = await evaluate(`localStorage.getItem('hairpin-theory/last')`);
     if (!lastKept || again2.focus !== 'drive' || !again2.footer.includes(row(again2, 'drive').value)) problems.push('a later visit does not open on the last drive: ' + lastKept + ' ' + JSON.stringify(again2));
+    // the driver's own car, built above, is kept too: the cars have it, and under it a place for a second
+    const garageKept = await evaluate(`localStorage.getItem('hairpin-theory/garage')`);
+    await focusOn('car'); await keysIn('Enter');
+    const garage = await until('the cars on a later visit', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
+    if (!garageKept || !row(garage, 'own') || row(garage, 'own').value === 'Not built yet' || row(garage, 'own:2')?.value !== 'Not built yet' || row(garage, 'own:3')) problems.push('a later visit does not have the car of the driver\'s own: ' + garageKept + ' ' + JSON.stringify(garage.rows));
+    // a stage's picture is in the weather chosen: in fog on Earth every open course's tile has its fog, a dome's has none, and the page has drawn the file
+    await send('Page.navigate', { url: site + '?weather=fog' });
+    await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
+    await keysIn('Escape');
+    await until('the pause in fog', async () => (await menu())?.id === 'pause', 40);
+    await focusOn('home'); await keysIn('Enter');
+    await until('the home in fog', async () => (await menu())?.id === 'home', 20);
+    await focusOn('stage'); await keysIn('Enter');
+    const foggy = await until('the stages in fog', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
+    const fogTiles = foggy.rows.filter(r => r.picture).map(r => r.picture), drawn = await evaluate(`[...document.querySelectorAll('#menu .row.pictured')].filter(b => /\\.fog\\.day/.test(b.style.backgroundImage)).length`);
+    if (fogTiles.filter(p => p.endsWith('.earth.fog.day')).length !== 6 || fogTiles.filter(p => p.endsWith('.earth')).length !== 2 || drawn !== 6) problems.push(`the stages' pictures in fog are not as they should be: ${fogTiles.join(' ')}; ${drawn} drawn`);
+    await snap('stages-fog');
+    console.log(`garage kept: ${garageKept}; the cars: ${garage.rows.filter(r => r.id.startsWith('own')).map(r => r.label + ' ' + r.value).join(', ')}; in fog ${fogTiles.length} tiles have pictures, ${drawn} of them the fog's`);
     // a lesson of the school, the start from rest to 100 km/h, driven by the autopilot: its result screen, with the verdict
     await send('Page.navigate', { url: site + '?lesson=launch&auto=1' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));

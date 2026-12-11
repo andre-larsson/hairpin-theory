@@ -244,6 +244,16 @@ is), the stages' tiles in fog, each with its fog and the two domes clear, and th
 built and a place for a third ("Your car · Four-wheel drive", "Your car 2 · Front-wheel drive", "Your car 3 · Not
 built yet"), which the page kept in its store.
 
+In WebKit, and more in the smoke (2026-12-12). `node tools/webkit.mjs`, after a build, walks the menu in WebKitGTK's
+MiniBrowser on a virtual display, with keys sent from a page of its own (`tools/webkit-walk.html`), and takes a
+picture of each of ten steps into `out/webkit/`: a first visit, the home, free drive's hub, the stages' tiles, the
+cars, a drive with the traction control set by the key 2, and the pause. Seen: every step on the screen it names, no
+script error, and the screens drawn as in Chrome (the tiles, the cards with their pictures and routes, the HUD). It
+is WebKit on Linux, the engine of Safari, not Safari on a Mac or a phone. `npm run smoke` now also opens a later
+visit's cars (the driver's own car built earlier in the run is there, kept in the store, with a place for a second
+under it) and the stages in fog (six tiles name the fog's picture and the page has drawn six, the two domes are
+clear).
+
 Not done:
 - A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).
 - Safari, a real phone and a real gamepad cannot be tried from here: the user's to see.

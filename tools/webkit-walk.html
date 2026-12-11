@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>walk</title>
+<!-- The page of tools/webkit.mjs: the game in a frame, keys sent into it step by step, and under it what each step found. -->
+<style>body{margin:0;background:#000;color:#fff;font:12px monospace}iframe{width:1024px;height:620px;border:0;display:block}#log{padding:4px;white-space:pre-wrap}</style>
+<iframe id="f"></iframe><div id="log">loading</div>
+<script>
+const f = document.getElementById('f'), log = document.getElementById('log'), errors = [], seen = [];
+// each step: its name, and the keys that lead to it from the step before (a first visit: the first screen, the home,
+// free drive's hub, the stages, the cars, a drive with the traction control set by the key 2, the pause)
+const steps = [
+  ['first', []], ['home', ['ArrowDown', 'Enter']], ['hub', ['ArrowDown', 'ArrowDown', 'Enter']],
+  ['stages', ['ArrowDown', 'ArrowDown', 'Enter']], ['hub', ['Enter']], ['cars', ['ArrowDown', 'Enter']],
+  ['hub', ['Enter']], ['drive', ['ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter']], ['aids', ['Digit2']], ['pause', ['Escape']],
+];
+// a first visit each time: what an earlier walk kept on this port is put away before the game loads
+localStorage.clear();
+f.addEventListener('load', () => {
+  const w = f.contentWindow;
+  w.addEventListener('error', e => errors.push(e.message));
+  w.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  const key = code => { for (const type of ['keydown', 'keyup']) w.dispatchEvent(new w.KeyboardEvent(type, { code, key: code, bubbles: true })); };
+  let i = 0;
+  const next = () => {
+    if (i >= steps.length) return;
+    const [name, keys] = steps[i++]; keys.forEach((k, n) => setTimeout(() => key(k), n * 250));
+    setTimeout(() => {
+      const m = w.hairpin && w.hairpin.menu(), h = w.hairpin && w.hairpin.hud();
+      seen.push(name + ': ' + (m ? m.id + ' [' + m.rows.length + ' rows]' : 'no menu' + (h && h.aids && h.aids.length ? ', aids ' + h.aids.map(a => a.value).join('/') : '')));
+      log.textContent = 'step ' + i + '/' + steps.length + ' · errors ' + errors.length + ' ' + errors.join(' | ') + '\n' + seen.join(' · ');
+    }, 1200);
+    setTimeout(next, 6000);
+  };
+  setTimeout(next, 6000);
+});
+f.src = './';
+</script>
