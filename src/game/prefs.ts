@@ -20,9 +20,10 @@ export const SHAKE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
 /** The controller's rumble, as a share of what input/rumble.ts asks of a gamepad's motors: off, then by quarters to
  *  all of it. The steps are chosen. */
 export const RUMBLE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];
-/** `abs`, `tc` and `steer` are the driver's aids, each at its level (assists.ts). */
-export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number }
-export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD };
+/** `abs`, `tc` and `steer` are the driver's aids, each at its level, and `antilag` the turbo's anti-lag, 1 on
+ *  (assists.ts). */
+export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number; antilag: number }
+export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 };
 
 const KEY = 'hairpin-theory/prefs';
 
@@ -32,7 +33,7 @@ export function loadPrefs(store: Store | null): Prefs {
     const p: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
     const kept = p && typeof p === 'object' ? p as Partial<Record<keyof Prefs, unknown>> : {};
     const step = (k: keyof Prefs, steps: readonly number[]): number => { const x = kept[k]; return typeof x === 'number' && steps.includes(x) ? x : DEFAULT_PREFS[k]; };
-    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS) };
+    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS), antilag: step('antilag', [0, 1]) };
   } catch { return DEFAULT_PREFS; }
 }
 

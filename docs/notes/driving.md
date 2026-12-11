@@ -562,3 +562,32 @@ Not done:
 - A wheel is a line down the car's up axis, not a round tyre: a kerb in front of the wheel, or a slope that the
   tyre's shoulder would meet first, is not met. And a wheel of a car leant past 75.5° is not looked for.
 - Not measured again: the other sections' numbers, and menu-recommend.md's wing tables, were measured before v8.
+
+## Anti-lag
+
+Since 2026-12-11, at the user's request (`docs/PLAN.md`, D): a switch for the car that has a turbo (the
+four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as the car is built. `ANTILAG` in
+`physics.ts`, `Options.antilag`.
+
+- The turbo as it was: the boost goes to the throttle times how far the revs are from 2000 to 3800 rpm, up at 3.5 a
+  second and down at 8, and the engine gives 1 − turbo + turbo × boost of its torque. So after a lift the boost is
+  gone in a tenth of a second and takes about half a second to come back.
+- With anti-lag the boost does not fall under 0.85 of what the revs allow, whatever the throttle: a real system holds
+  the throttle a little open and fires late, so that the charge burns in the manifold and turns the turbine. And the
+  engine brakes the car less, by half at full boost, as the open throttle takes away the pumping that brakes it. Both
+  numbers are chosen; none was looked up.
+- Off, the step reads the expressions it read before, so the reference holds and `BEST_VERSION` stays. A best time
+  with it on is kept apart (`assistKey` ends in `a`), as with the aids' levels.
+- Measured on 2026-12-11 in Node, the four-wheel-drive car on RIDGE ROAD: 4 s flat out, 1 s off the throttle, 1 s on
+  it. Without: the boost 0 after the lift, the lift cost 0.54 m/s, the second after it gave 3.48 m/s. With: the
+  boost 0.85, the lift cost 0.29 m/s, the second after gave 3.85 m/s. Over whole stages by the autopilot at 0.9
+  (`tools/drive.ts --antilag`): COL DESCENT 514.3 s to 511.0 s, MILL RACE 257.2 to 256.0, SWITCHBACKS 294.8 to
+  292.6, about half a percent; the hottest brake is 20 to 30 °C hotter (439 to 466 °C on COL DESCENT), as the brakes
+  do what the engine no longer does. The keys' driver on MILL RACE hit four times with it against once without (one
+  run each: not a finding).
+- Heard as bangs (`POPS` in `mix.ts`, the `pop` in `sound.ts`): off the throttle with the boost still over a half for
+  more than 0.15 s, a bang every 0.09 to 0.26 s. A replay bangs too, from the boost and the throttle it kept. Not
+  heard by ear yet.
+- Not followed: what anti-lag costs a real engine, the heat in the manifold and the turbine and the fuel; nothing
+  here follows an exhaust's heat or a tank. The pace does not know it, so the rivals drive without.
+

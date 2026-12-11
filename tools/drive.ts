@@ -7,7 +7,7 @@
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog|dust] [--hour day|low|night]
 //                       [--reverse] [--ride 1] [--springs -2] [--brakes 2] [--diff -1] [--gearing 1] [--air-pace]
-//                       [--aids 0] [--aid 0.2] [--hits] [--trace out/run.csv]
+//                       [--aids 0] [--aid 0.2] [--antilag] [--hits] [--trace out/run.csv]
 //
 // --gravity, --air and --temperature change the world's (in m/s², kg/m³ and K; src/sim/environment.ts: ownWorld, as the page's own
 // world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion. A
@@ -26,7 +26,7 @@
 // that know the car's air (airPace, below), where the page's know none: for measuring what a wing gives a driver who
 // uses its grip (docs/notes/menu-recommend.md). For testing the handling (docs/notes/testing.md): --aids 0 drives with
 // no aids (no steering aid, no brake aid, no traction control), and --aid the steering aid's share for an analog
-// driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do. --hits lists
+// driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do; --antilag drives a car that has a turbo with its anti-lag on. --hits lists
 // after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText). --trace
 // writes one race, tick by tick, as a table (src/game/trace.ts: the car's states, never its inputs), for drawing beside
 // another; it takes one race only: one car, one course, one driver.
@@ -89,7 +89,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   return { vref: v, refTime: t, jumps };
 }
 
-interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; aid?: number; trace?: string }
+interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; antilag?: boolean; aid?: number; trace?: string }
 interface Result { job: Job; hitLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
 
 
@@ -101,7 +101,7 @@ function drive(job: Job): Result {
     : inConditions(job.world, offered(job.world, def.surface, false, c));
   const vehicle = withTune(job.setup ? setUpFor(base, job.world.gravity) : base, job.tune);
   let race;
-  try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }) }); }
+  try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }), ...(job.antilag ? { antilag: true } : {}) }); }
   catch (e) { return { job, hitLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
   if (job.airPace) race.pace = airPace(race.st, vehicle, env);
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
@@ -157,7 +157,7 @@ if (!isMainThread) {
   for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of stages)
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
       jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: Number(arg('--wing') ?? -1), tune, pack: arg('--pack') !== 'none', airPace: args.includes('--air-pace'),
-        aids: arg('--aids') !== '0', ...(aid === undefined ? {} : { aid }), ...(trace ? { trace } : {}) });
+        aids: arg('--aids') !== '0', ...(args.includes('--antilag') ? { antilag: true } : {}), ...(aid === undefined ? {} : { aid }), ...(trace ? { trace } : {}) });
   if (trace && jobs.length !== 1) throw new Error(`--trace takes one race, not ${jobs.length}: name one car (--cars), one course (--stages) and one driver (--drivers)`);
 
   console.log(`${inConditions(world, conditions).id}: gravity ${world.gravity} m/s², air ${world.airDensity} kg/m³, oxygen ${world.oxygen.toPrecision(3)} kg/m³, ${inConditions(world, conditions).temperature} K; `

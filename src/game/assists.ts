@@ -1,7 +1,8 @@
 // The driver's aids, each at a level of its own: the brakes' anti-lock, the traction control and the steering help. A
 // rally or a race car has a dial for the first two, which the driver turns between corners; here they are set in the
 // menu, also over a paused run, and the car has them from the next tick. They are the page's (prefs.ts), not the
-// choice's: not in the address, and they rebuild nothing.
+// choice's: not in the address, and they rebuild nothing. With them, a switch that such a car has too: the turbo's
+// anti-lag, on or off.
 //
 // Standard is the car as it drove before there were levels, and gives the step nothing to read, so the arithmetic is
 // the same to the last bit. The other levels are chosen, not measured. Nothing here needs a browser.
@@ -10,7 +11,7 @@ import { AID_KEYS, AID_PAD, type Options } from '../sim/physics.ts';
 
 export type AssistKey = 'abs' | 'tc' | 'steer';
 /** Each aid's level: 0 Off, 1 Low, 2 Standard, 3 High. */
-export type Assists = Record<AssistKey, number>;
+export type Assists = Record<AssistKey, number> & { /** The turbo's anti-lag: 1 on, else off. */ antilag?: number };
 export const ASSIST_KEYS: readonly AssistKey[] = ['abs', 'tc', 'steer'];
 export const ASSIST_LEVELS: readonly string[] = ['Off', 'Low', 'Standard', 'High'];
 export const STANDARD = 2;
@@ -29,28 +30,34 @@ export const STEER_SHARE: readonly number[] = [0, 0.5, 1, 1.5];
 
 const level = (x: number): number => ASSIST_STEPS.includes(x) ? x : STANDARD;
 
-/** What the step is given for these levels, over `{ aids, auto }`: nothing for an aid at Standard. */
-export function assistOptions(a: Assists): Pick<Options, 'aid' | 'aidKeys' | 'tc' | 'abs'> {
+/** What the step is given for these levels, over `{ aids, auto }`: nothing for an aid at Standard, and the anti-lag
+ *  only where it is on and the car's engine has a turbo (`turbo`). */
+export function assistOptions(a: Assists, turbo = true): Pick<Options, 'aid' | 'aidKeys' | 'tc' | 'abs' | 'antilag'> {
   const abs = level(a.abs), tc = level(a.tc), steer = level(a.steer);
   return {
     ...(abs === STANDARD ? {} : { abs: ABS_SLIP[abs]! }),
     ...(tc === STANDARD ? {} : { tc: TC_SLIP[tc]! }),
     ...(steer === STANDARD ? {} : { aid: STEER_SHARE[steer]! * AID_PAD, aidKeys: STEER_SHARE[steer]! * AID_KEYS }),
+    ...(a.antilag === 1 && turbo ? { antilag: true } : {}),
   };
 }
 
 /** "Standard", or what is not: "ABS Low · TC Off". */
-export function assistText(a: Assists): string {
-  const off = ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD);
-  return off.length ? off.map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`).join(' · ') : 'Standard';
+export function assistText(a: Assists, turbo = true): string {
+  const said = [...ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD).map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`), ...(a.antilag === 1 && turbo ? ['Anti-lag'] : [])];
+  return said.length ? said.join(' · ') : 'Standard';
 }
 
 /** What a best time's key gets for these levels: nothing at Standard, so the times kept before there were levels stay
- *  where they are; else the three levels, so a time with other aids is kept apart, as a car with a build is. */
-export function assistKey(a: Assists): string {
-  return ASSIST_KEYS.every(k => level(a[k]) === STANDARD) ? '' : `|aids:${ASSIST_KEYS.map(k => level(a[k])).join('')}`;
+ *  where they are; else the three levels, and an `a` with the anti-lag on in a car that has a turbo, so a time with
+ *  other aids is kept apart, as a car with a build is. */
+export function assistKey(a: Assists, turbo = true): string {
+  const lag = a.antilag === 1 && turbo;
+  return ASSIST_KEYS.every(k => level(a[k]) === STANDARD) && !lag ? '' : `|aids:${ASSIST_KEYS.map(k => level(a[k])).join('')}${lag ? 'a' : ''}`;
 }
 
+export const ANTILAG_NOTE = 'Keeps the turbo turning while you are off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
+export const NO_TURBO = 'This car\'s engine has no turbo.';
 export const ASSIST_NOTES: Record<AssistKey, string> = {
   abs: 'When a braked wheel starts to lock, the brake lets go of it. Low lets the wheel slip further first, which on loose ground stops shorter and steers worse; High keeps it rolling. Off: a hard brake locks the wheels.',
   tc: 'Holds the driven wheels to the wheelspin at which the tyres grip best. Low lets them spin about twice as far, to steer the car with the throttle; High cuts in sooner. Off: the throttle is yours.',

@@ -176,9 +176,10 @@ function boot(query: URLSearchParams): void {
   // (`mixed`; in a rally, a change at any time after its first stage began).
   let mixed = false, rallyMixed = false;
   const untimed = (): boolean => !!at || altered.length > 0 || stepped || mixed || (!!rally && (rallyStepped || rallyMixed));
-  const keyNow = (): string => run.key + assistKey(prefs);
+  const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
+  const keyNow = (): string => run.key + assistKey(prefs, turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
-  const optionsNow = (): Options => ({ aids, auto: !manual, ...assistOptions(prefs), ...(aidShare === undefined ? {} : { aid: aidShare }) });
+  const optionsNow = (): Options => ({ aids, auto: !manual, ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
   const ticking = (): boolean => probing || slow < 1;
   const start = (): Race => {
@@ -285,7 +286,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), best: key => { const b = bests.get(key + assistKey(menuState?.prefs ?? prefs)); return b ? formatTime(b.time) : ''; }, route: routeFor,
+    today: dayOf(new Date()), running: behind(), best: key => { const v = menuState ? resolve(menuState.choice).base : run.vehicle, b = bests.get(key + assistKey(menuState?.prefs ?? prefs, v.powertrain === 'combustion' && v.turbo > 0)); return b ? formatTime(b.time) : ''; }, route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => r.def.loops[r.loop]!.map(id => { const d = landStage(COURSES.find(x => x.id === id)!, run.world.land); return `${d.name} · ${d.km} km of ${d.label.toLowerCase()}`; });
@@ -400,9 +401,9 @@ function boot(query: URLSearchParams): void {
   const after = ({ state, act }: MenuResult): void => {
     menuState = state;
     if (state.prefs !== prefs) {
-      const was = assistKey(prefs);
+      const was = assistKey(prefs, turbo());
       prefs = state.prefs; savePrefs(storage(), prefs);
-      if (assistKey(prefs) !== was) {
+      if (assistKey(prefs, turbo()) !== was) {
         // the car behind the menu has the aids from its next tick; before GO the best time and its ghost are those
         // of the new levels, and after it the run keeps none
         race.opt = optionsNow();
@@ -479,7 +480,7 @@ function boot(query: URLSearchParams): void {
     if (r.phase === 'stage') beginRallyStage();
     else if (r.phase === 'service') { repairs = new Set(); openRally('service'); }
     else {
-      const total = rallyTime(r), key = rallyKeyOf(run.choice) + assistKey(prefs), was = bests.get(key);
+      const total = rallyTime(r), key = rallyKeyOf(run.choice) + assistKey(prefs, turbo()), was = bests.get(key);
       const fresh = !skill && !untimed() && bests.offer(key, { time: total, penalty: r.late + r.times.reduce((p, t) => p + t.penalty, 0), splits: [], standings: [] });
       resultNote = fresh ? (was ? `A new best · ${formatDelta(total - was.time)}` : 'A first best time') : was ? `Best ${formatTime(was.time)} · ${formatDelta(total - was.time)}` : '';
       openRally('result');

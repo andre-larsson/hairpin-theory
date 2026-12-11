@@ -32,7 +32,7 @@ import {
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistKey, assistText, type AssistKey } from './assists.ts';
+import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistKey, assistText, type AssistKey } from './assists.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, type RallyDef } from './rally.ts';
@@ -359,7 +359,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     }),
     line({ id: 'car', label: 'Car', value: r.base.name, step: d => { const n = stepItems(car.items, d); return n && withChoice(s, n); }, enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' ') }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
-    line({ id: 'assists', label: 'Assists', value: assistText(s.prefs), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
+    line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
     // "Field of view" in the label is cut short beside its gauge at 1280×720; the note says it in words
@@ -641,23 +641,29 @@ function setupCard(s: MenuState, l: Line): Card {
   return card;
 }
 
+const hasTurbo = (v: Vehicle): boolean => v.powertrain === 'combustion' && v.turbo > 0;
 /** The driver's aids, each on a gauge of its levels. They are the page's, so Esc does not put them back. */
 function assistLines(s: MenuState): Line[] {
-  const done = () => leave(s, true);
+  const done = () => leave(s, true), turbo = hasTurbo(resolve(s.choice).base), lag = s.prefs.antilag === 1;
   const to = (k: AssistKey, x: number | undefined): MenuState | null => x === undefined || x === s.prefs[k] ? null : { ...s, prefs: { ...s.prefs, [k]: x } };
   return [
     ...ASSIST_KEYS.map(k => line({
       id: k, label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '', gauge: { steps: ASSIST_STEPS.length, at: ASSIST_STEPS.indexOf(s.prefs[k]), built: STANDARD },
       step: d => to(k, ASSIST_STEPS[ASSIST_STEPS.indexOf(s.prefs[k]) + d]), enter: done, note: ASSIST_NOTES[k],
     })),
+    line({
+      id: 'antilag', label: 'Anti-lag', value: turbo ? lag ? 'On' : 'Off' : 'No turbo', group: 'Turbo', gauge: { steps: 2, at: lag ? 1 : 0, built: 0 }, off: turbo ? '' : NO_TURBO,
+      step: d => d > 0 === lag ? null : { ...s, prefs: { ...s.prefs, antilag: lag ? 0 : 1 } }, enter: done, note: ANTILAG_NOTE,
+    }),
     line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
   ];
 }
 function assistCard(s: MenuState, ctx: MenuContext, l: Line): Card {
+  const turbo = hasTurbo(resolve(s.choice).base);
   return {
-    title: 'Assists', sub: assistText(s.prefs), route: null, facts: ASSIST_KEYS.map(k => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '' })), table: [],
-    lines: [ctx.running ? 'The car behind the menu has them as it goes on.' : '', assistKey(s.prefs) ? 'A best time with these levels is kept apart from one at Standard; a run in which they change keeps none.' : ''].filter(Boolean),
-    note: l.note,
+    title: 'Assists', sub: assistText(s.prefs, turbo), route: null, facts: ASSIST_KEYS.map(k => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '' })), table: [],
+    lines: [ctx.running ? 'The car behind the menu has them as it goes on.' : '', assistKey(s.prefs, turbo) ? 'A best time with these levels is kept apart from one at Standard; a run in which they change keeps none.' : ''].filter(Boolean),
+    note: l.off || l.note,
   };
 }
 

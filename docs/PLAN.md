@@ -177,7 +177,9 @@ C. Assists in more detail: the strength of each (the brakes' anti-lock, the whee
    in a menu while driving, as a driver sets them in a real car. Done on 2026-12-11: Off, Low, Standard and High for
    each, on a screen of the hub that is there over a paused run; Standard drives as before, so the reference and the
    best times stay (`docs/notes/game.md`, The driver's aids at their levels). To judge in play.
-D. Anti-lag for the turbo [driving for the car that has it on]: to choose, with it or without.
+D. Anti-lag for the turbo: to choose, with it or without. Done on 2026-12-11: a switch on the Assists screen for the
+   car with a turbo, off as built; the boost is held through a lift, the engine brakes less, and it bangs
+   (`docs/notes/driving.md`, Anti-lag). Off, the car drives as before. To judge in play and by ear.
 E. Shorter versions of the stages, for the busy driver.
 F. Test tracks (0 to 100 km/h on each surface, a jump, a place to roam) and a lab (a car's settings, and parts of the
    physics on and off, for testing). No best times there.

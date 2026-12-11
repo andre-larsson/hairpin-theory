@@ -144,6 +144,8 @@ const STRIKES: Record<ImpactKind, { thump: [f0: number, f1: number, tau: number]
   land: { thump: [85, 35, 0.08], noise: [300, 0.8, 0.03], crack: 0.35 },
   shift: { thump: [150, 90, 0.035], noise: [900, 1, 0.012], crack: 0.35 },
   click: { thump: [700, 600, 0.005], noise: [3200, 1.5, 0.004], crack: 0.5 },
+  // a bang in the exhaust (anti-lag): a short, low thump with a crack over it
+  pop: { thump: [190, 70, 0.018], noise: [1500, 0.8, 0.014], crack: 0.6 },
 };
 
 function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {

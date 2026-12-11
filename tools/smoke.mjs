@@ -229,13 +229,13 @@ try {
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":0}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to +2° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
     // which is said on the hub; then back to Standard, which gives the step nothing
     await focusOn('assists'); await keysIn('Enter');
     const aidRows = await until('the assists', async () => { const m = await menu(); return m?.id === 'assists' && m; }, 20);
-    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,done' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
+    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,antilag,done' || aidRows.rows[3].value !== 'Off' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
     await focusOn('tc'); await keysIn('ArrowLeft', 'ArrowLeft');
     await until('the traction control off', async () => (await menu())?.rows.find(r => r.id === 'tc')?.value === 'Off', 20);
     const given = await evaluate('JSON.stringify(window.hairpin.race().opt)');
@@ -243,7 +243,12 @@ try {
     await keysIn('Escape');
     const onHub = await until('the hub', async () => { const m = await menu(); return m?.id === 'hub' && m.rows.find(r => r.id === 'assists')?.value; }, 20);
     if (onHub !== 'TC Off') problems.push('the hub does not say which aid is off: ' + onHub);
-    await keysIn('Enter'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
+    // the anti-lag of the turbo, which this car has: on, and off again
+    await keysIn('Enter'); await focusOn('antilag'); await keysIn('ArrowRight');
+    await until('the anti-lag on', async () => (await menu())?.rows.find(r => r.id === 'antilag')?.value === 'On', 20);
+    const lagging = await evaluate('JSON.stringify(window.hairpin.race().opt)');
+    if (lagging !== '{"aids":true,"auto":true,"tc":0,"antilag":true}') problems.push('the car behind the menu does not have the anti-lag on: ' + lagging);
+    await keysIn('ArrowLeft'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
     const standard = await evaluate('JSON.stringify(window.hairpin.race().opt)');
     if (standard !== '{"aids":true,"auto":true}') problems.push('at Standard the step is given more than before: ' + standard);

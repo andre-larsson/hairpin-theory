@@ -59,7 +59,7 @@ export interface Inverter extends Paths {
   /** Its switching frequency, Hz, and how far its sidebands are from it: twice the electrical frequency. */
   carrier: number; spread: number;
 }
-export type ImpactKind = 'hit' | 'scrape' | 'land' | 'shift' | 'click';
+export type ImpactKind = 'hit' | 'scrape' | 'land' | 'shift' | 'click' | 'pop';
 /** Something that strikes once: the body against a tree or a rock (hit) or the ground (scrape), the car landing
  *  from a jump, a gear going in (shift), or an electric car's drive selector (click). Strength is 0 to 1. */
 export interface Impact extends Paths { kind: ImpactKind; strength: number }
@@ -94,8 +94,12 @@ const MOTOR_BODY = 0.25, MOTOR_AIR = 0.3, INVERTER_BODY = 0.01, INVERTER_AIR = 0
 const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, GRIT_BODY = 0.25, GRIT_AIR = 0.1, ROAR_AIR = 0.1, RUMBLE_BODY = 0.12, WIND_AIR = 0.12;
 const IMPACT: Record<ImpactKind, Paths> = {
   hit: { body: 0.8, air: 0.7 }, scrape: { body: 0.7, air: 0.3 }, land: { body: 0.7, air: 0.2 },
-  shift: { body: 0.6, air: 0.06 }, click: { body: 0.1, air: 0 },
+  shift: { body: 0.6, air: 0.06 }, click: { body: 0.1, air: 0 }, pop: { body: 0.12, air: 0.5 },
 };
+/** Anti-lag is heard as bangs in the exhaust: with the throttle under `throttle` and the boost still over `boost` for
+ *  longer than `after` s (with no anti-lag the boost is gone in a tenth of a second), a bang every `every[0]` to
+ *  `every[1]` s, by a count that is the same in every run. Chosen. */
+export const POPS = { throttle: 0.2, boost: 0.5, after: 0.15, every: [0.09, 0.26] } as const;
 
 /** The sound through the car comes up through the mounts, the suspension and the floor, which pass the low
  *  frequencies and hold back the high: a low-pass at this frequency, Hz. In a road car, the sound through the
@@ -326,8 +330,8 @@ export interface Mixer {
 }
 
 export function createMixer(): Mixer {
-  let time = 0, wasAir = 0, fall = 0;
-  const last: Record<ImpactKind, number> = { hit: -1e9, scrape: -1e9, land: -1e9, shift: -1e9, click: -1e9 };
+  let time = 0, wasAir = 0, fall = 0, lagFor = 0, nextPop = 0, pops = 0;
+  const last: Record<ImpactKind, number> = { hit: -1e9, scrape: -1e9, land: -1e9, shift: -1e9, click: -1e9, pop: -1e9 };
   return {
     step(car, env, dt, events) {
       time += Math.max(0, dt);
@@ -352,11 +356,19 @@ export function createMixer(): Mixer {
       if (car.onGround === 0) fall = Math.max(0, -car.vel[1]);
       wasAir = car.air;
       if (shift) { if (car.spec.powertrain === 'combustion') strike('shift', 0.5); else strike('click', 0.3); }
+      // anti-lag: the charge that burns in the exhaust bangs, while the engine turns the wheels with the throttle closed
+      const banging = car.spec.powertrain === 'combustion' && car.spec.turbo > 0 && car.throttle < POPS.throttle && car.boost > POPS.boost;
+      lagFor = banging ? lagFor + Math.max(0, dt) : 0;
+      if (lagFor > POPS.after && time >= nextPop) {
+        const u = (pops++ * 0.618034) % 1;      // the golden ratio's steps: spread evenly, and never in a rhythm
+        strike('pop', 0.35 + 0.5 * u);
+        nextPop = time + POPS.every[0] + (POPS.every[1] - POPS.every[0]) * ((u * 7.31) % 1);
+      }
       impacts.sort((a, b) => b.strength - a.strength);
       return { ...voices, impacts, calls };
     },
     reset() {
-      time = 0; wasAir = 0; fall = 0;
+      time = 0; wasAir = 0; fall = 0; lagFor = 0; nextPop = 0; pops = 0;
       for (const k of Object.keys(last) as ImpactKind[]) last[k] = -1e9;
     },
   };

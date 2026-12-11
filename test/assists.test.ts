@@ -1,10 +1,11 @@
 // The driver's aids at their levels (src/game/assists.ts): what the step is given for each, and what each does to a car.
 import { test } from 'node:test';
+import { fullState } from './support.ts';
 import assert from 'node:assert/strict';
 import { EARTH } from '../src/sim/environment.ts';
-import { AID_KEYS, AID_PAD, carStep, makeCar, placeCar, type Car, type Options } from '../src/sim/physics.ts';
+import { AID_KEYS, AID_PAD, ANTILAG, carStep, makeCar, placeCar, type Car, type Options } from '../src/sim/physics.ts';
 import { STAGES } from '../src/sim/stage.ts';
-import { ELECTRIC, RALLY_CAR, type Vehicle } from '../src/sim/vehicle.ts';
+import { ELECTRIC, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { ABS_SLIP, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistKey, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
 
@@ -30,6 +31,12 @@ test('Standard gives the step nothing, so it does what it did; each other level 
   assert.equal(keys.size, 64);
   assert.equal(assistKey(at({ tc: 0 })), '|aids:202');
   assert.equal(assistText({ abs: 1, tc: 0, steer: 2 }), 'ABS Low · TC Off');
+  // the anti-lag: only on, and only in a car with a turbo, is it given, said and in the key
+  assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }), { antilag: true });
+  assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }, false), {}); assert.deepEqual(assistOptions({ ...at({}), antilag: 0 }), {});
+  assert.equal(assistKey({ ...at({}), antilag: 1 }), '|aids:222a'); assert.equal(assistKey({ ...at({}), antilag: 1 }, false), '');
+  assert.equal(assistKey({ ...at({ tc: 0 }), antilag: 1 }), '|aids:202a');
+  assert.equal(assistText({ ...at({ tc: 0 }), antilag: 1 }), 'TC Off · Anti-lag'); assert.equal(assistText({ ...at({}), antilag: 1 }, false), 'Standard');
 });
 
 /** A car at rest at the start of the tarmac stage. */
@@ -84,4 +91,24 @@ test('the steering help turns the wheels into a slide by its share, with a gamep
     assert.ok(Math.abs(angle(opt({ steer: 3 }), analog) - 1.5 * std) < 1e-12);
   }
   assert.ok(Math.abs(angle(opt({}), false) / angle(opt({}), true) - AID_KEYS / AID_PAD) < 1e-9, 'the keys have more of it, as before');
+});
+
+test('anti-lag holds the boost through a lift, so the car pulls sooner after it, and the engine brakes it less; a car with no turbo is as it was', () => {
+  /** Four seconds flat out, a second off the throttle, a second on it again. */
+  const drive = (v: Vehicle, antilag: boolean) => {
+    const o: Options = { aids: true, auto: true, ...(antilag ? { antilag } : {}) }, c = rested(v, o);
+    const go = (throttle: number, ticks: number): void => { for (let i = 0; i < ticks; i++) carStep(c, { steer: 0, throttle, brake: 0, analog: true }, STEP, o); };
+    go(1, 240); const before = c.speedF;
+    go(0, 60); const lifted = c.speedF, boost = c.boost, rpm = c.rpm;
+    go(1, 60);
+    return { before, lifted, boost, rpm, after: c.speedF, state: fullState(c).slice() };
+  };
+  const off = drive(RALLY_CAR, false), on = drive(RALLY_CAR, true);
+  assert.equal(on.before, off.before, 'flat out from rest it changes nothing');
+  assert.ok(off.boost < 0.01, `with none, the boost is gone after a second: ${off.boost}`);
+  // the revs are over 3800 there, where the turbo gives all it can: the boost held is ANTILAG.hold
+  assert.ok(on.rpm > 3800 && Math.abs(on.boost - ANTILAG.hold) < 0.01, `${on.boost} at ${on.rpm} rpm`);
+  assert.ok(off.before - off.lifted > 1.5 * (on.before - on.lifted) && on.before > on.lifted, `the lift cost ${off.before - off.lifted} m/s, with anti-lag ${on.before - on.lifted}`);
+  assert.ok(on.after - on.lifted > off.after - off.lifted + 0.2, `back on the throttle a second gave ${off.after - off.lifted} m/s, with anti-lag ${on.after - on.lifted}`);
+  for (const v of VEHICLES.filter(x => x.powertrain !== 'combustion' || !x.turbo)) assert.deepEqual(drive(v, true).state, drive(v, false).state, v.name);
 });

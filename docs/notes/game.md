@@ -138,6 +138,7 @@ menu, also over a paused run. `src/game/assists.ts`; the hub's row Assists opens
 - `?aids=0` still takes every aid away, and `?aid=` is over the steering help's level; both keep no best time.
 - Seen in headless Chrome at 1280×720: the screen with its three gauges and the card; the smoke sets the traction
   control off over a run and reads what the step is given. Not driven by hand at any level but Standard.
+- On the same screen, under Turbo: the anti-lag, on or off, struck out for a car with no turbo (driving.md: Anti-lag).
 - Not done: the brakes' balance and the differentials on the same screen (they are in the setup, which a run is built
   with); a key or a button that changes a level without the menu; the level on the HUD.
 

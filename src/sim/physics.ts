@@ -137,7 +137,14 @@ export interface Input { steer: number; throttle: number; brake: number; analog?
  *  traction control). `abs`: likewise the share of the slip at which the brake lets go of a locking wheel (1 with none
  *  given; more lets it slip further first; 0 is no anti-lock). With none of them given the step does the arithmetic it
  *  did before they were there (game/assists.ts gives none at Standard). */
-export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number }
+export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number; /** The turbo's anti-lag is on (ANTILAG); nothing for an engine with no turbo. */ antilag?: boolean }
+/** Anti-lag: with the throttle closed, the engine's management holds the throttle a little open and fires late, so
+ *  that the charge burns in the exhaust manifold and keeps the turbine turning; the boost is there when the driver
+ *  comes back to the throttle. `hold`: the boost it keeps, of the full boost at these revs. `open`: of the engine's
+ *  braking, the share that goes at full boost, as the throttle held open takes away the pumping that brakes the car.
+ *  Both chosen: no figure was looked up. What it costs a real engine (the heat in the manifold and the turbine, the
+ *  fuel) is not followed, as nothing here follows an exhaust's heat or the fuel. */
+export const ANTILAG = { hold: 0.85, open: 0.5 } as const;
 /** Where one wheel meets the ground, for the length of one substep. */
 interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
@@ -582,14 +589,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const power = 0.9 * coolantShare(c.parts.coolant) * c.breath;
     // traction control: the engine gives no more than the driven axle that spins the most lets it
     const tc = Math.min(front > 0 ? spinLimit(wF * sp.R, v, dir, kp, floor) : 1, front < 1 ? spinLimit(wR * sp.R, v, dir, kp, floor) : 1);
-    const boostT = thr * smooth(2000, 3800, c.rpm);
+    const lag = !!opt.antilag && sp.turbo > 0, boostT = lag ? Math.max(thr, ANTILAG.hold) * smooth(2000, 3800, c.rpm) : thr * smooth(2000, 3800, c.rpm);
+    const held = lag ? 1 - ANTILAG.open * c.boost : 1;      // of the engine's braking, what anti-lag leaves
     c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
     let Te = 0;
     if (engaged) {
       const rpmLock = wEng * ratio * 60 / TAU, slipRpm = sp.idle + thr * (Math.abs(c.gear) === 1 ? 3400 : 1500);
       if (rpmLock >= slipRpm) {
         c.rpm = rpmLock; locked = ratio; reflF = sp.engineI * ratio * ratio * (front / 2); reflR = sp.engineI * ratio * ratio * ((1 - front) / 2);
-        Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power * tc - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm);
+        Te = c.rpm > sp.redline ? -(sp.engineBrake + c.rpm * sp.engineBrakeRpm) : thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power * tc - (1 - thr) * (sp.engineBrake + c.rpm * sp.engineBrakeRpm) * held;
       } else {              // the clutch slips: pulling away, or the wheels are too slow for this gear
         c.rpm += (slipRpm - c.rpm) * Math.min(1, dt * 10);
         Te = thr * torqueAt(sp, c.rpm) * (1 - sp.turbo + sp.turbo * c.boost) * power * tc;
