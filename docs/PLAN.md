@@ -189,7 +189,10 @@ E. Shorter versions of the stages, for the busy driver. Done on 2026-12-11: a sp
    its first third on the same road, chosen with Length on the Stage screen, with best times of its own
    (`docs/notes/stages.md`, Sprints).
 F. Test tracks (0 to 100 km/h on each surface, a jump, a place to roam) and a lab (a car's settings, and parts of the
-   physics on and off, for testing). No best times there.
+   physics on and off, for testing). Done on 2026-12-11: a straight, jumps and open ground at the foot of the stages,
+   each on tarmac, gravel or snow, where the page says what the car did as figures; and the hub's Lab, with damage,
+   heat, the air on the body and the turbo's lag each on a switch (`docs/notes/testing.md`: The test tracks, The
+   figures of a run, The lab). A run in the lab keeps no best time; the straight and the jumps keep theirs.
 G. More varied rallies: some that make the most of the differences between stages, worlds and weathers, some with a
    theme.
 H. The look and the sound of grip [look]: the gravel on Earth drives well but looks like a packed, flat road with

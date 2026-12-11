@@ -26,7 +26,9 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     // a side road (stage.ts: RoadParts) is drawn as the road, fading out over 4 m beyond its edge; the vertices within
     // 10 m of it take the road as their second layer, so that every triangle that touches it does
     const side = st.parts?.side.length ? sideRoadEdge(st.parts, x, z) : Infinity;
-    if (side < 10) map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
+    // the open ground of a test track is drawn as its road, fading into the land over 10 m past its edge
+    if (st.open !== undefined && dm[o]! < st.open + 10) map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(st.open, st.open + 10, dm[o]!), 0);
+    else if (side < 10) map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
     else map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
   }
   const chunks: Chunk[] = [], cwid = st.chunkW, cht = Math.ceil(st.sizeZ / st.chunkSize) + 1;
@@ -103,6 +105,8 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
   }
   const verge = (i: number, k: number, e: number, t: number, side: 0 | 1): void => {
     const o = (i * NK + k) * 3, far = apart[side][i]!;
+    // beside the road of an open ground there is no verge: it is the road's surface on
+    if (st.open !== undefined) { emit(i, k, th.road, th.road, 0, pos[o]! / 4, pos[o + 2]! / 4, t); return; }
     if (far <= 1) emit(i, k, th.shoulder, th.road, 1 - smooth(0, 1.5, sideAt[i * NK + k]!), pos[o]! / 4, pos[o + 2]! / 4, t);
     else emit(i, k, th.shoulder, th.ground, parts ? smooth(0.7, 3, e) * smooth(2, 6, far) : smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
   };

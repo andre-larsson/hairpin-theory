@@ -112,7 +112,7 @@ try {
   if (!query) {
     // a bare address opens on the menu's hub, on START, with the first stage chosen and its route on the card
     const first = await menu();
-    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,assists,weather,hour,fov,shake,rumble' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    if (first?.id !== 'hub' || first.rows.map(r => r.id).join() !== 'start,event,world,stage,car,setup,assists,lab,weather,hour,fov,shake,rumble' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
       problems.push('the bare address does not open on the menu as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');
@@ -201,7 +201,7 @@ try {
     const clock = () => cell('clock');
     const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
     await evaluate('void (window.__car = window.hairpin.car())');
-    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 13) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
+    if (opened.id !== 'hub' || opened.focus !== 'resume' || !opened.running || opened.rows.length !== 14) problems.push('the menu over a run is not on RESUME: ' + JSON.stringify(opened));
     if (await evaluate(`getComputedStyle(document.querySelector('#hud')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
@@ -256,7 +256,7 @@ try {
     // a sprint: Length on the Stage screen; the footer and the stage's row say its name and its length; put back
     await focusOn('stage'); await keysIn('Enter');
     await until('the stages', async () => (await menu())?.id === 'stage', 20);
-    await keysIn('ArrowUp', 'ArrowRight');      // from the stage that is chosen, the first of the list, Length is the row above
+    await keysIn('ArrowUp', 'ArrowUp', 'ArrowRight');      // from the stage that is chosen, the first of the list, Length is two rows above (Test ground is between)
     const sprint = await until('Length at Sprint', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'length')?.value === 'Sprint' && m; }, 20);
     if (!/NORTH CUT SPRINT · 2\.2 km/.test(sprint.footer) || !/^2\.2 km/.test(sprint.rows.find(r => r.id === 'course:north-cut').value)) problems.push('the sprint is not as it should be: ' + JSON.stringify(sprint));
     console.log('sprint "' + sprint.footer + '"');

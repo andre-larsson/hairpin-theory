@@ -33,21 +33,21 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the hub: its rows, START or RESUME first, and what Enter and Esc ask the page to do', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day', 'FOV', 'Shake', 'Rumble']);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'Event', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Lab', 'Weather', 'Time of day', 'FOV', 'Shake', 'Rumble']);
   assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action);
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the hub goes nowhere');
   assert.equal(v.back, false);
   // a run paused behind the menu: RESUME first and focused; Esc goes back to it as it was
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
-  assert.equal(w.rows.length, 13); assert.equal(w.rows[w.focus]!.id, 'resume');
+  assert.equal(w.rows.length, 14); assert.equal(w.rows[w.focus]!.id, 'resume');
   assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
   assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['drive']);
   // when the run has ended, RESUME is gone and the keys are on START
   assert.equal(focused(p, idle).id, 'start');
   // ↑ ↓ go round past the ends
   assert.equal(focused(keys(s, ['up']).s).id, 'rumble');
-  assert.equal(focused(keys(s, down(12)).s).id, 'start');
+  assert.equal(focused(keys(s, down(13)).s).id, 'start');
 });
 
 test('the hub steps each row: the five worlds round, the cars past those that cannot run, the weather past what is not offered', () => {
@@ -75,8 +75,8 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   let s = keys(hub, ['enter']).s;
   const v = screen(s), open = [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES];
   assert.equal(v.id, 'stage');
-  assert.equal(v.rows.length, 2 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1);
-  assert.deepEqual(v.rows.filter(r => r.group).map(r => r.group), ['Stages', 'Under a dome', 'Your own']);
+  assert.equal(v.rows.length, 3 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1 + 3);
+  assert.deepEqual(v.rows.filter(r => r.group).map(r => r.group), ['Stages', 'Under a dome', 'Your own', 'Test tracks']);
   assert.equal(v.rows[v.focus]!.label, 'NORTH CUT'); assert.ok(v.rows[v.focus]!.current);
   s = keys(s, ['down', 'down']).s;
   assert.equal(resolve(s.choice).def.id, open[2]!.id, 'moving chose it');
@@ -86,14 +86,29 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   const kept = keys(s, ['enter']).s;
   assert.equal(kept.screen, 'hub'); assert.equal(resolve(kept.choice).def.id, open[2]!.id);
   // the direction steps, and the stage stays: Esc puts that back too
-  const back = keys(hub, ['enter', 'up', 'up', 'right']).s;
+  const back = keys(hub, ['enter', 'up', 'up', 'up', 'right']).s;
   assert.equal(focused(back).value, 'Reverse'); assert.equal(resolve(back.choice).def.id, 'north-cut-reverse');
   // the length steps to the sprint, whose rows say its length; Esc puts that back too
-  const sprint = keys(hub, ['enter', 'up', 'right']).s;
+  const sprint = keys(hub, ['enter', 'up', 'up', 'right']).s;
   assert.equal(focused(sprint).id, 'length'); assert.equal(focused(sprint).value, 'Sprint'); assert.equal(resolve(sprint.choice).def.id, 'north-cut-sprint');
   assert.match(screen(sprint).rows.find(r => r.id === 'course:north-cut')!.value, /^2\.2 km/); assert.match(screen(sprint).rows.find(r => r.id === 'course:crater-ring')!.value, /^2\.6 km/);
   assert.match(screen(sprint).footer, /NORTH CUT SPRINT · 2\.2 km/);
   assert.equal(keys(sprint, ['back']).s.choice.short, false);
+  // the test tracks, at the foot of the list, on the ground that the row above the list steps through
+  const ground = keys(hub, ['enter', 'up', 'right']).s;
+  assert.equal(focused(ground).id, 'ground'); assert.equal(focused(ground).value, 'Regolith', 'this hub is on the Moon, whose loose ground is regolith'); assert.equal(ground.choice.ground, 'gravel');
+  const strip = keys(ground, ['up', 'up', 'up', 'up', 'up']).s;
+  assert.equal(focused(strip).id, 'test:strip'); assert.ok(focused(strip).current); assert.equal(resolve(strip.choice).def.id, 'test-strip-gravel');
+  assert.match(focused(strip).value, /^1\.2 km · regolith/); assert.match(screen(strip).card.note, /100 km\/h/); assert.match(screen(strip).footer, /STRAIGHT · 1\.2 km of regolith/);
+  // a stage chosen after it leaves the test track
+  assert.equal(resolve(keys(strip, ['down', 'down', 'down', 'down', 'down', 'down']).s.choice).def.test, undefined);
+  // the lab, from the hub: a part off, said on the hub, kept in the choice and in its address
+  const lab = keys(to(openMenu(FIRST_CHOICE, false), 'lab'), ['enter', 'left']).s;
+  assert.equal(lab.screen, 'lab'); assert.equal(focused(lab).id, 'damage'); assert.equal(focused(lab).value, 'Off'); assert.equal(lab.choice.lab, 'damage');
+  assert.deepEqual(screen(lab).rows.map(r => r.id), ['damage', 'heat', 'air', 'lag', 'done']);
+  const two = keys(lab, ['down', 'down', 'left', 'back']).s;
+  assert.equal(two.screen, 'hub'); assert.equal(two.choice.lab, 'damage.air'); assert.equal(focused(two).value, 'No damage, no air on the body');
+  assert.equal(keys(two, ['enter', 'right']).s.choice.lab, 'air');
   assert.equal(keys(back, ['back']).s.choice.reverse, false);
   // under a dome every car runs: the note says so
   const dome = keys(hub, ['enter', ...down(open.length + 1)]).s;
@@ -264,7 +279,8 @@ test('a stage of your own: Enter on it opens its screen; its changes are kept, b
   const routes: string[] = [];
   const ctx: MenuContext = { ...idle, route: def => { routes.push(def.id); return null; } };
   let s = keys(to(openMenu(FIRST_CHOICE, false), 'stage', ctx), ['enter'], ctx).s;
-  s = keys(s, ['up', 'up', 'up', 'enter'], ctx).s;
+  // up from the first stage, past the three rows above the list and round to its foot: the test tracks, then the own stage
+  s = keys(s, ['up', 'up', 'up', 'up', 'up', 'up', 'up', 'enter'], ctx).s;
   assert.equal(s.screen, 'own'); assert.equal(s.choice.track, 'gravel');
   s = keys(s, ['down', 'right'], ctx).s;
   assert.equal(focused(s, ctx).label, 'Length'); assert.equal(s.choice.km, 6);
@@ -360,7 +376,7 @@ test('the field of view\'s slider: a press along it sets the degree nearest ther
 
 test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {
   const R = rng(17), all: MenuKey[] = ['up', 'down', 'left', 'right', 'enter', 'back'];
-  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, assists: 1, custom: 2, own: 2 } as const;
+  const depth = { hub: 0, event: 1, map: 1, stage: 1, car: 1, setup: 1, assists: 1, lab: 1, custom: 2, own: 2 } as const;
   let s = openMenu(FIRST_CHOICE, false, true), drives = 0, ctx = idle;
   for (let i = 0; i < 1500; i++) {
     if (i % 400 === 0) ctx = ctx === idle ? busy : idle;

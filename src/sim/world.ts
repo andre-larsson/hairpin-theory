@@ -82,9 +82,11 @@ function buildTerrain(st: Stage, land: Land): void {
       if (best > REACH * REACH && !under) continue;
       const d = Math.sqrt(best), o = ix + iz * nx;
       dm[o] = d;
-      const N = def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23);
+      // (the open ground of a test track is level as far as it is the road's, and 15 m more)
+      const level = st.open !== undefined ? smooth(st.open + 15, st.open + 60, d) : 1;
+      const N = level === 0 ? 0 : level * (def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23));
       h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
-      if (craters) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
+      if (craters && level !== 0) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
       if (def.valley) h[o] += valleyWall(def.valley, d);
       if (form) h[o] += (formHeight(st, x, z) - sf / sw) * smooth(FORM_VERGE[0], FORM_VERGE[1], d);
     }
@@ -193,7 +195,9 @@ function buildScenery(st: Stage, land: Land): void {
   const obstacles: number[] = [];                                                    // x, z, r
   const tmp = {} as Ground;
   const put = (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => list.push(x, y, z, scale, R() * TAU, tint, sy == null ? 1 : sy);
-  if (!land.plants) bareLand(st, land, R, inst, obstacles, put);
+  // (a test track has nothing to hit but its gates: no tree, rock or boulder, on any world)
+  if (def.test) { /* bare */ }
+  else if (!land.plants) bareLand(st, land, R, inst, obstacles, put);
   else for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
     const o = ix + iz * nx, d0 = dm[o]!, d1 = dm[o + 1]!, d2 = dm[o + nx]!, d3 = dm[o + nx + 1]!;
     if (d0 > 1e5 || d1 > 1e5 || d2 > 1e5 || d3 > 1e5) continue;
@@ -255,7 +259,8 @@ function buildScenery(st: Stage, land: Land): void {
     }
   }
   // grass along the verges; where nothing grows, stones (`tuft` is what lies by the road, whatever it is)
-  if (!land.plants) for (let i = 0; i < st.n - 1; i++) for (const sg of [-1, 1]) {
+  if (st.open !== undefined) { /* nothing lies on an open ground */ }
+  else if (!land.plants) for (let i = 0; i < st.n - 1; i++) for (const sg of [-1, 1]) {
     if (R() > land.verge) continue;
     const d = sg * (st.hw[i]! + 0.4 + R() * 2.4), t = R(), x = lerp(st.px[i]!, st.px[i + 1]!, t) - st.tz[i]! * d, z = lerp(st.pz[i]!, st.pz[i + 1]!, t) + st.tx[i]! * d;
     groundAt(st, x, z, i, tmp);

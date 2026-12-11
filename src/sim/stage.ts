@@ -31,6 +31,10 @@ export interface StageDef {
   reverse?: boolean;
   /** A sprint (sprintOf): the stage that it is the first part of. Its road is that stage's, with the finish sooner. */
   short?: StageDef;
+  /** A test track (game/proving.ts), in place of a layout of corners: one straight road on flat ground, with no ditch,
+   *  bank or hills. `crests`: its jumps, each `at` m past the start line, `h` m high and `w` m to each side. `open`:
+   *  the ground to each side is the road's too, flat and bare for `open` m, to drive where the driver likes. */
+  test?: { crests?: { at: number; h: number; w: number }[]; open?: number };
   /** The share of this stage that its sprint is, in place of SPRINT.share: for a stage whose sprint would end before
    *  what the stage is named for. Read by sprintOf only. */
   sprint?: number;
@@ -237,6 +241,8 @@ export interface Road {
   notes: Note[];
   /** A course under a dome: the middle of the dome and its radius. */
   dome?: { x: number; z: number; r: number };
+  /** A test track with open ground (StageDef.test.open): how far to each side of the road the ground is the road's, m. */
+  open?: number;
   /** A course on a landform (StageDef.form): the crater's middle, or a point on the middle of the dunes' corridor,
    *  which runs north and south. */
   form?: { x: number; z: number };
@@ -402,6 +408,12 @@ const CORNER = [
 /** The road before the start line and after the finish of an open stage, m (layoutStage); under a dome, the road after
  *  the finish is DOME_RUN_OFF. */
 const LEAD_IN = 40, RUN_OFF = 170;
+
+/** A test track's layout: one straight, from the lead-in to the end of the run-off. */
+function layoutStraight(def: StageDef): Layout {
+  const startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF;
+  return { segs: [{ type: 's', len: total, s0: 0, s1: total }], total, startS, finishS };
+}
 
 function layoutStage(def: StageDef, seed: number): Layout {
   const R = rng(seed), startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF, stack = def.road?.lacets;
@@ -699,6 +711,7 @@ export function buildStage(def: StageDef): Road {
     seed = def.seed * 1000 + attempt;
     if (def.dome) { lay = layoutDome(def, seed) ?? undefined; tr = lay ? insideDome(traceLayout(lay), lay.dome!, def.dome) : null; }
     else if (def.form) { lay = layoutBand(def, def.form, seed) ?? undefined; tr = lay ? inBand(traceLayout(lay), def.form) : null; }
+    else if (def.test) { lay = layoutStraight(def); tr = traceLayout(lay); }
     else { lay = layoutStage(def, seed); tr = traceLayout(lay); }
   }
   if (!tr || !lay) throw new Error('no layout for ' + def.id);
@@ -725,12 +738,14 @@ export function buildStage(def: StageDef): Road {
     crests.push({ s: g.s0 + g.len * (0.4 + R() * 0.25), h, w });
   }
   for (const g of lay.segs) if (g.type === 'c' && g.sev >= 4 && R() < 0.16) { crests.push({ s: (g.s0 + g.s1) / 2, h: 0.55 + R() * 0.35, w: 18, corner: g }); g.crest = true; }
+  for (const c of def.test?.crests ?? []) crests.push({ s: lay.startS + c.at, h: c.h, w: c.w });
   crests.sort((a, b) => a.s - b.s);
   st.crests = crests;
 
   const parts = def.road ? buildParts(def.road, lay, crests, seed) : undefined;
   const elev = (s: number): number => {
-    let y = def.A1 * noise1(s / def.L1, seed + 11) + def.A2 * noise1(s / def.L2, seed + 12) + 0.45 * noise1(s / 31, seed + 13) + def.climb * s;
+    // (a test track is level but for its jumps)
+    let y = def.test ? 0 : def.A1 * noise1(s / def.L1, seed + 11) + def.A2 * noise1(s / def.L2, seed + 12) + 0.45 * noise1(s / 31, seed + 13) + def.climb * s;
     for (const c of crests) { const u = (s - c.s) / c.w; if (u > -1 && u < 1) { const q = Math.cos(u * Math.PI / 2); y += c.h * q * q; } }
     if (parts) y += partsHeight(parts, s);
     return y;
@@ -747,6 +762,7 @@ export function buildStage(def: StageDef): Road {
     if (snow) { st.dl[i] = -(0.3 + 0.4 * a); st.dr[i] = -(0.3 + 0.4 * b); }
     else { const k = def.surface === 'tarmac' ? 0.36 : 0.5; st.dl[i] = k * a; st.dr[i] = k * b; }
   }
+  if (def.test) { st.dl.fill(0); st.dr.fill(0); st.bank.fill(0); st.hw.fill(def.hw); if (def.test.open) st.open = def.test.open; }
   if (parts) partsRoad(st, parts, lay.segs);
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
@@ -1060,7 +1076,7 @@ export function gridH(st: Stage, x: number, z: number): number {
 export function groundAt(st: Stage, x: number, z: number, hint: number, out: Ground): Ground {
   projectStage(st, x, z, hint, out);
   const ad = Math.abs(out.d);
-  if (out.i < 0 || ad >= RIB) { out.h = gridH(st, x, z); out.zone = st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0 ? ZONE_ROAD : ZONE_OFF; return out; }
+  if (out.i < 0 || ad >= RIB) { out.h = gridH(st, x, z); out.zone = (st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0) || (st.open !== undefined && (out.i < 0 || ad < st.open)) ? ZONE_ROAD : ZONE_OFF; return out; }      // (too far from an open ground's road to find it: the car is put back before its edge)
   const i = out.i, t = out.t;
   const hw = st.hw[i]! + (st.hw[i + 1]! - st.hw[i]!) * t, yc = st.py[i]! + (st.py[i + 1]! - st.py[i]!) * t;
   const bank = st.bank[i]! + (st.bank[i + 1]! - st.bank[i]!) * t;
@@ -1070,7 +1086,7 @@ export function groundAt(st: Stage, x: number, z: number, hint: number, out: Gro
   if (e > 2.6) { const g = gridH(st, x, z); if (g === g) h = lerp(h, g, smooth(2.6, RIB - hw, e)); }
   out.h = h;
   out.zone = e < -0.05 ? ZONE_ROAD : e < ((out.d < 0 ? dl : dr) < 0 ? 0.15 : 0.7) ? ZONE_VERGE : ZONE_OFF;
-  if (out.zone !== ZONE_ROAD && st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0) out.zone = ZONE_ROAD;
+  if (out.zone !== ZONE_ROAD && (st.open !== undefined || (st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0))) out.zone = ZONE_ROAD;
   else if (out.zone === ZONE_ROAD && st.parts?.change && out.s >= st.parts.change.s) out.zone = ZONE_OTHER;
   return out;
 }

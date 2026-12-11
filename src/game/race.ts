@@ -147,6 +147,7 @@ function run(r: Race, input: Input, dt: number): void {
   const st = r.st, car = r.car;
   carStep(car, input, dt, r.opt); carEvents(r);
   r.time += dt;
+  if (st.open !== undefined) { roam(r, st.open, dt); return; }
   // pacenotes: called earlier the faster the car goes
   const notes = r.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175);
   while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
@@ -167,6 +168,20 @@ function run(r: Race, input: Input, dt: number): void {
   if (rolled || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
   r.wrongWay = r.wrongT > WRONG_WAY_AFTER; r.stuck = r.idleT > STUCK_AFTER;
   if (car.s >= st.finishS) finish(r);
+}
+
+/** How near the edge of an open ground a car is put back on its road, m: the land rises from 15 m past the edge. */
+export const ROAM_EDGE = 3;
+/** On a test track's open ground (StageDef.test.open) there is nothing to call, no split, no wrong way and no finish:
+ *  the clock runs until the driver leaves. A car is put back on the road when it has rolled over, or left the open
+ *  ground by its sides or past the ends of its road. */
+function roam(r: Race, open: number, dt: number): void {
+  const st = r.st, car = r.car, q = roadAt(st, car.s);
+  r.flipT = car.up[1] < 0.2 ? r.flipT + dt : 0;
+  const rolled = r.flipT > ROLLED_AFTER && car.bodyOnGround > 0;
+  // past an end of the road, the nearest point of it is that end, and the car is some way along the road from it
+  const past = Math.abs((car.pos[0] - q.x) * q.tx + (car.pos[2] - q.z) * q.tz);
+  if (rolled || Math.abs(car.d) > open - ROAM_EDGE || past > open - ROAM_EDGE || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
 }
 
 function finish(r: Race): void {

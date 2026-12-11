@@ -232,3 +232,63 @@ panel's foot names T and L; with downloads let through, the file landed (`hairpi
 time>.csv`, 176 rows). T, L and the full stop are named nowhere else: not in the brief's keys. Without the testing mode
 and with no `?slow`, six presses of the full stop while paused moved the race by no tick, and the paused line does not
 name it.
+
+## The test tracks
+
+Since 2026-12-11, at the user's request (`docs/PLAN.md`, F). `src/game/proving.ts` is the tracks as data; `StageDef.test`
+in `src/sim/stage.ts` is what the builder does for them; the Stage screen lists them at its foot, on the ground that
+its row Test ground steps through (`?test=strip|jumps|open`, `?ground=tarmac|gravel|snow`).
+
+- Three tracks, each one straight road, level, with no ditch, bank or hills, and nothing to hit but the gates' posts
+  (no tree, rock or boulder, on any world): STRAIGHT, 1.2 km; JUMPS, 1.5 km with six jumps 210 m apart, 0.5 to 2.2 m
+  high and 12 m to each side, which throw a car at 24, 19, 16, 14, 13 and 11 m/s on Earth (`liftSpeed`); OPEN GROUND,
+  a road of 0.8 km with ground of its own surface, level, 80 m to each side, and a rim of land beyond.
+- Each on tarmac, gravel or snow, as the world has them (`landStage`: on the Moon "gravel" is regolith). Each track
+  on each surface has an id of its own (`test-strip-gravel`), so the straight and the jumps keep a best time. They are
+  not in `COURSES`: a choice names one in place of its stage, as it names a stage of the driver's own.
+- The open ground has no finish, no split, no call and no wrong way (`roam` in `race.ts`): the clock runs until the
+  driver leaves. A car is put back on the road 77 m from it, or 77 m past an end of it, or when it has rolled over.
+  Its ground is the road's zone everywhere (`Road.open`, `groundAt`), drawn as the road (`stage-mesh.ts`).
+- Measured in Node, flat out with no steering, the four-wheel-drive car on Earth: the straight in 27.6 s on tarmac
+  (217 km/h at most, its gearing's limit), 43.4 s on gravel, 52.9 s on snow; over the jumps up to 2.3 s in the air
+  and 0.07 of damage by the line.
+- Seen in headless Chrome: the open ground on gravel from the chase camera (a plain of the road's surface, the rim
+  beyond, no verge), the jumps' start on tarmac, and the Stage screen with the three tracks. Not driven by hand.
+- Limits: the open ground is a strip, not a field without a road; there are no cones or marks on it; a car that the
+  autopilot drives goes straight down the road.
+
+## The figures of a run
+
+`src/game/measure.ts`: a meter that is handed the car each tick and gives what was measured as typed events, which
+the page says on a test track ("0–100 km/h in 5.0 s") and keeps for `window.hairpin.measures()`. From rest to 100 and
+to 200 km/h, the time; from rest over 400 m, the time and the speed; from 100 km/h to rest with the brake held, the
+distance and the time; a jump of a quarter of a second or more, how far along the ground and how long.
+
+- A speed is crossed between two ticks and read off the line between them; the clock of a run from rest starts
+  v / a before the car was first seen to move; a stop ends under 1.5 m/s, with what is left of it added at the rate
+  so far (an automatic gearbox takes the brake for reverse near rest).
+- Held to closed forms (`test/measure.test.ts`): 5 m/s² gives 100 km/h in v / a and 400 m in √(2d / a), 9 m/s² stops
+  from 100 km/h in v² / 2a. And to the validation: the four-wheel-drive car on the tarmac straight, 5.00 s to
+  100 km/h (5.013 s in `test/validation.test.ts`), and a stop from 100 km/h of 30 to 46 m. In headless Chrome the
+  page said 4.996 s and 400 m in 13.2 s at 170 km/h.
+- Only on a test track: on a stage the messages would come over the splits.
+
+## The lab
+
+`src/game/lab.ts`, the hub's row Lab: parts of the physics on a switch, to find out what each does. Part of the
+choice (`?lab=damage.heat`), since it rebuilds the car; a run with any of it off keeps no best time and no ghost,
+and the status line says "for testing: no damage, …".
+
+- Damage off: the car is whole again after every step (`Options.whole`); it still hits and lands as hard.
+- Heat off: the brakes and the motors never fade (their `hot` and `limit` are infinite), and the tyres' and the
+  battery pack's heat is not followed (`withLab` in `vehicle.ts`).
+- Air on the body off: no drag, no downforce, no wing; the engine still breathes the world's air, and the brakes
+  still cool in it.
+- Turbo lag off: the turbo's share of the torque is there at once (`turbo: 0`).
+- None of them touches the step's arithmetic with everything on: three are another vehicle, and the fourth acts
+  after the step. Measured on the tarmac straight: with no air the four-wheel-drive car is at the line more than
+  0.3 s sooner, at the same top speed (its gearing's); with no lag, half a second after a lift gives over 0.15 m/s
+  more; with damage off the jumps leave the car at 0 where they cost 0.07 (`test/lab.test.ts`).
+- With them, T (or `?debug`) shows the testing mode, and the setup and the build are on the Setup screen.
+- Not done: switches for the tyres' lag, the soils, the weather's grip or the suspension; a chart of two runs.
+

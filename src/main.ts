@@ -18,6 +18,10 @@
 //   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?short=1        the stage's sprint, its first third, where it has one (src/sim/stage.ts: sprintOf)
+//   ?test=strip     a test track in place of a stage (src/game/proving.ts): strip, jumps or open, on ?ground=tarmac,
+//                   gravel or snow
+//   ?lab=damage.heat  for testing, parts of the physics switched off (src/game/lab.ts): damage, heat, air, lag; no
+//                   best time is kept
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
 //   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
 //   ?weather=rain   rain or fog, on Earth's open courses, or dust, a storm of it on the open courses of Mars;
@@ -52,6 +56,8 @@ import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { assistKey, assistOptions } from './game/assists.ts';
+import { labParts, labWords } from './game/lab.ts';
+import { createMeter, measureText, type Measure } from './game/measure.ts';
 import { loadPrefs, savePrefs } from './game/prefs.ts';
 import { createHaptics } from './input/haptics.ts';
 import { STILL, createRumbler } from './input/rumble.ts';
@@ -178,11 +184,11 @@ function boot(query: URLSearchParams): void {
   // levels other than Standard are kept apart (keyNow), and a run in which a level changed after GO keeps none
   // (`mixed`; in a rally, a change at any time after its first stage began).
   let mixed = false, rallyMixed = false, runKey = '';
-  const untimed = (): boolean => !!at || altered.length > 0 || stepped || mixed || (!!rally && (rallyStepped || rallyMixed));
+  const untimed = (): boolean => !!at || altered.length > 0 || !!run.choice.lab || stepped || mixed || (!!rally && (rallyStepped || rallyMixed));
   const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
   const keyNow = (): string => run.key + assistKey(prefs, turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
-  const optionsNow = (): Options => ({ aids, auto: !manual, ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
+  const optionsNow = (): Options => ({ aids, auto: !manual, ...labParts(run.choice.lab).options, ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
   const ticking = (): boolean => probing || slow < 1;
   const start = (): Race => {
@@ -197,11 +203,13 @@ function boot(query: URLSearchParams): void {
   const sound = createSound({ engine: engineModule }), heard: RaceEvent[] = [];
   // the gamepad's motors, while a gamepad drives: not for the autopilot's driving, in a replay, paused or behind a screen
   const rumbler = createRumbler(), haptics = createHaptics();
+  // on a test track, what the car did is said as figures (game/measure.ts): from rest to 100 km/h, a stop, a jump
+  const meter = createMeter(), measured: Measure[] = [];
   /** The sound is still while nothing moves: a hidden page, a pause, a screen, a replay that is stopped. One rule,
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused) || (away && race.phase === 'done'));
   const again = (): boolean => {
-    race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset();
+    race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead();
     // the ghost is the best run's, for a run that can set a best time
     ghost = best && !untimed() ? ghosts.get(runKey, best.time) : null;
@@ -243,7 +251,7 @@ function boot(query: URLSearchParams): void {
     const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
     byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + (skill ? ' · the autopilot is driving' : '')
-      + (altered.length ? ` · for testing: ${altered.join(', ')}; no best time is kept` : '');
+      + (altered.length || run.choice.lab ? ` · for testing: ${[...altered, labWords(run.choice.lab)].filter(Boolean).join(', ')}; no best time is kept` : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
   const begin = (c: Choice): void => {
@@ -557,9 +565,10 @@ function boot(query: URLSearchParams): void {
     const over = race.phase === 'done';
     lastInput = skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read();
     raceStep(race, lastInput, dt);
+    if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) { measured.push({ ...m }); say(measureText(m), 4); }
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
-      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; }
+      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; meter.reset(); }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
       else if (e.type === 'finish') {
         const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
@@ -670,6 +679,8 @@ function boot(query: URLSearchParams): void {
   });
   Object.assign(window, { hairpin: {
     memory: () => view.memory(), draws: () => draws,
+    // on a test track, what was measured in this run
+    measures: () => measured,
     // what the gamepad's motors were last asked for
     rumble: () => lastRumble, fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,

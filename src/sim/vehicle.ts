@@ -546,6 +546,29 @@ export function withWing<V extends Vehicle>(vehicle: V, setting: number): V {
   return { ...vehicle, wing: { ...WING_KIT, cl: Math.min(1, setting) * WING_KIT.clMax } };
 }
 
+/** What the lab switches off in a car, for testing (game/lab.ts). `heat`: nothing fades or grips by its temperature
+ *  (the brakes and the motors never get hot enough to fade, and the tyres' and the battery pack's heat is not
+ *  followed). `air`: the body has neither drag nor downforce, and there is no wing. `lag`: the turbo gives its boost
+ *  at once (the engine's full torque at every throttle; nothing for a car with no turbo). */
+export interface LabOff { heat?: boolean; air?: boolean; lag?: boolean }
+/** The vehicle with parts of its physics switched off. With nothing switched off, the vehicle itself. */
+export function withLab<V extends Vehicle>(vehicle: V, off: LabOff): V {
+  if (!off.heat && !off.air && !off.lag) return vehicle;
+  let v: Vehicle = vehicle;
+  if (off.heat) {
+    const cool = <T extends Thermal>(t: T): T => ({ ...t, hot: Infinity, limit: Infinity });
+    const { tyreHeat: _, ...rest } = v;
+    v = { ...rest, brakeHeatF: cool(v.brakeHeatF), brakeHeatR: cool(v.brakeHeatR) } as Vehicle;
+    if (v.powertrain === 'electric') {
+      const battery = v.battery && (({ heat: _h, ...b }) => b)(v.battery);
+      v = { ...v, front: v.front && { ...v.front, heat: cool(v.front.heat) }, rear: v.rear && { ...v.rear, heat: cool(v.rear.heat) }, ...(battery ? { battery } : {}) };
+    }
+  }
+  if (off.air) { const { wing: _w, aero: _a, ...rest } = v; v = { ...rest, cdA: 0, clA: 0 } as Vehicle; }
+  if (off.lag && v.powertrain === 'combustion') v = { ...v, turbo: 0 };
+  return v as V;
+}
+
 /** The vehicle set up for another gravity, so that it does there what it does under its own, with every speed
  *  smaller by the square root of the gravity ratio and every time longer by it:
  *  - springs and anti-roll bars in proportion to the gravity, so that the car rests at the same height with the

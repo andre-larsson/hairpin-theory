@@ -137,7 +137,7 @@ export interface Input { steer: number; throttle: number; brake: number; analog?
  *  traction control). `abs`: likewise the share of the slip at which the brake lets go of a locking wheel (1 with none
  *  given; more lets it slip further first; 0 is no anti-lock). With none of them given the step does the arithmetic it
  *  did before they were there (game/assists.ts gives none at Standard). */
-export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number; /** The turbo's anti-lag is on (ANTILAG); nothing for an engine with no turbo. */ antilag?: boolean }
+export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number; /** The turbo's anti-lag is on (ANTILAG); nothing for an engine with no turbo. */ antilag?: boolean; /** For testing (game/lab.ts): the car is whole again after every step, so nothing on it stays broken. */ whole?: boolean }
 /** Anti-lag: with the throttle closed, the engine's management holds the throttle a little open and fires late, so
  *  that the charge burns in the exhaust manifold and keeps the turbine turning; the boost is there when the driver
  *  comes back to the throttle. `hold`: the boost it keeps, of the full boost at these revs. `open`: of the engine's
@@ -401,6 +401,11 @@ function tyreOn(sp: Vehicle, st: Stage, wet: readonly (number | undefined)[]): T
 const roadGrip = (c: Car): TyreGrip => { const ch = c.st.parts?.change; return ch && c.s >= ch.s ? c.tyre.grip[3]! : c.tyre.grip[0]; };
 export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(roadGrip(c).tanAp)); }
 
+/** Whether any part is not as new. */
+function hurtParts(p: Parts): boolean {
+  return p.radiator !== 0 || p.coolant !== 1 || p.gearbox !== 0 || p.lost !== 0 || p.flat.some(x => x !== 0) || p.damper.some(x => x !== 0) || p.rearToe.some(x => x !== 0);
+}
+
 // One frame of driving. inp: steer -1..1, throttle 0..1, brake 0..1, handbrake, analog. opt: aids, auto.
 export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   let thr = inp.throttle, brk = inp.brake;
@@ -442,6 +447,7 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   c.slide = 0; c.spin = 0;
   for (let k = 0; k < n; k++) carSub(c, h, opt);
   c.slide /= n; c.spin /= n;
+  if (opt.whole && (c.damage !== 0 || c.pull !== 0 || hurtParts(c.parts))) { c.damage = 0; c.pull = 0; c.parts = wholeParts(); }
   if (c.shiftT > 0) c.shiftT -= dt;
 
   // where on the stage are we

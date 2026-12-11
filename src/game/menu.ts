@@ -12,6 +12,7 @@
 //   own     a stage of the driver's own (own.ts)
 //   car     the four cars
 //   assists the driver's aids, each at its level (assists.ts): the page's, as the camera's settings are
+//   lab     parts of the physics on a switch, for testing (lab.ts): part of the choice
 //   setup   the preset, the car set up for the world, the rear wing, the driver's setup and the build
 //
 // In a list to choose one from (event, map, stage, car), moving to a row chooses what it holds, so that the card and
@@ -33,13 +34,15 @@ import {
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistKey, assistText, type AssistKey } from './assists.ts';
+import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
+import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, type RallyDef } from './rally.ts';
 import { RIVALS } from './rivals.ts';
 import type { Route } from './route.ts';
 
-export type ScreenId = 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists';
+export type ScreenId = 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 /** What the page must do after a key: drive the choice, go on with the run that is paused behind the menu, go back to
  *  that run as it was (paused, or on a rally's screen), or nothing. */
@@ -140,7 +143,7 @@ const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.
 const rallyOf = (c: Choice): RallyDef | undefined => RALLIES.find(x => x.id === c.rally);
 const firstOf = (x: RallyDef): number => COURSES.findIndex(s => s.id === x.loops[0]![0]);
 /** The event of a choice: a time trial, a rally by its id, or the stage of the day. */
-const eventOf = (c: Choice): string => c.rally ? 'rally:' + c.rally : c.day && !c.track ? 'day' : 'trial';
+const eventOf = (c: Choice): string => c.rally ? 'rally:' + c.rally : c.day && !c.track && !c.test ? 'day' : 'trial';
 const stagesIn = (x: RallyDef): number => x.loops.reduce((n, l) => n + l.length, 0);
 /** A course as it is on a land: under a dome, on the dome's floor. */
 const onLand = (def: StageDef, land: Land): StageDef => landStage(def, def.dome ? DOME_FLOOR : land);
@@ -233,7 +236,7 @@ const past = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature' | '
 const cycle = <T>(list: readonly T[], at: number, dir: 1 | -1): T => list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length]!;
 
 const PARENT: Record<Exclude<ScreenId, 'hub'>, [ScreenId, string]> = {
-  event: ['hub', 'event'], map: ['hub', 'world'], stage: ['hub', 'stage'], car: ['hub', 'car'], setup: ['hub', 'setup'], assists: ['hub', 'assists'], custom: ['map', CUSTOM], own: ['stage', 'own'],
+  event: ['hub', 'event'], map: ['hub', 'world'], stage: ['hub', 'stage'], car: ['hub', 'car'], setup: ['hub', 'setup'], assists: ['hub', 'assists'], lab: ['hub', 'lab'], custom: ['map', CUSTOM], own: ['stage', 'own'],
 };
 /** The screens where the driver chooses one thing, which Esc puts back as it was. */
 const CHOOSE_ONE: readonly ScreenId[] = ['event', 'map', 'stage', 'car'];
@@ -286,8 +289,8 @@ function eventItems(s: MenuState, ctx: MenuContext): EventItem[] {
   const c = s.choice, day = c.day || ctx.today;
   return [
     { id: 'trial', name: 'Time trial', value: 'One stage', choice: eventOf(c) === 'trial' ? c : { ...c, rally: '', day: '', ...s.trial }, group: '' },
-    ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', reverse: false, stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
-    ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, reverse: false }, group: 'Today' }] : []),
+    ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
+    ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false }, group: 'Today' }] : []),
   ];
 }
 /** Chooses an event; the stage of the time trial is kept while another is chosen. */
@@ -298,15 +301,16 @@ const eventName = (c: Choice): string => { const x = rallyOf(c); return x ? `Ral
  *  the driver's own. */
 interface StageItem { id: string; def: StageDef; choice: Choice; group: string }
 function stageItems(c: Choice, r: Run): StageItem[] {
-  const leave = { rally: '', day: '', land: '', track: '' as const };
+  const leave = { rally: '', day: '', land: '', track: '' as const, test: '' as const };
+  const tests = TEST_KINDS.map((k, i): StageItem => ({ id: 'test:' + k, def: testStage(k, c.ground), choice: { ...c, ...leave, test: k }, group: i ? '' : 'Test tracks' }));
   const course = (d: StageDef, group: string): StageItem => ({ id: 'course:' + d.id, def: d, choice: { ...c, ...leave, stage: COURSES.indexOf(d) }, group });
   const open = [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map((d, i) => course(d, i ? '' : 'Stages'));
   const forms = LAND_STAGES.filter(d => d.world === r.home.id).map((d): StageItem => ({ id: 'land:' + d.id, def: d, choice: { ...c, ...leave, land: d.id }, group: '' }));
   const own = { ...c, ...leave, track: c.track || FIRST_TRACK.surface };
-  return [...open, ...forms, ...DOME_STAGES.map((d, i) => course(d, i ? '' : 'Under a dome')), { id: 'own', def: resolve(own).def, choice: own, group: 'Your own' }];
+  return [...open, ...forms, ...DOME_STAGES.map((d, i) => course(d, i ? '' : 'Under a dome')), { id: 'own', def: resolve(own).def, choice: own, group: 'Your own' }, ...tests];
 }
 /** The stage item that a choice runs, by its id. */
-const stageId = (c: Choice): string => c.track ? 'own' : c.land && LAND_STAGES.some(d => d.id === c.land && d.world === c.world) ? 'land:' + c.land : 'course:' + COURSES[c.stage]!.id;
+const stageId = (c: Choice): string => c.test ? 'test:' + c.test : c.track ? 'own' : c.land && LAND_STAGES.some(d => d.id === c.land && d.world === c.world) ? 'land:' + c.land : 'course:' + COURSES[c.stage]!.id;
 
 const presetName = (p: Preset, r: Run): string => p === 'recommended' ? `Recommended for ${placeOf(r)}` : p === 'built' ? 'As built' : 'Your own';
 /** The presets that the setup row steps through: your own only while there is one that is neither of the others. */
@@ -320,6 +324,7 @@ function presets(s: MenuState): Preset[] {
 const FOV_NOTE = 'The field of view from top to bottom, in the chase camera, the cockpit and the bonnet: 68° in the cockpit as standard.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
 const ASSISTS_NOTE = 'The anti-lock brakes, the traction control and the steering help, each at its level. They can be set over a paused run, and the car has them as it goes on. A best time with other levels than Standard is kept apart.';
+const LAB_NOTE = 'For testing: parts of the physics switched off, to find out what each does to the car. A run in the lab keeps no best time. The test tracks are at the foot of the stages.';
 const RUMBLE_NOTE = 'How hard a gamepad\'s motors turn: a kick for a hit or a landing, a buzz for the ground under the tyres and for tyres that slide or spin.';
 
 const PRESET_NOTES: Record<Preset, string> = {
@@ -360,6 +365,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'car', label: 'Car', value: r.base.name, step: d => { const n = stepItems(car.items, d); return n && withChoice(s, n); }, enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' ') }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
+    line({ id: 'lab', label: 'Lab', value: c.lab ? sentence(labWords(c.lab)) : 'Off', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
     // "Field of view" in the label is cut short beside its gauge at 1280×720; the note says it in words
@@ -489,12 +495,16 @@ function stageLines(s: MenuState): Line[] {
       id: 'length', label: 'Length', value: c.short ? 'Sprint' : 'Full', step: () => withChoice(s, { ...c, short: !c.short }),
       note: `A sprint is the first third of a stage, for when there is little time: the same road, with the finish sooner. Its best time is its own. For the stages of ${SPRINT.least} km and more; a course under a dome and a stage of your own are as long as they are.`,
     }),
+    line({
+      id: 'ground', label: 'Test ground', value: sentence(onLand(testStage('strip', c.ground), land).label.toLowerCase()), step: d => withChoice(s, { ...c, ground: cycle(TEST_GROUNDS, TEST_GROUNDS.indexOf(c.ground), d) }),
+      note: 'The surface of the test tracks at the foot of this list: tarmac, gravel or snow, as this world has them.',
+    }),
     ...stageItems(c, r).map(i => {
       const t = trackIn(c), own = i.id === 'own';
       return line({
         id: i.id, label: own ? 'Own stage' : i.def.name, value: own ? `${t.km} km · ${t.surface}` : `${sized(i.def).km} km · ${onLand(sized(i.def), land).label.toLowerCase()}`,
         group: i.group, current: i.id === now, pick: u => withChoice(u, { ...u.choice, ...i.choice, reverse: u.choice.reverse }),
-        enter: own ? () => open(s, 'own', 'surface') : back, note: own ? 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees. Enter sets it.' : i.def.dome ? dome : '',
+        enter: own ? () => open(s, 'own', 'surface') : back, note: own ? 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees. Enter sets it.' : i.def.dome ? dome : i.id.startsWith('test:') ? TEST_NOTES[i.id.slice(5) as TestKind] : '',
       });
     }),
   ];
@@ -647,6 +657,27 @@ function setupCard(s: MenuState, l: Line): Card {
   return card;
 }
 
+/** The lab: each part of the physics on a switch. It is part of the choice, so Esc on the hub's child keeps it as a
+ *  setup's changes are kept. */
+function labLines(s: MenuState): Line[] {
+  const c = s.choice, done = () => leave(s, true), off = labOf(c.lab);
+  return [
+    ...LAB_KEYS.map(k => {
+      const on = !off.includes(k);
+      return line({ id: k, label: LAB_LABELS[k], value: on ? 'On' : 'Off', gauge: { steps: 2, at: on ? 1 : 0, built: 1 }, step: d => d > 0 === on ? null : withChoice(s, { ...c, lab: labToggle(c.lab, k) }), enter: done, note: LAB_NOTES[k] });
+    }),
+    line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
+  ];
+}
+function labCard(s: MenuState, l: Line): Card {
+  const lab = s.choice.lab;
+  return {
+    title: 'Lab', sub: lab ? sentence(labWords(lab)) : 'Everything on', route: null, facts: [], table: [],
+    lines: [lab ? 'A run with any of it off keeps no best time and no ghost.' : 'With everything on, a run is timed as ever.', 'T shows the testing mode while you drive: the steering, each wheel\'s load and slip, the forces and the hits.', 'The test tracks are at the foot of the stages: a straight, jumps and open ground.'],
+    note: l.note,
+  };
+}
+
 const hasTurbo = (v: Vehicle): boolean => v.powertrain === 'combustion' && v.turbo > 0;
 /** The driver's aids, each on a gauge of its levels. They are the page's, so Esc does not put them back. */
 function assistLines(s: MenuState): Line[] {
@@ -686,6 +717,7 @@ function linesOf(s: MenuState, ctx: MenuContext): Line[] {
     case 'car': return carLines(s);
     case 'setup': return setupLines(s);
     case 'assists': return assistLines(s);
+    case 'lab': return labLines(s);
   }
 }
 /** The focused row's place: where its id is gone (RESUME, when the run has ended), the first row. */
@@ -694,7 +726,7 @@ function focusIn(lines: readonly Line[], id: string): number {
   return i >= 0 ? i : Math.max(0, lines.findIndex(l => l.id === 'start'));
 }
 
-const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists' };
+const TITLES: Record<ScreenId, string> = { hub: 'Hairpin Theory', event: 'Event', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'hub') return [MOVE, CHANGE, { key: 'Enter', does: 'choose' }, ...(ctx.running ? [{ key: 'Esc', does: 'back to the run' }] : [])];
@@ -721,6 +753,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     case 'car': card = carCard(s, l); break;
     case 'setup': card = setupCard(s, l); break;
     case 'assists': card = assistCard(s, ctx, l); break;
+    case 'lab': card = labCard(s, l); break;
   }
   const rows = lines.map(({ id, label, value, steps, gauge, group, off, current, action }): MenuRow => ({ id, label, value, steps, gauge, group, off, current, action }));
   return {
