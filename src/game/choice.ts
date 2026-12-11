@@ -7,7 +7,7 @@
 
 import { EARTH, HOURS, OWN_AIR_MOST, OWN_GRAVITY, OWN_TEMPERATURE, WEATHERS, WORLDS, inConditions, notOffered, offered, ownWorld, underDome, type Conditions, type Environment, type Hour, type Weather } from '../sim/environment.ts';
 import { engineRuns } from '../sim/physics.ts';
-import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, type StageDef, type Surface } from '../sim/stage.ts';
+import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, sprintOf, sprintable, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, setUpFor, withBuild, withTune, withWing, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
@@ -40,6 +40,9 @@ export interface Choice {
   land: string;
   /** Whether the stage is driven the other way (stage.ts: otherWay). A rally drives its stages as they are. */
   reverse: boolean;
+  /** Whether the stage's sprint is driven (stage.ts: sprintOf), where the stage has one; not in a rally, on the stage
+   *  of the day or on a stage of the driver's own. */
+  short: boolean;
   /** The driver's setup (vehicle.ts: Tune), each in steps from −2 to 2; 0 is the car as built. */
   ride: number; springs: number; brakes: number; diff: number; gearing: number;
   /** A stage of the driver's own (own.ts), in place of `stage`: its surface, or '' for none; and its numbers (Track),
@@ -55,11 +58,11 @@ export interface Choice {
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -83,6 +86,7 @@ export function choiceOf(q: Params): Choice {
     day: DAY.test(q.get('day') ?? '') ? q.get('day')! : '',
     land: LAND_STAGES.find(d => d.id === q.get('land'))?.id ?? '',
     reverse: q.has('reverse') && q.get('reverse') !== '0',
+    short: q.has('short') && q.get('short') !== '0',
     ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
     track: surface, ...track,
     gravity: num('gravity', 0) > 0 ? clamp(num('gravity', 0), OWN_GRAVITY[0], OWN_GRAVITY[1]) : 0, air: clamp(num('air', 1), 0, OWN_AIR_MOST),
@@ -121,6 +125,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.day) p.push(['day', c.day]);
   if (c.land) p.push(['land', c.land]);
   if (c.reverse) p.push(['reverse', '1']);
+  if (c.short) p.push(['short', '1']);
   for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
   // the numbers of a stage of the driver's own are written only while it is chosen
   if (c.track) {
@@ -163,10 +168,14 @@ export interface Run {
 /** The course on a landform that a choice runs: only on its own world, and not in a rally or on a day's stage. */
 const landOf = (c: Choice, world: string): StageDef | undefined => c.rally || c.day ? undefined : LAND_STAGES.find(d => d.id === c.land && d.world === world);
 
+/** Whether a choice asks for a sprint where one can be driven: a time trial on a course. */
+export const sprints = (c: Choice): boolean => c.short && !c.rally && !c.day && !c.track;
+
 export function resolve(c: Choice): Run {
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
   const course = c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
-  const def = c.reverse && !c.rally ? otherWay(course) : course;
+  const sized = sprints(c) && sprintable(course) ? sprintOf(course) : course;
+  const def = c.reverse && !c.rally ? otherWay(sized) : sized;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
   const conditions = offered(world, def.surface, !!def.dome, c);
   const env = def.dome ? underDome(world) : inConditions(world, conditions);

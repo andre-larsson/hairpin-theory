@@ -23,7 +23,7 @@
 
 import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
-import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, type StageDef } from '../sim/stage.ts';
+import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
 import { BUILD_KEYS, TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldFacts } from './atlas.ts';
@@ -481,12 +481,18 @@ function stageLines(s: MenuState): Line[] {
     }));
   }
   const now = stageId(c), dome = 'Earth\'s air under a dome: every car runs.';
+  // each course as the choice would drive it: its sprint, where it has one and the sprint is asked for
+  const sized = (d: StageDef): StageDef => c.short && sprintable(d) ? sprintOf(d) : d;
   return [
     line({ id: 'direction', label: 'Direction', value: c.reverse ? 'Reverse' : 'Forward', step: () => withChoice(s, { ...c, reverse: !c.reverse }), note: 'Each stage can be driven the other way, from its finish to its start.' }),
+    line({
+      id: 'length', label: 'Length', value: c.short ? 'Sprint' : 'Full', step: () => withChoice(s, { ...c, short: !c.short }),
+      note: `A sprint is the first third of a stage, for when there is little time: the same road, with the finish sooner. Its best time is its own. For the stages of ${SPRINT.least} km and more; a course under a dome and a stage of your own are as long as they are.`,
+    }),
     ...stageItems(c, r).map(i => {
       const t = trackIn(c), own = i.id === 'own';
       return line({
-        id: i.id, label: own ? 'Own stage' : i.def.name, value: own ? `${t.km} km · ${t.surface}` : `${i.def.km} km · ${onLand(i.def, land).label.toLowerCase()}`,
+        id: i.id, label: own ? 'Own stage' : i.def.name, value: own ? `${t.km} km · ${t.surface}` : `${sized(i.def).km} km · ${onLand(sized(i.def), land).label.toLowerCase()}`,
         group: i.group, current: i.id === now, pick: u => withChoice(u, { ...u.choice, ...i.choice, reverse: u.choice.reverse }),
         enter: own ? () => open(s, 'own', 'surface') : back, note: own ? 'A stage of your own: its surface, its length, its layout, its corners, its hills and its trees. Enter sets it.' : i.def.dome ? dome : '',
       });
@@ -498,7 +504,7 @@ function stageLines(s: MenuState): Line[] {
 function courseCard(def: StageDef, land: Land, best: string, note: string, ctx: MenuContext): Card {
   const route = ctx.route(def, land);
   const facts: Fact[] = [{ label: 'Length', value: `${def.km} km` }, { label: 'Ground', value: onLand(def, land).label.toLowerCase() }, { label: 'Best', value: best || 'No time yet with this car' }];
-  return { title: onLand(def, land).name, sub: def.dome ? 'Under a dome' : def.form ? 'On this world\'s land' : def.reverse ? 'The other way' : '', route, facts, lines: [], table: [], note };
+  return { title: onLand(def, land).name, sub: def.dome ? 'Under a dome' : def.reverse ? (def.short ? 'A sprint, the other way' : 'The other way') : def.short ? `The first third of ${def.short.name}` : def.form ? 'On this world\'s land' : '', route, facts, lines: [], table: [], note };
 }
 function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const c = s.choice, r = resolve(c), x = rallyOf(c);

@@ -75,7 +75,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   let s = keys(hub, ['enter']).s;
   const v = screen(s), open = [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES];
   assert.equal(v.id, 'stage');
-  assert.equal(v.rows.length, 1 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1);
+  assert.equal(v.rows.length, 2 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1);
   assert.deepEqual(v.rows.filter(r => r.group).map(r => r.group), ['Stages', 'Under a dome', 'Your own']);
   assert.equal(v.rows[v.focus]!.label, 'NORTH CUT'); assert.ok(v.rows[v.focus]!.current);
   s = keys(s, ['down', 'down']).s;
@@ -86,8 +86,14 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   const kept = keys(s, ['enter']).s;
   assert.equal(kept.screen, 'hub'); assert.equal(resolve(kept.choice).def.id, open[2]!.id);
   // the direction steps, and the stage stays: Esc puts that back too
-  const back = keys(hub, ['enter', 'up', 'right']).s;
+  const back = keys(hub, ['enter', 'up', 'up', 'right']).s;
   assert.equal(focused(back).value, 'Reverse'); assert.equal(resolve(back.choice).def.id, 'north-cut-reverse');
+  // the length steps to the sprint, whose rows say its length; Esc puts that back too
+  const sprint = keys(hub, ['enter', 'up', 'right']).s;
+  assert.equal(focused(sprint).id, 'length'); assert.equal(focused(sprint).value, 'Sprint'); assert.equal(resolve(sprint.choice).def.id, 'north-cut-sprint');
+  assert.match(screen(sprint).rows.find(r => r.id === 'course:north-cut')!.value, /^2\.2 km/); assert.match(screen(sprint).rows.find(r => r.id === 'course:crater-ring')!.value, /^2\.6 km/);
+  assert.match(screen(sprint).footer, /NORTH CUT SPRINT · 2\.2 km/);
+  assert.equal(keys(sprint, ['back']).s.choice.short, false);
   assert.equal(keys(back, ['back']).s.choice.reverse, false);
   // under a dome every car runs: the note says so
   const dome = keys(hub, ['enter', ...down(open.length + 1)]).s;
@@ -258,7 +264,7 @@ test('a stage of your own: Enter on it opens its screen; its changes are kept, b
   const routes: string[] = [];
   const ctx: MenuContext = { ...idle, route: def => { routes.push(def.id); return null; } };
   let s = keys(to(openMenu(FIRST_CHOICE, false), 'stage', ctx), ['enter'], ctx).s;
-  s = keys(s, ['up', 'up', 'enter'], ctx).s;
+  s = keys(s, ['up', 'up', 'up', 'enter'], ctx).s;
   assert.equal(s.screen, 'own'); assert.equal(s.choice.track, 'gravel');
   s = keys(s, ['down', 'right'], ctx).s;
   assert.equal(focused(s, ctx).label, 'Length'); assert.equal(s.choice.km, 6);

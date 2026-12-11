@@ -180,7 +180,9 @@ C. Assists in more detail: the strength of each (the brakes' anti-lock, the whee
 D. Anti-lag for the turbo: to choose, with it or without. Done on 2026-12-11: a switch on the Assists screen for the
    car with a turbo, off as built; the boost is held through a lift, the engine brakes less, and it bangs
    (`docs/notes/driving.md`, Anti-lag). Off, the car drives as before. To judge in play and by ear.
-E. Shorter versions of the stages, for the busy driver.
+E. Shorter versions of the stages, for the busy driver. Done on 2026-12-11: a sprint of each stage of 4 km or more,
+   its first third on the same road, chosen with Length on the Stage screen, with best times of its own
+   (`docs/notes/stages.md`, Sprints).
 F. Test tracks (0 to 100 km/h on each surface, a jump, a place to roam) and a lab (a car's settings, and parts of the
    physics on and off, for testing). No best times there.
 G. More varied rallies: some that make the most of the differences between stages, worlds and weathers, some with a

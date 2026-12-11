@@ -238,3 +238,32 @@ corridor (a dune, 450 m and more from the road, is a broad rise across the view 
 faint along it), and the menu on the Moon at 1280 by 720 and 390 by 844, where the stage row now takes two or three
 lines (`--land-shot`). A day's stage is built the other way (400 days) and on every world's land (a sample), and
 `test/daily.test.ts` holds sixty days both ways and a few on every world.
+
+## Sprints
+
+Since 2026-12-11, at the user's request for shorter versions of the stages, for a driver with little time
+(`docs/PLAN.md`, E). `sprintOf`, `shortRoad` in `src/sim/stage.ts`; `short` in the choice (`?short=1`); the row Length
+on the Stage screen, Full or Sprint.
+
+- A sprint is the stage's own road from its own start, with the finish after 0.35 of its length (`SPRINT`), to a
+  tenth of a km: NORTH CUT 2.2 km of 6.4, FROST LINE 1.8, RIDGE ROAD 2.5, COL DESCENT 3.5, MILL RACE 2.0, CRATER RIM
+  1.8, DUNE CORRIDOR 2.1. SWITCHBACKS has 0.5 (`StageDef.sprint`), 2.6 km of 5.2, so that its hairpins, which begin at
+  0.3 of it, are in its sprint; its change to gravel at 3.1 km is not, so its sprint is on tarmac only and says so.
+  The share is chosen: a stage of three to five minutes becomes one of about one to two.
+- For the stages of 4 km or more that are not under a dome (the domes' courses are 2.2 and 2.6 km as they are). Not
+  in a rally, on the stage of the day or on a stage of the driver's own, where `short` changes nothing.
+- The road is built as the whole stage's (`buildStage(def.short)`), so every corner, crest and part is where it is on
+  the stage, and `STAGES` and the reference are untouched. The finish goes to the middle of the straight of 25 m or
+  more that is nearest to the sprint's length, if one is within 250 m (so NORTH CUT's sprint is 2.14 km on the road
+  and MILL RACE's 1.91; the name says the nominal length); the road goes on past the line as the run-off. The notes
+  are made again and end at the line.
+- A sprint has an id of its own (`north-cut-sprint`), so its best time, its ghost and its rivals' times are its own:
+  the rivals and the splits come from the pace between its start and its finish.
+- The other way (`north-cut-sprint-reverse`): the same piece of road from the sprint's line back to the stage's
+  start, which is why the line is put on a straight. What the road has before that start is not called.
+- Seen in headless Chrome: the Stage screen with Length at Sprint and each course's length, and NORTH CUT's sprint
+  from 2.0 km with its FINISH gate ahead on a straight and the strip on the HUD at "2.0 / 2.1 km". In Node the
+  autopilot drives NORTH CUT's sprint to its line with no reset (`test/sprint.test.ts`). Not driven by hand.
+- Limits: the land and the scenery are built for the whole stage's road, so a sprint loads no faster than its stage.
+  A sprint of a stage of the driver's own would be a shorter own stage, which its Length already sets.
+

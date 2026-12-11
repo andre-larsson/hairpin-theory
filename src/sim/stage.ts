@@ -29,6 +29,11 @@ export interface StageDef {
   road?: RoadDef;
   /** The stage driven the other way (otherWay): the road of the stage it reverses, turned. */
   reverse?: boolean;
+  /** A sprint (sprintOf): the stage that it is the first part of. Its road is that stage's, with the finish sooner. */
+  short?: StageDef;
+  /** The share of this stage that its sprint is, in place of SPRINT.share: for a stage whose sprint would end before
+   *  what the stage is named for. Read by sprintOf only. */
+  sprint?: number;
   /** A course laid on a landform of one world's land (LAND_STAGES): the landform, and the world (its id) where it is
    *  offered. The road keeps to a band of it (layoutBand), and the land beyond the road takes its shape (formHeight). */
   form?: LandForm;
@@ -352,7 +357,8 @@ export const ROAD_STAGES: StageDef[] = [
   { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC AND GRAVEL', km: 5.2, seed: 83, hw: 3.1,
     relief: 18, A1: 14, L1: 600, A2: 1.6, L2: 110, climb: 0.008,
     sev: [0.8, 1.4, 2.4, 2.8, 2.2, 1.4, 0.8], straight: 120, crests: 2, trees: 0.6, birch: 0.1, rocks: 2,
-    road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 }, change: { at: 0.6, surface: 'gravel' } } },
+    road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 }, change: { at: 0.6, surface: 'gravel' } },
+    sprint: 0.5 },      // so that its sprint has the hairpins, which begin at 0.3 of it
 ];
 /** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
  *  Not in COURSES, whose order the address numbers.
@@ -685,6 +691,7 @@ function insideDome(tr: Trace | null, [mx, mz]: [number, number], r: number): Tr
 
 export function buildStage(def: StageDef): Road {
   if (def.reverse) return reverseRoad(buildStage(otherWay(def)), def);
+  if (def.short) return shortRoad(buildStage(def.short), def);
   // the surface map's ruts and loose stones are the stage's own road's, and a road that changes its surface has none
   if (def.road?.change && def.patches) throw new RangeError(`${def.id}: a road that changes its surface cannot have patches`);
   let lay: Layout | undefined, tr: Trace | null = null, seed = 0;
@@ -761,6 +768,42 @@ function hashRoad(st: Road): void {
   }
 }
 
+/** A sprint is this share of its stage's length, to a tenth of a km, and is offered for a stage of at least `least` km
+ *  that is not under a dome (those are short as they are). Chosen: a stage of three to five minutes becomes one of
+ *  about one to two. */
+export const SPRINT = { share: 0.35, least: 4 } as const;
+/** How far the sprint's finish may move from its nominal length to stand on a straight, m (shortRoad). */
+const SPRINT_SNAP = 250;
+/** Whether a stage has a sprint: a stage driven the other way has one if the stage it reverses has. */
+export const sprintable = (def: StageDef): boolean => !def.short && !def.dome && def.km >= SPRINT.least;
+/** The sprint of a stage (not one driven the other way: otherWay turns a sprint): the same road from the same start,
+ *  with the finish after SPRINT.share of its length. A road that changes its surface changes where it did, if that is
+ *  before the sprint's finish; else the sprint is on the first surface only, and says so. */
+export function sprintOf(def: StageDef): StageDef {
+  if (def.reverse || !sprintable(def)) throw new RangeError(`${def.id} has no sprint`);
+  const km = Math.round(def.km * (def.sprint ?? SPRINT.share) * 10) / 10, change = def.road?.change, at = change ? change.at * def.km / km : 0;
+  const { change: _, ...road } = def.road ?? {};
+  return {
+    ...def, id: def.id + '-sprint', name: def.name + ' SPRINT', km, short: def,
+    ...(change ? at < 1 ? { road: { ...road, change: { ...change, at } } } : { road, label: def.label.split(' AND ')[0]! } : {}),
+  };
+}
+/** The road `f` of the stage that the sprint `def` shortens, with the finish where the sprint ends: the road goes on
+ *  past it as it did, the run-off after the finish. The notes are made again, to the finish. */
+function shortRoad(f: Road, def: StageDef): Road {
+  // the finish goes to the middle of the straight nearest to where the sprint's length ends, if one of 25 m or more is
+  // within SPRINT_SNAP m of it: so that the line is not in a corner, nor the start of the sprint driven the other way
+  const nominal = f.startS + def.km * 1000, mid = (g: Seg): number => (g.s0 + g.s1) / 2;
+  const near = f.segs.filter(g => g.type === 's' && g.len >= 25 && Math.abs(mid(g) - nominal) <= SPRINT_SNAP).sort((x, y) => Math.abs(mid(x) - nominal) - Math.abs(mid(y) - nominal))[0];
+  const finishS = near ? Math.round(mid(near)) : nominal, p = f.parts;
+  const st: Road = { ...f, def, finishS };
+  // a change of surface past the finish is not this stage's: the road stays as it began
+  if (p?.change && p.change.s >= finishS) { const { change: _, ...rest } = p; st.parts = rest; }
+  buildNotes(st);
+  st.notes = st.notes.filter(n => n.s < finishS);
+  return st;
+}
+
 /** A stage driven the other way, and back: the same road, its start where the finish was and its finish where the
  *  start was, as long as the stage it reverses. A road that changes its surface begins on the other surface and changes
  *  back where it changed; its label's two surfaces trade places. It climbs where it fell. */
@@ -824,6 +867,8 @@ export function reverseRoad(f: Road, def: StageDef): Road {
   }
   hashRoad(st);
   buildNotes(st);
+  // a sprint the other way begins where the sprint ended: what the road has before that is not called
+  if (def.short) st.notes = st.notes.filter(n => n.s1 > st.startS);
   return st;
 }
 

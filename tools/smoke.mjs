@@ -253,6 +253,15 @@ try {
     const standard = await evaluate('JSON.stringify(window.hairpin.race().opt)');
     if (standard !== '{"aids":true,"auto":true}') problems.push('at Standard the step is given more than before: ' + standard);
     console.log(`aids   ${aidRows.rows.slice(0, 3).map(r => r.label).join(', ')}; the traction control off over the run: the step given ${given}, the hub "${onHub}"; back at Standard: ${standard}`);
+    // a sprint: Length on the Stage screen; the footer and the stage's row say its name and its length; put back
+    await focusOn('stage'); await keysIn('Enter');
+    await until('the stages', async () => (await menu())?.id === 'stage', 20);
+    await keysIn('ArrowUp', 'ArrowRight');      // from the stage that is chosen, the first of the list, Length is the row above
+    const sprint = await until('Length at Sprint', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'length')?.value === 'Sprint' && m; }, 20);
+    if (!/NORTH CUT SPRINT · 2\.2 km/.test(sprint.footer) || !/^2\.2 km/.test(sprint.rows.find(r => r.id === 'course:north-cut').value)) problems.push('the sprint is not as it should be: ' + JSON.stringify(sprint));
+    console.log('sprint "' + sprint.footer + '"');
+    await keysIn('ArrowRight', 'Escape');
+    await until('the hub', async () => (await menu())?.id === 'hub', 20);
     await keysIn('Escape'); await until('Esc to go back to the run', async () => !(await menu()), 20);
     // a choice with a run behind the menu changes nothing in the picture until it is driven
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
