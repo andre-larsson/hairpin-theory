@@ -334,6 +334,8 @@ function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles
 /** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same
  *  road; where the loose ground is snow, a course on gravel is on snow; and it is called by what it is on. */
 export function landStage(def: StageDef, land: Land): StageDef {
+  // a sprint's road is its stage's: the stage is on the land as the sprint is
+  if (def.short) { const { short, ...rest } = def; return { ...landStage(rest, land), short: landStage(short, land) }; }
   const change = def.road?.change;
   if (change && !def.dome) {
     // the road past a change of surface is on the land as well; a change to what the road is already is none

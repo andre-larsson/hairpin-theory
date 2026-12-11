@@ -2,12 +2,15 @@
 //
 //   npm run build && node tools/shot.mjs out/menu.png [--query world=mars] [--keys Escape,ArrowDown,ArrowRight]
 //                                                     [--wait 800] [--size 1280x720] [--eval "document.title"]
+//                                                     [--blur] [--busy 2000]
 //
 // --query is what the page is loaded with (none: the bare address, which opens on the menu), --keys are pressed one
 // after the other once the first frame is drawn (a number among them waits that many ms), --wait is how long it runs
-// after them, and --eval prints what an expression gives in the page. It prints the page's errors and fails on any.
+// after them, and --eval prints what an expression gives in the page. --blur tells the page, after the keys, that its window is no
+// longer the one in use; --busy prints the processor time that Chrome and its processes took over that many ms after
+// the wait, and how many pictures the page drew (software drawing: read it against another state, not as a figure). It prints the page's errors and fails on any.
 // Needs google-chrome on the path, or CHROME=<binary>.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
-const out = args[0] && !args[0].startsWith('--') ? args[0] : '', query = arg('--query'), wait = +arg('--wait') || 800, keys = (arg('--keys') || '').split(',').filter(Boolean), expression = arg('--eval');
+const out = args[0] && !args[0].startsWith('--') ? args[0] : '', query = arg('--query'), wait = +arg('--wait') || 800, keys = (arg('--keys') || '').split(',').filter(Boolean), expression = arg('--eval'), busy = +arg('--busy') || 0, blur = args.includes('--blur');
 const [width, height] = (arg('--size') || '1280x720').split('x').map(Number);
 if (!out) { console.error('usage: node tools/shot.mjs out/picture.png [--query …] [--keys …] [--wait ms] [--size WxH] [--eval …]'); process.exit(2); }
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
@@ -65,7 +68,24 @@ try {
     for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: c, key: c, windowsVirtualKeyCode: vk(c) });
     await sleep(60);
   }
+  // --blur: the window is no longer the one in use, as when the driver goes to another window
+  if (blur) await evaluate('window.dispatchEvent(new Event("blur"))');
   await sleep(wait);
+  if (busy) {
+    // the main thread's time in tasks over `busy` ms, and the pictures drawn in it: what the page costs while it is so
+    // the processor time of Chrome and every process under it (the pictures are drawn in another process than the
+    // page's), from ps, as a share of one processor
+    const cpu = () => {
+      const rows = execFileSync('ps', ['-eo', 'pid=,ppid=,cputimes=']).toString().trim().split('\n').map(l => l.trim().split(/\s+/).map(Number));
+      const under = new Set([chrome.pid]);
+      for (let grew = true; grew;) { grew = false; for (const [pid, ppid] of rows) if (under.has(ppid) && !under.has(pid)) { under.add(pid); grew = true; } }
+      return rows.filter(([pid]) => under.has(pid)).reduce((t, r) => t + r[2], 0);
+    };
+    const t0 = cpu(), d0 = await evaluate('window.hairpin?.draws?.() ?? 0'), from = Date.now();
+    await sleep(busy);
+    const share = (cpu() - t0) / ((Date.now() - from) / 1000), drawn = await evaluate('window.hairpin?.draws?.() ?? 0') - d0;
+    console.log(`busy   ${(share * 100).toFixed(0)}% of a processor (to the second, by ps), ${drawn} pictures drawn in ${busy} ms`);
+  }
   if (expression) console.log(await evaluate(expression));
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

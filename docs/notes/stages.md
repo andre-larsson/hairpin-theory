@@ -264,6 +264,9 @@ on the Stage screen, Full or Sprint.
 - Seen in headless Chrome: the Stage screen with Length at Sprint and each course's length, and NORTH CUT's sprint
   from 2.0 km with its FINISH gate ahead on a straight and the strip on the HUD at "2.0 / 2.1 km". In Node the
   autopilot drives NORTH CUT's sprint to its line with no reset (`test/sprint.test.ts`). Not driven by hand.
+- On another world's land the sprint's stage is put on that land as the sprint is (`landStage`): found on
+  2026-12-11, when the sprint was first built from the stage as it is on Earth, so that NORTH CUT's sprint on the Moon
+  had Earth's ditches; `test/sprint.test.ts` holds it on every world.
 - Limits: the land and the scenery are built for the whole stage's road, so a sprint loads no faster than its stage.
   A sprint of a stage of the driver's own would be a shorter own stage, which its Length already sets.
 

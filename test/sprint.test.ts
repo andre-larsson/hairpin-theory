@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST_CHOICE, choiceOf, paramsOf, resolve, type Choice } from '../src/game/choice.ts';
 import { createRace } from '../src/game/race.ts';
-import { EARTH } from '../src/sim/environment.ts';
+import { EARTH, WORLDS } from '../src/sim/environment.ts';
 import { COURSES, DS, LAND_STAGES, SPRINT, STAGES, buildStage, otherWay, sprintOf, sprintable, type StageDef } from '../src/sim/stage.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
-import { generateStage } from '../src/sim/world.ts';
+import { generateStage, landStage } from '../src/sim/world.ts';
 import { autopilot, runRace } from './support.ts';
 
 const ALL = [...COURSES, ...LAND_STAGES], LONG = ALL.filter(sprintable);
@@ -84,5 +84,19 @@ test('a choice asks for a sprint with ?short=1; it is driven in a time trial on 
   // a course on a world's land
   const land = LAND_STAGES[0]!;
   assert.equal(resolve({ ...FIRST_CHOICE, world: land.world!, land: land.id, short: true, car: 'electric' }).def.short?.id, land.id);
+});
+
+test('on another world\'s land a sprint is on the ground that its stage is on there, on that stage\'s road', () => {
+  for (const w of WORLDS) for (const d of [STAGES[0]!, STAGES[1]!, COURSES.find(x => x.id === 'switchbacks')!]) {
+    const full = landStage(d, w.land), s = landStage(sprintOf(d), w.land), what = `${d.id} on ${w.name}`;
+    assert.equal(s.surface, full.surface, what); assert.equal(s.short?.surface, full.surface, what); assert.equal(s.short?.label, full.label, what);
+    assert.equal(s.id, d.id + '-sprint');
+    if (!full.road?.change) assert.equal(s.label, full.label, what);
+    const a = buildStage(full), b = buildStage(s);
+    for (const k of ['px', 'py', 'pz', 'dl', 'dr', 'hw', 'bank'] as const) assert.deepEqual(b[k], a[k], `${what}: ${k}`);
+    assert.equal(!!b.patch, !!a.patch, what);
+    // and driven the other way, the same surface
+    assert.equal(landStage(otherWay(sprintOf(d)), w.land).surface, s.surface, what);
+  }
 });
 export type { StageDef };

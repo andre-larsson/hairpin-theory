@@ -168,8 +168,13 @@ A. Paused or in the background, the page kept a processor busy [look]. Done on 2
    scene at the display's rate while nothing moved. A picture that would come out as the last did is not drawn again
    (`draw` in `src/main.ts`: paused, behind a screen over a run, a replay that is stopped), and behind the menu the
    camera stops going round the car while the window is not the one in use. The smoke counts the pictures drawn while
-   paused (`window.hairpin.draws()`): none in 0.6 s. Not measured: the processor's use in the user's Chrome; the
-   audio is suspended while paused, as before (`state` in `src/audio/sound.ts`).
+   paused (`window.hairpin.draws()`): none in 0.6 s. Since the same day the parked car after the result stands
+   still, and a replay that plays stops, while the window is not the one in use (`leave`, `away`). Measured in
+   headless Chrome, which draws in software on every core, over 20 s (`tools/shot.mjs --busy`): driving, 979% of a
+   processor; paused before the fix, 989%; paused now, 15%; the menu with the window in use, 989%, and not in use,
+   15%. Not measured: the user's Chrome with a graphics card, and the page hidden after the result (not reached in
+   headless Chrome in the time given). The audio is suspended while paused, as before (`state` in
+   `src/audio/sound.ts`).
 B. The controller's rumble [look]. Done on 2026-12-11: a kick for a hit or a landing, a buzz for the ground under the
    tyres and for tyres past their peak; a setting on the hub (`docs/notes/picture-and-sound.md`, The controller's
    rumble). Not felt on a real gamepad yet: to judge in play.
