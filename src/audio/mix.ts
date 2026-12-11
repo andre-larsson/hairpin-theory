@@ -30,6 +30,9 @@ export interface Band extends Paths { freq: number; q: number }
  *  that wanders as SPRAY says; the rest is steady. */
 export interface Sprayed extends Band { spray: number }
 
+/** The rolling noise of one axle. The texture plays at its recorded rate at ROAR_SPEED. */
+export interface Rolling extends Band { rate: number }
+
 export interface EngineSound extends Paths {
   /** 0 for an electric car. */
   cylinders: number;
@@ -80,9 +83,12 @@ export interface Mix {
   inverter: Inverter;
   /** Tyres sliding on a hard surface: the squeal through the air, the judder up the suspension (scrub). */
   squeal: Band; scrub: Band;
+  /** A narrow band per wheel, sharing the squeal's power on tarmac. */
+  tread: Band[];
   /** Stones or snow, thrown at the arches and the floor, and crushed under the tyres. */
   grit: Sprayed;
   /** The tyres on the road's texture: the roar through the air, the rumble up the suspension. */
+  texture: [front: Rolling, rear: Rolling];
   roar: Sprayed; rumble: Band;
   wind: Band;
   /** What struck since the last mix, strongest first. */
@@ -95,11 +101,12 @@ export interface Mix {
 const ENGINE_BODY = 0.3, ENGINE_AIR = 0.5, TURBO_AIR = 0.05;
 const MOTOR_BODY = 0.25, MOTOR_AIR = 0.3, INVERTER_BODY = 0.01, INVERTER_AIR = 0.04;
 const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, RUMBLE_BODY = 0.12;
-/** The grit, the roar and the wind, fitted on 2026-12-11 to a recording made inside a rally car on a gravel stage
- *  (see the notes, The tyres and the wind): the grit and the roar 0.52 of what they were (0.25, 0.1 and 0.1) and
- *  the wind 0.47 of its 0.12, so that the steady level from 2 to 10 kHz, against the level from 100 Hz to 1 kHz, is
- *  within 3 dB of the recording's in every third octave. */
-const GRIT_BODY = 0.13, GRIT_AIR = 0.052, ROAR_AIR = 0.052, WIND_AIR = 0.0564;
+/** Cabin B. The first fit to Solberg on gravel gave 0.13 for the grit through the floor, 0.052 for both airborne
+ *  grit and roar, and 0.0564 for wind. With ROAD_TOP softening the roar and wind, bring only airborne grit up to
+ *  0.062 to keep the gravel sprays. These gains are choices by ear and spectrum, not measured source levels. */
+const GRIT_BODY = 0.13, GRIT_AIR = 0.062, WIND_AIR = 0.0564;
+// Listening trial C. Reduce both axle textures and the loose-ground roar by 6 dB from version 8.
+const ROAR_AIR = 0.052 * 10 ** (-6 / 20);
 const IMPACT: Record<ImpactKind, Paths> = {
   hit: { body: 0.8, air: 0.7 }, scrape: { body: 0.7, air: 0.3 }, land: { body: 0.7, air: 0.2 },
   shift: { body: 0.6, air: 0.06 }, click: { body: 0.1, air: 0 }, pop: { body: 0.12, air: 0.5 },
@@ -117,6 +124,8 @@ export const BODY_CUTOFF = 700;
  *  their levels to the same recording (above 10 kHz the recording falls faster still). The engine is not behind it:
  *  its sound was set by ear as it is. */
 export const CABIN_TOP = 6000;
+/** Extra roll-off for the airborne tyre roar and wind. Chosen against the slope of a tarmac onboard, Hz. */
+export const ROAD_TOP = 2700;
 /** A filter of one pole at a frequency, for a sample rate: y = (1 − a) x + a y′ with a = exp(−2π f / rate), as the
  *  coefficients WebAudio's IIR filter takes. */
 export function onePole(freq: number, rate: number): { feedforward: [number]; feedback: [number, number] } {
@@ -314,18 +323,57 @@ function motorSound(car: Seen, level: number): { motors: [MotorVoice, MotorVoice
   return { motors: [front, rear], inverter: { carrier: ms.carrier, spread, body: INVERTER_BODY * e, air: INVERTER_AIR * e * level } };
 }
 
-function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'grit' | 'roar' | 'rumble'> {
+/** One strip of road noise per axle. At 25 m/s the 13 seconds cover 325 m. The envelope changes at
+ *  17 Hz through one pole, with a gentler variation than gravel sprays. Choices from listening test 8. */
+export const STRIP_SECONDS = 13;
+export function fillStrip(data: Float32Array, sampleRate: number, axle: number): void {
+  let seed = 9847 + 34 * axle;
+  const draw = (): number => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1;
+  const a = Math.exp(-TAU * 17 / sampleRate);
+  // A uniform draw in [-1, 1] has variance 1/3. Restore unit variance after filtering it.
+  const scale = Math.sqrt(3 * (1 + a) / (1 - a));
+  let n = 0;
+  for (let i = 0; i < data.length; i++) {
+    n = a * n + (1 - a) * draw();
+    data[i] = draw() * Math.exp(clamp(0.31 * n * scale, -1, 1) - 0.096);
+  }
+}
+
+// Chosen by ear in Ridge Road renders (cabin B, tyre sound 6). Half the squeal amplitude and less
+// scrub on tarmac. At high slip move up to 52% of that squeal power into the four wheel bands.
+const PAVED_SQUEAL = 0.5, PAVED_SCRUB = 0.64, TREAD_SHARE = 0.52;
+const TREAD_OFFSET = [-9, 6, 12, -5] as const;
+
+function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'tread' | 'scrub' | 'grit' | 'texture' | 'roar' | 'rumble'> {
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5);      // vden: as the tyre model measures the slip
   let squeal = 0, scrub = 0, grit = 0, gritF = 0, gritS = 0, roar = 0, roarF = 0, roarS = 0, rumble = 0, rumbleL = 0, loadSum = 0;
-  for (const w of car.wheel) {
-    if (!w.contact) continue;
+  let pavedSq = 0, pavedSc = 0, frontLoad = 0, rearLoad = 0;
+  const tread: Band[] = [];
+  for (let i = 0; i < car.wheel.length; i++) {
+    const w = car.wheel[i]!;
     const zone = car.ground[w.zone] ?? car.ground[0], gs = GROUND_SOUNDS[zone.kind], grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
     const load = Math.max(0, w.load) / car.tyre.load;
     // how fast the tread slides over the ground, m/s: the slips are measured against the peak of the tyre's grip
-    const slide = vden * Math.hypot(w.slipX * grip.kp, w.slipY * grip.tanAp);
+    const x = w.slipX * grip.kp, y = w.slipY * grip.tanAp;
+    const slide = vden * Math.hypot(x, y);
+    // Keep the filters following the tyres even while quiet. A lower pitch for sideways slip, a rising
+    // one as braking slows the car. These curves and the small differences between wheels are chosen.
+    const lateral = y * y / (x * x + y * y + 0.0004);
+    const note = 915 - 155 * clamp(v / 30, 0, 1) - 115 * lateral;
+    const freq = clamp(note + TREAD_OFFSET[i]! + 32 * (load - 1) - 6 * Math.min(6, slide), 540, 1040);
+    const band = { freq, q: 24, body: 0, air: 0 };
+    tread.push(band);
+    if (!w.contact) continue;
+    if (w.front) frontLoad += load;
+    else rearLoad += load;
     const friction = Math.sqrt(Math.min(4, load * slide / SLIDE_SPEED));
     const sq = gs.squeal * smooth(0.6, 1.1, w.slip) * friction;
     const sc = smooth(0.8, 1.5, w.slip) * friction;
+    if (zone.kind === 'tarmac') {
+      pavedSq += sq * sq;
+      pavedSc += sc * sc;
+      band.air = sq * sq * TREAD_SHARE * smooth(1.05, 1.75, w.slip);  // power until the sum below
+    }
     const gr = gs.grit * (0.5 * Math.min(1.5, v / 25) + 0.8 * smooth(0.4, 1.2, w.slip) * friction);
     const ro = gs.roar * Math.min(2.5, (v / ROAR_SPEED) ** ROAR_EXPONENT);
     // the bumps of the ground move the wheel up and down at a speed that goes with their height and the car's speed
@@ -339,11 +387,32 @@ function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'scrub' | 'gr
   const sum = (x: number): number => Math.sqrt(x) / 2;
   const sq = sum(squeal), sc = sum(scrub), gr = sum(grit), ro = sum(roar), ru = sum(rumble);
   const wavelength = rumble > 0 ? rumbleL / rumble : 0.1, squealLoad = squeal > 0 ? loadSum / squeal : 1;
+  // Split the capped power, so crossing the verge changes only the share due to wheels on tarmac.
+  const air = SQUEAL_AIR * Math.min(1.5, sq) * level;
+  const body = SCRUB_BODY * Math.min(1.5, sc);
+  let moved = 0;
+  for (const band of tread) {
+    const share = squeal > 0 ? band.air / squeal : 0;
+    moved += share;
+    band.air = air * PAVED_SQUEAL * Math.sqrt(share);
+  }
+  const roadSq = squeal > 0 ? pavedSq / squeal : 0, roadSc = scrub > 0 ? pavedSc / scrub : 0;
+  // Version 8. Each axle reads the road at the car's speed. The load is the mean over the two
+  // wheels, zero for a wheel off the ground. Keep a little of the original roar on loose ground.
+  const rate = clamp(v / ROAR_SPEED, 0.32, 1.9);
+  const roadHz = roar > 0 ? roarF / roar : 1000;
+  const roll = ROAR_AIR * Math.min(2.5, ro) * level;
+  const spray = roar > 0 ? roarS / roar : 0;
+  const axle = (load: number, centre: number, q: number, gain: number): Rolling => ({
+    rate, freq: centre * (roadHz / 1000) * rate, q, body: 0, air: roll * Math.min(load / 2, 1.65) * gain,
+  });
   return {
-    squeal: { freq: clamp(800 + 150 * squealLoad, 700, 1200), q: 12, body: 0, air: SQUEAL_AIR * Math.min(1.5, sq) * level },
-    scrub: { freq: 140, q: 1.2, body: SCRUB_BODY * Math.min(1.5, sc), air: 0 },
+    texture: [axle(frontLoad, 770, 1.16, 0.34), axle(rearLoad, 465, 0.95, 0.46)],
+    tread,
+    squeal: { freq: clamp(800 + 150 * squealLoad, 700, 1200), q: 12, body: 0, air: air * Math.sqrt(1 - roadSq + PAVED_SQUEAL ** 2 * (roadSq - moved)) },
+    scrub: { freq: 140, q: 1.2, body: body * Math.sqrt(1 - roadSc + PAVED_SCRUB ** 2 * roadSc), air: 0 },
     grit: { freq: grit > 0 ? gritF / grit : 2000, q: 0.9, body: GRIT_BODY * Math.min(1.5, gr), air: GRIT_AIR * Math.min(1.5, gr) * level, spray: grit > 0 ? gritS / grit : 0 },
-    roar: { freq: (roar > 0 ? roarF / roar : 1000) * (0.8 + 0.4 * Math.min(1, v / 40)), q: 0.8, body: 0, air: ROAR_AIR * Math.min(2.5, ro) * level, spray: roar > 0 ? roarS / roar : 0 },
+    roar: { freq: roadHz * (0.8 + 0.4 * Math.min(1, v / 40)), q: 0.8, body: 0, air: roll * 0.26 * spray, spray },
     rumble: { freq: clamp(v / wavelength, 30, 300), q: 0.8, body: RUMBLE_BODY * Math.min(2, ru) * (1 + car.damage), air: 0 },
   };
 }

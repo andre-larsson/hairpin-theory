@@ -8,7 +8,7 @@
 //           └─ air gain ── high shelf and low-pass (the air outside) ──┘
 //
 // The tyres and the wind go to the high shelf through one pole more, the top they lose on the way into the cabin
-// (CABIN_TOP); and the roar's and the grit's level wanders as sprays do (SPRAY), by a gain that a loop moves.
+// (CABIN_TOP). Wind and rolling roar lose more at ROAD_TOP. The roar and grit come in sprays (SPRAY).
 //
 // Nothing here touches the browser until start(), which the page calls when the player first presses a key: a
 // browser lets a page make sound only after the player has done something on it. Where WebAudio or speech is
@@ -20,7 +20,7 @@ import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
 import { ENGINE_PROCESSOR, normalGains, type EngineVoice, type Gains } from './engine-model.ts';
-import { BODY_CUTOFF, CABIN_TOP, GRAIN_Q, SPRAY, createMixer, firingPulses, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Sprayed, type Tone } from './mix.ts';
+import { BODY_CUTOFF, CABIN_TOP, ROAD_TOP, STRIP_SECONDS, fillStrip, GRAIN_Q, SPRAY, createMixer, firingPulses, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Rolling, type Sprayed, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -173,8 +173,14 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   shelf.gain.value = 0;
 
   // the way into the cabin for the tyres and the wind: where a browser has no such filter, they keep their top
-  const pole = onePole(CABIN_TOP, ctx.sampleRate), cabin: AudioNode = typeof ctx.createIIRFilter === 'function' ? ctx.createIIRFilter(pole.feedforward, pole.feedback) : gain(1);
-  cabin.connect(shelf);
+  const lowPass = (freq: number, into: AudioNode): AudioNode => {
+    if (typeof ctx.createIIRFilter !== 'function') return into;
+    const pole = onePole(freq, ctx.sampleRate);
+    const node = ctx.createIIRFilter(pole.feedforward, pole.feedback);
+    node.connect(into);
+    return node;
+  };
+  const cabin = lowPass(CABIN_TOP, shelf), road = lowPass(ROAD_TOP, cabin);
   const ways = (air: AudioNode = shelf): Ways => {
     const w = { input: gain(1), body: gain(), air: gain() };
     w.input.connect(w.body).connect(body); w.input.connect(w.air).connect(air);
@@ -281,9 +287,34 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   const whine = motorWave(ctx), motors = [tone(whine), tone(whine)];
   const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
-  const squeal = band(cabin), scrub = band(), grit = sprayed(cabin), roar = sprayed(cabin), rumble = band(), wind = band(cabin);
+  const squeal = band(cabin), scrub = band(), grit = sprayed(cabin), roar = sprayed(road), rumble = band(), wind = band(road);
   for (const s of [rich, soft, pulse, carrier, below, above]) play(s);
   play(grain, true);
+
+  // Each tyre excites a narrow band of its own. Tap the noise loop at different offsets, in seconds.
+  const tread = [0.21, 0.83, 1.22, 1.76].map(offset => {
+    const s = noiseSource(), f = filter('bandpass', 900, 24), amp = gain();
+    s.connect(f).connect(amp).connect(cabin);
+    s.start(0, offset); sources.push(s);
+    return (b: Band): void => {
+      set(f.frequency, hz(b.freq), 0.019); set(f.Q, b.q);
+      set(amp.gain, b.air * makeUp(b.freq, b.q));
+    };
+  });
+
+  // The front and rear axles roll over different strips. Changing playback rate spreads the noise
+  // power over a different bandwidth, so compensate in amplitude by the square root of the rate.
+  const texture = [0, 1].map(axle => {
+    const strip = ctx.createBuffer(1, Math.round(ctx.sampleRate * STRIP_SECONDS), ctx.sampleRate);
+    fillStrip(strip.getChannelData(0), ctx.sampleRate, axle);
+    const s = ctx.createBufferSource(), f = filter('bandpass', 700, 1.05), amp = gain();
+    s.buffer = strip; s.loop = true;
+    s.connect(f).connect(amp).connect(road); play(s);
+    return (b: Rolling): void => {
+      set(s.playbackRate, b.rate); set(f.frequency, hz(b.freq)); set(f.Q, b.q);
+      set(amp.gain, b.air * Math.sqrt(b.rate) * makeUp(b.freq, b.q), 0.015);
+    };
+  });
 
   let ringing = 0;
   const strike = (i: Impact): void => {
@@ -332,6 +363,8 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       const inv = mix.inverter;
       set(carrier.frequency, hz(inv.carrier)); set(below.frequency, hz(inv.carrier - inv.spread)); set(above.frequency, hz(inv.carrier + inv.spread));
       setWays(inverter, inv);
+      for (let i = 0; i < tread.length; i++) tread[i]!(mix.tread[i]!);
+      for (let i = 0; i < texture.length; i++) texture[i]!(mix.texture[i]!);
       squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind);
       for (const i of mix.impacts.slice(0, IMPACTS_PER_FRAME)) strike(i);
     },

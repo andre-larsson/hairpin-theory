@@ -75,7 +75,8 @@ export interface GroundSound {
   /** The roar of the tyre on the texture of the ground, through the air, and the centre of its band, Hz. Tyre and
    *  road noise peaks at about 1 kHz (Sandberg and Ejsmont, Tyre/Road Noise Reference Book, 2002). */
   roar: number; roarHz: number;
-  /** The wavelength, m, of the texture whose bumps come up the suspension as a rumble: at v m/s it rumbles at v/λ Hz. */
+  /** The wavelength, m, of the texture whose bumps come up the suspension as a rumble: at v m/s it rumbles at v/λ Hz.
+   *  Effective wavelengths chosen for the low band in cabin recordings, not measured road geometry. */
   wavelength: number;
   /** How much of the roar's and the grit's level comes in sprays (SPRAY in mix.ts), 0 to 1: all of it on gravel,
    *  where it was measured in a cabin, and none on tarmac, which throws nothing. The rest are chosen: nobody has
@@ -83,8 +84,8 @@ export interface GroundSound {
   spray: number;
 }
 export const GROUND_SOUNDS: Readonly<Record<GroundZone['kind'], GroundSound>> = {
-  tarmac: { squeal: 1, grit: 0, gritHz: 3000, roar: 1, roarHz: 1000, wavelength: 0.12, spray: 0 },
-  gravel: { squeal: 0, grit: 1, gritHz: 2600, roar: 0.8, roarHz: 1300, wavelength: 0.07, spray: 1 },
+  tarmac: { squeal: 1, grit: 0, gritHz: 3000, roar: 1, roarHz: 1000, wavelength: 0.28, spray: 0 },
+  gravel: { squeal: 0, grit: 1, gritHz: 2600, roar: 0.8, roarHz: 1300, wavelength: 0.30, spray: 1 },
   snow: { squeal: 0.12, grit: 0.35, gritHz: 1100, roar: 0.45, roarHz: 700, wavelength: 0.2, spray: 0.5 },
   deepsnow: { squeal: 0, grit: 0.3, gritHz: 500, roar: 0.3, roarHz: 450, wavelength: 0.3, spray: 0.5 },
   grass: { squeal: 0, grit: 0.15, gritHz: 1500, roar: 0.4, roarHz: 600, wavelength: 0.25, spray: 0.5 },

@@ -324,6 +324,59 @@ and then fitted to a recording; the files and the tools are in `out/tyres2/` (no
   alone; loose patches of the road could move them); a chirp of the turbo when the throttle lifts for a gear, as
   the user heard in a game; a reference for tarmac and for snow.
 
+### Cabin B, 2026-12-11
+
+The driver preferred B in offline comparisons. Keep the engine, squeal, scrub and the laws of the wind. Give
+the tyre roar and wind another pole at 2.7 kHz before the cabin pole at 6 kHz. Leave the grit on its own path
+and bring its airborne gain from 0.052 to 0.062. Effective wavelengths of 0.30 m on gravel and 0.28 m on tarmac
+put the rumble at 70 and 75 Hz at 21 m/s. These are sound choices. The cameras' microphones and processing
+are unknown and the recordings cannot tell us a driver's actual levels.
+
+Measured over seconds 3 to 60 in offline Chrome with the keys driver at 0.95 and the rally car on Earth.
+Median powers in third octaves, 48 kHz mono with 16,384-sample Hann windows every 4,096 samples. On RIDGE ROAD
+the slope from 2 to 8 kHz went from −5.2 to −8.6 dB per octave. A tarmac onboard by Julius Tannert (i8iyUMRH6c0,
+6 to 143 s) gave −8.7. On NORTH CUT the bands centred on 50 to 126 Hz against 317 to 635 Hz went from −12.9
+to −0.1 dB. Gravel videos of Solberg, Neuville and Pajari ranged from −5.6 to +4.7 dB. The 4 to 6.4 kHz bands
+against 100 to 1008 Hz changed by 0.2 dB there. No matched-speed recordings or sound-level calibration.
+The wind and roar filter applies on every surface. No new reference for snow or other worlds.
+
+### Tyre sound 6 on tarmac
+
+The driver chose 6 in the local Ridge Road comparisons. The puff heard around 15 s was mostly the squeal
+and scrub under braking. In cabin B at 15.4 to 15.7 s, muting wind lowered the full mix by 0.04 dB RMS.
+Muting squeal took off 4.7 dB and muting both squeal and scrub took off 9.2 dB.
+
+Keep B and scale tarmac squeal by 0.5 and scrub by 0.64 as in version 2. Between 1.05 and 1.75 times peak
+slip, smoothly move up to 52% of each tarmac wheel's squeal power into its own noise band with Q 24.
+There is no pitched oscillator. The pitch changes with speed, slip direction, load and sliding speed.
+A rising pitch under braking and a lower one for cornering follow the trend in Li, Tire Braking/Cornering
+Noise Analysis, NOISE-CON 2019, figures 5 and 6 (read online). The numbers are listening choices.
+Ridge Road on Earth was the listening test. No matched recordings or ear checks on other worlds.
+
+### Rolling noise 8
+
+The driver slightly preferred 8 in a local comparison with 6 and a quieter 7. During acceleration on
+Ridge Road (2 to 6 s in the same drive as above), muting the rolling roar in 6 lowered 2 to 8 kHz by
+8.6 dB, muting wind by 0.5 dB and muting the slide made no difference. Version 7 reduced just the roar
+by 8 dB. The full mix lost 5.7 dB in that band with 7 and 5.9 dB with 8. On North Cut from 6 to 10 s,
+8 took off 1.1 dB. The grit accounted for more of that band there. Measured from the renders with
+100 ms Hann windows. Neither choice changes the wind, grit, low rumble or slide from 6.
+
+Version 8 replaces the steady two-second rolling noise on tarmac. Each axle plays its own strip
+of synthetic noise at road speed, with the playback ratio limited to 0.32 to 1.9. At 25 m/s the strip
+lasts 13 s. On tarmac at that speed the two broad bands centre on 770 and 465 Hz. Each follows the
+average load on its axle up to 1.65 times nominal. Loose surfaces retain 26% of the earlier roar
+amplitude times the ground's spray share, alongside the two strips. These are listening choices.
+The strips repeat and are independent of the actual bumps on the road. No recording samples are used.
+
+### Rolling level C (version 10)
+
+The driver leaned toward C in the local level comparison. Keep cabin B, the slide from 6 and the texture
+from 8. Reduce both axles and the remaining loose-ground roar by 6 dB before compression. The wind, grit,
+suspension rumble and screech keep their previous gains. In the full mix, power from 2 to 8 kHz fell by
+1.9 dB during Ridge Road acceleration (2 to 6 s) and 0.3 dB on North Cut (6 to 10 s) relative to 8, using
+the same windows as above. The level is a listening choice.
+
 ### The engine model
 
 Asked by the user on 2026-12-10, as a model of the engine for the sound only, after weighing a gas-dynamics engine in

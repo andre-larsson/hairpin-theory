@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { CABIN_TOP, POPS, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { CABIN_TOP, ROAD_TOP, POPS, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
@@ -100,7 +100,7 @@ test('through the air a source is as loud as the square root of ρc: about 20 dB
       if (name === 'wind') continue;
       assert.ok(Math.abs(q.air - p.air * k) <= 1e-12 * Math.max(1, p.air), `${name} on ${env.id}: ${q.air} against ${p.air} · ${k}`);
     }
-    assert.ok(here.motors[1].air > 0 && here.squeal.air > 0 && here.roar.air > 0);
+    assert.ok(here.motors[1].air > 0 && here.squeal.air > 0 && here.texture.every(b => b.air > 0));
   }
   // an engine in air twice as thick as Earth's, with its oxygen: √2 as loud through the air, as loud through the car
   const deep: Environment = { ...EARTH, id: 'deep', airDensity: 2.4, oxygen: 2 * EARTH.oxygen };
@@ -325,6 +325,64 @@ test('the tyres\' noise comes in sprays on gravel and not on tarmac; the wanderi
   const lag = Math.round(rate / (TAU * SPRAY.hz));
   let c = 0; for (let i = lag; i < ln.length; i++) c += (ln[i]! - mean) * (ln[i - lag]! - mean);
   assert.ok(Math.abs(c / (ln.length - lag) / (sd * sd) - Math.exp(-TAU * SPRAY.hz * lag / rate)) < 0.03, 'after ' + lag + ' samples: ' + c / (ln.length - lag) / (sd * sd));
+});
+
+test('cabin B keeps the rolling rumble low and the grit above the roll-off of wind and roar', () => {
+  const at = (surface: Surface) => voicesOf(carIn(RALLY_CAR, EARTH, { surface, v: 21, slip: 0 }), EARTH);
+  assert.ok(Math.abs(at('gravel').rumble.freq - 70) < 1e-10);
+  assert.ok(Math.abs(at('tarmac').rumble.freq - 75) < 1e-10);
+  assert.ok(Math.abs(at('gravel').grit.air - 0.062 * 0.5 * 21 / 25) < 1e-10);
+  assert.equal(at('tarmac').grit.air, 0);
+  for (const rate of [44100, 48000]) {
+    const { feedforward: [b], feedback: [, a] } = onePole(ROAD_TOP, rate);
+    const db = (hz: number) => 10 * Math.log10(b * b / (1 + 2 * a * Math.cos(TAU * hz / rate) + a * a));
+    assert.ok(db(300) > -0.1);
+    assert.ok(db(5400) < -6.5 && db(5400) > -7);
+  }
+});
+
+test('rolling noise follows road speed and the load on each axle, with a spray only on loose ground', () => {
+  const car = carIn(RALLY_CAR, EARTH, { surface: 'tarmac', v: 25 });
+  const full = voicesOf(car, EARTH);
+  assert.equal(full.roar.air, 0);
+  assert.deepEqual(full.texture.map(b => [b.rate, b.freq]), [[1, 770], [1, 465]]);
+  const changeDb = (gain: number, before: number) => 20 * Math.log10(gain / before);
+  assert.ok(Math.abs(changeDb(full.texture[0].air, 0.052 * 0.34) + 6) < 1e-10);
+  assert.ok(Math.abs(changeDb(full.texture[1].air, 0.052 * 0.46) + 6) < 1e-10);
+  car.wheel[0].contact = false;
+  car.wheel[2].load = car.wheel[3].load = 0;
+  const [front, rear] = voicesOf(car, EARTH).texture;
+  // Three contacts supply 3/4 of the rolling power, then the front axle has half its load.
+  assert.ok(Math.abs(front.air - full.texture[0].air * Math.sqrt(3 / 4) / 2) < 1e-12);
+  assert.equal(rear.air, 0);
+  const slow = voicesOf(carIn(RALLY_CAR, EARTH, { surface: 'tarmac', v: 12.5 }), EARTH);
+  assert.deepEqual(slow.texture.map(b => [b.rate, b.freq]), [[0.5, 385], [0.5, 232.5]]);
+  const gravel = voicesOf(carIn(RALLY_CAR, EARTH, { v: 25 }), EARTH);
+  assert.ok(Math.abs(changeDb(gravel.roar.air, 0.052 * 0.8 * 0.26) + 6) < 1e-10);
+  assert.ok(voicesOf(car, MOON).texture.every(b => b.air === 0 && b.body === 0));
+  assert.ok(voicesOf(carIn(RALLY_CAR, EARTH, { v: 0 }), EARTH).texture.every(b => b.air === 0));
+});
+
+test('a sliding tyre on tarmac shares its squeal with a narrow band, up to 52% of its power', () => {
+  const car = carIn(RALLY_CAR, EARTH, { surface: 'tarmac', slip: 2, v: 25 });
+  const w = car.wheel[0];
+  const grip = car.tyre.grip[0];
+  const slide = 25 * Math.hypot(1.2 * grip.kp, 1.6 * grip.tanAp);
+  const amplitude = Math.min(1.5, Math.sqrt(slide / 5));
+  const mix = voicesOf(car, EARTH);
+  const power = mix.tread.reduce((sum, b) => sum + b.air ** 2, 0);
+  assert.ok(Math.abs(power - 0.52 * (0.15 * amplitude) ** 2) < 1e-12);
+  assert.ok(Math.abs(mix.squeal.air ** 2 - 0.48 * (0.15 * amplitude) ** 2) < 1e-12);
+  assert.ok(Math.abs(mix.scrub.body - 0.128 * amplitude) < 1e-12);
+  assert.ok(mix.tread.every(b => b.air > 0 && b.body === 0 && b.q === 24));
+  assert.ok(voicesOf(car, MOON).tread.every(b => b.air === 0));
+  const mild = carIn(RALLY_CAR, EARTH, { surface: 'tarmac', slip: 1 });
+  assert.ok(voicesOf(mild, EARTH).tread.every(b => b.air === 0));
+  w.contact = false;
+  car.wheel[1].zone = 1;   // gravel verge
+  const mixed = voicesOf(car, EARTH);
+  assert.deepEqual(mixed.tread.map(b => b.air > 0), [false, false, true, true]);
+  assert.ok(voicesOf(carIn(RALLY_CAR, EARTH, { slip: 2 }), EARTH).tread.every(b => b.air === 0));
 });
 
 test('the tyres and the wind lose their top in the cabin: a filter of one pole, all of the sound far below its frequency and half its power there', () => {
@@ -584,7 +642,7 @@ function fakeContext(broken: boolean) {
     if (broken) throw new Error('no nodes');
     const n: Record<string, unknown> = {
       connect: (to: unknown) => to, disconnect: () => {}, start: () => {}, stop: () => {}, setPeriodicWave: () => {},
-      gain: param(kind + '.gain'), frequency: param(kind + '.frequency'), Q: param(kind + '.Q'), threshold: param('threshold'),
+      playbackRate: param(kind + '.playbackRate', 1), gain: param(kind + '.gain'), frequency: param(kind + '.frequency'), Q: param(kind + '.Q'), threshold: param('threshold'),
       knee: param('knee'), ratio: param('ratio'), attack: param('attack'), release: param('release'), type: '', buffer: null, loop: false,
     };
     if (kind === 'gain') { const g: number[] = [], p = n.gain as { value: number; setTargetAtTime: (v: number) => void }; gains.push(g); p.setTargetAtTime = (v: number) => { log.push(['gain', v]); g.push(v); p.value = v; }; }
