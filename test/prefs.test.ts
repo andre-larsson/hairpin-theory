@@ -12,7 +12,10 @@ const memory = (): Store & { kept: Map<string, string> } => {
 const holding = (text: string): Store => { const st = memory(); st.setItem('hairpin-theory/prefs', text); return st; };
 
 test('the field of view and the shake are kept and read back at each step, under one key apart from the best times and the ghosts', () => {
-  assert.deepEqual(FOV_STEPS, [-20, -15, -10, -5, 0, 5, 10, 15, 20]);
+  // every whole degree from −20 to 20, in order, so the steps of 5° kept before 2026-12-11 are among them
+  assert.equal(FOV_STEPS.length, 41); assert.equal(FOV_STEPS[0], -20);
+  FOV_STEPS.forEach((x, i) => { if (i) assert.equal(x - FOV_STEPS[i - 1]!, 1); });
+  for (const old of [-20, -15, -10, -5, 0, 5, 10, 15, 20]) assert.ok(FOV_STEPS.includes(old), `${old}°`);
   assert.deepEqual(SHAKE_STEPS, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]);
   assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1 });
   const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.map(shake => ({ fov, shake })));
@@ -22,7 +25,7 @@ test('the field of view and the shake are kept and read back at each step, under
     assert.deepEqual(loadPrefs(st), p);
     assert.deepEqual([...st.kept.keys()], ['hairpin-theory/prefs']);
   }
-  assert.deepEqual(FOV_STEPS.map(fovName), ['−20°', '−15°', '−10°', '−5°', 'Standard', '+5°', '+10°', '+15°', '+20°']);
+  assert.deepEqual([-20, -15, -1, 0, 1, 7, 20].map(fovName), ['−20°', '−15°', '−1°', 'Standard', '+1°', '+7°', '+20°']);
   assert.deepEqual(SHAKE_STEPS.map(shakeName), ['Off', '25%', '50%', '75%', '100%', '125%', '150%']);
 });
 
@@ -30,14 +33,15 @@ test('with no store, nothing kept, or what is kept not a step, each setting is a
   assert.deepEqual(loadPrefs(null), DEFAULT_PREFS);
   assert.deepEqual(loadPrefs(memory()), DEFAULT_PREFS);
   for (const bad of ['{', 'null', '7', '[]', '{}', '{"shake":"1"}', '{"shake":0.3}', '{"shake":-1}', '{"shake":2}', '{"shake":null}',
-    '{"fov":"5"}', '{"fov":3}', '{"fov":-25}', '{"fov":25}', '{"fov":null}', '{"fov":0.25,"shake":5}']) {
+    '{"fov":"5"}', '{"fov":2.5}', '{"fov":-21}', '{"fov":21}', '{"fov":-25}', '{"fov":25}', '{"fov":null}', '{"fov":0.25,"shake":5}']) {
     assert.deepEqual(loadPrefs(holding(bad)), DEFAULT_PREFS, bad);
   }
   // one that is a step is kept beside one that is not, or is not there: as a visit before the field of view kept it
   assert.deepEqual(loadPrefs(holding('{"shake":0.75}')), { fov: 0, shake: 0.75 });
   assert.deepEqual(loadPrefs(holding('{"fov":-10}')), { fov: -10, shake: 1 });
   assert.deepEqual(loadPrefs(holding('{"fov":15,"shake":0.3}')), { fov: 15, shake: 1 });
-  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5}')), { fov: 0, shake: 0.5 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7.5,"shake":0.5}')), { fov: 0, shake: 0.5 });
+  assert.deepEqual(loadPrefs(holding('{"fov":7,"shake":0.5}')), { fov: 7, shake: 0.5 });
   const refuses: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); } };
   assert.doesNotThrow(() => savePrefs(refuses, { fov: 5, shake: 0.5 }));
   assert.deepEqual(loadPrefs(refuses), DEFAULT_PREFS);

@@ -199,20 +199,28 @@ try {
     const went = await until('the clock to go on after RESUME', async () => { const c = await clock(); return /^\d\d:\d\d\.\d$/.test(c) && c > read && c; }, 60);
     if (!/^\d\d:\d\d\.\d$/.test(read) || !await evaluate('window.__car === window.hairpin.car()')) problems.push(`RESUME started another race: the clock was at ${read}, then ${went}`);
     if (Math.abs(await place() - stood) > 30) problems.push('RESUME did not go on with the race that was behind the menu: the car is ' + (await place()) + ' m from the middle, not ' + stood);
-    // the cameras' field of view and shake, the hub's last rows, over the run: → → makes the view 10° wider, which the
+    // the cameras' field of view and shake, the hub's last rows, over the run: → → makes the view 2° wider, and the
+    // mouse pressed on its slider a quarter of the way along and dragged to three quarters 10° wider, which the
     // picture behind the menu takes at once (the run is still, so the chase camera's speed is too), and ← makes the
     // shake 75%; the page keeps both, and the choice and the address stay as they were (the page loaded again has
     // them: below)
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
     const search = await evaluate('location.search'), foot = (await menu()).footer, fov = await evaluate('window.hairpin.fov()');
     await focusOn('fov'); await keysIn('ArrowRight'); await keysIn('ArrowRight');
-    await until('→ → on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '+10°', 20);
+    await until('→ → on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '+2°', 20);
+    const track = await evaluate(`(() => { const r = document.querySelector('#menu .gauge.slider').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; })()`);
+    const mouse = (type, share, buttons) => send('Input.dispatchMouseEvent', { type, x: track.x + share * track.w, y: track.y, button: 'left', buttons, clickCount: 1 });
+    await mouse('mousePressed', 0.25, 1);
+    await until('the slider pressed a quarter of the way along', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '\u221210°', 20);
+    for (const share of [0.4, 0.6, 0.75]) await mouse('mouseMoved', share, 1);
+    await mouse('mouseReleased', 0.75, 0);
+    await until('the slider dragged to three quarters', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '+10°', 20);
     const wider = await until('the picture behind the menu 10° wider', async () => { const f = await evaluate('window.hairpin.fov()'); return f === fov + 10 && f; }, 20);
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
     if (kept !== '{"fov":10,"shake":0.75}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
-    console.log(`camera the field of view set to ${shaken.rows.find(r => r.id === 'fov').value} over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
+    console.log(`camera the field of view set to +2° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     await keysIn('Escape'); await until('Esc to go back to the run', async () => !(await menu()), 20);
     // a choice with a run behind the menu changes nothing in the picture until it is driven
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
@@ -493,13 +501,15 @@ try {
     }
   }
   if (!query) {
-    // the page loaded again has the cameras' field of view and shake as they were set above; ← ← and → put them back
+    // the page loaded again has the cameras' field of view and shake as they were set above; the slider pressed at its
+    // middle and → put them back
     await send('Page.navigate', { url: site });
     const again = await until('the hub loaded again', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 100);
     const was = ['fov', 'shake'].map(id => again.rows.find(r => r.id === id)?.value).join(', ');
     if (was !== '+10°, 75%') problems.push('the page loaded again does not have the cameras\' settings as they were set: ' + was);
-    await focusOn('fov'); await keysIn('ArrowLeft'); await keysIn('ArrowLeft');
-    await until('← ← on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === 'Standard', 20);
+    const middle = await evaluate(`(() => { const r = document.querySelector('#menu .gauge.slider').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...middle, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+    await until('the slider pressed at its middle', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === 'Standard', 20);
     await focusOn('shake'); await keysIn('ArrowRight');
     await until('→ on the camera\'s shake', async () => (await menu())?.rows.find(r => r.id === 'shake')?.value === '100%', 20);
     console.log(`camera the page loaded again has ${was}; put back to ${await evaluate(`localStorage.getItem('hairpin-theory/prefs')`)}`);

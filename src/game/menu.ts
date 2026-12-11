@@ -75,8 +75,9 @@ export interface MenuContext {
   route(def: StageDef, land: Land): Route | null;
 }
 
-/** A gauge of steps: how many, the one that is set (−1: none of them), and the car as built. */
-export interface Gauge { steps: number; at: number; built: number }
+/** A gauge of steps: how many, the one that is set (−1: none of them), and the car as built; a slider, for a setting
+ *  of many steps, is drawn as a track with a mark on it, and a press on it, or a drag, sets it (slideMenu). */
+export interface Gauge { steps: number; at: number; built: number; slider?: boolean }
 export interface MenuRow {
   id: string; label: string; value: string;
   /** ← → step it. */
@@ -205,6 +206,8 @@ interface Line extends MenuRow {
   pick?: (s: MenuState) => MenuState;
   /** ← →: the next state, or null where nothing else can be set. */
   step?: (dir: 1 | -1) => MenuState | null;
+  /** On a slider, the state with the step nearest `share` of the way along it (0 to 1), or null where that is set. */
+  slide?: (share: number) => MenuState | null;
   /** Enter. With none, a row that steps steps, and any other does nothing. */
   enter?: () => MenuResult;
   /** The card's note while it is focused. */
@@ -212,7 +215,7 @@ interface Line extends MenuRow {
 }
 // a row that is struck does not step: ← →, a click and the gamepad leave it as it is
 const line = (l: Partial<Line> & { id: string; label: string }): Line =>
-  ({ value: '', gauge: null, group: '', off: '', current: false, action: false, note: '', ...l, steps: !!l.step && !l.off, ...(l.off ? { step: undefined } : {}) });
+  ({ value: '', gauge: null, group: '', off: '', current: false, action: false, note: '', ...l, steps: !!l.step && !l.off, ...(l.off ? { step: undefined, slide: undefined } : {}) });
 const none = (state: MenuState): MenuResult => ({ state, act: 'none' });
 
 /** The item `dir` steps to from the current one of a menu row (choice.ts: stepRow), as a choice; or null. */
@@ -327,15 +330,14 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r), st = stages.findIndex(i => i.id === stageId(c));
   const ps = presets(s), car = row('car'), weather = row('weather'), hour = row('hour');
   const world = WORLDS.indexOf(r.home);
-  /** A setting of the page's, on a gauge of its steps; from a value between them, ← → go to the step past it that way. */
-  const setting = <K extends keyof Prefs>(k: K, steps: readonly number[]): Pick<Line, 'gauge' | 'step'> => {
-    const at = steps.indexOf(s.prefs[k]);
+  /** A setting of the page's, on a gauge of its steps, or with many on a slider; from a value between them, ← → go to
+   *  the step past it that way. */
+  const setting = <K extends keyof Prefs>(k: K, steps: readonly number[], slider = false): Pick<Line, 'gauge' | 'step' | 'slide'> => {
+    const at = steps.indexOf(s.prefs[k]), to = (x: number | undefined): MenuState | null => x === undefined || x === s.prefs[k] ? null : { ...s, prefs: { ...s.prefs, [k]: x } };
     return {
-      gauge: { steps: steps.length, at, built: steps.indexOf(DEFAULT_PREFS[k]) },
-      step: d => {
-        const x = steps[at >= 0 ? at + d : d > 0 ? steps.findIndex(y => y > s.prefs[k]) : steps.findLastIndex(y => y < s.prefs[k])];
-        return x === undefined ? null : { ...s, prefs: { ...s.prefs, [k]: x } };
-      },
+      gauge: { steps: steps.length, at, built: steps.indexOf(DEFAULT_PREFS[k]), ...(slider ? { slider } : {}) },
+      step: d => to(steps[at >= 0 ? at + d : d > 0 ? steps.findIndex(y => y > s.prefs[k]) : steps.findLastIndex(y => y < s.prefs[k])]),
+      ...(slider ? { slide: (share: number) => to(steps[Math.round(Math.min(1, Math.max(0, share)) * (steps.length - 1))]) } : {}),
     };
   };
   return [
@@ -356,7 +358,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
     // "Field of view" in the label is cut short beside its gauge at 1280×720; the note says it in words
-    line({ id: 'fov', label: 'FOV', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting('fov', FOV_STEPS) }),
+    line({ id: 'fov', label: 'FOV', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting('fov', FOV_STEPS, true) }),
     line({ id: 'shake', label: 'Shake', value: shakeName(s.prefs.shake), note: SHAKE_NOTE, ...setting('shake', SHAKE_STEPS) }),
   ];
 }
@@ -696,9 +698,11 @@ function focusOn(s: MenuState, lines: readonly Line[], i: number): MenuState {
   return l.pick && !l.off ? l.pick(t) : t;
 }
 
-/** What a key does to a state. */
-export function pressMenu(s: MenuState, key: MenuKey, ctx: MenuContext): MenuResult {
+/** What a key does to a state; `repeat`, when the keyboard repeats a key that is held, which goes on only on a slider. */
+export function pressMenu(s: MenuState, key: MenuKey, ctx: MenuContext, repeat = false): MenuResult {
   const lines = linesOf(s, ctx), i = focusIn(lines, s.focus), l = lines[i]!, n = lines.length;
+  // a key held down goes on only where it slides: ← → on a slider; elsewhere it does what it did once
+  if (repeat && !((key === 'left' || key === 'right') && l.slide)) return none(s);
   if (key === 'back') {
     if (s.screen === 'hub') return { state: s, act: ctx.running ? 'back' : 'none' };
     return leave(s, !CHOOSE_ONE.includes(s.screen));
@@ -718,6 +722,13 @@ export function clickMenu(s: MenuState, row: number, part: -1 | 0 | 1, ctx: Menu
   if (!l) return none(s);
   if (part) return pressMenu(t, part < 0 ? 'left' : 'right', ctx);
   return pressMenu(t, l.step && !l.action && !['hub', 'stage'].includes(s.screen) ? 'right' : 'enter', ctx);
+}
+
+/** A press on a row's slider `share` of the way along it, 0 to 1, or a drag over it: the keys go to the row, and its
+ *  setting to the step nearest there. On a row that does not slide, the keys go to it. */
+export function slideMenu(s: MenuState, row: number, share: number, ctx: MenuContext): MenuResult {
+  const t = focusOn(s, linesOf(s, ctx), row), l = linesOf(t, ctx)[row];
+  return none(l?.slide?.(share) ?? t);
 }
 
 /** A body on the chart was clicked: the keys go to it, and it is chosen; clicked again, it is as Enter on it. */

@@ -56,7 +56,7 @@ import { createRecording, createReplay, record, type Moment, type Recording, typ
 import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, aboutRun, choiceOf, paramsOf, rallyKeyOf, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
+  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
@@ -407,11 +407,19 @@ function boot(query: URLSearchParams): void {
     else rallyKey(k);
     return true;
   };
+  /** A key that the keyboard repeats as it is held: on the menu it goes on where it slides (menu.ts: pressMenu). */
+  const screenRepeat = (code: string): boolean => {
+    const k = SCREEN_KEYS[code];
+    if (screen !== 'menu' || !k) return false;
+    after(pressMenu(menuState!, k, context(), true));
+    return true;
+  };
   const menu = createMenu(menuEl, {
     click: (n, part) => {
       if (screen === 'menu') after(clickMenu(menuState!, n, part, context()));
       else if (screen) { focus = n; rallyKey(part < 0 ? 'left' : part > 0 ? 'right' : 'enter'); }
     },
+    slide: (n, share) => { if (screen === 'menu') after(slideMenu(menuState!, n, share, context())); },
     pick: id => { if (screen === 'menu') after(pickBody(menuState!, id, context())); },
     back: () => { screenKey('Escape'); },
   });
@@ -482,7 +490,7 @@ function boot(query: URLSearchParams): void {
     }
     return false;
   };
-  const keys = createKeys(code => { device = 'keys'; return press(code); });
+  const keys = createKeys(code => { device = 'keys'; return press(code); }, screenRepeat);
   // the gamepad's buttons, as the keys they stand for: on a screen the d-pad, A and B (and Start goes back); driving, A
   // is the handbrake, X fits a spare in a rally, and B opens the menu from a pause or after the finish
   const onScreen = (code: string) => (): string => screen || replay ? code : '';

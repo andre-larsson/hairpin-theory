@@ -174,6 +174,7 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 #menu .row:not(.focus):hover .label { color: var(--lime); }
 #menu .row:focus-visible { outline: 1px solid var(--lime); outline-offset: -1px; }
 #menu .row .step { padding: 0 0.25rem; }
+#menu .row .step.unlit { visibility: hidden; }      /* a slider's ◂ ▸ off its focus: their room is kept */
 /* a gauge of the setup's steps: the one set lit, the car as built marked under its step */
 #menu .row .gauge { display: flex; gap: 0.25rem; }
 #menu .row .gauge i { position: relative; width: 0.9rem; height: 0.5rem; background: var(--slate3); }
@@ -181,6 +182,17 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 #menu .row .gauge i.built::after { content: ""; position: absolute; top: calc(100% + 0.25rem); left: calc(50% - 1px); width: 2px; height: 0.25rem; background: var(--quiet); }
 #menu .row.focus .gauge i { background: color-mix(in srgb, var(--ink) 30%, transparent); }
 #menu .row.focus .gauge i.lit, #menu .row.focus .gauge i.built::after { background: var(--ink); }
+/* a slider, for a setting of many steps (the field of view): a track as long as nine of the gauge's steps, filled from
+   the step as built to the one set, with a mark there; a band round the track takes the pointer, so that it is easy
+   to press and to drag along */
+#menu .row .gauge.slider { display: block; position: relative; width: 10.1rem; height: 0.5rem; padding: 0.35rem 0; box-sizing: content-box; background: var(--slate3); background-clip: content-box; cursor: ew-resize; touch-action: none; }
+#menu .row .gauge.slider i { position: absolute; }
+#menu .row .gauge.slider + .text { min-width: 5.2rem; text-align: right; }      /* as wide as "Standard": the track stays put as the degrees change */
+#menu .row .gauge.slider .fill { top: 0.35rem; height: 0.5rem; left: calc(var(--from) * (100% - 0.5rem) + 0.25rem); width: calc((var(--to) - var(--from)) * (100% - 0.5rem)); background: color-mix(in srgb, var(--lime) 45%, transparent); }
+#menu .row .gauge.slider .mark { top: 0.1rem; height: 1rem; width: 0.5rem; left: calc(var(--at) * (100% - 0.5rem)); background: var(--lime); }
+#menu .row .gauge.slider .built { top: 1.1rem; height: 0.25rem; width: 2px; left: calc(var(--built) * (100% - 0.5rem) + 0.25rem - 1px); background: var(--quiet); }
+#menu .row.focus .gauge.slider .fill { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+#menu .row.focus .gauge.slider .mark, #menu .row.focus .gauge.slider .built { background: var(--ink); }
 #menu .rows > .group { margin-top: 1rem; padding: 0.5rem 1rem 0.25rem; border-top: 1px solid var(--slate3); font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 #menu .rows > .group:first-child { margin-top: 0; }
 

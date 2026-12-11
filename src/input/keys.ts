@@ -13,13 +13,14 @@ export interface Keys {
 
 const DRIVING = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']);
 
-/** Listens on the window. `press` gets the code of each key that goes down, once; it says whether it used the key. */
-export function createKeys(press: (code: string) => boolean): Keys {
+/** Listens on the window. `press` gets the code of each key that goes down, once; it says whether it used the key.
+ *  `again` gets it each time the keyboard repeats a key that is held, as a slider in the menu uses it. */
+export function createKeys(press: (code: string) => boolean, again: (code: string) => boolean = () => false): Keys {
   const held = new Set<string>();
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const driving = DRIVING.has(e.code);
-    if (e.repeat) { if (driving) e.preventDefault(); return; }
+    if (e.repeat) { if (again(e.code) || driving) e.preventDefault(); return; }
     held.add(e.code);
     if (press(e.code) || driving) e.preventDefault();
   });

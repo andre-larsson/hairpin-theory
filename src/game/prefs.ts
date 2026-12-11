@@ -8,8 +8,10 @@ import type { Store } from './best.ts';
 /** The field of view, as degrees more or fewer than the chase camera, the cockpit and the bonnet have from the
  *  picture's top to its bottom (camera.ts: 60° to 72° by the speed, 68° and 64°); the cameras beside the road in a
  *  replay keep theirs, which hold the car at one size. A picture's width follows its height by the window's shape, so
- *  a wider window sees more to the sides at each step. The steps are chosen. */
-export const FOV_STEPS: readonly number[] = [-20, -15, -10, -5, 0, 5, 10, 15, 20];
+ *  a wider window sees more to the sides at each step. Every whole degree from 20 fewer to 20 more, set on a slider
+ *  (menu.ts); until 2026-12-11 every 5°, which are among them, so a field of view kept then is read as it was. The
+ *  range is chosen. */
+export const FOV_STEPS: readonly number[] = Array.from({ length: 41 }, (_, i) => i - 20);
 /** The camera's shake, as a share of how far camera.ts turns the picture (SHAKE): none, then by quarters to half as
  *  far again. On a picture wider than 16:9 the camera turns it down further, by the width (camera.ts:
  *  shakeForWidth), so one setting holds as the window's shape changes. The steps are chosen. */

@@ -3,7 +3,7 @@
 // of random keys after which every state still makes sense.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { RALLIES } from '../src/game/rally.ts';
@@ -297,22 +297,22 @@ test('the camera\'s shake: a setting under the choice, by quarters from none to 
   assert.equal(pressMenu(between, 'right', idle).state.prefs.shake, 0.75); assert.equal(pressMenu(between, 'left', idle).state.prefs.shake, 0.5);
 });
 
-test('the field of view: a setting under the choice, by 5° from 20° fewer to 20° more, apart from the shake, which the choice and Esc leave alone', () => {
+test('the field of view: a setting under the choice, on a slider by the degree from 20° fewer to 20° more, apart from the shake, which the choice and Esc leave alone', () => {
   const s = to(openMenu(FIRST_CHOICE, false), 'fov'), row = focused(s);
   assert.equal(row.label, 'FOV'); assert.equal(row.group, 'Camera'); assert.equal(row.value, 'Standard'); assert.ok(row.steps);
-  assert.deepEqual(row.gauge, { steps: 9, at: 4, built: 4 });
+  assert.deepEqual(row.gauge, { steps: 41, at: 20, built: 20, slider: true });
   assert.match(screen(s).card.note, /field of view/);
   // the shake's row under it, in the same group
   assert.equal(screen(s).rows[screen(s).focus + 1]!.id, 'shake');
   // → to the end, where it stays; ← to the other end, where it stays; Enter and a click do what → does
   const right = (n: number): MenuState => keys(s, Array<MenuKey>(n).fill('right')).s;
-  assert.deepEqual([1, 2, 4, 5].map(n => focused(right(n)).value), ['+5°', '+10°', '+20°', '+20°']);
-  const narrow = keys(s, Array<MenuKey>(5).fill('left')).s;
-  assert.equal(focused(narrow).value, '\u221220°'); assert.equal(narrow.prefs.fov, -20); assert.deepEqual(focused(narrow).gauge, { steps: 9, at: 0, built: 4 });
-  assert.equal(keys(narrow, ['enter']).s.prefs.fov, -15); assert.equal(clickMenu(narrow, screen(narrow).focus, 0, idle).state.prefs.fov, -15);
-  assert.equal(clickMenu(s, screen(s).focus, -1, idle).state.prefs.fov, -5);
+  assert.deepEqual([1, 2, 20, 21].map(n => focused(right(n)).value), ['+1°', '+2°', '+20°', '+20°']);
+  const narrow = keys(s, Array<MenuKey>(21).fill('left')).s;
+  assert.equal(focused(narrow).value, '\u221220°'); assert.equal(narrow.prefs.fov, -20); assert.deepEqual(focused(narrow).gauge, { steps: 41, at: 0, built: 20, slider: true });
+  assert.equal(keys(narrow, ['enter']).s.prefs.fov, -19); assert.equal(clickMenu(narrow, screen(narrow).focus, 0, idle).state.prefs.fov, -19);
+  assert.equal(clickMenu(s, screen(s).focus, -1, idle).state.prefs.fov, -1);
   // it is not the choice, nor the shake: the same choice, the same line at the foot, and nothing for the page to do
-  const wide = right(2);
+  const wide = right(10);
   assert.equal(wide.prefs.fov, 10); assert.equal(wide.prefs.shake, s.prefs.shake); assert.equal(wide.choice, s.choice); assert.equal(choiceLine(wide.choice), choiceLine(s.choice));
   assert.deepEqual(keys(s, ['right', 'enter'], busy).acts, []);
   assert.equal(keys(wide, ['down', 'left']).s.prefs.fov, 10, 'the shake steps on its own');
@@ -321,9 +321,35 @@ test('the field of view: a setting under the choice, by 5° from 20° fewer to 2
   assert.equal(back.choice.car, was); assert.equal(back.prefs.fov, 10);
   // the menu opens on what the page kept; from a number between the steps, ← → go to the step past it
   assert.equal(focused(to(openMenu(FIRST_CHOICE, false, false, { fov: -10, shake: 1 }), 'fov')).value, '\u221210°');
-  const between = to(openMenu(FIRST_CHOICE, false, false, { fov: 7, shake: 1 }), 'fov');
+  const between = to(openMenu(FIRST_CHOICE, false, false, { fov: 7.5, shake: 1 }), 'fov');
   assert.equal(focused(between).gauge!.at, -1);
-  assert.equal(pressMenu(between, 'right', idle).state.prefs.fov, 10); assert.equal(pressMenu(between, 'left', idle).state.prefs.fov, 5);
+  assert.equal(pressMenu(between, 'right', idle).state.prefs.fov, 8); assert.equal(pressMenu(between, 'left', idle).state.prefs.fov, 7);
+});
+
+test('the field of view\'s slider: a press along it sets the degree nearest there, from any row, and a key held goes on only there', () => {
+  const hub = openMenu(FIRST_CHOICE, false), rows = screen(hub).rows, fov = rows.findIndex(r => r.id === 'fov'), shake = rows.findIndex(r => r.id === 'shake');
+  assert.equal(screen(hub).rows[screen(hub).focus]!.id, 'start');
+  // along the track, −20° at its left end and +20° at its right: the step nearest `share` of the way, 40 steps in all
+  for (const [share, want] of [[0, -20], [1, 20], [0.25, -10], [0.6, 4], [0.61, 4], [0.62, 5], [-1, -20], [2, 20]] as const) {
+    const r = slideMenu(hub, fov, share, idle);
+    assert.equal(r.state.prefs.fov, want, `at ${share}`); assert.equal(r.act, 'none');
+    assert.equal(screen(r.state).rows[screen(r.state).focus]!.id, 'fov', 'the keys go to the slider');
+    assert.equal(r.state.choice, hub.choice);
+  }
+  // in the middle, as it is: the keys go to it and nothing else changes
+  const mid = slideMenu(hub, fov, 0.5, idle).state;
+  assert.equal(mid.prefs, hub.prefs); assert.equal(focused(mid).id, 'fov');
+  // a row that does not slide: the keys go to it, and it keeps its setting
+  const s2 = slideMenu(hub, shake, 0.9, idle).state;
+  assert.equal(focused(s2).id, 'shake'); assert.equal(s2.prefs, hub.prefs);
+  // a key that the keyboard repeats: ← → on the slider go on; elsewhere it does nothing more
+  const on = to(hub, 'fov');
+  assert.equal(pressMenu(on, 'right', idle, true).state.prefs.fov, 1); assert.equal(pressMenu(on, 'left', idle, true).state.prefs.fov, -1);
+  assert.equal(pressMenu(on, 'down', idle, true).state, on); assert.equal(pressMenu(on, 'enter', idle, true).state, on);
+  const world = to(hub, 'world'), shaken = to(hub, 'shake');
+  assert.equal(pressMenu(world, 'right', idle, true).state, world, 'a held key does not run through the worlds');
+  assert.equal(pressMenu(shaken, 'left', idle, true).state, shaken, 'nor through the shake\'s steps');
+  assert.equal(pressMenu(shaken, 'left', idle).state.prefs.shake, 0.75, 'which a key pressed steps');
 });
 
 test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {

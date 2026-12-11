@@ -11,6 +11,8 @@ import { drawRoute } from './route.ts';
 export interface MenuActions {
   /** Row `row` was clicked: on its ◂ (−1) or its ▸ (1), or elsewhere (0). */
   click(row: number, part: -1 | 0 | 1): void;
+  /** Row `row`'s slider was pressed, or dragged over, `share` of the way along it (0 to 1). */
+  slide(row: number, share: number): void;
   /** A body on the chart of the worlds was clicked. */
   pick(id: string): void;
   /** The back button: as Esc. */
@@ -42,23 +44,52 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
   card.append(figure, cardTitle, cardSub, facts, lines, table, note);
   let shownRoute: Card['route'] | undefined, was = '';
+  // a slider pressed: it follows the pointer, held by the list, until the pointer lets go; its row is drawn again as
+  // it changes, so the track is found again at each move
+  let sliding: number | null = null;
+  const slideTo = (x: number): void => {
+    const track = sliding === null ? null : rows.querySelector<HTMLElement>(`.row[data-row="${sliding}"] .slider`);
+    if (sliding === null || !track) return;
+    const r = track.getBoundingClientRect();
+    on.slide(sliding, Math.min(1, Math.max(0, (x - r.left) / (r.width || 1))));
+  };
+  rows.addEventListener('pointerdown', e => {
+    const row = (e.target as HTMLElement).closest('.slider')?.closest<HTMLElement>('.row');
+    if (!row || e.button !== 0) return;
+    e.preventDefault();
+    sliding = Number(row.dataset.row);
+    rows.setPointerCapture(e.pointerId);
+    slideTo(e.clientX);
+  });
+  rows.addEventListener('pointermove', e => slideTo(e.clientX));
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) rows.addEventListener(end, () => { sliding = null; });
 
   const rowOf = (r: MenuRow, n: number, focus: boolean): HTMLButtonElement => {
     const b = make('button', ['row', focus ? 'focus' : '', r.current ? 'current' : '', r.off ? 'off' : '', r.action ? 'action' : ''].filter(Boolean).join(' '));
     b.type = 'button';
-    const value = make('span', 'value'), arrows = focus && r.steps && !r.off;
-    if (arrows) value.append(make('span', 'step', '◂'));
-    if (r.gauge) {
+    b.dataset.row = String(n);
+    // a slider keeps the room of its ◂ ▸ when it is not focused, so that it stays where it was pressed
+    const value = make('span', 'value'), arrows = r.steps && !r.off && (focus || !!r.gauge?.slider), arrow = (a: string): HTMLElement => make('span', focus ? 'step' : 'step unlit', a);
+    if (arrows) value.append(arrow('◂'));
+    if (r.gauge?.slider) {
+      // a track with a mark where it is set, filled from the step as built to it, and the step as built marked under
+      const g = make('span', 'gauge slider'), last = Math.max(1, r.gauge.steps - 1), at = r.gauge.at / last, built = r.gauge.built / last;
+      g.style.setProperty('--at', String(at)); g.style.setProperty('--built', String(built)); g.style.setProperty('--from', String(Math.min(at, built))); g.style.setProperty('--to', String(Math.max(at, built)));
+      g.append(make('i', 'fill'), make('i', 'built'), ...(r.gauge.at >= 0 ? [make('i', 'mark')] : []));
+      value.append(g);
+    } else if (r.gauge) {
       const g = make('span', 'gauge');
       for (let k = 0; k < r.gauge.steps; k++) g.append(make('i', [k === r.gauge.at ? 'lit' : '', k === r.gauge.built ? 'built' : ''].filter(Boolean).join(' ')));
       value.append(g);
     }
     value.append(make('span', 'text', r.value));
-    if (arrows) value.append(make('span', 'step', '▸'));
+    if (arrows) value.append(arrow('▸'));
     b.append(make('span', 'label', r.label), value);
     if (r.off) b.title = r.off;
     b.addEventListener('click', e => {
       b.blur();
+      // a press on a slider set it already (above)
+      if ((e.target as HTMLElement).closest('.slider')) return;
       const step = (e.target as HTMLElement).closest('.step');
       on.click(n, step ? (step.textContent === '◂' ? -1 : 1) : 0);
     });

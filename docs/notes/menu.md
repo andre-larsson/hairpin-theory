@@ -32,11 +32,15 @@ and while paused: the HUD (`hud.md`).
   day, each with what is chosen. ← → step through each where that makes sense (the five worlds as they are, a time
   trial's stages, the cars, the presets of the setup, the weather and the hours); Enter opens the row's screen. The
   card is the stage: its route, its length and ground, the car, the best time with it, and the world in one line.
-  Under them, headed Camera, FOV: the field of view of the cameras that follow the car, Standard and 5° to 20°
-  more or fewer from top to bottom, on a gauge of nine with Standard marked (`cameras-replays-ghosts.md`, The field
-  of view); and Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by quarters on a gauge
-  with 100% marked (The arm, the neck and the shake). Each is stepped with ← →, Enter or a click, and stops at its
-  ends. They are the page's and not the choice's (`src/game/prefs.ts`): the state holds them apart from what Esc
+  Under them, headed Camera, FOV: the field of view of the cameras that follow the car, Standard and 1° to 20°
+  more or fewer from top to bottom by the degree, on a slider with Standard marked (`cameras-replays-ghosts.md`,
+  The field of view); and Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by quarters on a
+  gauge with 100% marked (The arm, the neck and the shake). Each is stepped with ← →, Enter or a click, and stops at
+  its ends. The slider (since 2026-12-11, as the user asked: before it the field of view went by 5° on a gauge of
+  nine) is a track as long as the gauge of nine, filled from Standard to the degree set, with a mark there; a press
+  on it, or a drag along it, sets the degree nearest the pointer (`slideMenu`), and an arrow key held down goes on
+  by the keyboard's repeat, there only (`pressMenu`'s `repeat`: elsewhere a held key would run through the worlds,
+  building the picture for each). The gamepad's d-pad steps it a degree a press; it does not repeat. They are the page's and not the choice's (`src/game/prefs.ts`): the state holds them apart from what Esc
   puts back, the page keeps them in the browser's storage when they change, and the foot and the address do not
   change with them. The picture behind the menu takes the field of view as it steps, so the driver sees what it
   does (over a paused run, through the camera that was driving); the shake shows only in a hit. They are on the
@@ -120,13 +124,18 @@ cannot be driven, and a rally's stages to read only; the map's order and the cus
 recommendation that follows the world, an address that keeps a steep wing as the driver's own on the Moon, and the
 wing's gauge; a stage of your own; the camera's shake and the field of view (their steps and gauges, stopping at
 their ends, the choice, the foot and the other setting the same as one steps, kept through Esc on a screen that
-puts the choice back, opened on what the page kept, and from a number between the steps to the next); and 1500
+puts the choice back, opened on what the page kept, and from a number between the steps to the next); the field of
+view's slider (a press at a share of it sets the degree nearest there, from any row, past its ends at its ends, and
+on a row that does not slide only moves the keys; a held key goes on there only, not on the worlds or the shake);
+and 1500
 random keys and clicks, after each of which the screen has its focus on one of its rows, the stack is as deep as the
 screen, the choice resolves, a recommended preset is the recommendation, and the shake and the field of view are
 each one of their steps. `test/prefs.test.ts`: the two kept and read back at each pair of steps under one key; a
 first visit's where there is no store, nothing in it or not a step; and each read on its own, so a store from before
 the field of view (only the shake) keeps its shake, and one setting that is not a step leaves the other as it was
-kept. With an error put in on purpose each failed: the shake's step made through the choice, the row going round
+kept, the steps of 5° kept before the slider read back as they were. With an error put in on purpose each failed:
+a press on the slider cut down to a degree rather than to the nearest, a held key going on on every row; and before
+it, the shake's step made through the choice, the row going round
 past its ends, any number read back from the store; for the field of view, the step going round past its ends, a
 step that puts the shake back as it was on a first visit, any number read back, and one setting that is not a step
 dropping both.
@@ -172,7 +181,14 @@ at +10° and at −20° (the picture behind the menu, the camera going round the
 was cut to that), and at 390×844, where the row and its gauge fit (the card is under the list; its note there was not looked at). `npm run smoke`
 sets it to +10° over a run and sees the picture behind the menu 10° higher at once
 (`window.hairpin.fov()`), the two settings kept in the browser's storage as `{"fov":10,"shake":0.75}` with the foot
-and the address as they were, and the page loaded again opening with both.
+and the address as they were, and the page loaded again opening with both. Since the slider, the smoke sets +2° with
+→ →, then presses the mouse on the slider a quarter of the way along (−10°) and drags it to three quarters (+10°),
+and on the page loaded again puts it back to Standard with a press at its middle. The slider seen at 1280×720
+focused (+3°) and not (−7°, with its fill from Standard) and at 390×844 (+7°, the row as wide as the list): its
+track stood at the same place focused or not, at Standard and at +3° (134.9 px from the left at 1280×720), as it
+did not before its ◂ ▸ kept their room and its degrees a width as wide as "Standard". The smoke set it with the
+mouse and dragged it, and then timed out further on, on a machine loaded by another job; its last whole pass was
+before the slider.
 
 Fixed after a review: a struck row does not step (on Earth the set up row changed the best time's key); a number
 between the steps (`?mass=1.1`, `?gravity=4.2`) is shown and steps to the step past it; more air on a world with none
