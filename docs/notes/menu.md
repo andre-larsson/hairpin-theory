@@ -219,8 +219,8 @@ place of the line that was said at the message's place, over the car. Tests: `te
 world's card names a picture that is a file, 46 files and none besides), `test/assists.test.ts` (the panel's rows
 written out). Three errors put in on purpose each failed a test. Seen at 1280×720: the cars with the rear-wheel
 drive's picture on its card, the chart with the Moon's picture over its facts and the button under them in view, and
-the panel during the countdown with Traction High in lime; at 390×844 the panel lies over the car's tail (a phone
-has neither the keys nor a d-pad).
+the panel during the countdown with Traction High in lime; at 390×844 the panel is at the top on the left, over the
+sky and clear of the car (at the foot it lay over the car's tail).
 
 Not done:
 - A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).

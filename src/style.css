@@ -63,7 +63,7 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .aids .row > .on { border-left-color: var(--lime); }
 #hud .aids .row > .on b { color: var(--lime); }
 #hud .aids .hint { margin: 0.5rem 0 0 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; color: var(--frost); }
-@media (max-width: 700px) { #hud .aids { left: 1rem; } #hud .aids .row b { font-size: 1rem; } }
+@media (max-width: 700px) { #hud .aids { left: 1rem; top: 4.5rem; bottom: auto; } #hud .aids .row b { font-size: 1rem; } }
 #hud.replay .message { font-size: 1rem; text-transform: none; }      /* a replay's keys, which are many */
 #hud .speed { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: grid; grid-template: "kmh gear" auto "unit ." auto / auto auto; column-gap: 0.75rem; align-items: baseline; }
 #hud .kmh { grid-area: kmh; font-size: 3.4rem; line-height: 1; }
