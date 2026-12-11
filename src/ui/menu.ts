@@ -82,6 +82,9 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
     if (r.size) {
       // a tile: what it is, small; what it drives, large; a line under it, and a figure in its corner
       b.append(make('span', 'label', r.label), ...(r.tag ? [make('span', 'tag', r.tag)] : []), ...(r.value ? [make('span', 'value', r.value)] : []), ...(r.detail ? [make('span', 'detail', r.detail)] : []));
+      // a picture behind it, darkened at the foot, where its words are
+      const src = r.picture ? pictures[r.picture] ?? '' : '';
+      if (src) { b.classList.add('pictured'); b.style.backgroundImage = `linear-gradient(to top, rgb(8 16 22 / 0.92), rgb(8 16 22 / 0.35) 55%, rgb(8 16 22 / 0.1)), url("${src}")`; }
       b.addEventListener('click', () => { b.blur(); on.click(n, 0); });
       return b;
     }

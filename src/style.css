@@ -212,7 +212,10 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 /* the home's tiles: a wide one for what is driven next, the others two by two, and small ones at the foot. A tile says
    what it is, small, and what it drives, large; the tile the keys are on is lime, cut at a slant as the bar is */
 #menu.tiles > .body { grid-template-columns: minmax(0, 38rem) minmax(0, 1fr) 22rem; }
-#menu.tiles .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+#menu.tiles .rows { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
+#menu .row.tile { grid-column: span 3; }
+/* over the stages' tiles, three small ones on a line */
+#menu[data-screen="stage"] .row.tile.small { grid-column: span 2; padding: 0.5rem; }
 #menu .row.tile { display: grid; grid-template: "label tag" auto "value value" auto "detail detail" auto / minmax(0, 1fr) auto; align-content: start; gap: 0.25rem 1rem; height: auto; min-height: 6.5rem; padding: 1rem;
   background: color-mix(in srgb, var(--slate) 88%, transparent); }
 #menu .row.tile.wide { grid-column: 1 / -1; min-height: 7.5rem; }
@@ -227,6 +230,12 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 #menu .row.tile.focus { background: var(--lime); clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 100%, 0 100%); }
 #menu .row.tile.small.focus { clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); }
 #menu .row.tile.focus > span { color: var(--ink); }
+/* a tile with a picture (a stage): its words at the foot, over the picture; lit, it has a lime frame and name */
+#menu .row.tile.pictured { min-height: 8.5rem; align-content: end; background-size: cover; background-position: center; }
+#menu .row.tile.pictured .label { color: var(--frost); }
+#menu .row.tile.pictured.focus { clip-path: none; box-shadow: inset 0 0 0 0.2rem var(--lime); }
+#menu .row.tile.pictured.focus > span { color: var(--frost); }
+#menu .row.tile.pictured.focus .value { color: var(--lime); }
 #menu .row.tile:not(.focus):hover .value, #menu .row.tile.small:not(.focus):hover .label { color: var(--lime); }
 
 /* the card: what is focused, its figure, its facts and a note */

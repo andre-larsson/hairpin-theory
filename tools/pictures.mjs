@@ -1,10 +1,9 @@
 // The pictures of the stages on the menu's cards (src/pictures/): each taken by the game itself, in headless Chrome,
 // from the chase camera some way along the stage with nothing over the picture, and made a small JPEG.
 //
-//   npm run build && node tools/pictures.mjs [id …]
+//   npm run build && node tools/pictures.mjs [north-cut.moon …]
 //
-// With no id, all of them. The open stages are taken on Earth and the courses under a dome on the Moon, where the
-// dome is against a black sky; a landform on its own world. It needs google-chrome and ffmpeg. Look at each picture
+// With no id, all of them (some 42, ten minutes): every course on every world, and a landform on its own world. It needs google-chrome and ffmpeg. Look at each picture
 // after it is taken: where the car faces a bank or a tree, give the stage another place here.
 
 import { execFileSync } from 'node:child_process';
@@ -13,13 +12,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, 'src', 'pictures'), tmp = join(root, 'out', 'pictures');
-// the address of each: the stage by its number in the page's order (stage.ts: COURSES) or its landform, and the place
-const SHOTS = {
-  'north-cut': 'stage=0&at=1200', 'frost-line': 'stage=1&at=1200', 'ridge-road': 'stage=2&at=1200',
-  'crater-ring': 'stage=3&world=moon&car=electric&at=700', 'basalt-yard': 'stage=4&world=moon&car=electric&at=700',
-  'col-descent': 'stage=5&at=1200', 'mill-race': 'stage=6&at=1200', 'switchbacks': 'stage=7&at=1200',
-  'crater-rim': 'land=crater-rim&world=moon&car=electric&at=1200', 'dune-corridor': 'land=dune-corridor&world=titan&car=electric&at=1200',
-};
+// the address of each, named course.world: every course on every world (by its number in the page's order, stage.ts:
+// COURSES; 3 and 4 are the two under a dome), and a landform on its own world; in the electric car off Earth, which
+// runs everywhere
+const WORLDS = ['earth', 'moon', 'mars', 'titan', 'lhs1140b'];
+const COURSES = ['north-cut', 'frost-line', 'ridge-road', 'crater-ring', 'basalt-yard', 'col-descent', 'mill-race', 'switchbacks'];
+const SHOTS = {};
+for (const w of WORLDS) COURSES.forEach((id, i) => { SHOTS[`${id}.${w}`] = `stage=${i}&world=${w}${w === 'earth' ? '' : '&car=electric'}&at=${i === 3 || i === 4 ? 700 : 1200}`; });
+SHOTS['crater-rim.moon'] = 'land=crater-rim&world=moon&car=electric&at=1200';
+SHOTS['dune-corridor.titan'] = 'land=dune-corridor&world=titan&car=electric&at=1200';
 const asked = process.argv.slice(2), ids = asked.length ? asked : Object.keys(SHOTS);
 mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true });
 for (const id of ids) {

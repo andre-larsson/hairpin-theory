@@ -149,27 +149,36 @@ The third part, which ends what was proposed (see the two parts above), with ste
   `hairpin-theory/last` in the browser's storage), each time the menu drives a choice. A later visit opens on the
   home with it, so the wide tile drives it again with its best time. A run named by an address is not kept, nor a
   lesson.
-- The build is the car's (step 4 of the plan): under the four cars, "Your build" (what is not as built, "Power
-  125%", or "As built") opens a screen with Mass, Power, Tyres' grip, Reset and Done, with the car's card (its
-  power, mass and power per tonne move as they are set). The setup's screen has none of it. The keys on the row
-  choose nothing; Enter and Done on the build go back to what is driven, Esc to the cars, where Esc puts back what
-  was when the cars were opened, as on the map and the custom world. The hub's Car row says "· your build". The
-  build is still one for every car, as the choice holds it.
+- The build is a car of the driver's own (step 4 of the plan): under the four cars, a fifth, "Your car", which is
+  one of the four with its mass, its power and its tyres' grip built otherwise. Enter on it opens its screen: Based
+  on (← → through the cars that run here), Mass, Power, Tyres' grip, Reset and Done, with the car's card (its
+  power, mass and power per tonne move as they are set). The four are as built: choosing one leaves the driver's own
+  in the garage (the state's `garage`), and going back to the fifth row puts it on again. Not built yet, the row
+  says so, chooses nothing and is the way to the build of the car that is chosen. On a world whose air refuses the
+  car it is based on, it is struck with the reason. The hub's Car row says "Your car · Rear-wheel drive", and its
+  ← → go through the four as built and, once it is built, the driver's own. The setup's screen has none of it.
+  Enter and Done on the build go back to what is driven, Esc to the cars, where Esc puts back what was when the cars
+  were opened, as on the map and the custom world. An address still names a build as `?mass`, `?power` and `?grip`
+  on any car; the garage is the menu's, and is not kept between visits apart from the last drive.
 - A clear button to choose a world (step 4): the world's card has a lime button, "Choose Mars" (or "Set the custom
   world"), which does what Enter does; a screen's `confirm` says it, and only the map has one.
-- A picture of each stage (step 4): the stage's card has a picture of its course over its route, for every course
-  and landform (`src/pictures/`, ten JPEGs of 480×270, 220 kB in all), taken by the game itself with
-  `tools/pictures.mjs` (the chase camera some way along the stage, nothing over the picture; the open stages on
-  Earth, the domes and the crater on the Moon, the dunes on Titan). The picture is the course's on whatever world
-  is chosen: it does not follow the world, the weather or the car. The two courses under a dome show the dome. A
-  test track and a stage of the driver's own have none.
+- The stages as picture cards (step 4): a time trial's stages are tiles, two by two, each with a picture of its
+  course on the world that is chosen behind its name, and over the name what it is: Stage, On the Moon (a landform),
+  Under a dome, Your own, Test track. So the two under a dome say so on a picture of the dome. Over the tiles,
+  small: Direction, Length and Test ground, which Enter changes. The keys move in two directions and choose as they
+  go, as the list did; the card keeps the route and the best time. A rally's stages are rows to read, with the
+  stage's picture on the card. The pictures (`src/pictures/`, named `north-cut.moon.jpg`: every course on every
+  world and a landform on its own, 42 JPEGs of 480×270) are taken by the game itself with `tools/pictures.mjs`
+  (the chase camera some way along the stage, nothing over the picture, in the electric car off Earth). They follow
+  the world, not the weather, the hour or a custom world's air; a test track and a stage of the driver's own have
+  none.
 - A rally as a path: over the rows of a rally's hub, its list, its tyres, its service, its result and the pause over
   it, a strip of its stages in order with a service between the loops and the finish (`rallyPath` in
   `src/game/rally.ts`); what is driven has its time and a frost line, where the rally is now is lime, and the rest
   is ahead.
 - The aids while driving: the gamepad's d-pad goes through the anti-lock, the traction control and the steering
-  help (▴ ▾) and sets the one it is on a level down or up (◂ ▸); on the keys 1, 2 and 3 step each a level up and
-  from High round to Off (`stepAssist` in `src/game/assists.ts`, `quickAid` in `src/main.ts`). What is set is said
+  help, and the anti-lag where the engine has a turbo (▴ ▾), and sets the one it is on a level down or up (◂ ▸); on
+  the keys 1, 2 and 3 step each a level up and from High round to Off, and 4 turns the anti-lag on and off (`stepAssist` in `src/game/assists.ts`, `quickAid` in `src/main.ts`). What is set is said
   for 2.5 s under the picture ("Traction · Low"), is kept as the menu's is, and a run in which it changes keeps no
   best time, as from the pause. Not an overlay of rows: one line, so that nothing covers the road.
 
@@ -196,11 +205,10 @@ picture of a result after the first, Safari, a phone.
 
 Not done:
 - A drivable hub, unlocks and a voice in the menu were left out on purpose (the first proposal says why).
-- The stage's list is rows with a picture on the card, not a grid of picture cards.
-- The pictures do not follow the world chosen, and the cars' and the worlds' cards have none.
-- The build is one for all cars, not a fifth car in the list.
-- The aids while driving have no panel that stays up, and anti-lag is not among them.
-- The first visit's screen and the last drive were not tried over a real second visit by the user.
+- The cars' and the worlds' cards have no pictures, and a stage's picture does not follow the weather or the hour.
+- The driver's own car is one, and it is kept between visits only as part of the last drive.
+- The aids while driving have no panel that stays up.
+- Safari, a real phone and a real gamepad cannot be tried from here: the user's to see.
 
 ## The screens
 

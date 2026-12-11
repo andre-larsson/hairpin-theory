@@ -200,7 +200,7 @@ export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean
   return [
     ...(o.auto ? [] : [h('↑ ↓ ← →', 'drive, or WASD'), h('Space', 'handbrake'), h('R', 'back on the road')]),
     ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : [h('G', 'ghost')]),
-    ...(o.auto ? [] : [h('1 2 3', 'anti-lock, traction, steering help')]),
+    ...(o.auto ? [] : [h('1 2 3 4', 'anti-lock, traction, steering help, anti-lag')]),
     h('C', 'camera'), h('Z X', 'look aside, both behind'), h('P', 'pause'), h('M', 'sound'), h('Esc', 'menu'),
   ];
 }

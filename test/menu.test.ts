@@ -177,9 +177,10 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   const v = screen(s), open = [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES];
   assert.equal(v.id, 'stage');
   assert.equal(v.rows.length, 3 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1 + 3);
-  assert.deepEqual(v.rows.filter(r => r.group).map(r => r.group), ['Stages', 'Under a dome', 'Your own', 'Test tracks']);
-  assert.equal(v.rows[v.focus]!.label, 'NORTH CUT'); assert.ok(v.rows[v.focus]!.current);
-  s = keys(s, ['down', 'down']).s;
+  assert.deepEqual([...new Set(v.rows.slice(3).map(r => r.label))], ['Stage', 'On the Moon', 'Under a dome', 'Your own', 'Test track']);
+  assert.equal(v.rows[v.focus]!.value, 'NORTH CUT'); assert.ok(v.rows[v.focus]!.current);
+  // (the tiles stand two by two: down from the first is the third)
+  s = keys(s, ['down']).s;
   assert.equal(resolve(s.choice).def.id, open[2]!.id, 'moving chose it');
   assert.equal(screen(s).footer.split(' · ')[1], open[2]!.name, 'and the foot of the screen says so');
   const put = keys(s, ['back']).s;
@@ -187,22 +188,22 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   const kept = keys(s, ['enter']).s;
   assert.equal(kept.screen, 'hub'); assert.equal(resolve(kept.choice).def.id, open[2]!.id);
   // the direction steps, and the stage stays: Esc puts that back too
-  const back = keys(hub, ['enter', 'up', 'up', 'up', 'right']).s;
+  const back = keys(hub, ['enter', 'up', 'enter']).s;
   assert.equal(focused(back).value, 'Reverse'); assert.equal(resolve(back.choice).def.id, 'north-cut-reverse');
   // the length steps to the sprint, whose rows say its length; Esc puts that back too
-  const sprint = keys(hub, ['enter', 'up', 'up', 'right']).s;
+  const sprint = keys(hub, ['enter', 'up', 'right', 'enter']).s;
   assert.equal(focused(sprint).id, 'length'); assert.equal(focused(sprint).value, 'Sprint'); assert.equal(resolve(sprint.choice).def.id, 'north-cut-sprint');
-  assert.match(screen(sprint).rows.find(r => r.id === 'course:north-cut')!.value, /^2\.2 km/); assert.match(screen(sprint).rows.find(r => r.id === 'course:crater-ring')!.value, /^2\.6 km/);
+  assert.match(screen(sprint).rows.find(r => r.id === 'course:north-cut')!.detail, /^2\.2 km/); assert.match(screen(sprint).rows.find(r => r.id === 'course:crater-ring')!.detail, /^2\.6 km/);
   assert.match(screen(sprint).footer, /NORTH CUT SPRINT · 2\.2 km/);
   assert.equal(keys(sprint, ['back']).s.choice.short, false);
   // the test tracks, at the foot of the list, on the ground that the row above the list steps through
-  const ground = keys(hub, ['enter', 'up', 'right']).s;
+  const ground = keys(hub, ['enter', 'up', 'right', 'right', 'enter']).s;
   assert.equal(focused(ground).id, 'ground'); assert.equal(focused(ground).value, 'Regolith', 'this hub is on the Moon, whose loose ground is regolith'); assert.equal(ground.choice.ground, 'gravel');
-  const strip = keys(ground, ['up', 'up', 'up', 'up', 'up']).s;
+  const strip = keys(ground, ['down', 'down', 'down', 'down', 'down', 'down', 'left']).s;
   assert.equal(focused(strip).id, 'test:strip'); assert.ok(focused(strip).current); assert.equal(resolve(strip.choice).def.id, 'test-strip-gravel');
-  assert.match(focused(strip).value, /^1\.2 km · regolith/); assert.match(screen(strip).card.note, /100 km\/h/); assert.match(screen(strip).footer, /STRAIGHT · 1\.2 km of regolith/);
+  assert.match(focused(strip).detail, /^1\.2 km · regolith/); assert.match(screen(strip).card.note, /100 km\/h/); assert.match(screen(strip).footer, /STRAIGHT · 1\.2 km of regolith/);
   // a stage chosen after it leaves the test track
-  assert.equal(resolve(keys(strip, ['down', 'down', 'down', 'down', 'down', 'down']).s.choice).def.test, undefined);
+  assert.equal(resolve(keys(strip, ['up']).s.choice).def.test, undefined);
   // the lab, from the home: a part off, said on its tile, kept in the choice and in its address
   const lab = keys(to(openMenu(FIRST_CHOICE, false), 'lab'), ['enter', 'left']).s;
   assert.equal(lab.screen, 'lab'); assert.equal(focused(lab).id, 'damage'); assert.equal(focused(lab).value, 'Off'); assert.equal(lab.choice.lab, 'damage');
@@ -212,17 +213,17 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(keys(two, ['enter', 'right']).s.choice.lab, 'air');
   assert.equal(keys(back, ['back']).s.choice.reverse, false);
   // under a dome every car runs: the note says so
-  const dome = keys(hub, ['enter', ...down(open.length + 1)]).s;
+  const dome = keys(hub, ['enter', 'down', 'down', 'down', 'right']).s;
   assert.equal(resolve(dome.choice).def.id, 'crater-ring'); assert.match(screen(dome).card.note, /every car runs/);
   // the cars on the Moon: three struck with the reason; moving to one chooses nothing and the card says why
   let car = keys(to(openMenu(moon, false), 'car'), ['enter']).s;
   const cars = screen(car);
-  assert.deepEqual(cars.rows.map(r => r.id), [...VEHICLES.map(x => 'car:' + x.id), 'build']);
+  assert.deepEqual(cars.rows.map(r => r.id), [...VEHICLES.map(x => 'car:' + x.id), 'own']);
   assert.deepEqual(cars.rows.slice(0, -1).map(r => !!r.off), VEHICLES.map(x => x.id !== 'electric'));
   assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
-  // under the cars, the driver's build: the keys on it choose nothing, and its card is the car that is chosen
+  // under the cars, the driver's own: not built yet, it is the car that is chosen, as built
   car = keys(car, ['down']).s;
-  assert.equal(focused(car).id, 'build'); assert.equal(focused(car).value, 'As built'); assert.equal(car.choice.car, 'electric'); assert.equal(screen(car).card.title, VEHICLES.find(x => x.id === 'electric')!.name);
+  assert.equal(focused(car).id, 'own'); assert.equal(focused(car).value, 'Not built yet'); assert.equal(car.choice.car, 'electric'); assert.equal(screen(car).card.title, VEHICLES.find(x => x.id === 'electric')!.name);
   car = keys(car, ['down']).s;
   assert.equal(focused(car).id, 'car:rally-car'); assert.equal(car.choice.car, 'electric');
   assert.match(screen(car).card.note, /oxygen/);
@@ -395,8 +396,8 @@ test('a stage of your own: Enter on it opens its screen; its changes are kept, b
   const routes: string[] = [];
   const ctx: MenuContext = { ...idle, route: def => { routes.push(def.id); return null; } };
   let s = keys(to(openMenu(FIRST_CHOICE, false), 'stage', ctx), ['enter'], ctx).s;
-  // up from the first stage, past the three rows above the list and round to its foot: the test tracks, then the own stage
-  s = keys(s, ['up', 'up', 'up', 'up', 'up', 'up', 'up', 'enter'], ctx).s;
+  // down the first column of the tiles: three pairs of stages, the two under a dome, then the own stage
+  s = keys(s, ['down', 'down', 'down', 'down', 'enter'], ctx).s;
   assert.equal(s.screen, 'own'); assert.equal(s.choice.track, 'gravel');
   s = keys(s, ['down', 'right'], ctx).s;
   assert.equal(focused(s, ctx).label, 'Length'); assert.equal(s.choice.km, 6);
@@ -610,41 +611,76 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
   for (const id of ['home', 'hub', 'event', 'map', 'custom', 'stage', 'car', 'setup', 'assists', 'lab', 'school', 'options']) assert.ok(seen.has(id), `the walk came to ${id}`);
 });
 
-test('a stage\'s card names its picture: the course\'s, whichever way and however far; and there is a picture for each course', () => {
-  const st = keys(to(openMenu(FIRST_CHOICE, false), 'stage'), ['enter']).s;
-  assert.equal(screen(st).card.picture, 'north-cut');
-  for (const c of [{ ...FIRST_CHOICE, reverse: true }, { ...FIRST_CHOICE, short: true }, { ...FIRST_CHOICE, short: true, reverse: true }]) assert.equal(pictureOf(resolve(c).def), 'north-cut', resolve(c).def.id);
-  assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, world: 'moon', land: 'crater-rim' }).def), 'crater-rim');
-  assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, test: 'strip' }).def), ''); assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, track: 'gravel' }).def), '');
-  // a file for each course and landform, and none besides
+test('a time trial\'s stages are tiles, each with the picture of its course on the world chosen; there is a picture for each, and the domes say what they are', () => {
+  const st = keys(to(openMenu(FIRST_CHOICE, false), 'stage'), ['enter']).s, v = screen(st);
+  assert.ok(v.tiles); assert.equal(focused(st).id, 'course:north-cut'); assert.equal(focused(st).picture, 'north-cut.earth'); assert.equal(v.card.picture, undefined);
+  assert.deepEqual(v.rows.slice(0, 3).map(r => [r.id, r.size]), [['direction', 'small'], ['length', 'small'], ['ground', 'small']]);
+  assert.ok(v.rows.slice(3).every(r => r.size === 'tile')); assert.ok(v.rows.every(r => !r.group));
+  // what each is, on its tile: the two under a dome say so
+  assert.deepEqual(v.rows.filter(r => r.label === 'Under a dome').map(r => r.value), DOME_STAGES.map(d => d.name));
+  assert.deepEqual(v.rows.filter(r => r.label === 'Test track').length, 3); assert.equal(v.rows.find(r => r.id === 'own')!.picture, undefined);
+  // the keys move in two directions and choose as they go; Enter on the small tiles changes how the stages are driven
+  const right = keys(st, ['right']).s, down = keys(st, ['down']).s;
+  assert.equal(focused(right).id, v.rows[4]!.id); assert.equal(resolve(right.choice).def.id, v.rows[4]!.id.slice(7)); assert.equal(focused(down).id, v.rows[5]!.id);
+  const up = keys(st, ['up']).s;
+  assert.equal(focused(up).id, 'direction'); assert.equal(focused(keys(up, ['right']).s).id, 'length'); assert.equal(keys(up, ['right']).s.choice.reverse, false);
+  assert.equal(keys(up, ['enter']).s.choice.reverse, true); assert.equal(keys(up, ['enter']).s.screen, 'stage');
+  // on another world the pictures are that world's, and a landform's its own
+  const moon = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'stage'), ['enter']).s, mv = screen(moon);
+  assert.equal(focused(moon).picture, 'north-cut.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.picture, 'crater-rim.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.label, 'On the Moon');
+  for (const c of [{ ...FIRST_CHOICE, reverse: true }, { ...FIRST_CHOICE, short: true }, { ...FIRST_CHOICE, short: true, reverse: true }]) assert.equal(pictureOf(resolve(c).def, 'mars'), 'north-cut.mars', resolve(c).def.id);
+  assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, world: 'moon', land: 'crater-rim' }).def, 'titan'), 'crater-rim.moon');
+  assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, test: 'strip' }).def, 'earth'), ''); assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, track: 'gravel' }).def, 'earth'), '');
+  // a file for each course on each world and for each landform on its own, and none besides
   const files = readdirSync(new URL('../src/pictures/', import.meta.url)).map(f => f.replace(/\.jpg$/, '')).sort();
-  assert.deepEqual(files, [...COURSES, ...LAND_STAGES].map(d => d.id).sort());
-  // a rally's stages have theirs too
+  assert.deepEqual(files, [...WORLDS.flatMap(w => COURSES.map(d => `${d.id}.${w.id}`)), ...LAND_STAGES.map(d => `${d.id}.${d.world}`)].sort());
+  // every tile's picture on every world is one of them
+  for (const w of WORLDS) for (const r of screen(keys(to(openMenu({ ...FIRST_CHOICE, world: w.id, car: 'electric' }, false), 'stage'), ['enter']).s).rows) if (r.picture) assert.ok(files.includes(r.picture), r.picture);
+  // a rally's stages are rows to read, with the stage's picture on the card
   const rally = keys(to(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false), 'stage'), ['enter']).s;
-  assert.ok(files.includes(screen(rally).card.picture ?? ''));
+  assert.equal(screen(rally).tiles, false); assert.ok(files.includes(screen(rally).card.picture ?? ''));
 });
 
-test('the build is the car\'s: mass, power and grip on a screen under the cars, kept as they are set', () => {
-  const hub = to(openMenu(FIRST_CHOICE, false), 'car');
-  assert.equal(focused(hub).value, VEHICLES[0]!.name);
+test('a car of the driver\'s own: a fifth car, one of the four built otherwise, kept while a car as built is chosen', () => {
+  const hub = to(openMenu(FIRST_CHOICE, false), 'car'), first = VEHICLES[0]!, second = VEHICLES[1]!;
+  assert.equal(focused(hub).value, first.name);
+  // the fifth row opens the build, on the car it is based on
   const b = keys(hub, ['enter', 'up', 'enter']).s, v = screen(b);
-  assert.equal(v.id, 'build'); assert.deepEqual(v.rows.map(r => r.id), ['build:mass', 'build:power', 'build:grip', 'reset', 'done']);
-  assert.ok(v.rows.slice(0, 3).every(r => r.value === 'Standard' && r.gauge && r.gauge.at === r.gauge.built));
-  assert.equal(v.card.title, VEHICLES[0]!.name); assert.ok(v.card.note);
+  assert.equal(v.id, 'build'); assert.deepEqual(v.rows.map(r => r.id), ['based', 'build:mass', 'build:power', 'build:grip', 'reset', 'done']);
+  assert.equal(v.rows[0]!.value, first.name); assert.ok(v.rows.slice(1, 4).every(r => r.value === 'Standard' && r.gauge && r.gauge.at === r.gauge.built));
+  assert.equal(v.card.title, first.name);
   // the setup has none of it
   assert.ok(!screen(keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter']).s).rows.some(r => r.id.startsWith('build:')));
   // more power: the card's power is the car's as built times the step, and the best time's key is another
-  const more = keys(b, ['down', 'right']).s, kw = (c: typeof v.card): number => parseFloat(c.facts[0]!.value);
+  const more = keys(b, ['down', 'down', 'right']).s, kw = (c: typeof v.card): number => parseFloat(c.facts[0]!.value);
   assert.ok(more.choice.power > 1); assert.ok(Math.abs(kw(screen(more).card) / kw(v.card) - more.choice.power) < 0.01); assert.notEqual(resolve(more.choice).key, resolve(FIRST_CHOICE).key);
-  // Esc goes to the cars with it kept, and the row there and the hub's say so; Done goes to what is driven
-  const cars = keys(more, ['back']).s;
-  assert.equal(cars.screen, 'car'); assert.equal(focused(cars).id, 'build'); assert.equal(focused(cars).value, `Power ${Math.round(more.choice.power * 100)}%`);
-  const done = keys(more, ['down', 'down', 'down', 'enter']).s;
-  assert.equal(done.screen, 'hub'); assert.equal(done.choice.power, more.choice.power); assert.equal(focused(done).value, VEHICLES[0]!.name + ' · your build');
-  // choosing another car keeps the build, and Reset is the car as built
-  assert.equal(keys(cars, ['up', 'enter']).s.choice.power, more.choice.power);
-  const reset = keys(more, ['down', 'down', 'enter']).s;
+  // based on another car: the build stays
+  const other = keys(more, ['up', 'up', 'right']).s;
+  assert.equal(other.choice.car, second.id); assert.equal(other.choice.power, more.choice.power); assert.equal(screen(other).card.title, second.name);
+  // Done goes to what is driven, whose row says it is yours
+  const done = keys(other, ['up', 'enter']).s;
+  assert.equal(done.screen, 'hub'); assert.equal(focused(done).id, 'car'); assert.equal(focused(done).value, `Your car · ${second.name}`);
+  // the list: yours is the one chosen, and the four are as built; choosing one of them leaves yours in the garage
+  const cars = keys(done, ['enter']).s, rows = screen(cars).rows;
+  assert.equal(focused(cars).id, 'own'); assert.deepEqual(rows.map(r => r.current), [false, false, false, false, true]); assert.equal(rows[4]!.value, second.name);
+  const built = keys(cars, ['up', 'up', 'up']).s;
+  assert.equal(focused(built).id, 'car:' + second.id); assert.equal(built.choice.car, second.id); assert.deepEqual([built.choice.mass, built.choice.power, built.choice.grip], [1, 1, 1]);
+  assert.deepEqual(screen(built).rows.map(r => r.current), [false, true, false, false, false]); assert.equal(resolve(built.choice).key, resolve({ ...FIRST_CHOICE, car: second.id }).key);
+  const back = keys(built, ['down', 'down', 'down']).s;
+  assert.equal(focused(back).id, 'own'); assert.equal(back.choice.power, more.choice.power); assert.equal(back.choice.car, second.id);
+  // on the hub ← → go through the four as built and yours
+  const kept = keys(built, ['enter']).s, seen: string[] = [];
+  let h = kept;
+  for (let i = 0; i < 5; i++) { h = keys(h, ['right']).s; seen.push(focused(h).value); }
+  assert.deepEqual(seen, [VEHICLES[2]!.name, VEHICLES[3]!.name, `Your car · ${second.name}`, first.name, second.name]);
+  // Reset is the car as built: there is no car of your own then, and the hub's row goes through the four
+  const reset = keys(other, ['down', 'down', 'down', 'down', 'enter']).s;
   assert.equal(reset.screen, 'build'); assert.deepEqual([reset.choice.mass, reset.choice.power, reset.choice.grip], [1, 1, 1]);
+  assert.equal(screen(keys(reset, ['back']).s).rows[4]!.value, 'Not built yet');
+  // on the Moon a car of your own on an engine cannot be chosen
+  const moon = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'car'), ['enter']).s;
+  const struck = screen({ ...moon, garage: { car: first.id, mass: 1, power: 1.25, grip: 1 } }).rows[4]!;
+  assert.match(struck.off, /oxygen/);
 });
 
 test('a struck row does not step, a number between the steps goes to the step past it, and more air on a world with none is not a custom world', () => {
@@ -655,9 +691,9 @@ test('a struck row does not step, a number between the steps goes to the step pa
   assert.equal(clickMenu(setup, screen(setup).focus, 0, idle).state.choice.setUp, FIRST_CHOICE.setUp);
   assert.equal(resolve(pressMenu(setup, 'left', idle).state.choice).key, resolve(FIRST_CHOICE).key, 'the best time stays under its key');
   // an address's ?mass=1.1 is between 100% and 120%: the row says it, → is heavier and ← lighter
-  const heavy = keys(to(openMenu({ ...FIRST_CHOICE, mass: 1.1 }, false), 'car'), ['enter', 'up']).s;
-  assert.equal(focused(heavy).id, 'build'); assert.equal(focused(heavy).value, 'Mass 110%');
-  const mass = keys(heavy, ['enter']).s;
+  const heavy = keys(to(openMenu({ ...FIRST_CHOICE, mass: 1.1 }, false), 'car'), ['enter']).s;
+  assert.equal(focused(heavy).id, 'own'); assert.ok(focused(heavy).current);
+  const mass = keys(heavy, ['enter', 'down']).s;
   assert.equal(mass.screen, 'build'); assert.equal(focused(mass).id, 'build:mass'); assert.equal(focused(mass).value, '110%');
   assert.equal(pressMenu(mass, 'right', idle).state.choice.mass, 1.2); assert.equal(pressMenu(mass, 'left', idle).state.choice.mass, 1);
   // and ?gravity=4.2 is between 3.5 and 5

@@ -61,7 +61,7 @@ import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { ASSIST_KEYS, assistLine, assistOptions, assistText, stepAssist } from './game/assists.ts';
+import { ASSIST_KEYS, NO_TURBO, assistLine, assistOptions, assistText, stepAssist } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { createMeter, measureText, type Measure } from './game/measure.ts';
 import { LESSONS, barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
@@ -462,13 +462,22 @@ function boot(query: URLSearchParams): void {
   // steering help a level up, and from High to Off. What is set is said for a moment under the picture.
   let aidAt = 0;
   const quickAid = (code: string): boolean => {
-    const n = ASSIST_KEYS.length, digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(code);
+    // after the three aids, the anti-lag, where the car's engine has a turbo: on or off (the key 4)
+    const n = ASSIST_KEYS.length + (turbo() ? 1 : 0), digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), hint = device === 'pad' ? ' · ◂ ▸ level · ▴ ▾ aid' : '';
+    if (digit === 3 && !turbo()) { say(NO_TURBO, 2.5); return true; }
     if (digit >= 0) aidAt = digit;
     else if (code === 'AidPrev' || code === 'AidNext') aidAt = (aidAt + (code === 'AidPrev' ? n - 1 : 1)) % n;
-    const key = ASSIST_KEYS[aidAt]!;
+    aidAt = Math.min(aidAt, n - 1);
+    const key = ASSIST_KEYS[aidAt];
+    if (!key) {
+      if (digit >= 0) setPrefs({ ...prefs, antilag: prefs.antilag ? 0 : 1 });
+      else if (code === 'AidLess' || code === 'AidMore') setPrefs({ ...prefs, antilag: code === 'AidMore' ? 1 : 0 });
+      say(`Anti-lag · ${prefs.antilag ? 'On' : 'Off'}` + hint, 2.5);
+      return true;
+    }
     if (digit >= 0) setPrefs(stepAssist(prefs, key, 1, true));
     else if (code === 'AidLess' || code === 'AidMore') setPrefs(stepAssist(prefs, key, code === 'AidLess' ? -1 : 1));
-    say(assistLine(prefs, key) + (device === 'pad' ? ' · ◂ ▸ level · ▴ ▾ aid' : ''), 2.5);
+    say(assistLine(prefs, key) + hint, 2.5);
     return true;
   };
   const after = ({ state, act, lesson: asked }: MenuResult): void => {
@@ -601,7 +610,7 @@ function boot(query: URLSearchParams): void {
     // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
     if (code === 'Period' && paused && ticking()) { seconds += STEP; tick(STEP); stepped = true; if (rally) rallyStepped = true; return true; }
     if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF';      // nothing moves while it is paused
-    if (/^(Digit[123]|Aid(Prev|Next|Less|More))$/.test(code)) return (race.phase === 'run' || race.phase === 'countdown') && quickAid(code);
+    if (/^(Digit[1234]|Aid(Prev|Next|Less|More))$/.test(code)) return (race.phase === 'run' || race.phase === 'countdown') && quickAid(code);
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
     if (code === 'KeyF' && rally) {
@@ -774,8 +783,8 @@ function boot(query: URLSearchParams): void {
   // carries them and its service repairs them; and the screen that is open, as data (null with none): its id, its
   // title, the focused row's id, each row, the card and the foot
   const menuData = (s: Screen) => ({
-    id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, focus: s.rows[s.focus]?.id ?? '', running: behind(),
-    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size })),
+    id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, tiles: s.tiles, focus: s.rows[s.focus]?.id ?? '', running: behind(),
+    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size, picture: r.picture ?? '' })),
     card: { title: s.card.title, sub: s.card.sub, picture: s.card.picture ?? '', route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });

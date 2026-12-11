@@ -109,6 +109,15 @@ try {
       const here = m?.rows.some(r => r.id === id);
       if (m?.id === 'first') await keysIn('ArrowDown', 'Enter');
       else if (m?.id === 'home') { await keysIn('ArrowUp', 'ArrowUp', 'ArrowUp', ...TILES[here ? id : OPTIONS.includes(id) ? 'options' : 'free'], ...(here ? [] : ['Enter'])); if (here) return menu(); }
+      else if (here && m.tiles) {
+        // a grid of tiles (the stages): from its top left, along each line and down
+        await keysIn(...Array(12).fill('ArrowUp'), 'ArrowLeft', 'ArrowLeft');
+        for (let y = 0; y < 14; y++) {
+          for (let x = 0; x < 3; x++) { const t = await menu(); if (t?.focus === id) return t; await keysIn('ArrowRight'); }
+          await keysIn('ArrowLeft', 'ArrowLeft', 'ArrowDown');
+        }
+        break;
+      }
       else if (here) await keysIn('ArrowDown');
       else if (m?.id === 'pause') { await focusOn(OPTIONS.includes(id) ? 'options' : 'home'); await keysIn('Enter'); }
       else if (m?.id === 'options' || m?.id === 'assists') await keysIn('Escape');
@@ -206,6 +215,18 @@ try {
     // the gamepad's motors: the ground under the tyres buzzes while it drives; paused, nothing is asked of them
     const buzz = await evaluate('window.hairpin.rumble()');
     if (!(buzz.weak > 0 && buzz.weak <= 1 && buzz.strong >= 0)) problems.push('a gamepad drives and its motors are not asked for the ground: ' + JSON.stringify(buzz));
+    // the aids from the d-pad while it drives: ▾ goes to the traction control, ◂ sets it a level down, ▸ back
+    const dpad = async n => { await evaluate(`window.__pad.buttons[${n}] = { pressed: true, value: 1 }`); await sleep(700); await evaluate(`window.__pad.buttons[${n}] = { pressed: false, value: 0 }`); await sleep(700); };      // held over some frames: headless Chrome draws slowly
+    // (it goes on from the aid that was last set, round the four)
+    let onAid = '';
+    for (let i = 0; i < 4 && !/^Traction · Standard · /.test(onAid); i++) { const was = onAid; await dpad(13); onAid = await until('the d-pad down to go to an aid', async () => { const m = await cell('message'); return / · ◂ ▸ level · ▴ ▾ aid$/.test(m) && m !== was && m; }, 40); }
+    if (!/^Traction · Standard · /.test(onAid)) problems.push('the d-pad did not come to the traction control: ' + onAid);
+    await dpad(14);
+    const lowAid = await until('the d-pad left to set it lower', async () => { const m = await cell('message'); return /^Traction · Low/.test(m) && m; }, 40);
+    await dpad(15);
+    await until('the d-pad right to set it back', async () => /^Traction · Standard/.test(await cell('message')), 40);
+    if (!/◂ ▸ level · ▴ ▾ aid$/.test(onAid)) problems.push('the d-pad\'s line does not name its buttons: ' + onAid);
+    console.log(`pad    the d-pad while driving: "${onAid}", then "${lowAid}", and back`);
     await evaluate(`window.__pad.buttons[9] = { pressed: true, value: 1 }`);
     await until('Start to pause', async () => /^Paused/.test(await cell('message')), 20);
     // a gamepad drives: the brief is up, and the HUD names its buttons, not the keys
@@ -254,7 +275,12 @@ try {
     const round = [];
     for (let i = 0; i < 3; i++) { await press('Digit2', 50); round.push(await until('2 again', async () => { const m = await cell('message'); return /^Traction · /.test(m) && m !== (round.at(-1) ?? said) && m; }, 40)); }
     if (said !== 'Traction · High' || keptAid !== 3 || round.join() !== 'Traction · Off,Traction · Low,Traction · Standard' || JSON.parse(await evaluate(`localStorage.getItem('hairpin-theory/prefs')`))?.tc !== 2) problems.push(`the aids while driving are not as they should be: "${said}", kept ${keptAid}, then ${round.join()}`);
-    console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}`);
+    await press('Digit4', 52);
+    const lag = await until('4 for the anti-lag', async () => { const m = await cell('message'); return /^Anti-lag · /.test(m) && m; }, 40);
+    await press('Digit4', 52);
+    const lagOff = await until('4 again', async () => { const m = await cell('message'); return /^Anti-lag · /.test(m) && m !== lag && m; }, 40);
+    if (lag !== 'Anti-lag · On' || lagOff !== 'Anti-lag · Off') problems.push(`the anti-lag while driving is not as it should be: "${lag}", "${lagOff}"`);
+    console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}; 4: "${lag}", "${lagOff}"`);
     // the cameras' field of view and shake, the options' rows, over the run: → → makes the view 2° wider, and the
     // mouse pressed on its slider a quarter of the way along and dragged to three quarters 10° wider, which the
     // picture behind the menu takes at once (the run is still, so the chase camera's speed is too), and ← makes the
@@ -302,9 +328,9 @@ try {
     // a sprint: Length on the Stage screen; the footer and the stage's row say its name and its length; put back
     await focusOn('stage'); await keysIn('Enter');
     await until('the stages', async () => (await menu())?.id === 'stage', 20);
-    await keysIn('ArrowUp', 'ArrowUp', 'ArrowRight');      // from the stage that is chosen, the first of the list, Length is two rows above (Test ground is between)
+    await focusOn('length'); await keysIn('Enter');      // over the stages' tiles, small: Enter changes it
     const sprint = await until('Length at Sprint', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'length')?.value === 'Sprint' && m; }, 20);
-    if (!/NORTH CUT SPRINT · 2\.2 km/.test(sprint.footer) || !/^2\.2 km/.test(sprint.rows.find(r => r.id === 'course:north-cut').value)) problems.push('the sprint is not as it should be: ' + JSON.stringify(sprint));
+    if (!/NORTH CUT SPRINT · 2\.2 km/.test(sprint.footer) || !/^2\.2 km/.test(sprint.rows.find(r => r.id === 'course:north-cut').detail)) problems.push('the sprint is not as it should be: ' + JSON.stringify(sprint));
     console.log('sprint "' + sprint.footer + '"');
     await keysIn('ArrowRight', 'Escape');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
@@ -489,7 +515,7 @@ try {
     await focusOn('stage'); await keysIn('Enter');
     const rimMenu = await until('the stage screen on the Moon', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
     if (rimMenu.focus !== 'land:crater-rim' || !row(rimMenu, 'land:crater-rim')?.current) problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimMenu));
-    console.log(`land   the stages on the Moon: on "${row(rimMenu, rimMenu.focus)?.label}" of ${rimMenu.rows.length - 1}`);
+    console.log(`land   the stages on the Moon: on "${row(rimMenu, rimMenu.focus)?.value}" of ${rimMenu.rows.length - 1}`);
     if (landShot) await picture(landShot);
     // what the driver makes, from the address: a stage, a world and a build of the driver's own; the menu is on them;
     // then the stage's screen with the keys: a longer stage, back to the hub and drive
@@ -521,9 +547,9 @@ try {
     if (ownShot) await picture(ownShot.replace(/(\.\w+)$/, '-planet$1'));
     await focusOn('done'); await keysIn('Enter');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
-    // the build is the car's: under the cars, Your build
-    await focusOn('car'); await keysIn('Enter'); await focusOn('build');
-    if (row(await menu(), 'build')?.value !== 'Mass 120% · Power 150%') problems.push('the cars\' row of the build does not say it: ' + JSON.stringify(await menu()));
+    // the build is a car of the driver's own: under the four cars, Your car
+    await focusOn('car'); await keysIn('Enter'); await focusOn('own');
+    if (!row(await menu(), 'own')?.current || row(await menu(), 'own').value !== 'Electric') problems.push('the cars\' row of the driver\'s own car does not say it: ' + JSON.stringify(await menu()));
     await keysIn('Enter');
     const build = await until('the build\'s screen', async () => { const m = await menu(); return m?.id === 'build' && m; }, 20);
     if (ownShot) await picture(ownShot.replace(/(\.\w+)$/, '-build$1'));
