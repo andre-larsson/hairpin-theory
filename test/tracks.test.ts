@@ -23,7 +23,7 @@ const start = (surface: 'gravel' | 'tarmac' | 'snow', aids = true): Race => {
 test('how dark a mark is: loose ground is marked by a wheel that rolls and more by one that slides; a hard road only by rubber, dry', () => {
   for (const kind of ['gravel', 'snow', 'deepsnow', 'grass']) {
     const roll = markOf(kind, false, 0, 1, false), slide = markOf(kind, false, 8, 1, false);
-    assert.ok(roll > 0 && slide > roll * 2 && slide <= 0.45, `${kind}: ${roll}, ${slide}`);
+    assert.ok(roll > 0 && slide > roll * 2 && slide <= 0.6, `${kind}: ${roll}, ${slide}`);
     assert.equal(markOf(kind, false, 8, 1, true), slide, 'wet or dry');
   }
   assert.equal(markOf('gravel', false, 8, 1, false), MARK.gravel); assert.equal(markOf('gravel', false, 0, 1, false), MARK.gravel * MARK.rolling);

@@ -255,10 +255,11 @@ function boot(query: URLSearchParams): void {
   };
   const showStatus = (): void => {
     const able = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
-    const refused = run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
+    // (in a rally a car is refused if any stage refuses it: the air that has too little is not this stage's alone)
+    const refused = run.refused.size && run.choice.rally ? `An engine burns its fuel in the oxygen of the air, and on some of this rally's stages the air has too little: only the ${able.join(' and the ')} car runs it. ` : run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only the ${able.join(' and the ')} car runs here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
     if (lesson) { byId('status').textContent = `DRIVING SCHOOL · ${lesson.name} · ${lesson.task}` + (skill ? ' · the autopilot is driving' : ''); return; }
-    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + aboutRun(run) + (skill ? ' · the autopilot is driving' : '')
+    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + (rally ? legLine(run) : aboutRun(run)) + (skill ? ' · the autopilot is driving' : '')
       + (altered.length || run.choice.lab ? ` · for testing: ${[...altered, labWords(run.choice.lab)].filter(Boolean).join(', ')}; no best time is kept` : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */

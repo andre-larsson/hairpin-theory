@@ -357,19 +357,22 @@ nothing in sim or game changed, and the reference is as it was.
 - The wheels' marks (`src/render/tracks.ts`, drawn by `trackMaterial` in `gl.ts`): a ring of 8192 quads, one from
   each wheel each 0.3 m, 0.2 m wide, on the ground under the wheel's contact point, drawn as a darkening of the
   ground (black with the mark's strength as its share), thinner through haze and gone past 160 m. On loose ground
-  (gravel, snow, grass, a soil) a wheel that rolls leaves 0.4 of the darkest mark and one whose tread slides at 4 m/s
-  or more all of it (gravel 0.42 of the ground's light, snow 0.2, grass 0.3); on a hard road only a tread that slides
+  (gravel, snow, grass, a soil) a wheel that rolls leaves 0.45 of the darkest mark and one whose tread slides at 4 m/s
+  or more all of it (gravel 0.6 of the ground's light, snow 0.2, grass 0.35); on a hard road only a tread that slides
   leaves anything, rubber, from 1.5 m/s to 0.5 at 6 m/s under the tyre's full load, and nothing in the wet. Every
   number there is chosen.
 - The marks are the car's that is shown: the driver's, or the replay's. The ghost leaves none. They go when the
   stage is shown again and when the car is put more than 3 m away between two frames (a start, a reset, a replay
-  sought); a change of camera keeps them. The last 600 m or so are kept. One geometry is made once, so the count of
+  sought); at a snap of the camera (a reset however near, a change of camera) the marks stay and new ones do not
+  join them. The last 600 m or so are kept. One geometry is made once, so the count of
   what the graphics card holds does not grow (the smoke's memory check).
 - `test/tracks.test.ts`: the count of quads against the distance driven, each a tyre wide and ending under a wheel;
   none from a wheel that rolls on dry tarmac, rubber from locked wheels, none in the wet; the ring across its end.
 - Seen in headless Chrome at 1280×720 and 640×360: the gravel road before and after from the chase camera at
   `?at=1200` (it reads as loose stones with two swept lanes); two pressed lines behind the car on FROST LINE's snow;
-  no mark behind a car at 166 km/h on the tarmac test ground. On gravel the marks are faint against the stones. Not
+  no mark behind a car at 166 km/h on the tarmac test ground. On gravel the marks were first too faint against the stones (0.42, and 0.4 of it rolling) and were made
+  darker: two lines behind the car on the gravel test ground at 140 km/h. The open ground shows the road's lanes as
+  stripes, one pair each tile. Not
   seen: rubber from a slide on tarmac, the marks at night, from the seat, or in a replay.
 - Not done: the sound was left as it is (the grit, the roar and the rumble already differ by ground and rise with
   the slide; a change to them needs an ear); a mark's edge is hard; marks do not fill with snow or fade with age; the

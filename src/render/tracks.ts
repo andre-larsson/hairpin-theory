@@ -18,7 +18,7 @@ export const TRACK_HALF = 0.1, TRACK_LIFT = 0.025;
 export const TRACK_JUMP = 3;
 /** How much of the ground's light a mark takes at its darkest, by the ground; and on loose ground, the share of that
  *  which a wheel leaves by rolling alone. */
-export const MARK = { gravel: 0.42, snow: 0.2, grass: 0.3, rubber: 0.5, rolling: 0.4 } as const;
+export const MARK = { gravel: 0.6, snow: 0.2, grass: 0.35, rubber: 0.5, rolling: 0.45 } as const;
 
 export interface Tracks {
   /** Four corners a quad, x y z each; and how dark each corner is, 0 to 1. */

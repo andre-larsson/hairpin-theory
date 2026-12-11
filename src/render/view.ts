@@ -185,6 +185,8 @@ export function createView(canvas: HTMLCanvasElement): View {
         raiseDust(dust, f.car, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
         dustGeo.instanceCount = dust.drawn;
         dustGeo.getAttribute('inst').needsUpdate = true; dustGeo.getAttribute('depth').needsUpdate = true;
+        // (a car put back on the road, however near: its marks do not join those from before)
+        if (f.snap) tracks.state.fill(0);
         if (f.dt > 0) layTracks(tracks, f.car, wet);
         const fresh = takeFresh(tracks);
         if (fresh.length) {

@@ -169,8 +169,11 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
   Titan's whole stages (12 and 13 min each, at those worlds' speeds), so those two are their sprints; the electric
   car ended each stage with 0.70 to 0.88 of its charge. `test/rally.test.ts` holds that what each stage fixes is
   offered there, that one car runs every stage, and drives two stages of UNDER GLASS on two worlds.
-- Seen in headless Chrome: the Event screen's list and FIVE WORLDS' stages on the Stage screen, each with its world.
-  Not driven by hand; the tyres' screen for a loop on another world has not been looked at.
+- Seen in headless Chrome: the Event screen's list and FIVE WORLDS' stages on the Stage screen, each with its world;
+  UNDER GLASS from the end of its first stage (the Moon's dome) on to its second, which is shown and named as on Mars
+  under a dome, with no error. The status line said of FIVE WORLDS' first stage that Earth's air has too little
+  oxygen (the refusals are the rally's, not the stage's): it now says that some of the rally's stages have too little.
+  Not driven by hand.
 - Limits: a loop's tyres are chosen once though its stages may be on different worlds' ground (the screen lists
   them); the rivals' field is the same on every world; a rally of the driver's own is not there.
 
