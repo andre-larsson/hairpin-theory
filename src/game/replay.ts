@@ -186,7 +186,10 @@ export function createReplay(rec: Recording): Replay {
     let result: number | null = null;
     for (const e of rec.events) {
       if (e.tick > i) break;
-      if (e.event.type === 'split') splits.push(e.event.time); else if (e.event.type === 'finish') result = e.event.time;
+      // a split behind where the car was placed was not crossed (race.ts: passSplits): NaN in its place, so that the
+      // next one keeps its number
+      if (e.event.type === 'split') { while (splits.length < e.event.index - 1) splits.push(NaN); splits.push(e.event.time); }
+      else if (e.event.type === 'finish') result = e.event.time;
     }
     return { phase: PHASES[flag(rec, i, F_PHASE, 2)]!, count: Math.max(0, -clock), clock: Math.max(0, clock), progress: (car.s - from.st.startS) / len, splits, result, events, snap };
   };

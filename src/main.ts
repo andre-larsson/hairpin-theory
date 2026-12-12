@@ -336,7 +336,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
+    today: dayOf(new Date()), running: behind(), finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));

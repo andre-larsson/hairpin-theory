@@ -195,14 +195,16 @@ Since 2026-12-12 (the playtest's Q, "no goals, just to drive and practise the di
 setups"): a choice can be practice (`Choice.practice`, `?practice=1`; `practises` in `choice.ts`: not a rally's
 stage or the stage of the day's). A practice run keeps no best time and no ghost (it is `untimed` in `src/main.ts`),
 has no rivals (the race's are emptied, so a split says its time only and the finish no place), shows no best on the
-HUD and has no result: at the finish the message gives the time, and after the run-off Enter drives it again. The
-clock still runs, so that two setups can be timed against each other by eye. Paused, the menu has a Setup row: what
+HUD, on the card of what is driven or on the home's Drive tile, and has no result: at the finish the message gives the time, and after the run-off Enter drives it again. The
+clock still runs, so that two setups can be timed against each other by eye. Paused, the menu has a Setup row (main
+says when: `MenuContext.retune`, which a lesson's run over a practice choice is not): what
 is set there is kept on the pause (a time trial's pause puts the run's choice back), and as the run goes on (Resume or
 Esc) the run is built again for the new setup with the car where it was along the road, on its centre, with a
 countdown (`retune` and `practiceAt` in `main.ts`; after the finish it starts from the start); Restart stage starts it
 from the start with the new setup. Either is kept as the last drive and written to the address. A split behind the
 car where it starts is not said (`passSplits` in `race.ts`, which `?at` uses too: before, a run from along the stage
-said "Split 1 · 00:00.0" for each split behind it). Seen in headless Chrome at 1280×720 (`--eval` with keys sent to
+said "Split 1 · 00:00.0" for each split behind it). Such a split's time is NaN: the HUD shows no split for it,
+and the replay keeps the next one's number. Seen in headless Chrome at 1280×720 (`--eval` with keys sent to
 the page): with the autopilot 80.5 m along North Cut, the pause's rows (Resume, Restart stage, Setup, Assists, Options,
 Home), the springs a step stiffer, Esc back to the pause (Setup now "Your own"), Resume: a new car at 80.6 m, a
 countdown, no rivals, the address with `springs=1`; the preset As built in place of Recommended for Earth on Earth is

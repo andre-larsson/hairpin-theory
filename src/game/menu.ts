@@ -109,6 +109,9 @@ export interface MenuContext {
   running: boolean;
   /** Why the run behind the menu cannot start its stage again (a rally's stage is driven once), or '' where it can. */
   norestart?: string;
+  /** The run behind the menu is practice (choice.ts: practises; not a lesson's, whose choice is the driver's as it
+   *  was): the pause has its setup, which the run takes as it goes on. */
+  retune?: boolean;
   /** The best time kept under a key (best.ts), written as the page writes times, or ''. */
   best(key: string): string;
   /** The assists that the best time under a key was set with ("Standard", "TC Off · Anti-lag"), or '' where that
@@ -372,7 +375,8 @@ function driveLine(c: Choice): string {
  *  there comes back to its tile with the choice as it was. */
 function homeLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), events = eventItems(s, ctx);
-  const key = x ? rallyKeyOf(c) : r.key, best = ctx.best(key);
+  // practice keeps no best time, and its tile says none
+  const key = x ? rallyKeyOf(c) : r.key, best = practises(c) ? '' : ctx.best(key);
   /** Opens a screen from this tile, with an event chosen. */
   const to = (tile: string, screen: ScreenId, focus: string, e: EventItem | undefined): MenuResult => {
     const o = open({ ...s, focus: tile }, screen, focus).state;
@@ -450,7 +454,7 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: 'Back to the run, where it was.' }),
     line({ id: 'restart', label: 'Restart stage', off: ctx.norestart ?? '', enter: () => ({ state: s, act: 'restart' }), note: 'The stage again, from its start: this run ends.' }),
-    ...(practises(s.choice) ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Practice: the car goes on from where it is, set up anew, when the run goes on.' })] : []),
+    ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Practice: the car goes on from where it is, set up anew, when the run goes on.' })] : []),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'The cameras\' field of view and shake, and the gamepad\'s rumble.' }),
     line({ id: 'home', label: 'Main menu', enter: () => open(s, 'home', 'drive'), note: 'The run stays behind the menu, paused, until another starts.' }),
@@ -632,7 +636,7 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
   }
   return {
     title: r.def.name, sub: lengthOf(r.def, r.world.land) + (r.def.dome ? ' under a dome of Earth\'s air' : ''), route: ctx.route(r.def, r.world.land),
-    facts: [{ label: 'Car', value: r.base.name }, ...bestFacts(ctx, r.key, 'No time yet with this car')],
+    facts: [{ label: 'Car', value: r.base.name }, ...(practises(c) ? [] : bestFacts(ctx, r.key, 'No time yet with this car'))],
     // the briefing: the world in figures, and in a line what it does to the driving (a custom world has none written)
     lines: [world, ...(changed(c) || r.def.dome ? [] : [WORLD_LINES[r.home.id] ?? ''].filter(Boolean))], table: [], note: r.unoffered,
   };

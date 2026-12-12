@@ -807,6 +807,11 @@ test('practice: its tile opens what is driven as practice, Free drive against th
   const home = openMenu(FIRST_CHOICE, false), p = tile(home, 'practice');
   assert.equal(p.choice.practice, true); assert.equal(screen(p).title, 'Practice'); assert.equal(focused(p).id, 'start');
   assert.equal(screen(p).rows.find(r => r.id === 'mode')!.value, 'Practice');
+  // no best time is said for it: not on its card, nor on the home's tile that drives it
+  const timed: MenuContext = { ...idle, best: () => '04:12.3' };
+  assert.deepEqual(screen(p, timed).card.facts.map(f => f.label), ['Car']);
+  const back = openMenu({ ...FIRST_CHOICE, practice: true }, false), drive = screen(back, timed).rows[0]!;
+  assert.equal(drive.label, 'Drive'); assert.equal(drive.tag, ''); assert.match(drive.detail, /^Practice · /);
   assert.equal(tile(openMenu({ ...FIRST_CHOICE, practice: true }, false), 'free').choice.practice, false);
   // the address keeps it, and a rally or the stage of the day is not practice
   assert.ok(sameChoice(choiceOf(new URLSearchParams(paramsOf({ ...FIRST_CHOICE, practice: true }))), { ...FIRST_CHOICE, practice: true }));
@@ -817,17 +822,20 @@ test('practice: its tile opens what is driven as practice, Free drive against th
   assert.equal(tile(openMenu({ ...FIRST_CHOICE, practice: true }, false), 'rally').choice.practice, false, 'and is not practice');
   // the pause: the setup in practice only
   assert.equal(screen(openMenu(FIRST_CHOICE, true), busy).rows.some(r => r.id === 'setup'), false);
-  const paused = openMenu({ ...FIRST_CHOICE, practice: true }, true), rows = screen(paused, busy).rows.map(r => r.id);
+  // (main says whether the run behind is practice: a lesson's over a practice choice is not)
+  assert.equal(screen(openMenu({ ...FIRST_CHOICE, practice: true }, true), busy).rows.some(r => r.id === 'setup'), false);
+  const practising: MenuContext = { ...busy, retune: true };
+  const paused = openMenu({ ...FIRST_CHOICE, practice: true }, true), rows = screen(paused, practising).rows.map(r => r.id);
   assert.deepEqual(rows, ['resume', 'restart', 'setup', 'assists', 'options', 'home']);
   // springs a step stiffer, Done or Esc: back on the pause with it (a time trial's pause puts the run's back)
-  const setup = keys(to(paused, 'setup', busy), ['enter'], busy).s;
+  const setup = keys(to(paused, 'setup', practising), ['enter'], practising).s;
   assert.equal(setup.screen, 'setup');
-  const stiffer = keys(to(setup, 'tune:springs', busy), ['right'], busy).s;
+  const stiffer = keys(to(setup, 'tune:springs', practising), ['right'], practising).s;
   assert.equal(stiffer.choice.springs, paused.choice.springs + 1);
-  const done = keys(to(stiffer, 'done', busy), ['enter'], busy).s;
+  const done = keys(to(stiffer, 'done', practising), ['enter'], practising).s;
   assert.equal(done.screen, 'pause'); assert.equal(done.choice.springs, paused.choice.springs + 1);
-  assert.equal(pressMenu(stiffer, 'back', busy).state.choice.springs, paused.choice.springs + 1);
-  assert.equal(focused(done, busy).id, 'setup'); assert.deepEqual(keys(done, ['up', 'up', 'enter'], busy).acts, ['resume']);
+  assert.equal(pressMenu(stiffer, 'back', practising).state.choice.springs, paused.choice.springs + 1);
+  assert.equal(focused(done, practising).id, 'setup'); assert.deepEqual(keys(done, ['up', 'up', 'enter'], practising).acts, ['resume']);
   const trial = openMenu(FIRST_CHOICE, true), assists = keys(to(trial, 'assists', busy), ['enter'], busy).s;
   assert.ok(sameChoice(pressMenu({ ...assists, choice: { ...assists.choice, springs: 1 } }, 'back', busy).state.choice, FIRST_CHOICE));
 });

@@ -2,11 +2,11 @@
 // the race's clock and events come back with it, and nothing joins the two sides of a reset.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RESET_PENALTY, createRace, raceReset, raceStep, raceTime, type Race, type RaceEvent } from '../src/game/race.ts';
+import { RESET_PENALTY, createRace, passSplits, raceReset, raceStep, raceTime, type Race, type RaceEvent } from '../src/game/race.ts';
 import { clockAt, createRecording, createReplay, cutAt, record, type Recording } from '../src/game/replay.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH } from '../src/sim/environment.ts';
-import type { Car, Input, Seen } from '../src/sim/physics.ts';
+import { placeCar, type Car, type Input, type Seen } from '../src/sim/physics.ts';
 import type { Quat } from '../src/sim/util.ts';
 import { DOME_STAGES, type Stage } from '../src/sim/stage.ts';
 import { ELECTRIC } from '../src/sim/vehicle.ts';
@@ -165,4 +165,13 @@ test('the record keeps the yaw rate, for the testing mode: the car turns about i
     off += Math.abs(replay.yaw - turned); size += Math.abs(turned); checked++;
   }
   assert.ok(checked > 100 && off < 0.01 * size, `${checked} ticks, off by ${off / size} of the yaw rate`);
+});
+
+test('a run placed past split 1 replays its split 2 as split 2', () => {
+  const st = stage(), race = createRace(st, ELECTRIC, EARTH, { aids: true, auto: true }), driver = autopilot(0.9);
+  placeCar(race.car, st.startS + 0.4 * (st.finishS - st.startS), 0); passSplits(race);
+  const rec = createRecording(race.car);
+  for (let tick = 0; race.phase !== 'done' && tick < 40000; tick++) { raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP); record(rec, race); race.events.length = 0; }
+  const splits = createReplay(rec).seek(rec.ticks - 1).splits;
+  assert.equal(splits.length, 2); assert.ok(Number.isNaN(splits[0])); assert.equal(splits[1], race.result!.splits[1]);
 });

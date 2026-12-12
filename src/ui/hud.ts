@@ -202,8 +202,9 @@ export function statusOf(car: Car): StatusLine[] {
  *  the best run before this one. */
 export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = ''): Hud {
   const car = race.car, result = race.result, clock = raceTime(race);
-  // the last split, or at the finish the time, against the same point of the best run
-  const i = race.splits.length, at = result ? result.time : race.splits[i - 1], than = result ? best?.time : best?.splits[i - 1];
+  // the last split, or at the finish the time, against the same point of the best run; a split that was behind the
+  // car where it was placed has no time (race.ts: passSplits), and none is shown
+  const i = race.splits.length, last = result ? result.time : race.splits[i - 1], at = Number.isNaN(last) ? undefined : last, than = result ? best?.time : best?.splits[i - 1];
   const first = race.called[0], next = race.called[1];
   return {
     replay: false, count: countOf(race.phase, race.count, race.time),

@@ -108,7 +108,7 @@ try {
       if (m?.focus === id) return m;
       const here = m?.rows.some(r => r.id === id);
       if (m?.id === 'first') await keysIn('ArrowDown', 'Enter');
-      else if (m?.id === 'home') { await keysIn('ArrowUp', 'ArrowUp', 'ArrowUp', ...TILES[here ? id : OPTIONS.includes(id) ? 'options' : 'free'], ...(here ? [] : ['Enter'])); if (here) return menu(); }
+      else if (m?.id === 'home') { await keysIn('ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', ...TILES[here ? id : OPTIONS.includes(id) ? 'options' : 'free'], ...(here ? [] : ['Enter'])); if (here) return menu(); }
       else if (here && m.tiles) {
         // a grid of tiles (the stages): from its top left, along each line and down
         await keysIn(...Array(12).fill('ArrowUp'), 'ArrowLeft', 'ArrowLeft');

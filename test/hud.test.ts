@@ -179,3 +179,12 @@ test('at the finish the place among the rivals, and none where there are none (p
   r.result = { ...r.result, standings: [{ name: 'YOU', time: 300, you: true }] };
   assert.equal(hudOf(r, '', false, null).call, '');
 });
+
+test('a split behind a car placed along the stage shows nothing, and the next shows its own number', () => {
+  const r = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
+  r.splits.push(NaN);
+  const best = { time: 300, splits: [100, 200] };
+  assert.equal(hudOf(r, '', false, best).split, null);
+  r.splits.push(150);
+  assert.deepEqual(hudOf(r, '', false, best).split, { label: 'Split 2', time: '02:30.0', delta: '−50.0', ahead: true });
+});
