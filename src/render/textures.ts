@@ -95,12 +95,24 @@ export function makeTextures(): Textures {
     c = add(c, (grain(x >> 1, y >> 1, 25) - 0.5) * 8);
     return grain(x, y, 26) > 0.975 ? [250, 252, 255] : c;
   });
+  // Tarmac, since the playtest of 2026-12-12 (a repair as a round dark patch showed in every 6.4 m tile, down the
+  // middle, and the cracks were the lines where a noise crossed a level, so they closed into loops): the binder with
+  // slow streaks along the road, the aggregate showing as single texels, the wheel paths a little darker where the
+  // binder is pressed up; cracks as a road has them, each a line that waves and is open only in stretches: a seam a
+  // little off the middle, where two passes of the paver met, one along each edge, and a short one across, which the
+  // road's tiles mirror to either side. Anything that stands out shows in every tile, so nothing here does much.
+  const crackAt = (d: number, half: number): number => 1 - smooth(half, half + 0.9, Math.abs(d));
   px(L.TARMAC, (x, y) => {
-    const t = Math.abs(x / S - 0.5), track = Math.exp(-Math.pow((t - 0.2) / 0.08, 2));
-    let c = mix([80, 83, 88], [100, 102, 106], track * 0.8 + (pn(x, y, 4, 27) - 0.5) * 0.5);
-    c = add(c, (grain(x, y, 28) - 0.5) * 22);
-    if (Math.abs(pn(x, y, 8, 29) - 0.5) < 0.012) c = add(c, -30);                       // cracks
-    if (pn(x, y, 2, 30) > 0.78) c = add(c, -12);                                         // a darker repair
+    const u = x / S, t = Math.abs(u - 0.5);
+    let c: RGB = add([92, 94, 98], (pn(x * 4, y, 8, 61) - 0.5) * 10 + (pn(x, y, 4, 62) - 0.5) * 8);
+    const wheel = Math.exp(-Math.pow((t - 0.13) / 0.06, 2)) + Math.exp(-Math.pow((t - 0.37) / 0.06, 2));
+    c = add(c, (grain(x, y, 63) - 0.5) * (24 - 8 * wheel) - 9 * wheel);
+    if (grain(x, y, 64) > 0.955 - 0.04 * smooth(0.3, 0.45, t)) c = add(c, 12 + 16 * grain(x, y, 65));
+    const seam = crackAt(x - (S * 0.5 + 3 + (pn(7, y, 8, 66) - 0.5) * 7), 0.4) * smooth(0.42, 0.55, pn(3, y, 4, 67));
+    const left = crackAt(x - (S * 0.07 + (pn(11, y, 8, 68) - 0.5) * 6), 0.3) * smooth(0.4, 0.55, pn(5, y, 4, 70));
+    const right = crackAt(x - (S * 0.93 + (pn(13, y, 8, 69) - 0.5) * 6), 0.3) * smooth(0.4, 0.55, pn(9, y, 4, 71));
+    const across = crackAt(y - (S * 0.3 + (pn(x, 17, 8, 72) - 0.5) * 8), 0.3) * smooth(0.56, 0.6, u) * smooth(0.8, 0.74, u) * 0.6;
+    c = mix(c, [46, 47, 50], Math.max(seam, left, right, across) * 0.75);
     return mix(c, [124, 122, 112], smooth(0.43, 0.5, t + (grain(x >> 1, y >> 1, 31) - 0.5) * 0.04));
   });
   px(L.SNOWROCK, (x, y) => mix(rock(x, y, 32), [226, 232, 240], smooth(0.42, 0.5, pn(x, y, 4, 36) * 0.7 + pn(x, y, 16, 37) * 0.3)));

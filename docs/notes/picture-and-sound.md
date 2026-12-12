@@ -507,5 +507,14 @@ nothing in sim or game changed, and the reference is as it was.
   already, is twice as long. What it costs a graphics card was not measured.
 - Not done: the sound was left as it is (the grit, the roar and the rumble already differ by ground and rise with
   the slide; a change to them needs an ear); a mark's edge is hard; marks do not fill with snow or fade with age; the
-  snow and tarmac textures are as they were.
+  snow texture is as it was.
+- Tarmac (the playtest of 2026-12-12: dark round patches down the middle of the road, again and again, and drawn
+  loops on it). The patches were a "repair", where a noise of two cells to the tile passed 0.78, so one showed in
+  every 6.4 m tile; the loops were the cracks, drawn where a noise of eight cells crossed 0.5, a level line that closes
+  on itself. Seen by drawing the texture alone, tile after tile as the road lays it. Now (`L.TARMAC` in
+  `src/render/textures.ts`): the binder with slow streaks along the road, the aggregate as single texels, the wheel
+  paths a little darker, and cracks as roads have them, each a line that waves and is open only in stretches: a seam a
+  little off the middle, where two passes of the paver met, one along each edge, and a short one across that the
+  tiles mirror to either side. Since whatever stands out shows in every tile, nothing does much. Seen in headless
+  Chrome on ridge-road at 900 m (1280x720). Not done: patches, potholes and a road's wear that changes along a stage.
 
