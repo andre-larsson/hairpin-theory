@@ -16,14 +16,14 @@ import { STEP } from './stepper.ts';
 const POS = 0, Q = 3, VEL = 7, STEER = 10, THROTTLE = 11, BRAKE = 12, RPM = 13, BOOST = 14, GEAR = 15, SHIFT = 16, DAMAGE = 17, COOLANT = 18, CHARGE = 19, PACK = 20,
   MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, WHEELS = 31;
 // for each wheel
-const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, PER_WHEEL = 6;
+const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, SINK = 6, PER_WHEEL = 7;
 const ROW = WHEELS + 4 * PER_WHEEL;
 // The flags: a bit for each wheel on the ground (from 0) and for each flat tyre (from 4), two bits for the zone under
 // each wheel (from 8), the start line's hold, the handbrake, a cut (the car was put somewhere since the tick before),
 // and two bits for the race's phase.
 const F_CONTACT = 0, F_FLAT = 4, F_ZONE = 8, F_HOLD = 16, F_HANDBRAKE = 17, F_CUT = 18, F_PHASE = 19;
 const PHASES: readonly RacePhase[] = ['countdown', 'run', 'finish', 'done'];
-/** The ticks in one block of the record, and the most a record holds: twenty minutes (16 MB). A longer run's replay
+/** The ticks in one block of the record, and the most a record holds: twenty minutes (17 MB). A longer run's replay
  *  ends there. */
 const BLOCK = 3600, MOST = 72000;
 
@@ -71,7 +71,7 @@ export function record(rec: Recording, race: Race): void {
   rec.clocks[rec.clocks.length - 1]![at] = race.phase === 'countdown' ? -race.count : race.result ? race.result.time : race.time + race.penalty;
   c.wheel.forEach((w, i) => {
     const p = o + WHEELS + i * PER_WHEEL;
-    r[p + COMP] = w.comp; r[p + ANGLE] = w.angle; r[p + LOAD] = w.load; r[p + SLIP] = w.slip; r[p + SLIP_X] = w.slipX; r[p + SLIP_Y] = w.slipY;
+    r[p + COMP] = w.comp; r[p + ANGLE] = w.angle; r[p + LOAD] = w.load; r[p + SLIP] = w.slip; r[p + SLIP_X] = w.slipX; r[p + SLIP_Y] = w.slipY; r[p + SINK] = w.sink;
     flags |= (w.contact ? 1 : 0) << (F_CONTACT + i) | (c.parts.flat[i]! > 0 ? 1 : 0) << (F_FLAT + i) | (w.zone & 3) << (F_ZONE + 2 * i);
   });
   r[o + FLAGS] = flags;
@@ -137,7 +137,7 @@ export interface Replay {
 export function createReplay(rec: Recording): Replay {
   const from = rec.car, last = Math.max(0, rec.ticks - 1), first = Math.max(0, Math.min(last, rec.goTick < 0 ? 0 : rec.goTick - Math.round(1 / STEP)));
   const wheel = (w: Car['wheel'][number]): SeenWheel => ({
-    lx: w.lx, lz: w.lz, front: w.front, free: w.free, rest: w.rest, comp: w.rest, angle: 0, omega: 0, load: 0, contact: false, zone: 0, slip: 0, slipX: 0, slipY: 0, cpx: 0, cpy: 0, cpz: 0,
+    lx: w.lx, lz: w.lz, front: w.front, free: w.free, rest: w.rest, comp: w.rest, angle: 0, omega: 0, load: 0, contact: false, zone: 0, slip: 0, slipX: 0, slipY: 0, cpx: 0, cpy: 0, cpz: 0, sink: 0,
   });
   const car: Seen = {
     st: from.st, spec: from.spec, tyre: from.tyre, ground: from.ground, rideH: from.rideH,
@@ -171,7 +171,7 @@ export function createReplay(rec: Recording): Replay {
     const w0 = j > i ? i : Math.max(0, i - 1), w1 = j > i ? j : i, R = car.spec.R;
     car.wheel.forEach((wh, k) => {
       const p = WHEELS + k * PER_WHEEL;
-      wh.comp = n(p + COMP); wh.angle = n(p + ANGLE); wh.load = n(p + LOAD); wh.slip = n(p + SLIP); wh.slipX = n(p + SLIP_X); wh.slipY = n(p + SLIP_Y);
+      wh.comp = n(p + COMP); wh.angle = n(p + ANGLE); wh.load = n(p + LOAD); wh.slip = n(p + SLIP); wh.slipX = n(p + SLIP_X); wh.slipY = n(p + SLIP_Y); wh.sink = n(p + SINK);
       wh.omega = w1 > w0 && !cutAt(rec, w1) ? (num(rec, w1, p + ANGLE) - num(rec, w0, p + ANGLE)) / STEP : 0;
       wh.contact = flag(rec, i, F_CONTACT + k) === 1; wh.zone = flag(rec, i, F_ZONE + 2 * k, 2);
       // where it meets the ground: under its hub by its radius, which is near enough for the dust it throws

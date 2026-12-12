@@ -280,7 +280,7 @@ size, a result of 64.1 s is 64.09999, which the HUD shows as a tenth less than t
 calls it after `raceStep` and before it empties the race's events, which the record
 keeps with their ticks. A reset is a cut: the row of the tick in which the race said "reset" (the driver's own
 comes between two ticks and is read in the next) is marked, and nothing joins it to the row before. A record holds
-20 minutes (16 MB) and then stops; it ends at the result, since the parked car after it is not kept.
+20 minutes (17 MB since each wheel's sinkage into a soil joined the row, 2026-12-12) and then stops; it ends at the result, since the parked car after it is not kept.
 
 Why places and not inputs: see Determinism in AGENTS.md. A record made from inputs would also be lost with every
 change to the driving.

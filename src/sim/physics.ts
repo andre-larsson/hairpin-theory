@@ -131,7 +131,7 @@ export interface Car {
 /** What the picture and the sound read of a car, and no more: a car that drives is one, and so is a car that a replay
  *  shows from its record (game/replay.ts), which must fill every field here. What draws or sounds a car takes this, so
  *  that a field it starts to read has to be named here, and the replay has to say where it gets it. */
-export type SeenWheel = Pick<Wheel, 'lx' | 'lz' | 'front' | 'free' | 'rest' | 'comp' | 'angle' | 'omega' | 'load' | 'contact' | 'zone' | 'slip' | 'slipX' | 'slipY' | 'cpx' | 'cpy' | 'cpz'>;
+export type SeenWheel = Pick<Wheel, 'lx' | 'lz' | 'front' | 'free' | 'rest' | 'comp' | 'angle' | 'omega' | 'load' | 'contact' | 'zone' | 'slip' | 'slipX' | 'slipY' | 'cpx' | 'cpy' | 'cpz' | 'sink'>;
 export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos' | 'q' | 'vel' | 'right' | 'up' | 'fwd' | 'steerAngle' | 'throttle' | 'brake' | 'handbrake'
   | 'gear' | 'shiftT' | 'rpm' | 'boost' | 'hold' | 'damage' | 'hint' | 's' | 'speed' | 'speedF' | 'air' | 'onGround' | 'motorTemp' | 'charge' | 'packTemp'>
   & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant'> };

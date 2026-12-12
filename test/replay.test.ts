@@ -23,7 +23,7 @@ const seen = (c: Car): Seen => structuredClone({
   rpm: c.rpm, boost: c.boost, hold: c.hold, damage: c.damage, hint: c.hint, s: c.s, speed: c.speed, speedF: c.speedF, air: c.air, onGround: c.onGround, motorTemp: c.motorTemp, charge: c.charge,
   packTemp: c.packTemp, rideH: c.rideH, parts: { flat: c.parts.flat, rearToe: c.parts.rearToe, coolant: c.parts.coolant },
   wheel: c.wheel.map(w => ({ lx: w.lx, lz: w.lz, front: w.front, free: w.free, rest: w.rest, comp: w.comp, angle: w.angle, omega: w.omega, load: w.load, contact: w.contact, zone: w.zone, slip: w.slip,
-    slipX: w.slipX, slipY: w.slipY, cpx: w.cpx, cpy: w.cpy, cpz: w.cpz })),
+    slipX: w.slipX, slipY: w.slipY, cpx: w.cpx, cpy: w.cpy, cpz: w.cpz, sink: w.sink })),
 }) as unknown as Seen;
 
 /** A whole race by the autopilot with its record; `resetAt` are the ticks before which the driver asks to be put back. */
@@ -70,7 +70,7 @@ test('a replay shows the car as it was at each tick', () => {
       const x = was.wheel[i]!, name = `${at} wheel ${i}`;
       assert.deepEqual([w.lx, w.lz, w.front, w.free, w.rest, w.contact, w.zone], [x.lx, x.lz, x.front, x.free, x.rest, x.contact, x.zone], name);
       near(w.comp, x.comp, 1e-6, name + ' comp'); near(w.angle, x.angle, 5e-3, name + ' angle'); near(w.load / (x.load || 1), x.load ? 1 : 0, 1e-5, name + ' load');
-      near(w.slip, x.slip, 1e-4 * (1 + Math.abs(x.slip)), name + ' slip'); near(w.slipX, x.slipX, 1e-4 * (1 + Math.abs(x.slipX)), name + ' slipX'); near(w.slipY, x.slipY, 1e-4 * (1 + Math.abs(x.slipY)), name + ' slipY');
+      near(w.slip, x.slip, 1e-4 * (1 + Math.abs(x.slip)), name + ' slip'); near(w.slipX, x.slipX, 1e-4 * (1 + Math.abs(x.slipX)), name + ' slipX'); near(w.slipY, x.slipY, 1e-4 * (1 + Math.abs(x.slipY)), name + ' slipY'); near(w.sink, x.sink, 1e-6, name + ' sink');
       // it turns as fast as its angle changes over the tick that follows: the wheel's speed, but for what it gains in a tick
       near(w.omega, x.omega, 3 + 0.05 * Math.abs(x.omega), name + ' omega');
       // where it meets the ground: the record keeps no such point, and the replay puts it under the hub

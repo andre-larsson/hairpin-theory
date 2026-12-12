@@ -20,7 +20,12 @@ export const TRACK_JUMP = 3;
  *  which a wheel leaves by rolling alone. */
 // (2026-12-11, after the user saw them: a wheel that rolls only disturbs the ground, a tenth of its light on gravel
 // where it was a quarter; the dark marks are a slide's)
-export const MARK = { gravel: 0.4, snow: 0.28, grass: 0.3, rubber: 0.5, rolling: 0.25 } as const;
+export const MARK = { gravel: 0.4, snow: 0.28, grass: 0.3, rubber: 0.5, rolling: 0.25, rut: 0.5 } as const;
+/** On soft ground (a soil) a wheel leaves a rut as deep as it sank (Wheel.sink), whose walls keep the light from it: its
+ *  mark is at least MARK.rut times its depth over RUT_DEEP, m (2026-12-12, when the user saw the wheels roll over the
+ *  regolith as over a road: chosen). And it is laid over the rut, at the ground's top, which the picture draws: at its
+ *  bottom it lay under the land wherever the wheel had sunk deeper than the mark's lift. */
+export const RUT_DEEP = 0.06;
 
 export interface Tracks {
   /** Four corners a quad, x y z each; and how dark each corner is, 0 to 1. */
@@ -46,12 +51,14 @@ export function createTracks(): Tracks {
 export function clearTracks(t: Tracks): void { t.shade.fill(0); t.pos.fill(0); t.next = 0; t.laid = 0; t.first = 0; t.fresh = 0; t.all = true; t.state.fill(0); t.seen = false; }
 
 /** How dark a mark a wheel leaves: `kind` the ground under it, `soil` that it is soft ground, `slide` how fast its
- *  tread slides over the ground, m/s, `load` its load as a share of the load the tyre is made for. */
-export function markOf(kind: string, soil: boolean, slide: number, load: number, wet: boolean): number {
+ *  tread slides over the ground, m/s, `load` its load as a share of the load the tyre is made for, `rut` how deep it has
+ *  sunk into a soil, m. */
+export function markOf(kind: string, soil: boolean, slide: number, load: number, wet: boolean, rut = 0): number {
   const loose = kind === 'gravel' || kind === 'snow' || kind === 'deepsnow' || kind === 'grass' || soil;
   if (loose) {
     const most = kind === 'snow' || kind === 'deepsnow' ? MARK.snow : kind === 'grass' ? MARK.grass : MARK.gravel;
-    return most * (MARK.rolling + (1 - MARK.rolling) * smooth(0.5, 4, slide));
+    const mark = most * (MARK.rolling + (1 - MARK.rolling) * smooth(0.5, 4, slide));
+    return soil ? Math.max(mark, MARK.rut * clamp(rut / RUT_DEEP, 0, 1)) : mark;
   }
   // rubber: laid by a tread that slides under load on a dry hard road
   return wet ? 0 : MARK.rubber * smooth(1.5, 6, slide) * clamp(load, 0, 1);
@@ -74,9 +81,10 @@ export function layTracks(t: Tracks, car: Seen, wet: boolean): void {
     const al = Math.hypot(ax, ay, az) || 1; ax *= TRACK_HALF / al; ay *= TRACK_HALF / al; az *= TRACK_HALF / al;
     const zone = car.ground[w.zone] ?? car.ground[0], grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
     const slide = vden * Math.hypot(w.slipX * grip.kp, w.slipY * grip.tanAp);
-    const s = markOf(zone.kind, !!zone.soil, slide, Math.max(0, w.load) / car.tyre.load, wet);
-    const lx = w.cpx - ax + U[0] * TRACK_LIFT, ly = w.cpy - ay + U[1] * TRACK_LIFT, lz = w.cpz - az + U[2] * TRACK_LIFT;
-    const rx = w.cpx + ax + U[0] * TRACK_LIFT, ry = w.cpy + ay + U[1] * TRACK_LIFT, rz = w.cpz + az + U[2] * TRACK_LIFT;
+    const rut = zone.soil ? Math.max(0, w.sink) : 0, s = markOf(zone.kind, !!zone.soil, slide, Math.max(0, w.load) / car.tyre.load, wet, rut);
+    const up = TRACK_LIFT + rut;      // over the ground's top: the rut's bottom is under the land as drawn
+    const lx = w.cpx - ax + U[0] * up, ly = w.cpy - ay + U[1] * up, lz = w.cpz - az + U[2] * up;
+    const rx = w.cpx + ax + U[0] * up, ry = w.cpy + ay + U[1] * up, rz = w.cpz + az + U[2] * up;
     const was = L[o + 9]!;
     if (t.state[i] === 2 && (s > 0 || was > 0)) {
       const k = t.next, p = k * 12, q = k * 4;

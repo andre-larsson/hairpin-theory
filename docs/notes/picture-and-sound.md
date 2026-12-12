@@ -532,6 +532,18 @@ nothing in sim or game changed, and the reference is as it was.
   rolling wheel on gravel, 0.27, too dark: it is 0.1 now, ground that is disturbed, and the dark marks are a slide's); on a hard road only a tread that slides
   leaves anything, rubber, from 1.5 m/s to 0.5 at 6 m/s under the tyre's full load, and nothing in the wet. Every
   number there is chosen.
+- Ruts in a soil, since 2026-12-12: the user found the wheels rolling over the regolith under the Moon's dome as over a
+  road. They were drawn sunk as far as the physics sinks them (the wheel hangs from the body, which sits lower by it),
+  but 3 cm on the Moon is little against a dark tyre on dark ground, and the ground's bumps (5 cm, `rough`) are in the
+  physics but not in the land as drawn (a 5 m grid). Measured in Node, a car at rest 16 m beside CRATER RING: the land
+  as drawn stands over the contact point by −0.3 to 7.7 cm on the Moon (mean 3.1, as the sinkage) and 5.1 to 13 cm on
+  Mars (mean 8.3). So the marks, laid 2.5 cm over the contact point, lay under the land on Mars and half the time on
+  the Moon. Now on a soil a mark is laid over the rut, at the ground's top (the contact point and the wheel's `sink`,
+  which `SeenWheel` now carries and the replay records), and it is at least `MARK.rut` 0.5 of the ground's light times
+  the rut's depth over `RUT_DEEP` 6 cm (chosen): 0.25 on the Moon, all of it on Mars. Seen in headless Chrome at
+  1280×720, the four-wheel-drive car driven 14 m beside CRATER RING under the domes: two dark lines behind it on the
+  Moon (3 cm), two black grooves on Mars (8 to 9 cm). The wheel itself is drawn as before: its sinking is what the
+  physics gives and no more.
 - The marks are the car's that is shown: the driver's, or the replay's. The ghost leaves none. They go when the
   stage is shown again and when the car is put more than 3 m away between two frames (a start, a reset, a replay
   sought); at a snap of the camera (a reset however near, a change of camera) the marks stay and new ones do not

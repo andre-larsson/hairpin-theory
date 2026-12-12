@@ -9,7 +9,8 @@ import { STEP } from '../src/game/stepper.ts';
 import { EARTH } from '../src/sim/environment.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { MARK, MAX_MARKS, TRACK_HALF, TRACK_STEP, clearTracks, createTracks, layTracks, markOf, takeFresh } from '../src/render/tracks.ts';
+import { MARK, MAX_MARKS, RUT_DEEP, TRACK_HALF, TRACK_LIFT, TRACK_STEP, clearTracks, createTracks, layTracks, markOf, takeFresh } from '../src/render/tracks.ts';
+import { LUNAR_SOIL } from '../src/sim/land.ts';
 
 const drive = (race: Race, ticks: number, each: () => void, input = { steer: 0, throttle: 0.5, brake: 0, handbrake: false, analog: true }): void => {
   for (let i = 0; i < ticks; i++) { raceStep(race, race.phase === 'run' ? input : { ...input, throttle: 0 }, STEP); race.events.length = 0; each(); }
@@ -85,4 +86,32 @@ test('the ring keeps the last quads and says which were written, across its end'
   t.first = 7; t.fresh = 3; assert.deepEqual(takeFresh(t), [[7, 3]]);
   t.fresh = MAX_MARKS; assert.deepEqual(takeFresh(t), [[0, MAX_MARKS]]);
   clearTracks(t); assert.deepEqual(takeFresh(t), [[0, MAX_MARKS]]);
+});
+
+test('on a soil a wheel leaves a rut: its mark as dark as the rut is deep, laid over the rut at the ground\'s top', () => {
+  // the mark, written out again: at least MARK.rut times the depth over RUT_DEEP, all of it from RUT_DEEP down; on
+  // other ground the depth changes nothing
+  const roll = MARK.gravel * MARK.rolling;
+  for (const rut of [0, 0.01, 0.03, RUT_DEEP, 0.15]) {
+    assert.equal(markOf('gravel', true, 0, 1, false, rut), Math.max(roll, MARK.rut * Math.min(1, rut / RUT_DEEP)), `${rut} m`);
+    assert.equal(markOf('gravel', false, 0, 1, false, rut), roll);
+  }
+  assert.equal(markOf('gravel', true, 8, 1, false, 0.03), Math.max(MARK.gravel, MARK.rut / 2), 'a slide marks it as before');
+  // a car whose wheels have sunk 4 cm into the Moon's soil, moved along by hand: each quad's far end is the contact
+  // point moved up the car's axis by the mark's lift and the rut's depth
+  const race = start('gravel'), car = race.car, t = createTracks(), sink = 0.04;
+  car.ground = car.ground.map(z => z && { ...z, soil: LUNAR_SOIL }) as typeof car.ground;
+  for (const w of car.wheel) { w.contact = true; w.sink = sink; w.slipX = 0; w.slipY = 0; }
+  for (let k = 0; k < 3; k++) {
+    for (const w of car.wheel) { w.cpx += car.fwd[0] * 0.5; w.cpy += car.fwd[1] * 0.5; w.cpz += car.fwd[2] * 0.5; }
+    car.pos[0] += car.fwd[0] * 0.5; car.pos[1] += car.fwd[1] * 0.5; car.pos[2] += car.fwd[2] * 0.5;
+    layTracks(t, car, false);
+  }
+  assert.equal(t.laid, 4);
+  car.wheel.forEach((w, i) => {
+    const p = t.pos.subarray(i * 12, i * 12 + 12), mid = [(p[6]! + p[9]!) / 2, (p[7]! + p[10]!) / 2, (p[8]! + p[11]!) / 2];
+    const up = (mid[0]! - w.cpx) * car.up[0] + (mid[1]! - w.cpy) * car.up[1] + (mid[2]! - w.cpz) * car.up[2];
+    assert.ok(Math.abs(up - (TRACK_LIFT + sink)) < 1e-5, `wheel ${i}: ${up} m up`);
+    assert.ok(Math.abs(t.shade[i * 4 + 2]! - MARK.rut * sink / RUT_DEEP) < 1e-6, `${t.shade[i * 4 + 2]}`);
+  });
 });

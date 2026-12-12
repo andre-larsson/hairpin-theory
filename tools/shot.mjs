@@ -2,11 +2,11 @@
 //
 //   npm run build && node tools/shot.mjs out/menu.png [--query world=mars] [--keys Escape,ArrowDown,ArrowRight]
 //                                                     [--wait 800] [--size 1280x720] [--eval "document.title"]
-//                                                     [--blur] [--busy 2000]
+//                                                     [--blur] [--busy 2000] [--do "…"]
 //
 // --query is what the page is loaded with (none: the bare address, which opens on the menu), --keys are pressed one
 // after the other once the first frame is drawn (a number among them waits that many ms), --wait is how long it runs
-// after them, and --eval prints what an expression gives in the page. --blur tells the page, after the keys, that its window is no
+// after them, --do runs an expression in the page after the keys and before the wait (to put the car somewhere, say), and --eval prints what an expression gives in the page. --blur tells the page, after the keys, that its window is no
 // longer the one in use; --busy prints the processor time that Chrome and its processes took over that many ms after
 // the wait, and how many pictures the page drew (software drawing: read it against another state, not as a figure). It prints the page's errors and fails on any.
 // Needs google-chrome on the path, or CHROME=<binary>.
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
-const out = args[0] && !args[0].startsWith('--') ? args[0] : '', query = arg('--query'), wait = +arg('--wait') || 800, keys = (arg('--keys') || '').split(',').filter(Boolean), expression = arg('--eval'), busy = +arg('--busy') || 0, blur = args.includes('--blur');
+const out = args[0] && !args[0].startsWith('--') ? args[0] : '', query = arg('--query'), wait = +arg('--wait') || 800, keys = (arg('--keys') || '').split(',').filter(Boolean), expression = arg('--eval'), act = arg('--do'), busy = +arg('--busy') || 0, blur = args.includes('--blur');
 const [width, height] = (arg('--size') || '1280x720').split('x').map(Number);
 if (!out) { console.error('usage: node tools/shot.mjs out/picture.png [--query …] [--keys …] [--wait ms] [--size WxH] [--eval …]'); process.exit(2); }
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
@@ -70,6 +70,7 @@ try {
   }
   // --blur: the window is no longer the one in use, as when the driver goes to another window
   if (blur) await evaluate('window.dispatchEvent(new Event("blur"))');
+  if (act) await evaluate(act);
   await sleep(wait);
   if (busy) {
     // the main thread's time in tasks over `busy` ms, and the pictures drawn in it: what the page costs while it is so
