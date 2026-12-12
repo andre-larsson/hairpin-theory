@@ -209,7 +209,10 @@ the page): with the autopilot 80.5 m along North Cut, the pause's rows (Resume, 
 Home), the springs a step stiffer, Esc back to the pause (Setup now "Your own"), Resume: a new car at 80.6 m, a
 countdown, no rivals, the address with `springs=1`; the preset As built in place of Recommended for Earth on Earth is
 the same car, and the run went on as it was. From 6250 m: "Finish · 00:07.6", and after the run-off no result, the HUD
-offering Enter to drive again. Not seen: by a driver's hand, with a gamepad, at 390×844 over a run. Not done: a lap of a stage (the car goes back to the start by Enter after the finish), a
+offering Enter to drive again; Esc there opens the home, its Drive tile "Practice · Earth · …" with no best. Esc
+from the pause with the springs changed: a new car where the old stood (82.4 m), paused; Restart stage with them
+changed again: a new car at the start (35.5 m), the address with `springs=2`. `?at=2500` on a time trial: no split on
+the HUD for the one behind the car. Not seen: by a driver's hand, with a gamepad, at 390×844 over a run. Not done: a lap of a stage (the car goes back to the start by Enter after the finish), a
 place chosen along the stage from the menu (`?at` does it for testing), the car changed from the pause.
 
 ## The driving school
