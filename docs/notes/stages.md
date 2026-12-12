@@ -25,7 +25,8 @@ one each: the rear-wheel-drive car on basalt-yard on Earth, and the front-wheel-
 under a dome is Earth's pace, slower by the square root of the gravity ratio, as in the open air. Drawn: the shell
 (`buildDomeMesh`), a shallow cap (it rises a third of its radius) of 10 rings and 48 ribs of frosted panels crossed by
 cables. Its rim is on the lowest land at the wall, with a skirt that goes 40 m into the land, and it is lit evenly, as
-panels that spread the light are. Under it, a floor of basalt dust (`L.REGOLITH`), the world's sunlight spread by the
+panels that spread the light are. Under it, a floor of basalt dust (`L.REGOLITH`; since 2026-12-12 it drives as the
+world's soil off the road, `domeFloor` in `land.ts`, driving.md: Off the road under a dome), the world's sunlight spread by the
 panels, with no beam and no hard shadow (on Titan, where that is too little, lamps of sunlight's colour), and clean
 air. All of the floor is drawn, and the camera sees as far as the far wall. The look is the same on every world;
 outside the dome nothing is drawn. Checked in headless Chrome by eye, on the Moon.

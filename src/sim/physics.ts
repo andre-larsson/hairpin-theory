@@ -688,6 +688,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         ct.on = true; w.contact = true; grounded++;
         ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
         if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
+        ct.drag *= c.env.gravity / CALIBRATION_GRAVITY;      // deep ground holds a wheel by its load: chosen on Earth, where this is 1
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
         const vn = ct.vx * nx + ct.vy * ny + ct.vz * nz;
@@ -734,6 +735,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const vlong = ct.vx * dx + ct.vy * dy + ct.vz * dz, vlat = ct.vx * sx + ct.vy * sy + ct.vz * sz;
     const vden = Math.max(Math.abs(vlong), 2.5);
     const flat = c.parts.flat[i]!, soil = ct.soil;
+    // the tyre's own rolling resistance: on a soil, what the tyre loses on a sealed road, as the soil's give is its
+    // compaction (below); elsewhere the zone's, which counts the give of the ground with it
+    const rr = soil ? sp.tyres.tarmac.grip[0].rr : S.rr;
     // a little less grip in front: at the limit the nose runs wide before the tail comes round. On soft ground the
     // ground sets the grip, as it shears (soil.ts); the tyre's own law gives the shape of the slip curve.
     const fmax = soil ? (w.front ? FRONT_GRIP : 1) * shear(soil, Fn, w.sink, 2 * sp.R, TREAD) * (1 - FLAT_GRIP * flat)
@@ -774,7 +778,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     w.fLong = Fl; w.fSide = Fs; w.fMax = fmax;
     // the tyre's heat: of the work of its sliding over the ground (the tyre's force against the patch's slip), its
     // share; and all of the work of its rolling resistance. On soft ground the sliding is the ground's shearing.
-    if (sp.tyreHeat) _tyreHeat[i] = dt * ((soil ? 0 : sp.tyreHeat.slide * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat))) + (S.rr + FLAT_RR * flat) * Fn * Math.abs(clamp(vlong, -1, 1) * vlong));
+    if (sp.tyreHeat) _tyreHeat[i] = dt * ((soil ? 0 : sp.tyreHeat.slide * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat))) + (rr + FLAT_RR * flat) * Fn * Math.abs(clamp(vlong, -1, 1) * vlong));
     {
       const push = Math.max(0, (vlong - om * sp.R) * way), u = Math.hypot(push, vlat);
       if (heapF && u > 1e-9) { const g = heapF * Math.min(1, u / HEAP_SLIP) / u; Fl -= way * g * push; Fs -= g * vlat; }
@@ -783,7 +787,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const share = moved > 1e-9 ? u / moved : 0, s2 = share * share;
       w.heap = ct.heap ? w.heap + (s2 * s2 - w.heap) * Math.min(1, dt * moved / HEAP_BUILD) : 0;
     }
-    Fl -= (S.rr + FLAT_RR * flat) * Fn * clamp(vlong, -1, 1);
+    Fl -= (rr + FLAT_RR * flat) * Fn * clamp(vlong, -1, 1);
     if (soil) Fl -= compaction(soil, c.env.gravity, w.sink, TREAD) * clamp(vlong, -1, 1);      // pressing the rut
     // deep ground drags on the wheel whichever way it moves
     const tvx = ct.vx - nx * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvy = ct.vy - ny * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvz = ct.vz - nz * (ct.vx * nx + ct.vy * ny + ct.vz * nz);

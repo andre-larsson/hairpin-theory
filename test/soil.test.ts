@@ -4,13 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
-import { DRY_SAND, LUNAR_SOIL, MARS_LAND, MOON_LAND, TITAN_LAND } from '../src/sim/land.ts';
+import { DRY_SAND, EARTH_LAND, LUNAR_SOIL, MARS_LAND, MOON_LAND, TITAN_LAND } from '../src/sim/land.ts';
 import type { Car } from '../src/sim/physics.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from '../src/sim/soil.ts';
 import { groundOf, type GroundZone } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { STAGES } from '../src/sim/stage.ts';
+import { DOME_STAGES, STAGES } from '../src/sim/stage.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const H = 1 / 240, RAW = { aids: false, auto: false }, IDLE = { steer: 0, throttle: 0, brake: 0, analog: true };
@@ -85,8 +85,9 @@ test('a car at rest sinks by its load at each wheel, and the tyres stay rigid ag
 });
 
 test('rolling through it, the car slows by the work of pressing its ruts', () => {
-  // in neutral on the Moon (no air): what slows the car is the tyres' rolling resistance and the compaction of the
-  // soil, against the car's mass and its wheels' inertia (the four-wheel-drive car, whose engine neutral leaves out)
+  // in neutral on the Moon (no air): what slows the car is the tyres' own rolling resistance, as on a sealed road (the
+  // soil's give is its compaction, and is not counted twice), and the compaction of the soil, against the car's mass
+  // and its wheels' inertia (the four-wheel-drive car, whose engine neutral leaves out)
   for (const [env, soil] of [[MOON, LUNAR_SOIL], [MARS, MARS_LAND.soil!]] as const) {
     const c = resting(RALLY_CAR, env, soil), sp = c.spec;
     c.hold = false; c.gear = 0;
@@ -95,7 +96,7 @@ test('rolling through it, the car slows by the work of pressing its ruts', () =>
     const v0 = c.speed, t = 1;
     let expected = 0;
     for (let i = 0; i < t / H; i++) {
-      for (const w of c.wheel) expected += (c.tyre.grip[2].rr * w.load + compaction(soil, env.gravity, w.sink, TREAD)) * H;
+      for (const w of c.wheel) expected += (sp.tyres.tarmac.grip[0].rr * w.load + compaction(soil, env.gravity, w.sink, TREAD)) * H;
       step(c, IDLE, RAW, H);
     }
     const lost = v0 - c.speed, mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
@@ -150,11 +151,56 @@ test('on locked wheels it slows by what the soil holds as it shears', () => {
       // the ground holds, at its slip ρ
       for (const w of c.wheel) {
         const rho = w.slip, share = fall + (1 - fall) * 2 * rho / (1 + rho * rho);
-        expected += ((w.front ? FRONT_GRIP : 1) * share * shearOf(soil, w.load, w.sink, 2 * c.spec.R, TREAD) + c.tyre.grip[2].rr * w.load + pressOf(soil, env.gravity, w.sink, TREAD)) * H;
+        expected += ((w.front ? FRONT_GRIP : 1) * share * shearOf(soil, w.load, w.sink, 2 * c.spec.R, TREAD) + c.spec.tyres.tarmac.grip[0].rr * w.load + pressOf(soil, env.gravity, w.sink, TREAD)) * H;
       }
       step(c, { ...IDLE, brake: 1 }, RAW, H);
     }
     assert.ok(c.speed > 0.5, 'still sliding');
     near(v0 - c.speed, expected / c.spec.mass, 0.03, `${env.id}: the speed lost on locked wheels`);
+  }
+});
+
+test('Titan\'s soil bears what the penetrometer of Huygens met, 50 to 500 kPa under its tip of 1 to 2 cm²; Earth\'s dry sand, which it was, bears less', () => {
+  // Bekker's pressure under a plate, written out again, with the frictional modulus by the gravity (Reece): p = (kc / b
+  // + kφ g / g_soil) zⁿ, b the radius of a circular plate (NASA TM-20250006958, equation 1)
+  const bear = (s: Soil, z: number, area: number): number => (s.kc / Math.sqrt(area / Math.PI) + s.kphi * TITAN.gravity / s.g) * z ** s.n;
+  for (const area of [1e-4, 2e-4]) for (const z of [0.02, 0.05]) {
+    const p = bear(TITAN_LAND.soil!, z, area);
+    assert.ok(p > 50e3 && p < 500e3, `${(p / 1000).toFixed(0)} kPa ${z * 100} cm down under ${area * 1e4} cm²`);
+    assert.ok(bear(DRY_SAND, z, area) < 50e3);
+  }
+  assert.notEqual(TITAN_LAND.soil, DRY_SAND); assert.equal(MARS_LAND.soil!.kphi, DRY_SAND.kphi, 'Mars still sinks as dry sand');
+});
+
+test('under a dome the ground off the road is the world\'s soil, the floor still planted; on Earth it is grass, as it was', () => {
+  for (const land of [MOON_LAND, MARS_LAND, TITAN_LAND]) for (const def of DOME_STAGES) {
+    const st = generateStage(def, land), g = groundOf(st);
+    assert.equal(g[2].soil, land.soil, `${def.id} on ${land.id}`);
+    assert.equal(g[0].soil, undefined); assert.equal(g[1].soil, undefined);
+    assert.ok(st.land.plants && st.land.id === 'dome');
+  }
+  for (const def of DOME_STAGES) { const g = groundOf(generateStage(def, EARTH_LAND)); assert.equal(g[2].kind, 'grass'); assert.equal(g[2].soil, undefined); }
+});
+
+test('deep ground holds a wheel by its load: its drag goes with the gravity, and is as it was on Earth', () => {
+  // in neutral with no air, on level ground with a drag of D N per m/s at a wheel (as Earth's deep snow has it per
+  // m/s) and no bumps: the car slows by its tyres' rolling resistance and by D g / 9.81 times the speed at each wheel
+  const D = 40, ground: GroundZone = { kind: 'snow', rough: 0, drag: D, heap: 0 };
+  for (const env of [{ ...EARTH, airDensity: 0 }, MOON]) {
+    const c = padCar(makePad('gravel'), padVehicle(setUpFor(RALLY_CAR, env.gravity), 'gravel'), env), sp = c.spec;
+    c.ground = [ground, ground, ground];
+    c.hold = true;
+    for (let i = 0; i < 6 / H; i++) step(c, IDLE, RAW, H);
+    c.hold = false; c.gear = 0;
+    launch(c, 10);
+    for (let i = 0; i < 0.3 / H; i++) step(c, IDLE, RAW, H);
+    const v0 = c.speed, t = 1;
+    let expected = 0;
+    for (let i = 0; i < t / H; i++) {
+      for (const w of c.wheel) expected += (c.tyre.grip[0].rr * w.load + D * env.gravity / 9.81 * c.speed) * H;
+      step(c, IDLE, RAW, H);
+    }
+    const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
+    near(v0 - c.speed, expected / mass, 0.03, `${env.id}: the speed lost in ${t} s`);
   }
 });

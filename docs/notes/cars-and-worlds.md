@@ -41,7 +41,8 @@ gravity), as a team would fit tyres sized for the car's weight: a tyre grips les
 and with the tyres as on Earth, under 2 g every car ran off north-cut and was wrecked (the pace counts on the grip the
 tyre has at its rated load), and under a low gravity the tyres gripped some 7% more. What `setUpFor` does not scale,
 so that a car set up for a world is like itself on Earth and not the same: the times of the gearbox, the turbo and the
-pedals, the bump stops, the air, and the drag of deep ground (`GROUND`, in N per m/s, which holds a light car more; a
+pedals, the bump stops, the air, and the drag of deep ground (`GROUND`, in N per m/s; since 2026-12-12 the step scales it
+by `gravity / CALIBRATION_GRAVITY` itself, as the world's, not the car's, driving.md: Off the road under a dome; a
 world's soil, step 6, goes by the load instead).
 
 ## Vehicles

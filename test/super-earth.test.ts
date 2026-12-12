@@ -101,7 +101,9 @@ test('the electric car on its mountain stage: the descent heats the brakes past 
   }
   assert.ok(r.result && resets === 0 && r.car.damage === 0, 'finished, clean');
   const k = r.result.time / r.pace.refTime;
-  assert.ok(k > 1.08 && k < 1.15, `${k.toFixed(3)} times the pace`);
+  // 1.11 until the drag of deep ground went with the gravity (2026-12-12): the autopilot has a wheel on the snow of the
+  // verge half the time, which holds it 1.87 times as hard here
+  assert.ok(k > 1.08 && k < 1.17, `${k.toFixed(3)} times the pace`);
   // on Earth the same car's hottest brake is 417 °C; here past 600 °C, toward the fade at 650 °C
   assert.ok(hot > 273.15 + 600, `the hottest brake ${(hot - 273.15).toFixed(0)} °C`);
 });

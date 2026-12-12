@@ -252,6 +252,11 @@ S. Anti-lag too effective: off the throttle, bangs with no end and a boost that 
 T. The rumble too heavy and not specific: under the Moon's dome the controller buzzed all through the stage, coasting
    on tarmac. Done on 2026-12-12: the road gives no texture now, only the verge and the ground off it; a slide, a
    spin, a shift and a blow as before (`docs/notes/picture-and-sound.md`, The controller's rumble).
+U. Off the road under the Moon's dome it is hard to pass 5 to 10 km/h. Found: the dome's floor looked like regolith
+   and drove as Earth's grass, and on the Moon's gravity grip is a sixth of Earth's. Done on 2026-12-12, at the user's
+   word: under a dome the ground off the road is the world's soil; Titan's soil a damp sandy loam within what Huygens
+   met; the drag of deep ground goes with the gravity; on a soil the tyre's rolling resistance is not counted twice
+   (`docs/notes/driving.md`, Off the road under a dome); `BEST_VERSION` v13. The wheels seen sinking: next.
 
 ## Decisions for the user
 

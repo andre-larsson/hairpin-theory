@@ -200,7 +200,7 @@ pressure vessel"). `src/sim/land.ts`: each `Environment` has a `land` (`EARTH_LA
 `TITAN_LAND`; `underDome` keeps the land outside) that says whether plants grow on it, whether snow can lie on it,
 what a course on it is on, and its boulders, stones and craters. `generateStage(def, land)` builds the course on it
 (Earth's land is the default, and with it the stage is the reference's to the last bit; under a dome the floor is
-`DOME_FLOOR`, planted, whatever the world). Where nothing grows (`bareLand` in `world.ts`): no trees, brush, ferns or
+`DOME_FLOOR`, planted, whatever the world; since 2026-12-12 on the world's soil where it has one, `domeFloor`). Where nothing grows (`bareLand` in `world.ts`): no trees, brush, ferns or
 grass; boulders strewn over the land (a boulder of half a metre or more within 45 m of the road stops a car, as on
 Earth), stones and cobbles near the road and along its verges, drawn with a 20-face model in place of the ferns and
 the grass (the instance kinds `fern` and `tuft` are what lies on the ground near the road, whatever it is), the rock

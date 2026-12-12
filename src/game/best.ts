@@ -35,7 +35,11 @@ export interface BestTimes {
 // five stages within 0.4%, and the driver with keys, who leaves the road, faster or slower by as much as it crashes).
 // v12: anti-lag holds the boost for 3 s at most after a lift, and only once the throttle has been over a half
 // (2026-12-12; only with anti-lag on, which is off as built; not measured over whole stages, at the user's word).
-export const BEST_VERSION = 'v12';
+// v13: under a dome the ground off the road is the world's soil (the Moon's, Mars's, Titan's), Titan's soil is a damp
+// sandy loam in place of dry sand, the drag of deep ground (the verge, deep snow, mud) goes with the gravity, and on a
+// soil the tyre's rolling resistance is a sealed road's (2026-12-12; on Earth nothing changes; under the domes the
+// autopilot's 24 races within 1% on CRATER RING and up to 3% quicker on BASALT YARD, driving.md).
+export const BEST_VERSION = 'v13';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

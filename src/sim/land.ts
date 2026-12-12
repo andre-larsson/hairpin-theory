@@ -28,10 +28,13 @@ export const DRY_SAND: Soil = Object.freeze({ n: 1.1, kc: 990, kphi: 1528.43e3, 
 export const MARS_SOIL: Soil = Object.freeze({ ...DRY_SAND, c: 1000, phi: 33.5 * Math.PI / 180 });
 /** Titan's ground where Huygens landed: sand of grains about 2 mm across, damp with methane and wetter with depth
  *  (Atkinson et al. 2010, Icarus 210, 843), bearing 50 to 500 kPa under the penetrometer's 1 to 2 cm² tip (Zarnecki et
- *  al. 2005, Nature 438, 792); how much it grips cannot be told from the probe's slide (Lorenz et al., arXiv
- *  1702.00667). Taken to be Earth's dry sand (chosen): under Titan's gravity it bears about 11 kPa 5 cm down under such
- *  a tip, softer than the lowest of those, as damp sand is firmer than dry. */
-export const TITAN_SOIL: Soil = DRY_SAND;
+ *  al. 2005, Nature 438, 792; neither paper read here: as these lines had them); how much it grips cannot be told from
+ *  the probe's slide (Lorenz et al., arXiv 1702.00667). No damp sand has a measured set, so it is the damp granular
+ *  ground of Wong's table that has one: sandy loam at 15% moisture (n 0.7, kc 5.27 kN/m^(n+1), kφ 1515.04 kN/m^(n+2),
+ *  c 1.72 kPa, φ 29°; Wong, Theory of Ground Vehicles, as NASA TM-20250006958's table 1 quotes it, read in full). Under
+ *  Titan's gravity it bears 56 to 141 kPa 2 to 5 cm down under such a tip, within what Huygens met (test/soil.test.ts);
+ *  Earth's dry sand, which it was until 2026-12-12, bore 4 to 14. */
+export const TITAN_SOIL: Soil = Object.freeze({ n: 0.7, kc: 5270, kphi: 1515.04e3, g: 9.81, c: 1720, phi: 29 * Math.PI / 180 });
 
 export interface Land {
   readonly id: 'earth' | 'bare' | 'moon' | 'mars' | 'titan' | 'lhs1140b' | 'dome';
@@ -69,6 +72,18 @@ export const BARE_EARTH_LAND: Land = Object.freeze<Land>({
 });
 /** The floor of a dome: planted, as the courses under a dome are (see DOME_STAGES). */
 export const DOME_FLOOR: Land = Object.freeze<Land>({ ...EARTH_LAND, id: 'dome' });
+const floors = new Map<Soil, Land>();
+/** The floor of a dome on a world: planted, on the world's own soil where it has one (the regolith of the Moon, the
+ *  dust of Mars, the sand of Titan), so that off the road a wheel sinks there as it does outside; else DOME_FLOOR,
+ *  whose ground off the road is grass. Since 2026-12-12, at the user's word: the floor looked like regolith and drove
+ *  as grass. */
+export function domeFloor(world: Land): Land {
+  const soil = world.soil;
+  if (!soil) return DOME_FLOOR;
+  let f = floors.get(soil);
+  if (!f) { f = Object.freeze<Land>({ ...DOME_FLOOR, soil }); floors.set(soil, f); }
+  return f;
+}
 
 /** The Moon: regolith, a dust of broken rock, with craters at equilibrium and boulders strewn from them. No snow: in
  *  sunlight ice sublimates in vacuum (water ice lasts only in craters near the poles that the sun never reaches). */

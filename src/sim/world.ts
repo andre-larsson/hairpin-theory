@@ -2,7 +2,7 @@
 // land, the default, the stage is the reference's to the last bit. The mesh builders are not here: they come with the
 // renderer (render/stage-mesh.ts), and the reference holds the digests they must reproduce.
 
-import { CRATER_MIN, DOME_FLOOR, EARTH_LAND, EQUILIBRIUM, type Land } from './land.ts';
+import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
 import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
 
@@ -353,10 +353,10 @@ export function landStage(def: StageDef, land: Land): StageDef {
   return land.snow ? (land.snowName === def.label ? def : { ...def, label: land.snowName }) : { ...def, surface: 'gravel', label: land.looseName };
 }
 
-/** Everything a stage needs that is not a mesh, on a world's land. Under a dome the floor is planted, whatever is
- *  outside. With Earth's land, the default, the stage is the reference's. */
+/** Everything a stage needs that is not a mesh, on a world's land. Under a dome the floor is planted, on the world's
+ *  soil where it has one (domeFloor). With Earth's land, the default, the stage is the reference's. */
 export function generateStage(def: StageDef, world: Land = EARTH_LAND): Stage {
-  const land = def.dome ? DOME_FLOOR : world;
+  const land = def.dome ? domeFloor(world) : world;
   const st = buildStage(landStage(def, land)) as Stage;      // the road; the calls below add what makes it a Stage
   st.land = land;
   buildTerrain(st, land);

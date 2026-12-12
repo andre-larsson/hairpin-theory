@@ -153,10 +153,20 @@ paper in J. Phys. Conf. Ser. quote it), with the cohesion and friction that Spir
 wheel trenches, 0 to 2 kPa and 30 to 37° (Sullivan et al. 2011, J. Geophys. Res. 116, E02006, from a summary of its
 abstract): 1 kPa and 33.5°. Titan's ground where Huygens landed was sand of grains about 2 mm, damp and wetter with
 depth (Atkinson et al. 2010, Icarus 210, 843), bearing 50 to 500 kPa under the penetrometer (Zarnecki et al. 2005,
-Nature 438, 792), and how much it grips cannot be told from the probe's slide (arXiv 1702.00667); it is taken as
-Earth's dry sand (chosen), which under Titan's gravity is softer than the lowest of those. What it does: at rest the
-cars sink 2.5 to 3.4 cm on the Moon and 6.6 to 9.1 cm on Mars and Titan; rolling through, the ground takes about a
-sixth of a wheel's load on the Moon and a quarter on Mars. The plan said a wheel would sink less under a low gravity:
+Nature 438, 792; neither paper could be read on 2026-12-12, Nature's behind its paywall and the manuscript's hosts
+refused the fetch: the figures are as the code had them), and how much it grips cannot be told from the probe's slide
+(arXiv 1702.00667). Until 2026-12-12 it was Earth's dry sand, which under Titan's gravity bears 4 to 14 kPa 2 to 5 cm
+down under the penetrometer's tip of 1 to 2 cm², softer than the lowest of those, and the two-wheel-drive cars were
+nearly stuck on it. Now it is the damp granular ground of Wong's table that has a set: sandy loam at 15% moisture (n
+0.7, kc 5.27 kN/m^1.7, kφ 1515.04 kN/m^2.7, c 1.72 kPa, φ 29°; table 1 of NASA TM-20250006958, which quotes Wong's
+Theory of Ground Vehicles, read in the PDF on 2026-12-12; the TM also says b is the radius of a circular plate). Under
+Titan's gravity it bears 56 to 141 kPa there, within what Huygens met, at its low end; no set in the table is damp sand
+itself, and LETE sand, whose moisture the table does not give, bears 320 to 600. What it does: at rest the cars sink
+2.5 to 3.4 cm on the Moon, 6.6 to 9.1 cm on Mars and about 3 cm on Titan; rolling through, the ground takes about a
+sixth of a wheel's load on the Moon and on Titan and a quarter on Mars. On a soil the tyre's own rolling resistance is
+what it loses on a sealed road (its `tarmac` road grip's `rr`, 0.013), and the soil's give is its compaction: until
+2026-12-12 the zone's `rr` of 0.07, chosen for the give of grass, was added to the compaction, counting the ground's give
+twice. The plan said a wheel would sink less under a low gravity:
 Reece's law says otherwise, as Wong shows: in a ground with no cohesion, a car of the same mass sinks the same under
 any gravity, since the ground is held up by its own weight; only the cohesion holds a light car up a little more. No
 pressure-sinkage set for snow could be checked (the numbers that are quoted for Wong's snow were found in no source),
@@ -169,22 +179,39 @@ wheels it slows by what the soil holds as it shears (to 3%, the Moon and Titan's
 with `node tools/drive.ts` on the Moon, Mars and Titan: the driver with keys, who leaves the road, has a reset in 4 of
 its 12 races on the open courses (it sinks and is stuck beside the road).
 
-Off the road under a dome, as the user found it on 2026-12-12 ("hard to accelerate above 5 to 10 km/h" on the Moon).
-Measured in Node on the flat pad (`test/pad.ts`), each car set up for the gravity, full throttle with the aids, Earth's
-air (a dome's), km/h at 5, 10 and 30 s. On the Moon's soil: the rear- and front-wheel-drive cars 6, 11, 30; the
-four-wheel-drive 14, 26, 50; the electric 14, 28, 57. On the Moon's tarmac: 14 to 16, 27 to 31, 63 to 65 (two driven
-wheels), 22, 36, 68 (four). So off the road it is slow, but there is no ceiling: it gains about 1 km/h a second. That
-follows from the laws as written. Grip goes with the weight, a sixth of Earth's; the soil gives at most tan 35° = 0.7
-of a wheel's load; and rolling through takes about 0.17 of it. With two driven wheels, about half the weight pushes:
-0.35 − 0.17 ≈ 0.18 of the weight, 0.29 m/s² on the Moon, against 0.33 measured from 5 to 30 s. On Earth's dry sand
-under Earth's gravity the rear-wheel-drive car is stuck at 3 km/h, as a car with two driven wheels bogs in soft dry
-sand. On Mars's soil the two-wheel-drive cars make 6 to 8, 9 to 14, 22 to 37; on Titan's (Earth's dry sand, chosen)
-3 to 4, 4 to 5, 6 to 11, nearly stuck, and there the ground is softer than what Huygens measured (above), so Titan's
-is likely too hard on a car. Not followed: the sinkage that slip adds and the bulldozing in front of the wheel, which
-would make soft ground harder still; a tread wider than 0.2 m or a tyre let down, which would sink less. The verge's
-drag (8 N per m/s at a wheel, deep snow's 260, mud's) does not go with the gravity, as the soil's resistance does: on
-the Moon, against a sixth of the weight, it holds a car back six times as much as on Earth (at 30 s on the verge,
-49 km/h against 65 without the drag, the four-wheel-drive car). Not changed: for the user to decide.
+Off the road under a dome, as the user found it on 2026-12-12 ("hard to accelerate above 5 to 10 km/h" on the Moon,
+in a car with an engine, so under a dome). A first answer measured the wrong ground: the Moon's soil, on the flat pad
+(`test/pad.ts`), whose tyre had the road's grip under every zone. Under a dome the floor was then Earth's planted land
+(`DOME_FLOOR`), so off the road was grass, with no soil and no sinkage, though it looks like regolith. Measured again,
+each car set up for the gravity, full throttle with the aids, km/h at 5 and 10 s:
+- On the pad with each zone's own grip, under the Moon's dome: grass 6 to 7 and 12 to 13 for the two-wheel-drive cars,
+  13 and 26 for the four-wheel-drive; the Moon's soil 5 and 8 to 10 (two), 13 and 24 (four); the Moon's tarmac 14 to
+  16 and 27 to 31 (two), 22 and 36 (four).
+- On CRATER RING's floor itself, 20 m beside the road (the median of 8 starts, its bumps and slopes with it): on the
+  grass 4 and 8 to 10 (two), 10 and 21 (four), what the user felt; on the Moon's soil now 4 and 6 to 8, and 10 and 21,
+  the wheels 4.8 cm deep at most. On Mars's floor the two-wheel-drive cars made 11 to 13 and 23 to 26 on grass and 4
+  to 5 and 4 to 10 on its soil, 14.6 cm deep (Mars's soil sinks as dry sand, above: a car with two driven wheels bogs
+  in it, as on Earth's dry sand, where the rear-wheel-drive car is stuck at 3 km/h); on Titan's 3 to 4 and 5 to 7 on
+  either.
+So off the road under the Moon's gravity it is slow, and that follows from the laws: grip goes with the weight, a sixth
+of Earth's, and on grass the tyre grips 0.55 of its load and loses 0.07 rolling, on the soil at most tan 35° = 0.7 and
+about 0.17 to its rut. With two driven wheels about half the weight pushes. Not followed: the sinkage that slip adds and
+the bulldozing in front of the wheel, which would make soft ground harder still; a tread wider than 0.2 m or a tyre let
+down, which would sink less.
+
+Since 2026-12-12, at the user's word, under a dome the ground off the road is the world's soil (`domeFloor` in
+`land.ts`: the floor still planted, Earth's dome still grass), so a wheel sinks there as outside; and the drag of deep
+ground (the verge's 8 N per m/s at a wheel, deep snow's 260, mud's) goes with the gravity, `gravity /
+CALIBRATION_GRAVITY`, the same share of the weight at the same speed, as the soil's resistance and the tyre's grip go
+by the load: before, on the Moon it held a car back six times as much against its weight as on Earth. On Earth the
+factor is 1 and the reference holds. `BEST_VERSION` v13. With `node tools/drive.ts` on both dome courses on the Moon,
+Mars and Titan, before and after (48 races, 6 the same): the autopilot at 0.9 within 1% on CRATER RING and 0.3 to 3%
+quicker on BASALT YARD, whose mud now holds less under a low gravity; the driver with keys at 0.85, who leaves the
+road, 4% quicker to 3% slower, with a few more hits off the road. On LHS 1140 b's mountain stage the autopilot takes
+1.157 of the pace where it took 1.112, as its snow verge holds 1.87 times as hard (`test/super-earth.test.ts`).
+`test/soil.test.ts` holds the drag on the Moon and on Earth to D g / 9.81 times the speed (3%), Titan's soil to the
+Huygens range under the tip, the floor under a dome, and the rolling in neutral on a soil to the sealed road's `rr`
+and the compaction.
 
 ## Grass
 

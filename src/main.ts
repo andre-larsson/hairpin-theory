@@ -56,7 +56,7 @@
 //                   (.) went on by one tick (1/60 s) while paused, which it does with ?debug (or T) or ?slow
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
-import { DOME_FLOOR, type Land } from './sim/land.ts';
+import { domeFloor, type Land } from './sim/land.ts';
 import { autoDrive, placeCar, type Input, type Options } from './sim/physics.ts';
 import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
 import { SPARE_MASS } from './sim/vehicle.ts';
@@ -329,7 +329,7 @@ function boot(query: URLSearchParams): void {
   // (route.ts reads the road's middle and its heights), and kept.
   const routes = new Map<string, Route>();
   const routeFor = (def: StageDef, land: Land): Route => {
-    const ground = def.dome ? DOME_FLOOR : land, key = `${def.id}/${ground.id}`;
+    const ground = def.dome ? domeFloor(land) : land, key = `${def.id}/${ground.id}`;
     let r = routes.get(key);
     if (!r) { r = routeOf(stage.def.id === def.id && stage.land === ground ? stage : buildStage(landStage(def, ground))); routes.set(key, r); }
     return r;
