@@ -245,6 +245,10 @@ R. Off the road on Earth it is very hard to pick up speed. Measured on 2026-12-1
    which real cars on grass are not (cars race on grass at well over 80 km/h). The user chose to fix it
    [driving]. Done on 2026-12-12: grass has no drag, only the rolling resistance (`docs/notes/driving.md`, Grass);
    `BEST_VERSION` v11.
+S. Anti-lag too effective: off the throttle, bangs with no end and a boost that never moved. Done on 2026-12-12: it
+   holds the boost for 3 s at most after a lift, armed by the throttle over a half, as real ECUs limit it
+   (`docs/notes/driving.md`, Anti-lag); `BEST_VERSION` v12. A dip of the boost with each bang, which the user asked
+   about, is not done: nothing found says that a real one dips.
 
 ## Decisions for the user
 

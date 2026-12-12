@@ -7,6 +7,7 @@ import { AID_KEYS, AID_PAD, ANTILAG, carStep, makeCar, placeCar, type Car, type 
 import { STAGES } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
+import { BANGS, bangStep, createBangs } from '../src/game/bangs.ts';
 import { ABS_SLIP, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
 
 const STEP = 1 / 60, tarmac = generateStage(STAGES.find(d => d.surface === 'tarmac')!);
@@ -125,6 +126,43 @@ test('anti-lag holds the boost through a lift, so the car pulls sooner after it,
   assert.ok(off.before - off.lifted > 1.5 * (on.before - on.lifted) && on.before > on.lifted, `the lift cost ${off.before - off.lifted} m/s, with anti-lag ${on.before - on.lifted}`);
   assert.ok(on.after - on.lifted > off.after - off.lifted + 0.2, `back on the throttle a second gave ${off.after - off.lifted} m/s, with anti-lag ${on.after - on.lifted}`);
   for (const v of VEHICLES.filter(x => x.powertrain !== 'combustion' || !x.turbo)) assert.deepEqual(drive(v, true).state, drive(v, false).state, v.name);
+});
+
+test('anti-lag holds the boost for ANTILAG.time after a lift and then lets it go, and the bangs stop; a throttle never over ANTILAG.arm does not arm it', () => {
+  const o: Options = { aids: true, auto: true, antilag: true };
+  /** The rally car flat out for four seconds, then off the throttle for three and a half (with the wheels straight it
+   *  leaves the road some seconds later): the boost and the bangs by the tick of the lift. */
+  const c = rested(RALLY_CAR, o), b = createBangs(), boost: number[] = [], rpm: number[] = [], bangs: number[] = [];
+  for (let i = 0; i < 240 + 210; i++) {
+    const on = i < 240;
+    carStep(c, { steer: 0, throttle: on ? 1 : 0, brake: 0, analog: true }, STEP, o);
+    if (bangStep(b, c, STEP) && !on) bangs.push((i - 239) * STEP);
+    if (!on) { boost.push(c.boost); rpm.push(c.rpm); }
+  }
+  const at = (t: number): number => Math.round(t / STEP) - 1;      // the tick of the lift at t s
+  // held up to the end of ANTILAG.time, where the revs are over 3800 and the turbo gives all it can
+  for (const t of [1, 2, 2.95]) assert.ok(rpm[at(t)]! > 3800 && Math.abs(boost[at(t)]! - ANTILAG.hold) < 0.01, `${boost[at(t)]} at ${t} s and ${rpm[at(t)]} rpm`);
+  // then it falls as with no anti-lag, at 8 a second towards nothing: by (1 − 8 h) in each substep of h, so by e^(−8 t)
+  // or more in t, whatever the substeps (written out again here)
+  const end = at(ANTILAG.time);
+  for (let k = 1; k <= 30; k++) assert.ok(boost[end + k]! <= boost[end]! * Math.exp(-8 * k * STEP) + 1e-12, `${boost[end + k]} ${k} ticks after`);
+  assert.ok(boost[at(ANTILAG.time + 0.5)]! < 0.02, `${boost[at(ANTILAG.time + 0.5)]}`);
+  // the bangs: through the lift until the boost has fallen under BANGS.boost, a few ticks after ANTILAG.time (the time
+  // may run out within a tick, and a bang is said at a tick's end), and none after
+  const fall = Math.log(ANTILAG.hold / BANGS.boost) / 8 + 2 * STEP;
+  assert.ok(bangs.some(t => t > ANTILAG.time - BANGS.every[1]), `the last bang at ${bangs.at(-1)} s`);
+  assert.ok(bangs.every(t => t <= ANTILAG.time + fall + 1e-9), `a bang at ${bangs.at(-1)} s, after ${ANTILAG.time + fall} s`);
+  // back on the throttle over ANTILAG.arm for half a second, it is armed again and holds the boost through the next lift
+  for (let i = 0; i < 30; i++) carStep(c, { steer: 0, throttle: 1, brake: 0, analog: true }, STEP, o);
+  for (let i = 0; i < 30; i++) carStep(c, { steer: 0, throttle: 0, brake: 0, analog: true }, STEP, o);
+  assert.ok(c.rpm > 3800 && c.damage === 0 && Math.abs(c.boost - ANTILAG.hold) < 0.02, `${c.boost} at ${c.rpm} rpm, damage ${c.damage}`);
+  // never over ANTILAG.arm, from rest: it never arms, and the car is the car with none to the last bit
+  const part = (antilag: boolean): Uint8Array => {
+    const p: Options = { aids: true, auto: true, ...(antilag ? { antilag } : {}) }, d = rested(RALLY_CAR, p);
+    for (let i = 0; i < 600; i++) carStep(d, { steer: 0, throttle: i % 120 < 90 ? ANTILAG.arm : 0, brake: 0, analog: true }, STEP, p);
+    return fullState(d).slice();
+  };
+  assert.deepEqual(part(true), part(false));
 });
 
 test('an aid set while driving goes a level at a time and stops at Off and High; one key that steps it goes round', async () => {

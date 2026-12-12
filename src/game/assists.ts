@@ -65,7 +65,7 @@ export function aidPanel(a: Assists, turbo: boolean, at: number): AidRow[] {
 }
 export const assistLine = (a: Assists, key: AssistKey): string => `${ASSIST_LABELS[key]} · ${ASSIST_LEVELS[level(a[key])]}`;
 
-export const ANTILAG_NOTE = 'Keeps the turbo turning while you are off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
+export const ANTILAG_NOTE = 'Keeps the turbo turning for up to 3 s off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
 export const NO_TURBO = 'This car\'s engine has no turbo.';
 export const ASSIST_NOTES: Record<AssistKey, string> = {
   abs: 'When a braked wheel starts to lock, the brake lets go of it. Low lets the wheel slip further first, which on loose ground stops shorter and steers worse; High keeps it rolling. Off: a hard brake locks the wheels.',

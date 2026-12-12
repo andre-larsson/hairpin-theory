@@ -602,9 +602,24 @@ four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as th
   the throttle a little open and fires late, so that the charge burns in the manifold and turns the turbine. And the
   engine brakes the car less, by half at full boost, as the open throttle takes away the pumping that brakes it. Both
   numbers are chosen; none was looked up.
+- Since 2026-12-12, at the user's word (they heard bangs with no end and a boost that never moved in a long lift):
+  it holds the boost for 3 s at most after the throttle goes under a half, and only once the throttle has been over a
+  half (it arms it; `ANTILAG.arm`, `ANTILAG.time`, `Car.lagT`). Then the boost falls as with none, under the bangs'
+  half in about 0.07 s, so the bangs stop and the engine brakes as with none; the throttle over a half arms it again.
+  A real engine's management does the same, so that the manifold and the turbine do not burn. Read on the ECU makers'
+  help pages (fetched and quoted on 2026-12-12): Haltech's anti-lag has a "Max Time", default 5.00 with no unit
+  given, "to prevent possible engine damage if an excessive amount of time is spent in anti-lag conditions", arms
+  when the throttle passes 50% and stops under 3000 rpm, over 1000 °C in the exhaust and over 110 °C of coolant;
+  MaxxECU: "It's not recommended to anti-lag more than 3-5second". So `arm` is Haltech's 50% and `time` 3 s is chosen
+  within MaxxECU's 3 to 5. The revs are left as they were: the boost held already falls with them under 3800 rpm.
+- The boost between the bangs: the user asked whether it dips with each bang, to be seen on the dial. Not done. No
+  log of a real engine was found that shows a dip with each bang (two searches, 2026-12-12); an ECU aims anti-lag at a
+  boost target of its own, which it holds, and the turbine is driven by every late-fired stroke, not only by the bangs
+  that are heard, with the rotor's inertia between. So by reasoning, not by a reading, the boost holds through the gaps.
 - Off, the step reads the expressions it read before, so the reference holds and `BEST_VERSION` stays. A best time
   with it on is kept apart (`assistKey` ends in `a`), as with the aids' levels.
-- Measured on 2026-12-11 in Node, the four-wheel-drive car on RIDGE ROAD: 4 s flat out, 1 s off the throttle, 1 s on
+- Measured on 2026-12-11 in Node, before the limit of 3 s (the 1 s lift below is the same with it; the whole stages
+  were not driven again, at the user's word), the four-wheel-drive car on RIDGE ROAD: 4 s flat out, 1 s off the throttle, 1 s on
   it. Without: the boost 0 after the lift, the lift cost 0.54 m/s, the second after it gave 3.48 m/s. With: the
   boost 0.85, the lift cost 0.29 m/s, the second after gave 3.85 m/s. Over whole stages by the autopilot at 0.9
   (`tools/drive.ts --antilag`): COL DESCENT 514.3 s to 511.0 s, MILL RACE 257.2 to 256.0, SWITCHBACKS 294.8 to
@@ -617,7 +632,8 @@ four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as th
   `pop` (`mix.ts`, `sound.ts`) and the picture shows as a flame out of the pipe for 0.08 s (`FLAME` and `buildFlame` in
   `models.ts`, `car-view.ts`); before, the sound's mixer kept the schedule by the frame and nothing was seen. A
   replay has the bangs in its record: heard at its own speed, seen at any. With no anti-lag the boost is under a half
-  0.09 s after a lift, so a car without it never bangs and the reference has no bang in it. Not judged by ear yet.
+  0.09 s after a lift, so a car without it never bangs and the reference has no bang in it. Since the limit of 3 s,
+  a lift has bangs for 3 s at most.
 - Not followed: what anti-lag costs a real engine, the heat in the manifold and the turbine and the fuel; nothing
   here follows an exhaust's heat or a tank. The pace does not know it, so the rivals drive without.
 

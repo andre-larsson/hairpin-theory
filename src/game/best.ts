@@ -33,7 +33,9 @@ export interface BestTimes {
 // at three skills on the gravel and snow stages 0.7% slower, with more resets). v11: Earth's grass off the road has no
 // drag that grows with the speed, only the tyres' rolling resistance (2026-12-12; on Earth the autopilot's 20 races on
 // five stages within 0.4%, and the driver with keys, who leaves the road, faster or slower by as much as it crashes).
-export const BEST_VERSION = 'v11';
+// v12: anti-lag holds the boost for 3 s at most after a lift, and only once the throttle has been over a half
+// (2026-12-12; only with anti-lag on, which is off as built; not measured over whole stages, at the user's word).
+export const BEST_VERSION = 'v12';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

@@ -99,6 +99,9 @@ export interface Car {
    *  traction control held the drive back. The step does not read them. */
   absOn: boolean; tcOn: boolean;
   gear: number; shiftT: number; rpm: number; boost: number; hold: boolean;
+  /** Anti-lag (ANTILAG): how long the throttle has been under `arm`, s, up to `time`, when the boost is no longer
+   *  held; `time` too until the throttle has been over `arm`. The step reads it only with anti-lag on. */
+  lagT: number;
   /** How battered the car is, 0 to 1: every hard hit adds to it, and the bodywork's drag grows with it. Nothing on
    *  the car is broken while it is 0. */
   damage: number;
@@ -146,8 +149,11 @@ export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?:
  *  comes back to the throttle. `hold`: the boost it keeps, of the full boost at these revs. `open`: of the engine's
  *  braking, the share that goes at full boost, as the throttle held open takes away the pumping that brakes the car.
  *  Both chosen: no figure was looked up. What it costs a real engine (the heat in the manifold and the turbine, the
- *  fuel) is not followed, as nothing here follows an exhaust's heat or the fuel. */
-export const ANTILAG = { hold: 0.85, open: 0.5 } as const;
+ *  fuel) is not followed, as nothing here follows an exhaust's heat or the fuel; but as a real engine's management
+ *  does, so that the manifold and the turbine do not burn, it holds the boost for `time` s at most once the throttle
+ *  has gone under `arm`, and only after the throttle has been over `arm` (it arms it). `arm` as Haltech's default
+ *  (50% of the throttle), `time` within what MaxxECU advises at most (3 to 5 s), both read on their help pages. */
+export const ANTILAG = { hold: 0.85, open: 0.5, arm: 0.5, time: 3 } as const;
 /** Where one wheel meets the ground, for the length of one substep. */
 interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
@@ -234,7 +240,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0, absOn: false, tcOn: false,
-    gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
+    gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
     motorTemp: [env.temperature, env.temperature],
@@ -327,7 +333,7 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.vel = [0, 0, 0]; c.w = [0, 0, 0];
   for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; w.lagY = 0; w.heap = 0; w.sink = 0; }
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
-  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.aid = 0; c.air = 0; c.absOn = false; c.tcOn = false;
+  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.lagT = ANTILAG.time; c.steer = 0; c.steerAngle = 0; c.aid = 0; c.air = 0; c.absOn = false; c.tcOn = false;
   carBasis(c);
   mend(c, makeCar(st, c.spec, c.env));
 }
@@ -600,7 +606,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // traction control: the engine gives no more than the driven axle that spins the most lets it
     const tc = Math.min(front > 0 ? spinLimit(wF * sp.R, v, dir, kp, floor) : 1, front < 1 ? spinLimit(wR * sp.R, v, dir, kp, floor) : 1);
     if (tc < 1 && thr > 0 && engaged) c.tcOn = true;
-    const lag = !!opt.antilag && sp.turbo > 0, boostT = lag ? Math.max(thr, ANTILAG.hold) * smooth(2000, 3800, c.rpm) : thr * smooth(2000, 3800, c.rpm);
+    // anti-lag holds the boost from the throttle's lift for ANTILAG.time at most, and only once the throttle has armed it
+    if (opt.antilag && sp.turbo > 0) c.lagT = thr > ANTILAG.arm ? 0 : Math.min(ANTILAG.time, c.lagT + dt);
+    const lag = !!opt.antilag && sp.turbo > 0 && c.lagT < ANTILAG.time, boostT =lag ? Math.max(thr, ANTILAG.hold) * smooth(2000, 3800, c.rpm) : thr * smooth(2000, 3800, c.rpm);
     const held = lag ? 1 - ANTILAG.open * c.boost : 1;      // of the engine's braking, what anti-lag leaves
     c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
     let Te = 0;
