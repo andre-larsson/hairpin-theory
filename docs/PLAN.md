@@ -249,6 +249,9 @@ S. Anti-lag too effective: off the throttle, bangs with no end and a boost that 
    holds the boost for 3 s at most after a lift, armed by the throttle over a half, as real ECUs limit it
    (`docs/notes/driving.md`, Anti-lag); `BEST_VERSION` v12. A dip of the boost with each bang, which the user asked
    about, is not done: nothing found says that a real one dips.
+T. The rumble too heavy and not specific: under the Moon's dome the controller buzzed all through the stage, coasting
+   on tarmac. Done on 2026-12-12: the road gives no texture now, only the verge and the ground off it; a slide, a
+   spin, a shift and a blow as before (`docs/notes/picture-and-sound.md`, The controller's rumble).
 
 ## Decisions for the user
 

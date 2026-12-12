@@ -490,11 +490,18 @@ Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.t
 
 - The strong motor is for blows: a hit by its speed over 8 m/s (into an obstacle or down onto the ground), a landing
   by the speed of the fall over 6 m/s after at least 0.25 s in the air. A kick dies down in a fifth of a second.
-- The weak motor is for the tyres: the texture of the ground under each wheel that touches (its `rough` over the
-  verge's 0.022 m, by the speed up to 25 m/s times the car's `speedScale`, at most 0.3), and each tyre's slip past its
-  peak (from 0.9 of the peak's slip, fully at 1.8; at most 0.7 with all four). So the verge buzzes about twice as much
-  as the gravel road and tarmac hardly at all, and a slide or wheelspin is felt over either. A gear going in is a
-  small tick; half of a kick goes to the weak motor too.
+- The weak motor is for the tyres: the texture of the ground under each wheel that touches the verge or the ground
+  off the road (its `rough` over the verge's 0.022 m, by the speed up to 25 m/s times the car's `speedScale`, at most
+  0.3), and each tyre's slip past its peak (from 0.9 of the peak's slip, fully at 1.8; at most 0.7 with all four). A
+  gear going in is a small tick; half of a kick goes to the weak motor too.
+- The road gives no texture, of any surface, since 2026-12-12: the user felt the controller buzz all through
+  CRATER RING under the Moon's dome, coasting on tarmac. Before, every road buzzed by its roughness: tarmac at 0.04
+  with all four wheels on it, the gravel road at 0.14, from the speed of 25 m/s times `speedScale` (on the Moon 10 m/s,
+  so nearly all the time there). Measured then in Node, the autopilot at 0.85 on CRATER RING: the weak motor over 0.05
+  in 55 to 65% of the ticks off the throttle and the brake, on Earth as on the Moon (so not the Moon's), with a mean of
+  0.07 to 0.08; the strong motor nothing. Now on the road only a slide, a spin, a shift and a blow are felt, and a wheel
+  on the verge buzzes (one wheel 0.07); the autopilot, which runs along the road's edges, still has a wheel on the verge
+  more than half the time.
 - Only while a gamepad drives: not for the autopilot, in a replay, paused or behind a screen. The setting is on the
   Options screen under Gamepad (the hub until 2026-12-11), Off and 25% to 100% (`prefs.ts`), kept with the field of view and the shake.
 - The browser: a gamepad with `vibrationActuator.playEffect` gets `dual-rumble` effects of 120 ms, replaced every
@@ -503,7 +510,7 @@ Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.t
   pages as read, so the code asks the gamepad.
 - Every number is chosen. Checked: the arithmetic (`test/rumble.test.ts`), and in headless Chrome that a made-up
   gamepad that drives is asked for a buzz and none while paused (`window.hairpin.rumble()`). Not checked: a real
-  gamepad in the hand, in any browser. To judge in play: the strengths, and whether the texture's steady buzz tires.
+  gamepad in the hand, in any browser. To judge in play: the strengths.
 - Not done: the triggers' own motors (`trigger-rumble`: the brake's trigger for a locking wheel, the throttle's for
   wheelspin), and anything for the anti-lock's pulsing.
 

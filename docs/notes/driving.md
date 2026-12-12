@@ -169,6 +169,23 @@ wheels it slows by what the soil holds as it shears (to 3%, the Moon and Titan's
 with `node tools/drive.ts` on the Moon, Mars and Titan: the driver with keys, who leaves the road, has a reset in 4 of
 its 12 races on the open courses (it sinks and is stuck beside the road).
 
+Off the road under a dome, as the user found it on 2026-12-12 ("hard to accelerate above 5 to 10 km/h" on the Moon).
+Measured in Node on the flat pad (`test/pad.ts`), each car set up for the gravity, full throttle with the aids, Earth's
+air (a dome's), km/h at 5, 10 and 30 s. On the Moon's soil: the rear- and front-wheel-drive cars 6, 11, 30; the
+four-wheel-drive 14, 26, 50; the electric 14, 28, 57. On the Moon's tarmac: 14 to 16, 27 to 31, 63 to 65 (two driven
+wheels), 22, 36, 68 (four). So off the road it is slow, but there is no ceiling: it gains about 1 km/h a second. That
+follows from the laws as written. Grip goes with the weight, a sixth of Earth's; the soil gives at most tan 35° = 0.7
+of a wheel's load; and rolling through takes about 0.17 of it. With two driven wheels, about half the weight pushes:
+0.35 − 0.17 ≈ 0.18 of the weight, 0.29 m/s² on the Moon, against 0.33 measured from 5 to 30 s. On Earth's dry sand
+under Earth's gravity the rear-wheel-drive car is stuck at 3 km/h, as a car with two driven wheels bogs in soft dry
+sand. On Mars's soil the two-wheel-drive cars make 6 to 8, 9 to 14, 22 to 37; on Titan's (Earth's dry sand, chosen)
+3 to 4, 4 to 5, 6 to 11, nearly stuck, and there the ground is softer than what Huygens measured (above), so Titan's
+is likely too hard on a car. Not followed: the sinkage that slip adds and the bulldozing in front of the wheel, which
+would make soft ground harder still; a tread wider than 0.2 m or a tyre let down, which would sink less. The verge's
+drag (8 N per m/s at a wheel, deep snow's 260, mud's) does not go with the gravity, as the soil's resistance does: on
+the Moon, against a sixth of the weight, it holds a car back six times as much as on Earth (at 30 s on the verge,
+49 km/h against 65 without the drag, the four-wheel-drive car). Not changed: for the user to decide.
+
 ## Grass
 
 The user found on 2026-12-12 that off the road on Earth (NORTH CUT) a car hardly picks up speed. Measured on the

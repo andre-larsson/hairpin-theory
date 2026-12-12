@@ -18,14 +18,19 @@ const car = (speed: number, zone = 0, slip = 0): Car => {
   return c;
 };
 
-test('the tyres buzz by the ground\'s roughness and the speed, and by the slip past the peak; not in the air, not standing', () => {
-  const road = car(40), verge = car(40, 1), rough = (z: number): number => road.ground[z]!.rough;
-  // the texture, written out again: the roughness over the verge's, at full speed, times its most
-  assert.ok(Math.abs(tyreBuzz(road) - RUMBLE.texture * Math.min(1.5, rough(0) / RUMBLE.rough)) < 1e-12);
+test('the tyres buzz by the roughness of the ground off the road and the speed, and by the slip past the peak; not on the road, in the air or standing', () => {
+  const road = car(40), verge = car(40, 1), off = car(40, 2), rough = (z: number): number => road.ground[z]!.rough;
+  // the road, whatever its surface, gives no texture: not this course's gravel, nor a road past a change of surface
+  assert.ok(rough(0) > 0);
+  assert.equal(tyreBuzz(road), 0); assert.equal(tyreBuzz(car(40, 3)), 0);
+  // off it, written out again: the roughness over the verge's, at full speed, times its most
   assert.ok(Math.abs(tyreBuzz(verge) - RUMBLE.texture * Math.min(1.5, rough(1) / RUMBLE.rough)) < 1e-12);
-  assert.ok(tyreBuzz(verge) > 1.5 * tyreBuzz(road), 'the verge is felt against the road');
-  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed / 2)) - tyreBuzz(road) / 2) < 1e-12, 'half the speed, half the texture');
-  assert.equal(tyreBuzz(car(0, 0, 3)), 0, 'standing');
+  assert.ok(Math.abs(tyreBuzz(off) - RUMBLE.texture * Math.min(1.5, rough(2) / RUMBLE.rough)) < 1e-12);
+  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed / 2, 1)) - tyreBuzz(verge) / 2) < 1e-12, 'half the speed, half the texture');
+  // one wheel on the verge: a quarter of four
+  const one = car(40); one.wheel[0].zone = 1;
+  assert.ok(Math.abs(tyreBuzz(one) - tyreBuzz(verge) / 4) < 1e-12);
+  assert.equal(tyreBuzz(car(0, 1, 3)), 0, 'standing');
   // a slide: nothing more at the peak\'s slip or under it, all of it from slipFull on, and more in between
   assert.equal(tyreBuzz(car(40, 0, RUMBLE.slipFrom)), tyreBuzz(road));
   assert.ok(Math.abs(tyreBuzz(car(40, 0, RUMBLE.slipFull)) - tyreBuzz(road) - RUMBLE.slide) < 1e-12);
@@ -37,7 +42,7 @@ test('the tyres buzz by the ground\'s roughness and the speed, and by the slip p
   const up = car(40, 0, 5); for (const w of up.wheel) w.contact = false;
   assert.equal(tyreBuzz(up), 0);
   // where the gravity is less, the speeds are less: the same buzz at the speed times the scale
-  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed * 0.4), 0.4) - tyreBuzz(road)) < 1e-12);
+  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed * 0.4, 1), 0.4) - tyreBuzz(verge)) < 1e-12);
 });
 
 test('a hit kicks the strong motor by its speed and dies down at its rate; a landing by its fall; a shift ticks the weak one', () => {

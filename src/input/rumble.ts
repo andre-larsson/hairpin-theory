@@ -1,14 +1,16 @@
 // The controller's rumble, as numbers: from the car as it is seen and what happened to it, how hard each of a
 // gamepad's two motors turns. The strong motor (the heavy weight, a low rumble) is for blows: a hit, the body on the
-// ground, a landing. The weak one (the light weight, a buzz) is for what the tyres say: the texture of the ground as
-// it goes by under them, and a tyre past the slip at which it grips best, sliding or spinning. So a driver feels the
-// ground change from the road to the verge, and feels the grip go before the car has turned far.
+// ground, a landing. The weak one (the light weight, a buzz) is for what the tyres say: the texture of the ground off
+// the road as it goes by under them, and a tyre past the slip at which it grips best, sliding or spinning. So a driver
+// feels a wheel leave the road for the verge, and feels the grip go before the car has turned far. On the road itself
+// the texture is not felt: a buzz there said nothing (the user, 2026-12-12, felt it all through a stage on tarmac).
 //
 // Every number here is chosen, to be judged in the hand: nothing is measured. Nothing here touches the browser
 // (haptics.ts does), so the tests run it.
 
 import type { RaceEvent } from '../game/race.ts';
 import type { Seen } from '../sim/physics.ts';
+import { ZONE_OFF, ZONE_VERGE } from '../sim/stage.ts';
 import { clamp, smooth } from '../sim/util.ts';
 
 /** What each motor is asked for, 0 to 1. */
@@ -16,7 +18,7 @@ export interface Rumble { strong: number; weak: number }
 export const STILL: Rumble = { strong: 0, weak: 0 };
 
 export const RUMBLE = {
-  /** The ground's roughness (GroundZone.rough, m) that buzzes fully at speed: the verge's. The gravel road's is half. */
+  /** The ground's roughness (GroundZone.rough, m) that buzzes fully at speed, off the road: the gravel verge's. */
   rough: 0.022,
   /** The speed, m/s on Earth, from which the texture buzzes as much as it will. */
   speed: 25,
@@ -44,14 +46,15 @@ export interface Rumbler {
   reset(): void;
 }
 
-/** What the tyres say, 0 to 1, before the kicks: the texture under the wheels that touch, and their slip past the peak.
+/** What the tyres say, 0 to 1, before the kicks: the texture under the wheels that touch the verge or the ground off
+ *  the road (a road, of any surface, gives none), and the slip past the peak of every wheel that touches.
  *  `g` is the car's speedScale: the speeds here were chosen on Earth, where it is 1. */
 export function tyreBuzz(car: Seen, g = 1): number {
   let texture = 0, slide = 0;
   for (const w of car.wheel) {
     if (!w.contact) continue;
     const zone = car.ground[w.zone] ?? car.ground[0];
-    texture += Math.min(1.5, zone.rough / RUMBLE.rough) * Math.min(1, car.speed / (RUMBLE.speed * g));
+    if (w.zone === ZONE_VERGE || w.zone === ZONE_OFF) texture += Math.min(1.5, zone.rough / RUMBLE.rough) * Math.min(1, car.speed / (RUMBLE.speed * g));
     slide += smooth(RUMBLE.slipFrom, RUMBLE.slipFull, w.slip) * Math.min(1, car.speed / (3 * g));
   }
   return clamp(RUMBLE.texture * texture / 4 + RUMBLE.slide * slide / 4, 0, 1);
