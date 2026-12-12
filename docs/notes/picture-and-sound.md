@@ -237,6 +237,18 @@ changed in its meshes' digests only. Seen in headless Chrome on north-cut at 700
 at it, before and after (1280x720): the wall is gone. Not done: a thin dark line along the road's far edge, in that
 picture before and after, was not looked into.
 
+## Anti-lag's flame
+
+Since 2026-12-12 (the playtest's O): each bang of anti-lag (`bangs.ts`; `driving.md`, Anti-lag) shows as a flame out
+of the exhaust's pipe at the back on the right (`EXHAUST`, `buildFlame`, `FLAME` and `flameSize` in `models.ts`;
+`car-view.ts`): two blades crossed, an orange sheath round a yellow core, lit by itself and laid over what is behind
+it, out along the car's back, at full strength 0.75 m long and gone 0.08 s after the bang, as big as the bang (all
+chosen; a flash, as such flames are seen on film, from memory). The page hands the view the strongest bang of each
+frame's events (`bangOf`), from the run or from a replay's record. Seen in headless Chrome on 2026-12-12 with the
+boost and the throttle held as anti-lag holds them: from behind on the right, the flame out of the pipe in two
+frames of three; from the chase camera it is low in the picture, under the rev counter's right end. Not seen: at
+night, in a replay, in a race with anti-lag set from the menu.
+
 ## Sound
 
 Sound (`src/audio/`), as the user asked on 2026-12-07: made with WebAudio alone, with no files. The listener is the

@@ -43,6 +43,8 @@ export interface Frame {
   ghost: { pos: Vec3; q: Quat } | null;
   /** The brake lamps are lit. */
   brake: boolean;
+  /** The strength of an anti-lag bang in this frame (game/bangs.ts), 0 or none for none: a flame at the exhaust. */
+  bang?: number;
   /** Put the camera straight behind the car: at a start and after a reset. */
   snap: boolean;
   /** The driver asks for less motion: the camera's arm does not swing past, the head stays still, and a hit or a
@@ -164,7 +166,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
       world.uEye.value.copy(camera.position); world.uTime.value = f.time;
       stage.update(camera.position.x, camera.position.z);
-      car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time);
+      car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
       ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down

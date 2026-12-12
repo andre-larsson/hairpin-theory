@@ -11,6 +11,7 @@ import { DS, roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { rivalRuns, type RivalRun } from './rivals.ts';
+import { bangStep, createBangs, type Bangs } from './bangs.ts';
 
 export const COUNTDOWN = 4.7;            // seconds from the start of a race to GO
 export const START_BACK = 4.5;           // metres before the start line where the car waits
@@ -29,6 +30,7 @@ export type RaceEvent =
   | { type: 'reset'; why: ResetReason }
   | { type: 'finish'; time: number }
   | { type: 'done' }                                      // the car has run off and the result can be shown
+  | { type: 'bang'; strength: number }                    // anti-lag bangs in the exhaust (bangs.ts), 0.35 to 0.85
   | CarEvent;
 /** A place: a rival who retired has an infinite time, and is last. */
 export interface Standing { name: string; time: number; you: boolean }
@@ -54,6 +56,8 @@ export interface Race {
   finishT: number;
   /** What happened, oldest first. Whoever shows the race reads them and empties the list. */
   events: RaceEvent[];
+  /** When anti-lag's bangs come (bangs.ts). */
+  bangs: Bangs;
   /** Set at the finish line. */
   result: RaceResult | null;
 }
@@ -68,7 +72,7 @@ export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: O
   return {
     st, car, pace, opt, notes: callsOf(st.notes, pace), rivals: rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
     phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [],
-    flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], result: null,
+    flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], bangs: createBangs(), result: null,
   };
 }
 
@@ -86,9 +90,12 @@ export const raceTime = (r: Race): number => r.result ? r.result.time : r.time +
 /** How far along the stage the car is, 0 at the start line and 1 at the finish line. */
 export const raceProgress = (r: Race): number => (r.car.s - r.st.startS) / (r.st.finishS - r.st.startS);
 
-function carEvents(r: Race): void {
+/** What the car said in the tick just stepped, and a bang in its exhaust. */
+function carEvents(r: Race, dt: number): void {
   for (const e of r.car.events) r.events.push(e);
   r.car.events.length = 0;
+  const bang = bangStep(r.bangs, r.car, dt);
+  if (bang) r.events.push({ type: 'bang', strength: bang });
 }
 
 function reset(r: Race, why: ResetReason): void {
@@ -137,7 +144,7 @@ export function raceStep(r: Race, input: Input, dt: number): void {
 function countdown(r: Race, input: Input, dt: number): void {
   const car = r.car, before = Math.ceil(r.count);
   r.count -= dt;
-  carStep(car, { ...input, brake: 0, steer: 0 }, dt, r.opt); carEvents(r);
+  carStep(car, { ...input, brake: 0, steer: 0 }, dt, r.opt); carEvents(r, dt);
   const now = Math.ceil(r.count);
   if (r.count <= 3 && r.count > 0 && now !== before) r.events.push({ type: 'count', n: now });
   if (r.count <= 0) { r.phase = 'run'; car.hold = false; r.events.push({ type: 'go' }); }
@@ -145,7 +152,7 @@ function countdown(r: Race, input: Input, dt: number): void {
 
 function run(r: Race, input: Input, dt: number): void {
   const st = r.st, car = r.car;
-  carStep(car, input, dt, r.opt); carEvents(r);
+  carStep(car, input, dt, r.opt); carEvents(r, dt);
   r.time += dt;
   if (st.open !== undefined) { roam(r, st.open, dt); return; }
   // pacenotes: called earlier the faster the car goes
@@ -194,6 +201,6 @@ function finish(r: Race): void {
 function runOff(r: Race, dt: number): void {
   const car = r.car, a = autoDrive(car, r.pace, 0.5);
   a.throttle = 0; a.brake = car.speedF > 1 ? 0.55 : 1;
-  carStep(car, a, dt, r.opt); carEvents(r);
+  carStep(car, a, dt, r.opt); carEvents(r, dt);
   if ((r.finishT += dt) > RUN_OFF) { r.phase = 'done'; r.events.push({ type: 'done' }); }
 }

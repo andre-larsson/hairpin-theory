@@ -79,6 +79,7 @@ import {
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
 } from './game/rally.ts';
@@ -739,7 +740,7 @@ function boot(query: URLSearchParams): void {
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
       sound.update(car, run.env, by, speed === 1 ? m.events : []);
-      draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
+      draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, bang: bangOf(m.events), snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, r.rec.car.st, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
       lastProbe = probing && !screen ? replayTelemetry(r, DRAWN, race.pace) : null;
@@ -753,7 +754,7 @@ function boot(query: URLSearchParams): void {
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
+      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);

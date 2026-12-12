@@ -15,7 +15,7 @@ import { PAINT_GLOSS } from './brdf.ts';
 import { OUTER, SCREEN, WIPER, dropQuads, onScreen, wiperAngle } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import {
-  CG, DIALS, DIAL_SPEED, PANEL_AT, PANEL_LEAN, SEGMENTS, WHEEL_HUB, WHEEL_LEAN, buildBrakeGlow, buildCarBody, buildCockpit, buildDials, buildGlass, buildNeedle, buildSegments, buildSteeringWheel, buildWheel,
+  CG, DIALS, DIAL_SPEED, EXHAUST, FLAME, PANEL_AT, PANEL_LEAN, SEGMENTS, WHEEL_HUB, WHEEL_LEAN, buildBrakeGlow, buildFlame, flameSize, buildCarBody, buildCockpit, buildDials, buildGlass, buildNeedle, buildSegments, buildSteeringWheel, buildWheel,
   buildWiper, gearSign, needleAngle,
 } from './models.ts';
 import { L } from './theme.ts';
@@ -33,8 +33,9 @@ export interface CarView {
   /** The car and its shadow: add it to the scene. */
   group: Group;
   /** Puts the car where the simulation has it. `brake`: the lamps are lit. `shown`: false hides it. `cabin`: the eye
-   *  is in the driver's seat. `time`: seconds in all, for the wiper and the drops. */
-  update(car: Seen, brake: boolean, shown: boolean, cabin: boolean, time: number): void;
+   *  is in the driver's seat. `time`: seconds in all, for the wiper, the drops and the flame. `bang`: the strength of
+   *  an anti-lag bang in this frame (game/bangs.ts), 0 for none: a flame at the exhaust. */
+  update(car: Seen, brake: boolean, shown: boolean, cabin: boolean, time: number, bang?: number): void;
   /** Frees what the car holds on the graphics card. */
   dispose(): void;
 }
@@ -71,6 +72,10 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   const lit = (k: number): Material => keep(worldMaterial(world, { amb: new Vector3(k, k, k), sunCol: new Vector3(0, 0, 0) }));
   const glow = new Mesh(keep(meshGeometry(buildBrakeGlow())), lit(1.5));
   glow.layers.set(NO_SHADOW_LAYER); body.add(glow);
+  // anti-lag's flame at the pipe, lit by itself and laid over what is behind it
+  const flame = new Mesh(keep(meshGeometry(buildFlame())), keep(worldMaterial(world, { amb: new Vector3(2.5, 2.5, 2.5), sunCol: new Vector3(0, 0, 0), blend: true })));
+  flame.layers.set(NO_SHADOW_LAYER); flame.position.set(EXHAUST[0], EXHAUST[1] - CG, EXHAUST[2]); flame.visible = false; body.add(flame);
+  let bangAt = -1e9, bangPower = 0;
   const wheelG = keep(meshGeometry(buildWheel(vehicle))), wheelM = keep(worldMaterial(world));      // one of each, for the four wheels
   const wheels = [0, 1, 2, 3].map(() => { const w = new Mesh(wheelG, wheelM); w.rotation.order = 'YXZ'; body.add(w); return w; });
   const wiper = new Mesh(keep(meshGeometry(buildWiper())), wheelM);
@@ -118,12 +123,16 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   const g = {} as Ground;
   return {
     group,
-    update(car, brake, shown, inside, time) {
+    update(car, brake, shown, inside, time, bang = 0) {
       group.visible = shown;
       if (!shown) return;
       const sp = car.spec;
       body.position.set(car.pos[0], car.pos[1], car.pos[2]); body.quaternion.set(car.q[0], car.q[1], car.q[2], car.q[3]);
       glow.visible = brake;
+      if (bang > 0) { bangAt = time; bangPower = bang; }
+      const fire = flameSize(time - bangAt, bangPower);
+      flame.visible = fire > 0;
+      if (fire > 0) flame.scale.set(FLAME.wide * (0.5 + 0.5 * fire), FLAME.wide * (0.5 + 0.5 * fire), FLAME.long * fire);
       if (rain) wiper.rotation.z = wiperAngle(time);
       car.wheel.forEach((w, i) => {
         const m = wheels[i]!;

@@ -232,7 +232,9 @@ N. The HUD: a round rev counter; lamps that light while the anti-lock brakes or 
    its parts coloured by their damage [look; the step writes fields for the lamps that it does not read]. Done on
    2026-12-12: all four, round the speed (`docs/notes/hud.md`); the reference holds and the races of the electric and
    the rear-wheel-drive cars in `tools/drive.ts` are the same to the last digit.
-O. Anti-lag's bangs, seen and heard [look]. They were heard since 2026-12-11, with anti-lag on (off as built).
+O. Anti-lag's bangs, seen and heard [look]. They were heard since 2026-12-11, with anti-lag on (off as built). Done on
+   2026-12-12: the race says each bang as an event, which the sound strikes and the picture shows as a flame at the
+   pipe (`docs/notes/picture-and-sound.md`, Anti-lag's flame).
 P. Water splashes [look].
 Q. A practice mode: no goals, to drive and practise the stages with different setups.
 R. Off the road on Earth it is very hard to pick up speed. Measured on 2026-12-12 on the straight with its road

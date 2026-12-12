@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { CABIN_TOP, ROAD_TOP, POPS, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { CABIN_TOP, ROAD_TOP, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
@@ -667,26 +667,16 @@ function fakeContext(broken: boolean) {
   };
 }
 
-test('anti-lag bangs: off the throttle with the boost held, a bang now and then; not with the boost gone, on the throttle, in a car with no turbo, or on the Moon outside', () => {
-  /** The bangs in three seconds of a car at this throttle and boost. */
-  const bangs = (vehicle: Vehicle, env: Environment, throttle: number, boost: number) => {
-    const m = createMixer(), c = carIn(vehicle, env, { throttle }), got: { at: number; air: number; strength: number }[] = [];
-    c.boost = boost;
-    for (let k = 0; k < 180; k++) for (const i of m.step(c, env, 1 / 60, []).impacts) if (i.kind === 'pop') got.push({ at: k / 60, air: i.air, strength: i.strength });
-    return got;
+test('anti-lag bangs: each bang the race says is heard at its strength, through the air but not in vacuum', () => {
+  const pops = (env: Environment, strength: number) => {
+    const m = createMixer(), c = carIn(RALLY_CAR, env, { throttle: 0 });
+    return m.step(c, env, 1 / 60, [{ type: 'bang', strength }]).impacts.filter(i => i.kind === 'pop');
   };
-  const held = bangs(RALLY_CAR, EARTH, 0, 0.85);
-  // none before the boost has been held for longer than a lift without anti-lag would hold it; then one every 0.09 to 0.26 s
-  assert.ok(held[0]!.at >= POPS.after && held[0]!.at < POPS.after + 0.05, `the first at ${held[0]!.at} s`);
-  assert.ok(held.length >= (3 - POPS.after) / (POPS.every[1] + 1 / 60) - 1 && held.length <= (3 - POPS.after) / POPS.every[0] + 1, `${held.length} bangs`);
-  for (let k = 1; k < held.length; k++) { const gap = held[k]!.at - held[k - 1]!.at; assert.ok(gap >= POPS.every[0] - 1e-9 && gap <= POPS.every[1] + 2 / 60, `a gap of ${gap} s`); }
-  assert.ok(new Set(held.map(b => b.strength.toFixed(3))).size > 3, 'not all alike');
-  assert.ok(held.every(b => b.air > 0 && b.strength > 0.3 && b.strength < 0.9));
-  assert.equal(bangs(RALLY_CAR, EARTH, 0, 0.3).length, 0, 'the boost gone');
-  assert.equal(bangs(RALLY_CAR, EARTH, 1, 1).length, 0, 'on the throttle');
-  assert.equal(bangs(CLASSIC, EARTH, 0, 0.85).length, 0, 'no turbo');
-  assert.equal(bangs(ELECTRIC, EARTH, 0, 0.85).length, 0, 'no engine');
-  assert.ok(bangs(RALLY_CAR, MOON, 0, 0.85).every(b => b.air === 0), 'in vacuum, nothing through the air');
-  // the same in every run
-  assert.deepEqual(bangs(RALLY_CAR, EARTH, 0, 0.85), held);
+  const one = pops(EARTH, 0.6);
+  assert.equal(one.length, 1); assert.equal(one[0]!.strength, 0.6); assert.ok(one[0]!.air > 0 && one[0]!.body > 0);
+  assert.ok(pops(MOON, 0.6).every(b => b.air === 0), 'in vacuum, nothing through the air');
+  // none without a bang
+  const m = createMixer(), c = carIn(RALLY_CAR, EARTH, { throttle: 0 });
+  c.boost = 0.9;
+  for (let k = 0; k < 60; k++) assert.ok(m.step(c, EARTH, 1 / 60, []).impacts.every(i => i.kind !== 'pop'));
 });

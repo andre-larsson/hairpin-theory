@@ -121,6 +121,35 @@ export function buildCarBody(car: Vehicle): MeshData {
   return shiftMesh(mb, 0, -CG, 0).data();                                                              // the wiper moves: buildWiper
 }
 
+/** Where the exhaust's pipe ends, at the back on the right (the box drawn in buildCarBody), before the shift by CG. */
+export const EXHAUST: Vec3 = [0.45, 0.255, 2.02];
+/** Anti-lag's flame at the pipe (game/bangs.ts): it is gone `for` s after a bang (chosen: a flash, as such flames are
+ *  seen on film, from memory), and at full strength reaches `long` m out of the pipe and is `wide` times the model's
+ *  width. */
+export const FLAME = { for: 0.08, long: 0.75, wide: 1.2 } as const;
+/** How big the flame is, 0 to 1, `age` s after a bang of this strength (bangs.ts: 0.35 to 0.85). */
+export const flameSize = (age: number, strength: number): number => age < 0 || age >= FLAME.for ? 0 : strength * (1 - age / FLAME.for);
+
+/** The flame, 1 m long out along +z from the pipe's end at the origin: two blades crossed, each an orange sheath, 0.16 m
+ *  across at its widest, round a yellow core; both faces of each, as it is seen from any side. car-view.ts sizes it. */
+export function buildFlame(): MeshData {
+  const mb = new MeshB(96); mb.layer = L.WHITE;
+  const blade = (w: number, len: number, col: Vec3, alpha: number): void => {
+    mb.col = col; mb.alpha = alpha;
+    for (const across of [[1, 0, 0], [0, 1, 0]] as Vec3[]) {
+      const at = (x: number, z: number): Vec3 => [across[0] * x, across[1] * x, z], n: Vec3 = [across[1], -across[0], 0];
+      const root = [at(-w * 0.35, 0), at(w * 0.35, 0)] as const, belly = [at(-w, len * 0.3), at(w, len * 0.3)] as const, tip = at(0, len);
+      for (const side of [n, vscale(n, -1)]) {
+        quadF(mb, root[0], root[1], belly[1], belly[0], side);
+        triF(mb, belly[0], belly[1], tip, side, [0, 0], [1, 0], [0.5, 1]);
+      }
+    }
+  };
+  blade(0.08, 1, [1, 0.42, 0.08], 0.75);
+  blade(0.04, 0.55, [1, 0.86, 0.45], 0.95);
+  return mb.data();
+}
+
 export function buildBrakeGlow(): MeshData {
   const mb = new MeshB(16); mb.layer = L.LIGHTS; mb.col = [1, 1, 1];
   for (const s of [-1, 1]) quadF(mb, [s * 0.365, 0.662, 1.908], [s * 0.765, 0.662, 1.908], [s * 0.765, 0.832, 1.908], [s * 0.365, 0.832, 1.908], [0, 0, 1]);

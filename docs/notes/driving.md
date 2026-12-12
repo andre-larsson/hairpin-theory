@@ -611,9 +611,13 @@ four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as th
   292.6, about half a percent; the hottest brake is 20 to 30 °C hotter (439 to 466 °C on COL DESCENT), as the brakes
   do what the engine no longer does. The keys' driver on MILL RACE hit four times with it against once without (one
   run each: not a finding).
-- Heard as bangs (`POPS` in `mix.ts`, the `pop` in `sound.ts`): off the throttle with the boost still over a half for
-  more than 0.15 s, a bang every 0.09 to 0.26 s. A replay bangs too, from the boost and the throttle it kept. Not
-  heard by ear yet.
+- Heard and seen as bangs (`BANGS` in `src/game/bangs.ts`): off the throttle with the boost still over a half for
+  more than 0.15 s, a bang every 0.09 to 0.26 s. Since 2026-12-12 (the playtest's O) the race steps the schedule
+  once a tick and says each bang as an event (`bang`, with its strength, 0.35 to 0.85), which the sound strikes as a
+  `pop` (`mix.ts`, `sound.ts`) and the picture shows as a flame out of the pipe for 0.08 s (`FLAME` and `buildFlame` in
+  `models.ts`, `car-view.ts`); before, the sound's mixer kept the schedule by the frame and nothing was seen. A
+  replay has the bangs in its record: heard at its own speed, seen at any. With no anti-lag the boost is under a half
+  0.09 s after a lift, so a car without it never bangs and the reference has no bang in it. Not judged by ear yet.
 - Not followed: what anti-lag costs a real engine, the heat in the manifold and the turbine and the fuel; nothing
   here follows an exhaust's heat or a tank. The pace does not know it, so the rivals drive without.
 
