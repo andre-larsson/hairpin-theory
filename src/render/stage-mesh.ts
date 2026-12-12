@@ -11,6 +11,15 @@ import { L, themeOf } from './theme.ts';
 export interface Chunk { key?: number; x: number; y: number; z: number; r: number; off: number; count: number }
 export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
 
+/** How far the land is drawn under its height near the road, m, by a vertex's distance from the middle of the road: so
+ *  that it stays under the road ribbon, which follows the road and comes to the land's height at its edge (RIB). Until
+ *  2026-12-12 every vertex within RIB + 1 m went down 1 m; the land's cells are GRID wide, so past the ribbon's edge
+ *  the land sagged by as much as that metre, and the ribbon's skirt stood over it as a step (a median of 0.6 m on five
+ *  courses). Sunk by less towards the edge, and not at all from it on, the step is a median of 0.06 m and 0.17 m at
+ *  the 95th percentile, and the land comes up through the ribbon at fewer than 1 in 200 of its points (measured on
+ *  five courses, docs/notes/picture-and-sound.md: The road's edge). The 6 m are chosen from those measured. */
+export const sunk = (dm: number): number => smooth(RIB, RIB - 6, dm);
+
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
 
 export function buildTerrainMesh(st: Stage): ChunkedMesh {
@@ -27,9 +36,9 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     // 10 m of it take the road as their second layer, so that every triangle that touches it does
     const side = st.parts?.side.length ? sideRoadEdge(st.parts, x, z) : Infinity;
     // the open ground of a test track is drawn as its road, fading into the land over 10 m past its edge
-    if (st.open !== undefined && dm[o]! < st.open + 10) map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(st.open, st.open + 10, dm[o]!), 0);
-    else if (side < 10) map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
-    else map[o] = mb.vert(x, dm[o]! < RIB + 1 ? y - 1 : y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
+    if (st.open !== undefined && dm[o]! < st.open + 10) map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(st.open, st.open + 10, dm[o]!), 0);
+    else if (side < 10) map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
+    else map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
   }
   const chunks: Chunk[] = [], cwid = st.chunkW, cht = Math.ceil(st.sizeZ / st.chunkSize) + 1;
   for (let cz = 0; cz < cht; cz++) for (let cx = 0; cx < cwid; cx++) {
@@ -105,10 +114,14 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
   }
   const verge = (i: number, k: number, e: number, t: number, side: 0 | 1): void => {
     const o = (i * NK + k) * 3, far = apart[side][i]!;
+    // the skirt goes 1.6 m down over 0.3 m: its texture is laid as if it went on outward by those 1.6 m, so that where
+    // it shows over the land it is not stretched down its face
+    let u = pos[o]! / 4, v = pos[o + 2]! / 4;
+    if (k === 0 || k === NK - 1) { const q = (i * NK + (k === 0 ? 1 : NK - 2)) * 3, out = 1.6 / 0.3; u += (pos[o]! - pos[q]!) * out / 4; v += (pos[o + 2]! - pos[q + 2]!) * out / 4; }
     // beside the road of an open ground there is no verge: it is the road's surface on
-    if (st.open !== undefined) { emit(i, k, th.road, th.road, 0, pos[o]! / 4, pos[o + 2]! / 4, t); return; }
-    if (far <= 1) emit(i, k, th.shoulder, th.road, 1 - smooth(0, 1.5, sideAt[i * NK + k]!), pos[o]! / 4, pos[o + 2]! / 4, t);
-    else emit(i, k, th.shoulder, th.ground, parts ? smooth(0.7, 3, e) * smooth(2, 6, far) : smooth(0.7, 3, e), pos[o]! / 4, pos[o + 2]! / 4, t);
+    if (st.open !== undefined) { emit(i, k, th.road, th.road, 0, u, v, t); return; }
+    if (far <= 1) emit(i, k, th.shoulder, th.road, 1 - smooth(0, 1.5, sideAt[i * NK + k]!), u, v, t);
+    else emit(i, k, th.shoulder, th.ground, parts ? smooth(0.7, 3, e) * smooth(2, 6, far) : smooth(0.7, 3, e), u, v, t);
   };
   const rows: number[] = [];        // per sample: vertex index of each of the 3 strips' first vertex
   for (let i = 0; i < n; i++) {

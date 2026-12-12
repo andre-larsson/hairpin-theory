@@ -216,7 +216,9 @@ J. "Loop" in a rally is not clear [look]. The user chose "section" on 2026-12-12
 K. Tarmac: dark circles repeat down the middle of the road, and its drawn shapes (closed squiggles) could look more
    like a road [look]. Done on 2026-12-12: the discs were a "repair" in every 6.4 m tile and the loops the level line
    of a noise; now a road's cracks along the seam and the edges (`docs/notes/picture-and-sound.md`).
-L. The step beside the road, with its texture stretched down its face (step 5 of the plan above) [look].
+L. The step beside the road, with its texture stretched down its face (step 5 of the plan above) [look]. Done on
+   2026-12-12: the land near the road is sunk less towards the ribbon's edge, and not past it; the step went from a
+   median of 0.6 m to 0.06 m (`docs/notes/picture-and-sound.md`, The road's edge). The wet ground of step 5 is not done.
 M. The chase camera springs too much on Titan, and is fine on the Moon and Mars [look].
 N. The HUD: a round rev counter; lamps that light while the anti-lock brakes or the traction control act; a boost
    gauge that shows the turbo's lag (real cars have one); the damage as warning lamps or a car drawn in lines with

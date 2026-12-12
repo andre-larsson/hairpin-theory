@@ -555,14 +555,14 @@
         "terrain": {
           "vertices": 90585,
           "indices": 523560,
-          "verts": "2ad68d5b53ac8b2acb2484a9bd7862b0584ad1169a96c2606a49602ec95039aa",
+          "verts": "3fa9c235fd3ecb10523eaae7b6eef469c3ea14acbd506c8a7e7b5f454319ff54",
           "idx": "32cf7427b7c9bf39934303d8b0ef6b36f190fe99755e53525d805917f5fbe352",
           "chunks": "8ff8e1a02d1271614cc086b071e29c63c6dccfefa3b29133a34cd30f4e6d388a"
         },
         "road": {
           "vertices": 82650,
           "indices": 436260,
-          "verts": "b9583ddcd8ab88a6c6a298eb29f44b0c3e5f0ce3fb01b82725fefeff63129042",
+          "verts": "5b6f1faaf8ecf8f990e18c213bdb457b1465e7eedcb43ece650e5b15f50f499c",
           "idx": "c4b55dedc24227fbe05eca0f7cfd085b31577886ad04ee37450029b504d2e0c9",
           "chunks": "69c8317996edb173f9e8926a7dc615c1f00d023313470a1a104a1318d1c058c3"
         },
@@ -1921,14 +1921,14 @@
         "terrain": {
           "vertices": 72948,
           "indices": 421434,
-          "verts": "c233e4386174079998b908c6ade769fa56d25d0716b789523ddaf444db049871",
+          "verts": "687eed158799908a8c1770001a5653422571f1a0083944d60f1ec51205343702",
           "idx": "675d9b2d0a96f8010444930a9e5b5a742a78b775e71e3ad748543da55da2206c",
           "chunks": "7fb967c91aa9ac3b18374a1abf2d807b3ec20d33364a646c486ba2d22704a916"
         },
         "road": {
           "vertices": 66400,
           "indices": 350460,
-          "verts": "0a7e2bc93c8aea4d5197b55a60406f940bb4bebce4506a8bb2e800e76834caa9",
+          "verts": "0bb4fccc1f84f8d0d639a5f6eaa650a558f367dcbe64f576493ac069ac271c39",
           "idx": "19755a0d3d1e9d5df340516925b794218bf5c7b905bd89a794bc1d1dff3fc7ae",
           "chunks": "2e0e5ba8634f6c32cfd5e175ed03ac4a7135371b571845427519020370dd7f7d"
         },
@@ -3159,14 +3159,14 @@
         "terrain": {
           "vertices": 95329,
           "indices": 550518,
-          "verts": "c3defd2a1a2004817d9ada2247129a4a2d90f96cefcecf6b4275f8357b400749",
+          "verts": "e51ffcc9801895bb637643e13d565be79a2591cf66c51a32120ba19c247d6ee6",
           "idx": "285f49fa4e6d068d967620fd6fa5f2fdf3032ba057fe50be36181a5bd9e77ff4",
           "chunks": "6458a7fb935bf3548538ca04f4bd1752b72eab736f3dd321a506f182a6f0814e"
         },
         "road": {
           "vertices": 92650,
           "indices": 489060,
-          "verts": "17136529ac7e52bac99e9925a01ed357081de77d0d7a4b43cb8b0bc5a35136a0",
+          "verts": "c51f4b2939b88c50fb17b4f9dc2d3f6df34093dc86f9d7182b9f790a96e0ccf8",
           "idx": "2a44684db80fcc2b8786781f3b00c2f885559f94967a4f21656199f4f0ac64de",
           "chunks": "43baac66d178e07935ba01b5ded9820f5393bd45d306a07f0af9db3d279ca505"
         },

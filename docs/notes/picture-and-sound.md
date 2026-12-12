@@ -214,6 +214,29 @@ headless Chrome by eye on the Moon, Mars (dust and frost) and Titan, with both c
 craters; dunes only beside the dune corridor (see the plan's step 12). The dust that a car raises: see the plan's step
 8.
 
+## The road's edge
+
+The playtest of 2026-12-09 (step 5 of `docs/PLAN.md`) and the user's screenshot of 2026-12-12: a step about a metre
+high, some metres from the road and along it, its face's texture stretched down it. It was in the picture only. The
+road ribbon reaches `RIB` (9 m) to each side of the middle of the road, comes to the land's height at its edge, and has
+a skirt that goes 1.6 m down over 0.3 m past it. So that the land stays under the ribbon, every vertex of the land
+within RIB + 1 m was drawn 1 m lower (`stage-mesh.ts`); the land's cells are 5 m (`GRID`), so past the ribbon's edge
+the land sagged by up to that metre, and the skirt stood over it as a wall, its texture laid from above. Measured on
+five courses (north-cut, ridge-road, switchbacks, col-descent, mill-race), as the land's lowest under the ground the
+car drives on in the 6 m past the edge: a median of 0.6 m, 0.99 m at the 95th percentile.
+
+Now a vertex is sunk by `sunk(dm)`: 1 m at 6 m in from the ribbon's edge and less towards it, none from the edge out.
+Of the rules tried (a taper over 3, 5, 6 m; the same squared over 5, 6, 7 m; only far inside), this one keeps the land
+under the ribbon at all but fewer than 1 in 200 of its points (more than 1 cm over it) with the step down to a median of
+0.06 m and 0.17 m at the 95th percentile (the squared tapers made the step smaller still, and showed the land through the
+ribbon at 1 to 12% of its points). The skirt's texture is laid as if it went on outward, so that what is left of a
+face is not stretched. `test/road-edge.test.ts` holds both on north-cut and ridge-road against the ground the car
+drives on: the step's median under 0.1 m and its 95th percentile under 0.25 m (the old rule failed it), and the land
+over the ribbon at fewer than 1% of its points (lowered by half as much, from further in, it was 32%). The reference
+changed in its meshes' digests only. Seen in headless Chrome on north-cut at 700 m, from 13 m off the road looking back
+at it, before and after (1280x720): the wall is gone. Not done: a thin dark line along the road's far edge, in that
+picture before and after, was not looked into.
+
 ## Sound
 
 Sound (`src/audio/`), as the user asked on 2026-12-07: made with WebAudio alone, with no files. The listener is the
