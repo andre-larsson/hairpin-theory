@@ -135,8 +135,9 @@ traction control lit, no boost and no redline. The car from above is hidden unti
 on a whole car). Also seen: paused (the message above the dial), the aids' panel at 390×844 (top left), the cockpit
 (the dial over the steering wheel, beside the car's own dials) and the bonnet. Not seen: the lamps and the boost
 moving in a race, a gamepad's driver, a real graphics card. The smoke's step for the gamepad's trigger missed its
-budget with the dial: at headless Chrome's frame or so a second the countdown took 57 s of its 60, and the dial
-costs some 4% of a frame there (50 frames in 48 s against 52); the step now waits for GO first.
+budget with the dial: at headless Chrome's frame or so a second the countdown took 57 s of its 60. No cost of the
+dial was found (48 s drew 50 frames with it shown, with its halo off and with it hidden; before it, 52 in one run and
+50 in another), so the step was on its edge; it now waits for GO first.
 
 ## Not done
 

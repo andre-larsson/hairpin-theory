@@ -253,13 +253,14 @@ picture before and after, was not looked into.
 
 Since 2026-12-12 (the playtest's O): each bang of anti-lag (`bangs.ts`; `driving.md`, Anti-lag) shows as a flame out
 of the exhaust's pipe at the back on the right (`EXHAUST`, `buildFlame`, `FLAME` and `flameSize` in `models.ts`;
-`car-view.ts`): two blades crossed, an orange sheath round a yellow core, lit by itself and laid over what is behind
-it, out along the car's back, at full strength 0.75 m long and gone 0.08 s after the bang, as big as the bang (all
+`car-view.ts`): two blades crossed, an orange sheath round a yellow core, and across them at the pipe a glow that faces
+back (from behind the blades are seen edge on), lit by itself and laid over what is behind it, out along the car's back, at full strength 0.75 m long and gone 0.08 s after the bang, as big as the bang (all
 chosen; a flash, as such flames are seen on film, from memory). The page hands the view the strongest bang of each
 frame's events (`bangOf`), from the run or from a replay's record. Seen in headless Chrome on 2026-12-12 with the
 boost and the throttle held as anti-lag holds them: from behind on the right, the flame out of the pipe in two
-frames of three; from the chase camera it is low in the picture, under the rev counter's right end. Not seen: at
-night, in a replay, in a race with anti-lag set from the menu.
+frames of three; from the chase camera, before the glow, hardly anything, and with it a yellow flash at the pipe, low
+in the picture by the rev counter's right end. Anti-lag is off as built (4, or the assists' Turbo row, turns it on). Not
+seen: at night, in a replay, in a race with anti-lag set from the menu.
 
 ## Sound
 

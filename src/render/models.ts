@@ -131,7 +131,8 @@ export const FLAME = { for: 0.08, long: 0.75, wide: 1.2 } as const;
 export const flameSize = (age: number, strength: number): number => age < 0 || age >= FLAME.for ? 0 : strength * (1 - age / FLAME.for);
 
 /** The flame, 1 m long out along +z from the pipe's end at the origin: two blades crossed, each an orange sheath, 0.16 m
- *  across at its widest, round a yellow core; both faces of each, as it is seen from any side. car-view.ts sizes it. */
+ *  across at its widest, round a yellow core; both faces of each, as it is seen from any side; and across them at the
+ *  pipe a glow that faces back, as from behind the blades are seen edge on. car-view.ts sizes it. */
 export function buildFlame(): MeshData {
   const mb = new MeshB(96); mb.layer = L.WHITE;
   const blade = (w: number, len: number, col: Vec3, alpha: number): void => {
@@ -147,6 +148,9 @@ export function buildFlame(): MeshData {
   };
   blade(0.08, 1, [1, 0.42, 0.08], 0.75);
   blade(0.04, 0.55, [1, 0.86, 0.45], 0.95);
+  mb.col = [1, 0.7, 0.3]; mb.alpha = 0.85;
+  const glow = (x: number, y: number): Vec3 => [x, y, 0.04];
+  for (const side of [[0, 0, 1], [0, 0, -1]] as Vec3[]) quadF(mb, glow(0, -0.08), glow(0.08, 0), glow(0, 0.08), glow(-0.08, 0), side);
   return mb.data();
 }
 
