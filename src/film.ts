@@ -195,6 +195,7 @@ async function make(query: URLSearchParams): Promise<Film> {
   };
   const camera = (s: Scene, t: number, dt: number, snap: boolean): void => {
     was.copy(chase.position);
+    chaser.world(s.env.gravity);
     const shot = chaser.follow(race.car, 'chase', AHEAD, dt, snap);
     chase.position.set(shot.eye[0], shot.eye[1], shot.eye[2]); chase.up.set(shot.up[0], shot.up[1], shot.up[2]); chase.lookAt(shot.at[0], shot.at[1], shot.at[2]);
     chase.fov = shot.fov; chase.near = shot.near;

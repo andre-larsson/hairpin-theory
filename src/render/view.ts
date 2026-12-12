@@ -125,6 +125,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       // in the rain the wheels throw spray, not dust (dust.ts: SPRAY)
       wet = !st.dome && conditions?.weather === 'rain';
       shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks);
+      chaser.world(env.gravity);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }

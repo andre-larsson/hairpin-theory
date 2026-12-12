@@ -8,7 +8,7 @@ import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/st
 import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { AHEAD, ARM, CALM_ARM, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, turned, type Look, type Shot } from '../src/render/camera.ts';
+import { AHEAD, ARM, CALM_ARM, armShare, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, turned, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, DIALS, DIAL_R, PANEL_AT, SEAT_X, SEGMENTS, WHEEL_HUB, buildCockpit, buildDials, buildNeedle, buildSegments, buildSteeringWheel, gearSign, needleAngle } from '../src/render/models.ts';
 import { TILT_RANGE, ZOOM_RANGE, dragged, lookOf, zoomed } from '../src/input/look.ts';
@@ -510,4 +510,22 @@ test('the driver\'s field of view widens the chase camera, the cockpit and the b
       assert.equal(b.fov, a.fov + 15);
     }
   }
+});
+
+test('above Earth\'s gravity the chase arm swings as far for a load in the world\'s g as on Earth; below it, as it did', () => {
+  // braking at a for 4 s, from 50 m/s: a/ω² nearer on Earth and on the Moon, and a/ω² · 9.81/g on a world of g = 2 · 9.81
+  const nearer = (gravity: number | null, a: number): number => {
+    const c = moving(), chaser = createChaser();
+    if (gravity !== null) chaser.world(gravity);
+    setVel(c, vscale3(c.fwd, 50)); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
+    let shot!: Shot;
+    for (let i = 1; i <= 240; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
+    return dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd);
+  };
+  const w = ARM.omega[0] ** 2;
+  for (const [g, a, want] of [[null, 8, 8 / w], [9.81, 8, 8 / w], [1.62, 1.5, 1.5 / w], [2 * 9.81, 16, 8 / w]] as const) {
+    const got = nearer(g, a);
+    assert.ok(Math.abs(got - want) < 0.01 * want, `g ${g}, braking at ${a} m/s²: ${got} m nearer, ${want} wanted`);
+  }
+  assert.equal(armShare(9.81), 1); assert.equal(armShare(1.62), 1); assert.equal(armShare(18.35), 9.81 / 18.35);
 });

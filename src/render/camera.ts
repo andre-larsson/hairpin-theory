@@ -18,6 +18,7 @@
 // seated body's are measured to shake (from memory, below). The shake (`Shake`) is read from the same velocity, and
 // from how long the car has been in the air; its numbers are chosen too.
 
+import { EARTH } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import { groundAt, roadAt, type Ground } from '../sim/stage.ts';
 import { DEG, TAU, clamp, noise1, vadd, vcross, vdot, vnorm, vscale, type Vec3 } from '../sim/util.ts';
@@ -57,6 +58,15 @@ export const ARM: Spring = { omega: [4.5, 7, 4.5], zeta: [0.35, 0.25, 0.35], mos
 /** The arm for a driver who asks for less motion: damped so that it does not swing past, and as stiff as the arm was
  *  before it was made springier, so that it lags no more than it did (0.39 m at 1 g). */
 export const CALM_ARM: Spring = { omega: [5, 8, 5], zeta: [1, 1, 1], most: ARM.most };
+/** The share of the car's change of velocity that moves the arm on a world of `gravity`, m/s²: all of it up to
+ *  Earth's, and above it Earth's over the world's, so that the arm swings as far for a load in the world's g as for
+ *  the same load on Earth (braking at 1.87 g on LHS 1140 b brings it as near as braking at 1 g on Earth). Under a
+ *  stronger pull the car brakes, turns and bounces the harder, and the arm, moved by the acceleration in m/s², swung
+ *  half as far again as on Earth (measured on 2026-12-12 with the electric car on North Cut: 0.35 m rms along the
+ *  ground against 0.25, and 0.53 m up and down at the 99th percentile against 0.34), which the user found too much;
+ *  on the Moon and Mars, where it swings far less, they found it right, and it is kept there. Chosen. The neck, the
+ *  driver's own, feels the world's pull as it is. */
+export const armShare = (gravity: number): number => gravity > EARTH.gravity ? EARTH.gravity / gravity : 1;
 /** The driver's head on the neck, along the car's right, up and back. A seated body shakes most at 4 to 6 Hz up and
  *  down (from memory: Griffin, Handbook of Human Vibration, 1990); across and along the car, held by the seat and the
  *  harness, the head is taken to swing at 3 Hz (chosen): braking at 1 g moves it 2.8 cm forward. It stops 6 cm from
@@ -104,13 +114,14 @@ export const mountAt = (vel: Vec3): Mount => ({ x: [0, 0, 0], v: [0, 0, 0], was:
  *  where it rests, and after a sudden change (a landing, a hit) it swings. The change is taken as spread evenly over
  *  the frame, however many ticks it held, so that a steady acceleration gives a/ω² at any frame rate. A frame of no
  *  seconds in which the car's velocity changed (a tick at a time while paused) moves nothing, and its change is let
- *  go: kept, it would come out at once when the race went on. `axes` are the spring's, unit and square. */
-export function sway(m: Mount, vel: Vec3, axes: readonly [Vec3, Vec3, Vec3], s: Spring, dt: number): void {
+ *  go: kept, it would come out at once when the race went on. `axes` are the spring's, unit and square; `share` of
+ *  the change moves it (armShare). */
+export function sway(m: Mount, vel: Vec3, axes: readonly [Vec3, Vec3, Vec3], s: Spring, dt: number, share = 1): void {
   const dv: Vec3 = [vel[0] - m.was[0], vel[1] - m.was[1], vel[2] - m.was[2]];
   m.was = [vel[0], vel[1], vel[2]];
   if (!(dt > 0)) return;
   for (let k = 0; k < 3; k++) {
-    const d = vdot(dv, axes[k]!), w = s.omega[k]!;
+    const d = vdot(dv, axes[k]!) * share, w = s.omega[k]!;
     // under the frame's acceleration the spring holds the mass at `held`: it swings about there for the frame
     const held = -d / dt / (w * w), [x, v] = spring(m.x[k]! - held, m.v[k]!, w, s.zeta[k]!, dt);
     m.x[k] = x + held; m.v[k] = v;
@@ -220,12 +231,15 @@ export interface Chaser {
    *  the driver's setting too: degrees more (or fewer) of view from top to bottom, from the chase camera, the cockpit
    *  and the bonnet, 0 if not given; a camera beside the road keeps the lens that holds the car at one size. */
   follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number, aspect?: number, wider?: number): Shot;
+  /** The world's gravity, m/s², for the chase camera's arm (armShare): Earth's until it is told. */
+  world(gravity: number): void;
 }
 
 export function createChaser(): Chaser {
   const g = {} as Ground;
-  let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]);
+  let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]), share = 1;
   return {
+    world(gravity) { share = armShare(gravity); },
     follow(car, mode, look, dt, snap, calm = false, setting = 1, aspect = WIDE, wider = 0) {
       const P = car.pos;
       if (snap || last !== mode) { m = mountAt(car.vel); sh = shakeAt(car.vel); }
@@ -242,7 +256,7 @@ export function createChaser(): Chaser {
         if (car.speedF > 6) target = hd + clamp(angDiff(Math.atan2(car.vel[0], -car.vel[2]), hd), -0.6, 0.6) * 0.4;
         if (snap || last !== mode) yaw = target;
         yaw += angDiff(target, yaw) * Math.min(1, dt * 7);
-        sway(m, car.vel, WORLD, calm ? CALM_ARM : ARM, dt);
+        sway(m, car.vel, WORLD, calm ? CALM_ARM : ARM, dt, share);
         // the look turns the camera around the car, and tilts it: a look down lifts the eye over the car. The arm
         // moves the camera and what it looks at alike: it swings, and does not turn.
         const r = m.x, a = yaw + look.yaw, tilt = clamp(look.pitch, -1.2, 0.3), dx = Math.sin(a), dz = -Math.cos(a);

@@ -219,14 +219,11 @@ K. Tarmac: dark circles repeat down the middle of the road, and its drawn shapes
 L. The step beside the road, with its texture stretched down its face (step 5 of the plan above) [look]. Done on
    2026-12-12: the land near the road is sunk less towards the ribbon's edge, and not past it; the step went from a
    median of 0.6 m to 0.06 m (`docs/notes/picture-and-sound.md`, The road's edge). The wet ground of step 5 is not done.
-M. The chase camera springs too much on Titan, and is fine on the Moon and Mars [look]. Not found yet: measured on
-   2026-12-12 in Node with the chase camera of `camera.ts` behind the autopilot and the keys' driver, on north-cut,
-   dune-corridor and crater-rim, on Earth, the Moon, Mars, Titan and LHS 1140 b (the arm's length and height, how fast
-   the view turns, the eye's acceleration and the shake), Titan's camera moves no more than the others', and mostly
-   less (north-cut with the keys: the view turns at 0.07 rad/s rms on Titan and on the Moon; the eye's acceleration
-   up 0.08 m/s² rms on Titan against 0.79 on the Moon; the shake 0.00° rms against 0.03°). Nothing in `camera.ts` or
-   `view.ts` reads the world. So what was seen on Titan is to be asked: the course, the car, the camera, and whether
-   the picture swung, bobbed or shook, or the car moved in it. The scale for a world is not to be chosen before that.
+M. The chase camera springs too much on Titan, and is fine on the Moon and Mars [look]. The user said on 2026-12-12
+   that it was the world of high gravity (LHS 1140 b), not Titan: on Titan it was measured to move no more than on the
+   others, and mostly less. Done on 2026-12-12: the arm swung half as far again on LHS 1140 b as on Earth, moved by
+   the car's harder accelerations there; above Earth's gravity it now takes them as a share of the world's g, and
+   Earth, Mars and the Moon are as they were (`docs/notes/cameras-replays-ghosts.md`, The arm).
 N. The HUD: a round rev counter; lamps that light while the anti-lock brakes or the traction control act; a boost
    gauge that shows the turbo's lag (real cars have one); the damage as warning lamps or a car drawn in lines with
    its parts coloured by their damage [look; the step writes fields for the lamps that it does not read]. Done on

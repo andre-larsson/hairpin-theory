@@ -58,6 +58,17 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
   looks at alike: it swings and does not turn, so the car moves in the picture. It stops 1.2 m from where it rests,
   inside the nearest that the chase camera stands off (2.65 m, at half the distance); the 0.7 m over the ground holds
   after it. The turning (yaw) is as it was, a lag of a seventh of a second, so a bend is seen as soon as before.
+- Above Earth's gravity the arm takes Earth's over the world's share of the car's change of velocity (`armShare`; the
+  view tells the chaser the world's gravity, `Chaser.world`), as the user asked on 2026-12-12: the camera sprang too
+  much on the world of high gravity (LHS 1140 b, 1.87 g; first reported as Titan) and was right on the Moon and Mars.
+  The arm is moved by the acceleration in m/s², and under a stronger pull the car brakes, turns and bounces harder.
+  Measured with a scratch script (the electric car set up for each world, on North Cut, 120 s with the autopilot at
+  0.9 and with the keys' driver; the arm's offset read from the shot), the arm's swing along the ground, rms, and up
+  and down, 99th percentile: Moon 0.04 and 0.05 m, Mars 0.09 and 0.13, Earth 0.25 and 0.34, LHS 1140 b 0.35 and 0.53;
+  with the share, LHS 1140 b 0.19 and 0.28 (0.18 and 0.27 with the keys), the others as they were. The eye still goes
+  up and down with the car, which on LHS 1140 b bounces faster (1.08 m/s rms against Earth's 0.97). Below Earth's
+  gravity nothing changes, as it was found right there; the neck feels the world's pull as it is. Chosen. Not seen
+  in the page by eye.
 - The neck (`NECK`), along the car's right, up and back: up and down at 5 Hz, ζ 0.35, as a seated body shakes most
   at 4 to 6 Hz (from memory: Griffin, Handbook of Human Vibration, 1990; not looked up); across and along at 3 Hz,
   ζ 0.4 (chosen: braking at 1 g moves the eye 2.8 cm forward). It moves the eye and not the gaze: the head is not
