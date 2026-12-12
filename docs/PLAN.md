@@ -237,7 +237,9 @@ O. Anti-lag's bangs, seen and heard [look]. They were heard since 2026-12-11, wi
    pipe (`docs/notes/picture-and-sound.md`, Anti-lag's flame).
 P. Water splashes [look]. Done on 2026-12-12 as spray in the rain from every road (`picture-and-sound.md`, after the
    dust). Puddles and fords that slow the car are not done: a change to the driving, to be asked for.
-Q. A practice mode: no goals, to drive and practise the stages with different setups.
+Q. A practice mode: no goals, to drive and practise the stages with different setups. Done on 2026-12-12: a home
+   tile and a mode of what is driven; no best, ghost, rivals or result; the setup changed from the pause, taken where
+   the car is (`docs/notes/game.md`, Practice).
 R. Off the road on Earth it is very hard to pick up speed. Measured on 2026-12-12 on the straight with its road
    made Earth's ground off the road (grass: grip 0.55, rolling resistance 0.07, and a drag of 45 N per m/s per
    wheel, `GROUND` in `src/sim/stage.ts`), full throttle with the aids: the rear-wheel-drive car tops out at 33 km/h,

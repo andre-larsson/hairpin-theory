@@ -189,6 +189,27 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
 - Limits: a loop's tyres are chosen once though its stages may be on different worlds' ground (the screen lists
   them); the rivals' field is the same on every world; a rally of the driver's own is not there.
 
+## Practice
+
+Since 2026-12-12 (the playtest's Q, "no goals, just to drive and practise the different stages with different
+setups"): a choice can be practice (`Choice.practice`, `?practice=1`; `practises` in `choice.ts`: not a rally's
+stage or the stage of the day's). A practice run keeps no best time and no ghost (it is `untimed` in `src/main.ts`),
+has no rivals (the race's are emptied, so a split says its time only and the finish no place), shows no best on the
+HUD and has no result: at the finish the message gives the time, and after the run-off Enter drives it again. The
+clock still runs, so that two setups can be timed against each other by eye. Paused, the menu has a Setup row: what
+is set there is kept on the pause (a time trial's pause puts the run's choice back), and as the run goes on (Resume or
+Esc) the run is built again for the new setup with the car where it was along the road, on its centre, with a
+countdown (`retune` and `practiceAt` in `main.ts`; after the finish it starts from the start); Restart stage starts it
+from the start with the new setup. Either is kept as the last drive and written to the address. A split behind the
+car where it starts is not said (`passSplits` in `race.ts`, which `?at` uses too: before, a run from along the stage
+said "Split 1 · 00:00.0" for each split behind it). Seen in headless Chrome at 1280×720 (`--eval` with keys sent to
+the page): with the autopilot 80.5 m along North Cut, the pause's rows (Resume, Restart stage, Setup, Assists, Options,
+Home), the springs a step stiffer, Esc back to the pause (Setup now "Your own"), Resume: a new car at 80.6 m, a
+countdown, no rivals, the address with `springs=1`; the preset As built in place of Recommended for Earth on Earth is
+the same car, and the run went on as it was. From 6250 m: "Finish · 00:07.6", and after the run-off no result, the HUD
+offering Enter to drive again. Not seen: by a driver's hand, with a gamepad, at 390×844 over a run. Not done: a lap of a stage (the car goes back to the start by Enter after the finish), a
+place chosen along the stage from the menu (`?at` does it for testing), the car changed from the pause.
+
 ## The driving school
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, I): "driving school (reuse tracks if possible)". The

@@ -250,6 +250,8 @@ main.menu > :not(#menu), #menu[hidden] { display: none; }
 #menu.tiles > .body { grid-template-columns: minmax(0, 38rem) minmax(0, 1fr) 22rem; }
 #menu.tiles .rows { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
 #menu .row.tile { grid-column: span 3; }
+/* the home's small ones start a line of their own, as the keys go (menu.ts: gridOf), after a tile alone on its line */
+#menu[data-screen="home"] .row.tile:not(.small) + .row.tile.small { grid-column: 1 / span 3; }
 /* over the stages' tiles, three small ones on a line */
 #menu[data-screen="stage"] .row.tile.small { grid-column: span 2; padding: 0.5rem; }
 #menu .row.tile { display: grid; grid-template: "label tag" auto "value value" auto "detail detail" auto / minmax(0, 1fr) auto; align-content: start; gap: 0.25rem 1rem; height: auto; min-height: 6.5rem; padding: 1rem;

@@ -93,7 +93,7 @@ whether the brief is up, and `tools/smoke.mjs` reads it there.
 
 `test/hud.test.ts`: each turn's arrow points along its bend (the heading written out again, to 1%) to its side, its head
 sits on the lead's end, it fits its box, and a left turn mirrors a right one; a race's HUD has the count, then the call
-that `race.called` has first, the speed in km/h, the split against a best, and at the result the place; the car's state
+that `race.called` has first, the speed in km/h, the split against a best, and at the result the place (none with no rivals, as in practice); the car's state
 shows nothing on the reference's car at rest, cold tyres and the battery on the electric car, and the damage's words;
 the help's keys and buttons do not mix, and the result's line with the keys is the one the page said before. With the
 arrow's heading bent 5% and the tyres shown always, the tests failed. The progress: the race's HUD keeps one strip,

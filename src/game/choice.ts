@@ -46,6 +46,9 @@ export interface Choice {
   /** Whether the stage's sprint is driven (stage.ts: sprintOf), where the stage has one; not in a rally, on the stage
    *  of the day or on a stage of the driver's own. */
   short: boolean;
+  /** Practice: a stage driven with no best time, no ghost, no rivals and no result, whose setup can be changed from the
+   *  pause (the playtest of 2026-12-12); not in a rally or on the stage of the day (practises). */
+  practice: boolean;
   /** A test track (proving.ts) in place of every stage, but in a rally: its kind, or ''; and the surface it is on. */
   test: '' | TestKind; ground: Surface;
   /** What the lab switches off, for testing (lab.ts): its keys joined by full stops, or ''. Such a run keeps no best time. */
@@ -65,11 +68,11 @@ export interface Choice {
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'test', 'ground', 'lab', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -94,6 +97,7 @@ export function choiceOf(q: Params): Choice {
     land: LAND_STAGES.find(d => d.id === q.get('land'))?.id ?? '',
     reverse: q.has('reverse') && q.get('reverse') !== '0',
     short: q.has('short') && q.get('short') !== '0',
+    practice: q.has('practice') && q.get('practice') !== '0',
     test: TEST_KINDS.find(k => k === q.get('test')) ?? '', ground: TEST_GROUNDS.find(g => g === q.get('ground')) ?? 'tarmac', lab: labText(labOf(q.get('lab') ?? '')),
     ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
     track: surface, ...track,
@@ -134,6 +138,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.land) p.push(['land', c.land]);
   if (c.reverse) p.push(['reverse', '1']);
   if (c.short) p.push(['short', '1']);
+  if (c.practice) p.push(['practice', '1']);
   if (c.lab) p.push(['lab', c.lab]);
   if (c.test) { p.push(['test', c.test]); if (c.ground !== 'tarmac') p.push(['ground', c.ground]); }
   for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
@@ -192,6 +197,8 @@ export function legLine(r: Run, sep = ' of '): string {
 
 /** Whether a choice asks for a sprint where one can be driven: a time trial on a course. */
 export const sprints = (c: Choice): boolean => c.short && !c.rally && !c.day && !c.track && !c.test;
+/** Whether a choice is driven as practice: not a rally's or the stage of the day's. */
+export const practises = (c: Choice): boolean => c.practice && !c.rally && !c.day;
 
 /** What a choice runs. A rally's choice runs its first stage; with `leg`, that stage of it. A stage of a rally may fix
  *  its own world, weather, hour, direction and length (rally.ts: LegDef); the run's `choice` stays the rally's, so

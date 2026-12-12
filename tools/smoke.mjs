@@ -97,7 +97,7 @@ try {
   const menu = () => evaluate('JSON.stringify(window.hairpin.menu())').then(JSON.parse);
   const row = (m, id) => m.rows.find(r => r.id === id);
   // the home's tiles, by the keys that go to each from its first
-  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], school: ['ArrowDown', 'ArrowDown', 'ArrowRight'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'] };
+  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'] };
   const OPTIONS = ['fov', 'shake', 'rumble'];
   /** Moves the keys to a row, by its id: down the open screen; and where the row is on another screen, there as a
    *  driver goes: from the home by its tiles (the options, or free drive for what is driven), from the pause to the
@@ -146,12 +146,12 @@ try {
     await snap('first');
     await keysIn('ArrowDown', 'Enter');
     const home = await until('the home from a first visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
-    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,school,options,lab' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^EARTH · NORTH CUT · /.test(home.footer))
+    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,school,options,lab' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^EARTH · NORTH CUT · /.test(home.footer))
       problems.push('the bare address does not open on the home as it should: ' + JSON.stringify(home));
     await snap('home');
     await focusOn('free'); await keysIn('Enter');
     const first = await until('free drive', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
-    if (first.rows.map(r => r.id).join() !== 'start,world,stage,car,setup,assists,weather,hour' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    if (first.rows.map(r => r.id).join() !== 'start,world,stage,car,setup,assists,weather,hour,mode' || row(first, 'mode').value !== 'Against the clock' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
       problems.push('free drive does not open as it should: ' + JSON.stringify(first));
     console.log(`menu   open on the bare address: ${home.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; free drive: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');

@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { COUNTDOWN, RESET_PENALTY, createRace, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
+import { COUNTDOWN, RESET_PENALTY, createRace, passSplits, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
+import { autoDrive, placeCar } from '../src/sim/physics.ts';
 import { FILE, raceOf, stageOf, standingRows, type Reference, type Row } from './record.ts';
 
 const ref: Reference = JSON.parse(readFileSync(FILE, 'utf8'));
@@ -72,4 +73,15 @@ test('a reset by the driver puts the car back on the road, standing, and costs t
   assert.deepEqual(race.car.vel, [0, 0, 0], 'it stands');
   assert.ok(Math.abs(race.car.s - (s - 2)) < 1e-9, 'two metres back along the road');
   assert.equal(raceTime(race), t + RESET_PENALTY);
+});
+
+test('a car placed past a split before GO says no split for it, and the next one in its time', () => {
+  const st = stage('north-cut'), r = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), len = st.finishS - st.startS;
+  placeCar(r.car, st.startS + 0.4 * len, 0); passSplits(r);
+  assert.equal(r.splits.length, 1); assert.ok(Number.isNaN(r.splits[0]));
+  const said: RaceEvent[] = [];
+  for (let i = 0; i < 60 * 600 && r.phase !== 'done' && r.splits.length < 2; i++) { raceStep(r, r.phase === 'run' ? autoDrive(r.car, r.pace, 0.9) : { steer: 0, throttle: 0, brake: 0 }, STEP); said.push(...r.events); r.events.length = 0; }
+  const splits = said.filter(e => e.type === 'split');
+  assert.deepEqual(splits.map(e => e.type === 'split' && e.index), [2]);
+  assert.ok(splits[0]!.type === 'split' && splits[0]!.time > 1, 'the second split in the time the car took to it');
 });

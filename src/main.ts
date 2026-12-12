@@ -22,6 +22,7 @@
 //   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car (rally-car
 //                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
 //   ?short=1        the stage's sprint, its first third, where it has one (src/sim/stage.ts: sprintOf)
+//   ?practice=1     practice: no best time, no ghost, no rivals and no result; the setup changed from the pause
 //   ?test=strip     a test track in place of a stage (src/game/proving.ts): strip, jumps or open, on ?ground=tarmac,
 //                   gravel or snow
 //   ?lesson=launch  a lesson of the driving school (src/game/school.ts): launch, braking, loose, jumps, corners,
@@ -73,12 +74,12 @@ import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
 import { recordTable } from './game/trace.ts';
-import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen, type Garage,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
-import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { RESET_PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
@@ -200,7 +201,12 @@ function boot(query: URLSearchParams): void {
   // levels other than Standard are kept apart (keyNow), and a run in which a level changed after GO keeps none
   // (`mixed`; in a rally, a change at any time after its first stage began).
   let mixed = false, rallyMixed = false, runKey = '';
-  const untimed = (): boolean => !!lesson || !!at || altered.length > 0 || !!run.choice.lab || stepped || (!!rally && rallyStepped);
+  const untimed = (): boolean => !!lesson || !!at || altered.length > 0 || !!run.choice.lab || stepped || (!!rally && rallyStepped) || practising();
+  /** Practice (choice.ts: practises): no best time, no ghost, no rivals and no result; its setup is changed from the
+   *  pause, and the run built for the new setup starts where the car was (`practiceAt`, along the road, m; 0 for the
+   *  start, and used once). */
+  const practising = (): boolean => !lesson && practises(run.choice);
+  let practiceAt = 0;
   const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
   // one best time whatever the driver's aids (the user's decision of 2026-12-11): the time says which it was set with
   const keyNow = (): string => run.key;
@@ -213,7 +219,10 @@ function boot(query: URLSearchParams): void {
     // the rivals drive the car without the driver's setup, and in a rally without the driver's tyres and spares
     const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, optionsNow(), run.rivalCar);
     if (rally?.phase === 'stage') startStage(rally, r);
-    if (at) placeCar(r.car, Math.min(stage.startS + at, stage.finishS - 10), 0);
+    const placed = practiceAt || (at ? stage.startS + at : 0);
+    if (placed) { placeCar(r.car, Math.min(placed, stage.finishS - 10), 0); passSplits(r); }
+    practiceAt = 0;
+    if (practising()) r.rivals = [];
     return r;
   };
   // the sound: what the driver hears (src/audio/). It starts on the first key or click, as browsers ask, and it is
@@ -227,7 +236,7 @@ function boot(query: URLSearchParams): void {
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused) || (away && race.phase === 'done'));
   const again = (): boolean => {
-    race = start(); runKey = keyNow(); best = rally ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
+    race = start(); runKey = keyNow(); best = rally || practising() ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
@@ -434,6 +443,12 @@ function boot(query: URLSearchParams): void {
     close();
     if (go) pause(false);
   };
+  /** Practice with a new setup: the run built for it, from `from` along the road (0 for the start), with its countdown;
+   *  it is kept as the last drive. */
+  const retune = (c: Choice, from: number): void => {
+    close(); saveLast(storage(), c); at = 0;
+    practiceAt = from; begin(c); address(c);
+  };
   /** The picture follows the menu's choice: with nothing behind the menu, a moment after the choice last changed, the
    *  stage, the world and the car of it are built, and nothing starts. */
   const follow = (): void => {
@@ -486,7 +501,11 @@ function boot(query: URLSearchParams): void {
     if (state.prefs !== prefs) setPrefs(state.prefs);
     // the cars of the driver's own are kept between visits
     if (state.cars !== garage) { garage = state.cars; saveGarage(storage(), garage); }
-    if (act === 'drive') drive(state.choice);
+    // practice: a setup changed from the pause is taken as the run goes on, where the car is, or as it starts again
+    const retuned = practising() && !sameChoice(state.choice, run.choice) && (act === 'resume' || act === 'back' || act === 'restart') && state.screen !== 'result';
+    // (after the finish it starts again from the start)
+    if (retuned) { retune(state.choice, act === 'restart' || race.phase !== 'run' && race.phase !== 'countdown' ? 0 : race.car.s); if (act === 'back') pause(true); }
+    else if (act === 'drive') drive(state.choice);
     else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l); }
     else if (act === 'back' && state.screen === 'result') close();
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
@@ -547,9 +566,13 @@ function boot(query: URLSearchParams): void {
       openRally('tyres');
     } else if (!rally && !taught && sameChoice(d, run.choice)) again();
     else { rally = null; begin(d); }
+    address(x ? { ...d, stage: 0 } : d);
+  };
+  /** The address says what is driven: the choice's keys in place of those it had. */
+  const address = (c: Choice): void => {
     const q = new URLSearchParams(location.search);
     for (const k of [...CHOICE_KEYS, 'at', 'check', 'lesson']) q.delete(k);
-    for (const [k, v] of paramsOf(x ? { ...d, stage: 0 } : d)) q.set(k, v);
+    for (const [k, v] of paramsOf(c)) q.set(k, v);
     const text = q.toString();
     history.replaceState(null, '', text ? '?' + text : location.pathname);
   };
@@ -675,13 +698,14 @@ function boot(query: URLSearchParams): void {
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
       if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; meter.reset(); }
-      else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}`, 3);
+      else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + (race.rivals.length ? ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}` : ''), 3);
       else if (e.type === 'finish' && lesson) { if (!judged) judge(judgeFinish(lesson, e.time, race.car.damage, lessonBar(lesson))); }
       else if (e.type === 'finish') {
         const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!, aidsNow(mixed)), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
-        say(fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than + (best?.aids && best.aids !== aidsNow(mixed) ? ` · the best was set with ${best.aids}` : ''), 3);
+        say(practising() ? 'Finish · ' + formatTime(e.time) : fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than + (best?.aids && best.aids !== aidsNow(mixed) ? ` · the best was set with ${best.aids}` : ''), 3);
         if (fresh) { freshBest = true; keepGhost(); }
-        if (!rally) {
+        // practice has no result: after the run-off, Enter drives it again
+        if (!rally && !practising()) {
           const why = skill ? 'The autopilot drove: no best time is kept.' : untimed() ? 'A run for testing, or one not from the start: no best time is kept.' : !fresh && best?.aids && best.aids !== aidsNow(mixed) ? `The best was set with ${best.aids}.` : '';
           // a run from along the stage (?at) has no splits and no place among the rivals that mean anything
           finish = { ...race.result!, ...(at ? { splits: [], standings: [] } : {}), was: best, fresh, note: why, clock: formatTime, delta: formatDelta };

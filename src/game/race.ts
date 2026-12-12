@@ -90,6 +90,12 @@ export const raceTime = (r: Race): number => r.result ? r.result.time : r.time +
 /** How far along the stage the car is, 0 at the start line and 1 at the finish line. */
 export const raceProgress = (r: Race): number => (r.car.s - r.st.startS) / (r.st.finishS - r.st.startS);
 
+/** A run whose car was placed along the stage before GO (`?at`, practice's new setup): the splits behind it are not
+ *  crossed in this run, so none is said; their times are NaN. */
+export function passSplits(r: Race): void {
+  while (r.splits.length < 2 && raceProgress(r) >= (r.splits.length + 1) / 3) r.splits.push(NaN);
+}
+
 /** What the car said in the tick just stepped, and a bang in its exhaust. */
 function carEvents(r: Race, dt: number): void {
   for (const e of r.car.events) r.events.push(e);

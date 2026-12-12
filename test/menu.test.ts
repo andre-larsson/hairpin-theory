@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs';
 import { LESSONS, barOf } from '../src/game/school.ts';
 import { choiceLine, clickMenu, garageOf, openMenu, pickBody, pictureOf, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
-import { FIRST_CHOICE, choiceOf, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
+import { FIRST_CHOICE, choiceOf, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { RALLIES } from '../src/game/rally.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
@@ -30,7 +30,7 @@ const tile = (s: MenuState, id: string, ctx = idle): MenuState => clickMenu(s, s
 /** From the home to the screen of what is driven, as a driver gets there: the tile of the choice's event, and for a
  *  rally, Enter on it in the list. */
 function hubOf(s: MenuState, ctx = idle): MenuState {
-  const c = s.choice, t = tile(s, c.rally ? 'rally' : c.day && !c.track && !c.test ? 'day' : 'free', ctx), h = c.rally ? pressMenu(t, 'enter', ctx).state : t;
+  const c = s.choice, t = tile(s, c.rally ? 'rally' : c.day && !c.track && !c.test ? 'day' : c.practice ? 'practice' : 'free', ctx), h = c.rally ? pressMenu(t, 'enter', ctx).state : t;
   assert.equal(h.screen, 'hub'); assert.ok(sameChoice(h.choice, c), 'the tile of a choice\'s event leaves the choice as it is');
   return h;
 }
@@ -47,8 +47,8 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the home: its tiles, what the keys do over them, and that they choose on Enter alone', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.id), ['drive', 'day', 'rally', 'free', 'school', 'options', 'lab']);
-  assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile', 'small', 'small']);
+  assert.deepEqual(v.rows.map(r => r.id), ['drive', 'day', 'rally', 'free', 'practice', 'school', 'options', 'lab']);
+  assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile', 'tile', 'small', 'small']);
   assert.ok(v.tiles); assert.equal(v.card.title, '', 'no card on the home'); assert.equal(v.rows[v.focus]!.id, 'drive'); assert.equal(v.back, false);
   // the wide tile is the choice as it is, and drives it
   assert.equal(v.rows[0]!.label, 'Drive'); assert.equal(v.rows[0]!.value, 'NORTH CUT'); assert.equal(v.rows[0]!.detail, 'Earth · 6.4 km of gravel · Four-wheel drive');
@@ -60,14 +60,15 @@ test('the home: its tiles, what the keys do over them, and that they choose on E
   assert.equal(v.rows[3]!.detail, `${WORLDS.length} worlds · ${STAGES.length + MOUNTAIN_STAGES.length + ROAD_STAGES.length + DOME_STAGES.length + LAND_STAGES.length} stages · ${VEHICLES.length} cars`);
   // the keys over the tiles: the wide one alone, then two by two, then the small ones; at an edge they stay
   const at = (list: MenuKey[]): string => focused(keys(s, list).s).id;
-  assert.equal(at(['down']), 'day'); assert.equal(at(['down', 'right']), 'rally'); assert.equal(at(['down', 'right', 'right']), 'rally'); assert.equal(at(['down', 'right', 'down']), 'school');
-  assert.equal(at(['down', 'down', 'down']), 'options'); assert.equal(at(['down', 'right', 'down', 'down']), 'lab'); assert.equal(at(['down', 'down', 'down', 'down']), 'options');
+  assert.equal(at(['down']), 'day'); assert.equal(at(['down', 'right']), 'rally'); assert.equal(at(['down', 'right', 'right']), 'rally'); assert.equal(at(['down', 'right', 'down']), 'practice');
+  assert.equal(at(['down', 'down', 'down']), 'school'); assert.equal(at(['down', 'right', 'down', 'down']), 'school'); assert.equal(at(['down', 'down', 'down', 'down']), 'options');
+  assert.equal(at(['down', 'down', 'down', 'down', 'right']), 'lab'); assert.equal(at(['down', 'down', 'down', 'down', 'down']), 'options');
   assert.equal(at(['down', 'right', 'up']), 'drive'); assert.equal(at(['up']), 'drive'); assert.equal(at(['left']), 'drive'); assert.equal(at(['down', 'left']), 'day');
   // moving chooses nothing, so that the picture behind is not built again for each tile
   for (const list of [['down'], ['down', 'right'], ['down', 'down', 'right', 'down', 'left', 'up', 'up']] as MenuKey[][]) assert.equal(keys(s, list).s.choice, s.choice);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the home goes nowhere');
   // each tile opens its screen, and Esc there comes back to the tile with the choice as it was
-  for (const [id, to, title] of [['day', 'hub', 'Stage of the day'], ['rally', 'event', 'Rally'], ['free', 'hub', 'Time trial'], ['school', 'school', 'Driving school'], ['options', 'options', 'Options'], ['lab', 'lab', 'Lab']] as const) {
+  for (const [id, to, title] of [['day', 'hub', 'Stage of the day'], ['rally', 'event', 'Rally'], ['free', 'hub', 'Time trial'], ['practice', 'hub', 'Practice'], ['school', 'school', 'Driving school'], ['options', 'options', 'Options'], ['lab', 'lab', 'Lab']] as const) {
     const o = tile(s, id);
     assert.equal(o.screen, to, id); assert.equal(screen(o).title, title); assert.ok(screen(o).back);
     const b = pressMenu(o, 'back', idle).state;
@@ -110,7 +111,7 @@ test('a first visit: one tile that drives the sprint, and the way to the home, w
 
 test('what is driven: its rows, START first, and the pause over a run', () => {
   const s = hubOf(openMenu(FIRST_CHOICE, false)), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day']);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day', 'Mode']);
   assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action); assert.equal(v.card.title, 'NORTH CUT');
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
   // its card is the briefing: the route's stage, the car, the best time, the world in figures and, in a line, how it
@@ -121,7 +122,7 @@ test('what is driven: its rows, START first, and the pause over a run', () => {
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, gravity: 5 }, false))).card.lines.length, 1);
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', stage: COURSES.indexOf(DOME_STAGES[0]!) }, false))).card.lines.length, 1);
   // ↑ ↓ go round past the ends
-  assert.equal(focused(keys(s, ['up']).s).id, 'hour'); assert.equal(focused(keys(s, down(8)).s).id, 'start');
+  assert.equal(focused(keys(s, ['up']).s).id, 'mode'); assert.equal(focused(keys(s, down(9)).s).id, 'start');
   // a run paused behind the menu: the pause, on RESUME; Esc goes back to it as it was
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
   assert.equal(w.id, 'pause'); assert.deepEqual(w.rows.map(r => r.id), ['resume', 'restart', 'assists', 'options', 'home']); assert.equal(w.rows[w.focus]!.id, 'resume'); assert.ok(w.back);
@@ -800,4 +801,33 @@ test('a best time on a card says which assists it was set with, where that is kn
   assert.equal(screen(hub, { ...idle, bestAids: () => 'Standard' }).card.facts.some(f => f.label === 'Set with'), false, 'no time, nothing to say');
   const stage = keys(hub, ['down', 'down', 'enter'], kept).s;
   assert.ok(screen(stage, kept).card.facts.some(f => f.label === 'Set with' && f.value === 'TC Off · Anti-lag'));
+});
+
+test('practice: its tile opens what is driven as practice, Free drive against the clock; paused, the setup, which is kept for the run', () => {
+  const home = openMenu(FIRST_CHOICE, false), p = tile(home, 'practice');
+  assert.equal(p.choice.practice, true); assert.equal(screen(p).title, 'Practice'); assert.equal(focused(p).id, 'start');
+  assert.equal(screen(p).rows.find(r => r.id === 'mode')!.value, 'Practice');
+  assert.equal(tile(openMenu({ ...FIRST_CHOICE, practice: true }, false), 'free').choice.practice, false);
+  // the address keeps it, and a rally or the stage of the day is not practice
+  assert.ok(sameChoice(choiceOf(new URLSearchParams(paramsOf({ ...FIRST_CHOICE, practice: true }))), { ...FIRST_CHOICE, practice: true }));
+  assert.equal(choiceOf(new URLSearchParams('')).practice, false);
+  assert.equal(practises({ ...FIRST_CHOICE, practice: true, rally: RALLIES[0]!.id }), false);
+  assert.equal(practises({ ...FIRST_CHOICE, practice: true, day: '2026-12-12' }), false);
+  assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false))).rows.some(r => r.id === 'mode'), false, 'a rally has no mode');
+  assert.equal(tile(openMenu({ ...FIRST_CHOICE, practice: true }, false), 'rally').choice.practice, false, 'and is not practice');
+  // the pause: the setup in practice only
+  assert.equal(screen(openMenu(FIRST_CHOICE, true), busy).rows.some(r => r.id === 'setup'), false);
+  const paused = openMenu({ ...FIRST_CHOICE, practice: true }, true), rows = screen(paused, busy).rows.map(r => r.id);
+  assert.deepEqual(rows, ['resume', 'restart', 'setup', 'assists', 'options', 'home']);
+  // springs a step stiffer, Done or Esc: back on the pause with it (a time trial's pause puts the run's back)
+  const setup = keys(to(paused, 'setup', busy), ['enter'], busy).s;
+  assert.equal(setup.screen, 'setup');
+  const stiffer = keys(to(setup, 'tune:springs', busy), ['right'], busy).s;
+  assert.equal(stiffer.choice.springs, paused.choice.springs + 1);
+  const done = keys(to(stiffer, 'done', busy), ['enter'], busy).s;
+  assert.equal(done.screen, 'pause'); assert.equal(done.choice.springs, paused.choice.springs + 1);
+  assert.equal(pressMenu(stiffer, 'back', busy).state.choice.springs, paused.choice.springs + 1);
+  assert.equal(focused(done, busy).id, 'setup'); assert.deepEqual(keys(done, ['up', 'up', 'enter'], busy).acts, ['resume']);
+  const trial = openMenu(FIRST_CHOICE, true), assists = keys(to(trial, 'assists', busy), ['enter'], busy).s;
+  assert.ok(sameChoice(pressMenu({ ...assists, choice: { ...assists.choice, springs: 1 } }, 'back', busy).state.choice, FIRST_CHOICE));
 });

@@ -171,3 +171,11 @@ test('the car from above: none while whole; a flat tyre broken, a bent arm by it
   car.parts.lost = 0b100; assert.equal(wreckOf(car)!.gearbox, 1);
   assert.deepEqual([0, 0.1, 0.3, 1].map(wreckTone), ['', 'hurt', 'broken', 'broken']);
 });
+
+test('at the finish the place among the rivals, and none where there are none (practice)', () => {
+  const r = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
+  r.result = { time: 300, penalty: 0, splits: [100, 200], standings: [{ name: 'A. B', time: 290, you: false }, { name: 'YOU', time: 300, you: true }] };
+  assert.equal(hudOf(r, '', false, null).call, '2nd of 2');
+  r.result = { ...r.result, standings: [{ name: 'YOU', time: 300, you: true }] };
+  assert.equal(hudOf(r, '', false, null).call, '');
+});

@@ -82,6 +82,14 @@ pause, and reaches the stage of the day's hub through the pause and the home. No
 
 What was not done then is listed under the next part.
 
+Since 2026-12-12 the home has a sixth tile, Practice ("Any stage · No rivals · any setup"), after Free drive: it opens what is driven
+as practice (`game.md`, Practice), titled Practice; Free drive opens it against the clock. What is driven has a last
+row, Mode (Against the clock or Practice), but in a rally and on the stage of the day; and the pause has a Setup row
+in practice, after Restart stage. The tiles stand two by two, so School is alone on its line, and the small ones
+(Options, Lab) start a line of their own, as the keys go (before, the grid put Options beside School while the keys
+had it under). Seen at 1280×720 and 390×844: the home with Practice focused, and what is driven as practice with its
+Mode row; before, at 390 the tile's value ("No clock to beat") was cut, so it is now "Any stage".
+
 ## The result of a time trial, and the hub as the briefing (2026-12-11)
 
 The second part of the menu around the racing (see The home, the pause and the options).

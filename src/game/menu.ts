@@ -38,7 +38,7 @@ import { ATLAS, CUSTOM, atlasStep, worldFacts } from './atlas.ts';
 import {
   buildOf, buildRows, buildWhy, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
-  firstCourse, legLine, rallyRuns, sameChoice, sprints,
+  firstCourse, legLine, rallyRuns, practises, sameChoice, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -326,8 +326,10 @@ function open(s: MenuState, screen: ScreenId, focus: string): MenuResult {
 function leave(s: MenuState, keep: boolean): MenuResult {
   const was = s.opened[s.opened.length - 1], opened = s.opened.slice(0, -1);
   if (!was) return none(s);
-  // the pause is the run's: back on it, the choice is the run's again, whatever was set on the way
-  return none({ ...s, ...(keep && was.screen !== 'pause' ? {} : keptOf(was)), screen: was.screen, focus: was.focus, opened });
+  // the pause is the run's: back on it, the choice is the run's again, whatever was set on the way; but in practice the
+  // setup set from it is kept, which the run takes when it goes on
+  const kept = keep && (was.screen !== 'pause' || s.screen === 'setup' && practises(was.choice));
+  return none({ ...s, ...(kept ? {} : keptOf(was)), screen: was.screen, focus: was.focus, opened });
 }
 
 /** The menu as it opens on a choice: on the home, on the tile that drives it; with a run in progress, on the pause, on
@@ -364,7 +366,7 @@ function optionLines(s: MenuState): Line[] {
 /** What a choice drives, in a line: "Earth · 6.4 km of gravel · Four-wheel drive". */
 function driveLine(c: Choice): string {
   const r = resolve(c), x = rallyOf(c), place = r.home.name + (changed(c) ? ' · custom' : '');
-  return [...(x && legsOf(x).every(q => q.world) ? [] : [place]), x ? `${stagesIn(x)} stages in ${x.loops.length} sections` : lengthOf(r.def, r.world.land), r.base.name, sentence(conditionsText(r))].filter(Boolean).join(' · ');
+  return [...(practises(c) ? ['Practice'] : []), ...(x && legsOf(x).every(q => q.world) ? [] : [place]), x ? `${stagesIn(x)} stages in ${x.loops.length} sections` : lengthOf(r.def, r.world.land), r.base.name, sentence(conditionsText(r))].filter(Boolean).join(' · ');
 }
 /** The home's tiles. A tile chooses on Enter and not as the keys pass it. Each opens its screen from the home, so Esc
  *  there comes back to its tile with the choice as it was. */
@@ -397,7 +399,11 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
     }),
     line({
       id: 'free', size: 'tile', label: 'Free drive', value: 'Any world', detail: `${WORLDS.length} worlds · ${stages} stages · ${VEHICLES.length} cars`,
-      enter: () => to('free', 'hub', 'start', trial), note: EVENT_NOTES.trial,
+      enter: () => to('free', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: false } }), note: EVENT_NOTES.trial,
+    }),
+    line({
+      id: 'practice', size: 'tile', label: 'Practice', value: 'Any stage', detail: 'No rivals · any setup',
+      enter: () => to('practice', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: true } }), note: EVENT_NOTES.practice,
     }),
     line({
       id: 'school', size: 'tile', label: 'School', value: next ? next.name : 'All passed', detail: `${passed} of ${LESSONS.length} passed`,
@@ -444,6 +450,7 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: 'Back to the run, where it was.' }),
     line({ id: 'restart', label: 'Restart stage', off: ctx.norestart ?? '', enter: () => ({ state: s, act: 'restart' }), note: 'The stage again, from its start: this run ends.' }),
+    ...(practises(s.choice) ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Practice: the car goes on from where it is, set up anew, when the run goes on.' })] : []),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'The cameras\' field of view and shake, and the gamepad\'s rumble.' }),
     line({ id: 'home', label: 'Main menu', enter: () => open(s, 'home', 'drive'), note: 'The run stays behind the menu, paused, until another starts.' }),
@@ -521,6 +528,7 @@ const EVENT_NOTES = {
   trial: 'One stage against the clock. Your best run drives beside you as a ghost.',
   rally: 'Stages one after the other, with one time. Tyres and spares for each section of stages, a service between the sections, and the damage that a stage leaves on the car stays for the next.',
   day: 'The same stage for everyone today.',
+  practice: 'One stage with no best time, no ghost and no rivals, and no result at the finish. Paused, change the setup: the car goes on from where it was, set up anew.',
 };
 
 interface EventItem { id: string; name: string; value: string; choice: Choice; group: string }
@@ -528,13 +536,13 @@ function eventItems(s: MenuState, ctx: MenuContext): EventItem[] {
   const c = s.choice, day = c.day || ctx.today;
   return [
     { id: 'trial', name: 'Time trial', value: 'One stage', choice: eventOf(c) === 'trial' ? c : { ...c, rally: '', day: '', ...s.trial }, group: '' },
-    ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
-    ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false }, group: 'Today' }] : []),
+    ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
+    ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false, practice: false }, group: 'Today' }] : []),
   ];
 }
 /** Chooses an event; the stage of the time trial is kept while another is chosen. */
 const chooseEvent = (s: MenuState, e: EventItem): MenuState => withChoice({ ...s, trial: eventOf(s.choice) === 'trial' ? trialOf(s.choice) : s.trial }, e.choice);
-const eventName = (c: Choice): string => { const x = rallyOf(c); return x ? `Rally · ${x.name}` : eventOf(c) === 'day' ? 'Stage of the day' : 'Time trial'; };
+const eventName = (c: Choice): string => { const x = rallyOf(c); return x ? `Rally · ${x.name}` : eventOf(c) === 'day' ? 'Stage of the day' : practises(c) ? 'Practice' : 'Time trial'; };
 
 /** The stages a time trial can choose: the open stages and this world's landforms, those under a dome, and a stage of
  *  the driver's own. */
@@ -605,6 +613,8 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     line({ id: 'weather', label: 'Weather', value: weather.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(weather.items, d); return n && withChoice(s, n); }, note: reasonsOf(weather).join(' ') }),
     line({ id: 'hour', label: 'Time of day', value: hour.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(hour.items, d); return n && withChoice(s, n); }, note: reasonsOf(hour).join(' ') }),
+    // a time trial against the clock, or practice (the home's tile for it sets it too)
+    ...(x || day ? [] : [line({ id: 'mode', label: 'Mode', value: c.practice ? 'Practice' : 'Against the clock', step: () => withChoice(s, { ...c, practice: !c.practice }), note: c.practice ? EVENT_NOTES.practice : EVENT_NOTES.trial })]),
   ];
 }
 /** A world as it is: a course on a landform stays chosen only on its own world. */

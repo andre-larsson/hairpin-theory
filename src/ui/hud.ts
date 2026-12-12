@@ -208,7 +208,8 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
   return {
     replay: false, count: countOf(race.phase, race.count, race.time),
     // a call that is made later must not hide an earlier one: the first is the one the car is coming to
-    call: result ? `${ordinal(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : first ? callText(first) : '',
+    // at the finish the place among the rivals, where there are any (none in practice)
+    call: result ? (result.standings.length > 1 ? `${ordinal(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : '') : first ? callText(first) : '',
     arrow: !result && first ? arrowOf(first) : null, next: !result && next ? callText(next) : '',
     clock: formatTime(clock),
     split: at === undefined ? null : { label: result ? 'Finish' : `Split ${i}`, time: formatTime(at), delta: than === undefined ? '' : formatDelta(at - than), ahead: than !== undefined && at < than },
