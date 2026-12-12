@@ -98,6 +98,18 @@ export function dustPerMetre(speed: number): number {
 }
 const SILT = 20;
 
+/** In the rain the wheels throw water, not dust, from any road. A tyre's tread meets a film of water `film` m deep over
+ *  `tread` m of its width; of what it meets, the share `fine` at `full` m/s and over is thrown as a fine spray that
+ *  hangs behind the car, as the square of the speed under it (the larger drops fall at once and are not drawn). All
+ *  chosen, for a heavy rain: so that the spray is seen behind the car at speed (at 0.3 mm and 0.05 it was as faint as
+ *  the dust of a dry gravel road, and not seen at 80 km/h on 2026-12-12). */
+export const SPRAY = { film: 0.001, tread: 0.2, fine: 0.1, full: 25 } as const;
+/** The mass of fine spray that a wheel throws over a metre at `speed`, kg. */
+export const sprayPerMetre = (speed: number): number => SPRAY.film * SPRAY.tread * 1000 * SPRAY.fine * Math.min(1, (speed / SPRAY.full) ** 2);
+/** The spray's drops: 100 µm of water (chosen), which falls at about 0.3 m/s in Earth's air: pale, as drops scatter
+ *  nearly all the light they meet, and on a gravel road a little muddy (chosen colours). */
+export const sprayOf = (st: Stage): Grain => ({ d: 100e-6, rho: 1000, albedo: st.def.surface === 'gravel' ? [0.72, 0.69, 0.63] : [0.86, 0.88, 0.9] });
+
 /** Moves a grain at `p` (position and velocity, six numbers from `o`) by dt, in air that moves at `u`. */
 export function moveGrain(p: Float32Array, o: number, g: Grain, a: DustAir, u: Vec3, dt: number): void {
   const gy = -a.gravity * (1 - a.density / g.rho);
@@ -157,17 +169,18 @@ export function puffSize(a: DustAir, age: number, thrown: number): number {
 export const puffDepth = (g: Grain, mass: number, sigma: number): number => 3 * mass / (g.rho * g.d * 2 * Math.PI * sigma * sigma);
 
 const _g = {} as Ground;
-/** What the wheels raise in dt: on loose ground (gravel, snow, a soil), dry, and in contact. */
+/** What the wheels raise in dt, in contact: dry, dust from loose ground (gravel, snow, a soil); in the rain, spray
+ *  from any ground (sprayOf is then the grain), and no stones. */
 export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
   if (dt <= 0) return;
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5), V = car.vel, U = car.up;
   car.wheel.forEach((w, i) => {
     const zone = car.ground[w.zone] ?? car.ground[0];
     const loose = zone.kind === 'gravel' || zone.kind === 'snow' || zone.kind === 'deepsnow' || !!zone.soil;
-    if (!w.contact || !loose || wet) { d.raised[i] = 0; d.moved[i] = 0; return; }
+    if (!w.contact || !(loose || wet)) { d.raised[i] = 0; d.moved[i] = 0; return; }
     const grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
     const slide = vden * Math.hypot(w.slipX * grip.kp, w.slipY * grip.tanAp), tread = (v + slide) * dt;
-    d.raised[i]! += dustPerMetre(v) / 4 * tread; d.moved[i]! += tread;
+    d.raised[i]! += (wet ? sprayPerMetre(v) : dustPerMetre(v) / 4) * tread; d.moved[i]! += tread;
     const r = d.next;
     if (d.moved[i]! >= PUFF_EVERY && d.puffs < MAX_PUFFS) {
       // thrown up and after the car: a share of its speed, up, and spread (chosen)
@@ -178,8 +191,8 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
       d.mass[k] = d.raised[i]!; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!);
       d.raised[i] = 0; d.moved[i] = 0;
     }
-    // stones, from a tread that slides: four a second for each m/s it slides (chosen)
-    const many = slide > 1 ? slide * 4 * dt : 0;
+    // stones, from a tread that slides on dry loose ground: four a second for each m/s it slides (chosen)
+    const many = slide > 1 && !wet ? slide * 4 * dt : 0;
     for (let m = Math.floor(many) + (r() < many % 1 ? 1 : 0); m > 0 && d.stones < MAX_STONES; m--) {
       const k = d.stones++, o = k * 6;
       d.stone[o] = w.cpx; d.stone[o + 1] = w.cpy + 0.05; d.stone[o + 2] = w.cpz;

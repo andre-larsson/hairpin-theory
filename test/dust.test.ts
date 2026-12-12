@@ -10,7 +10,7 @@ import { STAGES } from '../src/sim/stage.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import {
-  EDDY, PUFF_SIZE, STONE, createDust, cunningham, dragTime, dustAir, dustOf, dustPerMetre, moveGrain, puffDepth, puffSize, raiseDust, settlingSpeed, type Grain,
+  EDDY, PUFF_SIZE, STONE, createDust, cunningham, dragTime, dustAir, dustOf, dustPerMetre, moveGrain, puffDepth, puffSize, raiseDust, settlingSpeed, SPRAY, sprayOf, sprayPerMetre, type Grain,
 } from '../src/render/dust.ts';
 import { autopilot } from './support.ts';
 
@@ -72,7 +72,21 @@ test('AP-42: a car raises PM-30 by its speed to the power 0.3, and a puff spread
   close(puffDepth(FINE, 1e-3, 1), 3e-3 / (2650 * 10e-6 * 2 * Math.PI), 1e-12, 'its optical depth');
 });
 
-test('the wheels raise dust on dry loose ground, and none on tarmac or in the rain', () => {
+test('the spray: the film\'s water at the full share from its speed on, as the square of the speed under it; at 90 km/h some times as thick as a gravel road\'s dust', () => {
+  const full = SPRAY.film * SPRAY.tread * 1000 * SPRAY.fine;
+  close(sprayPerMetre(SPRAY.full), full, 1e-15, 'at full'); close(sprayPerMetre(40), full, 1e-15, 'and over');
+  close(sprayPerMetre(SPRAY.full / 2), full / 4, 1e-15, 'at half the speed');
+  // a wheel's puff over the same metres: the dust's mass is the car's, a quarter of it each wheel
+  const spray = sprayOf(generateStage(STAGES[2]!)), dust = dustOf(generateStage(STAGES[0]!), EARTH);
+  const ratio = puffDepth(spray, sprayPerMetre(25), 1) / puffDepth(dust, dustPerMetre(25) / 4, 1);
+  // chosen to be seen (dust.ts: SPRAY): about seven times the dust's puff
+  assert.ok(ratio > 3 && ratio < 15, `${ratio}`);
+  // its drops fall out of the air in seconds; the dust hangs
+  assert.ok(settlingSpeed(spray, dustAir(EARTH)) > 0.15 && settlingSpeed(spray, dustAir(EARTH)) < 0.5, `${settlingSpeed(spray, dustAir(EARTH))}`);
+});
+
+test('the wheels raise dust on dry loose ground, and none on tarmac; in the rain spray from both, and no stones', () => {
+  let stones = 0, metres = 0;
   const run = (def: typeof STAGES[number], wet: boolean): number => {
     const st = generateStage(def), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), drive = autopilot(0.9), d = createDust();
     let raised = 0;
@@ -81,13 +95,20 @@ test('the wheels raise dust on dry loose ground, and none on tarmac or in the ra
       const before = d.puffs;
       raiseDust(d, race.car, wet, STEP);
       for (let k = before; k < d.puffs; k++) raised += d.mass[k]!;
+      if (wet) { stones += d.stones; metres += race.car.speed * STEP; }
     }
     return raised;
   };
   const gravel = run(STAGES[0]!, false);
   assert.ok(gravel > 0.005, `north-cut: ${(gravel * 1000).toFixed(1)} g in 20 s`);
-  assert.equal(run(STAGES[0]!, true), 0, 'in the rain');
   assert.equal(run(STAGES[2]!, false), 0, 'on tarmac, on the road');
+  // in the rain: no more than four wheels' film at the full share over the way driven (and the slides), and not nothing
+  for (const def of [STAGES[0]!, STAGES[2]!]) {
+    metres = 0;
+    const wet = run(def, true), most = 4 * SPRAY.film * SPRAY.tread * 1000 * SPRAY.fine * metres;
+    assert.ok(wet > 0.1 * most && wet < 1.5 * most, `${def.id} in the rain: ${(wet * 1000).toFixed(0)} g of spray, at most ${(most * 1000).toFixed(0)}`);
+  }
+  assert.equal(stones, 0, 'no stones in the rain');
   assert.equal(dustOf(generateStage(STAGES[1]!), EARTH).rho, 917, 'snow throws ice');
   // frost-line on the Moon is laid on its regolith, and on Mars on frost of carbon dioxide
   assert.equal(dustOf(generateStage(STAGES[1]!, MOON.land), MOON).rho, 3100, 'the Moon\'s frost-line throws regolith');

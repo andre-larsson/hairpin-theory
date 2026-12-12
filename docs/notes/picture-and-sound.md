@@ -181,6 +181,18 @@ ground and none on tarmac or in the rain. Looked at in headless Chrome on Earth,
 first 30 s of a stage (headless Chrome drives slowly): faint puffs behind the wheels on Earth and Titan, a few stones
 on the Moon.
 
+Spray in the rain, since 2026-12-12 (the playtest's P, "water splashes?"): in the rain the wheels throw water, not
+dust, from any ground, tarmac too, and no stones (`SPRAY`, `sprayPerMetre` and `sprayOf` in `dust.ts`). A tyre meets a
+film of water 1 mm deep over 0.2 m of its tread; of what it meets, a tenth at 90 km/h and over is thrown as a fine
+spray, as the square of the speed under it; the larger drops fall at once and are not drawn. Its drops are of 100 µm
+of water and fall at about 0.3 m/s, so the spray falls out of the air in seconds where dust hangs; pale, and a little
+muddy on gravel. All chosen, for a heavy rain: at first 0.3 mm and a twentieth, as faint as a dry gravel road's dust,
+and nothing was seen at 80 km/h; now a wheel's puff at 90 km/h takes out about seven times the light of a puff of that
+dust. Seen in headless Chrome on 2026-12-12, behind the autopilot in the rain: on north-cut from behind on the right
+at 74 km/h, a pale plume behind and around the rear wheels; on ridge-road from the chase camera at 62 km/h, a light
+haze over the car's back, as the camera rides in the trail. Not seen: a whole trail from the side, night. Not done:
+puddles and fords, which would slow the car (a change to the driving).
+
 ## Land
 
 Land, as the user asked on 2026-12-07 ("we don't have Earth's nature on other planets, unless it is in a dome or

@@ -16,7 +16,7 @@ import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
-import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, stepDust, type DustAir, type Grain } from './dust.ts';
+import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
@@ -122,7 +122,9 @@ export function createView(canvas: HTMLCanvasElement): View {
   return {
     show(st, vehicle, planet, env) {
       const conditions = env.conditions;
-      shown = st; grain = dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks);
+      // in the rain the wheels throw spray, not dust (dust.ts: SPRAY)
+      wet = !st.dome && conditions?.weather === 'rain';
+      shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
@@ -144,7 +146,6 @@ export function createView(canvas: HTMLCanvasElement): View {
       sunCamera.far = shadowDepth; sunCamera.updateProjectionMatrix();
       // at night the lamps, in the picture's units; in the rain a wet world, and drops as bright as the sky they show
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
-      wet = !st.dome && conditions?.weather === 'rain';
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
       stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);

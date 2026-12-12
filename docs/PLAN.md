@@ -235,7 +235,8 @@ N. The HUD: a round rev counter; lamps that light while the anti-lock brakes or 
 O. Anti-lag's bangs, seen and heard [look]. They were heard since 2026-12-11, with anti-lag on (off as built). Done on
    2026-12-12: the race says each bang as an event, which the sound strikes and the picture shows as a flame at the
    pipe (`docs/notes/picture-and-sound.md`, Anti-lag's flame).
-P. Water splashes [look].
+P. Water splashes [look]. Done on 2026-12-12 as spray in the rain from every road (`picture-and-sound.md`, after the
+   dust). Puddles and fords that slow the car are not done: a change to the driving, to be asked for.
 Q. A practice mode: no goals, to drive and practise the stages with different setups.
 R. Off the road on Earth it is very hard to pick up speed. Measured on 2026-12-12 on the straight with its road
    made Earth's ground off the road (grass: grip 0.55, rolling resistance 0.07, and a drag of 45 N per m/s per
