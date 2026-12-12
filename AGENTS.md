@@ -68,7 +68,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 ## To do
 
-- The plan from the user's playtest of 2026-12-09, in order, with what each step touches: `docs/PLAN.md`. Start a step when the user says so. The requests of the playtest of 2026-12-11 (A to I there) are done in turn.
+- The plan from the user's playtest of 2026-12-09, in order, with what each step touches: `docs/PLAN.md`. Start a step when the user says so. The requests of the playtests of 2026-12-11 (A to I there) and 2026-12-12 (J to R) are done in turn.
 - Light adaptation, as the user asked on 2026-12-07: the exposure (`lightAt` in `light.ts`) adapts to the light's brightness and not to its colour, so snow under LHS 1140 b's star is tan and Titan's light is orange. An eye adapts to the colour too (von Kries). To decide: how far, whether it comes in over time, and on which worlds. The light's numbers stay physical; the adaptation belongs in the last step, where the picture is made.
 - What each note lists under "not done" or "limits".
 

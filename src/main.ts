@@ -364,8 +364,8 @@ function boot(query: URLSearchParams): void {
       const notes = ['', 'Tyres made for another surface than the road grip it less by a tenth, and warm as their own compound does.',
         `A spare weighs ${SPARE_MASS} kg. On a stage, with the car standing, F fits it in place of a flat tyre: ${SPARE_TIME / 60} minutes on the clock.`];
       return {
-        screen: frame('Tyres', [row('start', `Start loop ${r.loop + 1}`, '', { action: true }), row('tyres', 'Tyres', TYRES[t]![1], { steps: true }), row('spares', 'Spares', SPARES[spares] ?? '', { steps: true })],
-          { title: r.def.name, sub: `Loop ${r.loop + 1} of ${r.def.loops.length}`, lines: [...loopCourses(r), ...soFar(r)], note: notes[focus] ?? '' }, `start loop ${r.loop + 1}`),
+        screen: frame('Tyres', [row('start', `Start section ${r.loop + 1}`, '', { action: true }), row('tyres', 'Tyres', TYRES[t]![1], { steps: true }), row('spares', 'Spares', SPARES[spares] ?? '', { steps: true })],
+          { title: r.def.name, sub: `Section ${r.loop + 1} of ${r.def.loops.length}`, lines: [...loopCourses(r), ...soFar(r)], note: notes[focus] ?? '' }, `start section ${r.loop + 1}`),
         step: (i, d) => { if (i === 1) tyres = TYRES[(t + d + TYRES.length) % TYRES.length]![0]; else if (i === 2) spares = (spares + d + MOST_SPARES + 1) % (MOST_SPARES + 1); },
         act: i => { if (i === 0) { startLoop(r, tyres, spares); close(); beginRallyStage(); } },
       };
@@ -374,7 +374,7 @@ function boot(query: URLSearchParams): void {
       const all = repairsOf(r.carried!, run.vehicle), used = all.filter(x => repairs.has(x.id)).reduce((m, x) => m + x.minutes, 0), over = Math.ceil(Math.max(0, used - r.def.service));
       return {
         screen: frame('Service', [...all.map(x => row('repair:' + x.id, x.name, repairs.has(x.id) ? `Repair · ${x.minutes} min` : 'Leave', { steps: true })), row('done', 'Done', '', { action: true })], {
-          title: r.def.name, sub: `Service after loop ${r.loop} of ${r.def.loops.length}`, facts: [{ label: 'Minutes', value: `${used} of ${r.def.service}`, share: Math.min(1, used / r.def.service) }],
+          title: r.def.name, sub: `Service after section ${r.loop} of ${r.def.loops.length}`, facts: [{ label: 'Minutes', value: `${used} of ${r.def.service}`, share: Math.min(1, used / r.def.service) }],
           lines: [...(all.length ? [] : ['Nothing to repair.']), ...soFar(r)],
           note: over ? `${over} min past the budget: +${over * LATE_PER_MINUTE} s.` : `Past the budget, ${LATE_PER_MINUTE} s for each minute or part of one.`,
         }, 'done'),

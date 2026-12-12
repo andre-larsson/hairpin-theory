@@ -263,7 +263,7 @@ test('the event: a rally keeps the time trial\'s stage for when it comes back; t
   // a rally's stages are there to read: moving chooses nothing
   const rally = keys(to(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false), 'stage'), ['enter']).s, rv = screen(rally);
   assert.equal(rv.rows.length, RALLIES[0]!.loops.flat().length);
-  assert.deepEqual(rv.rows.filter(r => r.group).map(r => r.group), RALLIES[0]!.loops.map((_, i) => `Loop ${i + 1}`));
+  assert.deepEqual(rv.rows.filter(r => r.group).map(r => r.group), RALLIES[0]!.loops.map((_, i) => `Section ${i + 1}`));
   assert.ok(sameChoice(keys(rally, ['down', 'down']).s.choice, rally.choice));
 });
 

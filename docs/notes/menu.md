@@ -291,7 +291,7 @@ Not done:
 - Custom world: the world it is based on, gravity, air, temperature, Reset and Done.
 - Stage: the direction, the stages, those under a dome, and the stage of your own (which opens its screen). The
   card has the route, the length, the ground, the climb and the descent, and the best time. In a rally its stages,
-  by loop, to read.
+  by section, to read.
 - Own stage: its surface, length, layout, corners, width, hills, crests, what is in the road and the trees.
 - Car: the four cars with their power. The card has power, mass and power per tonne as the car runs here (in the
   driver's build, and set up for the gravity when the choice says so), each with a bar against the largest of the
@@ -299,7 +299,7 @@ Not done:
 - Setup: the preset (recommended for this world, as built, or your own), whether the car is set up for the world's
   gravity, the rear wing, the setup's five and the build's three. The preset's card has what the recommendation
   sets; each row's card has why.
-- A rally's tyres for a loop (START LOOP first, then the tyres and the spares), its service (a row for each repair,
+- A rally's tyres for a section (START SECTION first, then the tyres and the spares), its service (a row for each repair,
   Leave or Repair, then DONE, with the minutes as a bar against the budget), and its result (the stage times and
   the standings as a table, the driver's row marked). They are built in `src/main.ts` as the same `Screen` and drawn
   in the same frame.

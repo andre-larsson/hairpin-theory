@@ -408,7 +408,7 @@ try {
   if (!query) {
     await send('Page.navigate', { url: site + '?rally=forest-hills&auto=0.9&at=99999' });
     const tyres = await until('the rally\'s first tyres', async () => { const m = await menu(); return m?.id === 'tyres' && m; }, 100);
-    if (tyres.focus !== 'start' || row(tyres, 'tyres')?.value !== 'Gravel' || row(tyres, 'spares')?.value !== 'One' || !/^forest and hills$/i.test(tyres.card.title) || tyres.card.sub !== 'Loop 1 of 2') problems.push('the rally\'s first screen is not as it should be: ' + JSON.stringify(tyres));
+    if (tyres.focus !== 'start' || row(tyres, 'tyres')?.value !== 'Gravel' || row(tyres, 'spares')?.value !== 'One' || !/^forest and hills$/i.test(tyres.card.title) || tyres.card.sub !== 'Section 1 of 2') problems.push('the rally\'s first screen is not as it should be: ' + JSON.stringify(tyres));
     const message = () => cell('message');
     const stage = async (n, next) => {
       await until(`stage ${n} to start`, async () => !(await menu()) && (await text('status')).includes(`stage ${n} of 4`), 100);
@@ -426,7 +426,7 @@ try {
     await until('Esc back to the service', async () => (await menu())?.id === 'service', 20);
     if (!behind.running || behind.focus !== 'resume') problems.push('the menu over the service is not on RESUME: ' + JSON.stringify(behind));
     await focusOn('done'); await keysIn('Enter');
-    const second = await until('the second loop\'s tyres', async () => { const m = await menu(); return m?.id === 'tyres' && m.card.sub === 'Loop 2 of 2' && m; }, 40);
+    const second = await until('the second section\'s tyres', async () => { const m = await menu(); return m?.id === 'tyres' && m.card.sub === 'Section 2 of 2' && m; }, 40);
     await focusOn('tyres'); await keysIn('ArrowRight'); await focusOn('start'); await keysIn('Enter');      // tarmac
     await stage(3, 'Enter: the next stage · V: see it again');
     await stage(4, 'Enter: the result · V: see it again');
@@ -467,7 +467,7 @@ try {
     if (service.rows[0]?.label.toLowerCase() !== 'front left damper' || service.rows[0].value !== 'Repair · 8 min' || service.card.facts[0]?.value !== '8 of 30') problems.push('the service is not as it should be: ' + JSON.stringify(service));
     if (serviceShot) await picture(serviceShot);
     await focusOn('done'); await keysIn('Enter');
-    await until('the second loop\'s tyres', async () => (await menu())?.id === 'tyres', 40);
+    await until('the second section\'s tyres', async () => (await menu())?.id === 'tyres', 40);
     await keysIn('Enter');
     await until('stage 3 to start', async () => (await text('status')).includes('stage 3 of 4'), 100);
     const repaired = await car('c.parts.damper[0]');

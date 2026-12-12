@@ -24,6 +24,11 @@ choice; one that names a choice, `auto` or `at` starts that run at once, so `too
 
 ## A rally as an event
 
+The stages that share a set of tyres, with a service after them, are a loop in the code (`RallyDef.loops`) and a
+section on the page ("6 stages in 2 sections", "Start section 1", "Service after section 1 of 2"): the user found
+"loop" unclear on 2026-12-12 and chose "section", the word a rally's rules use for a part of it between two
+regroups or services (from memory, not looked up).
+
 `src/game/rally.ts`: a rally (`RALLIES`: FOREST AND HILLS, north-cut and mill-race then ridge-road and switchbacks;
 SNOW AND ICE, frost-line and col-descent then north-cut and switchbacks; each loop needs other tyres than the other)
 is driven in the world and the car chosen in the menu, its stages one after the other with one time (`rallyTime`: the

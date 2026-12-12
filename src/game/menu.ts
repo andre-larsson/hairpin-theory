@@ -228,7 +228,7 @@ function conditionsText(r: Run): string {
 /** The whole choice, in one line: "EARTH · NORTH CUT · 6.4 km of gravel · FOUR-WHEEL DRIVE · rain, night". */
 export function choiceLine(c: Choice): string {
   const r = resolve(c), x = rallyOf(c), parts = [r.home.name.toUpperCase() + (changed(c) ? ' · CUSTOM' : '')];
-  if (x) parts.push(x.name, `${stagesIn(x)} stages in ${x.loops.length} loops`);
+  if (x) parts.push(x.name, `${stagesIn(x)} stages in ${x.loops.length} sections`);
   else parts.push(r.def.name, lengthOf(r.def, r.world.land) + (r.def.dome ? ' under a dome' : '') + (eventOf(c) === 'day' ? ', the stage of the day' : ''));
   parts.push(r.base.name.toUpperCase());
   const w = conditionsText(r);
@@ -364,7 +364,7 @@ function optionLines(s: MenuState): Line[] {
 /** What a choice drives, in a line: "Earth · 6.4 km of gravel · Four-wheel drive". */
 function driveLine(c: Choice): string {
   const r = resolve(c), x = rallyOf(c), place = r.home.name + (changed(c) ? ' · custom' : '');
-  return [...(x && legsOf(x).every(q => q.world) ? [] : [place]), x ? `${stagesIn(x)} stages in ${x.loops.length} loops` : lengthOf(r.def, r.world.land), r.base.name, sentence(conditionsText(r))].filter(Boolean).join(' · ');
+  return [...(x && legsOf(x).every(q => q.world) ? [] : [place]), x ? `${stagesIn(x)} stages in ${x.loops.length} sections` : lengthOf(r.def, r.world.land), r.base.name, sentence(conditionsText(r))].filter(Boolean).join(' · ');
 }
 /** The home's tiles. A tile chooses on Enter and not as the keys pass it. Each opens its screen from the home, so Esc
  *  there comes back to its tile with the choice as it was. */
@@ -392,7 +392,7 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
       enter: () => to('day', 'hub', 'start', day), note: EVENT_NOTES.day,
     })] : []),
     line({
-      id: 'rally', size: 'tile', label: 'Rally', value: x ? x.name : `${rallies.length} rallies`, detail: x ? `${stagesIn(x)} stages in ${x.loops.length} loops` : `Against ${RIVALS.length} rivals`,
+      id: 'rally', size: 'tile', label: 'Rally', value: x ? x.name : `${rallies.length} rallies`, detail: x ? `${stagesIn(x)} stages in ${x.loops.length} sections` : `Against ${RIVALS.length} rivals`,
       enter: () => to('rally', 'event', rally?.id ?? '', rally), note: EVENT_NOTES.rally,
     }),
     line({
@@ -519,7 +519,7 @@ function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 
 const EVENT_NOTES = {
   trial: 'One stage against the clock. Your best run drives beside you as a ghost.',
-  rally: 'Stages one after the other, with one time. Tyres and spares for each loop, a service between the loops, and the damage that a stage leaves on the car stays for the next.',
+  rally: 'Stages one after the other, with one time. Tyres and spares for each section of stages, a service between the sections, and the damage that a stage leaves on the car stays for the next.',
   day: 'The same stage for everyone today.',
 };
 
@@ -589,7 +589,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
       step: d => { const w = cycle(WORLDS, world, d); return withChoice(s, worldChoice(c, w.id)); },
     }),
     line({
-      id: 'stage', label: 'Stage', value: x ? `${stagesIn(x)} stages in ${x.loops.length} loops` : c.track ? 'Own stage' : r.def.name,
+      id: 'stage', label: 'Stage', value: x ? `${stagesIn(x)} stages in ${x.loops.length} sections` : c.track ? 'Own stage' : r.def.name,
       off: day ? 'The stage of the day is the same for everyone.' : '', ...(stages.length ? { step: (d: 1 | -1) => withChoice(s, cycle(stages, st, d).choice) } : {}),
       enter: () => open(s, 'stage', x ? 'rally:0:0' : stageId(c)),
     }),
@@ -615,7 +615,7 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
   const world = `${r.home.name}${changed(c) ? ' · custom' : ''} · ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³ · ${celsius(env.temperature)}${r.def.dome && !x ? ' under the dome' : ''}`;
   if (x) {
     return {
-      title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops, ${x.service} min of service between them`, route: null,
+      title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} sections, ${x.service} min of service between them`, route: null,
       facts: [{ label: 'Car', value: r.base.name }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet with this car')],
       lines: [x.about, ...(legsOf(x).every(q => q.world) ? [] : [world]), ...loopLines(c, x)], table: [], note: '',
     };
@@ -627,8 +627,8 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
     lines: [world, ...(changed(c) || r.def.dome ? [] : [WORLD_LINES[r.home.id] ?? ''].filter(Boolean))], table: [], note: r.unoffered,
   };
 }
-/** "Loop 1: NORTH CUT 6.4 km of gravel, MILL RACE 5.6 km of gravel". */
-const loopLines = (c: Choice, x: RallyDef): string[] => rallyRuns(c, x).map((l, i) => `Loop ${i + 1}: ` + l.map(r => legLine(r).replace(' · ', ' ')).join(', '));
+/** "Section 1: NORTH CUT 6.4 km of gravel, MILL RACE 5.6 km of gravel". */
+const loopLines = (c: Choice, x: RallyDef): string[] => rallyRuns(c, x).map((l, i) => `Section ${i + 1}: ` + l.map(r => legLine(r).replace(' · ', ' ')).join(', '));
 
 // Event.
 
@@ -647,7 +647,7 @@ function eventCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const c = s.choice, x = rallyOf(c);
   if (!x) return hubCard(s, ctx);
   return {
-    title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} loops`, route: null,
+    title: x.name, sub: `${stagesIn(x)} stages in ${x.loops.length} sections`, route: null,
     facts: [{ label: 'Service', value: `${x.service} min` }, { label: 'Rivals', value: String(RIVALS.length) }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet with this car')],
     lines: [x.about, ...loopLines(c, x)], table: [], note: l.note,
   };
@@ -710,7 +710,7 @@ function stageLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), land = r.world.land, back = () => leave(s, true);
   if (x) {
     return rallyRuns(c, x).flatMap((l, i) => l.map((q, j) =>
-      line({ id: `rally:${i}:${j}`, label: q.onLand.name, value: legLine(q, ' · ').slice(q.onLand.name.length + 3), group: j ? '' : `Loop ${i + 1}`, enter: back, note: 'A rally drives its stages as they are.' })));
+      line({ id: `rally:${i}:${j}`, label: q.onLand.name, value: legLine(q, ' · ').slice(q.onLand.name.length + 3), group: j ? '' : `Section ${i + 1}`, enter: back, note: 'A rally drives its stages as they are.' })));
   }
   const now = stageId(c), dome = 'Earth\'s air under a dome: every car runs.';
   // the stages are tiles, two by two, each with its picture on this world; what it is (a stage, a course under a

@@ -205,6 +205,32 @@ H. (Done on 2026-12-11 for the picture: gravel drawn as loose stones with swept 
 I. A driving school, on the stages that are there where it can be. Done on 2026-12-11 as a first set of seven
    lessons on the test tracks and three stages' sprints, each with a bar (`docs/notes/game.md`, The driving school).
 
+## The playtest of 2026-12-12
+
+Requests from the user's play of 2026-12-12, with two screenshots (a step a metre high beside a gravel road in the
+forest, its face's texture stretched down it; a tarmac road with dark round patches down its middle and drawn
+loops on it). Done in turn, one commit each.
+
+J. "Loop" in a rally is not clear [look]. The user chose "section" on 2026-12-12: the page says "6 stages in 2
+   sections", "Start section 1"; the code keeps `loops` (`docs/notes/game.md`). Done on 2026-12-12.
+K. Tarmac: dark circles repeat down the middle of the road, and its drawn shapes (closed squiggles) could look more
+   like a road [look].
+L. The step beside the road, with its texture stretched down its face (step 5 of the plan above) [look].
+M. The chase camera springs too much on Titan, and is fine on the Moon and Mars [look].
+N. The HUD: a round rev counter; lamps that light while the anti-lock brakes or the traction control act; a boost
+   gauge that shows the turbo's lag (real cars have one); the damage as warning lamps or a car drawn in lines with
+   its parts coloured by their damage [look; the step writes fields for the lamps that it does not read].
+O. Anti-lag's bangs, seen and heard [look]. They were heard since 2026-12-11, with anti-lag on (off as built).
+P. Water splashes [look].
+Q. A practice mode: no goals, to drive and practise the stages with different setups.
+R. Off the road on Earth it is very hard to pick up speed. Measured on 2026-12-12 on the straight with its road
+   made Earth's ground off the road (grass: grip 0.55, rolling resistance 0.07, and a drag of 45 N per m/s per
+   wheel, `GROUND` in `src/sim/stage.ts`), full throttle with the aids: the rear-wheel-drive car tops out at 33 km/h,
+   the front-wheel-drive at 43, the four-wheel-drive at 85 and the electric at 101 (on the gravel road: 0–100 km/h in
+   7.9, 8.8, 5.5 and 4.4 s). The drag, which grows with the speed, holds a car with two driven wheels to a crawl,
+   which real cars on grass are not (cars race on grass at well over 80 km/h). The user chose to fix it
+   [driving].
+
 ## Decisions for the user
 
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11).
