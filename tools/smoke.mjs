@@ -213,6 +213,9 @@ try {
     // a gamepad, made up in the page: the right trigger drives the car, and Start pauses
     await evaluate(`(() => { const b = () => Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { connected: true, axes: [0.3, 0, 0, 0], buttons: b() };
       pad.buttons[7] = { pressed: true, value: 1 }; window.__pad = pad; navigator.getGamepads = () => [pad]; })()`);
+    // the countdown first, which at headless Chrome's frame or so a second takes most of a minute (on 2026-12-12 it
+    // took 57 s, and a budget of 400 tries for both was missed by a frame's cost in the HUD)
+    await until('GO after the restart', async () => (await cell('count')) === 'go' || +(await cell('speed')) > 0, 800);
     await until('the car to move under the right trigger', async () => +(await cell('speed')) > 8, 400);
     // the gamepad's motors: the ground under the tyres buzzes while it drives; paused, nothing is asked of them
     const buzz = await evaluate('window.hairpin.rumble()');
@@ -380,7 +383,10 @@ try {
       const name = i % 2 ? 'CRATER RING' : 'BASALT YARD';
       await until(name + ' after Enter', async () => !(await menu()) && (await text('status')).includes(name), 100);
     }
-    await sleep(500);
+    // what the card holds once the stage has been drawn: at headless Chrome's frame or so a second, 500 ms after the
+    // last change it could still hold the 3 geometries of before the first frame (2026-12-12)
+    const drawn = await evaluate('window.hairpin.draws()');
+    await until('the stage drawn', async () => await evaluate('window.hairpin.draws()') >= drawn + 2, 100);
     const after = await memory();
     if (after !== held) problems.push('after ten changes of stage the graphics card holds ' + after + ', not ' + held);
     console.log('memory ten changes of stage, and the graphics card holds what it held: ' + after);

@@ -20,9 +20,29 @@ warning, cold for what is too cold to give all it can.
 - Top right: the clock; under it the last split (or at the finish the time) with its difference to the best run's at
   the same point, lime when ahead; and the best time.
 - Middle: the count before GO ("ready", 3, 2, 1, and "go" for 0.9 s after it), large.
-- Above the speed: the message, what the driver must know now (a reset, a split with the rivals, the finish, the keys
+- Above the rev counter: the message, what the driver must know now (a reset, a split with the rivals, the finish, the keys
   after the result, the ghost), or a warning in hot: the heat (`heatWarning`), the wrong way, a car that is stuck.
 - Bottom centre: the speed in km/h, large, with the gear beside it in lime (D in the electric car, N, R).
+- Round the speed, since 2026-12-12 (the playtest's N), the rev counter (`revsOf`): an arc of 240° open at the foot,
+  in lines with the HUD's halo of ink and no panel, so that the car behind it shows. The revs fill it in lime from
+  low on the left, hot past the redline; the redline's stretch is hot; a tick each thousand revs. The dial ends at
+  the first thousand past the redline and 500 more (8,000 in the four-wheel-drive car, whose redline is 7,400, so
+  the line is at 0.925 of it), or in the electric car at its motors' top speed (16,000, a tick each 2,000) with no
+  redline, as a motor gives nothing more there and needs no line.
+- Inside it on the left, in a car with a turbo, the boost: an arc of 72° that fills with the turbo's boost of its
+  full boost (`boost` in `physics.ts`: it follows the throttle with a time constant of about 0.3 s up and 0.13 s down,
+  and is nothing below 2,000 rpm). So the lag shows: the throttle opens and the arc comes after it. Real cars with a
+  turbo often have a boost gauge (from memory, not looked up). With anti-lag on it stays up off the throttle.
+- At the dial's two ends, the lamps of the anti-lock brakes (left) and the traction control (right), `lampsOf`: dim
+  frost while the aid is on, amber while it acts, none while it is off. The step sets `absOn` and `tcOn` when an aid
+  let go of a locking wheel or held the drive back in any of its substeps (it does not read them, so the reference
+  holds). A lamp stays lit for 250 ms after its aid last acted (chosen), as an aid acts in bursts of a few ticks.
+  None in a replay.
+- Right of the dial, once there is any damage: the car from above in lines (`wreckOf`), its nose up: the body, the
+  four tyres (red when flat) and dampers, the radiator, the gearbox (red once a gear is gone), the steering across the
+  front axle and the arms at the back, by their angle (full at 3°, chosen). Each part is frost while whole, amber while
+  hurt and red from 0.3 broken (as the damage's words name a damper). On the wide picture the damage's words stay in
+  the car's state as well.
 - Bottom left, each only while it matters (`statusOf`): the tyres while cold (blue) or too hot, a brake that fades, a
   motor that is held back, the battery always in the electric car (it runs down as fuel does), and the damage once
   there is any. The brakes' and the motors' heat in between are no longer shown.
@@ -47,7 +67,10 @@ warning, cold for what is too cold to give all it can.
 
 Type: 5 (the count), 3.4 (the speed), 2.6 (the call, the gear), 2 (the clock), 1.35 (the call after, the message), 1
 and 0.75rem. Below 700 px wide the call, the speed and the gear are a step smaller, and the clock with its split goes to
-the bottom right: at 390×844 a call such as "SQUARE RIGHT" ran into it at the top.
+the bottom right: at 390×844 a call such as "SQUARE RIGHT" ran into it at the top. The rev counter is 13rem wide
+(10rem when narrow); the car's state is kept clear of it (no wider than half the picture less 10rem), and when narrow
+it goes above it on the left without the damage's words, the car from above goes over the clock, and the message
+higher.
 
 ## The brief, and the keys by the device
 
@@ -103,6 +126,17 @@ passed with the brief put away before GO (paused from the gamepad, the brief is 
 At 1280×720 its line is about 3 px wide, 3.6 where driven; at first it was under 2 px and hard to see on dark ground.
 Not seen: 3440×1440 (headless Chrome's software drawing did not give the picture in 60 s), a real graphics card,
 Firefox.
+
+The rev counter, the lamps and the car from above, seen on 2026-12-12 in headless Chrome at 1280×720 and 390×844 on
+north-cut, with the revs, the boost and the lamps' flags held for the picture (a race there runs too slowly to get
+going): the four-wheel-drive car at 7,200 rpm with 0.62 of boost, the anti-lock lit and the traction control dim, a
+flat front right, a bent steering arm, a hurt radiator and two dampers; the electric car at 9,800 rpm with the
+traction control lit, no boost and no redline. The car from above is hidden until there is damage (at first it showed
+on a whole car). Also seen: paused (the message above the dial), the aids' panel at 390×844 (top left), the cockpit
+(the dial over the steering wheel, beside the car's own dials) and the bonnet. Not seen: the lamps and the boost
+moving in a race, a gamepad's driver, a real graphics card. The smoke's step for the gamepad's trigger missed its
+budget with the dial: at headless Chrome's frame or so a second the countdown took 57 s of its 60, and the dial
+costs some 4% of a frame there (50 frames in 48 s against 52); the step now waits for GO first.
 
 ## Not done
 

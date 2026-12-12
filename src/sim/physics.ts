@@ -95,6 +95,9 @@ export interface Car {
   /** The air in the last substep, for the testing mode: the body's downforce, the wing's, and the drag of both, N. The
    *  step does not read them. */
   airDown: number; wingDown: number; airDrag: number;
+  /** For the HUD's lamps: whether in the last step the anti-lock brakes let go of a wheel that was locking, and the
+   *  traction control held the drive back. The step does not read them. */
+  absOn: boolean; tcOn: boolean;
   gear: number; shiftT: number; rpm: number; boost: number; hold: boolean;
   /** How battered the car is, 0 to 1: every hard hit adds to it, and the bodywork's drag grows with it. Nothing on
    *  the car is broken while it is 0. */
@@ -230,7 +233,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
-    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0, absOn: false, tcOn: false,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
@@ -324,7 +327,7 @@ export function placeCar(c: Car, s: number, d: number): void {
   c.vel = [0, 0, 0]; c.w = [0, 0, 0];
   for (const w of c.wheel) { w.omega = 0; w.hint = q.i; w.comp = w.rest; w.lagY = 0; w.heap = 0; w.sink = 0; }
   c.hullHint.fill(q.i); c.hint = q.i; c.s = s; c.d = d || 0;
-  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.aid = 0; c.air = 0;
+  c.gear = 1; c.shiftT = 0; c.rpm = idleOf(c.spec); c.boost = 0; c.steer = 0; c.steerAngle = 0; c.aid = 0; c.air = 0; c.absOn = false; c.tcOn = false;
   carBasis(c);
   mend(c, makeCar(st, c.spec, c.env));
 }
@@ -445,6 +448,7 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
 
   const n = Math.max(1, Math.round(dt / SUB)), h = dt / n;
   c.slide = 0; c.spin = 0;
+  c.absOn = false; c.tcOn = false;
   for (let k = 0; k < n; k++) carSub(c, h, opt);
   c.slide /= n; c.spin /= n;
   if (opt.whole && (c.damage !== 0 || c.pull !== 0 || hurtParts(c.parts))) { c.damage = 0; c.pull = 0; c.parts = wholeParts(); }
@@ -595,6 +599,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const power = 0.9 * coolantShare(c.parts.coolant) * c.breath;
     // traction control: the engine gives no more than the driven axle that spins the most lets it
     const tc = Math.min(front > 0 ? spinLimit(wF * sp.R, v, dir, kp, floor) : 1, front < 1 ? spinLimit(wR * sp.R, v, dir, kp, floor) : 1);
+    if (tc < 1 && thr > 0 && engaged) c.tcOn = true;
     const lag = !!opt.antilag && sp.turbo > 0, boostT = lag ? Math.max(thr, ANTILAG.hold) * smooth(2000, 3800, c.rpm) : thr * smooth(2000, 3800, c.rpm);
     const held = lag ? 1 - ANTILAG.open * c.boost : 1;      // of the engine's braking, what anti-lag leaves
     c.boost += (boostT - c.boost) * Math.min(1, dt * (boostT > c.boost ? 3.5 : 8));
@@ -624,6 +629,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // With aids, the inverters hold each axle's wheelspin to what the tyres grip best at, as an electric car's do.
     const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear, give = batteryGive(c) * packGive(c), take = batteryTake(c) * packTake(c);
     c.boost = 0;
+    if (kp && on && c.throttle > 0 && ((mF && spinLimit(wF * sp.R, v, dir, kp, floor) < 1) || (mR && !c.handbrake && spinLimit(wR * sp.R, v, dir, kp, floor) < 1))) c.tcOn = true;
     if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[0], mF.heat), give, take); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
     if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[1], mR.heat), give, take); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
     c.rpm = mR ? Math.abs(wR * mR.ratio) * 60 / TAU : mF ? Math.abs(wF * mF.ratio) * 60 / TAU : 0;
@@ -743,7 +749,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // The brake lets go of a locking wheel. On loose ground, where a locked wheel pushes up a heap and stops the car
     // shorter, it lets the front wheels lock while the driver does not steer, and lets go of them as soon as they do;
     // the rear wheels it keeps rolling, since locked rear wheels let the tail come round.
-    if (opt.aids && opt.abs !== 0 && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (opt.abs === undefined ? 1 - 1.7 * S.kp : 1 - 1.7 * opt.abs * S.kp) && !(w.front && ct.heap > 0 && Math.abs(c.steer) < AID_STRAIGHT)) brakeT *= c.brakeRelease;
+    if (opt.aids && opt.abs !== 0 && c.brake > 0.05 && vlong > 3 * c.speedScale && w.omega * sp.R < vlong * (opt.abs === undefined ? 1 - 1.7 * S.kp : 1 - 1.7 * opt.abs * S.kp) && !(w.front && ct.heap > 0 && Math.abs(c.steer) < AID_STRAIGHT)) { brakeT *= c.brakeRelease; c.absOn = true; }
     // The tyre answers a change in the wheel's speed within the substep: `stiff` is by how much it resists one. The
     // drive and the brake are both answered so, so that at a steady pull or a steady stop the tyre pushes the car
     // with the torque that the drive or the brake puts on the wheel, and no more.

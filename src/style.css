@@ -4,7 +4,7 @@
 
 :root {
   --ink: #0c1820; --slate: #15232f; --slate3: #2a4152;
-  --frost: #e4edf2; --quiet: #9db0bc; --lime: #c5df51; --hot: #ff8a4c; --cold: #8fc7ff;
+  --frost: #e4edf2; --quiet: #9db0bc; --lime: #c5df51; --hot: #ff8a4c; --cold: #8fc7ff; --amber: #f5c84c;
   font-size: clamp(12px, 1.45vh + 0.22vw, 24px);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -53,7 +53,7 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .clock { font-size: 2rem; line-height: 1; }
 #hud .split, #hud .best { display: flex; align-items: baseline; gap: 0.5rem; font-size: 1rem; }
 #hud .delta.ahead { color: var(--lime); }
-#hud .message { position: absolute; left: 50%; bottom: 7.5rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); text-align: center; font-size: 1.35rem; text-wrap: balance; }
+#hud .message { position: absolute; left: 50%; bottom: 10.75rem; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); text-align: center; font-size: 1.35rem; text-wrap: balance; }
 #hud .message.warn { color: var(--hot); }
 /* the aids, while they are set in a drive: a short list at the foot on the left, over the car's status, clear of the car and of the message;
    the one the keys are on is lime, with a lime rule before it */
@@ -71,7 +71,30 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .gear { grid-area: gear; font-size: 2.6rem; line-height: 1; color: var(--lime);
   text-shadow: 0 0 0.04em var(--ink), 0 0 0.08em var(--ink), 0 0 0.2em var(--ink), 0 0 0.5em color-mix(in srgb, var(--ink) 60%, transparent); }
 #hud .speed .unit { grid-area: unit; text-align: center; }
-#hud .status { position: absolute; left: 2rem; bottom: 1.5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; align-items: baseline; max-width: min(26rem, 38%); }
+/* the rev counter round the speed: lines with the HUD's halo of ink, no panel; the lamps of the aids at its ends */
+#hud .dial { position: absolute; left: 50%; bottom: 0.5rem; transform: translateX(-50%); width: 13rem; pointer-events: none; }
+#hud .dial svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 1px var(--ink)); }
+#hud .dial path { fill: none; stroke-linecap: butt; }
+#hud .dial .track { stroke: color-mix(in srgb, var(--frost) 30%, transparent); stroke-width: 3; }
+#hud .dial .red { stroke: var(--hot); stroke-width: 3; }
+#hud .dial .ticks line { stroke: color-mix(in srgb, var(--frost) 70%, transparent); stroke-width: 1.5; }
+#hud .dial .fill { stroke: var(--lime); stroke-width: 6; }
+#hud .dial .fill.over { stroke: var(--hot); }
+#hud .dial .boost { stroke-width: 4; }
+#hud .dial text { font: 600 9px "Chakra Petch", sans-serif; letter-spacing: 0.08em; fill: var(--frost); }
+#hud .dial .name { font-size: 8px; fill: color-mix(in srgb, var(--frost) 80%, transparent); }
+#hud .dial .lamp { font-size: 12px; font-weight: 700; fill: color-mix(in srgb, var(--frost) 35%, transparent); }
+#hud .dial .lamp.on { fill: var(--amber); }
+/* the car from above, its parts by their damage, beside the dial */
+#hud .wreck { position: absolute; left: calc(50% + 8rem); bottom: 1.25rem; width: 2.6rem; }
+#hud .wreck svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 1.5px var(--ink)); }
+#hud .wreck .part { fill: none; stroke: color-mix(in srgb, var(--frost) 55%, transparent); stroke-width: 2.5; }
+#hud .wreck .tyre { fill: color-mix(in srgb, var(--frost) 25%, transparent); }
+#hud .wreck .hurt { stroke: var(--amber); }
+#hud .wreck .tyre.hurt { fill: color-mix(in srgb, var(--amber) 50%, transparent); }
+#hud .wreck .broken { stroke: var(--hot); }
+#hud .wreck .tyre.broken { fill: var(--hot); }
+#hud .status { position: absolute; left: 2rem; bottom: 1.5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; align-items: baseline; max-width: min(26rem, calc(50% - 10rem)); }      /* clear of the rev counter */
 #hud .status b { font-size: 1rem; white-space: nowrap; }
 #hud .status b.long { white-space: normal; text-transform: none; }      /* the broken parts, which can be many */
 #hud .status b.hot { color: var(--hot); }      /* a brake that fades, a motor held back, tyres too hot, a low battery */
@@ -129,9 +152,13 @@ main.brief #hud .stage { visibility: hidden; }
 @media (max-width: 700px) {
   #hud .call { font-size: 2rem; }
   #hud .time { top: auto; bottom: 1.5rem; right: 1rem; }
-  #hud .status { left: 1rem; max-width: 34%; }
+  #hud .status { left: 1rem; bottom: 8.75rem; max-width: 55%; }      /* over the rev counter, on the left */
+  #hud .status :is(span:has(+ b.long), b.long) { display: none; }      /* the damage: the car from above shows it */
+  #hud .message { bottom: 14rem; }
   #hud .kmh { font-size: 2.6rem; }
   #hud .gear { font-size: 2rem; }
+  #hud .dial { width: 10rem; }
+  #hud .wreck { left: auto; right: 1rem; bottom: 7rem; width: 2.2rem; }      /* over the clock, which is at the bottom right */
 }
 
 /* The menu: the whole screen while it is open, over the picture. The list on the left, on a scrim; the card on the

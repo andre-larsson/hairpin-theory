@@ -4,7 +4,7 @@
 import type { Environment } from '../sim/environment.ts';
 import type { KeyHint } from '../game/menu.ts';
 import { STRIP_BOX, type Point, type Strip } from '../game/route.ts';
-import { degrees, type Hud, type StatusLine } from './hud.ts';
+import { degrees, wreckTone, type Hud, type Lamps, type Revs, type StatusLine, type Wreck } from './hud.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
@@ -53,7 +53,9 @@ export function createHud(el: HTMLElement): HudView {
   const bestRow = add('div', 'best', time); label(bestRow, 'Best'); const best = add('b', '', bestRow);
   const message = add('div', 'message');
   const aids = add('div', 'aids'), aidRow = add('div', 'row', aids), aidHint = add('div', 'hint', aids);
+  const dial = createDial(add('div', 'dial'));
   const speedBox = add('div', 'speed'), speed = add('b', 'kmh', speedBox), gear = add('b', 'gear', speedBox); label(speedBox, 'km/h', 'unit');
+  const wreck = createWreck(add('div', 'wreck'));
   const status = add('div', 'status');
   const stage = createStrip(add('div', 'stage'));
   let drawnStatus = '', drawnArrow = '', drawnAids = '';
@@ -92,8 +94,93 @@ export function createHud(el: HTMLElement): HudView {
       }
       set(aidHint, h.aidHint);
       set(speed, h.speed); set(gear, h.gear);
+      dial.show(h.revs, h.lamps);
+      wreck.show(h.wreck);
       showStatus(h.status);
       stage.show(h.strip, h.at, h.distance);
+    },
+  };
+}
+
+/** The rev counter's dial, in its box of 200 by 150: its middle, its radius, the boost's arc's, and where its arc
+ *  starts and how far it sweeps, rad, clockwise with y down: from low on the left, over the top, to low on the right,
+ *  the opening at the foot for the speed's unit. Chosen by eye. */
+const DIAL = { x: 100, y: 100, r: 88, boost: 76, from: 150 * Math.PI / 180, sweep: 240 * Math.PI / 180 } as const;
+/** How long a lamp stays lit after its aid last acted, ms: an aid acts in bursts of a few ticks, which a lamp would
+ *  flicker with. Chosen. */
+const LAMP_HOLD = 250;
+const xy = (r: number, share: number): [string, string] => {
+  const a = DIAL.from + DIAL.sweep * share;
+  return [f(DIAL.x + r * Math.cos(a)), f(DIAL.y + r * Math.sin(a))];
+};
+const polar = (r: number, share: number): string => xy(r, share).join(' ');
+/** An arc of the dial from one share of its sweep to another, as a path. */
+const arcPath = (r: number, a: number, b: number): string =>
+  b <= a ? '' : `M ${polar(r, a)} A ${r} ${r} 0 ${DIAL.sweep * (b - a) > Math.PI ? 1 : 0} 1 ${polar(r, b)}`;
+
+/** The rev counter round the speed: a track, the revs on it in lime (hot past the redline), the redline's stretch,
+ *  the ticks, the turbo's boost on an arc inside it on the left; and the lamps of the anti-lock brakes and the
+ *  traction control at its two ends, lit while they act. */
+function createDial(el: HTMLElement): { show(revs: Revs, lamps: Lamps): void } {
+  const map = svg('svg', 'dial', { viewBox: '0 0 200 150', 'aria-hidden': 'true' });
+  const track = svg('path', 'track', {}), red = svg('path', 'red', {}), ticks = svg('g', 'ticks', {}), fill = svg('path', 'fill', {});
+  const boostTrack = svg('path', 'track boost', { d: arcPath(DIAL.boost, 0, 0.3) }), boost = svg('path', 'fill boost', {});
+  const boostName = svg('text', 'name', { x: 62, y: 64, 'text-anchor': 'middle' }); boostName.textContent = 'BOOST';
+  const abs = svg('text', 'lamp', { x: 15, y: 149, 'text-anchor': 'end' }), tc = svg('text', 'lamp', { x: 185, y: 149, 'text-anchor': 'start' });
+  abs.textContent = 'ABS'; tc.textContent = 'TC';
+  track.setAttribute('d', arcPath(DIAL.r, 0, 1));
+  map.append(track, red, ticks, fill, boostTrack, boost, boostName, abs, tc);
+  el.append(map);
+  let drawnDial = '', drawnRevs = '', drawnBoost = '';
+  const lit = { abs: 0, tc: 0 };
+  const lamp = (at: SVGTextElement, which: 'abs' | 'tc', state: string): void => {
+    const now = performance.now();
+    if (state === 'on') lit[which] = now;
+    const shown = !state ? '' : now - lit[which] < LAMP_HOLD ? 'on' : 'idle';
+    if (at.dataset.state !== shown) { at.dataset.state = shown; at.style.display = shown ? '' : 'none'; at.classList.toggle('on', shown === 'on'); }
+  };
+  return {
+    show(revs, lamps) {
+      const key = `${revs.red}|${revs.ticks.length}|${revs.boost === null}`;
+      if (key !== drawnDial) {
+        drawnDial = key;
+        red.setAttribute('d', revs.red === null ? '' : arcPath(DIAL.r, revs.red, 1));
+        ticks.replaceChildren(...revs.ticks.map(t => { const [x1, y1] = xy(DIAL.r - 7, t), [x2, y2] = xy(DIAL.r + 5, t); return svg('line', '', { x1, y1, x2, y2 }); }));
+        for (const x of [boostTrack, boost, boostName]) x.style.display = revs.boost === null ? 'none' : '';
+      }
+      const r = f(revs.share);
+      if (r !== drawnRevs) { drawnRevs = r; fill.setAttribute('d', arcPath(DIAL.r, 0, revs.share)); fill.classList.toggle('over', revs.red !== null && revs.share > revs.red); }
+      const b = revs.boost === null ? '' : f(revs.boost);
+      if (b !== drawnBoost) { drawnBoost = b; boost.setAttribute('d', revs.boost === null ? '' : arcPath(DIAL.boost, 0, 0.3 * revs.boost)); }
+      lamp(abs, 'abs', lamps.abs); lamp(tc, 'tc', lamps.tc);
+    },
+  };
+}
+
+/** The car from above in lines, in a box of 60 by 100, its nose up: the body, the wheels with their tyres and dampers,
+ *  the radiator at the front, the gearbox in the middle, the steering across the front axle and the arms at the back,
+ *  each part in the tone of how broken it is. Up only once anything is. */
+function createWreck(el: HTMLElement): { show(w: Wreck | null): void } {
+  const map = svg('svg', 'car', { viewBox: '0 0 60 100', 'aria-hidden': 'true' });
+  const body = svg('rect', 'part', { x: 14, y: 8, width: 32, height: 84, rx: 7 });
+  const radiator = svg('line', 'part', { x1: 20, y1: 14, x2: 40, y2: 14 }), gearbox = svg('rect', 'part', { x: 25, y: 44, width: 10, height: 14 });
+  const steering = svg('line', 'part', { x1: 12, y1: 26, x2: 48, y2: 26 }), toeL = svg('line', 'part', { x1: 12, y1: 76, x2: 26, y2: 76 }), toeR = svg('line', 'part', { x1: 34, y1: 76, x2: 48, y2: 76 });
+  const at = [[4, 18], [48, 18], [4, 68], [48, 68]] as const;
+  const tyres = at.map(([x, y]) => svg('rect', 'part tyre', { x, y, width: 8, height: 16, rx: 1.5 }));
+  const dampers = at.map(([x, y]) => svg('line', 'part', { x1: x < 30 ? x + 10 : x - 2, y1: y + 3, x2: x < 30 ? x + 10 : x - 2, y2: y + 13 }));
+  map.append(body, radiator, gearbox, steering, toeL, toeR, ...tyres, ...dampers);
+  el.append(map); el.hidden = true;
+  let drawn = '';
+  const tone = (x: SVGElement, v: number): void => { x.setAttribute('class', x.getAttribute('class')!.replace(/ (hurt|broken)$/, '') + (wreckTone(v) ? ' ' + wreckTone(v) : '')); };
+  return {
+    show(w) {
+      const key = w ? JSON.stringify(w, (_, v: unknown) => typeof v === 'number' ? wreckTone(v) : v) : '';
+      if (key === drawn) return;
+      drawn = key; el.hidden = !w;
+      if (!w) return;
+      tone(body, w.body); tone(radiator, w.radiator); tone(gearbox, w.gearbox); tone(steering, w.steering);
+      tone(toeL, w.toe[0] ?? 0); tone(toeR, w.toe[1] ?? 0);
+      tyres.forEach((t, i) => tone(t, w.tyres[i] ?? 0)); dampers.forEach((d, i) => tone(d, w.dampers[i] ?? 0));
     },
   };
 }

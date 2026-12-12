@@ -44,19 +44,24 @@ function rested(v: Vehicle, o: Options): Car {
   return c;
 }
 /** Three seconds flat out from rest, then the brake to a stop: the mean of the most any wheel spun, as slip; and under
- *  the brake above 6 m/s, the least any wheel rolled, of the car's speed. */
-function launchAndStop(v: Vehicle, o: Options): { spin: number; roll: number } {
+ *  the brake above 6 m/s, the least any wheel rolled, of the car's speed. And for the HUD's lamps, the steps in which
+ *  the anti-lock and the traction control said they acted, in the launch and under the brake (once the throttle is shut). */
+function launchAndStop(v: Vehicle, o: Options): { spin: number; roll: number; abs: [number, number]; tc: [number, number] } {
   const c = rested(v, o);
   let spin = 0, roll = 1;
+  const abs: [number, number] = [0, 0], tc: [number, number] = [0, 0];
   for (let i = 0; i < 180; i++) {
     carStep(c, { steer: 0, throttle: 1, brake: 0, analog: true }, STEP, o);
     spin += Math.max(...c.wheel.map(w => (w.omega * c.spec.R - c.speedF) / Math.max(c.speedF, 3))) / 180;
+    abs[0] += +c.absOn; tc[0] += +c.tcOn;
   }
   for (let n = 0; c.speedF > 1 && n < 600; n++) {
     carStep(c, { steer: 0, throttle: 0, brake: 1, analog: true }, STEP, o);
     if (c.speedF > 6) roll = Math.min(roll, ...c.wheel.map(w => w.omega * c.spec.R / c.speedF));
+    // the throttle closes over some steps, and the traction control may act until it has
+    abs[1] += +c.absOn; tc[1] += +(c.tcOn && c.throttle === 0);
   }
-  return { spin, roll };
+  return { spin, roll, abs, tc };
 }
 
 for (const v of [RALLY_CAR, ELECTRIC]) test(`${v.name}: less traction control, more wheelspin; less anti-lock, a wheel nearer to locked; off, it locks`, () => {
@@ -70,6 +75,18 @@ for (const v of [RALLY_CAR, ELECTRIC]) test(`${v.name}: less traction control, m
   const noAbs = launchAndStop(v, opt({ abs: 0 })), noTc = launchAndStop(v, opt({ tc: 0 }));
   assert.equal(noAbs.spin, r[STANDARD]!.spin); assert.ok(noAbs.roll < 0.02);
   assert.equal(noTc.spin, r[0]!.spin); assert.ok(noTc.roll > 0.6);
+});
+
+for (const v of [RALLY_CAR, ELECTRIC]) test(`${v.name}: the lamps' flags: each aid says it acted only while it can (the anti-lock under the brake, the traction control in the launch), and never when it is off`, () => {
+  for (let l = 1; l <= 3; l++) {
+    const r = launchAndStop(v, opt({ abs: l, tc: l }));
+    assert.equal(r.abs[0], 0, 'no anti-lock with the brake off'); assert.equal(r.tc[1], 0, 'no traction control with the throttle shut');
+    // flat out from rest, the wheels spin; braked hard on tarmac, they lock: each aid acts for some steps and lets go for others
+    assert.ok(r.tc[0] > 3 && r.tc[0] < 180, `traction control at ${ASSIST_LEVELS[l]}: ${r.tc[0]} of 180 steps`);
+    assert.ok(r.abs[1] > 3, `anti-lock at ${ASSIST_LEVELS[l]}: ${r.abs[1]} steps`);
+  }
+  const off = launchAndStop(v, opt({ abs: 0, tc: 0 }));
+  assert.deepEqual([off.abs, off.tc], [[0, 0], [0, 0]]);
 });
 
 test('the steering help turns the wheels into a slide by its share, with a gamepad and with the keys', () => {

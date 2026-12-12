@@ -7,9 +7,10 @@ import { STEP } from '../src/game/stepper.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STAGES, type Note } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { ELECTRIC, RALLY_CAR } from '../src/sim/vehicle.ts';
+import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
+import { makeCar } from '../src/sim/physics.ts';
 import { autopilot } from './support.ts';
-import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, pausedHelp, replayHelp, replayHud, statusOf } from '../src/ui/hud.ts';
+import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, wreckOf, wreckTone } from '../src/ui/hud.ts';
 import { stripAt } from '../src/game/route.ts';
 import { createRecording, createReplay, record } from '../src/game/replay.ts';
 
@@ -126,4 +127,47 @@ test('the help names the keys, or the gamepad\'s buttons once a gamepad drives',
   // with the gears by hand, a way to shift
   assert.ok(drivingHelp('keys', { manual: true, rally: false, auto: false }).some(h => h.key === 'E Q'));
   assert.ok(drivingHelp('pad', { manual: true, rally: false, auto: false }).some(h => h.key === 'RB LB'));
+});
+
+test('the rev counter: the dial ends at the first thousand past the redline and 500 more, a tick each thousand; the electric car has its motor\'s top speed and no redline; only a turbo has boost', () => {
+  for (const v of VEHICLES) {
+    const r = revsOf({ spec: v, rpm: 0, boost: 0.5 });
+    if (v.powertrain === 'combustion') {
+      // the rally car: redline 7400, so a dial of 8000 with 7 ticks and the redline at 0.925 of it
+      const top = Math.ceil((v.redline + 500) / 1000) * 1000;
+      assert.ok(top - v.redline >= 500 && top - v.redline < 1500, v.name);
+      assert.equal(r.red, v.redline / top); assert.equal(r.ticks.length, top / 1000 - 1);
+      assert.equal(revsOf({ spec: v, rpm: v.redline, boost: 0 }).share, v.redline / top);
+      assert.equal(r.boost, v.turbo > 0 ? 0.5 : null, v.name);
+    } else {
+      const m = (v.rear ?? v.front)!;
+      assert.equal(r.red, null); assert.equal(r.boost, null);
+      assert.equal(revsOf({ spec: v, rpm: m.maxRpm, boost: 0 }).share, 1);
+      assert.ok(r.ticks.length >= 4 && r.ticks.length <= 9, `${r.ticks.length} ticks`);
+    }
+    // the ticks are even, inside the dial, and the revs stay on it
+    r.ticks.forEach((t, i) => assert.ok(Math.abs(t - (i + 1) * r.ticks[0]!) < 1e-12 && t < 1));
+    assert.equal(revsOf({ spec: v, rpm: 1e6, boost: 2 }).share, 1); assert.equal(revsOf({ spec: v, rpm: -5, boost: 0 }).share, 0);
+  }
+  assert.equal(revsOf({ spec: RALLY_CAR, rpm: 0, boost: 0 }).red, 0.925);
+});
+
+test('the lamps: an aid that is off, or all aids off, has none; one that is on is idle until it acts', () => {
+  const on = { aids: true, abs: 2, tc: 2 }, acting = { absOn: true, tcOn: false };
+  assert.deepEqual(lampsOf(acting, on), { abs: 'on', tc: 'idle' });
+  assert.deepEqual(lampsOf(acting, { ...on, abs: 0 }), { abs: '', tc: 'idle' });
+  assert.deepEqual(lampsOf({ absOn: true, tcOn: true }, { ...on, aids: false }), { abs: '', tc: '' });
+  // Standard, which the step is given as no level at all
+  assert.deepEqual(lampsOf({ absOn: false, tcOn: true }, { aids: true }), { abs: 'idle', tc: 'on' });
+});
+
+test('the car from above: none while whole; a flat tyre broken, a bent arm by its angle, the body by its damage', () => {
+  const car = makeCar(generateStage(STAGES[0]!), RALLY_CAR, EARTH);
+  assert.equal(wreckOf(car), null);
+  car.damage = 0.2; car.parts.flat[3] = 1; car.parts.damper[0] = 0.4; car.pull = -1.5 * Math.PI / 180; car.parts.rearToe[0] = 6 * Math.PI / 180;
+  const w = wreckOf(car)!;
+  assert.deepEqual(w.tyres, [0, 0, 0, 1]); assert.equal(w.body, 0.2); assert.equal(w.dampers[0], 0.4);
+  assert.ok(Math.abs(w.steering - 0.5) < 1e-12); assert.deepEqual(w.toe, [1, 0]); assert.equal(w.gearbox, 0);
+  car.parts.lost = 0b100; assert.equal(wreckOf(car)!.gearbox, 1);
+  assert.deepEqual([0, 0.1, 0.3, 1].map(wreckTone), ['', 'hurt', 'broken', 'broken']);
 });

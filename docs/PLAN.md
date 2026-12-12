@@ -219,10 +219,19 @@ K. Tarmac: dark circles repeat down the middle of the road, and its drawn shapes
 L. The step beside the road, with its texture stretched down its face (step 5 of the plan above) [look]. Done on
    2026-12-12: the land near the road is sunk less towards the ribbon's edge, and not past it; the step went from a
    median of 0.6 m to 0.06 m (`docs/notes/picture-and-sound.md`, The road's edge). The wet ground of step 5 is not done.
-M. The chase camera springs too much on Titan, and is fine on the Moon and Mars [look].
+M. The chase camera springs too much on Titan, and is fine on the Moon and Mars [look]. Not found yet: measured on
+   2026-12-12 in Node with the chase camera of `camera.ts` behind the autopilot and the keys' driver, on north-cut,
+   dune-corridor and crater-rim, on Earth, the Moon, Mars, Titan and LHS 1140 b (the arm's length and height, how fast
+   the view turns, the eye's acceleration and the shake), Titan's camera moves no more than the others', and mostly
+   less (north-cut with the keys: the view turns at 0.07 rad/s rms on Titan and on the Moon; the eye's acceleration
+   up 0.08 m/s² rms on Titan against 0.79 on the Moon; the shake 0.00° rms against 0.03°). Nothing in `camera.ts` or
+   `view.ts` reads the world. So what was seen on Titan is to be asked: the course, the car, the camera, and whether
+   the picture swung, bobbed or shook, or the car moved in it. The scale for a world is not to be chosen before that.
 N. The HUD: a round rev counter; lamps that light while the anti-lock brakes or the traction control act; a boost
    gauge that shows the turbo's lag (real cars have one); the damage as warning lamps or a car drawn in lines with
-   its parts coloured by their damage [look; the step writes fields for the lamps that it does not read].
+   its parts coloured by their damage [look; the step writes fields for the lamps that it does not read]. Done on
+   2026-12-12: all four, round the speed (`docs/notes/hud.md`); the reference holds and the races of the electric and
+   the rear-wheel-drive cars in `tools/drive.ts` are the same to the last digit.
 O. Anti-lag's bangs, seen and heard [look]. They were heard since 2026-12-11, with anti-lag on (off as built).
 P. Water splashes [look].
 Q. A practice mode: no goals, to drive and practise the stages with different setups.

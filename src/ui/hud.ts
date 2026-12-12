@@ -6,7 +6,7 @@
 
 import type { AidRow } from '../game/assists.ts';
 import type { Note, Road } from '../sim/stage.ts';
-import type { Car, Seen } from '../sim/physics.ts';
+import type { Car, Options, Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
 import type { KeyHint } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
@@ -99,7 +99,57 @@ export interface Hud {
   message: string; warn: boolean;
   /** The aids, while they are being set in a drive (none otherwise), and how they are set with the device that drives. */
   aids: readonly AidRow[]; aidHint: string;
+  /** The rev counter round the speed, with the turbo's boost. */
+  revs: Revs;
+  /** The lamps of the anti-lock brakes and the traction control: none in a replay. */
+  lamps: Lamps;
+  /** The car drawn from above with its parts as broken as they are, once anything is: null before, and in a replay. */
+  wreck: Wreck | null;
 }
+
+/** The rev counter: the revs as a share of the dial, the redline's place on it (none in the electric car, whose motors
+ *  give nothing more at their top speed and need no line), the ticks, each a thousand revs (two thousand on a dial past
+ *  ten thousand), and the turbo's boost, of its full boost (physics.ts: `boost`; none in a car with no turbo): it
+ *  shows the turbo's lag, as a boost gauge does in a car with a turbo, filling some tenths of a second after the
+ *  throttle opens and not at all at low revs. */
+export interface Revs { share: number; red: number | null; ticks: readonly number[]; boost: number | null }
+/** The dial reaches the first whole thousand past the redline and 500 more, or the motor's top speed. */
+export function revsOf(car: Pick<Seen, 'spec' | 'rpm' | 'boost'>): Revs {
+  const sp = car.spec, motor = sp.powertrain === 'electric' ? sp.rear ?? sp.front : undefined;
+  const top = motor ? motor.maxRpm : sp.powertrain === 'combustion' ? Math.ceil((sp.redline + 500) / 1000) * 1000 : 1;
+  const step = top > 10000 ? 2000 : 1000, ticks: number[] = [];
+  for (let r = step; r < top; r += step) ticks.push(r / top);
+  return {
+    share: share(car.rpm / top), red: sp.powertrain === 'combustion' ? sp.redline / top : null, ticks,
+    boost: sp.powertrain === 'combustion' && sp.turbo > 0 ? share(car.boost) : null,
+  };
+}
+
+/** A lamp: '' where the aid is off (or the car has none), 'idle' while it is on and does nothing, 'on' while it acts. */
+export type Lamp = '' | 'idle' | 'on';
+export interface Lamps { abs: Lamp; tc: Lamp }
+/** The lamps of a car driven with these options (physics.ts: Options): an aid set to Off has none. */
+export function lampsOf(car: Pick<Car, 'absOn' | 'tcOn'>, opt: Pick<Options, 'aids' | 'abs' | 'tc'>): Lamps {
+  const lamp = (off: boolean, on: boolean): Lamp => off ? '' : on ? 'on' : 'idle';
+  return { abs: lamp(!opt.aids || opt.abs === 0, car.absOn), tc: lamp(!opt.aids || opt.tc === 0, car.tcOn) };
+}
+
+/** The car's parts as broken as they are, each 0 (whole) to 1: the body; each tyre (1 when flat) and damper, front
+ *  left, front right, rear left, rear right; the radiator; the gearbox (1 once a gear is gone); the steering, by how
+ *  far a bent arm turns the front wheels, and each rear wheel, by its toe, both full at 3° (chosen: a pull that a driver
+ *  holds the wheel against all the time). */
+export interface Wreck { body: number; tyres: number[]; dampers: number[]; radiator: number; gearbox: number; steering: number; toe: number[] }
+const BENT = 3 * Math.PI / 180;
+export function wreckOf(car: Pick<Car, 'damage' | 'pull' | 'parts'>): Wreck | null {
+  if (!car.damage) return null;
+  const p = car.parts;
+  return {
+    body: share(car.damage), tyres: p.flat.map(f => f ? 1 : 0), dampers: p.damper.map(share), radiator: share(p.radiator),
+    gearbox: p.lost ? 1 : share(p.gearbox), steering: share(Math.abs(car.pull) / BENT), toe: p.rearToe.map(t => share(Math.abs(t) / BENT)),
+  };
+}
+/** How a part looks by how broken it is: whole, hurt, or broken (from a third: as the damage's words name a damper). */
+export const wreckTone = (x: number): '' | 'hurt' | 'broken' => x <= 0 ? '' : x < 0.3 ? 'hurt' : 'broken';
 
 /** How long "go" stays up after GO, s. Chosen. */
 const GO_SHOWN = 0.9;
@@ -168,6 +218,7 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     // can be read off another part of the road)
     ...along(race.st, result ? 1 : share(raceProgress(race))),
     status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '',
+    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car),
   };
 }
 
@@ -181,6 +232,7 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
     ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '',
+    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null,
   };
 }
 
