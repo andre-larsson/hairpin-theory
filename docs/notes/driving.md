@@ -169,6 +169,32 @@ wheels it slows by what the soil holds as it shears (to 3%, the Moon and Titan's
 with `node tools/drive.ts` on the Moon, Mars and Titan: the driver with keys, who leaves the road, has a reset in 4 of
 its 12 races on the open courses (it sinks and is stuck beside the road).
 
+## Grass
+
+The user found on 2026-12-12 that off the road on Earth (NORTH CUT) a car hardly picks up speed. Measured on the
+straight with its road made Earth's ground off the road (grip 0.55, rolling resistance 0.07 of the load, bumps of
+5 cm, and a drag of 45 N per m/s at each wheel, chosen), with full throttle and the aids: the rear-wheel-drive car
+topped out at 33 km/h, the front-wheel-drive at 43, the four-wheel-drive at 85 and the electric at 101 (on the gravel
+road they reach 100 km/h in 7.9, 8.8, 5.5 and 4.4 s). The drag grew with the speed: at 72 km/h it held the
+rear-wheel-drive car back by 0.37 of its weight, more than loose sand does (car tyres roll at 0.010 to 0.015 on
+concrete and 0.30 on sand: Gillespie, Fundamentals of Vehicle Dynamics, p. 117, as Wikipedia's table of rolling
+resistance coefficients quotes it, read on 2026-12-12; the book itself was not read). With two driven wheels at 0.55 the
+drive could not pass it. Cars race on grass at well over 80 km/h (autograss; from memory).
+
+So grass has no drag now (`GROUND` in `src/sim/stage.ts`): what holds a car back is the rolling resistance, 0.07,
+between concrete's and sand's (chosen), which does not grow with the speed. The verge's gravel keeps its 8 N per m/s,
+deep snow its 260 and mud its own. `test/soil.test.ts` holds a car rolling in neutral on the grass (its bumps taken
+away, no air) to its rolling resistance alone, the same at 5 and at 20 m/s (to 3%); with a drag of 2 N per m/s it
+failed. The reference changed only in the runs that leave the road (north-cut's and ridge-road's post, keys,
+keys-no-aids and manual runs, and north-cut's race in trouble, from where they leave it); `BEST_VERSION` is v11. With
+`node tools/drive.ts` on north-cut, mill-race, ridge-road, switchbacks and col-descent: the autopilot's 20 races are
+within 0.4% of what they were; the driver with keys, who leaves the road, now reaches the trees faster, so its races
+went either way (the electric car on north-cut 1.44 to 2.45 of the pace, with 11 resets in place of none; the
+rear-wheel-drive car there 1.59 to 1.23). Three tests drove off the road and leant on the grass to stop the car: the
+driver's reset now stops 6 m off the road (`test/race.test.ts`), the hits drive on a quarter of the lock until a tyre
+goes flat (`test/telemetry.test.ts`: on 0.3 the car went so far that it was put back first), and the Moon's car with
+keys at 0.85 on north-cut now takes 1.30 of the pace with two resets (`test/worlds.test.ts`). Not done: grass in rain keeps its grip's wet share (0.81) and nothing else.
+
 ## Tyres and energy
 
 The tyres' temperature: `vehicle.tyreHeat` (`TyreHeat` in `vehicle.ts`: `CLASSIC`, `FRONT_DRIVE` and `ELECTRIC`;

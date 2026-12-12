@@ -105,6 +105,36 @@ test('rolling through it, the car slows by the work of pressing its ruts', () =>
   }
 });
 
+test('on Earth\'s grass a car slows by its rolling resistance alone, as much at 20 m/s as at 5', () => {
+  // in neutral, in Earth's gravity with no air: what slows the car is the tyres' rolling resistance on the ground off
+  // the road, a share of the load that does not grow with the speed (car tyres: 0.010 to 0.015 on concrete, 0.30 on
+  // sand, Gillespie p. 117); its bumps are taken away, so that the dampers take nothing
+  const off = groundOf(generateStage(STAGES[0]!))[2], env = { ...EARTH, airDensity: 0 };
+  assert.equal(off.kind, 'grass');
+  const lost: number[] = [];
+  for (const v of [5, 20]) {
+    const c = padCar(makePad('gravel'), RALLY_CAR, env), sp = c.spec, ground = { ...off, rough: 0 };
+    c.ground = [ground, ground, ground];
+    c.hold = true;
+    for (let i = 0; i < 2 / H; i++) step(c, IDLE, RAW, H);
+    c.hold = false; c.gear = 0;
+    launch(c, v);
+    for (let i = 0; i < 0.3 / H; i++) step(c, IDLE, RAW, H);
+    const v0 = c.speed, t = 1;
+    let expected = 0;
+    for (let i = 0; i < t / H; i++) {
+      for (const w of c.wheel) { assert.equal(w.zone, 2); expected += c.tyre.grip[2].rr * w.load * H; }
+      step(c, IDLE, RAW, H);
+    }
+    const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
+    near(v0 - c.speed, expected / mass, 0.03, `the speed lost in ${t} s from ${v} m/s`);
+    lost.push(v0 - c.speed);
+  }
+  near(lost[1]!, lost[0]!, 0.03, 'the speed lost at 20 m/s against at 5');
+  const rr = RALLY_CAR.tyres.gravel.grip[2]!.rr;
+  assert.ok(rr > 0.015 && rr < 0.3, `between concrete's and sand's: ${rr}`);
+});
+
 test('on locked wheels it slows by what the soil holds as it shears', () => {
   // Titan's gravity with its air taken away: its thick air would take 4% of what the soil does at this speed
   for (const [env, soil] of [[MOON, LUNAR_SOIL], [{ ...TITAN, airDensity: 0 }, TITAN_LAND.soil!]] as const) {

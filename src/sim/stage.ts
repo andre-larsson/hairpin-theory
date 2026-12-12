@@ -273,13 +273,19 @@ export const ZONE_OTHER = 3;
  *  limestone, nine cars with anti-lock brakes stopped 27% longer on average than with their wheels locked (SAE
  *  1999-01-1287), which 0.36 gives the four-wheel-drive car on the loose gravel of a verge here (test/tyre.test.ts).
  *  On a swept road there is about half as much loose stuff to push, and snow is taken to be as gravel: those numbers
- *  are chosen, not measured. */
+ *  are chosen, not measured.
+ *  Grass has no drag: what holds a car back on it is the tyre's rolling resistance (TyreGrip.rr, 0.07 of the load
+ *  off the road), which does not grow with the speed. Car tyres roll at 0.010 to 0.015 on concrete and 0.30 on sand
+ *  (Gillespie, Fundamentals of Vehicle Dynamics, p. 117, as Wikipedia's table of rolling resistance quotes it). Until
+ *  2026-12-12 grass had 45 N per m/s per wheel (chosen), which at 72 km/h held a car back as much as 0.37 of its
+ *  weight, more than sand: the rear-wheel-drive car could not pass 33 km/h on it at full throttle, the four-wheel-drive
+ *  85 (docs/notes/driving.md: Grass). */
 export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number; /** Soft ground (soil.ts): it sets the grip, the sinkage and the resistance to rolling. */ soil?: Soil }
 /** The ground of a stage, by its surface: road, verge, off the road. */
 export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: GroundZone]> = {
-  gravel: [{ kind: 'gravel', rough: 0.010, drag: 0, heap: 0.18 }, { kind: 'gravel', rough: 0.022, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 45, heap: 0 }],
+  gravel: [{ kind: 'gravel', rough: 0.010, drag: 0, heap: 0.18 }, { kind: 'gravel', rough: 0.022, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 0, heap: 0 }],
   snow: [{ kind: 'snow', rough: 0.007, drag: 0, heap: 0.18 }, { kind: 'snow', rough: 0.02, drag: 40, heap: 0.36 }, { kind: 'deepsnow', rough: 0.04, drag: 260, heap: 0.36 }],
-  tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0, heap: 0 }, { kind: 'gravel', rough: 0.02, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 45, heap: 0 }],
+  tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0, heap: 0 }, { kind: 'gravel', rough: 0.02, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 0, heap: 0 }],
 };
 
 /** Of a tyre's grip on dry ground, the share it keeps on the same ground wet (the plan's step 8). The average peak

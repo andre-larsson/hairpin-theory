@@ -30,8 +30,10 @@ export interface BestTimes {
 // a 2.0 L engine, a half to two thirds of what they did (2026-12-10; on Earth the autopilot's 32 races are 0 to 0.8% quicker).
 // v10: on gravel and snow every car has softer springs, sits higher and has longer travel to its bump stops, as a
 // Rally2 car's setups have them (2026-12-10; on Earth the autopilot's 32 races within 0.2%, and the driver with keys
-// at three skills on the gravel and snow stages 0.7% slower, with more resets).
-export const BEST_VERSION = 'v10';
+// at three skills on the gravel and snow stages 0.7% slower, with more resets). v11: Earth's grass off the road has no
+// drag that grows with the speed, only the tyres' rolling resistance (2026-12-12; on Earth the autopilot's 20 races on
+// five stages within 0.4%, and the driver with keys, who leaves the road, faster or slower by as much as it crashes).
+export const BEST_VERSION = 'v11';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

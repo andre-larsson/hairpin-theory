@@ -229,7 +229,8 @@ R. Off the road on Earth it is very hard to pick up speed. Measured on 2026-12-1
    the front-wheel-drive at 43, the four-wheel-drive at 85 and the electric at 101 (on the gravel road: 0–100 km/h in
    7.9, 8.8, 5.5 and 4.4 s). The drag, which grows with the speed, holds a car with two driven wheels to a crawl,
    which real cars on grass are not (cars race on grass at well over 80 km/h). The user chose to fix it
-   [driving].
+   [driving]. Done on 2026-12-12: grass has no drag, only the rolling resistance (`docs/notes/driving.md`, Grass);
+   `BEST_VERSION` v11.
 
 ## Decisions for the user
 

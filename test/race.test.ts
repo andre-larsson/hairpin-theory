@@ -62,7 +62,7 @@ test('before GO the car is held, a reset is refused, and the countdown calls 3, 
 test('a reset by the driver puts the car back on the road, standing, and costs the penalty', () => {
   const race = createRace(stage('north-cut'), RALLY_CAR, EARTH, { aids: true, auto: true });
   while (race.phase === 'countdown') raceStep(race, { steer: 0, throttle: 0, brake: 0 }, STEP);
-  for (let i = 0; i < 300; i++) raceStep(race, { steer: 0.4, throttle: 1, brake: 0, analog: true }, STEP);      // off to the right
+  for (let i = 0; i < 300 && Math.abs(race.car.d) < 6; i++) raceStep(race, { steer: 0.4, throttle: 1, brake: 0, analog: true }, STEP);      // off to the right, 6 m
   const s = race.car.s, t = raceTime(race);
   assert.ok(Math.abs(race.car.d) > 3, 'the car left the road (' + race.car.d + ')');
   race.events.length = 0;
