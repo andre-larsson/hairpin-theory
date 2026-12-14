@@ -191,7 +191,7 @@ try {
     finally { await key('keyUp', 'ArrowUp', 38); }
     if ((await hud()).brief) problems.push('the brief is up while the car is driven');
     await key('rawKeyDown', 'KeyR', 82); await key('keyUp', 'KeyR', 82);
-    const said = await until('R to put the car back on the road', async () => { const m = await cell('message'); return /\+5 s/.test(m) && m; }, 40);
+    const said = await until('R to put the car back on the road', async () => { const m = await cell('message'); return /\+10 s/.test(m) && m; }, 40);
     console.log('keys   R: "' + said + '"');
     // P pauses: the clock stops and says so; P again goes on; paused, Enter starts the stage again
     await press('KeyP', 80);

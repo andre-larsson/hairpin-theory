@@ -15,7 +15,7 @@ import { bangStep, createBangs, type Bangs } from './bangs.ts';
 
 export const COUNTDOWN = 4.7;            // seconds from the start of a race to GO
 export const START_BACK = 4.5;           // metres before the start line where the car waits
-export const RESET_PENALTY = 5;          // seconds for being put back on the road
+export const RESET_PENALTY = 10;         // seconds for being put back on the road: 5 until the user asked for 10 on 2026-12-14
 export const RUN_OFF = 3;                // seconds from the finish line to the result
 export const OFF_ROAD = 38;              // metres from the road where a car is put back on it
 /** How far ahead the co-driver calls a note, as a factor of the lead (race.ts: run), for the driver's setting of

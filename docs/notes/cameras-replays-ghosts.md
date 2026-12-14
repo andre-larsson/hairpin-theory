@@ -354,8 +354,8 @@ the race is paused, slow motion with the sound slowed, the ghost in a replay.
 `src/game/ghost.ts`. When a run sets a best time (never the autopilot, never with `?at`, never in a rally), its
 ghost is kept under the best time's key: `ghostOf(rec)` takes a place for each tenth of a second of the
 race's clock from GO to the result and the run-off after it. It goes by the race's clock, penalties and all
-(`ghostClock`): a ghost that was put back on the road stands still for the 5 s that cost and is then where it was
-put, and a driver who is put back sees the ghost go on by 5 s. Between two places it is shown part of the way
+(`ghostClock`): a ghost that was put back on the road stands still for the 10 s that cost (5 s until 2026-12-14) and is then where it was
+put, and a driver who is put back sees the ghost go on by 10 s. Between two places it is shown part of the way
 (within 1.4 cm of the driven line on basalt-yard). It is drawn as the car's body and wheels seen through
 (`createGhostView`, 0.42 of what is behind it hidden), with no shadow, and not at all within 4 m of the driver's
 car, where it would stand in it. G turns it off and on.

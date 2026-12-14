@@ -1,6 +1,6 @@
 // The ghost: where the car of the best run was at each moment of the race's clock, shown beside the car that drives
 // now. It is places and not inputs, as a replay is (replay.ts), and it goes by the race's clock, penalties and all: a
-// ghost that was put back on the road stands still for the five seconds that cost, and a driver who is put back sees
+// ghost that was put back on the road stands still for the seconds that cost (RESET_PENALTY), and a driver who is put back sees
 // it go on. It is kept with the best time, in the same store, and belongs to that time and no other.
 
 import { raceTime, type Race } from './race.ts';

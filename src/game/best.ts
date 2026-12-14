@@ -49,7 +49,9 @@ export interface BestTimes {
 // same day): fewer trees in fields, moor and villages, and houses and stone walls that stop a car.
 // v18: the land's own zones on the Moon, Mars, Titan and LHS 1140 b (the same day): fields of boulders that stop a car,
 // and smooth ground with few, and on the Moon and Mars fewer craters there.
-export const BEST_VERSION = 'v18';
+// v19: a reset costs 10 s, where it cost 5 (docs/PLAN.md, AF, 2026-12-14, as the user asked): every time with a reset in
+// it is 5 s longer for each, so a best time set before would be beaten by the same drive.
+export const BEST_VERSION = 'v19';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

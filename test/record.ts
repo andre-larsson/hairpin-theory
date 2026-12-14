@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent } from '../src/game/race.ts';
+import { RESET_PENALTY, createRace, raceReset, raceShift, raceStep, type Race, type RaceEvent } from '../src/game/race.ts';
 import { clamp, qFromHeading } from '../src/sim/util.ts';
 import { STAGES, buildStage, gridH, roadAt, type Road, type Stage, type StageDef } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -350,7 +350,7 @@ function racePurpose(id: string, { race, ref, seen }: Raced): void {
   if (ref.name === 'trouble') {
     const resets = ref.events.filter(e => e[1] === 'reset').map(e => e[2]).join(' ');
     if (resets !== 'driver off-road rolled') fail('the resets were: ' + resets);
-    if (ref.penalty !== 15) fail('the penalty is ' + ref.penalty);
+    if (ref.penalty !== 3 * RESET_PENALTY) fail('the penalty is ' + ref.penalty + ', not three resets\' worth');
     if (seen.wrongWay !== 1 || seen.stuck !== 1) fail(`wrong way ${seen.wrongWay} times, stuck ${seen.stuck} times`);
     if (seen.across < 30) fail('the car was across the road, fast, and just short of the wrong way for ' + seen.across + ' ticks only');
     if (ref.events.filter(e => e[1] === 'shift').length < 3) fail('the gearbox was not shifted by hand');

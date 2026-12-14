@@ -61,7 +61,6 @@ What each step must keep:
 The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
 chose. Still open of it, each a commit of its own, in this order:
 
-- **AF.** A reset costs 10 s, where it cost 5 [driving].
 - **AG.** Less shake on landings, the large ones above all [look].
 - **AH.** On a world with no air, small signs beside the road at the splits instead of the arches [look].
 - **AI.** The domes' glass clear, with the world's sky through it [look].
@@ -124,6 +123,9 @@ What was found and measured in each is in the note named.
 - **AA to AE.** A simpler menu [look], 2026-12-14: no car of the driver's own, the four as built (AA); Free drive is
   Time trial (AB); the back button at the upper left (AC); nothing that can be pressed moves as a value changes, and
   larger arrows (AD); the field of view as 40° to 80° (AE) (`menu.md`, A simpler menu).
+- **AF.** A reset costs 10 s, where it cost 5 [driving], 2026-12-14: `RESET_PENALTY`; a spectator's 15 s as it was.
+  The reference recorded again: only the trouble race's penalties, splits and result moved, by 5 s a reset, and the
+  car drove as it did; v19.
 
 ### The scenery, asked for on 2026-12-14
 
