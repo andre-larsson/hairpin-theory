@@ -619,8 +619,45 @@ test('the co-driver keeps up: a call that waits behind another when a new one co
   } finally { delete g.SpeechSynthesisUtterance; }
 });
 
+test('the co-driver at the driver\'s level, and the other sounds at theirs, lowered while a call is said and back when it ends', async () => {
+  const { createSound, VOLUME } = await import(new URL('../src/audio/sound.ts', import.meta.url).href) as { createSound: (o?: object) => SoundLike; VOLUME: number };
+  // a voice that starts each call at once and ends it when told; a call cancelled for a newer one ends after that starts
+  type U = { text: string; volume: number; onstart?: () => void; onend?: () => void; onerror?: () => void };
+  const said: U[] = [];
+  const speech = { speak: (u: U) => { said.push(u); u.onstart?.(); }, cancel: () => {}, getVoices: () => [] };
+  const g = globalThis as { SpeechSynthesisUtterance?: unknown };
+  g.SpeechSynthesisUtterance = class { text: string; volume = 1; constructor(text: string) { this.text = text; } };
+  try {
+    const ctx = fakeContext(false), sound = createSound({ context: () => ctx, speech }), car = carIn(RALLY_CAR, EARTH);
+    const level = (): number => ctx.master()!.at(-1)!;
+    sound.start();
+    sound.levels({ voice: 0.5, rest: 0.75, duck: 0.5 });
+    assert.ok(Math.abs(level() - VOLUME * 0.75) < 1e-12, 'the rest at its level: ' + level());
+    sound.update(car, EARTH, 1 / 60, [note('four left')]);
+    assert.equal(said.at(-1)!.volume, 0.5, 'the co-driver at its level');
+    assert.ok(Math.abs(level() - VOLUME * 0.75 * 0.5) < 1e-12, 'lowered by half while the call is said: ' + level());
+    // a newer call: the older one's end, which comes after the newer one's start, does not raise the rest
+    const older = said.at(-1)!;
+    sound.update(car, EARTH, 1 / 60, [note('six right')]);
+    older.onend?.();
+    assert.ok(Math.abs(level() - VOLUME * 0.375) < 1e-12, 'still lowered for the newer call');
+    said.at(-1)!.onend?.();
+    assert.ok(Math.abs(level() - VOLUME * 0.75) < 1e-12, 'back when it ends');
+    // a call whose end never comes lets the rest back up after LONGEST_CALL
+    sound.update(car, EARTH, 1 / 60, [note('three left')]);
+    for (let i = 0; i < 60 * 9; i++) sound.update(car, EARTH, 1 / 60, []);
+    assert.ok(Math.abs(level() - VOLUME * 0.75) < 1e-12, 'back after the longest call');
+    // the co-driver off: nothing is said, and the rest stays up
+    const before = said.length;
+    sound.levels({ voice: 0, rest: 1, duck: 0.75 });
+    sound.update(car, EARTH, 1 / 60, [note('two right')]);
+    assert.equal(said.length, before); assert.ok(Math.abs(level() - VOLUME) < 1e-12);
+  } finally { delete g.SpeechSynthesisUtterance; }
+});
+
 interface SoundLike {
   start(): void; pause(on: boolean): void; mute(on: boolean): void; reset(): void;
+  levels(l: { voice: number; rest: number; duck: number }): void;
   update(car: Car, env: Environment, dt: number, events: readonly RaceEvent[]): void;
 }
 

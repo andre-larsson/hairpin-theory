@@ -275,7 +275,9 @@ Not done:
   Between Setup and Weather, Assists: the driver's aids, "Standard" or what is not ("TC Off"); Enter opens their
   screen, each aid on a gauge of four levels with Standard marked (game.md: The driver's aids at their levels).
   Under those, headed Gamepad, Rumble: how hard a gamepad's motors turn, Off and 25% to 100% (picture-and-sound.md:
-  The controller's rumble). Seen at 1280×720: the hub's thirteen rows fit.
+  The controller's rumble). Seen at 1280×720: the hub's thirteen rows fit. Under it, headed Sound (since
+  2026-12-14): Co-driver, Other sounds, Under calls and Calls (picture-and-sound.md: The co-driver's level, the
+  rest's, and when the calls come).
   Under them, headed Camera, FOV: the field of view of the cameras that follow the car, Standard and 1° to 20°
   more or fewer from top to bottom by the degree, on a slider with Standard marked (`cameras-replays-ghosts.md`,
   The field of view); and Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by quarters on a

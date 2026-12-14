@@ -310,8 +310,9 @@ try {
     const wider = await until('the picture behind the menu 10° wider', async () => { const f = await evaluate('window.hairpin.fov()'); return f === fov + 10 && f; }, 20);
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
+    await snap('options');
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":0}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":0,"voice":1,"sounds":1,"duck":0.5,"calls":0}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to +2° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
     // which is said on the hub; then back to Standard, which gives the step nothing
@@ -437,6 +438,7 @@ try {
     await stage(3, 'Enter: the next stage · V: see it again');
     await stage(4, 'Enter: the result · V: see it again');
     const result = await until('the result', async () => { const m = await menu(); return m?.id === 'result' && m; }, 100);
+    await snap('rally-result');
     // the stages' times, and the standings: the driver and the twelve rivals, each with a time or out
     const table = result.card.table, standings = table.slice(table.findIndex(t => t[0] === 'Standings') + 1);
     if (!/^\d\d:\d\d\.\d · \d+\w\w of 13$/.test(result.card.sub) || standings.length !== 13 || standings.some(t => !/^(\d\d:\d\d\.\d|out)$/.test(t[2]) || !/^[–\d]/.test(t[0]))) problems.push('the rally\'s result is not as it should be: ' + JSON.stringify(result.card));

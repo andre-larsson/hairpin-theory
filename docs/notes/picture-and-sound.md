@@ -496,6 +496,28 @@ crackle (fuel that burns in the pipe), waves that go back up the primaries (the 
 rings), the silencer as a chamber of its own (it is a low-pass), the pipes' cooling along their length, the pressure of
 the air outside (the model works in units of it, and air.ts takes the air's own part).
 
+### The co-driver's level, the rest's, and when the calls come
+
+As the user asked after the playtest of 2026-12-09 (`docs/PLAN.md`, 3), on 2026-12-14. The options have, headed
+Sound: Co-driver, the co-driver's level; Other sounds, the level of everything else; Under calls, how far everything
+else goes down while the co-driver speaks; and Calls, when the calls come (`game/prefs.ts`: `voice`, `sounds`,
+`duck`, `calls`). The levels are Off and 25% to 100% by quarters, 100% as the page starts; Under calls is Off and
+25% to 75% by quarters, 50% as the page starts (chosen: the user asked for it, so it is on). The browser's speech
+does not go through the WebAudio graph, so a compressor cannot hear it: the co-driver's level is the utterance's own
+`volume`, and the rest is lowered at the master gain (`VOLUME` times the rest's level, times one less the share
+while a call is said), from the utterance's `start` to its `end` or `error`. Only the newest call's end counts, since
+a call cancelled for a newer one may end after that one has started, and a call whose end never comes is over after
+`LONGEST_CALL` (8 s, chosen), so that a browser that drops the event does not leave the rest down. With the
+co-driver off, nothing is said and the rest stays up; the HUD still shows the call. The calls come at the race's
+lead (`run` in `race.ts`: 3.3 s of the car's speed and 28 m, from 45 to 175 m) times `CALL_TIMING`: late 0.7,
+normal 1, early 1.4 (chosen). Normal is the lead as it was, exactly (a product with 1), so the reference holds; the
+setting is the page's and not the choice's, so it is in no best time's key. `test/audio.test.ts` holds the levels,
+the rest lowered by the share while a call is said and not raised by an older call's end, back at its end or after
+the longest call, and nothing said with the co-driver off; `test/race.test.ts` that each call comes within the lead
+times its factor and not a tick before it came there, early and late (with the factor left out, it failed);
+`test/prefs.test.ts` that each is kept at its steps. Not heard: the user has not listened to the lowering, and
+whether the speech's events come in Firefox and Safari as in Chrome was not looked at.
+
 ## The controller's rumble
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.ts` is the numbers and

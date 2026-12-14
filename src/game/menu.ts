@@ -44,7 +44,7 @@ import { dayStage } from './daily.ts';
 import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistText, type AssistKey } from './assists.ts';
 import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
-import { DEFAULT_PREFS, FOV_STEPS, RUMBLE_STEPS, SHAKE_STEPS, fovName, shakeName, type Prefs } from './prefs.ts';
+import { CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, courseById, legsOf, rallyPath, type PathStep, type RallyDef } from './rally.ts';
 import { LESSONS, barOf, figureText, lessonOf, type Lesson } from './school.ts';
@@ -362,6 +362,10 @@ function optionLines(s: MenuState): Line[] {
     line({ id: 'fov', label: 'FOV', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting(s, 'fov', FOV_STEPS, true) }),
     line({ id: 'shake', label: 'Shake', value: shakeName(s.prefs.shake), note: SHAKE_NOTE, ...setting(s, 'shake', SHAKE_STEPS) }),
     line({ id: 'rumble', label: 'Rumble', value: shakeName(s.prefs.rumble), group: 'Gamepad', note: RUMBLE_NOTE, ...setting(s, 'rumble', RUMBLE_STEPS) }),
+    line({ id: 'voice', label: 'Co-driver', value: shakeName(s.prefs.voice), group: 'Sound', note: VOICE_NOTE, ...setting(s, 'voice', LEVEL_STEPS) }),
+    line({ id: 'sounds', label: 'Other sounds', value: shakeName(s.prefs.sounds), note: SOUNDS_NOTE, ...setting(s, 'sounds', LEVEL_STEPS) }),
+    line({ id: 'duck', label: 'Under calls', value: s.prefs.duck ? `−${Math.round(s.prefs.duck * 100)}%` : 'Off', note: DUCK_NOTE, ...setting(s, 'duck', DUCK_STEPS) }),
+    line({ id: 'calls', label: 'Calls', value: callsName(s.prefs.calls), note: CALLS_NOTE, ...setting(s, 'calls', CALL_STEPS) }),
     line({ id: 'done', label: 'Done', action: true, enter: done }),
   ];
 }
@@ -456,7 +460,7 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'restart', label: 'Restart stage', off: ctx.norestart ?? '', enter: () => ({ state: s, act: 'restart' }), note: 'The stage again, from its start: this run ends.' }),
     ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Practice: the car goes on from where it is, set up anew, when the run goes on.' })] : []),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
-    line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'The cameras\' field of view and shake, and the gamepad\'s rumble.' }),
+    line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'The cameras\' field of view and shake, the gamepad\'s rumble, the co-driver\'s and the other sounds\' levels, and when the calls come.' }),
     line({ id: 'home', label: 'Main menu', enter: () => open(s, 'home', 'drive'), note: 'The run stays behind the menu, paused, until another starts.' }),
   ];
 }
@@ -578,6 +582,10 @@ const ASSISTS_NOTE = 'The anti-lock brakes, the traction control and the steerin
 const SCHOOL_NOTE = 'The driving school: short lessons, each with one thing to do and a bar to pass, in the four-wheel-drive car on Earth.';
 const LAB_NOTE = 'For testing: parts of the physics switched off, to find out what each does to the car. A run in the lab keeps no best time. The test tracks are at the foot of the stages.';
 const RUMBLE_NOTE = 'How hard a gamepad\'s motors turn: a kick for a hit or a landing, a buzz for the ground under the tyres and for tyres that slide or spin.';
+const VOICE_NOTE = 'How loud the co-driver calls the notes. Off: no calls are said, and the notes still show.';
+const SOUNDS_NOTE = 'How loud everything else is: the engine, the tyres, the wind and the hits.';
+const DUCK_NOTE = 'How far everything else goes down while the co-driver speaks, so that each call is heard.';
+const CALLS_NOTE = 'When the co-driver calls a note: Normal about three seconds before it at speed, Early sooner, Late later.';
 
 const PRESET_NOTES: Record<Preset, string> = {
   recommended: 'The rear wing and the setup that suit this car on this world and this ground. They follow the world, the car and the stage as they change.',

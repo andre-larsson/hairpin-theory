@@ -68,7 +68,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 ## To do
 
-- The plan: `docs/PLAN.md`, with what each step touches. Open: the scenery asked for on 2026-12-14 (houses, fences, spectators, zones: V to Z) and steps 2, 3 and 5 left from the playtest of 2026-12-09; then the user's decisions, what is still to test, and what is done (1 to 16, A to U). Start a step when the user says so.
+- The plan: `docs/PLAN.md`, with what each step touches. Open: the scenery asked for on 2026-12-14 (houses, fences, spectators, zones: V to Z) and steps 2 and 5 left from the playtest of 2026-12-09; then the user's decisions, what is still to test, and what is done (1 to 16, A to U). Start a step when the user says so.
 - Light adaptation, as the user asked on 2026-12-07: the exposure (`lightAt` in `light.ts`) adapts to the light's brightness and not to its colour, so snow under LHS 1140 b's star is tan and Titan's light is orange. An eye adapts to the colour too (von Kries). To decide: how far, whether it comes in over time, and on which worlds. The light's numbers stay physical; the adaptation belongs in the last step, where the picture is made.
 - What each note lists under "not done" or "limits".
 

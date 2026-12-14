@@ -95,11 +95,6 @@ the code as they were.
   `smoothstep(0.3, 0.8, n.y)`), so the dashboard gets wetter or drier as the car pitches and rolls. That is wrong in
   any case, since a cabin is dry, and a likely cause in rain. First keep the cabin dry; then find what flashes in dry
   weather.
-- **3.** The co-driver [look]. A volume for the co-driver and one for the rest; the rest lower while the co-driver
-  speaks; the calls early, normal or late, with normal as now. The race calls a note when it is speed × 3.3 s + 28 m
-  ahead, from 45 to 175 m (`lead` in `src/game/race.ts`); the reference holds the notes, so normal must stay that. The
-  browser's speech does not go through the WebAudio graph, so a compressor cannot hear it; the other sounds can be
-  lowered between the utterance's start and end.
 - **5.** The wet ground [look]. On Earth in rain some ground is much brighter and whiter than the rest (COL DESCENT).
   In rain what faces up is a third darker and has water's gloss; at a low angle the gloss mirrors the bright overcast
   sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet. (The road's edge,
@@ -145,6 +140,10 @@ What was found and measured in each is in the note named.
 
 - **1.** A HUD for driving [look], 2026-12-10: the clock, the split, the car's state and a warning; the help before GO
   and while paused, with the gamepad's buttons once a gamepad drives (`hud.md`).
+- **3.** The co-driver [look], 2026-12-14: in the options, a level for the co-driver and one for the other sounds,
+  how far the other sounds go down while a call is said (by half as the page starts), and the calls late, normal or
+  early (0.7, 1 and 1.4 of the lead; normal as before, so the reference holds) (`picture-and-sound.md`, The
+  co-driver's level, the rest's, and when the calls come). Not heard by the user yet.
 - **4.** The menu [look], 2026-12-11: the build is a screen under the cars, the world's card has a button, and each
   stage's card has a picture that `tools/pictures.mjs` takes (`menu.md`, The rest of the menu around the racing).
 - **6.** Damage, measured on 2026-12-14 and not changed: the user's hits on COL DESCENT were hits of 9 to 18 m/s into

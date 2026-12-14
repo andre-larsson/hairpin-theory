@@ -1,5 +1,7 @@
 // What the driver sets for the page, not for a run: how wide the cameras that follow the car see, how far a hit or
-// a hard landing shakes them, how hard a gamepad rumbles, and the level of each of the driver's aids. They are kept between visits in a store that the page gives (the browser's
+// a hard landing shakes them, how hard a gamepad rumbles, the level of each of the driver's aids, how loud the
+// co-driver and the other sounds are, how far the other sounds go down while the co-driver speaks, and when the calls
+// come. They are kept between visits in a store that the page gives (the browser's
 // localStorage), under a key of their own, and are not part of the choice: they are not in the address, nor in the key
 // of a best time or a ghost, and changing them rebuilds nothing. Nothing here needs a browser.
 
@@ -20,10 +22,19 @@ export const SHAKE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]
 /** The controller's rumble, as a share of what input/rumble.ts asks of a gamepad's motors: off, then by quarters to
  *  all of it. The steps are chosen. */
 export const RUMBLE_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];
+/** The co-driver's level and the other sounds', as a share of what they are made at: off, then by quarters to all of
+ *  it. Chosen. */
+export const LEVEL_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];
+/** How far the other sounds go down while the co-driver speaks, as a share of their level: none, then by quarters to
+ *  three quarters. Chosen, and so is the half that the page starts with. */
+export const DUCK_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75];
+/** When the co-driver calls a note: late, as now, early (game/race.ts: CALL_TIMING). */
+export const CALL_STEPS: readonly number[] = [-1, 0, 1];
 /** `abs`, `tc` and `steer` are the driver's aids, each at its level, and `antilag` the turbo's anti-lag, 1 on
- *  (assists.ts). */
-export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number; antilag: number }
-export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 };
+ *  (assists.ts). `voice` is the co-driver's level and `sounds` the rest's (LEVEL_STEPS), `duck` how far the rest go
+ *  down while the co-driver speaks, and `calls` when the calls come (docs/PLAN.md, 3). */
+export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number; antilag: number; voice: number; sounds: number; duck: number; calls: number }
+export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0, voice: 1, sounds: 1, duck: 0.5, calls: 0 };
 
 const KEY = 'hairpin-theory/prefs';
 
@@ -33,7 +44,8 @@ export function loadPrefs(store: Store | null): Prefs {
     const p: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
     const kept = p && typeof p === 'object' ? p as Partial<Record<keyof Prefs, unknown>> : {};
     const step = (k: keyof Prefs, steps: readonly number[]): number => { const x = kept[k]; return typeof x === 'number' && steps.includes(x) ? x : DEFAULT_PREFS[k]; };
-    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS), antilag: step('antilag', [0, 1]) };
+    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS), antilag: step('antilag', [0, 1]),
+      voice: step('voice', LEVEL_STEPS), sounds: step('sounds', LEVEL_STEPS), duck: step('duck', DUCK_STEPS), calls: step('calls', CALL_STEPS) };
   } catch { return DEFAULT_PREFS; }
 }
 
@@ -46,3 +58,5 @@ export function savePrefs(store: Store | null, p: Prefs): void {
 export const fovName = (x: number): string => x ? `${x < 0 ? '−' : '+'}${Math.abs(x)}°` : 'Standard';
 /** "Off", "75%". */
 export const shakeName = (x: number): string => x ? `${Math.round(x * 100)}%` : 'Off';
+/** "Late", "Normal", "Early". */
+export const callsName = (x: number): string => x < 0 ? 'Late' : x > 0 ? 'Early' : 'Normal';

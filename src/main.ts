@@ -79,7 +79,7 @@ import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen, type Garage,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
-import { RESET_PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { CALL_TIMING, RESET_PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
@@ -223,11 +223,14 @@ function boot(query: URLSearchParams): void {
     if (placed) { placeCar(r.car, Math.min(placed, stage.finishS - 10), 0); passSplits(r); }
     practiceAt = 0;
     if (practising()) r.rivals = [];
+    r.callAt = CALL_TIMING[prefs.calls as -1 | 0 | 1] ?? 1;
     return r;
   };
   // the sound: what the driver hears (src/audio/). It starts on the first key or click, as browsers ask, and it is
   // handed the race's events of each frame, which tick() gathers before it empties the list.
   const sound = createSound({ engine: engineModule }), heard: RaceEvent[] = [];
+  const levels = (): void => sound.levels({ voice: prefs.voice, rest: prefs.sounds, duck: prefs.duck });
+  levels();
   // the gamepad's motors, while a gamepad drives: not for the autopilot's driving, in a replay, paused or behind a screen
   const rumbler = createRumbler(), haptics = createHaptics();
   // on a test track, what the car did is said as figures (game/measure.ts): from rest to 100 km/h, a stop, a jump
@@ -465,6 +468,7 @@ function boot(query: URLSearchParams): void {
   const setPrefs = (next: Prefs): void => {
     const was = assistText(prefs, turbo());
     prefs = next; savePrefs(storage(), prefs);
+    levels(); race.callAt = CALL_TIMING[prefs.calls as -1 | 0 | 1] ?? 1;
     if (assistText(prefs, turbo()) !== was) {
       // before GO the best time and its ghost are those of the new levels, and after it the run keeps none
       race.opt = optionsNow();

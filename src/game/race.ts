@@ -18,6 +18,9 @@ export const START_BACK = 4.5;           // metres before the start line where t
 export const RESET_PENALTY = 5;          // seconds for being put back on the road
 export const RUN_OFF = 3;                // seconds from the finish line to the result
 export const OFF_ROAD = 38;              // metres from the road where a car is put back on it
+/** How far ahead the co-driver calls a note, as a factor of the lead (race.ts: run), for the driver's setting of
+ *  when the calls come (game/prefs.ts: calls), from late to early. Normal is exactly as before. Chosen. */
+export const CALL_TIMING: Readonly<Record<-1 | 0 | 1, number>> = { [-1]: 0.7, 0: 1, 1: 1.4 };
 const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, FALLEN = 40;
 
 export type RacePhase = 'countdown' | 'run' | 'finish' | 'done';
@@ -47,6 +50,9 @@ export interface Race {
   notes: Note[]; noteI: number; called: Note[];
   /** The rivals' times at each split and at the finish (rivals.ts), worked out when the race is made. */
   rivals: RivalRun[];
+  /** How far ahead the co-driver calls, as a factor of the lead: 1 as made (CALL_TIMING). The page sets it from the
+   *  driver's setting; it changes no other number of the race. */
+  callAt: number;
   /** The time, penalties included, at one third and at two thirds of the stage. */
   splits: number[];
   /** For how long the car has been on its side or roof, standing where it should not, and going the wrong way. */
@@ -71,7 +77,7 @@ export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: O
   placeCar(car, st.startS - START_BACK, 0); car.hold = true;
   return {
     st, car, pace, opt, notes: callsOf(st.notes, pace), rivals: rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
-    phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [],
+    phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [], callAt: 1,
     flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], bangs: createBangs(), result: null,
   };
 }
@@ -161,8 +167,8 @@ function run(r: Race, input: Input, dt: number): void {
   carStep(car, input, dt, r.opt); carEvents(r, dt);
   r.time += dt;
   if (st.open !== undefined) { roam(r, st.open, dt); return; }
-  // pacenotes: called earlier the faster the car goes
-  const notes = r.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175);
+  // pacenotes: called earlier the faster the car goes, and as early as the driver asks
+  const notes = r.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175) * r.callAt;
   while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
   // splits

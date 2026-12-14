@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { COUNTDOWN, RESET_PENALTY, createRace, passSplits, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
+import { CALL_TIMING, COUNTDOWN, RESET_PENALTY, createRace, passSplits, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { autoDrive, placeCar } from '../src/sim/physics.ts';
 import { FILE, raceOf, stageOf, standingRows, type Reference, type Row } from './record.ts';
@@ -84,4 +84,28 @@ test('a car placed past a split before GO says no split for it, and the next one
   const splits = said.filter(e => e.type === 'split');
   assert.deepEqual(splits.map(e => e.type === 'split' && e.index), [2]);
   assert.ok(splits[0]!.type === 'split' && splits[0]!.time > 1, 'the second split in the time the car took to it');
+});
+
+test('the calls come as early as the driver asks: each note within the lead times its factor, called in the tick it came within it', () => {
+  for (const k of [CALL_TIMING[-1], CALL_TIMING[1]]) {
+    const race = createRace(stage('north-cut'), RALLY_CAR, EARTH, { aids: true, auto: true });
+    race.callAt = k;
+    let calls = 0, was = -Infinity;
+    for (let i = 0; i < 90 / STEP && race.phase !== 'done'; i++) {
+      const before = race.car.s;
+      raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, 0.9) : { steer: 0, throttle: 0.4, brake: 0 }, STEP);
+      for (const e of race.events) if (e.type === 'note') {
+        // the lead as the race has it, at this tick's speed, times the factor: the note is within it now, and was
+        // not a tick before (at the start of the run, notes already within it are called at once)
+        const lead = Math.min(175, Math.max(45, race.car.speed * 3.3 + 28)) * k, ahead = e.note.s - race.car.s;
+        assert.ok(ahead < lead, `${k}: ${e.note.spoken} called ${ahead.toFixed(1)} m ahead, within ${lead.toFixed(1)}`);
+        if (was > 0) assert.ok(e.note.s - before >= lead - 2, `${k}: ${e.note.spoken} called late: ${(e.note.s - before).toFixed(1)} m ahead a tick before, lead ${lead.toFixed(1)}`);
+        calls++;
+      }
+      if (race.phase === 'run') was = race.time;
+      race.events.length = 0;
+    }
+    assert.ok(calls > 10, `${k}: ${calls} calls`);
+  }
+  assert.equal(CALL_TIMING[0], 1, 'normal is the lead as it was, which the reference holds');
 });

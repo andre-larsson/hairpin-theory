@@ -1,5 +1,8 @@
 // The sound, played with WebAudio: mix.ts says what the driver hears, and this plays it, synthesised (no audio
-// files). The co-driver speaks with the browser's speech synthesis, as if on the intercom. The engine is the engine
+// files). The co-driver speaks with the browser's speech synthesis, as if on the intercom, at the driver's level for
+// it; the rest plays at the driver's level for the rest, and goes down by the driver's share while a call is said
+// (game/prefs.ts; the speech is not in the graph, so it is lowered at the master, from the call's start to its end).
+// The engine is the engine
 // model (engine-model.ts) in an AudioWorklet (engine-worklet.ts) where the page gives its module and the browser can
 // run it: its exhaust goes the way through the air, its firing the way through the car. Until the module is in, or
 // where it cannot be, a synth of the firing and its orders plays in its place.
@@ -32,12 +35,17 @@ export interface Sound {
   update(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[]): void;
   mute(on: boolean): void;
   readonly muted: boolean;
+  /** The driver's levels (game/prefs.ts): the co-driver's and the other sounds', each 0 to 1, and how far the other
+   *  sounds go down while the co-driver speaks, 0 to 1. */
+  levels(l: Levels): void;
   /** For a new race: the co-driver stops, and if the sound was paused it goes on. */
   reset(): void;
   /** Whether the engine model plays: once the sound has started, this settles when its module is in (true) or will
    *  not be (false). An offline render waits for it. */
   ready(): Promise<boolean>;
 }
+
+export interface Levels { voice: number; rest: number; duck: number }
 
 export interface SoundOptions {
   /** Makes the audio context: by default the browser's AudioContext. Null for none. */
@@ -50,22 +58,28 @@ export interface SoundOptions {
 
 /** The level of everything together, before the compressor. */
 export const VOLUME = 0.35;
+/** A call that has started and has not said that it ended after this long has ended, s: a browser that drops the
+ *  end of an utterance would leave the other sounds down. Chosen: the longest call is a few words. */
+const LONGEST_CALL = 8;
 /** At most this many impacts are struck in one frame, and this many ring at once. */
 const IMPACTS_PER_FRAME = 3, IMPACTS_AT_ONCE = 12;
 
 export function createSound(options: SoundOptions = {}): Sound {
   const mixer = createMixer();
   let graph: Graph | null = null, voice: Voice | null = null, started = false, broken = false, paused = false, muted = false;
+  // the levels, and for how long the co-driver has been speaking (−1: not speaking)
+  let levels: Levels = { voice: 1, rest: 1, duck: 0 }, speaking = -1;
   /** Runs what touches WebAudio. If it throws, the sound stops for good, and nothing else does. */
   const run = (f: (g: Graph | null) => void): void => {
     if (broken) return;
     try { f(graph); } catch { broken = true; const g = graph; graph = null; g?.close(); }
   };
-  const state = (): void => run(g => g?.state(paused, muted));
+  const state = (): void => run(g => g?.state(paused, muted, levels.rest * (speaking >= 0 ? 1 - levels.duck : 1)));
+  const spoke = (on: boolean): void => { if ((speaking >= 0) !== on) { speaking = on ? 0 : -1; state(); } };
   return {
     get muted() { return muted; },
     start() {
-      if (!started) { started = true; voice = createVoice(options.speech !== undefined ? options.speech : browserSpeech()); }
+      if (!started) { started = true; voice = createVoice(options.speech !== undefined ? options.speech : browserSpeech(), spoke); }
       run(() => {
         if (graph) return;
         const ctx = options.context !== undefined ? options.context?.() ?? null : browserContext();
@@ -73,15 +87,21 @@ export function createSound(options: SoundOptions = {}): Sound {
       });
       state();
     },
-    pause(on) { paused = on; if (on) voice?.stop(); state(); },
-    mute(on) { muted = on; if (on) voice?.stop(); state(); },
-    reset() { mixer.reset(); voice?.stop(); paused = false; state(); },
+    pause(on) { paused = on; if (on) { voice?.stop(); speaking = -1; } state(); },
+    mute(on) { muted = on; if (on) { voice?.stop(); speaking = -1; } state(); },
+    reset() { mixer.reset(); voice?.stop(); speaking = -1; paused = false; state(); },
+    levels(l) {
+      levels = { voice: clamp(l.voice, 0, 1), rest: clamp(l.rest, 0, 1), duck: clamp(l.duck, 0, 1) };
+      if (levels.voice === 0) { voice?.stop(); speaking = -1; }
+      state();
+    },
     ready() { return graph?.ready ?? Promise.resolve(false); },
     update(car, env, dt, events) {
       if (!started || paused) return;
       let mix: Mix;
       try { mix = mixer.step(car, env, dt, events); } catch { return; }
-      if (!muted && mix.calls.length) voice?.say(mix.calls.join(', '));
+      if (!muted && levels.voice > 0 && mix.calls.length) voice?.say(mix.calls.join(', '), levels.voice);
+      if (speaking >= 0 && (speaking += dt) > LONGEST_CALL) spoke(false);
       run(g => g?.apply(mix));
     },
   };
@@ -96,15 +116,17 @@ const browserSpeech = (): SpeechSynthesis | null => (globalThis as { speechSynth
 
 // ---- the co-driver ----
 
-interface Voice { say(text: string): void; stop(): void }
+interface Voice { say(text: string, volume: number): void; stop(): void }
 
-
-function createVoice(synth: SpeechSynthesis | null): Voice {
-  let broken = !synth, chosen: SpeechSynthesisVoice | null | undefined;
+/** The co-driver. `spoke` hears when a call starts to be said (true) and when it ends (false): the other sounds go
+ *  down meanwhile. Only the newest call's end counts, as a call cancelled for a newer one may end after that has
+ *  started. The browser's speech does not go through WebAudio, so its own volume is the co-driver's level. */
+function createVoice(synth: SpeechSynthesis | null, spoke: (on: boolean) => void): Voice {
+  let broken = !synth, chosen: SpeechSynthesisVoice | null | undefined, newest: SpeechSynthesisUtterance | null = null;
   const Utterance = (globalThis as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance;
   if (!Utterance) broken = true;
   return {
-    say(text) {
+    say(text, volume) {
       if (broken || !synth || !Utterance) return;
       try {
         // a call that waits behind the one being said when a new one comes is late, and so is the one being said:
@@ -116,12 +138,16 @@ function createVoice(synth: SpeechSynthesis | null): Voice {
           if (all.length) chosen = all.find(v => v.lang === 'en-GB') ?? all.find(v => v.lang.startsWith('en')) ?? null;
         }
         const u = new Utterance(text);
-        u.lang = 'en-GB'; u.rate = 1.15;
+        u.lang = 'en-GB'; u.rate = 1.15; u.volume = volume;
         if (chosen) u.voice = chosen;
+        newest = u;
+        u.onstart = () => { if (newest === u) spoke(true); };
+        u.onend = u.onerror = () => { if (newest === u) spoke(false); };
         synth.speak(u);
       } catch { broken = true; }
     },
     stop() {
+      newest = null;
       if (!broken && synth) try { synth.cancel(); } catch { broken = true; }
     },
   };
@@ -132,7 +158,8 @@ function createVoice(synth: SpeechSynthesis | null): Voice {
 interface Graph {
   readonly ready: Promise<boolean>;
   apply(mix: Mix): void;
-  state(paused: boolean, muted: boolean): void;
+  /** `level`: the other sounds' share of VOLUME, with the co-driver's speaking in it. */
+  state(paused: boolean, muted: boolean, level: number): void;
   close(): void;
 }
 
@@ -368,10 +395,10 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind);
       for (const i of mix.impacts.slice(0, IMPACTS_PER_FRAME)) strike(i);
     },
-    state(paused, muted) {
+    state(paused, muted, level) {
       const live = ctx as AudioContext;
       if (typeof live.close === 'function') (paused ? live.suspend() : live.resume()).catch(() => {});
-      set(master.gain, muted ? 0 : VOLUME, 0.05);
+      set(master.gain, muted ? 0 : VOLUME * level, 0.05);
     },
     close() {
       dropModel();
