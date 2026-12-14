@@ -56,14 +56,6 @@ What each step must keep:
   obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if the
   user wants it once V to Y are seen.
 
-### The second request of 2026-12-14
-
-The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
-chose. Still open of it, each a commit of its own, in this order:
-
-- **AK.** The driving school: a screen with each lesson's instructions before it starts; the first lesson a quarter
-  mile, the second a time and a stop in a box.
-
 ### For later (asked for on 2026-12-14)
 
 The user asked for these to be put in the plan, to be done later. None is started.
@@ -80,6 +72,8 @@ The user asked for these to be put in the plan, to be done later. None is starte
   The test tracks).
 - **AN.** Two of the lab's switches renamed [look]: "Air on the body" to "Aerodynamics", on or off; "Turbo lag" to
   "Simulate boost pressure".
+- "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
+  for now.
 
 ## Decisions for the user
 
@@ -153,6 +147,9 @@ What was found and measured in each is in the note named.
 - **AJ, the look.** LHS 1140 b's sea and life [look], 2026-12-14: the sea round the islands to the horizon, with
   floes and other islands, and dark mats, cushions and fronds by the road; the races as they were
   (`cars-and-worlds.md`, The sea and the life).
+- **AK.** The driving school [look], 2026-12-14: a screen with each lesson's instructions before it starts; the first
+  lesson a quarter mile (0.40 km) in 14.5 s, the second a stop in a box before the finish within 33 s (`game.md`, A
+  screen for each lesson, the quarter mile and the box).
 
 ### The scenery, asked for on 2026-12-14
 

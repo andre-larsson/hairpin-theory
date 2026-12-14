@@ -288,6 +288,26 @@ export function buildArchMesh(st: Stage, airless = false): MeshData {
   return mb.data();
 }
 
+/** The box of the driving school's lesson that stops in one (game/school.ts: BOX), painted on the road: a line 0.5 m
+ *  wide across it at each end, `from` and `to` m past the start line, and along it 0.5 m in from each edge, in the
+ *  game's lime, 5 cm over the road or the ground there, whichever is higher (chosen). */
+export const BOX_LINE = 0.5;
+export function buildBoxMesh(st: Stage, from: number, to: number): MeshData {
+  const mb = new MeshB(256), tmp = {} as Ground;
+  mb.layer = L.WHITE; mb.layerB = L.WHITE; mb.col = [0.62, 0.74, 0.2]; mb.normal = [0, 1, 0];
+  // the point d m right of the middle at s m past the start line, on the ground
+  const at = (s: number, d: number): Vec3 => { const q = roadAt(st, st.startS + s), x = q.x - q.tz * d, z = q.z + q.tx * d, h = groundAt(st, x, z, q.i, tmp).h; return [x, Math.max(h === h ? h : q.y, q.y) + 0.05, z]; };
+  const strip = (s0: number, s1: number, d0: number, d1: number): void => {
+    const steps = Math.max(1, Math.ceil((s1 - s0) / 2));
+    for (let k = 0; k < steps; k++) { const a = s0 + (s1 - s0) * k / steps, b = s0 + (s1 - s0) * (k + 1) / steps; mb.quad(at(a, d0), at(a, d1), at(b, d1), at(b, d0)); }
+  };
+  const W = roadAt(st, st.startS + (from + to) / 2).hw - 0.5;
+  strip(from - BOX_LINE / 2, from + BOX_LINE / 2, -W, W); strip(to - BOX_LINE / 2, to + BOX_LINE / 2, -W, W);
+  strip(from, to, -W, -W + BOX_LINE); strip(from, to, W - BOX_LINE, W);
+  mb.normal = null;
+  return mb.data();
+}
+
 /** How high a dome rises over its rim, for its radius. A shallow cap: its skin carries the pressure as tension. */
 export const DOME_RISE = 0.32;
 const DOME_RINGS = 10, DOME_RIBS = 48;

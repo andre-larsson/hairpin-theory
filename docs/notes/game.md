@@ -248,6 +248,44 @@ to change. `src/game/school.ts`; the home's tile School (the hub's row until 202
 - Seen in headless Chrome: the School screen with CORNERS' card and its bar, and THE START driven by the autopilot
   from `?lesson=launch`, with its verdict read from `window.hairpin.lesson()`. Not driven by hand: whether the bars
   are right for a person, and the tips' wording, are untried.
-- Limits: no lesson shows a line to follow, a ghost of a good run or marks on the ground; there are no medals above a
-  pass; the smoke does not go through a lesson; the screen's footer still says that ← → change something.
+- Limits: no lesson shows a line to follow or a ghost of a good run; there are no medals above a
+  pass; the screen's footer still says that ← → change something.
+
+### A screen for each lesson, the quarter mile and the box (2026-12-14)
+
+As the user asked on 2026-12-14:
+
+- **A lesson's screen.** "Before starting any section, show popup/screen with the instructions". Enter or a click
+  on a lesson in the list opens its screen (`lesson` in `menu.ts`): its name as the title, "Driving school · lesson
+  2 of 7" under it, Start lesson (which drives it) and All lessons (as Esc, the list on that lesson). The card has
+  the bar and the best, what the lesson asks, how it is judged (`JUDGED`, by the kind of goal) and the tip. The
+  result's Next lesson opens the next lesson's screen over the list, where it drove the lesson at once. The address
+  `?lesson=` still drives at once, and with `?at` starts there.
+- **The first lesson** ("Change goal to driving a quarter mile (convert to km)"): THE QUARTER MILE, from rest over
+  402.336 m (`QUARTER_MILE` in `measure.ts`, a quarter of 1609.344 m), said as 0.40 km, within 14.5 s. The meter
+  times the distances it is set to (`runs`): the lesson's quarter mile, or 400 m on a test track as before. The bar,
+  measured in Node: flat out with the aids the car does it in 13.28 s (13.22 s without), and at three quarters of
+  the throttle in 15.65 s, which fails. The strip's first arch, at 400 m, stands 2.3 m short of its end, and the tip
+  says so.
+- **The second lesson** ("Change goal to finishing the track within a set time, AND stopping within a designated
+  area"): STOP IN THE BOX. A lime box is painted on the tarmac straight from 1160 to 1180 m past the start line, its
+  end 20 m short of the finish line (`BOX` in `school.ts`; `buildBoxMesh`, lines 0.5 m wide, drawn only in the
+  lesson). The lesson is judged when the car is at rest (under 0.3 m/s) with all of it in the box: the car's middle
+  ± 2 m, `bumperStep + bumperR`, the length its circles have. The time is the race's clock from GO, within 33 s.
+  Past the box, or over the finish line, it is not passed. Short of the box no verdict comes, and the clock runs.
+  The bar, measured in Node: flat out, then the brake held where v² / 21 m is left to the box's middle (the car stops
+  at about 10.5 m/s² from 214 km/h), rests at 1169.7 m in 30.4 s; braking 30 m later is past the box; three quarters
+  of the throttle rests in it in 35.0 s, which fails.
+- Both keep their ids (`launch`, `braking`), so an address that names one drives it. Their passes went with the best
+  times of v19 and v20.
+- Tests:
+  - `test/school.test.ts`: the verdicts written out (the quarter mile against 1609.344 / 4; the box at rest inside,
+    its tail out, moving, past, late); the bars by the rules above; the box's paint, across at each end and along
+    each side, over the road.
+  - `test/menu.test.ts`: the lesson's screen, its rows, card and keys; Start; Esc and All lessons; a click from the
+    list; Next lesson from a result.
+  - The box's end judged by the car's middle and not its front failed a test.
+- Seen in headless Chrome: the lesson's screen at 1280×720 (STOP IN THE BOX) and at 390×844 (THE QUARTER MILE); the
+  box from 40 m and 10 m (`?lesson=braking&at=1150`). Not driven by hand, so whether the bars suit a person is
+  untried.
 

@@ -67,8 +67,9 @@ export interface Frame {
 export interface View {
   /** Builds the picture of a stage and of the car that drives it, in the light of the world (`placeOf` in light.ts;
    *  under a dome, the dome's), in the environment's weather and at its hour, with its gravity and air for the dust. It
-   *  replaces the stage that was shown. */
-  show(st: Stage, vehicle: Vehicle, world: Environment, env: Environment): void;
+   *  replaces the stage that was shown. `box`: a box painted on the road, from and to m past the start line, for the
+   *  lesson that stops in it (game/school.ts: BOX). */
+  show(st: Stage, vehicle: Vehicle, world: Environment, env: Environment, box?: readonly [from: number, to: number]): void;
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
@@ -123,7 +124,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
 
   return {
-    show(st, vehicle, planet, env) {
+    show(st, vehicle, planet, env, box) {
       const conditions = env.conditions;
       // in the rain the wheels throw spray, not dust (dust.ts: SPRAY)
       wet = !st.dome && conditions?.weather === 'rain';
@@ -156,7 +157,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
+      stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
       scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {

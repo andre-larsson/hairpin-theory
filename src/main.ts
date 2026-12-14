@@ -25,8 +25,9 @@
 //   ?practice=1     practice: no best time, no ghost, no rivals and no result; the setup changed from the pause
 //   ?test=strip     a test track in place of a stage (src/game/proving.ts): strip, jumps or open, on ?ground=tarmac,
 //                   gravel or snow
-//   ?lesson=launch  a lesson of the driving school (src/game/school.ts): launch, braking, loose, jumps, corners,
-//                   hairpins, snow; on Earth in the first car as built, whatever else the address names
+//   ?lesson=launch  a lesson of the driving school (src/game/school.ts): launch (the quarter mile), braking (stop in
+//                   the box), loose, jumps, corners, hairpins, snow; on Earth in the first car as built, whatever else
+//                   the address names; with ?at it starts there, to look at a place
 //   ?lab=damage.heat  for testing, parts of the physics switched off (src/game/lab.ts): damage, heat, air, lag; no
 //                   best time is kept
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
@@ -68,8 +69,8 @@ import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
-import { createMeter, measureText, type Measure } from './game/measure.ts';
-import { LESSONS, barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
+import { LESSONS, barOf, judgeBox, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
 import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
 import { loadLast, saveLast } from './game/last.ts';
@@ -83,7 +84,7 @@ import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
-import { CALL_TIMING, PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { CALL_TIMING, PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
@@ -303,7 +304,9 @@ function boot(query: URLSearchParams): void {
   const begin = (c: Choice, leg?: LegDef): void => {
     run = lesson ? resolveLesson(c, lesson) : resolve(c, leg);
     stage = generateStage(run.def, run.world.land);
-    view.show(stage, run.vehicle, run.world, run.env); stale = true;
+    const goal = lesson?.goal;
+    view.show(stage, run.vehicle, run.world, run.env, goal?.kind === 'box' ? [goal.from, goal.to] : undefined); stale = true;
+    meter.runs(goal?.kind === 'distance' ? [goal.metres] : [RUN]);
     showEnv(run);
     again();
     showStatus();
@@ -588,10 +591,10 @@ function boot(query: URLSearchParams): void {
   };
   // each stage of a rally as the rally has it (its own world, weather, hour, direction or length): the choice stays the rally's
   /** Drives a lesson of the driving school: the choice behind it stays as it is, and the address names the lesson. */
-  const driveLesson = (c: Choice, l: Lesson): void => {
-    close(); at = 0; started = true; look = AHEAD; rally = null; lesson = l;
+  const driveLesson = (c: Choice, l: Lesson, from = 0): void => {
+    close(); at = from; started = true; look = AHEAD; rally = null; lesson = l;
     begin(c);
-    const q = new URLSearchParams(location.search); q.delete('at'); q.delete('check'); q.set('lesson', l.id);
+    const q = new URLSearchParams(location.search); if (!from) q.delete('at'); q.delete('check'); q.set('lesson', l.id);
     history.replaceState(null, '', '?' + q.toString());
   };
   /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered. */
@@ -688,7 +691,8 @@ function boot(query: URLSearchParams): void {
   const first = named ? choiceOf(query) : lastDrive ?? recommendedChoice({ ...choiceOf(query), short: true });
   begin({ ...first, rally: '' });
   const taught = lessonOf(query.get('lesson') ?? '');
-  if (taught) driveLesson(first, taught);
+  // (an address's ?at starts the lesson there, to look at a place: a lesson keeps no best then)
+  if (taught) driveLesson(first, taught, at);
   else if (first.rally) drive(first, true);
   else if (named) started = true;
   else { showMenu(!lastDrive, first, null, !lastDrive); follow(); }
@@ -704,6 +708,11 @@ function boot(query: URLSearchParams): void {
       measured.push({ ...m });
       const v = lesson && !judged ? judgeMeasure(lesson, m) : null;
       if (v) judge(v); else if (!lesson || !judged) say(measureText(m), 4);
+    }
+    // the lesson of the box: judged when the car is at rest in it, or past it
+    if (lesson?.goal.kind === 'box' && !judged && race.phase === 'run') {
+      const v = judgeBox(lesson, race.car.s - race.st.startS, run.vehicle.bumperStep + run.vehicle.bumperR, race.car.speed, raceTime(race));
+      if (v) judge(v);
     }
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {

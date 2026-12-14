@@ -8,7 +8,7 @@ import { buildBase, buildLife, buildBirch, buildBuilding, buildFern, buildPerson
 import { buildFarLand } from './far-land.ts';
 import type { Land } from '../sim/land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
-import { buildArchMesh, buildDomeMesh, shoreDrop, shores, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
+import { buildArchMesh, buildBoxMesh, buildDomeMesh, shoreDrop, shores, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
 const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
@@ -28,7 +28,7 @@ export interface StageView {
 
 /** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches.
  *  `outside`: the world's land, which is seen through a dome's glass. `ocean`: the world has a sea round its islands. */
-export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false): StageView {
+export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false, box?: readonly [from: number, to: number]): StageView {
   const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   // the land's textures are laid without their repeat (gl.ts: VARY)
@@ -75,6 +75,8 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   // the splits' arches, or signs where there is no air: a mesh of their own, so that the gates' stays as the reference records it
   const arches = new Mesh(keep(meshGeometry(buildArchMesh(st, airless))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
   group.add(arches);
+  // a lesson's box, painted on the road
+  if (box) { const marks = new Mesh(keep(meshGeometry(buildBoxMesh(st, box[0], box[1]))), solid); marks.frustumCulled = false; marks.matrixAutoUpdate = false; group.add(marks); }
   // the dome: its footing and frame, lit as the rest is, and its clear glass, which reflects a little of the light
   // inside (lit by the sky and the ground and not by the beam, which goes through it), drawn before anything else
   // that is laid over the picture, as it is behind all of it. Neither is in the sun's depth map: the beam comes
