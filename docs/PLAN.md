@@ -186,8 +186,6 @@ were the decisions.
   every world (`vehicle.tyres`), and no tyre wears, on any world. The Apollo rover had wire-mesh wheels (from memory:
   look it up before it goes into the code). To find when it starts: each world's tyre or wheel and its grip, looked
   up where a rover has one; how fast a tread wears; and what a rally's service does with worn tyres.
-- **BC.** The sound of the ground and of grip [look] (H left it as it was), as the user chose on 2026-12-14: tyres and
-  ground heard by the surface and the slip, a tyre's squeal on tarmac, gravel's spray, snow's crunch.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
@@ -221,8 +219,8 @@ were the decisions.
 - Safari.
 - A phone: the menu has not been tried with a finger, and there are no touch controls to drive.
 - Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), the colour of the
-  light at Partial, Full and Over time on each world in play (BD), and what the chase camera and a replay's cameras
-  hear (BB).
+  light at Partial, Full and Over time on each world (BD), what the chase camera and a replay's cameras hear (BB),
+  and the ground's new sounds, soils and cold snow (BC).
 
 ## Done
 
@@ -258,6 +256,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **BB.** What the chase camera hears [look], 2026-12-15: a camera outside the car hears as a microphone there would,
   nothing through the car and the air's way by 1 / r from 6 m, so nothing in vacuum; the cockpit and the bonnet hear
   the driver (`picture-and-sound.md`, What a camera outside the car hears).
+- **BC.** The sound of the ground and of grip [look], 2026-12-15: the squeal, the spray and the crunch were there; soft
+  ground is now heard by its soil (clods, mud, sand) and not as gravel or grass, and snow colder than −10 °C squeaks
+  (`picture-and-sound.md`, The ground and the grip, heard). Not heard by ear.
 
 ### The second request of 2026-12-14
 

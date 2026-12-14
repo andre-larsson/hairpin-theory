@@ -1,7 +1,10 @@
 // What the vehicles and the ground do not say about how they sound: the engines' cylinders, the motors' poles and
 // their inverters' switching, and the sound of each kind of ground. Plain TypeScript with no browser.
 
+import { DRY_SAND, LUNAR_SOIL, MARS_SOIL, MUD_SOIL, PEAT, TILLED_SOIL, TITAN_SOIL } from '../sim/land.ts';
+import type { Soil } from '../sim/soil.ts';
 import type { GroundZone } from '../sim/stage.ts';
+import { smooth } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import type { EngineVoice } from './engine-model.ts';
 
@@ -90,3 +93,36 @@ export const GROUND_SOUNDS: Readonly<Record<GroundZone['kind'], GroundSound>> = 
   deepsnow: { squeal: 0, grit: 0.3, gritHz: 500, roar: 0.3, roarHz: 450, wavelength: 0.3, spray: 0.5 },
   grass: { squeal: 0, grit: 0.15, gritHz: 1500, roar: 0.4, roarHz: 600, wavelength: 0.25, spray: 0.5 },
 };
+
+/** Soft ground, since 2026-12-15 (BC of docs/PLAN.md): a zone with a soil (soil.ts: a field, the moor, mud, and the
+ *  loose soil of the other worlds off the road) is heard by its soil, not by the kind of ground it is drawn as: a tyre
+ *  sinks into it and throws clods, mud or sand, not stones, so a field no longer sounds as gravel does. Clods thud on
+ *  the floor, low; mud and peat slap, lower and softer; sand and regolith hiss, high, as fine grains do on the floor.
+ *  Chosen, as the rest of the table: nobody has listened to them. */
+export const SOIL_SOUNDS = {
+  clods: { squeal: 0, grit: 0.25, gritHz: 450, roar: 0.35, roarHz: 400, wavelength: 0.35, spray: 0.7 },
+  mud: { squeal: 0, grit: 0.12, gritHz: 300, roar: 0.3, roarHz: 250, wavelength: 0.4, spray: 0.6 },
+  sand: { squeal: 0, grit: 0.4, gritHz: 4500, roar: 0.35, roarHz: 700, wavelength: 0.3, spray: 0.8 },
+} as const satisfies Record<string, GroundSound>;
+/** Each soil of land.ts and how it sounds. Titan's is damp (Huygens's landing site, from memory), so it throws clods. */
+export const SOIL_KINDS: ReadonlyMap<Soil, GroundSound> = new Map<Soil, GroundSound>([
+  [TILLED_SOIL, SOIL_SOUNDS.clods], [TITAN_SOIL, SOIL_SOUNDS.clods], [MUD_SOIL, SOIL_SOUNDS.mud], [PEAT, SOIL_SOUNDS.mud],
+  [DRY_SAND, SOIL_SOUNDS.sand], [MARS_SOIL, SOIL_SOUNDS.sand], [LUNAR_SOIL, SOIL_SOUNDS.sand],
+]);
+/** Snow squeaks under a load when it is colder than about −10 °C: the pressure no longer melts its grains, and they
+ *  are crushed (outreach pages on the squeak of snow, read in a search's summary; a manuscript of Laurentian
+ *  University found the squeal of a bat rubbed on snow at −20 °C at 850 Hz and its multiples, the same). So from
+ *  −10 °C to −20 °C the snow's crunch goes over to this: louder and higher, at twice that peak (chosen). Snow is at
+ *  most 0 °C, whatever the air: Earth's snow, at 15 °C of air, crunches as before. */
+export const SQUEAK = { grit: 0.6, gritHz: 1700 } as const;
+export const SQUEAK_FROM = 263.15, SQUEAK_ALL = 253.15;
+/** How a zone of ground sounds under a tyre at a temperature, K: by its soil where it has one and is not snow, the
+ *  snow by how cold it is, and the rest by its kind. */
+export function groundSound(zone: GroundZone, kelvin: number): GroundSound {
+  const snowy = zone.kind === 'snow' || zone.kind === 'deepsnow';
+  if (zone.soil && !snowy) return SOIL_KINDS.get(zone.soil) ?? SOIL_SOUNDS.clods;
+  const g = GROUND_SOUNDS[zone.kind];
+  if (!snowy) return g;
+  const t = smooth(SQUEAK_FROM, SQUEAK_ALL, Math.min(273.15, kelvin));
+  return t > 0 ? { ...g, grit: g.grit + (SQUEAK.grit - g.grit) * t, gritHz: g.gritHz + (SQUEAK.gritHz - g.gritHz) * t } : g;
+}

@@ -399,6 +399,29 @@ the car through it; with the inverter left as the driver hears it, it failed. No
 (`CABIN_TOP`) still takes the top off the tyres and the wind outside, the air over the distance absorbs no more than
 over the 2 m of `AIR_PATH`, and there is no Doppler shift as the car goes by. Not heard: by ear, in a browser.
 
+### The ground and the grip, heard (2026-12-15)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, BC; H had left the sound as it was): tyres and ground heard by the
+surface and the slip, a tyre's squeal on tarmac, gravel's spray, snow's crunch. Most of that was there already: the
+squeal on tarmac by the slip and the load, the tread's bands, the scrub, gravel's grit by the speed and the slip in
+sprays, snow's crunch, the roar and rumble by the ground (`tyreSound` in `mix.ts`, `GROUND_SOUNDS` in `voices.ts`;
+The tyres and the wind, below). What was wrong or missing, now `groundSound`:
+
+- Soft ground was heard by the kind it is drawn as: a field (`FIELD_GROUND`, drawn as gravel) threw gravel's stones at
+  2.6 kHz, the moor grass's. Now a zone with a soil is heard by its soil (`SOIL_KINDS`): tilled soil and Titan's damp
+  soil throw clods, a low thud (grit 0.25 at 450 Hz); mud and peat slap, lower and softer (0.12 at 300 Hz); dry sand,
+  Mars's soil and the Moon's regolith hiss, as fine grains do on the floor (0.4 at 4.5 kHz). Chosen, as the table is.
+- Snow squeaks when it is colder than about −10 °C, where a load no longer melts its grains and they are crushed
+  (outreach pages on the squeak of snow, read in a search's summary; a Laurentian University manuscript put the
+  squeal of a bat rubbed on snow at −20 °C at 850 Hz and its multiples, the same; no measured spectrum across the
+  threshold was found). From −10 °C to −20 °C the crunch goes over to `SQUEAK` (0.6 at 1.7 kHz, chosen) by a
+  smoothstep. Snow is at most 0 °C whatever the air, so Earth's snow (15 °C of air) and LHS 1140 b's (−6 °C) crunch
+  as before; snow on Mars, and at the Moon's night, squeaks.
+- `test/audio.test.ts`: every soil of `land.ts` has a sound; a field is clods and the moor mud; ground with no soil as
+  before; on a field the mix's grit is at the clods' frequency and by their share; snow as before at −10 °C and warmer,
+  the squeak's at −20 °C and colder, half way at −15 °C; with the soils heard only under grass, it failed.
+- Not heard: none of it, by ear; to the user's ear is left whether the shares and the bands are right.
+
 ### The tyres and the wind
 
 Asked by the user on 2026-12-11: the tyres did not sound right, and sounded of wind. The sound only: nothing in

@@ -19,7 +19,7 @@ import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
 import type { EngineVoice } from './engine-model.ts';
-import { GROUND_SOUNDS, cylindersOf, engineVoiceOf, motorSoundOf, type MotorSound } from './voices.ts';
+import { cylindersOf, groundSound, engineVoiceOf, motorSoundOf, type MotorSound } from './voices.ts';
 
 /** How loud a source comes to the driver: through the car, and through the air outside. */
 export interface Paths { body: number; air: number }
@@ -240,7 +240,7 @@ export function voicesOf(car: Seen, env: Environment): Omit<Mix, 'impacts' | 'ca
   const air = airOf(env), filter = airFilter(air), level = air.level;
   const { engine, turbo } = engineSound(car, env, level);
   const { motors, inverter } = motorSound(car, level);
-  return { air: filter, engine, turbo, motors, inverter, ...tyreSound(car, level), wind: windSound(car, air) };
+  return { air: filter, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(car, air) };
 }
 
 const runsCache = new WeakMap<Vehicle, WeakMap<Environment, boolean>>();
@@ -358,14 +358,14 @@ export function fillStrip(data: Float32Array, sampleRate: number, axle: number):
 const PAVED_SQUEAL = 0.5, PAVED_SCRUB = 0.64, TREAD_SHARE = 0.52;
 const TREAD_OFFSET = [-9, 6, 12, -5] as const;
 
-function tyreSound(car: Seen, level: number): Pick<Mix, 'squeal' | 'tread' | 'scrub' | 'grit' | 'texture' | 'roar' | 'rumble'> {
+function tyreSound(car: Seen, level: number, kelvin: number): Pick<Mix, 'squeal' | 'tread' | 'scrub' | 'grit' | 'texture' | 'roar' | 'rumble'> {
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5);      // vden: as the tyre model measures the slip
   let squeal = 0, scrub = 0, grit = 0, gritF = 0, gritS = 0, roar = 0, roarF = 0, roarS = 0, rumble = 0, rumbleL = 0, loadSum = 0;
   let pavedSq = 0, pavedSc = 0, frontLoad = 0, rearLoad = 0;
   const tread: Band[] = [];
   for (let i = 0; i < car.wheel.length; i++) {
     const w = car.wheel[i]!;
-    const zone = car.ground[w.zone] ?? car.ground[0], gs = GROUND_SOUNDS[zone.kind], grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
+    const zone = car.ground[w.zone] ?? car.ground[0], gs = groundSound(zone, kelvin), grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
     const load = Math.max(0, w.load) / car.tyre.load;
     // how fast the tread slides over the ground, m/s: the slips are measured against the peak of the tyre's grip
     const x = w.slipX * grip.kp, y = w.slipY * grip.tanAp;

@@ -6,10 +6,12 @@ import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
 import { CABIN_TOP, OUTSIDE_AT, ROAD_TOP, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, heardOutside, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
-import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
+import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, GROUND_SOUNDS, MOTOR_SOUNDS, SOIL_KINDS, SOIL_SOUNDS, SQUEAK, groundSound } from '../src/audio/voices.ts';
+import * as land from '../src/sim/land.ts';
+import type { Soil } from '../src/sim/soil.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
-import { GROUND, STAGES, type Note, type Surface } from '../src/sim/stage.ts';
+import { FIELD_GROUND, GROUND, MOOR_GROUND, STAGES, type GroundZone, type Note, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
 import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, breath, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -745,4 +747,30 @@ test('a camera outside the car hears as a microphone there would: nothing throug
     assert.ok(ways(moon).some(([, p]) => p.body > 0), 'the driver on the Moon');
     for (const [at, p] of ways(heardOutside(moon, OUTSIDE_AT))) assert.ok(p.body === 0 && p.air === 0, at + ' on the Moon, outside');
   }
+});
+
+test('soft ground is heard by its soil, and snow colder than −10 °C squeaks (BC of docs/PLAN.md)', () => {
+  const field = (soil: Soil, kind: GroundZone['kind'] = 'gravel'): GroundZone => ({ kind, rough: 0.05, heap: 0, soil });
+  // every soil of land.ts has a sound of its own (a new soil fails here until it is given one)
+  const soils = Object.values(land).filter((x): x is Soil => !!x && typeof x === 'object' && 'kphi' in x && 'phi' in x);
+  assert.ok(soils.length >= 7, 'the soils: ' + soils.length);
+  for (const s of soils) assert.ok(SOIL_KINDS.has(s), 'a soil with no sound');
+  // a field is clods, not gravel's stones, though it is drawn as gravel; the moor and mud are mud; the Moon's is sand
+  assert.equal(groundSound(FIELD_GROUND, 288), SOIL_SOUNDS.clods); assert.equal(groundSound(MOOR_GROUND, 288), SOIL_SOUNDS.mud);
+  assert.equal(groundSound(field(land.MUD_SOIL), 288), SOIL_SOUNDS.mud); assert.equal(groundSound(field(land.LUNAR_SOIL), 330), SOIL_SOUNDS.sand);
+  // ground with no soil as before, and snow over a soil is snow
+  for (const z of [...GROUND.gravel, ...GROUND.tarmac]) assert.equal(groundSound(z, 288), GROUND_SOUNDS[z.kind]);
+  assert.equal(groundSound(field(land.MARS_SOIL, 'snow'), 280), GROUND_SOUNDS.snow);
+  // in the mix: on a field the grit is the clods' low thud, where on gravel it is the stones' 2.6 kHz
+  const on = (zone: GroundZone): Mix['grit'] => { const c = carIn(RALLY_CAR, EARTH, { slip: 1.2 }); c.ground = [zone, zone, zone]; return voicesOf(c, EARTH).grit; };
+  assert.ok(Math.abs(on(FIELD_GROUND).freq - SOIL_SOUNDS.clods.gritHz) < 1e-9 && Math.abs(on(GROUND.gravel[0]).freq - GROUND_SOUNDS.gravel.gritHz) < 1e-9);
+  assert.ok(Math.abs(on(FIELD_GROUND).body / on(GROUND.gravel[0]).body - SOIL_SOUNDS.clods.grit / GROUND_SOUNDS.gravel.grit) < 1e-9, 'the grit by its share');
+  // snow: as before at −10 °C and warmer (Earth's, at 15 °C of air, is at 0 °C), the squeak's at −20 °C and colder,
+  // and half way between at −15 °C, by the smoothstep
+  const snow = GROUND.snow[0];
+  for (const k of [288, 273.15, 263.15]) assert.deepEqual(groundSound(snow, k), GROUND_SOUNDS.snow, k + ' K');
+  for (const k of [253.15, 200, 94]) assert.ok(Math.abs(groundSound(snow, k).grit - SQUEAK.grit) < 1e-12 && Math.abs(groundSound(snow, k).gritHz - SQUEAK.gritHz) < 1e-9, k + ' K');
+  const mid = groundSound(snow, 258.15);
+  assert.ok(Math.abs(mid.grit - (GROUND_SOUNDS.snow.grit + SQUEAK.grit) / 2) < 1e-12 && Math.abs(mid.gritHz - (GROUND_SOUNDS.snow.gritHz + SQUEAK.gritHz) / 2) < 1e-9);
+  assert.equal(mid.roar, GROUND_SOUNDS.snow.roar, 'only the crunch changes');
 });
