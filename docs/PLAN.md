@@ -58,7 +58,8 @@ What each step must keep:
 
 ### For later (asked for on 2026-12-14)
 
-The user asked for these to be put in the plan, to be done later. None is started.
+The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
+messages of 2026-12-14 about the driving school and the menu.
 
 - **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
   special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
@@ -81,6 +82,118 @@ The user asked for these to be put in the plan, to be done later. None is starte
   on; and whether the driver can still switch it while driving. A real rally car's driver chooses a stage map or a road
   map for the engine from the cockpit, with no mechanic (the Peugeot 208 T16's user guide of 2015, pages 5, 8 and 13,
   read on ManualsLib on 2026-12-14). The guide does not say whether the stage map has the anti-lag.
+- **AQ.** The driving school's lessons shorter, with the assists fixed [look]: the user's feedback of 2026-12-14 on the
+  seven lessons. "I think assists settings should be locked here"; lesson 2, "make track shorter (maybe total time 15s
+  max)"; lesson 3, "description looks wrong, should be same task as (2). also make track correspondingly shorter";
+  lessons 4 and 5, "make track/test shorter"; and lessons 6 and 7 shorter as well, if AR is done too. The driving stays:
+  the school's tracks are stage definitions in a list of their own, not in `COURSES` and not offered among the stages.
+  - The assists: a lesson names its own, and one that names none has the three at Standard and no anti-lag, whatever
+    the driver has set (the bars were measured at Standard). In a lesson the pause has no Assists row, the keys that
+    set an aid while driving (1 to 4, the d-pad) say that a lesson fixes them, and the lesson's card says "Assists ·
+    Standard". THE QUARTER MILE's tip loses its sentence about traction control off. Lesson 1 is otherwise as it is.
+  - The lessons, as planned against as they are:
+
+    | lesson | now | planned |
+    | --- | --- | --- |
+    | 2 STOP IN THE BOX | the tarmac straight of 1.2 km, the box at 1160 to 1180 m, 33 s | a tarmac straight of 0.30 km, the box at 250 to 270 m, 13.7 s |
+    | 3 the box on gravel | from 100 km/h to rest in 47 m, on 1.2 km of gravel | lesson 2's task on the same straight on gravel, 14.1 s; its tip says to brake sooner on loose ground |
+    | 4 JUMPS | six jumps on 1.5 km, 75 s, damage 0.03 at most | three jumps of 0.8, 1.4 and 2.2 m, 180 m apart, on 0.7 km of gravel, 35 s, damage 0.03 at most |
+    | 5 CORNERS | NORTH CUT's sprint, 2.14 km, 16 corners, 2:05 | NORTH CUT's first 0.96 km, 6 corners, 56 s |
+    | 6 HAIRPINS | SWITCHBACKS' sprint, 2.64 km, 3:05 | a course of its own, 1.0 km of tarmac with a stack of four hairpins up a slope, 68 s |
+    | 7 SNOW | FROST LINE's sprint, 1.85 km, 2:03 | FROST LINE's first 0.75 km, 6 corners, 45 s |
+
+    SWITCHBACKS' stack of hairpins begins 1.6 km in, so its first kilometre has none: lesson 6 needs a course of its
+    own (SWITCHBACKS' numbers with `lacets: { at: 0.2, hairpins: 4, leg: 55, grade: 0.09 }`, as measured) or a start
+    along the stage. A stage's first part is its sprint with another share (`StageDef.sprint`), under an id of its own.
+  - Passes: lessons 2 to 7 become other tasks, so their passes are not kept (a key of their own in the store of best
+    times); lesson 1's is.
+  - Where the numbers come from: Node on 2026-12-14, one run each, by rules, in scripts that were not kept. They are
+    measured again as tests when this is built (`test/school.test.ts`: each bar by a rule that passes and one that
+    fails). Flat out, then the brake held where v² / 2a is left to the box's middle (a of 10.5 m/s² on tarmac, 8.6 on
+    gravel): at rest in the box after 12.6 s on tarmac and 13.0 s on gravel; at three quarters of the throttle 14.2 s
+    and 14.4 s, which fail. The three jumps flat out: 22.2 s with 0.67 of damage, which fails; held to 97 km/h, 28.7 s
+    with 0.01; held to 80 km/h, 33.7 s with none. The targets on stages are the pace's time divided by 0.7, as now
+    (the pace: 39.0, 47.9 and 31.4 s).
+- **AR.** The driving school extended to the cars, the worlds and the setup [look]: the user asked on 2026-12-14,
+  "Could we add more variations in type of vehicles/worlds and setups, to teach the driver the differences?", and
+  chose what was suggested. The school becomes courses of lessons. A new lesson repeats a task that the driver knows
+  from the basics with one thing changed, and its result says the figure beside the driver's own from the basic
+  lesson ("Mars 121 m · your stop on Earth 44 m"). Today every lesson is Earth, clear, by day, in the four-wheel-drive
+  car as built (`resolveLesson`). In steps, each a commit; AQ comes first, as its short tracks are what these lessons
+  are driven on.
+  1. A lesson names its car, its world (with the weather and the hour) and its assists; the school's screen lists the
+     lessons by course; the courses Basics (AQ's seven), Four cars and Five worlds, with each target measured as the
+     basics' are. A target on a stage needs no measuring: the pace knows the car and the world.
+     - Four cars, on Earth: rear-wheel drive, the start (the quarter mile on gravel with the traction control fixed
+       at Off: flat out without it the car never passed 52 km/h, so the lesson is the throttle); front-wheel drive,
+       the hairpins (lift to turn; the handbrake does not take its clutch); electric, the box (the quickest to speed,
+       330 kg heavier, no gears); and one stage's part in each of the four, the four times side by side.
+     - Five worlds, in the electric car, which runs on each: the box, the jumps and a stage's part. A stop from
+       100 km/h cannot be asked on the Moon or Titan, where the car does not reach it on the straight.
+  2. The comparison on the result: the lesson's figure beside the driver's own best in the basic lesson, or beside
+     the game's where the driver has none.
+  3. A course Setup: the car comes set up badly on purpose, the lesson's screen has a row for the one setting that
+     is open, and the bar is passed only with a setting that suits. Ride height and springs over the jumps; the
+     gearing by the speed at the end of the straight (the quarter mile does not show it).
+  4. A track that turns (a circle, one long fast corner, or a slalom on the open ground, which has no marks today),
+     and on it lessons for what no figure on a straight shows: the brakes' balance, the differentials and the wing.
+
+  Measured on 2026-12-14 in Node, one run each, flat out with no steering, the assists at Standard unless said, in a
+  script that was not kept:
+
+  | on Earth | 400 m on tarmac | 400 m on snow | stop from 100 km/h, tarmac |
+  | --- | --- | --- | --- |
+  | four-wheel drive | 13.2 s | 14.2 s | 38.9 m |
+  | rear-wheel drive | 14.4 s | 19.4 s | 42.6 m |
+  | front-wheel drive | 15.0 s | 28.7 s | 43.1 m |
+  | electric | 12.2 s | 14.6 s | 42.7 m |
+
+  | electric, gravel | 0 to 100 km/h | stop from 100 km/h | the six jumps flat out |
+  | --- | --- | --- | --- |
+  | Earth | 4.4 s | 45.7 m | wrecked |
+  | the Moon | not reached: 84 km/h in 1.2 km | | no damage, the longest flight 113 m |
+  | Mars | 21.7 s | 121 m | damage 0.03 |
+  | Titan | not reached: 53 km/h | | no damage |
+  | LHS 1140 b | 2.9 s | 30.6 m | wrecked |
+
+  The setup, the four-wheel-drive car on Earth: over the six jumps flat out the damage was 1.00 with the ride two
+  steps low, 0.16 as built and 0.05 two steps high; 0.08 with the springs two steps soft and 0.30 two steps stiff.
+  The gearing two steps long, as built and two steps short: 221, 217 and 193 km/h at the end of the tarmac straight,
+  and the quarter mile in 13.20 to 13.22 s. The brakes' balance: a stop on gravel of 43.6 to 44.1 m at every step.
+  The wing on the electric car: a stop on tarmac of 42.7 m with none and 42.2 m steep. The wing does shorten a stage
+  for a driver who uses its grip, by 0.2% to 0.5% wherever the air is Earth's and about 1% on Titan
+  (`menu-recommend.md`, With drivers that know the air), which is less than a driver's two runs differ by: hence the
+  track of step 4. The differentials were not measured.
+
+  To decide when it starts: the lessons' names and words; whether every lesson is open from the start, as now.
+
+  Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
+  at Standard and 22.6 s with none. The traction control may hold it back too much there.
+- **AS.** Back goes one level up in the menu, always [look]: the user on 2026-12-14, "when pressing back, sometimes I
+  dont get back to previous menu, instead get back to game screen (still paused), making quick navigation harder.
+  'back' should work like going 'up' in the menu hierachy I think (?)". Today, on a screen with nothing under it and a
+  run behind the menu, Back closes the menu onto the run, which stays paused (`pressMenu` in `menu.ts`: `opened` empty
+  and `ctx.running` give `'back'`, and `backToRun(false)` in `main.ts`). That is the pause itself, and the home
+  whenever a row went to it one way and emptied `opened`: the result's Main menu and Driving school rows (`toSchool`)
+  and the first visit's Menu. So after a lesson, Back from the school's list goes to the home, and Back there leaves
+  the menu for the lesson's run. The rule to build: every screen has one screen above it, Back goes there, and the
+  top is the pause while a run is in progress and the home otherwise; the back button at the upper left does the
+  same. To decide when it starts: what Back does at the top. Suggested: nothing on the home, and on the pause the
+  same as Resume, so that no key leaves the menu for a run that is still paused.
+- **AT.** "As built" is "Stock" in the car's setup [look], as the user asked on 2026-12-14: the preset's name
+  (`presetName` in `menu.ts`), the middle step of each setting and the setup's items (`choice.ts`), and the
+  recommendation's reasons (`recommend.ts`: "Ride height as built", which becomes "Stock ride height"). The code's
+  names (`AS_BUILT`, `asBuilt`) and the keys of the best times stay.
+- **AU.** No spectators on the other worlds, and cameras in their place [driving], as the user asked on 2026-12-14:
+  "Remove spectators, from non-earth worlds, instead just show cameras or similar, indicating it is viewed remotely
+  only". Today the groups stand on Earth's land and under every dome, on whichever world the dome is (`spectators`
+  in `world.ts`; `stages.md`, Spectators), so on the other worlds they are under the domes and nowhere else. To
+  build: groups on Earth only, its domes with them; on the Moon, Mars, Titan and LHS 1140 b a camera on a stand where
+  a group would be (the hairpins, the crests, past the start and before the finish), under their domes and in the
+  open, where nothing stands today. The reference is Earth's and stays; `BEST_VERSION` goes up, as a car is no longer
+  put back with 15 s for coming at a group on those courses. The menu's pictures of those courses are taken again
+  (`tools/pictures.mjs`). To decide when it starts: whether a camera stops a car as a post does or is no obstacle
+  (suggested: none, as the people are none); and what the page says of it, if anything.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
@@ -110,10 +223,26 @@ The user asked for these to be put in the plan, to be done later. None is starte
   the wing works. The pace does not know the wing, so the autopilot and the rivals do not use its grip. On Titan,
   whose air is about four times as dense as Earth's, a wing's downforce over the car's weight is 4.5 times Earth's
   (`driving.md`); a dome there would put thinner air in its place.
+- An aero kit in place of the wing alone: the user's idea of 2026-12-14, "instead of only having a wing, we have an
+  'aero kit' based on real car aero, that improves aero throughout", so that the air does more. Today the kit is one
+  rear wing 1.55 m behind the centre of mass, behind the rear axle (`WING_KIT`): steepest, its lift area is 0.65 m²
+  beside the body's own 0.3 m², about 620 N at 40 m/s on Earth, 5% of the car's weight. It loads the rear tyres and
+  lifts the front a little (at half and 47 m/s the rear axle carries 8.8% more and the front 0.6% less), so the car
+  runs wide in fast corners; with the same downforce on both axles alike the keys driver had 1 reset in 108 runs with
+  it steep, against 115 (`menu-recommend.md`, With drivers that know the air). A kit of a splitter, a floor with a
+  diffuser and the wing, with its centre of pressure near the car's centre of mass, is possible: `vehicle.aero`
+  already says how the body's downforce is shared between the axles. Reasoning, not measured: a lift area of 2 m²
+  would be 1960 N at 40 m/s on Earth, 16% of the weight, and that share times 4.5 on Titan; a rally stage's corners
+  are slow, so the time gained is less than the share. To decide: the kit's numbers, looked up from real cars (none
+  is looked up yet); its drag and mass; whether it replaces the wing row or is beside it; and the pace, which knows
+  no air, so the autopilot and the rivals would not use a grip that now matters (`tools/drive.ts --air-pace` has
+  reference speeds with the air in them). It is what AR's step 4 would teach. A [driving] change only if a car as
+  built gets it.
 - What the chase camera hears: the driver's sound as now, silence, or the sound at the camera on that world (none in
   vacuum). What is heard now is what the driver hears (`voicesOf(car, env)` has no camera).
 - The sound of the ground and of grip (H): left as it is; what should be heard is the user's to say.
-- The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11).
+- The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
+  feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 - Damage (6): a hit adds (v − 2.5 m/s) × 3.5% to the body, at most 50%, and within 0.6 m of a wheel a hit above
   6 m/s (22 km/h) flattens its tyre, so a hit at 55 km/h leaves a car as the user found it. That is about what a real
   car would take; gentler damage would be a choice for the game, a [driving] change.
