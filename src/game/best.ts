@@ -53,7 +53,9 @@ export interface BestTimes {
 // it is 5 s longer for each, so a best time set before would be beaten by the same drive.
 // v20: LHS 1140 b's courses on islands at the edge of its ocean (docs/PLAN.md, AJ, the same day): its air at 267 K,
 // 1.26255 kg/m³, where it was 250 K and 1.3488, so the electric car's pack, tyres, motors and drag there changed.
-export const BEST_VERSION = 'v20';
+// v21: the electric car backs no faster than 24 km/h on Earth, and that times the square root of the gravity elsewhere
+// (2026-12-14, as the user asked), where it backed as fast as it went forward.
+export const BEST_VERSION = 'v21';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

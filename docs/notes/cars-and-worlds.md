@@ -53,7 +53,17 @@ a clutch, a gearbox, a share of the torque for the front axle (`driveFront`) and
 car has a `Motor` on each driven axle (`front`, `rear`): torque up to its base speed, power above it, nothing at
 `maxRpm`, a fixed reduction, the rotor's inertia, and with the throttle closed it takes back up to `regenTorque` and
 `regenPower` against the way it turns, fading out below 300 rpm; no clutch, one gear forward (D), reverse by the brake
-at a standstill; nothing links the axles. With aids, each axle's inverter holds the wheelspin to the tyre's best slip
+at a standstill; nothing links the axles. Backing, the inverters hold the wheels to `reverseTop` (`backShare`: all the
+throttle up to 4% short of it, none at it, and the motors brake the wheels as they give back), 24 km/h on Earth and
+that times the square root of the gravity elsewhere (`setUpFor`): 32.8 km/h on LHS 1140 b, 9.7 on the Moon. As the
+user asked on 2026-12-14: a motor turns either way alike, and until then the car backed as fast as it went forward,
+205 km/h. Looked up (searches, summaries): a road car's software holds it, Tesla's Model X to 24 km/h (its owner's
+manual); racing rules ask only that a car can back, Formula E's with its rear motor (technical regulations 2025-26,
+article 9.4, read), and electric rallycross's (Article 279E and RX2e, 2024, read) say nothing of it. The scale by the
+gravity is chosen: the speed at which a driver keeps control of a car goes with it as a corner's speed does at the same
+grip. The combustion cars back in a gear, to 63 to 70 km/h at the redline on Earth (by their gearing, which `setUpFor`
+scales alike). `test/vehicles.test.ts` holds the electric car to it on Earth, LHS 1140 b and the Moon, with the aids
+and without; with no hold it backed at 205 km/h, with the hold scaled by the gravity itself at 44.6 on LHS 1140 b. With aids, each axle's inverter holds the wheelspin to the tyre's best slip
 (`spinLimit`: all the throttle up to `kp`, none at twice it). The handbrake takes the clutch of a car that drives its
 rear wheels, not of a front-wheel-drive car, and stops an electric car's rear motor. `RALLY_CAR` is Loose Gravel's
 car, held by the reference. `CLASSIC`: rear-wheel drive, 980 kg, no turbo, 218 N m at 7000 rpm, a limited-slip

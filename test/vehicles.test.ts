@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace } from '../src/game/race.ts';
-import { EARTH, MOON, type Environment } from '../src/sim/environment.ts';
+import { EARTH, LHS_1140_B, MOON, type Environment } from '../src/sim/environment.ts';
 import { carStep, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { STAGES, type GroundZone, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
@@ -279,4 +279,23 @@ test('with aids, traction control holds the driven wheels to the spin at which t
     assert.ok(held < 2 * kp && free > 2 * kp, `${car.id} on snow: the slip is at most ${held} with aids, ${free} without; the tyre grips best at ${kp}`);
     assert.ok(far > near, `${car.id}: in 4 s it goes ${far} m with aids, ${near} m without`);
   }
+});
+
+test('the electric car backs no faster than 24 km/h on Earth, and that times the square root of the gravity elsewhere; forward it is not held', () => {
+  // the pedal held down in reverse on the flat pad, with the aids and with none: the speed backwards over its last
+  // five seconds of twenty
+  for (const env of [EARTH, LHS_1140_B, MOON]) for (const aids of [true, false]) {
+    const top = 24 / 3.6 * Math.sqrt(env.gravity / 9.81), c = padCar(makePad('tarmac'), padVehicle(setUpFor(ELECTRIC, env.gravity), 'tarmac'), env), opt = { aids, auto: false };
+    c.gear = -1;
+    let least = Infinity, most = 0;
+    for (let i = 0; i < 20 / H; i++) {
+      step(c, { steer: straight(c), throttle: 1, brake: 0, analog: true }, opt, H);
+      const back = -(c.vel[0] * c.fwd[0] + c.vel[1] * c.fwd[1] + c.vel[2] * c.fwd[2]);
+      if (i * H > 15) { least = Math.min(least, back); most = Math.max(most, back); }
+    }
+    assert.ok(most < top * 1.005 && least > top * 0.95, `${env.id}, ${aids ? 'aids' : 'none'}: backs at ${(least * 3.6).toFixed(2)} to ${(most * 3.6).toFixed(2)} km/h, held to ${(top * 3.6).toFixed(2)}`);
+  }
+  const c = padCar(makePad('tarmac'), padVehicle(ELECTRIC, 'tarmac'), EARTH);
+  for (let i = 0; i < 20 / H; i++) step(c, { steer: straight(c), throttle: 1, brake: 0, analog: true }, { aids: true, auto: true }, H);
+  assert.ok(c.speed > 150 / 3.6, `forward it reaches ${(c.speed * 3.6).toFixed(0)} km/h in 20 s`);
 });

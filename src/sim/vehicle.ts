@@ -186,6 +186,12 @@ export interface ElectricVehicle extends Body {
   front: Motor | null; rear: Motor | null;
   /** The battery that the motors draw from and give back to; with none, its charge is not followed. */
   battery?: Battery;
+  /** The fastest that the inverters let the wheels turn backwards, m/s at the tread, so that the driver keeps control
+   *  of a car that backs (physics.ts: backShare). A motor turns either way alike, so without it the car would back as
+   *  fast as it goes forward; a road car's software holds it to 24 km/h (Tesla's Model X, its owner's manual, as a
+   *  search on 2026-12-14 gave it). Racing rules ask only that a car can back (Formula E's technical regulations
+   *  2025-26, article 9.4, read). */
+  reverseTop: number;
 }
 /** A battery: what it holds, J; the share of that below which it gives less than all its power, and above which it
  *  takes back less than all the motors offer; and the share it holds at the start. */
@@ -436,6 +442,7 @@ export const ELECTRIC: ElectricVehicle = {
   },
   tyreHeat: TYRE_HEAT,
   battery: { capacity: 40 * 3.6e6, low: 0.1, high: 0.95, start: 0.9, heat: PACK },      // 40 kWh, chosen: about a small electric car's
+  reverseTop: 24 / 3.6,
   pacePower: 220000, paceTop: 52, paceTraction: 0.62,
 };
 
@@ -578,7 +585,9 @@ export function withLab<V extends Vehicle>(vehicle: V, off: LabOff): V {
  *    before, in the same gears at the same revs, and what the engine or the motors hold back with the throttle
  *    closed alike; the inertia of the engine or the rotors with the gravity, so that the wheels spin up as they did;
  *    the couplings of the differentials so that they bind the wheels as much as before; the brakes with the
- *    gravity, so that the pedal does as much; and the pace's power and top speed alike;
+ *    gravity, so that the pedal does as much; and the pace's power and top speed alike, and an electric car's top
+ *    speed backwards (`reverseTop`): the speed at which a driver keeps control of a car goes with the square root of the
+ *    gravity, as a corner's speed does at the same grip;
  *  - the tyres rated for the load (`load`, at which a tyre's grip for its load begins to fall) in proportion to the
  *    gravity, as a team would fit tyres sized for the car's weight there: a tyre grips less for its load the more it
  *    carries, and left as on Earth, under 2 g the tyres gripped so much less than the pace counts on that every car
@@ -612,7 +621,7 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
   };
   if (vehicle.powertrain === 'electric') {
     const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * r * d, power: m.power * r * d, regenTorque: m.regenTorque * r * d, regenPower: m.regenPower * r * d, ratio: m.ratio / d, inertia: m.inertia * r };
-    return { ...vehicle, ...body, front: motor(vehicle.front), rear: motor(vehicle.rear) };
+    return { ...vehicle, ...body, front: motor(vehicle.front), rear: motor(vehicle.rear), reverseTop: vehicle.reverseTop * d };
   }
   return {
     ...vehicle, ...body,

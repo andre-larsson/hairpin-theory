@@ -485,6 +485,11 @@ function motorTorque(m: Motor, w: number, dir: number, thr: number, hot: number,
   _shaft = shaft;
   return shaft * m.ratio * REDUCTION;
 }
+/** Of the throttle, the share that the inverters pass on to a motor whose wheels turn backwards at u m/s at the tread:
+ *  all of it up to BACK_BAND short of `top`, none at `top`, as a motor fades at its top revs (motorTorque). With less
+ *  throttle the motor brakes the wheels as it gives back, so the car is held to `top`. The band is chosen. */
+const BACK_BAND = 0.04;
+function backShare(top: number, u: number): number { return clamp((top - u) / (BACK_BAND * top), 0, 1); }
 /** The torque on the shaft of the motor that motorTorque was last asked about, N m. */
 let _shaft = 0;
 
@@ -638,8 +643,10 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const on = dir !== 0 && c.shiftT <= 0 && !c.hold, mF = sp.front, mR = sp.rear, give = batteryGive(c) * packGive(c), take = batteryTake(c) * packTake(c);
     c.boost = 0;
     if (kp && on && c.throttle > 0 && ((mF && spinLimit(wF * sp.R, v, dir, kp, floor) < 1) || (mR && !c.handbrake && spinLimit(wR * sp.R, v, dir, kp, floor) < 1))) c.tcOn = true;
-    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * spinLimit(wF * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[0], mF.heat), give, take); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
-    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * spinLimit(wR * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[1], mR.heat), give, take); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
+    // backing, the inverters hold the wheels to the car's top speed backwards (ElectricVehicle.reverseTop)
+    const backF = dir < 0 ? backShare(sp.reverseTop, -wF * sp.R) : 1, backR = dir < 0 ? backShare(sp.reverseTop, -wR * sp.R) : 1;
+    if (mF) { Tf = motorTorque(mF, wF, on ? dir : 0, c.throttle * backF * spinLimit(wF * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[0], mF.heat), give, take); reflF = mF.inertia * mF.ratio * mF.ratio / 2; shaftF = _shaft; }
+    if (mR) { Tr = motorTorque(mR, wR, on && !c.handbrake ? dir : 0, c.throttle * backR * spinLimit(wR * sp.R, v, dir, kp, floor), hotShare(c.motorTemp[1], mR.heat), give, take); reflR = mR.inertia * mR.ratio * mR.ratio / 2; shaftR = _shaft; }
     c.rpm = mR ? Math.abs(wR * mR.ratio) * 60 / TAU : mF ? Math.abs(wF * mF.ratio) * 60 / TAU : 0;
   }
   // the differential of each axle shares its torque evenly, with a viscous coupling across it
