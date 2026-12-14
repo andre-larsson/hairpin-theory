@@ -179,17 +179,6 @@ were the decisions.
 
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
-- **AS.** Back goes one level up in the menu, always [look]: the user on 2026-12-14, "when pressing back, sometimes I
-  dont get back to previous menu, instead get back to game screen (still paused), making quick navigation harder.
-  'back' should work like going 'up' in the menu hierachy I think (?)". Today, on a screen with nothing under it and a
-  run behind the menu, Back closes the menu onto the run, which stays paused (`pressMenu` in `menu.ts`: `opened` empty
-  and `ctx.running` give `'back'`, and `backToRun(false)` in `main.ts`). That is the pause itself, and the home
-  whenever a row went to it one way and emptied `opened`: the result's Main menu and Driving school rows (`toSchool`)
-  and the first visit's Menu. So after a lesson, Back from the school's list goes to the home, and Back there leaves
-  the menu for the lesson's run. The rule to build: every screen has one screen above it, Back goes there, and the
-  top is the pause while a run is in progress and the home otherwise; the back button at the upper left does the
-  same. At the top, as the user chose on 2026-12-14: Back does nothing on the home, and on the pause it is Resume, so
-  that no key leaves the menu for a run that is still paused.
 - **AU.** No spectators on the other worlds, and cameras in their place [driving], as the user asked on 2026-12-14:
   "Remove spectators, from non-earth worlds, instead just show cameras or similar, indicating it is viewed remotely
   only". Today the groups stand on Earth's land and under every dome, on whichever world the dome is (`spectators`
@@ -265,6 +254,9 @@ were the decisions.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
+- Chosen without the user on 2026-12-14, while building the steps for later; each can be changed:
+  - AS: Back on a time trial's result hides it, to show the car where it stopped, as it did; the result is not a
+    level of the menu.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -294,6 +286,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **AN.** Two of the lab's switches renamed [look], 2026-12-14: "Aerodynamics" and "Simulate boost pressure", where
   they were "Air on the body" and "Turbo lag"; the status line says "no aerodynamics" and "boost at once"
   (`testing.md`, The lab).
+- **AS.** Back goes one level up in the menu, always [look], 2026-12-14: the top is the pause while a run is in
+  progress and the home otherwise; Back is Resume on the pause and nothing on the home; a home reached one way goes up
+  to the pause while a run is in progress; the result hides as before (`menu.md`, Back goes one level up).
 
 ### The second request of 2026-12-14
 

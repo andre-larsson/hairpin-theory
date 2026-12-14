@@ -125,7 +125,7 @@ try {
     }
     throw new Error(`there is no row ${id} on the screen: ${JSON.stringify(await menu())}`);
   };
-  /** Esc until no screen is open: from what is driven, through the home and the pause, back to the run. */
+  /** Esc until no screen is open: from what is driven, through the home and the pause, whose Esc is Resume. */
   const toRun = async () => { for (let i = 0; i < 6 && await menu(); i++) await keysIn('Escape'); if (await menu()) throw new Error('Esc did not go back to the run: ' + JSON.stringify(await menu())); };
   const text = id => evaluate(`document.querySelector('#${id}').textContent`);
   // the HUD as the page last showed it (window.hairpin.hud, main.ts), as data, which a screen over it leaves as it was;
@@ -375,9 +375,9 @@ try {
     if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 4 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
-    // Esc goes back to the run as it was, paused
+    // Esc goes up to the pause, and there it is Resume (AS of docs/PLAN.md: until 2026-12-14 it left the run paused)
     await toRun();
-    await until('Esc to go back, paused', async () => !(await menu()) && /^Paused/.test(await cell('message')), 20);
+    await until('Esc up to the pause and Resume', async () => !(await menu()) && !/^Paused/.test(await cell('message') ?? ''), 20);
     // the two courses under a dome, five times each: what the graphics card holds is the same on the same course
     const memory = () => evaluate('JSON.stringify(window.hairpin.memory())');
     await sleep(500);

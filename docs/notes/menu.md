@@ -589,6 +589,24 @@ stage with many crests, or none."). The code's names (`AS_BUILT`, `asBuilt`, the
 the best times stay. `test/recommend.test.ts` holds each reason to begin with its setting or with "Stock" and its
 setting; `test/tune.test.ts` the rows' names; the smoke the middle step of each row.
 
+## Back goes one level up (2026-12-14)
+
+The user on 2026-12-14: "'back' should work like going 'up' in the menu hierachy" (`docs/PLAN.md`, AS). Each screen
+goes back to the one it was opened from, as before; what changed is the top. The top is the pause while a run is in
+progress and the home otherwise. On the pause, Back (Esc, the gamepad's B, the back button at the upper left) is
+Resume, where it left the menu for the run and kept the run paused; on the home with nothing under it, Back does
+nothing, and neither Esc nor the back button is offered. A home that a row went to one way (the result's Main menu,
+the school's list after a lesson, the first visit's Menu) has nothing under it: with a run in progress behind the menu
+(a lesson whose stage is not finished), Back there goes up to the pause, on its Main menu row and with the run's
+choice (`MenuContext.runChoice`, which `main.ts` gives), and Back there is Resume. The result is not part of it: Back
+there hides it, to show the car where it stopped, as before, since the run behind it is over (chosen without the
+user). So no key leaves the menu for a run that is still paused.
+
+`test/menu.test.ts`: Back on the home does nothing, on the pause is Resume, from a deep screen goes up one screen at a
+time, from the pause's Main menu back to the pause on that row, and from a home reached one way to the pause on the
+run's choice; the long walk from the pause never leaves the menu for a paused run. With the pause's Back put back as it
+was, three tests failed. The smoke's Esc from the hub goes through the home and the pause and resumes the run.
+
 ## Not done
 
 - Safari, a real gamepad and a finger on a real phone were not seen.

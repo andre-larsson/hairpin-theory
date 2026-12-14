@@ -25,8 +25,8 @@
 // own, setup), each change is made as the keys make it, and Enter and Esc go back. From the custom world and a stage of
 // the driver's own, Enter goes on back to the hub, so that what was set there is kept (on the map or the stages, Enter
 // on it would open it again); Esc goes back one screen. Each screen goes back to the one it was opened from, on the row
-// that opened it (the assists and the options open from two places); Esc on the first screen goes back to the run, if
-// one is behind the menu. On the home the keys move over the tiles and choose nothing: a tile's choice is made by
+// that opened it (the assists and the options open from two places). At the top, the pause while a run is in progress
+// and the home otherwise, Esc is Resume on the pause and does nothing on the home (AS of docs/PLAN.md). On the home the keys move over the tiles and choose nothing: a tile's choice is made by
 // Enter, so that the picture behind is not built again for each tile passed.
 
 import { EARTH, WORLDS, ownWorld, type Conditions, type Environment } from '../sim/environment.ts';
@@ -103,6 +103,9 @@ export interface MenuContext {
   /** A run is in progress behind the menu: the driver started it and it has not reached its result, or a rally is
    *  under way. */
   running: boolean;
+  /** The choice of the run behind the menu, which the pause has: the one Back goes up to from a home that a row went to
+   *  one way. Without it, the home's own choice. */
+  runChoice?: Choice;
   /** Why the run behind the menu cannot start its stage again (a rally's stage is driven once), or '' where it can. */
   norestart?: string;
   /** The run behind the menu is practice (choice.ts: practises; not a lesson's, whose choice is the driver's as it
@@ -1061,7 +1064,8 @@ function focusIn(lines: readonly Line[], id: string): number {
 const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', first: 'Hairpin Theory', pause: 'Paused', result: 'Finish', options: 'Options', hub: 'Time trial', event: 'Rally', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school', lesson: 'Lesson' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
-  const run: KeyHint[] = ctx.running && !s.opened.length ? [{ key: 'Esc', does: 'back to the run' }] : s.opened.length ? [{ key: 'Esc', does: 'back' }] : [];
+  // Esc goes one level up (pressMenu): on the pause it is Resume; on the home with no run behind and nothing over it, none
+  const run: KeyHint[] = s.opened.length || ctx.running && s.screen === 'home' ? [{ key: 'Esc', does: 'back' }] : s.screen === 'pause' ? [{ key: 'Esc', does: 'resume' }] : [];
   if (s.screen === 'home') return [{ key: '↑ ↓ ← →', does: 'move' }, { key: 'Enter', does: 'select' }, ...run];
   if (s.screen === 'first') return [{ key: 'Enter', does: s.focus === 'menu' ? 'menu' : 'drive' }, MOVE];
   if (s.screen === 'pause') return [MOVE, { key: 'Enter', does: 'select' }, ...run];
@@ -1110,7 +1114,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   return {
     id: s.screen, title, sub: s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `Driving school · lesson ${LESSONS.indexOf(brief) + 1} of ${LESSONS.length}` : '', rows, focus, tiles: tiled(s), card,
     chart: s.screen === 'map' ? { focus: l.id, chosen: changed(s.choice) ? CUSTOM : s.choice.world, custom: customText(s.custom) } : null,
-    footer: s.screen === 'home' ? l.note : FOOTED.includes(s.screen) ? choiceLine(s.choice) : '', keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running || s.screen === 'result',
+    footer: s.screen === 'home' ? l.note : FOOTED.includes(s.screen) ? choiceLine(s.choice) : '', keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running && (s.screen === 'home' || s.screen === 'pause') || s.screen === 'result',
     // a rally's path, on the pause, as the rally under way has it (what is driven has its stages on its card)
     path: s.screen === 'pause' ? ctx.path ?? [] : [],
     wide: s.screen === 'map' || (s.screen === 'hub' || s.screen === 'event') && !!rallyOf(s.choice),
@@ -1134,7 +1138,17 @@ export function pressMenu(s: MenuState, key: MenuKey, ctx: MenuContext, repeat =
   // a key held down goes on only where it slides: ← → on a slider; elsewhere it does what it did once
   if (repeat && !((key === 'left' || key === 'right') && l.slide)) return none(s);
   if (key === 'back') {
-    if (!s.opened.length) return { state: s, act: ctx.running || s.screen === 'result' ? 'back' : 'none' };
+    // Back goes one level up, always (the user, 2026-12-14: AS of docs/PLAN.md). The top is the pause while a run is in
+    // progress and the home otherwise: on the pause Back is Resume and on the home it does nothing, so that no key
+    // leaves the menu for a run that is still paused. The home that a row went to one way (the result's Main menu and
+    // Driving school, the first visit's Menu) has the pause over it while a run is in progress. The result hides, to
+    // show the car where it stopped, as it did: the run behind it is over.
+    if (!s.opened.length) {
+      if (s.screen === 'pause') return { state: s, act: 'resume' };
+      if (s.screen === 'result') return { state: s, act: 'back' };
+      if (ctx.running && s.screen === 'home') return none({ ...openMenu(ctx.runChoice ?? s.choice, true, false, s.prefs), focus: 'home' });
+      return none(s);
+    }
     const to = leave(s, !CHOOSE_ONE.includes(s.screen));
     // from a rally back to the rallies: what was set for it (its car, its setup) is what Esc there puts back
     return s.screen === 'hub' && to.state.screen === 'event' ? none(commit(to.state)) : to;

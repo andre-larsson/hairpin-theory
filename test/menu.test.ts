@@ -137,11 +137,12 @@ test('what is driven: its rows, START first, and the pause over a run', () => {
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', stage: COURSES.indexOf(DOME_STAGES[0]!) }, false))).card.lines.length, 1);
   // ↑ ↓ go round past the ends
   assert.equal(focused(keys(s, ['up']).s).id, 'hour'); assert.equal(focused(keys(s, down(8)).s).id, 'start');
-  // a run paused behind the menu: the pause, on RESUME; Esc goes back to it as it was
+  // a run paused behind the menu: the pause, on RESUME; Esc is Resume (AS of docs/PLAN.md: until 2026-12-14 it went
+  // back to the run and left it paused)
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
   assert.equal(w.id, 'pause'); assert.deepEqual(w.rows.map(r => r.id), ['resume', 'restart', 'assists', 'options', 'home']); assert.equal(w.rows[w.focus]!.id, 'resume'); assert.ok(w.back);
   assert.equal(w.card.title, 'NORTH CUT'); assert.equal(w.tiles, false);
-  assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
+  assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['resume']);
   assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['restart']);
   // a rally's stage is driven once: there is no row to start it again
   const once: MenuContext = { ...busy, norestart: 'A stage of a rally is driven once.' };
@@ -154,7 +155,7 @@ test('what is driven: its rows, START first, and the pause over a run', () => {
   // the home from the pause: Esc there comes back to the pause, and the home's tiles drive another run
   const home = keys(to(p, 'home', busy), ['enter'], busy).s;
   assert.equal(home.screen, 'home'); assert.equal(focused(home, busy).id, 'drive'); assert.deepEqual(keys(home, ['enter'], busy).acts, ['drive']);
-  assert.equal(pressMenu(home, 'back', busy).state.screen, 'pause'); assert.deepEqual(keys(home, ['back', 'back'], busy).acts, ['back']);
+  assert.equal(pressMenu(home, 'back', busy).state.screen, 'pause'); assert.deepEqual(keys(home, ['back', 'back'], busy).acts, ['resume']);
   assert.equal(screen(home, busy).rows[0]!.tag, 'The paused run ends', 'the tile says what driving does to the run');
   // what is set on the way is the next run's: back on the pause, the choice, its card and its foot are the run's again
   const moon = keys(tile(home, 'free', busy), ['down', 'right'], busy).s;
@@ -589,8 +590,43 @@ test('the result of a lesson: the verdict as its title, and Retry, Next lesson, 
   const school = keys(s, ['down', 'down', 'enter'], won).s;
   assert.equal(school.screen, 'school'); assert.equal(focused(school, won).id, first.id); assert.deepEqual(school.opened.map(o => o.screen), ['home']);
   const home = keys(school, ['back'], won).s;
-  assert.equal(home.screen, 'home'); assert.equal(focused(home, won).id, 'school'); assert.equal(pressMenu(home, 'back', won).act, 'none');
+  assert.equal(home.screen, 'home'); assert.equal(focused(home, won).id, 'school'); assert.equal(pressMenu(home, 'back', won).act, 'none'); assert.equal(pressMenu(home, 'back', won).state.screen, 'home');
+  // with the lesson's run still in progress behind (the box: the car at rest, the stage not finished), the pause
+  assert.equal(pressMenu(home, 'back', { ...won, running: true }).state.screen, 'pause');
   assert.equal(keys(s, ['up', 'enter'], won).s.screen, 'home');
+});
+
+test('Back goes one level up, always (AS of docs/PLAN.md): the top is the pause while a run is in progress and the home otherwise; on the pause it is Resume, on the home nothing', () => {
+  const other: Choice = { ...FIRST_CHOICE, world: 'mars' }, run: MenuContext = { ...busy, runChoice: FIRST_CHOICE };
+  // the home with nothing behind: Back does nothing, and no Esc is offered or a back button shown
+  const home = openMenu(FIRST_CHOICE, false), hv = screen(home);
+  assert.equal(home.screen, 'home'); assert.equal(pressMenu(home, 'back', idle).act, 'none'); assert.equal(pressMenu(home, 'back', idle).state, home);
+  assert.ok(!hv.keys.some(k => k.key === 'Esc')); assert.ok(!hv.back);
+  // the pause: Back is Resume, and Esc says so
+  const pause = openMenu(FIRST_CHOICE, true), pv = screen(pause, run);
+  assert.equal(pressMenu(pause, 'back', run).act, 'resume'); assert.deepEqual(pv.keys.find(k => k.key === 'Esc'), { key: 'Esc', does: 'resume' }); assert.ok(pv.back);
+  // from any screen, Back goes up one screen at a time to the top, and from there no further
+  const deep = keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s;
+  assert.equal(deep.screen, 'car');
+  const up = keys(deep, ['back', 'back', 'back', 'back']);
+  assert.equal(up.s.screen, 'home'); assert.deepEqual(up.acts, []);
+  // the pause's Main menu, and Back from there: the pause again, on its Main menu row
+  const fromPause = keys(pause, ['up', 'enter'], run).s;
+  assert.equal(fromPause.screen, 'home');
+  const back = keys(fromPause, ['back'], run).s;
+  assert.equal(back.screen, 'pause'); assert.equal(back.focus, 'home');
+  // a home that a row went to one way (the result's Main menu, the school's list after a lesson, the first visit's
+  // Menu) has nothing under it: with a run in progress Back goes up to the pause, on the run's choice, and Back there
+  // is Resume; with none it does nothing
+  const oneWay = { ...openMenu(other, false), opened: [] }, upTo = pressMenu(oneWay, 'back', run);
+  assert.equal(upTo.act, 'none'); assert.equal(upTo.state.screen, 'pause'); assert.equal(upTo.state.focus, 'home'); assert.ok(sameChoice(upTo.state.choice, FIRST_CHOICE), 'the pause has the run\'s choice');
+  assert.deepEqual(screen(oneWay, run).keys.find(k => k.key === 'Esc'), { key: 'Esc', does: 'back' }); assert.ok(screen(oneWay, run).back);
+  assert.equal(pressMenu(upTo.state, 'back', run).act, 'resume');
+  const firstVisit = openMenu(FIRST_CHOICE, false, true, DEFAULT_PREFS, 'first'), menu = keys(firstVisit, ['down', 'enter']).s;
+  assert.equal(menu.screen, 'home'); assert.equal(pressMenu(menu, 'back', idle).act, 'none'); assert.equal(pressMenu(menu, 'back', idle).state.screen, 'home');
+  assert.equal(pressMenu(firstVisit, 'back', idle).act, 'none');
+  // the result hides, to show the car where it stopped, as before: the run behind it is over
+  assert.equal(pressMenu(openMenu(FIRST_CHOICE, false, false, DEFAULT_PREFS, 'result'), 'back', idle).act, 'back');
 });
 
 test('a long walk of random keys and clicks: every state shows a screen, with its keys on one of its rows and as deep as its place', () => {
@@ -627,7 +663,9 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
     // the page closes the menu on these; the walk goes on from the pause
     p = r.act === 'none' ? r.state : openMenu(FIRST_CHOICE, true);
   }
-  for (const act of ['resume', 'restart', 'back', 'drive']) assert.ok(asked.has(act), `the walk asked for ${act}`);
+  for (const act of ['resume', 'restart', 'drive']) assert.ok(asked.has(act), `the walk asked for ${act}`);
+  // Back leaves the menu for a run only as Resume: no key leaves it for a run that is still paused (AS)
+  assert.ok(!asked.has('back'), 'the walk from the pause left the menu for a paused run');
   assert.ok(seen.has('pause'));
   for (const id of ['home', 'hub', 'event', 'map', 'custom', 'stage', 'car', 'setup', 'assists', 'lab', 'school', 'options']) assert.ok(seen.has(id), `the walk came to ${id}`);
 });
