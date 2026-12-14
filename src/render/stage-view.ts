@@ -2,9 +2,9 @@
 // scenery as instances.
 
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
-import type { InstanceKind, Stage } from '../sim/stage.ts';
-import { chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
-import { buildBirch, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
+import type { BuildingKind, InstanceKind, Stage } from '../sim/stage.ts';
+import { WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
+import { buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
@@ -31,9 +31,10 @@ export function createStageView(st: Stage, world: World): StageView {
   const solid = worldMaterial(world), ground = worldMaterial(world, { varied: true });
   owned.push(solid, ground);
   const keep = <T extends BufferGeometry>(g: T): T => { owned.push(g); return g; };
-  const add = (g: BufferGeometry, material: Material, chunk: Chunk, near = false, far = false, most?: number): void => {
+  const add = (g: BufferGeometry, material: Material, chunk: Chunk, near = false, far = false, most?: number): Mesh => {
     const mesh = new Mesh(g, material); mesh.matrixAutoUpdate = false;
     group.add(mesh); parts.push({ chunk, mesh, near, far, ...(most !== undefined ? { reach: most } : {}) });
+    return mesh;
   };
 
   const land = buildTerrainMesh(st), road = buildRoadMesh(st);
@@ -88,7 +89,17 @@ export function createStageView(st: Stage, world: World): StageView {
   const people: [BufferGeometry, typeof st.people.stand][] = [[keep(meshGeometry(buildPerson(false))), st.people.stand], [keep(meshGeometry(buildPerson(true))), st.people.sit]];
   for (const [model, it] of people) for (const c of land.chunks) {
     const r = it.ranges.get(c.key!); if (!r) continue;
-    add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), watch, c, false, false, PEOPLE);
+    add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), watch, c, false, false, PEOPLE).layers.set(WATCH_LAYER);
+  }
+  // buildings, each in its paint (gl.ts: BUILT)
+  const built = worldMaterial(world, { built: true }); owned.push(built);
+  for (const kind of Object.keys(st.buildings) as BuildingKind[]) {
+    const it = st.buildings[kind]; if (!it.count) continue;
+    const model = keep(meshGeometry(buildBuilding(kind)));
+    for (const c of land.chunks) {
+      const r = it.ranges.get(c.key!); if (!r) continue;
+      add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), built, c);
+    }
   }
 
   return {

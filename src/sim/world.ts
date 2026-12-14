@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -286,6 +286,9 @@ function buildScenery(st: Stage, land: Land): void {
   // and the spectators, who are no obstacle: a car is put back on the road before it reaches them (race.ts)
   const people = spectators(st, land, obstacles);
   st.crowds = people.crowds;
+  // and farms, far enough from the road that no car reaches them
+  const built = farms(st, land, inst);
+  st.farms = built.farms;
 
   // obstacle lookup: cells of 8 m
   const oc = 8, ow = Math.ceil(st.sizeX / oc) + 1, omap = new Map<number, number[]>();
@@ -300,6 +303,7 @@ function buildScenery(st: Stage, land: Land): void {
   st.chunkSize = cs; st.chunkW = cwid; st.inst = {} as Stage['inst'];
   for (const type in inst) st.inst[type as InstanceKind] = chunked(inst[type as InstanceKind], cs, cwid);
   st.people = { stand: chunked(people.stand, cs, cwid), sit: chunked(people.sit, cs, cwid) };
+  st.buildings = { house: chunked(built.out.house, cs, cwid), barn: chunked(built.out.barn, cs, cwid), shed: chunked(built.out.shed, cs, cwid) };
 }
 
 /** Instances of 7 numbers each (x, y, z, scale, turn, tint, y scale), sorted into the land's chunks, 8 numbers each
@@ -451,8 +455,8 @@ function roadside(st: Stage, land: Land, obstacles: number[]): RoadsideThing[] {
 
 // Spectators (docs/PLAN.md, W, asked for by the user on 2026-12-14), from a stream of numbers of their own, placed
 // after everything else. Groups stand where people watch a rally: on the inside of each hairpin, beside the crests
-// that a car may jump, by a junction's side road, past the start and before the finish. A group is 1.6 to 3 m across
-// its middle, of a person for every 0.8 m² or so where no tree or rock stands, three or more, a quarter of them
+// that a car may jump, by a junction's side road, past the start and before the finish. A group reaches 1.6 to 3 m
+// from its middle, of a person for every 0.8 m² or so where no tree or rock stands, three or more, a quarter of them
 // sitting; round it is a ring RING_MORE m wider,
 // that a car may not enter: race.ts puts a car back on the road before it does, with a penalty. No ring comes within
 // CROWD_GAP m of the road's edge, of any leg of it, so a car on the road or its verge is never put back for them. Only
@@ -528,6 +532,96 @@ function spectators(st: Stage, land: Land, obstacles: number[]): { crowds: Crowd
 
 /** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same
  *  road; where the loose ground is snow, a course on gravel is on snow; and it is called by what it is on. */
+// Farms (docs/PLAN.md, X, asked for by the user on 2026-12-14): a house, a barn and a shed or two round a yard, in the
+// forest's clearings (buildScenery's), from a stream of numbers of their own, placed after everything else. Every
+// building stands BUILDING_CLEAR m or more from every sample of the road: a car is put back on it past OFF_ROAD
+// (38 m, race.ts) from its middle, so none can reach a building, and they are no obstacle. None stands where a tree
+// or a rock does, nor on a side road, nor on ground that falls more than its foundation is deep. Only on Earth's land
+// where things grow, and not under a dome. Sizes chosen, as of a farm in a northern forest: a house of two floors,
+// 10 by 7 m; a barn 20 by 11 m; sheds 5 by 4 m.
+export const BUILDING: Readonly<Record<BuildingKind, { w: number; d: number }>> = { house: { w: 10, d: 7 }, barn: { w: 20, d: 11 }, shed: { w: 5, d: 4 } };
+export const BUILDING_CLEAR = 45;
+/** How far the ground may fall under a building: its foundation is this deep below its floor (render/models.ts). */
+export const FOUNDATION = 2.5;
+/** A building's tint: its walls of eight colours, its roof of four and its door of four (render/gl.ts: BUILT). */
+export const paint = (wall: number, roof: number, door: number): number => (wall + (roof + (door + 0.5) / 4) / 4) / 8;
+// the paints each kind is given (gl.ts: WALLS): a house any but the barns' brown; a barn and a shed red, grey or brown
+const WALLS_OF: Readonly<Record<BuildingKind, readonly number[]>> = { house: [0, 1, 2, 4, 5, 7], barn: [0, 0, 0, 3, 6], shed: [0, 0, 3, 6] };
+// a farm's buildings round its yard: where each stands from the house's middle, the road ahead (+z), its turn, and
+// how often it is there
+const FARM: readonly { kind: BuildingKind; x: number; z: number; turn: number; p: number }[] = [
+  { kind: 'house', x: 0, z: 0, turn: 0, p: 1 },
+  { kind: 'barn', x: -4, z: -17, turn: 0, p: 1 },
+  { kind: 'shed', x: 12, z: -8, turn: -TAU / 4, p: 1 },
+  { kind: 'shed', x: -11, z: 2, turn: TAU / 4, p: 0.5 },
+];
+// a farm is tried every FARM_EVERY m along the road on each side, its house FARM_OUT m from the road's edge, and no
+// two are nearer than FARM_APART m
+const FARM_EVERY = 120, FARM_OUT: [number, number] = [70, 110], FARM_APART = 300;
+
+function farms(st: Stage, land: Land, inst: Record<InstanceKind, number[]>): { farms: { x: number; z: number }[]; out: Record<BuildingKind, number[]> } {
+  const out: Record<BuildingKind, number[]> = { house: [], barn: [], shed: [] }, yards: { x: number; z: number }[] = [];
+  if (st.def.test || st.dome || st.open !== undefined || st.def.form || !land.plants) return { farms: yards, out };
+  const R = rng(st.seed * 41 + 2003), tmp = {} as Ground, cell = 10, cw = Math.ceil(st.sizeX / cell) + 1;
+  // the trees and rocks, in cells of 10 m
+  const near = new Map<number, number[]>();
+  for (const kind of ['spruce', 'birch', 'rock'] as const) {
+    const a = inst[kind];
+    for (let i = 0; i < a.length; i += 7) {
+      const k = Math.floor(a[i]! / cell) + Math.floor(a[i + 2]! / cell) * cw;
+      let l = near.get(k); if (!l) near.set(k, l = []); l.push(a[i]!, a[i + 2]!);
+    }
+  }
+  // where a building of `kind` stands at (x, z) turned by t: the height of its floor, or null where it cannot
+  const site = (kind: BuildingKind, x: number, z: number, t: number): number | null => {
+    const { w, d } = BUILDING[kind], c = Math.cos(t), s = Math.sin(t), hx = w / 2, hz = d / 2, half = Math.hypot(hx, hz);
+    for (let i = 0; i < st.n; i++) if (Math.hypot(st.px[i]! - x, st.pz[i]! - z) < half + BUILDING_CLEAR) return null;
+    // the ground under its corners and its middle (a model's x turned by t lies along (c, −s), its z along (s, c))
+    let lo = Infinity, hi = -Infinity;
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) {
+      const gx = x + u * hx * c + v * hz * s, gz = z + v * hz * c - u * hx * s, h = groundAt(st, gx, gz, -1, tmp).h;
+      if (h !== h || (st.parts?.side.length && onSideRoad(st.parts, gx, gz, 6) >= 0)) return null;
+      lo = Math.min(lo, h); hi = Math.max(hi, h);
+    }
+    if (hi - lo > FOUNDATION) return null;
+    // no tree or rock within 3 m of its walls
+    const m = half + 3;
+    for (let gz = Math.floor((z - m) / cell); gz <= Math.floor((z + m) / cell); gz++) for (let gx = Math.floor((x - m) / cell); gx <= Math.floor((x + m) / cell); gx++) {
+      const l = near.get(gx + gz * cw); if (!l) continue;
+      for (let j = 0; j < l.length; j += 2) {
+        const dx = l[j]! - x, dz = l[j + 1]! - z;
+        if (Math.abs(dx * c - dz * s) < hx + 3 && Math.abs(dx * s + dz * c) < hz + 3) return null;
+      }
+    }
+    return hi;
+  };
+  for (let s = Math.max(0, st.startS); s < Math.min(st.length, st.finishS); s += FARM_EVERY) for (const side of [-1, 1]) {
+    const q = roadAt(st, s), o = q.hw + FARM_OUT[0] + R() * (FARM_OUT[1] - FARM_OUT[0]), fx = q.x - q.tz * side * o, fz = q.z + q.tx * side * o;
+    // in a clearing (where buildScenery's trees thin out), and not near another farm
+    if (noise2(fx / 110, fz / 110, st.seed + 31) > -0.55 || yards.some(y => Math.hypot(y.x - fx, y.z - fz) < FARM_APART)) continue;
+    // the house faces the road, give or take
+    const a = Math.atan2(q.x - fx, q.z - fz) + (R() - 0.5) * 0.6, c = Math.cos(a), sn = Math.sin(a), roof = st.def.surface === 'snow' ? 3 : Math.floor(R() * 3);
+    const placed: [BuildingKind, number, number, number, number][] = [];
+    let whole = true;
+    for (const b of FARM) {
+      if (R() >= b.p) continue;
+      const x = fx + b.x * c + b.z * sn, z = fz + b.z * c - b.x * sn, t = a + b.turn, y = site(b.kind, x, z, t);
+      // a farm has its house and its barn; a shed it may go without
+      if (y === null) { if (b.kind !== 'shed') { whole = false; break; } continue; }
+      placed.push([b.kind, x, y, z, t]);
+    }
+    if (!whole) continue;
+    for (const [kind, x, y, z, t] of placed) {
+      const walls = WALLS_OF[kind], wall = walls[Math.floor(R() * walls.length)]!;
+      // a house's roof of metal, black or of tiles; the rest of metal or black; under snow, all white
+      const top = kind === 'house' || roof === 3 ? roof : Math.floor(R() * 2);
+      out[kind].push(x, y, z, 1, t, paint(wall, top, Math.floor(R() * 4)), 1);
+    }
+    yards.push({ x: fx, z: fz });
+  }
+  return { farms: yards, out };
+}
+
 export function landStage(def: StageDef, land: Land): StageDef {
   // a sprint's road is its stage's: the stage is on the land as the sprint is
   if (def.short) { const { short, ...rest } = def; return { ...landStage(rest, land), short: landStage(short, land) }; }

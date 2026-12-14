@@ -229,6 +229,8 @@ export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; d
 export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
 export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
 export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
+/** The buildings (world.ts: farms), each a model of its own (render/models.ts). */
+export type BuildingKind = 'house' | 'barn' | 'shed';
 /** Things beside the road (world.ts: roadside): a fence's post with its rails to the next, a pole for wires, a chevron
  *  board on the outside of a tight corner, a post for the kilometres, a pole that marks the edge of a road in snow. */
 export type RoadsideKind = 'fence' | 'pole' | 'chevron' | 'km' | 'snowpole';
@@ -274,6 +276,8 @@ export interface Stage extends Road {
   roadside: RoadsideThing[];
   /** Spectators: the groups, and the people standing and sitting, as instances (whose tint picks their clothes). */
   crowds: Crowd[]; people: { stand: Instances; sit: Instances };
+  /** Buildings, as instances of each kind (whose tint picks their paint: world.ts, paint), and the farms' yards. */
+  buildings: Record<BuildingKind, Instances>; farms: { x: number; z: number }[];
   /** The land it is built on (land.ts). */
   land: Land;
 }

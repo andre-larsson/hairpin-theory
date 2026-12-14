@@ -52,12 +52,13 @@ What each step must keep:
   of the road), so the grip there changes.
 
 - **X.** Zones along a stage [driving: `BEST_VERSION` up; the reference recorded again if the three of `STAGES`
-  change]. A stage as a run of zones along its road, each of which says what stands there and how thickly: forest, as
-  the stages are now; farmland, with fields, fences, a farm (a house, a barn, sheds) and few trees; a village, with
-  houses and stone walls near the road and a crowd; open moor. A house and a wall need an obstacle that is not a
-  circle (a box or a segment in `collideObstacles`), which is new physics. The zones are in the stage's definition (a
-  list along the road, as a surface's patches are), with a default from the seed. The stage of the day draws its own
-  (`daily.ts`), and a stage of the driver's own gets a setting for them (`own.ts`, beside `trees`).
+  change]. Done of it: farms 45 m and more from the road, where no car reaches them (below, Done). Left: a stage as
+  a run of zones along its road, each of which says what stands there and how thickly: forest, as the stages are
+  now; farmland, with fields, fences, a farm (a house, a barn, sheds) and few trees; a village, with houses and stone
+  walls near the road and a crowd; open moor. A house and a wall need an obstacle that is not a circle (a box or a
+  segment in `collideObstacles`), which is new physics. The zones are in the stage's definition (a list along the
+  road, as a surface's patches are), with a default from the seed. The stage of the day draws its own (`daily.ts`),
+  and a stage of the driver's own gets a setting for them (`own.ts`, beside `trees`).
 - **Y.** The other worlds [look; driving where a thing can be hit]. Mostly barren, as the user chose. A few objects:
   marker poles at the road's edges, a lander, a habitat or a parked rover by the start, a mast, solar panels. Each is
   looked up in what real or planned bases have before it goes in. Zones of the land itself where the world has them,
@@ -116,6 +117,10 @@ What was found and measured in each is in the note named.
   finish, on Earth and under the domes, figures that turn to watch the car, in colours of their own. A ring 1.5 m
   wider than each group, 3 m clear of the road, that a car is put back from with 15 s, the reason said on the page;
   the reference held; v15 (`stages.md`, Spectators).
+- **X, farms** [look], 2026-12-14: a house, a barn and a shed or two round a yard, in the forest's clearings, 70 to
+  110 m from the road and none nearer than 45 m, so that no car reaches them and they are no obstacle; painted by
+  their tint; on Earth's land where things grow, 1 to 4 farms a course. The spectators' shadows now turn with them
+  (`stages.md`, Farms).
 
 ### From the playtest of 2026-12-09
 

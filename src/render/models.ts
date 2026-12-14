@@ -2,7 +2,9 @@
 // cover.
 
 import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
+import type { BuildingKind } from '../sim/stage.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
+import { BUILDING, FOUNDATION } from '../sim/world.ts';
 import { GREENHOUSE, OPENINGS, OUTER, PANELS, PANES, WIPER, panelAt } from './glass.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
@@ -489,5 +491,83 @@ export function buildPerson(sitting: boolean): MeshData {
     box(JACKET, -0.29, 0.3, -0.1, -0.2, 0.62, 0.36); box(JACKET, 0.2, 0.3, -0.1, 0.29, 0.62, 0.36);
     box(SKIN, -0.1, 0.7, -0.15, 0.1, 0.94, 0.06);
   }
+  return mb.data();
+}
+
+// Buildings (sim/world.ts: farms), each one model drawn for every instance of its kind. Its walls, its roof and its
+// door are marked in these colours, for which the shader puts the paint that the instance's tint picks (gl.ts: BUILT).
+export const WALL: Vec3 = [1, 0, 1], ROOF: Vec3 = [0, 1, 1], DOOR: Vec3 = [1, 1, 0];
+const TRIM: Vec3 = [0.92, 0.91, 0.88], STONE: Vec3 = [0.6, 0.59, 0.56], EAVES: Vec3 = [0.3, 0.27, 0.24], BRICK: Vec3 = [0.52, 0.3, 0.24];
+/** The floor stands this far above the highest ground under the building; the foundation goes FOUNDATION below it. */
+export const FLOOR = 0.4;
+type Side = 'front' | 'back' | 'left' | 'right';
+interface Opening { side: Side; at: number; y: number; w: number; h: number; door?: boolean }
+// Each kind's walls to the eaves (m), the roof's pitch (degrees) and how far it reaches past the walls, a chimney (where
+// along the ridge), and its windows and doors: on which side, where along it (the model's x on the front and the
+// back, its z on the sides), the height of its middle, and its size. The front faces +z. Chosen.
+const SHAPES: Readonly<Record<BuildingKind, { eave: number; pitch: number; over: number; chimney?: number; openings: Opening[] }>> = {
+  house: {
+    eave: 5.6, pitch: 38, over: 0.5, chimney: 2,
+    openings: [
+      { side: 'front', at: 0, y: FLOOR + 1.05, w: 1, h: 2.1, door: true },
+      ...[-3.9, -2.2, 2.2, 3.9].map(at => ({ side: 'front' as const, at, y: 2.1, w: 0.9, h: 1.25 })),
+      ...[-3.6, -1.2, 1.2, 3.6].flatMap(at => [{ side: 'front' as const, at, y: 4.4, w: 0.9, h: 1.2 }, { side: 'back' as const, at, y: 2.1, w: 0.9, h: 1.25 }, { side: 'back' as const, at, y: 4.4, w: 0.9, h: 1.2 }]),
+      ...(['left', 'right'] as const).flatMap(side => [{ side, at: -1.5, y: 2.1, w: 0.9, h: 1.25 }, { side, at: 1.5, y: 2.1, w: 0.9, h: 1.25 }, { side, at: 0, y: 4.4, w: 0.9, h: 1.2 }, { side, at: 0, y: 6.6, w: 0.6, h: 0.7 }]),
+    ],
+  },
+  barn: {
+    eave: 4.4, pitch: 40, over: 0.4,
+    openings: [
+      { side: 'front', at: 0, y: FLOOR + 1.7, w: 3.6, h: 3.4, door: true },
+      { side: 'front', at: -6.5, y: FLOOR + 1, w: 1, h: 2, door: true }, { side: 'front', at: 6.5, y: FLOOR + 1, w: 1, h: 2, door: true },
+      ...[-8.5, -4, 4, 8.5].map(at => ({ side: 'front' as const, at, y: 3.4, w: 0.7, h: 0.5 })),
+      ...(['left', 'right'] as const).flatMap(side => [{ side, at: 0, y: 5.6, w: 1.6, h: 1.4, door: true }, { side, at: -3, y: 2, w: 0.7, h: 0.5 }, { side, at: 3, y: 2, w: 0.7, h: 0.5 }]),
+    ],
+  },
+  shed: {
+    eave: 2.3, pitch: 25, over: 0.3,
+    openings: [{ side: 'front', at: 0.9, y: FLOOR + 0.95, w: 0.9, h: 1.9, door: true }, { side: 'front', at: -1.2, y: 1.6, w: 0.6, h: 0.5 }],
+  },
+};
+
+export function buildBuilding(kind: BuildingKind): MeshData {
+  const { w, d } = BUILDING[kind], sh = SHAPES[kind], hx = w / 2, hz = d / 2, slope = sh.pitch * TAU / 360;
+  const rise = hz * Math.tan(slope), top = sh.eave + rise, mb = new MeshB(1024);
+  // the foundation, of stone, from below the lowest ground to the floor
+  mb.layer = L.ROCK; mb.col = STONE; mb.box(-hx, -FOUNDATION - 0.3, -hz, hx, FLOOR, hz, 2, 'tu');
+  // the walls, of boards, and the gables (the ridge runs along x)
+  mb.layer = L.BOARDS; mb.col = WALL; mb.box(-hx, FLOOR, -hz, hx, sh.eave, hz, 2, 'tu');
+  for (const sx of [-1, 1]) triF(mb, [sx * hx, sh.eave, -hz], [sx * hx, sh.eave, hz], [sx * hx, top, 0], [sx, 0, 0], [0, sh.eave / 2], [d / 2, sh.eave / 2], [hz / 2, top / 2]);
+  // white boards at the corners
+  mb.layer = L.WHITE; mb.col = TRIM;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mb.box(sx * hx - 0.09, FLOOR, sz * hz - 0.09, sx * hx + 0.09, sh.eave, sz * hz + 0.09, 0, 'tu');
+  // the roof: a slope each way from the eaves, past the walls, to the ridge; under it the eaves, dark, and at its edges
+  // white boards
+  const ex = hx + sh.over, ez = hz + sh.over, ey = sh.eave - sh.over * Math.tan(slope), len = Math.hypot(ez, top - ey), t = 0.16;
+  for (const sz of [-1, 1]) {
+    const up: Vec3 = [0, Math.cos(slope), sz * Math.sin(slope)];
+    mb.layer = L.ROOF; mb.col = ROOF;
+    quadF(mb, [-ex, ey, sz * ez], [ex, ey, sz * ez], [ex, top, 0], [-ex, top, 0], up, 0, 0, ex, len / 2);
+    mb.layer = L.WHITE; mb.col = EAVES;
+    quadF(mb, [-ex, ey - t, sz * ez], [ex, ey - t, sz * ez], [ex, top - t, 0], [-ex, top - t, 0], vscale(up, -1));
+    mb.col = TRIM;
+    quadF(mb, [-ex, ey - t, sz * ez], [ex, ey - t, sz * ez], [ex, ey, sz * ez], [-ex, ey, sz * ez], [0, 0, sz]);
+    for (const sx of [-1, 1]) quadF(mb, [sx * ex, ey - t, sz * ez], [sx * ex, top - t, 0], [sx * ex, top, 0], [sx * ex, ey, sz * ez], [sx, 0, 0]);
+  }
+  // a chimney of brick through the ridge
+  if (sh.chimney !== undefined) { mb.layer = L.WHITE; mb.col = BRICK; mb.box(sh.chimney - 0.3, top - 1.2, -0.3, sh.chimney + 0.3, top + 0.9, 0.3, 0, 'u'); }
+  // the windows and the doors, each a picture a little out from its wall: a window as it is, a door in its paint
+  mb.layer = L.OPENINGS;
+  for (const o of sh.openings) {
+    const n: Vec3 = o.side === 'front' ? [0, 0, 1] : o.side === 'back' ? [0, 0, -1] : o.side === 'right' ? [1, 0, 0] : [-1, 0, 0];
+    // the right of one who looks at the wall from outside
+    const r: Vec3 = [n[2], 0, -n[0]], off = 0.03;
+    const c: Vec3 = o.side === 'front' || o.side === 'back' ? [o.at, o.y, n[2] * (hz + off)] : [n[0] * (hx + off), o.y, o.at];
+    const p = (s: number, u: number): Vec3 => [c[0] + r[0] * s * o.w / 2, c[1] + u * o.h / 2, c[2] + r[2] * s * o.w / 2];
+    mb.col = o.door ? DOOR : [1, 1, 1];
+    quadF(mb, p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), n, o.door ? 0.5 : 0, 1, o.door ? 1 : 0.5, 0);
+  }
+  // a step of stone before the house's door
+  if (kind === 'house') { mb.layer = L.ROCK; mb.col = STONE; mb.box(-0.8, FLOOR - 0.6, hz, 0.8, FLOOR - 0.05, hz + 0.8, 2, 'u'); }
   return mb.data();
 }

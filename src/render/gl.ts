@@ -60,6 +60,17 @@ const vec3 JACKETS[8] = vec3[8](vec3(0.72, 0.12, 0.1), vec3(0.12, 0.24, 0.55), v
 const vec3 TROUSERS[3] = vec3[3](vec3(0.18, 0.24, 0.36), vec3(0.07, 0.07, 0.08), vec3(0.42, 0.38, 0.28));
 const vec3 SKINS[4] = vec3[4](vec3(0.94, 0.76, 0.62), vec3(0.8, 0.6, 0.45), vec3(0.58, 0.4, 0.28), vec3(0.36, 0.24, 0.17));
 #endif
+#ifdef BUILT
+// Buildings (models.ts: buildBuilding): the paint of each one's walls, roof and door is picked by its tint, a number
+// from 0 to 1 whose first digit in eights picks the walls, the next in fours the roof and the next in fours the door
+// (sim/world.ts: paint, which says which kind gets which). Walls: red ochre (falu red), yellow ochre, white, pale
+// grey, grey-blue, pale green, dark brown, cream. Roofs: grey metal, black, red, snow. Doors: green, blue, white, brown.
+// Colours chosen.
+const vec3 WALLS[8] = vec3[8](vec3(0.55, 0.15, 0.11), vec3(0.84, 0.64, 0.3), vec3(0.88, 0.87, 0.83), vec3(0.64, 0.64, 0.62),
+  vec3(0.52, 0.6, 0.66), vec3(0.62, 0.68, 0.54), vec3(0.34, 0.24, 0.17), vec3(0.9, 0.82, 0.64));
+const vec3 ROOFS[4] = vec3[4](vec3(0.3, 0.31, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.5, 0.2, 0.14), vec3(0.92, 0.94, 0.97));
+const vec3 DOORS[4] = vec3[4](vec3(0.16, 0.3, 0.22), vec3(0.14, 0.2, 0.34), vec3(0.88, 0.88, 0.86), vec3(0.36, 0.24, 0.16));
+#endif
 void main() {
   vec2 turn = inst1.xy;      // the cosine and the sine of the instance's turn
 #ifdef WATCH
@@ -86,6 +97,13 @@ void main() {
   if (color.r > 0.99 && color.g < 0.01 && color.b > 0.99) base = JACKETS[int(min(k, 7.0))];
   else if (color.r < 0.01 && color.g > 0.99 && color.b > 0.99) base = TROUSERS[int(min(fract(k) * 3.0, 2.0))];
   else if (color.r > 0.99 && color.g > 0.99 && color.b < 0.01) base = SKINS[int(min(fract(fract(k) * 3.0) * 4.0, 3.0))];
+  vec3 albedo = pow(base, vec3(2.2));
+#elif defined(BUILT)
+  vec3 base = color.rgb;
+  float k = inst1.z * 8.0, k2 = fract(k) * 4.0;
+  if (color.r > 0.99 && color.g < 0.01 && color.b > 0.99) base = WALLS[int(min(k, 7.0))];
+  else if (color.r < 0.01 && color.g > 0.99 && color.b > 0.99) base = ROOFS[int(min(k2, 3.0))];
+  else if (color.r > 0.99 && color.g > 0.99 && color.b < 0.01) base = DOORS[int(min(fract(k2) * 4.0, 3.0))];
   vec3 albedo = pow(base, vec3(2.2));
 #else
   vec3 albedo = pow(color.rgb * inst1.z, vec3(2.2));
@@ -281,6 +299,8 @@ export interface World {
 }
 /** The layer of what the sun's depth map leaves out: the sky, the car's soft shadow, lamps. */
 export const NO_SHADOW_LAYER = 1;
+/** The spectators' layer: the sun's map draws them in a pass of their own, turned as they are drawn (depthMaterial). */
+export const WATCH_LAYER = 2;
 export interface Sky {
   uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>;
   uRidgeFar: IUniform<Vector3>; uRidgeNear: IUniform<Vector3>; uSunDir: IUniform<Vector3>; uDisc: IUniform<Vector3>; uAureole: IUniform<Vector3>; uCloud: IUniform<Vector3>;
@@ -322,6 +342,8 @@ export interface MaterialOptions {
   dry?: boolean;
   /** For the spectators: each turns to watch the car, in clothes of its own (VS: WATCH). */
   watch?: boolean;
+  /** For the buildings: each in a paint of its own (VS: BUILT). */
+  built?: boolean;
 }
 /** A material that draws with the world's shader. Meshes that are not instanced get one instance that changes nothing. */
 export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMaterial {
@@ -332,7 +354,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
       uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uF0: { value: o.gloss?.f0 ?? 0 }, uRough: { value: o.gloss?.roughness ?? 1 }, uAlpha: { value: o.blend ? 1 : 0 },
       ...(o.dry ? { uWet: { value: 0 } } : {}),
     },
-    side: FrontSide, defines: { ...(o.varied ? { VARY: 1 } : {}), ...(o.watch ? { WATCH: 1 } : {}) },
+    side: FrontSide, defines: { ...(o.varied ? { VARY: 1 } : {}), ...(o.watch ? { WATCH: 1 } : {}), ...(o.built ? { BUILT: 1 } : {}) },
     transparent: !!o.blend, depthWrite: !o.blend,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });
@@ -340,10 +362,11 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
 }
 
 /** The material that draws the sun's depth map: the world's vertex shader, both faces (a card of leaves casts a shadow
- *  from either side), and an offset by the slope against acne. */
-export function depthMaterial(w: World): RawShaderMaterial {
+ *  from either side), and an offset by the slope against acne. With `watch`, for the spectators, who are drawn into it
+ *  as they are turned to watch the car (WATCH_LAYER): else each would be shaded by itself as it stood. */
+export function depthMaterial(w: World, watch = false): RawShaderMaterial {
   const m = new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader: VS, fragmentShader: DEPTH_FS,
+    glslVersion: GLSL3, vertexShader: VS, fragmentShader: DEPTH_FS, defines: watch ? { WATCH: 1 } : {},
     uniforms: { ...w }, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });

@@ -13,7 +13,9 @@ export const L = {
   MOON_ROAD: 30, MOON_SHOULDER: 31, MARS: 32, MARS_ROAD: 33, MARS_SHOULDER: 34, MARS_ROCK: 35, TITAN: 36, TITAN_ROAD: 37, TITAN_SHOULDER: 38, ICE: 39,
   // Earth's land with nothing growing on it
   BARE: 40, BARE_ROAD: 41, BARE_SHOULDER: 42,
-  COUNT: 43,
+  // buildings: boards for the walls, metal for the roofs, a window and a door side by side
+  BOARDS: 43, ROOF: 44, OPENINGS: 45,
+  COUNT: 46,
 };
 /** How a surface looks: its textures, and the colour of its dust. The light is not here: light.ts makes it from the
  *  world's sun and air. (How thick its ferns grow is part of the stage: FERNS in sim/world.ts.) */

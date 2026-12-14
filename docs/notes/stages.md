@@ -329,43 +329,90 @@ Since 2026-12-14 (`docs/PLAN.md`, V, the user asked for more things beside the s
 ## Spectators
 
 Since 2026-12-14 (`docs/PLAN.md`, W; the user chose on 2026-12-14 that a car about to hit spectators is put back on
-the road with a penalty, of 15 s). `spectators` in `src/sim/world.ts` places them, `towardCrowd` in
-`src/game/race.ts` keeps a car from them, `buildPerson` in `src/render/models.ts` and the shader's `WATCH` in
-`src/render/gl.ts` draw them.
+the road with a penalty, of 15 s). `spectators` in `src/sim/world.ts` places them, `towardCrowd` in `src/game/race.ts`
+keeps a car from them, `buildPerson` in `src/render/models.ts` and the shader's `WATCH` in `src/render/gl.ts` draw
+them.
 
 - Where. Groups stand on the inside of every hairpin (at its middle, or at a fifth to four fifths along it where the
   middle has no room), and of a one now and then (three in ten), beside each crest of 0.8 m or more, past a junction
   on its side road's side, past the start and 40 m before the finish, on both sides: 5 to 19 groups a course, 32 to
   123 people. A group reaches 1.6 to 3 m from its middle, with a person for about every 0.8 m² where no tree or rock
-  stands (a group stands among the trees), a quarter of them sitting, facing the road. Every number is chosen. Only on Earth's land and under a dome:
-  on no other world can anyone stand outside with no air to breathe, nor on Earth with its air taken away.
-- The ring. Round each group is a ring 1.5 m wider (`RING_MORE`), which comes no nearer than 3 m (`CROWD_GAP`) to
-  the edge of any leg of the road, so a car on the road or its verge is never put back for them; a group is tried
-  further out by 2 m at a time, and left out where it cannot be or where fewer than three find room in it on ground
-  within 1.5 m of its middle's height. At first a tree or a rock anywhere in a group left the whole group out, and
-  only 9 of 30 hairpins had one. A car whose three circles (those it meets obstacles with) would be inside a
-  ring a tick on, at the velocity it has, is put back on the road as any reset puts it (2 m back, at a standstill)
-  with a penalty of 15 s and the reason `'spectator'`, which the page says ("Too near the spectators · +15 s"). The
-  ring is wider than a car goes in a tick (70 m/s against the fastest 46 m/s measured), so no part of a car reaches
-  anyone. The people are no obstacle and are never drawn hit. The race's penalties are by reason now (`PENALTY`).
+  stands (a group stands among the trees), a quarter of them sitting, facing the road. Every number is chosen. Only on
+  Earth's land and under a dome: on no other world can anyone stand outside with no air to breathe, nor on Earth with
+  its air taken away.
+- The ring. Round each group is a ring 1.5 m wider (`RING_MORE`), which comes no nearer than 3 m (`CROWD_GAP`) to the
+  edge of any leg of the road, so a car on the road or its verge is never put back for them; a group is tried further
+  out by 2 m at a time, and left out where it cannot be or where fewer than three find room in it on ground within 1.5
+  m of its middle's height. At first a tree or a rock anywhere in a group left the whole group out, and only 9 of 30
+  hairpins had one. A car whose three circles (those it meets obstacles with) would be inside a ring a tick on, at the
+  velocity it has, is put back on the road as any reset puts it (2 m back, at a standstill) with a penalty of 15 s and
+  the reason `'spectator'`, which the page says ("Too near the spectators · +15 s"). The ring is wider than a car goes
+  in a tick (70 m/s against the fastest 46 m/s measured), so no part of a car reaches anyone. The people are no
+  obstacle and are never drawn hit. The race's penalties are by reason now (`PENALTY`).
 - Drawn as two models of boxes, standing and sitting (60 and 80 triangles), instanced in the land's chunks to 400 m
   (`PEOPLE` in `stage-view.ts`): a crowd across a valley is seen. Each turns to watch the car within 120 m and faces
   the road past 220 m, in the vertex shader (the car's place is a uniform, `uCar`); its tint picks a jacket of eight
-  colours, trousers of three and a skin of four, in place of marks in the model's colours. Their shadows face the
-  road (the sun's map draws them without the turn).
+  colours, trousers of three and a skin of four, in place of marks in the model's colours. Their shadows turn with them
+  (below, Their shadows).
 - Placed last, from a stream of numbers of their own, and no obstacle: the reference is as it was (`npm run record --
-  --check`). `BEST_VERSION` went to v15, and to v16 when every hairpin got its group. `tools/drive.ts` lists each time a car was put back for them and counts it
-  among the resets.
+  --check`). `BEST_VERSION` went to v15, and to v16 when every hairpin got its group. `tools/drive.ts` lists each time
+  a car was put back for them and counts it among the resets.
 - `test/spectators.test.ts`: each ring 3 m clear of every sample of the road, everyone inside a group, no one on the
   worlds without air and some under a dome, a group on the inside of each of the 30 hairpins, the ring wider than a
   tick's way, a car sent at a crowd at 25 m/s put back with 15 s before any of its circles reaches anyone, and the
-  autopilot through SWITCHBACKS' nine hairpins never put back for them. It fails with the check taken out of the
-  race, with the rings placed 1 m from the road, or with the hairpins' groups on their outside.
+  autopilot through SWITCHBACKS' nine hairpins never put back for them. It fails with the check taken out of the race,
+  with the rings placed 1 m from the road, or with the hairpins' groups on their outside.
 - Driven: `tools/drive.ts` over the eight courses in the rally car and the electric car (32 races) gives the autopilot
   the same races as with V alone, never put back for the spectators; the driver with keys at 0.85 was put back for
   them once, in the electric car on MILL RACE at 4.1 km, in a race where it was put back 21 times for the rest.
 - Seen on 2026-12-14 in headless Chrome: groups past NORTH CUT's start on both sides, standing and sitting, in their
-  colours and turned to the car; a group ahead on NORTH CUT at 0.9 km; under CRATER RING's dome on the Moon, a group on
-  the inside of a corner with the chevrons on its outside. A car sent at a group in the page was put back on the road,
-  the clock took 15 s, and the HUD said "TOO NEAR THE SPECTATORS · +15 S". Not seen: the user's graphics card, a crowd
-  at a jump in flight.
+  colours and turned to the car; a group ahead on NORTH CUT at 0.9 km; under CRATER RING's dome on the Moon, a group
+  on the inside of a corner with the chevrons on its outside. A car sent at a group in the page was put back on the
+  road, the clock took 15 s, and the HUD said "TOO NEAR THE SPECTATORS · +15 S". Not seen: the user's graphics card, a
+  crowd at a jump in flight.
+- Their shadows. The sun's map drew each figure as it stood, not turned to the car, so a turned figure was shaded by
+  its own unturned copy. Since the farms' commit the map draws them in a pass of their own, turned as they are drawn
+  (`WATCH_LAYER`, `depthMaterial(world, true)`). Seen in headless Chrome over the bonnet from 11 m, the car put in
+  front of a group and 70° round from it: the sitters' knees toward the car, the figures lit evenly.
+
+## Farms
+
+Since 2026-12-14 (`docs/PLAN.md`, X, the first part: the houses that the user asked for on 2026-12-14). `farms` in
+`src/sim/world.ts` places them, `buildBuilding` in `src/render/models.ts` and the shader's `BUILT` in
+`src/render/gl.ts` draw them.
+
+- What. A farm is a house of two floors (10 by 7 m, the eaves at 5.6 m, the roof at 38°, a chimney), a barn (20 by 11
+  m, the eaves at 4.4 m, the roof at 40°, a wide door), a shed of 5 by 4 m and, one time in two, another, round a
+  yard: the house faces the road, give or take 17°, the barn behind it across the yard, the sheds at its sides. Walls
+  of boards with white boards at the corners, a foundation of stone, roofs of metal sheets, windows of four panes and
+  doors. Sizes and shapes chosen, as of a farm in a northern forest.
+- The paint. Each building's tint picks its walls (red ochre, yellow ochre, white, pale grey, grey-blue, pale green,
+  dark brown, cream), its roof (grey, black, red, or white under snow) and its door (green, blue, white, brown), in
+  the vertex shader, for the colours its model is marked in (`paint` and `WALLS_OF` in world.ts say which kind gets
+  which: a barn and a shed red, grey or brown). Three texture layers were added at the end of the list (`BOARDS`,
+  `ROOF`, `OPENINGS`), so no other layer's number moved.
+- Where. Tried every 120 m along the road on each side, the house 70 to 110 m from the road's edge, where the forest
+  opens (the clearings of buildScenery's trees, which V's fences follow too), no two farms within 300 m. A farm needs
+  its house and its barn; a building is left out where a tree or a rock stands within 3 m of its walls, on a side
+  road, or where the ground under its corners falls more than 2.5 m (its foundation's depth: its floor stands 0.4 m
+  over the highest corner). Only on Earth's land where things grow, and not under a dome or on a test track. NORTH CUT
+  has 3 farms, FROST LINE 4, RIDGE ROAD 2, MILL RACE 3, SWITCHBACKS 1; COL DESCENT none (its valley is too steep), and
+  the domes none.
+- No obstacle. Every building stands 45 m or more (`BUILDING_CLEAR`) from every sample of the road, and a car is put
+  back on the road when its middle is 38 m from it (`OFF_ROAD`): no car reaches one. So the farms change no race, the
+  reference holds, and the best times keep their version. Placed last, from a stream of numbers of their own, in a
+  list of their own (`st.buildings`), which the reference does not hold.
+- Drawn in the land's chunks to 2.5 km as the trees are: a house is 140 triangles, a barn 96, a shed 74. Measured in
+  headless Chrome over 15 s of the autopilot past a farm on NORTH CUT: 55 pictures with the farms and the spectators'
+  second shadow pass, 55 without.
+- `test/buildings.test.ts`: farms on five courses or more and on no other world or dome, each with its house and barn;
+  every building's footprint 45 m from every sample of the road; no tree or rock within 2.5 m of one, the ground under
+  its corners within its foundation, no two in one place; each paint, read as the shader reads it, one its kind is
+  given, and white roofs on snow only; each model on its footprint with its roof past it. It fails with the buildings
+  let within 20 m of the road and placed there, or with a tree let stand in one.
+- Seen on 2026-12-14 in headless Chrome: a red barn across a field on NORTH CUT from the road at 5.8 km; the car put
+  17 and 36 m from that farm, its house white with a red roof, a blue door and a chimney, the barn red, a brown shed;
+  on FROST LINE a red barn and house under white roofs. From the road at 2.3 km on NORTH CUT the forest hides the farm
+  there. Not seen: a farm at night or in fog; the user's graphics card.
+- Not done: farms by the road, villages, stone walls and fields of their own, which need an obstacle that is not a
+  circle (PLAN, X).

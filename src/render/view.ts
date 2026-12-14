@@ -14,7 +14,7 @@ import type { Quat, Vec3 } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
-import { NO_SHADOW_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
+import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
 import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
 import { createRain, stepRain } from './rain.ts';
@@ -88,13 +88,13 @@ export function createView(canvas: HTMLCanvasElement): View {
 
   const scene = new Scene(), camera = new PerspectiveCamera(62, 1, 0.3, FAR), chaser = createChaser();
   const skyMesh = new Mesh(skyGeometry, skyMaterial); skyMesh.frustumCulled = false; skyMesh.renderOrder = -1;
-  skyMesh.layers.set(NO_SHADOW_LAYER); camera.layers.enable(NO_SHADOW_LAYER);
+  skyMesh.layers.set(NO_SHADOW_LAYER); camera.layers.enable(NO_SHADOW_LAYER); camera.layers.enable(WATCH_LAYER);
   scene.add(skyMesh);
   // the sun's depth map, read with the hardware's comparison (four samples each, filtered)
   const depth = new DepthTexture(SHADOW_SIZE, SHADOW_SIZE);
   depth.compareFunction = LessEqualCompare; depth.minFilter = depth.magFilter = LinearFilter;
   const shadowTarget = new WebGLRenderTarget(SHADOW_SIZE, SHADOW_SIZE, { depthTexture: depth, depthBuffer: true });
-  const sunCamera = new OrthographicCamera(-SHADOW_HALF, SHADOW_HALF, SHADOW_HALF, -SHADOW_HALF, 0, SHADOW_DEPTH), depthOnly = depthMaterial(world);
+  const sunCamera = new OrthographicCamera(-SHADOW_HALF, SHADOW_HALF, SHADOW_HALF, -SHADOW_HALF, 0, SHADOW_DEPTH), depthOnly = depthMaterial(world), depthWatch = depthMaterial(world, true);
   world.uShadow.value = depth; world.uShadowTexel.value = 2 * SHADOW_HALF / SHADOW_SIZE;
   // Cleared once now, so that the map is made with its comparison on: a shadow sampler bound to a texture that is not
   // made fails every draw, even where the shader does not read it (where the sun casts no shadow).
@@ -212,6 +212,10 @@ export function createView(canvas: HTMLCanvasElement): View {
         sunCamera.lookAt(b.eye[0] + b.fwd[0], b.eye[1] + b.fwd[1], b.eye[2] + b.fwd[2]); sunCamera.updateMatrixWorld();
         scene.overrideMaterial = depthOnly;
         renderer.setRenderTarget(shadowTarget); renderer.render(scene, sunCamera);
+        // then the spectators, turned to watch the car, into the same map
+        scene.overrideMaterial = depthWatch; sunCamera.layers.set(WATCH_LAYER); renderer.autoClear = false;
+        renderer.render(scene, sunCamera);
+        renderer.autoClear = true; sunCamera.layers.set(0);
         scene.overrideMaterial = null; renderer.setRenderTarget(null);
         world.uShadowM.value.multiplyMatrices(TO_MAP, sunCamera.projectionMatrix).multiply(sunCamera.matrixWorldInverse);
         world.uShadowOn.value = 1;

@@ -244,6 +244,29 @@ export function makeTextures(): Textures {
   px(L.BARE, loose([104, 94, 80], [134, 122, 104], 136, 0.06));
   px(L.BARE_ROAD, graded([168, 164, 154], [126, 118, 104], [118, 112, 100], 140));
   px(L.BARE_SHOULDER, loose([112, 108, 96], [140, 134, 120], 144, 0.09));
+  // A building's boards, grey to be painted (gl.ts: BUILT): 2 m across, boards of 25 cm with a batten over each seam,
+  // the grain running down them
+  px(L.BOARDS, (x, y) => {
+    const b = x % 16, seam = b === 0 ? -70 : b === 1 || b === 2 ? 18 : b === 15 ? -40 : 0;
+    return add([222, 222, 222], seam + (grain(x, y >> 3, 91) - 0.5) * 14 + (pn(x, y, 4, 92) - 0.5) * 22);
+  });
+  // a roof of metal sheets, grey to be painted: a standing seam every 50 cm down the slope
+  px(L.ROOF, (x, y) => {
+    const b = x % 32, seam = b === 0 ? 34 : b === 1 ? 14 : b === 2 ? -46 : 0;
+    return add([206, 206, 206], seam + (pn(x, y, 8, 93) - 0.5) * 18 + (grain(x >> 2, y >> 2, 94) - 0.5) * 6);
+  });
+  // on the left a window of four panes in a white frame, the glass darker toward its foot; on the right a door of
+  // boards in a frame, grey to be painted, with a handle
+  px(L.OPENINGS, (x, y) => {
+    if (x < 64) {
+      const frame = x < 6 || x > 57 || y < 6 || y > 121 || Math.abs(x - 32) < 3 || Math.abs(y - 64) < 3;
+      return frame ? add([236, 236, 232], (grain(x, y, 95) - 0.5) * 6) : mix([70, 84, 98], [30, 36, 44], y / 128).map(c => c + (grain(x, y, 96) - 0.5) * 4) as RGB;
+    }
+    const u = x - 64, frame = u < 5 || u > 58 || y < 4;
+    if (frame) return [150, 150, 150];
+    if (Math.abs(u - 10) < 2 && Math.abs(y - 70) < 5) return [250, 248, 240];
+    return add([214, 214, 214], (u % 11 === 0 ? -50 : 0) + (grain(u, y >> 3, 97) - 0.5) * 14);
+  });
   px(L.ICE, stone([164, 162, 156], [204, 202, 196], 132, [140, 138, 134]));
   px(L.TREAD, (x, y) => {
     const groove = (y % 16 < 3) || ((x + (y >> 4) * 11) % 22 < 3);
