@@ -54,7 +54,7 @@ test('each sample\'s land zone is the one its share of the stage is in, the same
  *  Nearer than 16 m lie the rock
  *  banks on the inside of corners (world.ts: hw + 2.7 + 0.9 r + 0.8 and a second rock up to 6 m beyond), which are the
  *  road's and stay in every zone. */
-function rocksIn(st: Stage, zoned: Stage, land: Land, kind: 'plain' | 'strewn' | 'smooth', from = 16): { rocks: Set<string>; obstacles: number } {
+function rocksIn(st: Stage, zoned: Stage, land: Land, kind: 'plain' | 'strewn' | 'smooth', from = 16, what: 'rock' | 'fern' = 'rock'): { rocks: Set<string>; obstacles: number } {
   const lz = landShares(zoned, land)!, k = LAND_ZONE_KINDS.indexOf(kind), rocks = new Set<string>();
   const full = (i: number): boolean => { for (let j = Math.max(0, i - 21); j <= Math.min(zoned.n - 1, i + 21); j++) if (zoned.landZone![j] !== k) return false; return lz.boulders[i]! > 0; };
   const at = (x: number, z: number): number => {
@@ -64,7 +64,7 @@ function rocksIn(st: Stage, zoned: Stage, land: Land, kind: 'plain' | 'strewn' |
     for (let i = 0; i < st.n; i++) if (Math.hypot(st.px[i]! - x, st.pz[i]! - z) < b + 8 && !full(i)) return -1;
     return bi;
   };
-  const r = st.inst.rock;
+  const r = st.inst[what];
   for (let q = 0; q < r.count; q++) if (at(r.data[q * 8]!, r.data[q * 8 + 2]!) >= 0) rocks.add(`${r.data[q * 8]!.toFixed(3)} ${r.data[q * 8 + 2]!.toFixed(3)}`);
   let obstacles = 0;
   for (let i = 0; i < st.obst.list.length; i += 3) if (at(st.obst.list[i]!, st.obst.list[i + 1]!) >= 0) obstacles++;
@@ -98,6 +98,28 @@ test('a smooth zone keeps some of the plain land\'s boulders, where they were; a
     assert.ok(obstStrewn / strewn > 0.8 * obstStrewnPlain / strewnPlain, `${land.id}: ${obstStrewn} obstacles of ${strewn} boulders in strewn zones, ${obstStrewnPlain} of ${strewnPlain} on the plain land`);
     // a smooth zone keeps a tenth, by a hash: between 0.04 and 0.18 of so many
     assert.ok(smooth > 0.04 * smoothPlain && smooth < 0.18 * smoothPlain, `${land.id}: smooth ${smooth} of the plain land's ${smoothPlain}`);
+  }
+});
+
+test('a strewn zone\'s stones are as many as a cell\'s draw gives, a smooth zone\'s the share it keeps', () => {
+  // A cell near the road lays floor(u a) stones, u even in [0, 1) and a the land's `stones`; a strewn one as many more
+  // again, floor(u' a (share - 1)) (world.ts, bareLand). E floor(u a) = the sum over k = 1 .. floor(a) of 1 - k / a.
+  const mean = (a: number): number => { let e = 0; for (let k = 1; k <= Math.floor(a); k++) e += 1 - k / a; return e; };
+  const SHARE: Record<string, { strewn: number; smooth: number }> = { moon: { strewn: 3, smooth: 0.4 }, mars: { strewn: 2, smooth: 0.3 }, titan: { strewn: 4, smooth: 0.2 }, lhs1140b: { strewn: 2, smooth: 0.4 } };
+  for (const land of [MOON_LAND, MARS_LAND, TITAN_LAND, LHS_1140_B_LAND]) {
+    let strewn = 0, strewnPlain = 0, smooth = 0, smoothPlain = 0;
+    for (const def of open.filter(d => !d.form || d.world === land.id)) {
+      const zoned = generateStage(def, land), plain = generateStage(plainOf(def), land);
+      if (!zoned.landZone) continue;
+      const a = rocksIn(zoned, zoned, land, 'strewn', 0, 'fern'), b = rocksIn(plain, zoned, land, 'strewn', 0, 'fern');
+      const c = rocksIn(zoned, zoned, land, 'smooth', 0, 'fern'), d = rocksIn(plain, zoned, land, 'smooth', 0, 'fern');
+      strewn += a.rocks.size; strewnPlain += b.rocks.size; smooth += c.rocks.size; smoothPlain += d.rocks.size;
+    }
+    const s = SHARE[land.id]!, m = mean(land.stones), want = m > 0 ? (m + mean(land.stones * (s.strewn - 1))) / m : 0;
+    console.log(`${land.id}: stones strewn ${strewn} of the plain land's ${strewnPlain} (${(strewn / strewnPlain).toFixed(2)}, the draw gives ${want.toFixed(2)}), smooth ${smooth} of ${smoothPlain} (${(smooth / smoothPlain).toFixed(2)})`);
+    if (m === 0) { assert.equal(strewn + smooth + strewnPlain + smoothPlain, 0, `${land.id}: a cell's draw lays no stones`); continue; }
+    assert.ok(Math.abs(strewn / strewnPlain / want - 1) < 0.15, `${land.id}: strewn ${strewn} of ${strewnPlain}, for ${want.toFixed(2)} times`);
+    assert.ok(Math.abs(smooth / smoothPlain / s.smooth - 1) < 0.15, `${land.id}: smooth ${smooth} of ${smoothPlain}, for ${s.smooth}`);
   }
 });
 

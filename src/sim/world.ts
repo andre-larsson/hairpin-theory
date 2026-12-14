@@ -51,7 +51,11 @@ function craterField(st: Stage, land: Land): ((x: number, z: number) => number) 
 // Huygens saw; on LHS 1140 b blocks of ice where pressure broke it (an assumption, as its land's are). Smooth: younger
 // ground with few rocks and, on the Moon and Mars, fewer small craters than the land's (fewer craters is younger ground,
 // the principle of dating a surface by its craters, from memory); on Titan the sand between its dunes. The shares are
-// chosen.
+// chosen. A share under 1 keeps that much, by a hash. Over 1, the boulders come as the land's do, (share - 1) times
+// more often. A cell's stones are floor(u * land.stones), and a field's more are floor(u' * land.stones * (share - 1)).
+// The floor is not linear, so a field lays 5.5 times the Moon's stones, 2 times Mars's and 4.7 times Titan's
+// (test/land-zones.test.ts holds the closed form). LHS 1140 b's land lays none near the road (0.8 a cell rounds down to
+// none), so its stones' shares do nothing.
 type Shares = { boulders: number; stones: number; craters: number };
 const LAND_ZONES: Partial<Record<Land['id'], Record<LandZoneKind, Shares>>> = {
   moon: { plain: { boulders: 1, stones: 1, craters: 1 }, strewn: { boulders: 20, stones: 3, craters: 1 }, smooth: { boulders: 0.1, stones: 0.4, craters: 0.25 } },

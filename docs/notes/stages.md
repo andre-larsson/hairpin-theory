@@ -539,7 +539,8 @@ bare, with a few things. `camps` in `src/sim/world.ts` places them, `buildBase` 
   It fails with the camp placed and checked 30 m from the road, with the boulder check out, with the ground check out,
   or with the wheels allowed 1 m of slope.
 - Seen on 2026-12-14 in headless Chrome:
-  - NORTH CUT's start line on the Moon and Mars, the camp 81 m off to the left;
+  - NORTH CUT's start line on the Moon and Mars, the camp 81 m off to the left (on Mars it stands 30 m further on
+    since the land's zones: see the next section);
   - from 28 m, on the Moon, the lander in gold on its four legs, the habitat with its straps, windows and hatch, the
     open rover, four arrays and the mast;
   - on Mars the six-wheeled rover; on Titan the lander that flies under the orange sky; LHS 1140 b's camp;
@@ -569,7 +570,12 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
   - LHS 1140 b: strewn 12 and 2 (blocks of ice); smooth 0.1 and 0.4.
 
   A field's boulders run up to 4.3 m across, where the land's reach 2.9 m (chosen). As the land's do, one of half a
-  metre's radius or more within 45 m of the road stops a car.
+  metre's radius or more within 45 m of the road stops a car. The stones' shares are not what a field lays. A cell
+  lays floor(u · `land.stones`) stones and a field's cell floor(u′ · `land.stones` · (share − 1)) more, and the floor
+  is not linear. So a field lays 5.5 times the Moon's stones (measured 5.56), 2 times Mars's (1.97) and 4.7 times
+  Titan's (4.77). LHS 1140 b's land lays no stones near the road (0.8 a cell always rounds down to none, as before the
+  zones), so its stones' shares do nothing. Smooth ground keeps its stone shares as given (measured 0.40, 0.30, 0.20).
+  Changing the draw would move the fields' boulders, so it was left as it is.
 - Where the facts come from, on 2026-12-14:
   - On the Moon, boulders lie in fields round young craters, densest near the rim, and thin as the crater ages (LROC
     counts by Watkins and others, read in a search summary, not in the paper).
@@ -598,9 +604,11 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
   - Titan: strewn 5.7 times; smooth 0.13;
   - LHS 1140 b: strewn 11.4 times; smooth 0.11.
 - Driven with `tools/drive.ts`: the electric car on every course of the four worlds and under their domes, by the
-  autopilot and with keys, before and after. The autopilot's races were as they were, column for column, on all four
-  worlds. The driver with keys runs wide and goes off, and met the fields:
+  autopilot and with keys, before and after. The autopilot's races were as they were on all four worlds: every column
+  of every row, the times, the heat and the battery too. The driver with keys runs wide and goes off, and met the
+  fields:
   - on the Moon, MILL RACE: a blow at 9.0 m/s at 4521 m, in a field (4 hits for 1, 1.288 of the pace for 1.277);
+    NORTH CUT: a hit with no damage, where it had none (1.200 for 1.208);
   - on Mars, MILL RACE: two blows at 4514 and 4542 m, in a field, and a flat tyre, where it had none (1.259 for
     1.250); NORTH CUT: one at 2381 m, in a field from 2271 m, where it had others before (1.231 for 1.247);
   - Titan and LHS 1140 b: the same but for one time on Titan (RIDGE ROAD 1.165 for 1.173).
@@ -610,6 +618,7 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
   - a plain zone's rocks and obstacles exactly the plain land's;
   - a smooth zone's boulders among the plain land's, a tenth of them, and a strewn zone's all of them and many more,
     as many of them obstacles;
+  - a field's stones as many as a cell's draw gives, by its closed form, and smooth ground's its share;
   - the Moon's craters on smooth ground a quarter of the plain land's, cell by cell, against the land with none;
   - Earth's bare land unchanged;
   - the autopilot through NORTH CUT's fields on the Moon without a blow.
@@ -620,8 +629,11 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
   - NORTH CUT on the Moon, in its field at 2.35 km, from behind and from the side: boulders a metre and more across on
     both sides, where the plain land has a few;
   - its smooth ground at 1.5 km; Mars's field at 2.35 km, dark blocks on the ochre plain;
-  - Titan's field, seen with 4 times the boulders before they were made 5 (few even so: its cobbles are small);
-    LHS 1140 b's blocks white on the snow;
+  - on Titan and LHS 1140 b a field is hard to tell from the plain land at the road: Titan has few boulders to start
+    with (it was seen with 4 times them, before they were made 5), and LHS 1140 b's blocks are white on the snow;
+  - NORTH CUT's camps on the Moon and Mars among the fields. On Mars a field at the start moved the camp from 60 to 90 m
+    past it; on the Moon two arrays moved, and on RIDGE ROAD the Moon's lander and mast and Mars's rover and arrays.
+    Every course keeps the things it had;
   - the 71 new menu pictures, by day and in each weather and hour, beside the old: more rocks where a field is in view,
     and no car facing one.
 
