@@ -28,9 +28,9 @@ test('its gravity is G M / R² from the measured mass and radius: 1.87 times Ear
 });
 
 test('its air is nitrogen with no oxygen: only the electric car runs outside a dome, every car under one', () => {
-  assert.ok(LHS_1140_B.oxygen === 0 && LHS_1140_B.airDensity > EARTH.airDensity && LHS_1140_B.temperature === 250);
-  // 1 bar of nitrogen at 250 K, as an ideal gas: within 0.1% of NIST's
-  assert.ok(Math.abs(1e5 * 0.0280134 / (8.314462618 * 250) / LHS_1140_B.airDensity - 1) < 0.001);
+  assert.ok(LHS_1140_B.oxygen === 0 && LHS_1140_B.airDensity > EARTH.airDensity && LHS_1140_B.temperature === 267);
+  // 1 bar of nitrogen at 267 K, as an ideal gas: within 0.1% of NIST's
+  assert.ok(Math.abs(1e5 * 0.0280134 / (8.314462618 * 267) / LHS_1140_B.airDensity - 1) < 0.001);
   for (const car of VEHICLES) {
     assert.equal(engineRuns(setUpFor(car, LHS_1140_B.gravity), LHS_1140_B), car.powertrain === 'electric', car.id);
     assert.ok(engineRuns(setUpFor(car, LHS_1140_B.gravity), underDome(LHS_1140_B)), car.id + ' under a dome');
@@ -83,9 +83,9 @@ test('every world has its own light and, where its air is not Earth\'s, its own 
     assert.ok(PLACES[w.id], w.id + ': a place for the light');
     if (w.airDensity > 0 && w !== EARTH) assert.equal(airOf(w).gas, GASES[w.id], w.id + ': its own gas');
   }
-  // sound in nitrogen at 250 K: √(γRT/M), against NIST's 322.33 m/s
+  // sound in nitrogen at 267 K: √(γRT/M), against NIST's 333.144 m/s
   const air = airOf(LHS_1140_B), g = GASES.lhs1140b!;
-  assert.ok(Math.abs(Math.sqrt(g.gamma * 8.314462618 * 250 / 0.0280134) / air.speed - 1) < 0.002 && air.speed === speedIn(g, 250));
+  assert.ok(Math.abs(Math.sqrt(g.gamma * 8.314462618 * 267 / 0.0280134) / air.speed - 1) < 0.002 && air.speed === speedIn(g, 267));
 });
 
 test('the electric car on its mountain stage: the descent heats the brakes past where Earth\'s do, at a pace √1.87 as fast', () => {

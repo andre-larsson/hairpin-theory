@@ -51,7 +51,9 @@ export interface BestTimes {
 // and smooth ground with few, and on the Moon and Mars fewer craters there.
 // v19: a reset costs 10 s, where it cost 5 (docs/PLAN.md, AF, 2026-12-14, as the user asked): every time with a reset in
 // it is 5 s longer for each, so a best time set before would be beaten by the same drive.
-export const BEST_VERSION = 'v19';
+// v20: LHS 1140 b's courses on islands at the edge of its ocean (docs/PLAN.md, AJ, the same day): its air at 267 K,
+// 1.26255 kg/m³, where it was 250 K and 1.3488, so the electric car's pack, tyres, motors and drag there changed.
+export const BEST_VERSION = 'v20';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

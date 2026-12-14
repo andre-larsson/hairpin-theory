@@ -252,7 +252,7 @@ const WORLD_LINES: Readonly<Record<string, string>> = {
   moon: 'A sixth of Earth\'s gravity and no air: every speed is lower, nothing cools the brakes but their glow, and only the electric car runs.',
   mars: 'Three-eighths of Earth\'s gravity, in air a sixtieth as thick and with no oxygen to burn, and storms of dust.',
   titan: 'A seventh of Earth\'s gravity under air four and a half times as thick: drag and downforce count for more than anywhere.',
-  lhs1140b: 'Nearly twice Earth\'s gravity, on snow over a frozen ocean, under a red dwarf that stands still in the sky.',
+  lhs1140b: 'Nearly twice Earth\'s gravity, on snowy islands at the edge of the ocean that a red dwarf, still in the sky, keeps open.',
 };
 /** A world's facts for its card (atlas.ts: worldFacts), each once: what it is goes under the card's title, and the
  *  line of how it drives is the card's own. The custom world is nowhere, even while it is a world as it is. */

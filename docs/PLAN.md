@@ -61,8 +61,7 @@ What each step must keep:
 The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
 chose. Still open of it, each a commit of its own, in this order:
 
-- **AJ.** LHS 1140 b's courses on islands at the edge of the ocean that its star keeps open [driving], with the sea
-  on the horizon and life on the rocks and in the shallows [look].
+- **AJ, the look.** LHS 1140 b's sea on the horizon and life on the rocks and in the shallows [look].
 - **AK.** The driving school: a screen with each lesson's instructions before it starts; the first lesson a quarter
   mile, the second a time and a stop in a box.
 
@@ -149,6 +148,9 @@ What was found and measured in each is in the note named.
 - **AI.** The domes' glass clear [look], 2026-12-14: the world's light, sky and sun through it (the Moon's black sky,
   Titan's orange one), a footing, a frame of rings and ribs, and the land outside drawn; the ten dome pictures taken
   again (`stages.md`, Courses under a dome).
+- **AJ.** LHS 1140 b's courses on snowy islands at the icy edge of its ocean [driving], 2026-12-14, as the user
+  chose: the star 79.6° up, the air at 267 K and 1.26255 kg/m³ (NIST), the ground snow still; v20
+  (`cars-and-worlds.md`, The islands at the ocean's edge).
 
 ### The scenery, asked for on 2026-12-14
 

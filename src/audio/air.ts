@@ -77,14 +77,14 @@ export const TITAN_AIR: Gas = Object.freeze<Gas>({
   relaxations: [], density: TITAN.airDensity,
 });
 
-/** The nitrogen of LHS 1140 b, as it is taken to be there (sim/environment.ts: an assumption): 1 bar at 250 K. The NIST
- *  Chemistry WebBook gives, for pure nitrogen at 1 bar and 250 K, 1.3488 kg/m³, 322.33 m/s, a viscosity of
- *  1.5499e-5 Pa s, a conductivity of 0.022251 W/(m K), and heat capacities of 1041.7 and 742.80 J/(kg K) (Span et
- *  al. 2000; Lemmon & Jacobsen 2004). As on Titan, nitrogen's vibration does not relax at this temperature, with no
+/** The nitrogen of LHS 1140 b, as it is taken to be there (sim/environment.ts: an assumption): 1 bar at 267 K. The NIST
+ *  Chemistry WebBook gives, for pure nitrogen at 1 bar and 267 K, 1.26255 kg/m³, 333.144 m/s, a viscosity of
+ *  1.63324e-5 Pa s, a conductivity of 0.0235407 W/(m K), and heat capacities of 1041.45 and 742.847 J/(kg K) (Span et
+ *  al. 2000; Lemmon & Jacobsen 2004; read on 2026-12-14: until then the air was at 250 K, 322.33 m/s). As on Titan, nitrogen's vibration does not relax at this temperature, with no
  *  water vapour or oxygen to help it, so only the classical absorption is left, with the bulk viscosity in the same
  *  share as Earth's air. */
 export const LHS_1140_B_AIR: Gas = Object.freeze<Gas>({
-  id: 'lhs1140b', speed: 322.33, temperature: 250, viscosity: 1.5499e-5, bulkViscosity: 0.6 * 1.5499e-5, conductivity: 0.022251, cp: 1041.7, gamma: 1041.7 / 742.8,
+  id: 'lhs1140b', speed: 333.144, temperature: 267, viscosity: 1.63324e-5, bulkViscosity: 0.6 * 1.63324e-5, conductivity: 0.0235407, cp: 1041.45, gamma: 1041.45 / 742.847,
   relaxations: [], density: LHS_1140_B.airDensity,
 });
 

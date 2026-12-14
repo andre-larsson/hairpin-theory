@@ -56,11 +56,14 @@ test('a stage starts with the pack at the world\'s temperature, within what it i
     assert.equal(packGive(c), 1, env.id); assert.equal(packTake(c), 1, env.id); assert.equal(packPace(ELECTRIC, env.temperature), 1, env.id);
   }
   assert.equal(underDome(MARS).temperature, DOME_TEMPERATURE);
-  // the cold worlds: two thirds of the current, a sixth taken back
-  for (const env of [MARS, TITAN, LHS_1140_B]) {
+  // the cold worlds, the pack held at 263 K: two thirds of the current, a sixth taken back
+  for (const env of [MARS, TITAN]) {
     const c = makeCar(st, ELECTRIC, env);
     near(packGive(c), 2 / 3, 1e-12, env.id); near(packTake(c), 1 / 6, 1e-12, env.id); near(packPace(ELECTRIC, env.temperature), 2 / 3, 1e-12, env.id);
   }
+  // LHS 1140 b at 267 K, over what the pack is held at: (267 − 223) / 60 of the current, (267 − 258) / 30 taken back
+  const lhs = makeCar(st, ELECTRIC, LHS_1140_B);
+  near(packGive(lhs), 44 / 60, 1e-12, 'lhs1140b'); near(packTake(lhs), 9 / 30, 1e-12, 'lhs1140b'); near(packPace(ELECTRIC, LHS_1140_B.temperature), 44 / 60, 1e-12, 'lhs1140b');
   // a car with an engine has no pack, and one whose pack's heat is not followed gives all
   for (const v of VEHICLES) if (v.powertrain !== 'electric') {
     assert.equal(packPace(v, 94), 1); const c = makeCar(st, v, at(250)); assert.equal(packGive(c), 1); assert.equal(packTake(c), 1); assert.equal(c.packTemp, 250);

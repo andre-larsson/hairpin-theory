@@ -135,6 +135,28 @@ with keys with at most one. `test/super-earth.test.ts` and `test/land-drive-lhs1
 headless Chrome by eye on north-cut, ridge-road, col-descent and crater-ring. The world's name is `Environment.name`,
 which the page shows.
 
+The islands at the ocean's edge (2026-12-14). The user asked for LHS 1140 b as an ocean planet, with water on the
+horizon, and chose "snowy islands at edge" and to keep 1 bar. Looked up (WebSearch on 2026-12-14, summaries): with air
+like Earth's, the climate models of Cadieux et al. 2024 give it a snowball with a "bull's-eye" ocean about 4000 km
+across under the star, up to about 20 °C at its middle (the press release, as eurekalert and sciencedaily give it, and
+Wikipedia's article; the paper not read). The courses are now on snowy islands at the icy edge of that ocean, 2000 km
+from the point under the star: 10.4° round its 11,034 km radius, so the star stands 79.6° up (`Place.sunUp`,
+`dayOf` in `light.ts`; every other world keeps SUN's 51°, and the low sun and night are as they were: LHS 1140 b does
+not turn and has neither). There it gives 576 W/m², and snow that takes in half of it comes to 267 K, −6 °C (the half
+is chosen; snow and ice reflect far less of a red dwarf's light than of the Sun's: Joshi & Haberle 2012 and Shields
+et al. 2013, their abstracts read): a little colder than sea water freezes, as at the edge of the ice. Nitrogen at
+1 bar and 267 K is 1.26255 kg/m³, 6.4% thinner than at 250 K, with sound at 333.144 m/s, a viscosity of
+1.63324e-5 Pa s, a conductivity of 0.0235407 W/(m K) and heat capacities of 1041.45 and 742.847 J/(kg K) (the NIST
+Chemistry WebBook, its table for 267 K read on 2026-12-14). Its air's height is 4.32 km. The ground stays snow.
+Measured with `node tools/drive.ts --world lhs1140b --drivers auto,keys`, before and after: the electric car in the
+open with the autopilot at 0.9 takes the same share of the pace (1.112 to 1.156) with no reset; with keys at 0.85
+it was put back 5 times on the six courses and now once (north-cut 3 to 1, frost-line and mill-race 1 to 0). Its pack
+starts at −6 °C, over the 263 K it is held at, and gives 0.73 of the current where it gave 0.67; its tyres run 20 °C
+warmer (82 to 100 °C before, 101 to 118 after), its motors 19 to 21 °C, its brakes up to 25 °C. Under a dome nothing
+changed. v20 of the best times. `test/super-earth.test.ts` (the density and the sound against the ideal gas at
+267 K), `test/conditions-light.test.ts` (the star's height and way), `test/pack.test.ts` (the pack at 267 K, written
+out again) and `test/atlas.test.ts` (the chart's colours, the sky's ring now #494b46) hold it.
+
 ## A stage, a world and a car of the driver's own
 
 Own, as the user asked on 2026-12-08 ("add option to run on custom world/track with custom parameters, and custom

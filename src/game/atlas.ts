@@ -87,7 +87,8 @@ const DOT = 9;
 
 /** The colour of each world's disc and the ring of its sky. The disc is the mean of the ground texture of its land
  *  (render/textures.ts: L.FOREST on Earth, L.REGOLITH on the Moon, L.MARS, L.TITAN, L.SNOW on LHS 1140 b), lit as a
- *  level surface is at noon in its light (render/light.ts: lightAt with the sun 51° up, the exposure the picture has),
+ *  level surface is at noon in its light (render/light.ts: lightAt with the sun where the place has it by day, 51° up
+ *  but on LHS 1140 b, 79.6° since 2026-12-14, the exposure the picture has),
  *  as the shader adds it (gl.ts: the texture decoded as a 2.2 power, times the light, and back); the ring is the sky
  *  at the horizon (Lighting.horizon), the same way. Worked out once with those functions, on 2026-12-08: so Earth is
  *  its forest under a pale sky, the Moon grey with none, Mars rust under butterscotch, Titan dark sand under an orange
@@ -95,7 +96,7 @@ const DOT = 9;
  *  its light to be (light.ts: starLight), and LHS 1140 is the colour that starLight gives a black body of 3096 K. The
  *  bodies the game does not draw are the menu's quiet grey, and the custom world, which is no place yet, its slate. */
 const LOOK: Record<string, [disc: string, sky: string]> = {
-  earth: ['#515c3a', '#97a5b4'], moon: ['#656464', ''], mars: ['#98603f', '#d7b9a7'], titan: ['#673c11', '#ffaa3c'], lhs1140b: ['#deb07c', '#4c4e49'],
+  earth: ['#515c3a', '#97a5b4'], moon: ['#656464', ''], mars: ['#98603f', '#d7b9a7'], titan: ['#673c11', '#ffaa3c'], lhs1140b: ['#deb07c', '#494b46'],
   sun: ['#ffffff', ''], lhs1140: ['#ffc384', ''], custom: ['#15232f', ''],
 };
 const QUIET = '#9db0bc';

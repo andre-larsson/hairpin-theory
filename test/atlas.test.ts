@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { ALONG, ATLAS, CHART, CUSTOM, GAP, NOTE, ORBITS, SMALL, SMALL_CHART, SMALL_PER_CHAR, atlasStep, customLines, customOf, labelOf, nameSize, named, ringOf, worldFacts, type Body } from '../src/game/atlas.ts';
 import { FIRST_CHOICE, resolve } from '../src/game/choice.ts';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS, inConditions, ownWorld, underDome } from '../src/sim/environment.ts';
-import { PLACES, SUN, lightAt } from '../src/render/light.ts';
+import { PLACES, dayOf, lightAt } from '../src/render/light.ts';
 import { VEHICLES } from '../src/sim/vehicle.ts';
 
 type Box = [number, number, number, number];
@@ -156,8 +156,8 @@ test('each world\'s disc is its ground in its own light, and its ring its sky, a
   for (const w of WORLDS) {
     // gl.ts: the texture decoded as a 2.2 power, times the light on a level surface (the sun's beam on it and the
     // light from above), and encoded again
-    const L = lightAt(PLACES[w.id]!, SUN, { snow: w.land.looseSnow, bare: !w.land.plants }), b = byId(w.id);
-    const disc = ground[w.id]!.map((c, i) => encode((c / 255) ** 2.2 * (L.sun[i]! * SUN[1] + L.sky[i]!)));
+    const sun = dayOf(PLACES[w.id]!), L = lightAt(PLACES[w.id]!, sun, { snow: w.land.looseSnow, bare: !w.land.plants }), b = byId(w.id);
+    const disc = ground[w.id]!.map((c, i) => encode((c / 255) ** 2.2 * (L.sun[i]! * sun[1] + L.sky[i]!)));
     hex(b.colour).forEach((c, i) => assert.ok(Math.abs(c - disc[i]!) <= 1, `${w.id}'s disc ${b.colour}: ${disc}`));
     const sky = L.horizon.map(encode);
     if (w.airDensity > 0) hex(b.sky).forEach((c, i) => assert.ok(Math.abs(c - sky[i]!) <= 1, `${w.id}'s sky ${b.sky}: ${sky}`));

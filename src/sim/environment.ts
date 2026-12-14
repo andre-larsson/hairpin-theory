@@ -110,20 +110,26 @@ export const GM_EARTH = 3.986004e14, R_EARTH = 6.3781e6;
  *  Earth masses and its radius 1.730 ± 0.025 Earth radii (Cadieux et al. 2024, ApJL 960, L3, from its transits and
  *  the star's wobble): its gravity, from those, is 18.3 m/s², 1.87 times Earth's, more than any other world here.
  *  Its density says that a tenth or more of its mass is water, likely ice over its rock; the climate models of the
- *  same paper give it an ocean frozen over but for a patch under the star. It is taken to be locked to its star, as
- *  the paper takes it, so the star stands still in its sky: at 51° up, as on every world here, the place is 39° from
- *  the point under the star, on the ice.
+ *  same paper give it, with air like Earth's, a snowball with a "bull's-eye" ocean about 4000 km across under the
+ *  star (the paper's press release, as eurekalert and sciencedaily give it, and Wikipedia; the paper not read). It
+ *  is taken to be locked to its star, as the paper takes it, so the star stands still in its sky. Since 2026-12-14,
+ *  as the user chose, the courses are on snowy islands at the icy edge of that ocean, 2000 km from the point under
+ *  the star: 10.4° round a body of 11,034 km radius, so the star stands 79.6° up (render/light.ts: Place.sunUp).
+ *  Until then they were 39° from that point, on the ice, with the star 51° up as on every world here.
  *  Its air is not known: JWST's transits rule out air rich in hydrogen, and hint at nitrogen at 2.3σ (Cadieux et al.
  *  2024, ApJL 970, L2), but do not rule out none. Ice in sunlight in vacuum would not last (at 250 K its vapour
  *  pressure is 76 Pa), so ice speaks for some air. Here it is the air of the paper's models, 1 bar of nitrogen (their
  *  400 ppm of carbon dioxide is left out): an assumption. NIST's density for nitrogen at 1 bar and 250 K is
- *  1.3488 kg/m³ (the NIST Chemistry WebBook, Span et al. 2000). No oxygen: outside a dome only the electric car runs.
- *  The temperature is an assumption too: the star gives that place 455 W/m² (0.43 of the light Earth gets, Cadieux
- *  et al. 2024a, at 39° from the vertical), and snow that takes in half of it, as snow does of a red dwarf's light,
- *  most of which is near infrared, where snow absorbs, comes to 252 K. Neither the air's warming nor the heat that
- *  it carries to the night side is known: 250 K, −23 °C. */
+ *  1.26255 kg/m³ at 267 K (the NIST Chemistry WebBook, Span et al. 2000, read on 2026-12-14; 1.3488 at 250 K before
+ *  then). No oxygen: outside a dome only the electric car runs. The temperature is an assumption too: the star gives
+ *  that place 576 W/m² (0.43 of the light Earth gets, Cadieux et al. 2024a, at 10.4° from the vertical), and snow
+ *  that takes in half of it comes to 267 K. Half is chosen: snow and ice reflect far less of a red dwarf's light,
+ *  most of which is near infrared, where they absorb, than of the Sun's (Joshi & Haberle 2012, Astrobiology 12, 3;
+ *  Shields et al. 2013, Astrobiology 13, 715: their abstracts, read on 2026-12-14). Neither the air's warming nor the
+ *  heat that it carries to the night side is known: 267 K, −6 °C, a little colder than sea water freezes, as it is
+ *  at the edge of the ice. Until 2026-12-14, 455 W/m² at 39° gave 252 K, taken as 250 K. */
 export const LHS_1140_B: Environment = Object.freeze({
-  id: 'lhs1140b', name: 'LHS 1140 b', gravity: GM_EARTH * 5.60 / (1.730 * R_EARTH) ** 2, airDensity: 1.3488, oxygen: 0, temperature: 250, land: LHS_1140_B_LAND,
+  id: 'lhs1140b', name: 'LHS 1140 b', gravity: GM_EARTH * 5.60 / (1.730 * R_EARTH) ** 2, airDensity: 1.26255, oxygen: 0, temperature: 267, land: LHS_1140_B_LAND,
 });
 export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN, LHS_1140_B];
 

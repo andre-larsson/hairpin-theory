@@ -46,6 +46,8 @@ export interface Place {
   ground: Vec3;
   /** Earth's sky has clouds in it. */
   clouds: boolean;
+  /** How high its star stands by day, rad, where that is not SUN's 51°: on LHS 1140 b, where it stands still. */
+  sunUp?: number;
   /** What a storm of dust adds to its air (the weather 'dust': sim/environment.ts); none: it has no such storm. */
   storm?: Air;
   /** Its night: the light of the brightest thing in its night sky on level ground, lux, and how large that thing's
@@ -128,13 +130,14 @@ const MARS_STORM: Air = {
 // with opacity ~0.5", with their tops no higher than 10 to 14 km (Rodriguez et al. 2018, Nature Geosci. 11, 727, read
 // in the authors' copy). Under a haze of 8 that is half a hundredth more of extinction over 10 km: from the road it
 // would not show, so Titan has no storm here (sim/environment.ts: NO_DUST).
-// LHS 1140 b: 1 bar of nitrogen at 250 K under 18.33 m/s² (an assumption: see sim/environment.ts). Molecules scatter
+// LHS 1140 b: 1 bar of nitrogen at 267 K under 18.33 m/s² (an assumption: see sim/environment.ts). Molecules scatter
 // in proportion to how many stand over a square metre, p/g: 1000 hPa over 18.33 m/s² against Hansen & Travis's
 // 1013.25 hPa over 9.80665 m/s², 0.53 of Earth's. Nitrogen is taken to scatter as much per kilogram as Earth's air,
-// four fifths of which it is (an assumption). The height is RT/Mg, 4.05 km. No dust or haze is known: none.
+// four fifths of which it is (an assumption). The height is RT/Mg, 4.32 km (4.05 km at 250 K, until 2026-12-14). No
+// dust or haze is known: none.
 const LHS_1140_B_AIR: Air = {
   tau: RGB_UM.map(um => rayleigh(um) * (1000 / 18.33) / (1013.25 / 9.80665)) as Vec3, albedo: [1, 1, 1], g: [0, 0, 0],
-  height: 8.314462618 * 250 / (0.0280134 * 18.33),
+  height: 8.314462618 * 267 / (0.0280134 * 18.33),
 };
 
 // What the land reflects. Moon: normal albedo 6-10% in the maria and 12-18% in the highlands at 0.55 µm (the review in
@@ -155,7 +158,7 @@ export const PLACES: Record<string, Place> = {
   titan: { au: 9.58, radius: 2.5747e6, air: TITAN_AIR, ground: [0.17, 0.15, 0.12], clouds: false, night: { lux: 0.00002, disc: 0 } },
   // LHS 1140 b (sim/environment.ts): an M4.5 dwarf of 3096 ± 48 K and 0.2159 ± 0.0030 the Sun's radius, 0.0946 ±
   // 0.0017 AU away (Cadieux et al. 2024, ApJL 960, L3); the planet's radius 1.730 Earth radii. Snow everywhere.
-  lhs1140b: { au: 0.0946, star: { temperature: 3096, radius: 0.2159 }, radius: 1.730 * 6.3781e6, air: LHS_1140_B_AIR, ground: [0.8, 0.8, 0.8], clouds: false },
+  lhs1140b: { au: 0.0946, star: { temperature: 3096, radius: 0.2159 }, radius: 1.730 * 6.3781e6, air: LHS_1140_B_AIR, ground: [0.8, 0.8, 0.8], clouds: false, sunUp: 79.6 * DEG },
 };
 /** The place of a world: its own; for a world of the driver's own (sim/environment.ts: ownWorld), the place of the
  *  world it is made from, with the air that it has. What scatters is taken to be mixed through the air as it is in the
@@ -194,6 +197,8 @@ const over = (elevation: number, from: Vec3): Vec3 => { const h = Math.hypot(fro
 /** A low sun, 7° up where the sun stands by day (a winter morning: chosen), and the full moon at night, 40° up in the
  *  south-west (chosen). */
 export const LOW_SUN: Vec3 = over(7 * DEG, SUN), MOON_DIR: Vec3 = over(40 * DEG, [-0.42, 0, 0.46]);
+/** Where a place's sun stands by day: SUN, or as high as the place's own (Place.sunUp) from the same way. */
+export const dayOf = (place: Place): Vec3 => place.sunUp === undefined ? SUN : over(place.sunUp, SUN);
 /** A layer of water droplets over the place, a cloud or a fog: its optical depth, single-scattering albedo and
  *  asymmetry, the same in every channel, as droplets far larger than the light's wavelength are grey. */
 export interface Layer { tau: number; w: number; g: number }
@@ -378,7 +383,7 @@ export interface LightOptions {
  *  road in the lamps' light. The sky has no clouds of its own under an overcast or in fog. Dust is the place's storm
  *  (Place.storm) in its air: where the place has none, a clear sky. */
 export function lightIn(place: Place, c: Conditions | undefined, opt: LightOptions = {}): Lighting {
-  const dir = c?.hour === 'low' ? LOW_SUN : c?.hour === 'night' ? MOON_DIR : SUN;
+  const dir = c?.hour === 'low' ? LOW_SUN : c?.hour === 'night' ? MOON_DIR : dayOf(place);
   const o: LightOptions = c?.weather === 'rain' ? { ...opt, layer: RAIN_CLOUD, haze: KOSCHMIEDER / RAIN_VISIBILITY }
     : c?.weather === 'fog' ? { ...opt, layer: { tau: KOSCHMIEDER / FOG_VISIBILITY * FOG_DEPTH, w: 1, g: DROPLET_G }, haze: KOSCHMIEDER / FOG_VISIBILITY }
     : c?.weather === 'dust' && place.storm ? { ...opt, dust: place.storm } : opt;

@@ -32,10 +32,10 @@ import { rng, type Vec3 } from '../sim/util.ts';
 
 /** A gas as dust moves through it: its viscosity, Pa s, and its molar mass, kg/mol. The viscosities are those of
  *  src/audio/air.ts (the layers keep them apart): Earth's air at 20 °C, the carbon dioxide of Mars at 240 K, the
- *  nitrogen of Titan at 94 K and of LHS 1140 b at 250 K (NIST Chemistry WebBook). */
+ *  nitrogen of Titan at 94 K and of LHS 1140 b at 267 K (NIST Chemistry WebBook). */
 export const DUST_GASES: Readonly<Record<string, { viscosity: number; molar: number }>> = {
   earth: { viscosity: 1.81e-5, molar: 0.028965 }, mars: { viscosity: 1.209e-5, molar: 0.04401 },
-  titan: { viscosity: 6.59e-6, molar: 0.028014 }, lhs1140b: { viscosity: 1.5499e-5, molar: 0.028014 },
+  titan: { viscosity: 6.59e-6, molar: 0.028014 }, lhs1140b: { viscosity: 1.63324e-5, molar: 0.028014 },
 };
 const R_GAS = 8.314462618;
 

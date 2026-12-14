@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import {
   FOG_VISIBILITY, KOSCHMIEDER, LAMP_CD, LAMP_SPREAD, LOW_SUN, MARS_STORM_TAU, MARS_STORM_VISIBILITY, MOON_DIR, MOON_LUX, NIGHT_WHITE_LUX, PLACES, RAIN_VISIBILITY, SUN,
   lampLux, lightAt, lightIn,
-  luminance, type Lighting,
-} from '../src/render/light.ts';
+  luminance, dayOf, type Lighting, } from '../src/render/light.ts';
 import { DROP_FALL, RAIN_BELOW, RAIN_HALF, RAIN_TALL, SHUTTER, createRain, stepRain } from '../src/render/rain.ts';
 import type { Vec3 } from '../src/sim/util.ts';
 
@@ -15,11 +14,17 @@ const close = (a: number, b: number, rel: number, what: string): void => assert.
 const level = (L: Lighting): Vec3 => [0, 1, 2].map(c => L.sun[c]! * L.sunDir[1] + L.sky[c]!) as Vec3;
 const earth = PLACES.earth!, air = earth.air!;
 
-test('a clear day is the light as it was, on every world and under a dome', () => {
+test('a clear day is the light as it was, on every world and under a dome, with the sun where the place has it', () => {
   for (const place of Object.values(PLACES)) for (const opt of [{}, { dome: true }, { snow: true }, { bare: true }]) {
-    assert.deepEqual(lightIn(place, undefined, opt), lightAt(place, SUN, opt));
-    assert.deepEqual(lightIn(place, { weather: 'clear', hour: 'day' }, opt), lightAt(place, SUN, opt));
+    assert.deepEqual(lightIn(place, undefined, opt), lightAt(place, dayOf(place), opt));
+    assert.deepEqual(lightIn(place, { weather: 'clear', hour: 'day' }, opt), lightAt(place, dayOf(place), opt));
   }
+  // SUN on every world but LHS 1140 b, whose star stands 79.6° up (90° less 2000 km over its radius of 1.730 Earth's),
+  // from the same way
+  for (const [id, place] of Object.entries(PLACES)) if (id !== 'lhs1140b') assert.equal(dayOf(place), SUN, id);
+  const star = dayOf(PLACES.lhs1140b!), up = 90 - 2000e3 / (1.730 * 6.3781e6) * 180 / Math.PI;
+  assert.ok(Math.abs(Math.asin(star[1]) * 180 / Math.PI - up) < 0.05, 'how high: ' + Math.asin(star[1]) * 180 / Math.PI); close(Math.hypot(...star), 1, 1e-12, 'a unit vector');
+  close(Math.atan2(star[0], star[2]), Math.atan2(SUN[0], SUN[2]), 1e-12, 'the way');
 });
 
 test('fog: a black object at the visibility keeps 2% of its contrast (Koschmieder), and no shadow is cast', () => {
@@ -79,7 +84,7 @@ test('a storm of dust: the optical depth and the visibility that were measured o
   // at night the storm is over the night's light, at the lamps' exposure; a place with no storm keeps its clear sky
   const night = lightIn(mars, { weather: 'dust', hour: 'night' }), clearNight = lightIn(mars, { weather: 'clear', hour: 'night' });
   assert.equal(night.exposure, clearNight.exposure); assert.equal(night.lamps, clearNight.lamps); assert.ok(level(night)[0] < level(clearNight)[0]);
-  for (const id of ['earth', 'moon', 'titan', 'lhs1140b']) assert.deepEqual(lightIn(PLACES[id]!, DUST), lightAt(PLACES[id]!, SUN), id);
+  for (const id of ['earth', 'moon', 'titan', 'lhs1140b']) assert.deepEqual(lightIn(PLACES[id]!, DUST), lightAt(PLACES[id]!, dayOf(PLACES[id]!)), id);
 });
 
 test('a low sun\'s beam crosses more air, and is redder by Beer-Lambert', () => {
