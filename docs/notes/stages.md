@@ -657,7 +657,9 @@ a banner 4.8 by 1.2 m on each face, SPLIT 1 or SPLIT 2 in the start's lime on sl
   gates' posts stop a car and are part of the stage (`st.gates`, obstacles pushed before the rest); arches there would
   have moved everything placed after them. The arches are a mesh of their own, as the reference records the gates'.
 - On every world and under every dome, as the start and finish are, the other way and in a sprint (where the stage's
-  own start and finish are); on a test track of a road too, and none on open ground, where no split is taken.
+  own start and finish are), and on the courses on a world's landforms; on a test track of a road too, where the race
+  takes splits as on a stage (the strip's at 400 and 800 m from its start line, which the lessons on it may pass), and
+  none on open ground, where no split is taken.
 - Nothing keeps clear of the arches, and nothing had to: measured with a scratch script, at 1.2 m beyond the edge no
   obstacle, wall, thing beside the road (a post, a pole, a snow pole, a sign) or crowd stands within the tube and a
   margin of a foot, no side road and no other leg of the road is there, and the ground is within 1 m of the road's,
@@ -668,10 +670,14 @@ a banner 4.8 by 1.2 m on each face, SPLIT 1 or SPLIT 2 in the start's lime on sl
 - `test/arches.test.ts`: the autopilot through NORTH CUT, the other way, RIDGE ROAD's sprint and CRATER RING, the car
   crossing each arch's line in the tick of its split; the banners at their splits over the road, each the split's row
   of the texture, and every triangle of the tube facing out; none on open ground; nothing in a foot on every course
-  both ways on Earth and the Moon. It fails with the splits at thirds of the road's length, the banners' rows
-  swapped, the legs 3.5 m out, or the tube wound inward.
+  both ways on Earth and the Moon, and on CRATER RIM and DUNE CORRIDOR both ways on their worlds. It fails with the
+  splits at thirds of the road's length, the banners' rows swapped, the legs 3.5 m out, or the tube wound inward.
 - The menu's pictures with an arch in view taken again: CRATER RING and BASALT YARD on every world (the arch 167 and
-  33 m ahead). FROST LINE and SWITCHBACKS have one 500 m ahead of theirs, behind trees, and were not changed.
+  33 m ahead). FROST LINE and SWITCHBACKS have one 500 m ahead of theirs, CRATER RIM 533 m and DUNE CORRIDOR 800 m:
+  out of sight in FROST LINE's on Earth and the Moon, SWITCHBACKS' on Earth and CRATER RIM's (taken again or looked
+  at), and those pictures were not changed; the others of those courses (the other worlds, the weathers and hours)
+  stand at the same place on the same road and were not looked at.
 - Seen in headless Chrome at 1280×720: FROST LINE's first arch from 80 and 20 m and from the side at 5 m, NORTH CUT's
-  from 100 m, RIDGE ROAD's on the Moon from 70 m (olive in the Moon's light), and the new menu pictures beside the old.
+  from 100 m, RIDGE ROAD's on the Moon from 70 m (olive in the Moon's light), the tarmac strip's from 110 m, and the
+  new menu pictures beside the old.
   Not seen: at night, in fog or rain, from the cockpit, in a replay.

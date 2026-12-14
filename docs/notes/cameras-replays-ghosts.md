@@ -142,7 +142,7 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
 
 Measured (a scratch script that drives a race with the autopilot at 0.9 of the pace and moves the arm, the neck
 and the shake at 144 and 60 frames a second, with the ticks at 60, as the page does), with the arm and the shake of
-the second ask: on NORTH CUT on Earth landings from 2.9, 3.4, 3.7, 5.3 and 6.5 m/s straight down (1.0, 2.3, 2.4,
+the second ask, before the arm was made stiffer along the heading on 2026-12-14: on NORTH CUT on Earth landings from 2.9, 3.4, 3.7, 5.3 and 6.5 m/s straight down (1.0, 2.3, 2.4,
 3.9 and 6.2 m/s into the ground) dip the arm 38, 50, 61, 72 and 80 cm, it bounces back up 25 to 43 cm, and they
 shake the camera at 0.32, 0.76, 0.80, 1 and 1 (the picture turned by 0.10, 0.58, 0.64, 1 and 1 of the most); the
 eye moves 32, 35, 40, 57 and 60 mm (at its stop). On the ground the arm leans 25 cm as the car corners and brakes

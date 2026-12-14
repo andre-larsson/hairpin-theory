@@ -25,7 +25,9 @@ second, a frame's length on average and at its longest, the page's own work in a
 the step, the sound's numbers and the drawing as the processor hands it to the graphics card, which may go on drawing
 after), and the frames drawn a second (none is drawn when nothing moves, so behind a still screen that is 0 while the
 frames go on). A frame that comes a second or more after the last (a tab in the background) starts the window again.
-The screen's refresh caps the frames a second; the work against a frame's length says how much is spare. It reads
+The screen's refresh caps the frames a second. The work counts the processor only: few frames a second with little
+work in each means the drawing on the graphics card holds the page back, and frames at the refresh with work near
+their length mean the processor does. `?fps` stays in the address when START writes the choice into it. It reads
 the frame's time that the browser gives, not the frame loop's step, which stops at 0.1 s. The page gives the last
 window's figures in `window.hairpin.frames()`, with whether the meter is shown.
 
@@ -33,7 +35,7 @@ window's figures in `window.hairpin.frames()`, with whether the meter is shown.
 16 ms ones; half of them drawn; the next window of its own frames only; a pause). Seen in headless Chrome at
 1280×720 and 390×844: driving, in the testing mode beside the panel, and over the menu's home, where the menu's
 camera goes round the car and every frame is drawn. Headless Chrome draws in software: 2 to 5 frames a second with
-4 to 5 ms of work in a frame, the rest the drawing that follows the frame loop. Not seen on a graphics card.
+4 to 5 ms of work in frames of 200 to 500 ms: the drawing is what holds it back there. Not seen on a graphics card.
 
 ## The steering chain (step 9)
 

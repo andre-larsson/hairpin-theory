@@ -4,9 +4,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EARTH, MOON } from '../src/sim/environment.ts';
+import { EARTH, MOON, WORLDS } from '../src/sim/environment.ts';
 import { autoDrive, type Input } from '../src/sim/physics.ts';
-import { COURSES, DOME_STAGES, STAGES, groundAt, otherWay, projectStage, roadAt, sprintOf, type Ground, type Projection, type Stage } from '../src/sim/stage.ts';
+import { COURSES, DOME_STAGES, LAND_STAGES, STAGES, groundAt, otherWay, projectStage, roadAt, sprintOf, type Ground, type Projection, type Stage } from '../src/sim/stage.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { generateStage, wallGap } from '../src/sim/world.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
@@ -69,10 +69,12 @@ test('an arch is drawn at its split, its banner the split\'s and its tube facing
   assert.deepEqual(splitsOf(strip), thirds(strip), 'a test track of a road has its splits');
 });
 
-test('nothing beside the road stands where an arch\'s feet are, on every course both ways, on Earth and the Moon', () => {
+test('nothing beside the road stands where an arch\'s feet are, on every course both ways, on Earth and the Moon, and on the landforms', () => {
   const tmp = {} as Ground;
   let feet = 0;
-  for (const land of [EARTH.land, MOON.land]) for (const base of COURSES) for (const def of [base, otherWay(base)]) {
+  const runs = [EARTH.land, MOON.land].flatMap(land => COURSES.map(base => ({ land, base })))
+    .concat(LAND_STAGES.map(base => ({ land: WORLDS.find(w => w.id === base.world)!.land, base })));
+  for (const { land, base } of runs) for (const def of [base, otherWay(base)]) {
     const st = generateStage(def, land), o = st.obst.list;
     for (const s of thirds(st)) for (const side of [-1, 1]) {
       const q = roadAt(st, s), d = side * (q.hw + ARCH_OUT), x = q.x - q.tz * d, z = q.z + q.tx * d, at = `${land.id} ${def.id} at ${s.toFixed(0)} m, ${side < 0 ? 'left' : 'right'}`;
@@ -85,5 +87,5 @@ test('nothing beside the road stands where an arch\'s feet are, on every course 
       feet++;
     }
   }
-  assert.equal(feet, 2 * COURSES.length * 2 * 2 * 2);
+  assert.equal(feet, (2 * COURSES.length + LAND_STAGES.length) * 2 * 2 * 2);
 });

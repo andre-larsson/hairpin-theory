@@ -589,6 +589,9 @@ nothing in sim or game changed, and the reference is as it was.
   tire tracks less dark", and every strength became 0.6 of what it was: gravel 0.4, snow 0.28, grass 0.3, rubber and
   a rut 0.5 before. The quads are blended over each other, so a rear wheel in a front wheel's mark darkens it again:
   a slide's mark on gravel takes 1 − (1 − 0.24)² = 0.42 of the light, where it took 0.64, and a rolling wheel's 0.12.
+  Seen in headless Chrome before and after, the autopilot from 600 m looking back: on NORTH CUT's gravel two faint
+  lines where they were dark, on FROST LINE's snow two lines still, fainter, and on the Moon's regolith lighter
+  grooves. Not seen: rubber on tarmac (the autopilot lays none).
 - Ruts in a soil, since 2026-12-12: the user found the wheels rolling over the regolith under the Moon's dome as over a
   road. They were drawn sunk as far as the physics sinks them (the wheel hangs from the body, which sits lower by it),
   but 3 cm on the Moon is little against a dark tyre on dark ground, and the ground's bumps (5 cm, `rough`) are in the
