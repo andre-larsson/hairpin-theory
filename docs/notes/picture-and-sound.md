@@ -69,6 +69,19 @@ no darker at a grazing view); the lamps (the brake lights, the dome's lamps on T
 world's exposure, where a lamp of a fixed luminance would stand out more in a dim light; the gloss mirrors the sky
 without the haze near the sun, and does not know what hides the sky from it.
 
+## No picture when nothing moves
+
+Since 2026-12-11 (`docs/PLAN.md`, A: paused or in the background, the page kept a processor busy). The frame drew the
+whole scene at the display's rate while nothing moved. Now a picture that would come out as the last did is not drawn
+again (`draw` in `src/main.ts`: paused, behind a screen over a run, a replay that is stopped), and behind the menu the
+camera stops going round the car while the window is not the one in use. The parked car after the result stands
+still, and a replay that plays stops, while the window is not the one in use (`leave`, `away`). The audio is
+suspended while paused (`state` in `src/audio/sound.ts`). The smoke counts the pictures drawn while paused
+(`window.hairpin.draws()`): none in 0.6 s. Measured in headless Chrome, which draws in software on every core, over
+20 s (`tools/shot.mjs --busy`): driving, 979% of a processor; paused before the change, 989%; paused after, 15%; the
+menu with the window in use, 989%, and not in use, 15%. Not measured: the user's Chrome with a graphics card, and the
+page hidden after the result (not reached in headless Chrome in the time given).
+
 ## Conditions: rain, fog, night, a low sun, dust
 
 Rain, fog, night with lamps and a low sun on Earth; dust that falls as a thrown stone where there is no air and hangs

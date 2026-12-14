@@ -56,7 +56,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - `reference.md`: what the reference holds and how it is recorded, the determinism findings as measured, the accuracy tests, and the validation against real cars and the literature (a draft).
 - `cars-and-worlds.md`: the rules for the environment and the vehicle, the four cars, what was measured on each world, LHS 1140 b, and a stage, a world and a car of the driver's own.
 - `driving.md`: tyre lag and the heap, reaction torque, the centre of pressure and the wing, damage by part, grip along the road, the soils, grass, the tyres' heat and the battery, the brakes' and motors' heat, cold and the battery's pack, where a wheel meets the ground.
-- `picture-and-sound.md`: the light of each world, rain, fog, night, a low sun, a storm of dust, the dust the wheels throw, the look of loose ground and the wheels' marks, the land of each world, the road's edge, the sound.
+- `picture-and-sound.md`: the light of each world, no picture when nothing moves, rain, fog, night, a low sun, a storm of dust, the dust the wheels throw, the look of loose ground and the wheels' marks, the land of each world, the road's edge, the sound.
 - `stages.md`: the domes, the mountain stage, more in the road and jumps, each stage the other way, the stage of the day, courses on a world's landforms.
 - `game.md`: the choice and its address, a rally and the rallies whose stages fix their world, the rivals, the driver's setup, the assists, the driving school.
 - `hud.md`: the HUD and the brief, what each shows and when, the keys by the device, and what was seen.
@@ -68,7 +68,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 ## To do
 
-- The plan from the user's playtest of 2026-12-09, in order, with what each step touches: `docs/PLAN.md`. Start a step when the user says so. The requests of the playtests of 2026-12-11 (A to I there) and 2026-12-12 (J to U) are done in turn; the scenery asked for on 2026-12-14 (houses, fences, spectators, zones: V to Z) is next.
+- The plan: `docs/PLAN.md`, with what each step touches. Open: the scenery asked for on 2026-12-14 (houses, fences, spectators, zones: V to Z) and steps 2, 3, 5, 6, 7 and 8 left from the playtest of 2026-12-09; then the user's decisions, what is still to test, and what is done (1 to 16, A to U). Start a step when the user says so.
 - Light adaptation, as the user asked on 2026-12-07: the exposure (`lightAt` in `light.ts`) adapts to the light's brightness and not to its colour, so snow under LHS 1140 b's star is tan and Titan's light is orange. An eye adapts to the colour too (von Kries). To decide: how far, whether it comes in over time, and on which worlds. The light's numbers stay physical; the adaptation belongs in the last step, where the picture is made.
 - What each note lists under "not done" or "limits".
 
