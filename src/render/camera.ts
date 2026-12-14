@@ -86,9 +86,17 @@ export const SHAKE = {
   hit: 30,
   /** The change beyond it that shakes the camera fully, m/s. */
   hitFull: 6,
-  /** A landing after more than this in the air, s, shakes it by the speed at which the car came down into the ground
-   *  over `landFull`, m/s (measured, across the ground: 1 to 6 m/s on Earth's jumps, up to 1.3 on the Moon's). */
-  flight: 0.15, landFull: 3,
+  /** A landing after more than this in the air, s, shakes it by `land` at most, less as the speed at which the car
+   *  came down into the ground is less: by 1 − e^(−speed / `landSpeed`) of it (`landShake`). Measured, across the
+   *  ground: 1 to 10 m/s on Earth's jumps, up to 2.5 m/s on the Moon's. Until 2026-12-14 it was the speed over 3 m/s,
+   *  so a landing from 3 m/s up shook fully; the user asked then to "reduce camera shakes for jumps, especially large
+   *  jumps": a landing at 1 m/s turns the picture by 0.08 of the angles (it was 0.11), at 2.4 m/s by 0.23 (0.64), at
+   *  4 m/s and more by 0.31 to 0.36 (1). */
+  flight: 0.15, land: 0.6, landSpeed: 1.5,
+  /** For this long after a landing, s, the change of velocity along the ground's normal is not a hit: it is the
+   *  landing's own (the springs taken up, a bottoming out of 5 to 80 g), which the landing has shaken for. A change
+   *  across the ground (a tree, a rock) is a hit still. */
+  settle: 0.4,
   /** It dies down by this share of the whole a second: from the fullest, in a second. */
   decay: 1,
   /** At its fullest, the picture turns by up to these, rad: to the right, up, and about the way it looks. */
@@ -152,23 +160,31 @@ export function swayAlong(m: Mount, vel: Vec3, axes: readonly [Vec3, Vec3, Vec3]
 /** How strong the shake is, of 1 (`trauma`), the time that the noise is read at (`clock`), s, and what it reads of
  *  the car: its velocity at the last frame, and of the flight it is in, the longest that it has been in the air and
  *  its velocity then. */
-export interface Shake { trauma: number; clock: number; was: Vec3; flown: number; fall: Vec3 }
-export const shakeAt = (vel: Vec3): Shake => ({ trauma: 0, clock: 0, was: [vel[0], vel[1], vel[2]], flown: 0, fall: [0, 0, 0] });
+export interface Shake { trauma: number; clock: number; was: Vec3; flown: number; fall: Vec3; settle: number; normal: Vec3 }
+export const shakeAt = (vel: Vec3): Shake => ({ trauma: 0, clock: 0, was: [vel[0], vel[1], vel[2]], flown: 0, fall: [0, 0, 0], settle: 0, normal: [0, 1, 0] });
+/** How much a landing at `speed` into the ground, m/s, shakes the picture, of 1. */
+export const landShake = (speed: number): number => SHAKE.land * (1 - Math.exp(-Math.max(0, speed) / SHAKE.landSpeed));
 /** Moves the shake on by a frame of `dt` seconds in which the car came to `car`; `ground` gives the way the ground
  *  faces under the car, a unit vector, and is asked at a landing only. A hit is the change of velocity in the frame
  *  beyond what `SHAKE.hit` gives in it, or in a tick where the frame is shorter: the ticks come 60 times a second, and
  *  at 144 frames a second a tick's whole change falls in one frame. A landing is the frame where the car has a wheel
  *  on the ground again after a flight, and it shakes by the speed into the ground: across the ground, as the car
- *  leans in the air, and a landing on a slope that falls away is soft. The velocity is read where the car had been
+ *  leans in the air, and a landing on a slope that falls away is soft. For `SHAKE.settle` after it, a change of
+ *  velocity along the ground's normal there is the landing's and not a hit. The velocity is read where the car had been
  *  in the air the longest, and not at the last frame, as a replay draws a frame between two ticks partway from one to
  *  the other. As the arm's, a frame of no seconds moves nothing, and what happened in it is let go. */
 export function jolt(sh: Shake, car: Pick<Seen, 'vel' | 'air'>, dt: number, ground: () => Vec3): void {
-  const v = car.vel, dv = Math.hypot(v[0] - sh.was[0], v[1] - sh.was[1], v[2] - sh.was[2]);
+  const v = car.vel, d: Vec3 = [v[0] - sh.was[0], v[1] - sh.was[1], v[2] - sh.was[2]];
   sh.was = [v[0], v[1], v[2]];
   let add = 0;
   if (car.air > 0) { if (car.air >= sh.flown) { sh.flown = car.air; sh.fall = [v[0], v[1], v[2]]; } }
-  else if (sh.flown > 0) { if (sh.flown > SHAKE.flight && dt > 0) add += Math.max(0, -vdot(sh.fall, ground())) / SHAKE.landFull; sh.flown = 0; }
+  else if (sh.flown > 0) {
+    if (sh.flown > SHAKE.flight && dt > 0) { const n = ground(); add += landShake(-vdot(sh.fall, n)); sh.settle = SHAKE.settle; sh.normal = n; }
+    sh.flown = 0;
+  }
   if (!(dt > 0)) return;
+  let dv = Math.hypot(d[0], d[1], d[2]);
+  if (sh.settle > 0) { const k = vdot(d, sh.normal); dv = Math.hypot(d[0] - k * sh.normal[0], d[1] - k * sh.normal[1], d[2] - k * sh.normal[2]); sh.settle -= dt; }
   add += Math.max(0, dv - SHAKE.hit * Math.max(dt, STEP)) / SHAKE.hitFull;
   sh.trauma = Math.min(1, Math.max(0, sh.trauma - SHAKE.decay * dt) + add);
   sh.clock += dt;

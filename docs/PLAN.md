@@ -61,7 +61,6 @@ What each step must keep:
 The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
 chose. Still open of it, each a commit of its own, in this order:
 
-- **AG.** Less shake on landings, the large ones above all [look].
 - **AH.** On a world with no air, small signs beside the road at the splits instead of the arches [look].
 - **AI.** The domes' glass clear, with the world's sky through it [look].
 - **AJ.** LHS 1140 b's courses on islands at the edge of the ocean that its star keeps open [driving], with the sea
@@ -126,6 +125,9 @@ What was found and measured in each is in the note named.
 - **AF.** A reset costs 10 s, where it cost 5 [driving], 2026-12-14: `RESET_PENALTY`; a spectator's 15 s as it was.
   The reference recorded again: only the trouble race's penalties, splits and result moved, by 5 s a reset, and the
   car drove as it did; v19.
+- **AG.** Less shake on landings [look], 2026-12-14: a landing shakes by 0.6 × (1 − e^(−v / 1.5 m/s)) and its
+  bottoming out is no hit, so the large ones turn the picture by a third of the angles at most, where they turned it
+  fully (`cameras-replays-ghosts.md`, Less shake on landings).
 
 ### The scenery, asked for on 2026-12-14
 

@@ -100,14 +100,17 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
     1.4 g on Mars and 1.1 g on the Moon; 3.6 g on LHS 1140 b's
     RIDGE ROAD, over 3 g in 10 ticks of 15 549, for a strength of 0.016 at the most (the picture turns by its
     square, nothing). Hits into trees are 10 to 120 g in a tick, and shake the camera fully from about 8 m/s.
-  - A landing is the frame where the car has a wheel on the ground after more than 0.15 s in the air. It adds the
-    speed at which the car came down into the ground, across it, over 3 m/s (`SHAKE.landFull`): across the ground
+  - A landing is the frame where the car has a wheel on the ground after more than 0.15 s in the air. It adds
+    0.6 × (1 − e^(−v / 1.5 m/s)) for the speed v at which the car came down into the ground, across it
+    (`landShake`, `SHAKE.land` and `SHAKE.landSpeed`; see Less shake on landings, below): across the ground
     because a car pitches nose down in the air and lands on a slope that falls away, so that its fall straight down
     says little (FROST LINE: down at 4.2 m/s and 0.0 m/s across the car's floor, 1.9 m/s across the ground). The
     way the ground faces is taken from its height a metre to each side of the car (`groundFacing`), at the landing
     only. The velocity is the one where the car had been in the air the longest, as a replay draws a frame partway
     between two ticks, and the frame before it lands may be partway into the landing. A hard landing that bottoms
-    out is also a hit (5 to 80 g), and adds to it.
+    out is a change of 5 to 80 g along the ground's normal; for 0.4 s after a landing (`SHAKE.settle`) such a change
+    is the landing's and not a hit, and only the change across the ground counts. Until 2026-12-14 it was a hit too
+    and added to the landing's.
   - It is read from the same velocity as the arm, so a replay and the film shake as the race did: a landing as hard,
     and a hit less where the screen shows more frames than there are ticks, as a replay spreads a tick's change over
     the frames between two ticks and each frame is allowed its 3 g (at 144 frames a second, a hit of 4 m/s shakes at
@@ -172,6 +175,36 @@ cabin the dashboard and the roof's bar rolled, nothing of the cabin cut by the n
 the car came down elsewhere, so it shows little. `npm run smoke` ran clean. The trailer (`node tools/film.mjs --preview 15`): its
 chase scene on LHS 1140 b at 9.5 and 10.5 s, the car framed as before and the picture level. Not looked at: either in motion (a still cannot show a
 shake or a swing), a real tree hit in the browser, the angles and the strengths by eye: they are to be tuned.
+
+### Less shake on landings
+
+As the user asked on 2026-12-14 ("reduce camera shakes for jumps, especially large jumps"). Until then a landing added
+its speed into the ground over 3 m/s, so every landing from 3 m/s up shook fully, and its bottoming out (a change of
+up to 80 g along the ground's normal) added a hit on top. Now a landing adds 0.6 × (1 − e^(−v / 1.5 m/s)): it nears
+0.6 and never reaches it (chosen). For 0.4 s after a landing, a change along the ground's normal there is not a
+hit (chosen: a car's springs take a landing up in a fifth of a second). A change across the ground in that time, such
+as a tree or a rock, is a hit still. The picture turns by the square of the strength, so the large landings turn it by
+a third of the angles at most, where they turned it fully.
+
+Measured with a scratch script: the autopilot at 0.9 in the four-wheel-drive car on Earth and the electric car on the
+Moon, the shake stepped at 60 frames a second, and the strongest shake within a second of each landing.
+
+| Landing | speed into the ground | before | after |
+|---|---|---|---|
+| NORTH CUT, 47 s (0.88 s in the air) | 6.2 m/s | 1 | 0.59 |
+| NORTH CUT, 95 s | 2.4 m/s | 0.80 | 0.48 |
+| NORTH CUT, 211 s | 3.9 m/s | 1 | 0.55 |
+| NORTH CUT, 270 s | 1.0 m/s | 0.32 | 0.28 |
+| JUMPS (gravel), the six | 1.7 to 9.9 m/s | 0.55, then 1 five times | 0.40 to 0.60 |
+| NORTH CUT on the Moon, six | 0.5 to 2.5 m/s | 0.16 to 0.82 | 0.17 to 0.48 |
+
+Their squares, the share of the angles that the picture turns by: from 1 to 0.35 on the large ones, from 0.64 to 0.23
+at 2.4 m/s, and from 0.10 to 0.08 at 1 m/s. On the test track's two last jumps (8.4 and 9.9 m/s) the bottoming out
+alone had shaken fully. `test/camera.test.ts`: a landing shakes by the law written out again (on flat ground, onto a
+slope, in a replay). A large landing (1.5 s in the air, 10 m/s, stopped in a tick) shakes by the law alone. A hit
+across the ground 0.2 s after it shakes as a hit. A stop along the normal after 0.4 s is a hit again. Three errors put
+in on purpose each failed a test: no settle, a settle that never ends, and `landSpeed` 1.6. Not looked at in motion:
+a picture holds no shake. The arm's dip at a landing is as it was (The arm, the neck and the shake).
 
 ### The field of view
 

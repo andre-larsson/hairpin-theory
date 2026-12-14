@@ -381,6 +381,8 @@ test('the way the ground faces under the car: across the road as it climbs and f
 
 test('a hit or a hard landing shakes the picture, and driving does not, at 30, 60 and 144 frames a second', () => {
   const g = 9.81, most = 2.9 * g;
+  // a landing at a speed into the ground shakes by SHAKE.land at most, nearing it as 1 − e^(−speed / landSpeed)
+  const byLaw = (speed: number): number => SHAKE.land * (1 - Math.exp(-speed / SHAKE.landSpeed));
   for (const fps of [30, 60, 144]) {
     // braking, and a bend taken at the same speed, both at 2.9 g: under the 3 g of a hit, in a frame or in a tick
     assert.ok(shaking(fps, 2, n => ({ vel: [0, 0, -(40 - most * n / 60)], air: 0 })).every(t => t === 0), `${fps}: braking`);
@@ -395,17 +397,29 @@ test('a hit or a hard landing shakes the picture, and driving does not, at 30, 6
     // a landing after 16 ticks of falling, its fall taken up over 6 ticks at 2.9 g: by the speed it came down at
     const fall = g * 16 / 60, falling = (n: number) => ({ vel: [0, n <= 16 ? -g * n / 60 : Math.min(0, -fall + most * (n - 16) / 60), -5] as Vec3, air: n <= 16 ? n / 60 : 0 });
     const land = shaking(fps, 2, falling), landed = land.findIndex(t => t > 0);
-    assert.ok(Math.abs(land[landed]! - fall / SHAKE.landFull) < 1e-12 && Math.abs((landed + 1) / fps - 17 / 60) < 1 / fps, `${fps}: landed ${land[landed]}, ${fall / SHAKE.landFull} by the formula`);
+    assert.ok(Math.abs(land[landed]! - byLaw(fall)) < 1e-12 && Math.abs((landed + 1) / fps - 17 / 60) < 1 / fps, `${fps}: landed ${land[landed]}, ${byLaw(fall)} by the formula`);
     // as a replay draws it, at 120 frames a second (a frame on each tick and one halfway): the frame before it lands
     // is halfway into the landing, so the landing is read where the car had been in the air the longest
     if (fps === 144) {
       const drawn = shaking(120, 2, falling, true);
-      assert.ok(Math.abs(Math.max(...drawn) - fall / SHAKE.landFull) < 1e-12, `a replay: ${Math.max(...drawn)}`);
+      assert.ok(Math.abs(Math.max(...drawn) - byLaw(fall)) < 1e-12, `a replay: ${Math.max(...drawn)}`);
     }
     // the same fall onto a slope that falls away at 15°: by the speed across it, cos 15° of the fall less sin 15° of
     // the forward 5 m/s
     const slope = 15 * Math.PI / 180, down = shaking(fps, 2, falling, false, [0, Math.cos(slope), -Math.sin(slope)]);
-    assert.ok(Math.abs(Math.max(...down) - (fall * Math.cos(slope) - 5 * Math.sin(slope)) / SHAKE.landFull) < 1e-12, `${fps}: onto a slope ${Math.max(...down)}`);
+    assert.ok(Math.abs(Math.max(...down) - byLaw(fall * Math.cos(slope) - 5 * Math.sin(slope))) < 1e-12, `${fps}: onto a slope ${Math.max(...down)}`);
+    // a large jump: a second and a half in the air and down at 10 m/s, stopped in a tick (61 g, a bottoming out). The
+    // landing shakes by the law alone, as the stop along the ground's normal is the landing's own; a hit across the
+    // ground a fifth of a second later shakes as a hit does; and from SHAKE.settle on a stop along the normal is a hit
+    const big = (n: number): { vel: Vec3; air: number } => ({ vel: [0, n <= 90 ? -10 * n / 90 : 0, -15], air: n <= 90 ? n / 60 : 0 });
+    const hard = shaking(fps, 2, big), first = hard.findIndex(t => t > 0);
+    assert.ok(Math.abs(hard[first]! - byLaw(10)) < 1e-12 && Math.max(...hard) === hard[first], `${fps}: a large landing shook ${Math.max(...hard)}, ${byLaw(10)} by the law`);
+    assert.ok(byLaw(10) < 0.6 && byLaw(10) ** 2 < 0.37, 'a third of the angles, where a landing from 3 m/s up turned them fully');
+    const across = shaking(fps, 2, n => ({ vel: [n > 102 ? 3.5 : 0, n <= 90 ? -10 * n / 90 : 0, -15], air: n <= 90 ? n / 60 : 0 }));
+    const atHit = Math.ceil(103 * fps / 60 - 1e-9) - 1, grown = across[atHit]! - (hard[atHit]! ?? 0);
+    assert.ok(Math.abs(grown - (3.5 - SHAKE.hit * Math.max(1 / fps, 1 / 60)) / SHAKE.hitFull) < 1e-9, `${fps}: a hit across the ground just after: ${grown}`);
+    const later = shaking(fps, 3, n => ({ vel: [0, n <= 90 ? -10 * n / 90 : n < 90 + 60 * SHAKE.settle + 6 ? 0 : 6, -15], air: n <= 90 ? n / 60 : 0 }));
+    assert.ok(Math.max(...later.slice(Math.ceil((90 + 60 * SHAKE.settle + 6) * fps / 60))) > Math.max(0, ...hard.slice(Math.ceil((90 + 60 * SHAKE.settle + 6) * fps / 60))) + 0.5, `${fps}: a stop along the normal later is a hit`);
     // a hop of 8 ticks is not a landing
     assert.ok(shaking(fps, 1, n => ({ vel: [0, n <= 8 ? -g * n / 60 : Math.min(0, -g * 8 / 60 + most * (n - 8) / 60), -15], air: n <= 8 ? n / 60 : 0 })).every(t => t === 0), `${fps}: a hop`);
   }
