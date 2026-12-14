@@ -575,7 +575,9 @@ tap being Enter (the pointer's test), and a rally's stage left as the choice has
 
 Seen in headless Chrome at 1280×720 (`tools/shot.mjs`): the rallies' list and FIVE WORLDS as driven, with its card;
 LHS 1140 b on the chart (the card's text fits over its button); the Moon's time trial with the Car row's reason; the
-options with every name whole. Not seen: a real mouse over the rows (the handler was driven with made-up pointer
+options with every name whole; at 390×844 FIVE WORLDS as driven (the card under the rows, its table whole) and the
+options, where a setting's name is over its gauge (beside it, three names were cut). `npm run smoke` passed. Not
+seen: a real mouse over the rows (the handler was driven with made-up pointer
 events), a finger on a phone, Safari.
 
 ## Not done
