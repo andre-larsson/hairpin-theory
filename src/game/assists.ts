@@ -1,8 +1,9 @@
 // The driver's aids, each at a level of its own: the brakes' anti-lock, the traction control and the steering help. A
 // rally or a race car has a dial for the first two, which the driver turns between corners; here they are set in the
 // menu, also over a paused run, and the car has them from the next tick. They are the page's (prefs.ts), not the
-// choice's: not in the address, and they rebuild nothing. With them, a switch that such a car has too: the turbo's
-// anti-lag, on or off, and on when the page starts (ANTILAG_DEFAULT).
+// choice's: not in the address, and they rebuild nothing. The turbo's anti-lag, on or off, was set with them until
+// 2026-12-14; since then it is part of the setup (choice.ts: Choice.antilag; AP of docs/PLAN.md), a strategy of the
+// engine and not an aid to the driver, but a best time still says what it was set with, so it is said here.
 //
 // An aid at Standard is the car as it drove before there were levels, and gives the step nothing to read, so the
 // arithmetic is the same to the last bit. The other levels are chosen, not measured. Nothing here needs a browser.
@@ -11,8 +12,9 @@ import { AID_KEYS, AID_PAD, type Options } from '../sim/physics.ts';
 
 export type AssistKey = 'abs' | 'tc' | 'steer';
 /** Each aid's level: 0 Off, 1 Low, 2 Standard, 3 High. */
-export type Assists = Record<AssistKey, number> & { /** The turbo's anti-lag: 1 on, else off. */ antilag: number };
-/** The anti-lag when the page starts: on, as the user asked on 2026-12-14 ("Antilag should be on by default"); until
+export type Assists = Record<AssistKey, number> & { /** The turbo's anti-lag (the setup's): 1 on, else off; left out,
+ *  nothing is said of it. */ antilag?: number };
+/** The anti-lag as the car is built: on, as the user asked on 2026-12-14 ("Antilag should be on by default"); until
  *  then it was off. */
 export const ANTILAG_DEFAULT = 1;
 export const ASSIST_KEYS: readonly AssistKey[] = ['abs', 'tc', 'steer'];
@@ -48,7 +50,7 @@ export function assistOptions(a: Assists, turbo = true): Pick<Options, 'aid' | '
 /** "Standard", or what is not as the page starts: "ABS Low · TC Off", "TC Off · Anti-lag off". A best time kept before
  *  2026-12-14 says "Anti-lag" where it was on, and "Standard" with it off, as the page started then. */
 export function assistText(a: Assists, turbo = true): string {
-  const lag = a.antilag === 1 ? 1 : 0;
+  const lag = a.antilag === undefined ? ANTILAG_DEFAULT : a.antilag === 1 ? 1 : 0;
   const said = [...ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD).map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`), ...(turbo && lag !== ANTILAG_DEFAULT ? [lag ? 'Anti-lag' : 'Anti-lag off'] : [])];
   return said.length ? said.join(' · ') : 'Standard';
 }
@@ -62,16 +64,17 @@ export function stepAssist<T extends Assists>(a: T, key: AssistKey, dir: 1 | -1,
 /** "Traction · Low": an aid and its level, as the driver is told while driving. */
 /** One of the aids on the panel that is up while they are set in a drive: its name, its level, and whether the keys are on it. */
 export interface AidRow { label: string; value: string; on: boolean }
-/** The aids as the panel shows them while driving: the three, then the anti-lag where the engine has a turbo; `at`
- *  is the one the keys are on. */
-export function aidPanel(a: Assists, turbo: boolean, at: number): AidRow[] {
-  return [...ASSIST_KEYS.map((k, i) => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[level(a[k])]!, on: i === at })),
-    ...(turbo ? [{ label: 'Anti-lag', value: a.antilag === 1 ? 'On' : 'Off', on: at === ASSIST_KEYS.length }] : [])];
+/** The aids as the panel shows them while driving: the three; `at` is the one the keys are on. Until 2026-12-14 the
+ *  anti-lag came after them, where the engine has a turbo: it is the setup's now (AP of docs/PLAN.md). */
+export function aidPanel(a: Assists, at: number): AidRow[] {
+  return ASSIST_KEYS.map((k, i) => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[level(a[k])]!, on: i === at }));
 }
 export const assistLine = (a: Assists, key: AssistKey): string => `${ASSIST_LABELS[key]} · ${ASSIST_LEVELS[level(a[key])]}`;
 
 export const ANTILAG_NOTE = 'Keeps the turbo turning for up to 3 s off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
 export const NO_TURBO = 'This car\'s engine has no turbo.';
+/** What 4 says while driving, where it set the anti-lag until 2026-12-14. */
+export const ANTILAG_IN_SETUP = 'The anti-lag is set in the setup.';
 export const ASSIST_NOTES: Record<AssistKey, string> = {
   abs: 'When a braked wheel starts to lock, the brake lets go of it. Low lets the wheel slip further first, which on loose ground stops shorter and steers worse; High keeps it rolling. Off: a hard brake locks the wheels.',
   tc: 'Holds the driven wheels to the wheelspin at which the tyres grip best. Low lets them spin about twice as far, to steer the car with the throttle; High cuts in sooner. Off: the throttle is yours.',

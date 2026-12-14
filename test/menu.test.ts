@@ -363,7 +363,7 @@ test('the setup: a new visit\'s choice is the recommendation, which follows the 
   // the setup's screen: a steep wing makes it your own, and it stays so on another world: on the Moon, where with no
   // air a wing does nothing and cannot be the recommendation
   let u = keys(to(openMenu(FIRST_CHOICE, false, true), 'setup'), ['enter']).s;
-  assert.deepEqual(screen(u).rows.filter(r => r.group).map(r => r.group), ['Aero', 'Setup'], 'on Earth there is no other gravity to set the car up for, and no row');
+  assert.deepEqual(screen(u).rows.filter(r => r.group).map(r => r.group), ['Aero', 'Setup', 'Engine'], 'on Earth there is no other gravity to set the car up for, and no row; the turbo\'s anti-lag');
   u = keys(u, ['down', 'right', 'right', 'right', 'right']).s;
   assert.equal(focused(u).id, 'wing'); assert.equal(u.choice.wing, 1, 'the gauge stops at its end'); assert.equal(u.preset, 'own');
   u = keys(u, ['enter']).s;
@@ -594,6 +594,33 @@ test('the result of a lesson: the verdict as its title, and Retry, Next lesson, 
   // with the lesson's run still in progress behind (the box: the car at rest, the stage not finished), the pause
   assert.equal(pressMenu(home, 'back', { ...won, running: true }).state.screen, 'pause');
   assert.equal(keys(s, ['up', 'enter'], won).s.screen, 'home');
+});
+
+test('the anti-lag is the setup\'s (AP of docs/PLAN.md): a row of the setup for a car with a turbo, on as the car is built and as recommended, in the address only where it is off, and not in the assists or a best time\'s key', () => {
+  // the choice and the address: on unless ?antilag=0, and the bare address is on
+  assert.equal(FIRST_CHOICE.antilag, true); assert.equal(choiceOf(new URLSearchParams('')).antilag, true);
+  const off: Choice = { ...FIRST_CHOICE, antilag: false };
+  assert.deepEqual(paramsOf(off), [['antilag', '0']]); assert.equal(choiceOf(new URLSearchParams('antilag=0')).antilag, false);
+  assert.equal(choiceOf(new URLSearchParams('antilag=1')).antilag, true); assert.deepEqual(paramsOf(FIRST_CHOICE), []);
+  // one best time whatever the anti-lag (the user, 2026-12-14): it is not in the key
+  assert.equal(resolve(off).key, resolve(FIRST_CHOICE).key);
+  // the presets: Stock and the recommendation have it on; off, the setup is the driver's own
+  assert.equal(recommendedChoice(off).antilag, true); assert.equal(presetOf(off), 'own'); assert.equal(presetOf({ ...off, antilag: true }), presetOf(FIRST_CHOICE));
+  // the setup's screen: a row for it with the four-wheel-drive car (a turbo), none for the others; ← turns it off and
+  // makes the setup the driver's own, and Stock puts it on again
+  const setupOf = (c: Choice): MenuState => keys(to(openMenu(c, false), 'setup'), ['enter']).s;
+  const st = setupOf(FIRST_CHOICE), row = (s: MenuState) => screen(s).rows.find(r => r.id === 'antilag');
+  assert.equal(st.screen, 'setup'); assert.equal(row(st)?.value, 'On'); assert.equal(row(st)?.gauge?.built, 1);
+  for (const v of VEHICLES.filter(x => x.id !== FIRST_CHOICE.car)) assert.equal(row(setupOf({ ...FIRST_CHOICE, car: v.id })), undefined, v.id);
+  const turned = keys({ ...st, focus: 'antilag' }, ['left']).s;
+  assert.equal(turned.choice.antilag, false); assert.equal(row(turned)?.value, 'Off'); assert.equal(turned.preset, 'own');
+  assert.equal(screen(turned).rows.find(r => r.id === 'preset')!.value, 'Your own');
+  const rec = keys({ ...turned, focus: 'preset' }, ['right']).s, stock = keys(rec, ['right']).s;
+  assert.equal(rec.preset, 'recommended'); assert.equal(rec.choice.antilag, true);
+  assert.equal(stock.preset, 'built'); assert.equal(stock.choice.antilag, true);
+  // the assists have no row for it
+  const aids = keys(to(openMenu(FIRST_CHOICE, false), 'assists'), ['enter']).s;
+  assert.deepEqual(screen(aids).rows.map(r => r.id), ['abs', 'tc', 'steer', 'done']);
 });
 
 test('Back goes one level up, always (AS of docs/PLAN.md): the top is the pause while a run is in progress and the home otherwise; on the pause it is Resume, on the home nothing', () => {

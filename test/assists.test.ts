@@ -39,6 +39,8 @@ test('Standard gives the step nothing, so it does what it did; each other level 
   assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }, false), {}); assert.deepEqual(assistOptions({ ...at({}), antilag: 0 }), {});
   assert.equal(assistText({ ...at({ tc: 0 }), antilag: 1 }), 'TC Off'); assert.equal(assistText(at({ tc: 0 })), 'TC Off · Anti-lag off');
   assert.equal(assistText(at({})), 'Anti-lag off'); assert.equal(assistText({ ...at({}), antilag: 1 }, false), 'Standard');
+  // the page's aids alone, with no anti-lag (it is the setup's since 2026-12-14), say nothing of it
+  assert.equal(assistText({ abs: STANDARD, tc: 0, steer: STANDARD }), 'TC Off'); assert.deepEqual(assistOptions({ abs: STANDARD, tc: STANDARD, steer: STANDARD }), {});
 });
 
 /** A car at rest at the start of the tarmac stage. */
@@ -171,11 +173,11 @@ test('anti-lag holds the boost for ANTILAG.time after a lift and then lets it go
 
 test('an aid set while driving goes a level at a time and stops at Off and High; one key that steps it goes round', async () => {
   const { assistLine, stepAssist, aidPanel } = await import('../src/game/assists.ts');
-  // the panel: the three aids by name with their levels, the anti-lag only with a turbo, and one row lit
-  const shown = aidPanel({ abs: 0, tc: 1, steer: 3, antilag: 1 }, true, 1);
-  assert.deepEqual(shown, [{ label: 'Anti-lock', value: 'Off', on: false }, { label: 'Traction', value: 'Low', on: true }, { label: 'Steering', value: 'High', on: false }, { label: 'Anti-lag', value: 'On', on: false }]);
-  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2, antilag: 0 }, false, 0).map(r => r.label + ' ' + r.value + (r.on ? '*' : '')), ['Anti-lock Standard*', 'Traction Standard', 'Steering Standard']);
-  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2, antilag: 0 }, true, 3).filter(r => r.on).map(r => r.label + ' ' + r.value), ['Anti-lag Off']);
+  // the panel: the three aids by name with their levels, and one row lit; the anti-lag is the setup's since
+  // 2026-12-14 (AP of docs/PLAN.md) and not on it, whatever it is
+  const shown = aidPanel({ abs: 0, tc: 1, steer: 3, antilag: 1 }, 1);
+  assert.deepEqual(shown, [{ label: 'Anti-lock', value: 'Off', on: false }, { label: 'Traction', value: 'Low', on: true }, { label: 'Steering', value: 'High', on: false }]);
+  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2, antilag: 0 }, 0).map(r => r.label + ' ' + r.value + (r.on ? '*' : '')), ['Anti-lock Standard*', 'Traction Standard', 'Steering Standard']);
   const a: Assists = { abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 };
   // up from Standard is High, and High again stays; down goes Low, Off, Off; the other aids are as they were
   assert.deepEqual(stepAssist(a, 'tc', 1), { ...a, tc: 3 }); assert.deepEqual(stepAssist({ ...a, tc: 3 }, 'tc', 1), { ...a, tc: 3 });

@@ -24,6 +24,10 @@ export interface Recommended {
   /** The rear wing's setting, 0 flat to 1 steepest, or −1 for none. */
   wing: number;
   tune: Tune;
+  /** The turbo's anti-lag (choice.ts: Choice.antilag): on, on every world, as the car is built. Chosen without the user
+   *  on 2026-12-14 (AP of docs/PLAN.md): it costs nothing but fuel, which no stage counts, and the boost it holds is
+   *  there out of every corner wherever the engine runs. Nothing for a car with no turbo. */
+  antilag: boolean;
   /** Why, for each: one line. */
   why: Record<'wing' | keyof Tune, string>;
 }
@@ -104,7 +108,7 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, surface: Surf
     : `Rear wing at half: on a sealed road it is worth about ${pc(saves)} of the time, if you use its grip in the fast corners.`;
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
-    wing: fit ? HALF : -1, tune: { ...AS_BUILT },
+    wing: fit ? HALF : -1, tune: { ...AS_BUILT }, antilag: true,
     why: {
       wing,
       ride: 'Stock ride height: change it for a stage with many crests, or none.',

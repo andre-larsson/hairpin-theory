@@ -5,7 +5,7 @@
 // localStorage), under a key of their own, and are not part of the choice: they are not in the address, nor in the key
 // of a best time or a ghost, and changing them rebuilds nothing. Nothing here needs a browser.
 
-import { ANTILAG_DEFAULT, ASSIST_STEPS, STANDARD } from './assists.ts';
+import { ASSIST_STEPS, STANDARD } from './assists.ts';
 import type { Store } from './best.ts';
 
 /** The field of view, as degrees more or fewer than the chase camera, the cockpit and the bonnet have from the
@@ -30,16 +30,16 @@ export const LEVEL_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];
 export const DUCK_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75];
 /** When the co-driver calls a note: late, as now, early (game/race.ts: CALL_TIMING). */
 export const CALL_STEPS: readonly number[] = [-1, 0, 1];
-/** `abs`, `tc` and `steer` are the driver's aids, each at its level, and `antilag` the turbo's anti-lag, 1 on
- *  (assists.ts). `voice` is the co-driver's level and `sounds` the rest's (LEVEL_STEPS), `duck` how far the rest go
+/** `abs`, `tc` and `steer` are the driver's aids, each at its level (assists.ts); the turbo's anti-lag was kept here
+ *  too until 2026-12-14, and is the setup's now (choice.ts: Choice.antilag), so a kept one is not read. `voice` is the co-driver's level and `sounds` the rest's (LEVEL_STEPS), `duck` how far the rest go
  *  down while the co-driver speaks, and `calls` when the calls come (docs/PLAN.md, 3). */
-export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number; antilag: number; voice: number; sounds: number; duck: number; calls: number }
-export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: ANTILAG_DEFAULT, voice: 1, sounds: 1, duck: 0.5, calls: 0 };
+export interface Prefs { fov: number; shake: number; rumble: number; abs: number; tc: number; steer: number; voice: number; sounds: number; duck: number; calls: number }
+export const DEFAULT_PREFS: Prefs = { fov: 0, shake: 1, rumble: 1, abs: STANDARD, tc: STANDARD, steer: STANDARD, voice: 1, sounds: 1, duck: 0.5, calls: 0 };
 
 const KEY = 'hairpin-theory/prefs';
 /** Kept beside the settings as `v`: 2 since 2026-12-14, when the anti-lag came to start on. Every setting is kept
- *  whenever one changes, so a store with no `v` holds the anti-lag off as the page started before, chosen or not,
- *  and it is read as the page starts now. */
+ *  whenever one changes, so a store with no `v` held the anti-lag off as the page started before, chosen or not; the
+ *  anti-lag went to the setup the same day (AP of docs/PLAN.md), and a kept one is not read whatever the version. */
 const VERSION = 2;
 
 /** What is kept in `store`; each setting that is not there, or is not one of its steps, as the page starts with it. */
@@ -48,8 +48,7 @@ export function loadPrefs(store: Store | null): Prefs {
     const p: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
     const kept = p && typeof p === 'object' ? p as Partial<Record<keyof Prefs, unknown>> : {};
     const step = (k: keyof Prefs, steps: readonly number[]): number => { const x = kept[k]; return typeof x === 'number' && steps.includes(x) ? x : DEFAULT_PREFS[k]; };
-    const v = (kept as { v?: unknown }).v, now = typeof v === 'number' && v >= VERSION;
-    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS), antilag: now ? step('antilag', [0, 1]) : DEFAULT_PREFS.antilag,
+    return { fov: step('fov', FOV_STEPS), shake: step('shake', SHAKE_STEPS), rumble: step('rumble', RUMBLE_STEPS), abs: step('abs', ASSIST_STEPS), tc: step('tc', ASSIST_STEPS), steer: step('steer', ASSIST_STEPS),
       voice: step('voice', LEVEL_STEPS), sounds: step('sounds', LEVEL_STEPS), duck: step('duck', DUCK_STEPS), calls: step('calls', CALL_STEPS) };
   } catch { return DEFAULT_PREFS; }
 }

@@ -78,18 +78,6 @@ were the decisions.
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
   Today the lab is a screen of switches (`testing.md`, The lab) and the test tracks are apart from it (`testing.md`,
   The test tracks).
-- **AP.** Anti-lag moved from Assists to Setup [look]: it is a strategy of the engine, not an aid to the driver. Today
-  it is one of the page's settings (`prefs.antilag`), on the Assists screen under Turbo, and the driver switches it
-  while driving with 4 or the d-pad (`driving.md`, Anti-lag; `menu.md`). It is on when the page starts since
-  2026-12-14, as the user asked ("Antilag should be on by default"), and a store of the settings from before is read
-  with it on (`game.md`, The driver's aids at their levels). In the setup it is part of the choice: a key of the
-  address, and a row of the setup's screen for a car with a turbo; Stock has it on. The user's choices of 2026-12-14:
-  one best time whatever the anti-lag, as now, whose card says what it was set with ("Anti-lag off" under Set with,
-  C), and not a key of the best times as another setup is (`carKey` in `choice.ts`); and set in the setup only, so 4
-  and the d-pad no longer switch it while driving. To decide when it starts: whether the recommended setup for a
-  world turns it off. A real rally car's driver chooses a stage map or a road map for the engine from the cockpit,
-  with no mechanic (the Peugeot 208 T16's user guide of 2015, pages 5, 8 and 13, read on ManualsLib on 2026-12-14).
-  The guide does not say whether the stage map has the anti-lag.
 - **AQ.** The driving school's lessons shorter, with the assists fixed [look]: the user's feedback of 2026-12-14 on the
   seven lessons. "I think assists settings should be locked here"; lesson 2, "make track shorter (maybe total time 15s
   max)"; lesson 3, "description looks wrong, should be same task as (2). also make track correspondingly shorter";
@@ -257,6 +245,8 @@ were the decisions.
 - Chosen without the user on 2026-12-14, while building the steps for later; each can be changed:
   - AS: Back on a time trial's result hides it, to show the car where it stopped, as it did; the result is not a
     level of the menu.
+  - AP: the recommended setup has the anti-lag on, on every world.
+  - AP: an anti-lag turned off on the Assists screen before is not carried into the setup; it is on again.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -289,6 +279,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **AS.** Back goes one level up in the menu, always [look], 2026-12-14: the top is the pause while a run is in
   progress and the home otherwise; Back is Resume on the pause and nothing on the home; a home reached one way goes up
   to the pause while a run is in progress; the result hides as before (`menu.md`, Back goes one level up).
+- **AP.** Anti-lag moved from Assists to Setup [look], 2026-12-14: part of the choice (`antilag=0` in the address where
+  it is off), a row of the setup for a car with a turbo, on in Stock and in the recommendation; one best time whatever
+  it is, which says what it was set with; 4 and the d-pad no longer switch it (`game.md`, The anti-lag in the setup).
 
 ### The second request of 2026-12-14
 

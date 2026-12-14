@@ -286,13 +286,12 @@ try {
     const round = [];
     for (let i = 0; i < 3; i++) { await press('Digit2', 50); round.push(await until('2 again', async () => { const m = await aid(); return /^Traction · /.test(m) && m !== (round.at(-1) ?? said) && m; }, 40)); }
     if (said !== 'Traction · High' || keptAid !== 3 || round.join() !== 'Traction · Off,Traction · Low,Traction · Standard' || JSON.parse(await evaluate(`localStorage.getItem('hairpin-theory/prefs')`))?.tc !== 2) problems.push(`the aids while driving are not as they should be: "${said}", kept ${keptAid}, then ${round.join()}`);
+    // 4 set the anti-lag until 2026-12-14; it is the setup's now (AP of docs/PLAN.md), and 4 says so and changes nothing
+    const lagWas = await evaluate('JSON.stringify(window.hairpin.race().opt)');
     await press('Digit4', 52);
-    const lag = await until('4 for the anti-lag', async () => { const m = await aid(); return /^Anti-lag · /.test(m) && m; }, 40);
-    await press('Digit4', 52);
-    const lagOff = await until('4 again', async () => { const m = await aid(); return /^Anti-lag · /.test(m) && m !== lag && m; }, 40);
-    // it starts on (the user, 2026-12-14): 4 turns it off, and 4 again on
-    if (lag !== 'Anti-lag · Off' || lagOff !== 'Anti-lag · On') problems.push(`the anti-lag while driving is not as it should be: "${lag}", "${lagOff}"`);
-    console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}; 4: "${lag}", "${lagOff}"`);
+    const lag = await until('4 for the anti-lag', async () => { const m = await cell('message'); return /anti-lag/i.test(m ?? '') && m; }, 40);
+    if (lag !== 'The anti-lag is set in the setup.' || await evaluate('JSON.stringify(window.hairpin.race().opt)') !== lagWas) problems.push(`4 while driving is not as it should be: "${lag}"`);
+    console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}; 4: "${lag}"`);
     // the cameras' field of view and shake, the options' rows, over the run: → → makes the view 2° wider, and the
     // mouse pressed on its slider a quarter of the way along and dragged to three quarters 10° wider, which the
     // picture behind the menu takes at once (the run is still, so the chase camera's speed is too), and ← makes the
@@ -314,13 +313,13 @@ try {
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     await snap('options');
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":1,"voice":1,"sounds":1,"duck":0.5,"calls":0,"v":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"voice":1,"sounds":1,"duck":0.5,"calls":0,"v":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to 62° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
     // which is said on the hub; then back to Standard, which gives the step nothing
     await focusOn('assists'); await keysIn('Enter');
     const aidRows = await until('the assists', async () => { const m = await menu(); return m?.id === 'assists' && m; }, 20);
-    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,antilag,done' || aidRows.rows[3].value !== 'On' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
+    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,done' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
     await focusOn('tc'); await keysIn('ArrowLeft', 'ArrowLeft');
     await until('the traction control off', async () => (await menu())?.rows.find(r => r.id === 'tc')?.value === 'Off', 20);
     const given = await evaluate('JSON.stringify(window.hairpin.race().opt)');
@@ -328,12 +327,8 @@ try {
     await keysIn('Escape');
     const onHub = await until('the pause', async () => { const m = await menu(); return m?.id === 'pause' && m.rows.find(r => r.id === 'assists')?.value; }, 20);
     if (onHub !== 'TC Off') problems.push('the pause does not say which aid is off: ' + onHub);
-    // the anti-lag of the turbo, which this car has: on as the page starts, off, and on again
-    await keysIn('Enter'); await focusOn('antilag'); await keysIn('ArrowLeft');
-    await until('the anti-lag off', async () => (await menu())?.rows.find(r => r.id === 'antilag')?.value === 'Off', 20);
-    const lagging = await evaluate('JSON.stringify(window.hairpin.race().opt)');
-    if (lagging !== '{"aids":true,"auto":true,"tc":0}') problems.push('the car behind the menu does not have the anti-lag off: ' + lagging);
-    await keysIn('ArrowRight'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
+    // (the anti-lag of the turbo is the setup's since 2026-12-14, on as the car is built: the step is given it)
+    await keysIn('Enter'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
     await until('the pause', async () => (await menu())?.id === 'pause', 20);
     const standard = await evaluate('JSON.stringify(window.hairpin.race().opt)');
     if (standard !== '{"aids":true,"auto":true,"antilag":true}') problems.push('at Standard, with the anti-lag on, the step is given other than that: ' + standard);

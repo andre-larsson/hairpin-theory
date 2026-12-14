@@ -41,7 +41,7 @@ import {
   firstCourse, legLine, legMore, rallyRuns, practises, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { ANTILAG_DEFAULT, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
+import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
 import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
@@ -59,7 +59,7 @@ export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 export type MenuAct = 'none' | 'drive' | 'resume' | 'back' | 'lesson' | 'restart' | 'replay';
 
 /** The driver's own rear wing and setup, kept while a preset is chosen, so that it can be chosen again. */
-export type OwnSetup = Pick<Choice, 'wing' | keyof Tune>;
+export type OwnSetup = Pick<Choice, 'wing' | keyof Tune | 'antilag'>;
 /** The world of the driver's own: the world it is based on, and its gravity, air and temperature as the choice has them. */
 export type Custom = Pick<Choice, 'world' | 'gravity' | 'air' | 'temperature'>;
 /** The stage of a time trial, kept while a rally or the stage of the day is chosen. */
@@ -203,7 +203,7 @@ const placeOf = (r: Run): string => r.world === r.home ? the(r.home) : 'this wor
 const changed = (c: Custom): boolean => !!c.gravity || !!c.temperature || c.air !== 1 && (WORLDS.find(w => w.id === c.world) ?? EARTH).airDensity > 0;
 const customOf = (c: Choice): Custom => ({ world: c.world, gravity: c.gravity, air: c.air, temperature: c.temperature });
 const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.track, reverse: c.reverse });
-const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
+const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing, antilag: c.antilag });
 const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.own, custom: s.custom, trial: s.trial });
 const rallyOf = (c: Choice): RallyDef | undefined => RALLIES.find(x => x.id === c.rally);
 const firstOf = (x: RallyDef): number => firstCourse(x);
@@ -328,7 +328,7 @@ const withChoice = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice
 const ownSetup = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice: c, preset: 'own', own: ownOf(c) });
 function withPreset(s: MenuState, p: Preset): MenuState {
   if (p === 'recommended') return settle({ ...s, preset: p });
-  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0 } });
+  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true } });
   return settle({ ...s, preset: p, choice: { ...s.choice, ...(s.own ?? ownOf(s.choice)) } });
 }
 
@@ -589,8 +589,8 @@ const presetName = (p: Preset, r: Run, rally = false): string => p === 'recommen
 /** The presets that the setup row steps through: your own only while there is one that is neither of the others. */
 function presets(s: MenuState): Preset[] {
   const rec = recommendedChoice(s.choice), own = s.preset === 'own' ? ownOf(s.choice) : s.own;
-  const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]);
-  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0 });
+  const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]) && a.antilag === b.antilag;
+  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true });
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
@@ -607,7 +607,7 @@ const CALLS_NOTE = 'How long before a corner it is called: about three seconds a
 
 const PRESET_NOTES: Record<Preset, string> = {
   recommended: 'The wing and the setup that suit this car, this world and this ground. They change with them.',
-  built: 'No wing, and every setting in the middle.',
+  built: 'No wing, every setting in the middle, and the anti-lag on where the engine has a turbo.',
   own: 'The wing and the setup as you set them.',
 };
 
@@ -869,6 +869,8 @@ function carCard(s: MenuState, l: Line): Card {
 
 const WING_NAMES: readonly [string, number][] = [['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]];
 const WING_WHY = 'More grip in fast corners, more drag on the straights. The thicker the air, the more of both.';
+/** Why the anti-lag is recommended (recommend.ts: Recommended.antilag, on everywhere). */
+const ANTILAG_WHY = 'Anti-lag on: the boost is there at once out of every corner.';
 const TUNE_LABELS: Record<keyof Tune, string> = { ride: 'Ride height', springs: 'Springs', brakes: 'Front brakes', diff: 'Differentials', gearing: 'Gearing' };
 
 function setupLines(s: MenuState): Line[] {
@@ -900,6 +902,11 @@ function setupLines(s: MenuState): Line[] {
         step: d => { const j = at < 0 ? -1 : at + d; return j < 0 || j >= items.length ? null : ownSetup(s, items[j]!.choice); },
       });
     }),
+    // the turbo's anti-lag, a strategy of the engine (AP of docs/PLAN.md: until 2026-12-14 among the assists)
+    ...(hasTurbo(r.base) ? [line({
+      id: 'antilag', label: 'Anti-lag', value: c.antilag ? 'On' : 'Off', group: 'Engine', gauge: { steps: 2, at: c.antilag ? 1 : 0, built: 1 }, enter: done, note: ANTILAG_NOTE,
+      step: d => d > 0 === c.antilag ? null : ownSetup(s, { ...c, antilag: !c.antilag }),
+    })] : []),
     line({ id: 'done', label: 'Done', action: true, enter: done }),
   ];
 }
@@ -941,6 +948,7 @@ function setupCard(s: MenuState, l: Line): Card {
   if (k && s.preset === 'recommended') return { ...card, lines: [rec.why[k]] };
   if (k) return { ...card, facts: [{ label: 'Recommended', value: k === 'wing' ? WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%` : recName(k) }] };
   if (l.id === 'gravity' && !l.off) return { ...card, table: setUpTable(c, r) };
+  if (l.id === 'antilag') return s.preset === 'recommended' ? { ...card, lines: [ANTILAG_WHY] } : { ...card, facts: [{ label: 'Recommended', value: rec.antilag ? 'On' : 'Off' }] };
   if (l.id === 'done') return { ...card, title: 'Setup', sub: `${r.base.name} on ${placeOf(r)}` };
   return card;
 }
@@ -1010,17 +1018,13 @@ function labCard(s: MenuState, l: Line): Card {
 const hasTurbo = (v: Vehicle): boolean => v.powertrain === 'combustion' && v.turbo > 0;
 /** The driver's aids, each on a gauge of its levels. They are the page's, so Esc does not put them back. */
 function assistLines(s: MenuState): Line[] {
-  const done = () => leave(s, true), turbo = hasTurbo(resolve(s.choice).base), lag = s.prefs.antilag === 1;
+  const done = () => leave(s, true);
   const to = (k: AssistKey, x: number | undefined): MenuState | null => x === undefined || x === s.prefs[k] ? null : { ...s, prefs: { ...s.prefs, [k]: x } };
   return [
     ...ASSIST_KEYS.map(k => line({
       id: k, label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '', gauge: { steps: ASSIST_STEPS.length, at: ASSIST_STEPS.indexOf(s.prefs[k]), built: STANDARD },
       step: d => to(k, ASSIST_STEPS[ASSIST_STEPS.indexOf(s.prefs[k]) + d]), enter: done, note: ASSIST_NOTES[k],
     })),
-    ...(turbo ? [line({
-      id: 'antilag', label: 'Anti-lag', value: lag ? 'On' : 'Off', group: 'Turbo', gauge: { steps: 2, at: lag ? 1 : 0, built: ANTILAG_DEFAULT },
-      step: d => d > 0 === lag ? null : { ...s, prefs: { ...s.prefs, antilag: lag ? 0 : 1 } }, enter: done, note: ANTILAG_NOTE,
-    })] : []),
     line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
   ];
 }

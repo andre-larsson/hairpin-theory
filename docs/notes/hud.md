@@ -74,7 +74,7 @@ higher.
 
 ## The brief, and the keys by the device
 
-(Since 2026-12-11 the brief's keys include the aids while driving: 1 2 3 (and 4, the anti-lag) on the keys, the d-pad on a gamepad, with a panel of the aids up at the foot on the left while they are set (the HUD's `aids`; `menu.md`); and a
+(Since 2026-12-11 the brief's keys include the aids while driving: 1 2 3 (and 4, the anti-lag, until 2026-12-14, when it went to the setup) on the keys, the d-pad on a gamepad, with a panel of the aids up at the foot on the left while they are set (the HUD's `aids`; `menu.md`); and a
 time trial's or a lesson's run ends on the menu's result screen, with the line of keys under it once Esc puts it away:
 `menu.md`.)
 

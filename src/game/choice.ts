@@ -55,6 +55,10 @@ export interface Choice {
   lab: string;
   /** The driver's setup (vehicle.ts: Tune), each in steps from −2 to 2; 0 is the car as built. */
   ride: number; springs: number; brakes: number; diff: number; gearing: number;
+  /** The turbo's anti-lag (assists.ts: ANTILAG), on as the car is built: part of the setup since 2026-12-14 (AP of
+   *  docs/PLAN.md), where it was one of the page's settings beside the aids. Nothing for a car with no turbo, and not
+   *  in a best time's key: a best time says what it was set with. */
+  antilag: boolean;
   /** A stage of the driver's own (own.ts), in place of `stage`: its surface, or '' for none; and its numbers (Track),
    *  which are kept while it is not chosen. A rally drives its own courses. */
   track: Surface | '';
@@ -68,11 +72,11 @@ export interface Choice {
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'antilag', 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -100,6 +104,8 @@ export function choiceOf(q: Params): Choice {
     practice: q.has('practice') && q.get('practice') !== '0',
     test: TEST_KINDS.find(k => k === q.get('test')) ?? '', ground: TEST_GROUNDS.find(g => g === q.get('ground')) ?? 'tarmac', lab: labText(labOf(q.get('lab') ?? '')),
     ...tuneOf(Object.fromEntries(TUNE_KEYS.map(k => [k, clamp(Math.round(+(q.get(k) ?? 0)) || 0, -TUNE_MOST, TUNE_MOST)])) as unknown as Tune),
+    // on unless ?antilag=0
+    antilag: q.get('antilag') !== '0',
     track: surface, ...track,
     gravity: num('gravity', 0) > 0 ? clamp(num('gravity', 0), OWN_GRAVITY[0], OWN_GRAVITY[1]) : 0, air: clamp(num('air', 1), 0, OWN_AIR_MOST),
     temperature: num('temperature', 0) > 0 ? clamp(num('temperature', 0), OWN_TEMPERATURE[0], OWN_TEMPERATURE[1]) : 0,
@@ -142,6 +148,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.lab) p.push(['lab', c.lab]);
   if (c.test) { p.push(['test', c.test]); if (c.ground !== 'tarmac') p.push(['ground', c.ground]); }
   for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
+  if (!c.antilag) p.push(['antilag', '0']);
   // the numbers of a stage of the driver's own are written only while it is chosen
   if (c.track) {
     p.push(['track', c.track]);
@@ -264,15 +271,15 @@ export function recommendationOf(c: Choice): Recommended {
 /** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
 export function recommendedChoice(c: Choice): Choice {
   const r = recommendationOf(c);
-  return { ...c, wing: r.wing, ...tuneOf(r.tune) };
+  return { ...c, wing: r.wing, ...tuneOf(r.tune), antilag: r.antilag };
 }
 /** What the wing and the setup of a choice are: the recommendation, the car as built, or the driver's own. Where the
  *  recommendation is the car as built, it is the recommendation. */
 export type Preset = 'recommended' | 'built' | 'own';
 export function presetOf(c: Choice): Preset {
   const r = recommendationOf(c);
-  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k])) return 'recommended';
-  return c.wing < 0 && asBuilt(c) ? 'built' : 'own';
+  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k]) && c.antilag === r.antilag) return 'recommended';
+  return c.wing < 0 && asBuilt(c) && c.antilag ? 'built' : 'own';
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */

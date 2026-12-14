@@ -192,8 +192,10 @@ The third part, which ends what was proposed (see the two parts above), with ste
   `src/game/rally.ts`); what is driven has its time and a frost line, where the rally is now is lime, and the rest
   is ahead.
 - The aids while driving: the gamepad's d-pad goes through the anti-lock, the traction control and the steering
-  help, and the anti-lag where the engine has a turbo (▴ ▾), and sets the one it is on a level down or up (◂ ▸); on
-  the keys 1, 2 and 3 step each a level up and from High round to Off, and 4 turns the anti-lag on and off (`stepAssist` in `src/game/assists.ts`, `quickAid` in `src/main.ts`). What is set is said
+  help (▴ ▾), and sets the one it is on a level down or up (◂ ▸); on the keys 1, 2 and 3 step each a level up and
+  from High round to Off (`stepAssist` in `src/game/assists.ts`, `quickAid` in `src/main.ts`). Until 2026-12-14 the
+  anti-lag came after them where the engine has a turbo, and 4 turned it on and off; it is the setup's now (The
+  anti-lag in the setup, below), and 4 says "The anti-lag is set in the setup." What is set is said
   for 2.5 s under the picture ("Traction · Low"), is kept as the menu's is, and a run in which it changes keeps no
   best time, as from the pause. Not an overlay of rows: one line, so that nothing covers the road.
 
@@ -224,8 +226,8 @@ The cards' pictures and the aids' panel (2026-12-11, after the rest). A car's ca
 (`car.classic`: the four from their front quarter at one place of NORTH CUT, taken by `tools/pictures.mjs`; the
 driver's own car has the picture of the car it is built from), and a world's card on the chart the picture of NORTH
 CUT on that world (a world of the driver's own: the one it is based on). While the aids are set in a drive, with the
-keys 1 to 4 or a gamepad's d-pad, a panel is up at the foot on the left for 4 s after the last press (`aidPanel` in
-`assists.ts`, the HUD's `aids`): the three aids and, with a turbo, the anti-lag, each with its level, the one the keys
+keys 1 to 3 or a gamepad's d-pad, a panel is up at the foot on the left for 4 s after the last press (`aidPanel` in
+`assists.ts`, the HUD's `aids`): the three aids (and, until 2026-12-14, with a turbo, the anti-lag), each with its level, the one the keys
 are on lime with a lime rule before it, and under them how they are set with the device that drives. It takes the
 place of the line that was said at the message's place, over the car. Tests: `test/menu.test.ts` (each car's and each
 world's card names a picture that is a file, 46 files and none besides), `test/assists.test.ts` (the panel's rows

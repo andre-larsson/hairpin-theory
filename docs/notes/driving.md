@@ -878,7 +878,8 @@ Not done:
 ## Anti-lag
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, D): a switch for the car that has a turbo (the
-four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo. `ANTILAG` in `physics.ts`, `Options.antilag`.
+four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo until 2026-12-14, and in the setup since then
+(`Choice.antilag`; `game.md`, The anti-lag in the setup). `ANTILAG` in `physics.ts`, `Options.antilag`.
 It is on when the page starts since 2026-12-14, as the user asked ("Antilag should be on by default"), and was off
 until then (`ANTILAG_DEFAULT` in `assists.ts`; how the settings kept before are read, `game.md`, The driver's aids at
 their levels).
@@ -909,7 +910,7 @@ their levels).
   changes no physics, so `BEST_VERSION` stays for that too. A best time is not kept apart for it: since the user's
   decision of 2026-12-11 there is one for each course, world and car whatever the aids and the anti-lag, and it says
   what it was set with, "Anti-lag off" among them since 2026-12-14 ("Anti-lag" where it was on, before; `Best.aids`;
-  `game.md`, The driver's aids at their levels). Moving it to the setup is `docs/PLAN.md`, AP.
+  `game.md`, The driver's aids at their levels). It moved to the setup on 2026-12-14 (`docs/PLAN.md`, AP).
 - Measured on 2026-12-11 in Node, before the limit of 3 s (the 1 s lift below is the same with it; the whole stages
   were not driven again, at the user's word), the four-wheel-drive car on RIDGE ROAD: 4 s flat out, 1 s off the throttle, 1 s on
   it. Without: the boost 0 after the lift, the lift cost 0.54 m/s, the second after it gave 3.48 m/s. With: the

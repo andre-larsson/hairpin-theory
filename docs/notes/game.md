@@ -161,13 +161,44 @@ around the racing).
 - `?aids=0` still takes every aid away, and `?aid=` is over the steering help's level; both keep no best time.
 - Seen in headless Chrome at 1280×720: the screen with its three gauges and the card; the smoke sets the traction
   control off over a run and reads what the step is given. Not driven by hand at any level but Standard.
-- On the same screen, under Turbo: the anti-lag, on or off, struck out for a car with no turbo (driving.md: Anti-lag).
-  It starts on since 2026-12-14, as the user asked; it started off before. The page keeps every setting whenever one
+- On the same screen, under Turbo, until 2026-12-14: the anti-lag, on or off, struck out for a car with no turbo
+  (driving.md: Anti-lag). It is the setup's since then (The anti-lag in the setup, below). It started on that day, as
+  the user asked; it started off before. The page keeps every setting whenever one
   changes, so a store from before held the anti-lag off whether the driver chose it or not: the store has a version
   since then (`v` 2 in `hairpin-theory/prefs`), and one with none is read with the anti-lag on and the rest as kept
-  (`test/prefs.test.ts`). A driver who had turned it off before has it on once more.
+  (`test/prefs.test.ts`). A driver who had turned it off before has it on once more. Since it went to the setup a
+  kept one is not read at all.
 - Not done: the brakes' balance and the differentials on the same screen (they are in the setup, which a run is built
   with); a key or a button that changes a level without the menu; the level on the HUD.
+
+## The anti-lag in the setup (2026-12-14)
+
+The user's choice of 2026-12-14 (`docs/PLAN.md`, AP): the anti-lag is a strategy of the engine, not an aid to the
+driver, so it is set in the setup. A real rally car's driver chooses a stage map or a road map for the engine from
+the cockpit, with no mechanic (the Peugeot 208 T16's user guide of 2015, read on ManualsLib on 2026-12-14).
+
+- It is part of the choice (`Choice.antilag`), on as the car is built: the address has `antilag=0` where it is off
+  and nothing where it is on, so a bare address and a last drive kept before have it on. The setup's screen has a row
+  for it under Engine for a car with a turbo (the four-wheel-drive car) and none for the others; ← → set it, and a
+  change makes the setup the driver's own, as the other rows do. Stock has it on, and so does the recommendation on
+  every world (`Recommended.antilag`; chosen without the user: it costs nothing that a stage counts, and holds the
+  boost out of every corner wherever the engine runs); the recommendation's card says "Anti-lag on: the boost is there
+  at once out of every corner."
+- One best time whatever the anti-lag, as before: it is not in a best time's key (`carKey`), and the card says what
+  the time was set with ("Anti-lag off" under Set with). The run's anti-lag is the choice's (`assistsNow` in
+  `main.ts`), with the driver's aids beside it in `assistText` and `assistOptions`.
+- Set in the setup only: 4 and the d-pad no longer switch it while driving (4 says "The anti-lag is set in the
+  setup."), the Assists screen has the three aids alone, and the panel of the aids while driving has no row for it.
+  In practice it is set from the pause's setup, as the rest of the setup is, and the run goes on with it from where
+  the car is. The page's settings no longer keep it (`prefs.ts`), and one kept before is not read: a driver who had
+  turned it off on the Assists screen has it on again, in the setup.
+- The physics is as it was: the reference and `?check` drive with `Options.antilag` off as before (`npm run record --
+  --check`: unchanged), and `BEST_VERSION` stays.
+- Tests: `test/menu.test.ts` (the address, the key, the presets, the setup's row for the turbo car alone, ← making
+  the setup the driver's own and the presets putting it on again, the Assists screen without it);
+  `test/assists.test.ts` (the panel, and the aids with no anti-lag saying nothing of it); `test/prefs.test.ts` (a kept
+  one not read). With the address not writing `antilag=0`, the menu's test failed. The smoke presses 4 while driving
+  and reads the message and the step's options, unchanged.
 
 ## Rallies whose stages fix their own world and weather
 

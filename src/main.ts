@@ -67,7 +67,7 @@ import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage
 import { SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
-import { ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist } from './game/assists.ts';
+import { ANTILAG_IN_SETUP, ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist, type Assists } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
 import { LESSONS, barOf, judgeBox, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
@@ -219,9 +219,12 @@ function boot(query: URLSearchParams): void {
   const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
   // one best time whatever the driver's aids (the user's decision of 2026-12-11): the time says which it was set with
   const keyNow = (): string => run.key;
-  const aidsNow = (changed: boolean): string => changed ? 'changed on the way' : assistText(prefs, turbo());
+  /** The aids at the driver's levels, and the anti-lag as the run's setup has it (since 2026-12-14 the setup's: AP of
+   *  docs/PLAN.md); a best time says both. */
+  const assistsNow = (): Assists => ({ ...prefs, antilag: run.choice.antilag ? 1 : 0 });
+  const aidsNow = (changed: boolean): string => changed ? 'changed on the way' : assistText(assistsNow(), turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
-  const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(prefs, turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
+  const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(assistsNow(), turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
   const ticking = (): boolean => probing || slow < 1;
   const start = (): Race => {
@@ -495,18 +498,14 @@ function boot(query: URLSearchParams): void {
   const AIDS_SHOWN = 4;
   let aidAt = 0;
   const quickAid = (code: string): boolean => {
-    // after the three aids, the anti-lag, where the car's engine has a turbo: on or off (the key 4)
-    const n = ASSIST_KEYS.length + (turbo() ? 1 : 0), digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), shown = (): true => { aidsFor = AIDS_SHOWN; message = ''; messageFor = 0; return true; };
-    if (digit === 3 && !turbo()) { say(NO_TURBO, 2.5); return true; }
+    // the three aids; 4 set the anti-lag until 2026-12-14, which is the setup's now (AP of docs/PLAN.md), and says so
+    const n = ASSIST_KEYS.length, digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), shown = (): true => { aidsFor = AIDS_SHOWN; message = ''; messageFor = 0; return true; };
+    if (digit === 3) { say(turbo() ? ANTILAG_IN_SETUP : NO_TURBO, 2.5); return true; }
     if (digit >= 0) aidAt = digit;
     else if (code === 'AidPrev' || code === 'AidNext') aidAt = (aidAt + (code === 'AidPrev' ? n - 1 : 1)) % n;
     aidAt = Math.min(aidAt, n - 1);
     const key = ASSIST_KEYS[aidAt];
-    if (!key) {
-      if (digit >= 0) setPrefs({ ...prefs, antilag: prefs.antilag ? 0 : 1 });
-      else if (code === 'AidLess' || code === 'AidMore') setPrefs({ ...prefs, antilag: code === 'AidMore' ? 1 : 0 });
-      return shown();
-    }
+    if (!key) return shown();
     if (digit >= 0) setPrefs(stepAssist(prefs, key, 1, true));
     else if (code === 'AidLess' || code === 'AidMore') setPrefs(stepAssist(prefs, key, code === 'AidLess' ? -1 : 1));
     return shown();
@@ -809,7 +808,7 @@ function boot(query: URLSearchParams): void {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
-        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && !paused && (race.phase === 'run' || race.phase === 'countdown') ? aidPanel(prefs, turbo(), aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : `1 2 3${turbo() ? ' 4' : ''} · again for the next level`));
+        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && !paused && (race.phase === 'run' || race.phase === 'countdown') ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level'));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;
