@@ -107,13 +107,13 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, surface: Surf
     wing: fit ? HALF : -1, tune: { ...AS_BUILT },
     why: {
       wing,
-      ride: 'Ride height as built: change it for a stage with many crests, or none.',
-      springs: setUp ? 'Springs as built: change them to suit how you drive.' : `Springs as built. ${elsewhere}`,
-      brakes: `Front brakes as built, ${share}% of the braking.`,
-      diff: setUp ? 'Differentials as built: change them to suit how you drive.' : `Differentials as built. ${elsewhere}`,
+      ride: 'Stock ride height: change it for a stage with many crests, or none.',
+      springs: setUp ? 'Stock springs: change them to suit how you drive.' : `Stock springs. ${elsewhere}`,
+      brakes: `Stock front brakes, ${share}% of the braking.`,
+      diff: setUp ? 'Stock differentials: change them to suit how you drive.' : `Stock differentials. ${elsewhere}`,
       gearing: b.gears > b.reach * 1.01
-        ? `Gearing as built: the last gear reaches ${kmh(b.gears)} km/h, more than the ${kmh(b.reach)} km/h the car reaches here.`
-        : `Gearing as built: the last gear runs out at ${kmh(b.gears)} km/h.`,
+        ? `Stock gearing: the last gear reaches ${kmh(b.gears)} km/h, more than the ${kmh(b.reach)} km/h the car reaches here.`
+        : `Stock gearing: the last gear runs out at ${kmh(b.gears)} km/h.`,
     },
   };
 }

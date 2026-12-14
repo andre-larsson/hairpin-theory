@@ -37,11 +37,11 @@ test('as built, the car is itself; the setup is in the address and in the best t
   // the rivals drive the car without it, and the menu's row offers it
   const r = resolve(c);
   assert.notDeepEqual(r.vehicle, r.rivalCar); assert.deepEqual(r.rivalCar, resolve(FIRST_CHOICE).vehicle);
-  assert.deepEqual(rowsOf(c).find(x => x.label === 'setup')!.items.map(i => [i.name, i.current]), [['As built', false], ['Own', true]]);
-  assert.deepEqual(rowsOf(FIRST_CHOICE).find(x => x.label === 'setup')!.items.map(i => [i.name, i.current]), [['As built', true], ['Change', false]]);
+  assert.deepEqual(rowsOf(c).find(x => x.label === 'setup')!.items.map(i => [i.name, i.current]), [['Stock', false], ['Own', true]]);
+  assert.deepEqual(rowsOf(FIRST_CHOICE).find(x => x.label === 'setup')!.items.map(i => [i.name, i.current]), [['Stock', true], ['Change', false]]);
   const rows = tuneRows(c);
   assert.deepEqual(rows.map(x => x.items.findIndex(i => i.current) - 2), [1, -2, 2, -1, 1]);
-  assert.deepEqual(rows[0]!.items.map(i => i.name), ['−4 cm', '−2 cm', 'As built', '+2 cm', '+4 cm']);
+  assert.deepEqual(rows[0]!.items.map(i => i.name), ['−4 cm', '−2 cm', 'Stock', '+2 cm', '+4 cm']);
   const share = Math.round(RALLY_CAR.brakeF / (RALLY_CAR.brakeF + RALLY_CAR.brakeR) * 100);
   assert.deepEqual(rows[2]!.items.map(i => i.name), [-6, -3, 0, 3, 6].map(d => `${share + d}%`), 'the brakes by the front\'s share, as built among them');
 });

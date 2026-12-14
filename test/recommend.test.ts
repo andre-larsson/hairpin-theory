@@ -49,7 +49,9 @@ test('every setting is one that the menu offers, and each has one line of why th
       assert.ok(why.length > 20 && why.length < 140 && !why.includes('\n'), `${at}: ${k}: "${why}"`);
       // a line is for the driver: what is recommended, not the runs it was found by (the user, 2026-12-14)
       assert.doesNotMatch(why, /both drivers|runs a stage|one run differs|kg\/m|\d m\/s(?!²)/, `${at}: ${k}: "${why}" tells of the testing`);
-      assert.match(why, k === 'wing' ? /^(No rear wing|Rear wing at half): / : k === 'ride' ? /^Ride height / : k === 'brakes' ? /^Front brakes / : k === 'diff' ? /^Differentials / : new RegExp('^' + k[0]!.toUpperCase() + k.slice(1) + ' '), `${at}: ${k}: "${why}"`);
+      // a setting's line names it first; the car as built is "Stock" (the user, 2026-12-14: AT of docs/PLAN.md)
+      const named = k === 'ride' ? 'ride height' : k === 'brakes' ? 'front brakes' : k === 'diff' ? 'differentials' : k;
+      assert.match(why, k === 'wing' ? /^(No rear wing|Rear wing at half): / : new RegExp(`^(Stock ${named}|${named[0]!.toUpperCase() + named.slice(1)})[ :.,]`), `${at}: ${k}: "${why}"`);
       assert.doesNotMatch(why, /NaN|Infinity|undefined/, `${at}: ${k}: "${why}"`);
     }
   }

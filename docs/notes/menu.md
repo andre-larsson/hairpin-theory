@@ -311,7 +311,7 @@ Not done:
 - Car: the four cars with their power. The card has power, mass and power per tonne as the car runs here (in the
   driver's build, and set up for the gravity when the choice says so), each with a bar against the largest of the
   four.
-- Setup: the preset (recommended for this world, as built, or your own), whether the car is set up for the world's
+- Setup: the preset (recommended for this world, Stock, or your own), whether the car is set up for the world's
   gravity, the rear wing, the setup's five and the build's three. The preset's card has what the recommendation
   sets; each row's card has why.
 - A rally's tyres for a section (START SECTION first, then the tyres and the spares), its service (a row for each repair,
@@ -363,7 +363,7 @@ floor), which is far quicker than the whole stage, and kept for each course and 
 whether a choice's wing and setup are that recommendation, the car as built, or the driver's own. A bare address
 opens on the recommendation for its choice, and a fresh menu holds it: while the preset is "recommended", it follows
 the world, the stage and the car as they change. A change to the wing or the setup makes the preset "own" and is
-kept, so that stepping the preset goes own, recommended, as built and back. An address that names a run keeps what
+kept, so that stepping the preset goes own, recommended, Stock and back. An address that names a run keeps what
 it names: the address's meaning (`choiceOf`, `paramsOf`, `resolve`) is as it was.
 
 ## Tests and what was seen
@@ -579,6 +579,15 @@ options with every name whole; at 390×844 FIVE WORLDS as driven (the card under
 options, where a setting's name is over its gauge (beside it, three names were cut). `npm run smoke` passed. Not
 seen: a real mouse over the rows (the handler was driven with made-up pointer
 events), a finger on a phone, Safari.
+
+## Stock (2026-12-14)
+
+The car as built is "Stock" in the setup, as the user asked on 2026-12-14 (`docs/PLAN.md`, AT): the preset's name
+(`presetName` in `menu.ts`), the middle step of each of the setup's rows and the time trial's setup row (`choice.ts`),
+the brakes' line ("64% stock" for the four-wheel-drive car), and the recommendation's reasons (`recommend.ts`: "Stock ride height: change it for a
+stage with many crests, or none."). The code's names (`AS_BUILT`, `asBuilt`, the preset `'built'`) and the keys of
+the best times stay. `test/recommend.test.ts` holds each reason to begin with its setting or with "Stock" and its
+setting; `test/tune.test.ts` the rows' names; the smoke the middle step of each row.
 
 ## Not done
 

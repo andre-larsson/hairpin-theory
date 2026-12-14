@@ -192,10 +192,6 @@ were the decisions.
   top is the pause while a run is in progress and the home otherwise; the back button at the upper left does the
   same. At the top, as the user chose on 2026-12-14: Back does nothing on the home, and on the pause it is Resume, so
   that no key leaves the menu for a run that is still paused.
-- **AT.** "As built" is "Stock" in the car's setup [look], as the user asked on 2026-12-14: the preset's name
-  (`presetName` in `menu.ts`), the middle step of each setting and the setup's items (`choice.ts`), and the
-  recommendation's reasons (`recommend.ts`: "Ride height as built", which becomes "Stock ride height"). The code's
-  names (`AS_BUILT`, `asBuilt`) and the keys of the best times stay.
 - **AU.** No spectators on the other worlds, and cameras in their place [driving], as the user asked on 2026-12-14:
   "Remove spectators, from non-earth worlds, instead just show cameras or similar, indicating it is viewed remotely
   only". Today the groups stand on Earth's land and under every dome, on whichever world the dome is (`spectators`
@@ -288,6 +284,15 @@ were the decisions.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The steps for later, built from 2026-12-14
+
+The user asked on 2026-12-14 for the steps that can be built to be built. Where a step left something to decide, a
+choice was made without the user and is listed under Decisions for the user.
+
+- **AT.** "As built" is "Stock" in the car's setup [look], 2026-12-14: the preset, the middle step of each setting,
+  the brakes' line and the recommendation's reasons; the code's names and the best times' keys as they were
+  (`menu.md`, Stock).
 
 ### The second request of 2026-12-14
 

@@ -391,7 +391,7 @@ test('the setup\'s cards: what being set up for the gravity changes on the car, 
   const preset = screen(s).card, rec = recommendationOf(s.choice);
   assert.equal(preset.title, 'Recommended for the Moon');
   assert.deepEqual(preset.lines, [rec.why.wing, ...TUNE_KEYS.map(k => rec.why[k])]);
-  ['rear wing', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(new RegExp('^(no |front )?' + name).test(preset.lines[i]!.toLowerCase()), preset.lines[i]));
+  ['rear wing', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(new RegExp('^(no |stock )?(front )?' + name).test(preset.lines[i]!.toLowerCase()), preset.lines[i]));
   // the set up row: as on Earth and for the Moon, by the gravity's share and its square root (vehicle.ts: setUpFor)
   const g = keys(s, ['down']).s, card = screen(g).card, r = 1.62 / 9.81, num = (cell: string): number => +cell.replace(/[^\d.]/g, '');
   assert.equal(focused(g).id, 'gravity'); assert.deepEqual(card.table[0]!.cells, ['', 'As on Earth', 'For the Moon']);

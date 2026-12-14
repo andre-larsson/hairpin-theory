@@ -401,7 +401,7 @@ try {
     const setup = await until('the setup\'s screen', async () => { const m = await menu(); return m?.id === 'setup' && m; }, 20);
     await focusOn('tune:springs'); await keysIn('ArrowRight');
     const stiff = await menu(), tunes = setup.rows.filter(r => r.id.startsWith('tune:'));
-    if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'As built'))
+    if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'Stock'))
       || !/^Recommended for the Moon$/.test(row(setup, 'preset').value) || row(stiff, 'preset').value !== 'Your own' || row(stiff, 'tune:springs').value !== 'Stiff' || !/stiffer|Stiffer/.test(stiff.card.note))
       problems.push('the setup\'s screen is not as it should be: ' + JSON.stringify(stiff));
     if (setupShot) await picture(setupShot);

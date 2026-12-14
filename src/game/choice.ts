@@ -320,8 +320,8 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     // the weather on a world's open courses: Earth's rain and fog, with no rain on snow, and the dust of Mars; the hour on every open course of a world that turns
     { label: 'weather', items: WEATHER_NAMES.map(([name, x]) => ({ name, choice: { ...c, weather: x }, current: x === w.weather, off: notOffered(r.world, surface, dome, x, w.hour) })) },
     { label: 'hour', items: HOUR_NAMES.map(([name, x]) => ({ name, choice: { ...c, hour: x }, current: x === w.hour, off: notOffered(r.world, surface, dome, w.weather, x) })) },
-    // the driver's setup: as built, or the driver's own, which the page sets on a screen of its own (tuneRows)
-    { label: 'setup', items: [{ name: 'As built', choice: { ...c, ...AS_BUILT }, current: asBuilt(c), off: '' }, { name: asBuilt(c) ? 'Change' : 'Own', choice: c, current: !asBuilt(c), off: '' }] },
+    // the driver's setup: stock (as built), or the driver's own, which the page sets on a screen of its own (tuneRows)
+    { label: 'setup', items: [{ name: 'Stock', choice: { ...c, ...AS_BUILT }, current: asBuilt(c), off: '' }, { name: asBuilt(c) ? 'Change' : 'Own', choice: c, current: !asBuilt(c), off: '' }] },
   ];
 }
 
@@ -332,7 +332,7 @@ const brakeShare = (c: Choice): number => { const v = resolve({ ...c, ...AS_BUIL
  *  that runs (the brakes by the front's share of the braking, as built among them). */
 export function tuneRows(c: Choice): Row[] {
   const share = brakeShare(c), steps = [-2, -1, 0, 1, 2];
-  const row = (label: string, k: keyof Tune, name: (n: number) => string, built = 'As built'): Row => ({ label, items: steps.map(n => ({ name: n ? name(n) : built, choice: { ...c, [k]: n }, current: c[k] === n, off: '' })) });
+  const row = (label: string, k: keyof Tune, name: (n: number) => string, built = 'Stock'): Row => ({ label, items: steps.map(n => ({ name: n ? name(n) : built, choice: { ...c, [k]: n }, current: c[k] === n, off: '' })) });
   const pc = (n: number): string => `${Math.round((share + n * TUNE_STEP.brakes) * 100)}%`;
   const signed = (x: number): string => (x < 0 ? '\u2212' : '+') + Math.abs(x);
   return [
@@ -347,7 +347,7 @@ export function tuneRows(c: Choice): Row[] {
 export const tuneWhy = (c: Choice): string[] => [
   'Higher clears bumps, crests and landings; lower keeps the car flatter in the corners.',
   'Stiffer springs and anti-roll bars, damped alike, answer the steering sooner and grip less over bumps; the ride height stays.',
-  `The front's share of the braking, ${Math.round(brakeShare(c) * 100)}% as built: more at the front keeps the car straight under the brakes; more at the back turns it in.`,
+  `The front's share of the braking, ${Math.round(brakeShare(c) * 100)}% stock: more at the front keeps the car straight under the brakes; more at the back turns it in.`,
   'Tighter couplings in the differentials put the power down on loose ground and push the car wide in tight corners.',
   'Shorter gearing pulls harder out of the corners and reaches the limiter sooner on the straights.',
 ];

@@ -582,7 +582,7 @@ function stageItems(c: Choice, r: Run): StageItem[] {
 /** The stage item that a choice runs, by its id. */
 const stageId = (c: Choice): string => c.test ? 'test:' + c.test : c.track ? 'own' : c.land && LAND_STAGES.some(d => d.id === c.land && d.world === c.world) ? 'land:' + c.land : 'course:' + COURSES[c.stage]!.id;
 
-const presetName = (p: Preset, r: Run, rally = false): string => p === 'recommended' ? rally ? 'Recommended' : `Recommended for ${placeOf(r)}` : p === 'built' ? 'As built' : 'Your own';
+const presetName = (p: Preset, r: Run, rally = false): string => p === 'recommended' ? rally ? 'Recommended' : `Recommended for ${placeOf(r)}` : p === 'built' ? 'Stock' : 'Your own';
 /** The presets that the setup row steps through: your own only while there is one that is neither of the others. */
 function presets(s: MenuState): Preset[] {
   const rec = recommendedChoice(s.choice), own = s.preset === 'own' ? ownOf(s.choice) : s.own;
