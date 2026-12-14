@@ -93,6 +93,22 @@ with a quarter of it to 0.5%, the motors in air and in none, the lost gears), wh
 words. Measured with `node tools/drive.ts`: the driver with keys finishes everything, but on north-cut on Earth, where
 it takes hits, its first puncture now costs it dearly, since it drives on at its pace.
 
+What a hit costs, in numbers: the bodywork takes (v − 2.5 m/s) × 3.5%, at most 50% a hit, so it is full after two
+hits at 17 m/s (61 km/h) or more; a hit within 0.6 m of a wheel blows its damper from 4 m/s (all of it at 12.3 m/s)
+and flattens its tyre above 6 m/s (22 km/h). The user's playtest of 2026-12-09 (`docs/PLAN.md`, 6): on COL DESCENT,
+in rain, in the electric car, one or two hits in the first 100 m gave body 100%, both front tyres flat, the steering
+and both front dampers. Measured again on 2026-12-14 with `tools/drive.ts --cars electric --stages col-descent
+--weather rain --drivers keys --hits`, the driver with keys too fast for the road: at 1.15 of the pace its first hit
+was 15.2 m/s (55 km/h) at 145 m (body +44%, flat front right, its damper +100%, the steering −1.1°, the radiator
++76%) and its second 12.6 m/s at 154 m (body +35%); at 1.3, 9.3 m/s at 129 m (body +24%, flat front right, its
+damper +64%, the radiator +41%) and 17.8 m/s at 271 m (body +50%, flat front left, its damper +100%). So what the
+user saw is what the damage does with hits of 9 to 18 m/s into trees, which the car reaches 130 to 270 m from the
+start. The same races on the code of the morning of 2026-12-10, before the simulation's blow-up there was fixed
+(A wheel that met the ground far off, below), gave the same first hits: 15.9 m/s at 144 m (body +47%) and 8.8 m/s
+at 129 m (body +22%, flat front right); that blow-up came 9 km into the stage. So it was not the cause, as the plan
+had guessed it might be. Whether the damage is too harsh is left to the user: a hit into a tree at 55 km/h ends a
+real rally car's stage, and every number of the damage is chosen. It was not changed.
+
 ## Grip that changes along the road
 
 A `StageDef` may ask for a surface map (`patches`, a `PatchDef`); the three stages do not, so with no map nothing in

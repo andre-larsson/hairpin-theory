@@ -104,11 +104,6 @@ the code as they were.
   In rain what faces up is a third darker and has water's gloss; at a low angle the gloss mirrors the bright overcast
   sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet. (The road's edge,
   the other half of this step, was done as L.)
-- **6.** Damage [driving, if changed]. On COL DESCENT, in rain, with the electric car, one or two hits in the first
-  100 m gave body 100%, two flat front tyres, the steering and both front dampers. Find how fast those hits were and
-  what each did with the log of the hits (11), and decide whether damage is too harsh. The log found the simulation
-  blowing up in that place, fixed on 2026-12-10. That may have been the cause (a guess, made on 2026-12-14): measure
-  again first.
 - **7.** Rivals [reference]. More of them, some easy to beat for an average player. There are seven, from 1.06 to 1.52
   times the pace's time (`base` 0.95 to 1.36, times `PAR` 1.12, in `src/game/rivals.ts`). The user was about 20 s
   behind after about three sections, so the field has no one an average player beats. The pace's speed against the
@@ -131,6 +126,9 @@ the code as they were.
   vacuum). What is heard now is what the driver hears (`voicesOf(car, env)` has no camera).
 - The sound of the ground and of grip (H): left as it is; what should be heard is the user's to say.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11).
+- Damage (6): a hit adds (v − 2.5 m/s) × 3.5% to the body, at most 50%, and within 0.6 m of a wheel a hit above
+  6 m/s (22 km/h) flattens its tyre, so a hit at 55 km/h leaves a car as the user found it. That is about what a real
+  car would take; gentler damage would be a choice for the game, a [driving] change.
 
 ## Still to test
 
@@ -153,6 +151,10 @@ What was found and measured in each is in the note named.
   and while paused, with the gamepad's buttons once a gamepad drives (`hud.md`).
 - **4.** The menu [look], 2026-12-11: the build is a screen under the cars, the world's card has a button, and each
   stage's card has a picture that `tools/pictures.mjs` takes (`menu.md`, The rest of the menu around the racing).
+- **6.** Damage, measured on 2026-12-14 and not changed: the user's hits on COL DESCENT were hits of 9 to 18 m/s into
+  trees, 130 to 270 m from the start, with the damage as it is; the blow-up fixed on 2026-12-10 was not the cause,
+  as the same races on the code from before it showed (`driving.md`, Damage by part). Whether it is too harsh is
+  among the decisions.
 - **8.** The steering wheel [look], 2026-12-14: drawn from the steering the driver asks for, not from the front wheels,
   so the aid's correction no longer turns it; the record of a run keeps the steering for a replay (`testing.md`, the
   steering chain; `cameras-replays-ghosts.md`, The cabin).
