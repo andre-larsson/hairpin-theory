@@ -79,7 +79,7 @@ import {
   choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen, type Garage,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
-import { CALL_TIMING, RESET_PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { CALL_TIMING, PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
@@ -107,7 +107,7 @@ import { dayOf } from './game/daily.ts';
 
 /** How the cabin's steering wheel is drawn, for the testing mode. */
 const DRAWN = { turn: STEERING_TURN };
-const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
+const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road', spectator: 'Too near the spectators' };
 const TYRES: readonly [Surface, string][] = [['gravel', 'Gravel'], ['tarmac', 'Tarmac'], ['snow', 'Snow']];
 const SPARES = ['None', 'One', 'Two'];
 /** How fast a replay can run, and how far the arrow keys jump in it, s. */
@@ -701,7 +701,7 @@ function boot(query: URLSearchParams): void {
     }
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     for (const e of race.events) {
-      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${RESET_PENALTY} s`, 2.2); snap = true; meter.reset(); }
+      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${PENALTY[e.why]} s`, e.why === 'spectator' ? 3 : 2.2); snap = true; meter.reset(); }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + (race.rivals.length ? ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}` : ''), 3);
       else if (e.type === 'finish' && lesson) { if (!judged) judge(judgeFinish(lesson, e.time, race.car.damage, lessonBar(lesson))); }
       else if (e.type === 'finish') {

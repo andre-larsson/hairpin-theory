@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type InstanceKind, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -283,6 +283,9 @@ function buildScenery(st: Stage, land: Land): void {
   if (st.parts) partsScenery(st, inst, obstacles, put);
   // last, so that every obstacle before them is where it was, in the order it was
   st.roadside = roadside(st, land, obstacles);
+  // and the spectators, who are no obstacle: a car is put back on the road before it reaches them (race.ts)
+  const people = spectators(st, land, obstacles);
+  st.crowds = people.crowds;
 
   // obstacle lookup: cells of 8 m
   const oc = 8, ow = Math.ceil(st.sizeX / oc) + 1, omap = new Map<number, number[]>();
@@ -295,20 +298,25 @@ function buildScenery(st: Stage, land: Land): void {
   // sort the instances into chunks
   const cs = GRID * CHUNK, cwid = Math.ceil(st.sizeX / cs) + 1;
   st.chunkSize = cs; st.chunkW = cwid; st.inst = {} as Stage['inst'];
-  for (const type in inst) {
-    const a = inst[type as InstanceKind], n = a.length / 7, order = new Uint32Array(n), keys = new Int32Array(n);
-    for (let i = 0; i < n; i++) { order[i] = i; keys[i] = Math.floor(a[i * 7]! / cs) + Math.floor(a[i * 7 + 2]! / cs) * cwid; }
-    order.sort((p, q) => keys[p]! - keys[q]!);
-    const data = new Float32Array(n * 8), ranges = new Map<number, [number, number]>();
-    for (let k = 0; k < n; k++) {
-      const i = order[k]! * 7, o = k * 8;
-      data[o] = a[i]!; data[o + 1] = a[i + 1]!; data[o + 2] = a[i + 2]!; data[o + 3] = a[i + 3]!;
-      data[o + 4] = Math.cos(a[i + 4]!); data[o + 5] = Math.sin(a[i + 4]!); data[o + 6] = a[i + 5]!; data[o + 7] = a[i + 6]!;
-      const key = keys[order[k]!]!, r = ranges.get(key);
-      if (r) r[1]++; else ranges.set(key, [k, 1]);
-    }
-    st.inst[type as InstanceKind] = { data, ranges, count: n };
+  for (const type in inst) st.inst[type as InstanceKind] = chunked(inst[type as InstanceKind], cs, cwid);
+  st.people = { stand: chunked(people.stand, cs, cwid), sit: chunked(people.sit, cs, cwid) };
+}
+
+/** Instances of 7 numbers each (x, y, z, scale, turn, tint, y scale), sorted into the land's chunks, 8 numbers each
+ *  (the turn as its cosine and sine). */
+function chunked(a: number[], cs: number, cwid: number): Instances {
+  const n = a.length / 7, order = new Uint32Array(n), keys = new Int32Array(n);
+  for (let i = 0; i < n; i++) { order[i] = i; keys[i] = Math.floor(a[i * 7]! / cs) + Math.floor(a[i * 7 + 2]! / cs) * cwid; }
+  order.sort((p, q) => keys[p]! - keys[q]!);
+  const data = new Float32Array(n * 8), ranges = new Map<number, [number, number]>();
+  for (let k = 0; k < n; k++) {
+    const i = order[k]! * 7, o = k * 8;
+    data[o] = a[i]!; data[o + 1] = a[i + 1]!; data[o + 2] = a[i + 2]!; data[o + 3] = a[i + 3]!;
+    data[o + 4] = Math.cos(a[i + 4]!); data[o + 5] = Math.sin(a[i + 4]!); data[o + 6] = a[i + 5]!; data[o + 7] = a[i + 6]!;
+    const key = keys[order[k]!]!, r = ranges.get(key);
+    if (r) r[1]++; else ranges.set(key, [k, 1]);
   }
+  return { data, ranges, count: n };
 }
 
 /** The scenery of the parts of a road: nothing stands on a side road; a bridge has parapets of stones 0.34 m across,
@@ -439,6 +447,76 @@ function roadside(st: Stage, land: Land, obstacles: number[]): RoadsideThing[] {
     out.push(thing('snowpole', p.x, y, p.z, p.tx, p.tz));
   }
   return out;
+}
+
+// Spectators (docs/PLAN.md, W, asked for by the user on 2026-12-14), from a stream of numbers of their own, placed
+// after everything else. Groups stand where people watch a rally: on the inside of each hairpin, beside the crests
+// that a car may jump, by a junction's side road, past the start and before the finish. A group is 1.6 to 3 m across
+// its middle, of a person for every 0.8 m² or so, a quarter of them sitting; round it is a ring RING_MORE m wider,
+// that a car may not enter: race.ts puts a car back on the road before it does, with a penalty. No ring comes within
+// CROWD_GAP m of the road's edge, of any leg of it, so a car on the road or its verge is never put back for them. Only
+// on Earth's land and under a dome: on no other world can anyone stand outside, with no air to breathe. Every number
+// is chosen. The people are no obstacle: the race keeps a car from them.
+export const RING_MORE = 1.5, CROWD_GAP = 3;
+
+function spectators(st: Stage, land: Land, obstacles: number[]): { crowds: Crowd[]; stand: number[]; sit: number[] } {
+  const crowds: Crowd[] = [], stand: number[] = [], sit: number[] = [], def = st.def;
+  if (def.test || st.open !== undefined || def.form || !(land.id === 'earth' || land.id === 'dome')) return { crowds, stand, sit };
+  const R = rng(st.seed * 37 + 1009), tmp = {} as Ground;
+  // how far a ring of radius `ring` at (x, z) is from the road's edge, at its nearest, over every sample of the road
+  const clearOf = (x: number, z: number, ring: number): number => {
+    let least = Infinity;
+    for (let i = 0; i < st.n; i++) least = Math.min(least, Math.hypot(st.px[i]! - x, st.pz[i]! - z) - st.hw[i]!);
+    if (st.parts?.side.length && onSideRoad(st.parts, x, z, ring + CROWD_GAP) >= 0) least = -1;
+    return least - ring;
+  };
+  const free = (x: number, z: number, r: number): boolean => {
+    for (let i = 0; i < obstacles.length; i += 3) if (Math.hypot(obstacles[i]! - x, obstacles[i + 1]! - z) < r + obstacles[i + 2]! + 0.4) return false;
+    return true;
+  };
+  /** A group beside the road at `s`, on `side` (1: right), its middle `out` m from the edge or further, facing the
+   *  road. Tried further out by 2 m at a time, three times, until its ring is clear of the road. */
+  const group = (s: number, side: number, out: number): void => {
+    if (s < 0 || s > st.length) return;
+    const g = 1.6 + R() * 1.4, ring = g + RING_MORE, q = roadAt(st, s);
+    for (let k = 0; k < 4; k++) {
+      const d = side * (q.hw + Math.max(out, g + RING_MORE + CROWD_GAP + 0.5) + 2 * k), x = q.x - q.tz * d, z = q.z + q.tx * d;
+      if (clearOf(x, z, ring) < CROWD_GAP || !free(x, z, g)) continue;
+      if (st.dome && Math.hypot(x - st.dome.x, z - st.dome.z) > st.dome.r - DOME_WALL / 2) return;
+      if (crowds.some(c => Math.hypot(c.x - x, c.z - z) < c.r + g + 1)) return;
+      const y0 = groundAt(st, x, z, -1, tmp).h;
+      if (y0 !== y0) continue;
+      // facing the road: a model's front (+z) turned by `a` looks along (sin a, cos a)
+      const face = Math.atan2(q.x - x, q.z - z), n = Math.round(g * g * 1.3), placed: number[] = [];
+      for (let tries = 0; placed.length < n * 2 && tries < n * 8; tries++) {
+        const a = R() * TAU, rr = g * Math.sqrt(R()), px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr;
+        let ok = true;
+        for (let j = 0; j < placed.length; j += 2) if (Math.hypot(placed[j]! - px, placed[j + 1]! - pz) < 0.65) { ok = false; break; }
+        if (!ok) continue;
+        const y = groundAt(st, px, pz, -1, tmp).h;
+        if (y !== y || Math.abs(y - y0) > 1.5) continue;
+        placed.push(px, pz);
+        // the tint picks the clothes and the skin (render/gl.ts: WATCH)
+        const sitting = R() < 0.25, tint = R();
+        (sitting ? sit : stand).push(px, y, pz, 0.92 + R() * 0.16, face + (R() - 0.5) * 0.8, tint, 0.94 + R() * 0.12);
+      }
+      crowds.push({ x, z, r: g, ring, s });
+      return;
+    }
+  };
+  for (const c of st.segs) {
+    if (c.type !== 'c') continue;
+    // on the inside of a hairpin, and of a one now and then
+    if (c.sev === 0 || (c.sev === 1 && R() < 0.3)) group((c.s0 + c.s1) / 2, c.dir, 6);
+  }
+  for (const c of st.crests) if (c.h >= 0.8) group(c.s, R() < 0.5 ? -1 : 1, 5);
+  for (const r of st.parts?.side ?? []) {
+    // by a junction, on the side road's side, past its mouth
+    const p = { i: -1, t: 0, d: 0, s: 0 } as Projection; projectStage(st, r.x + r.tx * 20, r.z + r.tz * 20, -1, p);
+    if (p.i >= 0) group(p.s + 15, Math.sign(p.d) || 1, 5);
+  }
+  for (const s of [st.startS + 12, st.finishS - 40]) for (const side of [-1, 1]) group(s, side, 4);
+  return { crowds, stand, sit };
 }
 
 /** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same

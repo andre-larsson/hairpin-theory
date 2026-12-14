@@ -42,7 +42,9 @@ export interface BestTimes {
 // v14: posts and poles beside the road (docs/PLAN.md, V, 2026-12-14): a post for each kilometre and chevrons on the
 // outside of tight corners on Earth and under the domes, poles for wires and fences along fields on Earth, each of
 // which stops a car (the reference's races are as they were; only its lists of obstacles grew).
-export const BEST_VERSION = 'v14';
+// v15: spectators beside the road (docs/PLAN.md, W, 2026-12-14): a car about to reach them is put back on the road
+// with a penalty of 15 s (the reference's races are as they were).
+export const BEST_VERSION = 'v15';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

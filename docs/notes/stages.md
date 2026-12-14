@@ -325,3 +325,44 @@ Since 2026-12-14 (`docs/PLAN.md`, V, the user asked for more things beside the s
   On NORTH CUT at 1.85 km, with poles and fences in sight, the page drew 50 pictures in 15 s with them and 51 without
   (headless Chrome draws in software; read it as no difference, not as a figure). Not seen: the user's graphics
   card, a phone.
+
+## Spectators
+
+Since 2026-12-14 (`docs/PLAN.md`, W; the user chose on 2026-12-14 that a car about to hit spectators is put back on
+the road with a penalty, of 15 s). `spectators` in `src/sim/world.ts` places them, `towardCrowd` in
+`src/game/race.ts` keeps a car from them, `buildPerson` in `src/render/models.ts` and the shader's `WATCH` in
+`src/render/gl.ts` draw them.
+
+- Where. Groups stand on the inside of each hairpin, and of a one now and then (three in ten), beside each crest of
+  0.8 m or more, past a junction on its side road's side, past the start and 40 m before the finish, on both sides:
+  5 to 12 groups a course, 30 to 90 people. A group is 1.6 to 3 m across its middle with a person for about every
+  0.8 m², a quarter of them sitting, facing the road. Every number is chosen. Only on Earth's land and under a dome:
+  on no other world can anyone stand outside with no air to breathe, nor on Earth with its air taken away.
+- The ring. Round each group is a ring 1.5 m wider (`RING_MORE`), which comes no nearer than 3 m (`CROWD_GAP`) to
+  the edge of any leg of the road, so a car on the road or its verge is never put back for them; a group is tried
+  further out by 2 m at a time, and left out where it cannot be, where a tree or a rock stands in it, or where the
+  ground in it rises more than 1.5 m. A car whose three circles (those it meets obstacles with) would be inside a
+  ring a tick on, at the velocity it has, is put back on the road as any reset puts it (2 m back, at a standstill)
+  with a penalty of 15 s and the reason `'spectator'`, which the page says ("Too near the spectators · +15 s"). The
+  ring is wider than a car goes in a tick (70 m/s against the fastest 46 m/s measured), so no part of a car reaches
+  anyone. The people are no obstacle and are never drawn hit. The race's penalties are by reason now (`PENALTY`).
+- Drawn as two models of boxes, standing and sitting (60 and 80 triangles), instanced in the land's chunks to 400 m
+  (`PEOPLE` in `stage-view.ts`): a crowd across a valley is seen. Each turns to watch the car within 120 m and faces
+  the road past 220 m, in the vertex shader (the car's place is a uniform, `uCar`); its tint picks a jacket of eight
+  colours, trousers of three and a skin of four, in place of marks in the model's colours. Their shadows face the
+  road (the sun's map draws them without the turn).
+- Placed last, from a stream of numbers of their own, and no obstacle: the reference is as it was (`npm run record --
+  --check`). `BEST_VERSION` went to v15. `tools/drive.ts` lists each time a car was put back for them and counts it
+  among the resets.
+- `test/spectators.test.ts`: each ring 3 m clear of every sample of the road, everyone inside a group, no one on the
+  worlds without air and some under a dome, the ring wider than a tick's way, a car sent at a crowd at 25 m/s put
+  back with 15 s before any of its circles reaches anyone, and the autopilot through SWITCHBACKS' hairpins never put
+  back for them. It fails with the check taken out of the race, or with the rings placed 1 m from the road.
+- Driven: `tools/drive.ts` over the eight courses in the rally car and the electric car (32 races) gives the autopilot
+  the same races as with V alone, never put back for the spectators; the driver with keys at 0.85 was put back for
+  them once, in the electric car on MILL RACE at 4.7 km, in a race where it was put back 22 times for the rest.
+- Seen on 2026-12-14 in headless Chrome: groups past NORTH CUT's start on both sides, standing and sitting, in their
+  colours and turned to the car; a group ahead on NORTH CUT at 0.9 km; under CRATER RING's dome on the Moon, a group on
+  the inside of a corner with the chevrons on its outside. A car sent at a group in the page was put back on the road,
+  the clock took 15 s, and the HUD said "TOO NEAR THE SPECTATORS · +15 S". Not seen: the user's graphics card, a crowd
+  at a jump in flight.

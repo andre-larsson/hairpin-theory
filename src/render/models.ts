@@ -467,3 +467,27 @@ export function buildTuft(th: Theme): MeshData {
   for (let j = 0; j < 3; j++) { const a = j / 3 * Math.PI + 0.2, dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5; card(mb, [-dx, 0, -dz], [dx, 0, dz], [dx, 0.75, dz], [-dx, 0.75, -dz], 0, 1, 1, 0); }
   return mb.data();
 }
+
+/** A spectator, standing or sitting on the ground, facing +z, 1.72 m tall at scale 1: boxes for the legs, the body,
+ *  the arms and the head. The colours of the jacket, the trousers and the skin are marks (JACKET, TROUSERS, SKIN)
+ *  that the shader puts each person's own colours in place of, by its tint (gl.ts: WATCH). Sizes chosen. */
+export const JACKET: Vec3 = [1, 0, 1], TROUSERS: Vec3 = [0, 1, 1], SKIN: Vec3 = [1, 1, 0];
+export function buildPerson(sitting: boolean): MeshData {
+  const mb = new MeshB(256);
+  mb.layer = L.WHITE;
+  const box = (col: Vec3, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, skip = 'u'): void => { mb.col = col; mb.box(x0, y0, z0, x1, y1, z1, 0, skip); };
+  if (!sitting) {
+    box(TROUSERS, -0.17, 0, -0.08, -0.03, 0.86, 0.08); box(TROUSERS, 0.03, 0, -0.08, 0.17, 0.86, 0.08);
+    box(JACKET, -0.21, 0.84, -0.12, 0.21, 1.46, 0.12);
+    box(JACKET, -0.3, 0.88, -0.07, -0.21, 1.43, 0.07, 'u'); box(JACKET, 0.21, 0.88, -0.07, 0.3, 1.43, 0.07, 'u');
+    box(SKIN, -0.1, 1.48, -0.1, 0.1, 1.72, 0.11);
+  } else {
+    // on the ground, the knees up, the arms round them
+    box(TROUSERS, -0.17, 0, -0.05, -0.03, 0.17, 0.32); box(TROUSERS, 0.03, 0, -0.05, 0.17, 0.17, 0.32);
+    box(TROUSERS, -0.17, 0, 0.32, -0.03, 0.42, 0.46); box(TROUSERS, 0.03, 0, 0.32, 0.17, 0.42, 0.46);
+    box(JACKET, -0.21, 0.08, -0.2, 0.21, 0.68, 0.04);
+    box(JACKET, -0.29, 0.3, -0.1, -0.2, 0.62, 0.36); box(JACKET, 0.2, 0.3, -0.1, 0.29, 0.62, 0.36);
+    box(SKIN, -0.1, 0.7, -0.15, 0.1, 0.94, 0.06);
+  }
+  return mb.data();
+}

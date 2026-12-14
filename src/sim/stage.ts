@@ -243,6 +243,9 @@ export interface RoadsideThing {
   n: number;
 }
 export interface Instances { data: Float32Array; ranges: Map<number, [first: number, count: number]>; count: number }
+/** A group of spectators (world.ts: spectators): where it stands, how far its people stand from its middle, and the
+ *  ring round it that a car may not enter (race.ts puts a car back on the road before it does). */
+export interface Crowd { x: number; z: number; r: number; ring: number; s: number }
 /** The road of a stage, as buildStage makes it: no land around it yet. */
 export interface Road {
   def: StageDef; seed: number; n: number; length: number; startS: number; finishS: number; segs: Seg[];
@@ -269,6 +272,8 @@ export interface Stage extends Road {
   grid: Grid; gates: Gate[]; obst: Obstacles; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
   /** What stands beside the road, as one list (drawn as one mesh: render/roadside.ts). */
   roadside: RoadsideThing[];
+  /** Spectators: the groups, and the people standing and sitting, as instances (whose tint picks their clothes). */
+  crowds: Crowd[]; people: { stand: Instances; sit: Instances };
   /** The land it is built on (land.ts). */
   land: Land;
 }

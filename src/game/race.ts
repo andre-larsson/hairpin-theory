@@ -24,7 +24,10 @@ export const CALL_TIMING: Readonly<Record<-1 | 0 | 1, number>> = { [-1]: 0.7, 0:
 const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, FALLEN = 40;
 
 export type RacePhase = 'countdown' | 'run' | 'finish' | 'done';
-export type ResetReason = 'driver' | 'rolled' | 'off-road';
+export type ResetReason = 'driver' | 'rolled' | 'off-road' | 'spectator';
+/** What being put back on the road costs, s, by why: for coming at the spectators 15 s (the user's choice,
+ *  2026-12-14), and for the rest RESET_PENALTY. */
+export const PENALTY: Readonly<Record<ResetReason, number>> = { driver: RESET_PENALTY, rolled: RESET_PENALTY, 'off-road': RESET_PENALTY, spectator: 15 };
 export type RaceEvent =
   | { type: 'count'; n: number }                          // 3, 2, 1
   | { type: 'go' }
@@ -117,7 +120,7 @@ function reset(r: Race, why: ResetReason): void {
   // may never get going again (the rear-wheel-drive car up col-descent the other way), and a driver would take a run
   if (ice) while (s > st.startS && ice[Math.round(s / DS)]! > 0) s -= DS;
   placeCar(car, s, 0);
-  car.hold = false; r.penalty += RESET_PENALTY; r.flipT = 0; r.idleT = 0;
+  car.hold = false; r.penalty += PENALTY[why]; r.flipT = 0; r.idleT = 0;
   r.events.push({ type: 'reset', why });
 }
 
@@ -184,9 +187,23 @@ function run(r: Race, input: Input, dt: number): void {
   r.idleT = car.speed < 0.7 && (Math.abs(car.d) > q.hw + 0.8 || car.throttle > 0.5) ? r.idleT + dt : 0;      // off the road, or pushing against something
   // a car upside down is put back once it lies on the ground: under a low gravity it can fly upside down for longer
   const rolled = r.flipT > ROLLED_AFTER && car.bodyOnGround > 0;
-  if (rolled || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
+  if (towardCrowd(st, car, dt)) reset(r, 'spectator');
+  else if (rolled || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
   r.wrongWay = r.wrongT > WRONG_WAY_AFTER; r.stuck = r.idleT > STUCK_AFTER;
   if (car.s >= st.finishS) finish(r);
+}
+
+/** Whether the car, where it will be a tick on at the velocity it has, is inside a crowd's ring (world.ts:
+ *  spectators): any of the three circles that it meets obstacles with (physics.ts: collideObstacles). The ring is
+ *  wider than the group by more than a car goes in a tick, so a car is put back before it reaches anyone. */
+export function towardCrowd(st: Stage, car: Car, dt: number): boolean {
+  const sp = car.spec, x = car.pos[0] + car.vel[0] * dt, z = car.pos[2] + car.vel[2] * dt, reach = sp.bumperR + sp.bumperStep;
+  for (const c of st.crowds) {
+    const dx = x - c.x, dz = z - c.z, far = c.ring + reach;
+    if (dx * dx + dz * dz >= far * far) continue;
+    for (let k = -1; k <= 1; k++) if (Math.hypot(dx + car.fwd[0] * k * sp.bumperStep, dz + car.fwd[2] * k * sp.bumperStep) < c.ring + sp.bumperR) return true;
+  }
+  return false;
 }
 
 /** How near the edge of an open ground a car is put back on its road, m: the land rises from 15 m past the edge. */

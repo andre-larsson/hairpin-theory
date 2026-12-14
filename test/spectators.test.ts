@@ -1,0 +1,106 @@
+// Spectators (docs/PLAN.md, W; src/sim/world.ts: spectators; src/game/race.ts: towardCrowd): where they stand,
+// measured against every sample of the road and not by what placed them; on which lands; and a car driven at them,
+// which is put back on the road before any part of it reaches anyone, for 15 s.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PENALTY, RESET_PENALTY, createRace, raceStep, type ResetReason } from '../src/game/race.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { EARTH } from '../src/sim/environment.ts';
+import { BARE_EARTH_LAND, LHS_1140_B_LAND, MARS_LAND, MOON_LAND, TITAN_LAND } from '../src/sim/land.ts';
+import { placeCar } from '../src/sim/physics.ts';
+import { COURSES, DOME_STAGES, STAGES, type Crowd, type Stage } from '../src/sim/stage.ts';
+import { RALLY_CAR } from '../src/sim/vehicle.ts';
+import { RING_MORE, generateStage } from '../src/sim/world.ts';
+import { autopilot } from './support.ts';
+
+const NOTHING = { steer: 0, throttle: 0, brake: 0, analog: true };
+const courses = COURSES.filter(d => !d.test);
+const stages = new Map<string, Stage>(courses.map(d => [d.id, generateStage(d)]));
+
+test('each crowd\'s ring keeps 3 m from the edge of every leg of the road, and its people stand inside it', () => {
+  for (const st of stages.values()) {
+    assert.ok(st.crowds.length >= 4, `${st.def.id}: ${st.crowds.length} crowds`);
+    for (const c of st.crowds) {
+      let least = Infinity;
+      for (let i = 0; i < st.n; i++) least = Math.min(least, Math.hypot(st.px[i]! - c.x, st.pz[i]! - c.z) - st.hw[i]!);
+      assert.ok(least - c.ring >= 3 - 1e-9, `${st.def.id}: a ring ${(least - c.ring).toFixed(2)} m from the road's edge`);
+      assert.ok(Math.abs(c.ring - c.r - 1.5) < 1e-12, `${st.def.id}: a ring ${c.ring - c.r} m wider than its group`);
+    }
+    let people = 0;
+    for (const it of [st.people.stand, st.people.sit]) for (let k = 0; k < it.count; k++, people++) {
+      const x = it.data[k * 8]!, z = it.data[k * 8 + 2]!;
+      assert.ok(st.crowds.some(c => Math.hypot(x - c.x, z - c.z) <= c.r + 0.01), `${st.def.id}: someone outside every group`);
+    }
+    assert.ok(people >= st.crowds.length * 2, `${st.def.id}: ${people} people in ${st.crowds.length} crowds`);
+  }
+});
+
+test('no one stands outside on a world without air, and under a dome they do', () => {
+  for (const def of courses.filter(d => !d.dome)) for (const land of [MOON_LAND, MARS_LAND, TITAN_LAND, LHS_1140_B_LAND, BARE_EARTH_LAND]) {
+    const st = generateStage(def, land);
+    assert.equal(st.crowds.length + st.people.stand.count + st.people.sit.count, 0, `${def.id} on ${land.id}`);
+  }
+  for (const def of DOME_STAGES) assert.ok(generateStage(def, MOON_LAND).crowds.length > 0, `${def.id} under a dome on the Moon`);
+});
+
+test('the ring is wider than its group by more than a car goes in a tick', () => {
+  // the fastest any car went on the eight courses was 46 m/s (tools/drive.ts, 2026-12-14); 70 m/s for a margin
+  assert.ok(RING_MORE > 70 * STEP, `${RING_MORE} m against ${70 * STEP} m`);
+});
+
+test('a car driven at a crowd is put back on the road before any part of it reaches anyone, for 15 s', () => {
+  assert.equal(PENALTY.spectator, 15);
+  for (const why of ['driver', 'rolled', 'off-road'] as const) assert.equal(PENALTY[why], RESET_PENALTY);
+  const st = stages.get(STAGES[0]!.id)!, R = RALLY_CAR.bumperR;
+  // a crowd away from the gates whose way from the road is clear of trees and rocks
+  const clear = (c: Crowd, x: number, z: number): boolean => {
+    const l = st.obst.list, dx = c.x - x, dz = c.z - z, len = Math.hypot(dx, dz);
+    for (let i = 0; i < l.length; i += 3) {
+      const t = Math.max(0, Math.min(1, ((l[i]! - x) * dx + (l[i + 1]! - z) * dz) / (len * len)));
+      if (Math.hypot(l[i]! - x - dx * t, l[i + 1]! - z - dz * t) < l[i + 2]! + 2) return false;
+    }
+    return true;
+  };
+  let tried = 0;
+  for (const c of st.crowds) {
+    if (c.s < st.startS + 100 || c.s > st.finishS - 100) continue;
+    const race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), car = race.car;
+    while (race.phase !== 'run') raceStep(race, NOTHING, STEP);
+    placeCar(car, c.s, 0);
+    if (!clear(c, car.pos[0], car.pos[2])) continue;
+    // sent at the crowd's middle at 25 m/s, sliding
+    const dx = c.x - car.pos[0], dz = c.z - car.pos[2], l = Math.hypot(dx, dz);
+    car.vel[0] = dx / l * 25; car.vel[2] = dz / l * 25;
+    const penalty = race.penalty, resets: ResetReason[] = [];
+    let least = Infinity;
+    for (let i = 0; i < 300 && !resets.length; i++) {
+      raceStep(race, NOTHING, STEP);
+      for (const e of race.events) if (e.type === 'reset') resets.push(e.why);
+      race.events.length = 0;
+      if (resets.length) break;
+      for (let k = -1; k <= 1; k++) least = Math.min(least, Math.hypot(car.pos[0] + car.fwd[0] * k * RALLY_CAR.bumperStep - c.x, car.pos[2] + car.fwd[2] * k * RALLY_CAR.bumperStep - c.z) - R);
+    }
+    assert.deepEqual(resets, ['spectator'], `at ${c.s.toFixed(0)} m`);
+    assert.equal(race.penalty - penalty, 15);
+    // no part of the car came among the people, nor within the ring less a tick's way
+    assert.ok(least > c.r, `the car came within ${least.toFixed(2)} m of the crowd's middle, whose people stand to ${c.r.toFixed(2)} m`);
+    assert.ok(least > c.ring - 25 * STEP - 1e-9, `${least.toFixed(2)} m, the ring ${c.ring.toFixed(2)} m`);
+    // and it is on the road, at a standstill
+    const v = Math.hypot(car.vel[0], car.vel[1], car.vel[2]);
+    assert.ok(Math.abs(car.d) < 1 && v < 0.5, `put back ${car.d.toFixed(2)} m across the road at ${v.toFixed(2)} m/s`);
+    tried++;
+  }
+  assert.ok(tried >= 3, `${tried} crowds tried`);
+});
+
+test('the autopilot drives SWITCHBACKS, its eight hairpins with a crowd inside each, and is never put back for them', () => {
+  const st = stages.get('switchbacks')!, race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), drive = autopilot(0.9);
+  let crowd = 0;
+  for (let i = 0; i < 40000 && race.phase !== 'done'; i++) {
+    raceStep(race, race.phase === 'run' ? drive(race) : NOTHING, STEP);
+    for (const e of race.events) if (e.type === 'reset' && e.why === 'spectator') crowd++;
+    race.events.length = 0;
+  }
+  assert.ok(race.result, 'it finishes');
+  assert.equal(crowd, 0);
+});

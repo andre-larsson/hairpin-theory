@@ -4,7 +4,7 @@
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { InstanceKind, Stage } from '../sim/stage.ts';
 import { chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
-import { buildBirch, buildFern, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
+import { buildBirch, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
@@ -13,6 +13,7 @@ import { themeOf } from './theme.ts';
 const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
 const NEAR = 150;           // ferns and grass are drawn this far, and the spruces with all their sides
 const ROADSIDE = 900;       // posts, poles and signs are drawn this far: past it a pole is a third of a pixel across
+const PEOPLE = 400;         // spectators are drawn this far: a crowd across a valley is seen
 
 interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean; reach?: number }
 
@@ -81,6 +82,13 @@ export function createStageView(st: Stage, world: World): StageView {
       add(keep(instancedGeometry(models[kind], it.data, r[0], r[1], c)), solid, c, cover || kind === 'spruce');
       if (kind === 'spruce') add(keep(instancedGeometry(spruceLo, it.data, r[0], r[1], c)), solid, c, false, true);
     }
+  }
+  // spectators: each turns to watch the car (gl.ts: WATCH)
+  const watch = worldMaterial(world, { watch: true }); owned.push(watch);
+  const people: [BufferGeometry, typeof st.people.stand][] = [[keep(meshGeometry(buildPerson(false))), st.people.stand], [keep(meshGeometry(buildPerson(true))), st.people.sit]];
+  for (const [model, it] of people) for (const c of land.chunks) {
+    const r = it.ranges.get(c.key!); if (!r) continue;
+    add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), watch, c, false, false, PEOPLE);
   }
 
   return {

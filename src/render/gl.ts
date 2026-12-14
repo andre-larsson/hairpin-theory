@@ -48,10 +48,27 @@ uniform mat4 modelMatrix, viewMatrix, projectionMatrix, uShadowM;
 uniform vec3 uSun, uSunCol, uAmb, uGround, uEye;
 uniform float uTime, uCurv, uShadowTexel;      // uShadowTexel: one texel of the sun's map, m
 out vec2 vUV; out vec4 vColor; out vec3 vAlbedo, vN, vV; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow; out highp vec3 vPos;
+#ifdef WATCH
+// Spectators (models.ts: buildPerson): each turns to watch the car within WATCH_NEAR m of it, and faces the road as
+// it stands (its instance's turn) past WATCH_FAR; its clothes and skin are picked by its tint, a number from 0 to 1
+// whose first digit in eights picks the jacket, the next in threes the trousers and the next in fours the skin.
+// Colours chosen.
+uniform highp vec3 uCar;
+const float WATCH_NEAR = 120.0, WATCH_FAR = 220.0;
+const vec3 JACKETS[8] = vec3[8](vec3(0.72, 0.12, 0.1), vec3(0.12, 0.24, 0.55), vec3(0.85, 0.68, 0.12), vec3(0.16, 0.38, 0.2),
+  vec3(0.95, 0.45, 0.08), vec3(0.08, 0.08, 0.09), vec3(0.45, 0.46, 0.48), vec3(0.85, 0.85, 0.83));
+const vec3 TROUSERS[3] = vec3[3](vec3(0.18, 0.24, 0.36), vec3(0.07, 0.07, 0.08), vec3(0.42, 0.38, 0.28));
+const vec3 SKINS[4] = vec3[4](vec3(0.94, 0.76, 0.62), vec3(0.8, 0.6, 0.45), vec3(0.58, 0.4, 0.28), vec3(0.36, 0.24, 0.17));
+#endif
 void main() {
+  vec2 turn = inst1.xy;      // the cosine and the sine of the instance's turn
+#ifdef WATCH
+  highp vec2 look = uCar.xz - inst0.xz; highp float far = length(look);
+  if (far > 0.5) turn = normalize(mix(vec2(look.y, look.x) / far, turn, smoothstep(WATCH_NEAR, WATCH_FAR, far)) + vec2(1e-4, 0.0));
+#endif
   vec3 p = vec3(position.x, position.y * inst1.w, position.z);
-  p = vec3(p.x * inst1.x + p.z * inst1.y, p.y, p.z * inst1.x - p.x * inst1.y) * inst0.w + inst0.xyz;
-  vec3 n = vec3(normal.x * inst1.x + normal.z * inst1.y, normal.y, normal.z * inst1.x - normal.x * inst1.y);
+  p = vec3(p.x * turn.x + p.z * turn.y, p.y, p.z * turn.x - p.x * turn.y) * inst0.w + inst0.xyz;
+  vec3 n = vec3(normal.x * turn.x + normal.z * turn.y, normal.y, normal.z * turn.x - normal.x * turn.y);
   vec4 wp = modelMatrix * vec4(p, 1.0);
   // The skirts under the edges of the road have no normal, and normalize() of nothing is anything: black, on most
   // graphics cards. They are lit as level ground.
@@ -63,7 +80,16 @@ void main() {
   wp.z += sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31) * sway * 0.12;
   vec2 across = wp.xz - uEye.xz;
   wp.y -= dot(across, across) * uCurv;      // the world bends away
+#ifdef WATCH
+  vec3 base = color.rgb;
+  float k = inst1.z * 8.0;
+  if (color.r > 0.99 && color.g < 0.01 && color.b > 0.99) base = JACKETS[int(min(k, 7.0))];
+  else if (color.r < 0.01 && color.g > 0.99 && color.b > 0.99) base = TROUSERS[int(min(fract(k) * 3.0, 2.0))];
+  else if (color.r > 0.99 && color.g > 0.99 && color.b < 0.01) base = SKINS[int(min(fract(fract(k) * 3.0) * 4.0, 3.0))];
+  vec3 albedo = pow(base, vec3(2.2));
+#else
   vec3 albedo = pow(color.rgb * inst1.z, vec3(2.2));
+#endif
   vColor = vec4(albedo * (uAmb * (0.5 + 0.5 * wn.y) + uGround * (0.5 - 0.5 * wn.y)), color.a);
   vAlbedo = albedo; vN = wn;      // the sun and the gloss are lit for each pixel (brdf.ts)
   // where the sun's map sees this point: pushed out along the normal by a texel and a half, against acne
@@ -239,6 +265,8 @@ void main() {
 /** The uniforms that every material of the world shares: the light, the fog, the eye, the time and the textures. */
 export interface World {
   uSun: IUniform<Vector3>; uSunCol: IUniform<Vector3>; uAmb: IUniform<Vector3>; uGround: IUniform<Vector3>; uEye: IUniform<Vector3>;
+  /** Where the car is: the spectators watch it (VS: WATCH). */
+  uCar: IUniform<Vector3>;
   /** The sky's radiance at the zenith and at the horizon, as the sky draws it: what a gloss mirrors. */
   uZenith: IUniform<Vector3>; uHorizon: IUniform<Vector3>;
   uFogCol: IUniform<Vector3>; uExt: IUniform<Vector3>; uCurv: IUniform<number>; uTime: IUniform<number>; uTex: IUniform<DataArrayTexture>;
@@ -275,7 +303,7 @@ export function noiseTexture(t: Textures): DataTexture {
 export function createWorld(tex: DataArrayTexture): World {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
   return {
-    uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uZenith: v(), uHorizon: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
+    uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uCar: v(), uZenith: v(), uHorizon: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
     uShadowM: { value: new Matrix4() }, uShadow: { value: null }, uShadowTexel: { value: 0 }, uShadowOn: { value: 0 },
     uWet: { value: 0 }, uLampA: v(), uLampB: v(), uLampDir: v(), uLampUp: v(), uLampI: { value: 0 }, uLampTan: { value: new Vector2(1, 1) },
   };
@@ -292,6 +320,8 @@ export interface MaterialOptions {
   varied?: boolean;
   /** Never wet: for the cabin, which the rain does not reach. */
   dry?: boolean;
+  /** For the spectators: each turns to watch the car, in clothes of its own (VS: WATCH). */
+  watch?: boolean;
 }
 /** A material that draws with the world's shader. Meshes that are not instanced get one instance that changes nothing. */
 export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMaterial {
@@ -302,7 +332,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
       uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uF0: { value: o.gloss?.f0 ?? 0 }, uRough: { value: o.gloss?.roughness ?? 1 }, uAlpha: { value: o.blend ? 1 : 0 },
       ...(o.dry ? { uWet: { value: 0 } } : {}),
     },
-    side: FrontSide, defines: o.varied ? { VARY: 1 } : {},
+    side: FrontSide, defines: { ...(o.varied ? { VARY: 1 } : {}), ...(o.watch ? { WATCH: 1 } : {}) },
     transparent: !!o.blend, depthWrite: !o.blend,
   });
   Object.assign(m.defaultAttributeValues, { inst0: [0, 0, 0, 1], inst1: [1, 0, 1, 1] });

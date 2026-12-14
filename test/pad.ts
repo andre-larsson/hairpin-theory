@@ -12,6 +12,7 @@ import { DS, STAGES, type GroundZone, type Stage, type Surface } from '../src/si
 import type { Tyre, TyreGrip, Vehicle } from '../src/sim/vehicle.ts';
 
 export const PAD = 40000;
+const NO_ONE = { data: new Float32Array(0), ranges: new Map<number, [number, number]>(), count: 0 };
 /** Ground with no bumps and no drag. The pad's cars stand on it whatever the zone. */
 const LEVEL: GroundZone = { kind: 'tarmac', rough: 0, drag: 0, heap: 0 };
 
@@ -19,7 +20,7 @@ export function makePad(surface: Surface): Stage {
   const n = 3, f = (v: number[]): Float32Array => new Float32Array(v), zeros = (): Float32Array => new Float32Array(n);
   return {
     def: { ...STAGES[0]!, id: 'pad', name: 'PAD', surface, label: 'PAD' }, seed: 0, n, length: (n - 1) * DS, startS: 0, finishS: (n - 1) * DS, segs: [],
-    sizeX: PAD, sizeZ: PAD, land: EARTH_LAND, roadside: [],
+    sizeX: PAD, sizeZ: PAD, land: EARTH_LAND, roadside: [], crowds: [], people: { stand: NO_ONE, sit: NO_ONE },
     px: zeros(), py: zeros(), pz: f([PAD / 2, PAD / 2 - DS, PAD / 2 - 2 * DS]), tx: zeros(), tz: f([-1, -1, -1]),      // the road runs north
     kap: zeros(), bank: zeros(), hw: f([3, 3, 3]), dl: zeros(), dr: zeros(),
     crests: [], heading0: 0, hcell: 20, hw_: 1, hash: new Map(), notes: [],

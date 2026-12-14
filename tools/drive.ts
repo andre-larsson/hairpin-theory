@@ -27,7 +27,8 @@
 // uses its grip (docs/notes/menu-recommend.md). For testing the handling (docs/notes/testing.md): --aids 0 drives with
 // no aids (no steering aid, no brake aid, no traction control), and --aid the steering aid's share for an analog
 // driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do; --antilag drives a car that has a turbo with its anti-lag on. --hits lists
-// after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText). --trace
+// after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText); a time the car
+// was put back for coming at the spectators is always listed, and counted among the resets. --trace
 // writes one race, tick by tick, as a table (src/game/trace.ts: the car's states, never its inputs), for drawing beside
 // another; it takes one race only: one car, one course, one driver.
 import { availableParallelism } from 'node:os';
@@ -90,7 +91,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
 }
 
 interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; antilag?: boolean; aid?: number; trace?: string }
-interface Result { job: Job; hitLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
+interface Result { job: Job; hitLines: string[]; crowd: number; crowdLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
 
 
 function drive(job: Job): Result {
@@ -102,10 +103,12 @@ function drive(job: Job): Result {
   const vehicle = withTune(job.setup ? setUpFor(base, job.world.gravity) : base, job.tune);
   let race;
   try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }), ...(job.antilag ? { antilag: true } : {}) }); }
-  catch (e) { return { job, hitLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
+  catch (e) { return { job, hitLines: [], crowd: 0, crowdLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
   if (job.airPace) race.pace = airPace(race.st, vehicle, env);
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
   const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
+  let crowd = 0;
+  const crowdLines: string[] = [];
   let ticks = 0, resets = 0, hits = 0, brake = 0, motor = 0, top = 0, tyre = race.car.wheel[0].tyreTemp, give = 1;
   const hitLines: string[] = [], trace = job.trace ? [TRACE_COLUMNS.join(',')] : null;
   const pack0 = race.car.packTemp;
@@ -114,7 +117,8 @@ function drive(job: Job): Result {
     raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP);
     trace?.push(traceRow(race, ticks)); ticks++;
     for (const e of race.events) {
-      if (e.type === 'reset') resets++; else if (e.type === 'hit' && !e.ground) hits++;
+      if (e.type === 'reset') { resets++; if (e.why === 'spectator') { crowd++; crowdLines.push(`Too near the spectators at ${(race.car.s - race.st.startS).toFixed(0)} m, ${raceTime(race).toFixed(1)} s`); } }
+      else if (e.type === 'hit' && !e.ground) hits++;
       if (e.type === 'hit' && e.hurt && broke(e.hurt)) hitLines.push(hitText(e.hurt, !!e.ground, race.st.startS, raceTime(race)));
     }
     race.events.length = 0;
@@ -123,7 +127,7 @@ function drive(job: Job): Result {
     motor = Math.max(motor, c.motorTemp[0], c.motorTemp[1]); top = Math.max(top, c.speed); give = Math.min(give, packGive(c));
   }
   if (trace && job.trace) writeFileSync(job.trace, trace.join('\n') + '\n');
-  return { job, hitLines, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
+  return { job, hitLines, crowd, crowdLines, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
 }
 
 if (!isMainThread) {
@@ -179,9 +183,10 @@ if (!isMainThread) {
   for (const r of results) {
     if (r.refused) { console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), 'does not run here'].join('  ')); continue; }
     console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), (r.time === null ? 'no finish' : (r.time / r.pace).toFixed(3)).padStart(11),
-      String(r.resets).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10), C(r.tyre).padStart(12),
+      (r.crowd ? `${r.resets}, ${r.crowd} by the crowd` : String(r.resets)).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10), C(r.tyre).padStart(12),
       (r.job.car === 'electric' ? r.used.toFixed(2) + ' kWh' : '–').padStart(12), (r.time === null ? '–' : r.time.toFixed(1) + ' s').padStart(7),
       (r.job.car === 'electric' && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.job.car === 'electric' && r.job.pack ? r.give.toFixed(2) : '–').padStart(11)].join('  '));
+    for (const l of r.crowdLines) console.log('    ' + l);
     if (args.includes('--hits')) for (const l of r.hitLines) console.log('    ' + l);
   }
   if (trace) console.log(`wrote  ${trace}`);

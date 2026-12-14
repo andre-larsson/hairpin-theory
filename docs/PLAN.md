@@ -51,17 +51,6 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **W.** Spectators, on Earth and under the domes [driving: a new reason for a reset; `BEST_VERSION` up]. Groups where
-  people stand at a rally: above hairpins and on their inside, at jumps, junctions and crests, at the start and the
-  finish, behind tape on stakes. Figures of a few dozen triangles, standing or sitting, each with a tint for its
-  clothes. They turn to watch the car, in the vertex shader as the trees sway (the car's place as a uniform). Round
-  each group is a ring, a metre or two wider than the group, that the car may not enter. A car that would be inside it
-  at the next tick is put back on the road as a reset puts it (`reset` in `src/game/race.ts`: on the road, 2 m behind
-  where it is, at a standstill), with a penalty of 15 s (the user's choice, 2026-12-14) and a reason `'spectator'`
-  that the page says. The people are never hit and never drawn hit. The ring is part of the stage (`world.ts`) and the
-  check is in the race, so it runs in Node and `tools/drive.ts` counts the resets. A reset costs 5 s whatever its
-  reason now (`RESET_PENALTY` in `race.ts`, which `main.ts` says), so the race and the page must take the penalty of
-  each reason. No one stands outside on the other worlds: none has air to breathe.
 - **X.** Zones along a stage [driving: `BEST_VERSION` up; the reference recorded again if the three of `STAGES`
   change]. A stage as a run of zones along its road, each of which says what stands there and how thickly: forest, as
   the stages are now; farmland, with fields, fences, a farm (a house, a barn, sheds) and few trees; a village, with
@@ -123,6 +112,10 @@ What was found and measured in each is in the note named.
   pole stops a car as a tree does (the poles in snow bend); the reference's races held, its obstacles grew; v14
   (`stages.md`, Things beside the road). A fence's post stops a car that runs wide onto a field, where a real one
   would break: that waits on Z. The banner over the start and the finish was there already (the gates).
+- **W.** Spectators [driving], 2026-12-14: groups on the inside of hairpins, by crests, junctions, the start and the
+  finish, on Earth and under the domes, figures that turn to watch the car, in colours of their own. A ring 1.5 m
+  wider than each group, 3 m clear of the road, that a car is put back from with 15 s, the reason said on the page;
+  the reference held; v15 (`stages.md`, Spectators).
 
 ### From the playtest of 2026-12-09
 

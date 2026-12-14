@@ -169,7 +169,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       camera.matrixWorld.extractBasis(right, up, back);
       const tan = Math.tan(camera.fov * Math.PI / 360);
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
-      world.uEye.value.copy(camera.position); world.uTime.value = f.time;
+      world.uEye.value.copy(camera.position); world.uTime.value = f.time; world.uCar.value.set(f.car.pos[0], f.car.pos[1], f.car.pos[2]);
       stage.update(camera.position.x, camera.position.z);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
       dustMat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
