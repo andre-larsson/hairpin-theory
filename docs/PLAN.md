@@ -51,21 +51,28 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **Z.** Things that give way [driving]: hay bales on the outside of corners and in front of what a car would hit, as
-  rallies place them; rails, tape and small signs. A car pushes them and slows, and they move or fall. That is an
-  obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if the
-  user wants it once V to Y are seen.
+- **Z.** A fence's post that gives way [driving]: of the things that give way, the user chose on 2026-12-14 the
+  fences' posts alone, and no hay bales, rails, tape or small signs. Since V a fence's post stops a car as a tree does,
+  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
+  X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
+  keys struck 29 posts along the fields, 6 village walls and 34 other things. A post that breaks is an obstacle with a
+  state, whole or broken, which is new physics, and the replay must record which broke. To find when it starts: how
+  much a breaking post slows a car and what it does to it (looked up), and whether the rails go with it.
 
 ### For later (asked for on 2026-12-14)
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
-messages of 2026-12-14 about the driving school and the menu, and AV from the decisions, as the user chose that day.
+messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
+were the decisions.
 
 - **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
   special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
-  (1.87 g) was meant; Titan's gravity is 1.35 m/s², less than the Moon's. Titan's thick air is its own case, and
-  whether it gets a rover is still open. Each car is a `Vehicle` of its own
-  (`cars-and-worlds.md`), with numbers looked up where a real rover or car has them.
+  (1.87 g) was meant; Titan's gravity is 1.35 m/s², less than the Moon's. Titan's thick air is its own case, and the
+  user chose on 2026-12-14 that it gets a rover. The Moon's rover is also the user's idea of 2026-12-09, a car light
+  and with less power, as the user chose that day. With no air, neither a wing nor a fan gives it downforce. A lighter
+  car does not corner faster: the most a tyre can turn a car is its grip times the gravity, whatever the mass. Less
+  power makes a car easier to hold, not quicker in a corner. Reasoning, not measured. Each car is a `Vehicle` of its
+  own (`cars-and-worlds.md`), with numbers looked up where a real rover or car has them. The fan car is AZ.
 - **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
   setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
@@ -75,20 +82,24 @@ messages of 2026-12-14 about the driving school and the menu, and AV from the de
   "Simulate boost pressure".
 - **AP.** Anti-lag moved from Assists to Setup [look]: it is a strategy of the engine, not an aid to the driver. Today
   it is one of the page's settings (`prefs.antilag`), on the Assists screen under Turbo, and the driver switches it
-  while driving with 4 or the d-pad (`driving.md`, Anti-lag; `menu.md`). In the setup it is part of the choice: a key
-  of the address, and a row of the setup's screen for a car with a turbo. To decide when it starts: whether a best
-  time with it on is kept apart, as one with another setup is (`carKey` in `choice.ts`), where today there is one
-  whatever the aids and its card says "Anti-lag" under Set with (C); whether the recommended setup for a world turns it
-  on; and whether the driver can still switch it while driving. A real rally car's driver chooses a stage map or a road
-  map for the engine from the cockpit, with no mechanic (the Peugeot 208 T16's user guide of 2015, pages 5, 8 and 13,
-  read on ManualsLib on 2026-12-14). The guide does not say whether the stage map has the anti-lag.
+  while driving with 4 or the d-pad (`driving.md`, Anti-lag; `menu.md`). It is on when the page starts since
+  2026-12-14, as the user asked ("Antilag should be on by default"), and a store of the settings from before is read
+  with it on (`game.md`, The driver's aids at their levels). In the setup it is part of the choice: a key of the
+  address, and a row of the setup's screen for a car with a turbo; Stock has it on. The user's choices of 2026-12-14:
+  one best time whatever the anti-lag, as now, whose card says what it was set with ("Anti-lag off" under Set with,
+  C), and not a key of the best times as another setup is (`carKey` in `choice.ts`); and set in the setup only, so 4
+  and the d-pad no longer switch it while driving. To decide when it starts: whether the recommended setup for a
+  world turns it off. A real rally car's driver chooses a stage map or a road map for the engine from the cockpit,
+  with no mechanic (the Peugeot 208 T16's user guide of 2015, pages 5, 8 and 13, read on ManualsLib on 2026-12-14).
+  The guide does not say whether the stage map has the anti-lag.
 - **AQ.** The driving school's lessons shorter, with the assists fixed [look]: the user's feedback of 2026-12-14 on the
   seven lessons. "I think assists settings should be locked here"; lesson 2, "make track shorter (maybe total time 15s
   max)"; lesson 3, "description looks wrong, should be same task as (2). also make track correspondingly shorter";
   lessons 4 and 5, "make track/test shorter"; and lessons 6 and 7 shorter as well, if AR is done too. The driving stays:
   the school's tracks are stage definitions in a list of their own, not in `COURSES` and not offered among the stages.
   - The assists: a lesson names its own, and one that names none has the three at Standard and no anti-lag, whatever
-    the driver has set (the bars were measured at Standard). In a lesson the pause has no Assists row, the keys that
+    the driver has set (the bars were measured at Standard, without it; since 2026-12-14 the page starts with it on,
+    and a lesson drives with what the driver has set until this is built). In a lesson the pause has no Assists row, the keys that
     set an aid while driving (1 to 4, the d-pad) say that a lesson fixes them, and the lesson's card says "Assists ·
     Standard". THE QUARTER MILE's tip loses its sentence about traction control off. Lesson 1 is otherwise as it is.
   - The lessons, as planned against as they are:
@@ -165,7 +176,8 @@ messages of 2026-12-14 about the driving school and the menu, and AV from the de
   (`menu-recommend.md`, With drivers that know the air), which is less than a driver's two runs differ by: hence the
   track of step 4. The differentials were not measured.
 
-  To decide when it starts: the lessons' names and words; whether every lesson is open from the start, as now.
+  To decide when it starts: the lessons' names and words. Every lesson is open from the start, as now, as the user
+  chose on 2026-12-14.
 
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
@@ -178,8 +190,8 @@ messages of 2026-12-14 about the driving school and the menu, and AV from the de
   and the first visit's Menu. So after a lesson, Back from the school's list goes to the home, and Back there leaves
   the menu for the lesson's run. The rule to build: every screen has one screen above it, Back goes there, and the
   top is the pause while a run is in progress and the home otherwise; the back button at the upper left does the
-  same. To decide when it starts: what Back does at the top. Suggested: nothing on the home, and on the pause the
-  same as Resume, so that no key leaves the menu for a run that is still paused.
+  same. At the top, as the user chose on 2026-12-14: Back does nothing on the home, and on the pause it is Resume, so
+  that no key leaves the menu for a run that is still paused.
 - **AT.** "As built" is "Stock" in the car's setup [look], as the user asked on 2026-12-14: the preset's name
   (`presetName` in `menu.ts`), the middle step of each setting and the setup's items (`choice.ts`), and the
   recommendation's reasons (`recommend.ts`: "Ride height as built", which becomes "Stock ride height"). The code's
@@ -192,11 +204,13 @@ messages of 2026-12-14 about the driving school and the menu, and AV from the de
   a group would be (the hairpins, the crests, past the start and before the finish), under their domes and in the
   open, where nothing stands today. The reference is Earth's and stays; `BEST_VERSION` goes up, as a car is no longer
   put back with 15 s for coming at a group on those courses. The menu's pictures of those courses are taken again
-  (`tools/pictures.mjs`). To decide when it starts: whether a camera stops a car as a post does or is no obstacle
-  (suggested: none, as the people are none); and what the page says of it, if anything.
+  (`tools/pictures.mjs`). A camera is no obstacle, as the people are none, as the user chose on 2026-12-14. To decide
+  when it starts: what the page says of it, if anything.
 - **AV.** An aero kit in place of the wing alone [driving]: the user's idea of 2026-12-14, "instead of only having a
   wing, we have an 'aero kit' based on real car aero, that improves aero throughout", so that the air does more;
-  the user chose on 2026-12-14 to do it. Today the kit is one
+  the user chose on 2026-12-14 to do it. The user's choices of 2026-12-14: the kit replaces the wing (the setup's Wing
+  row becomes the kit's, with Off among its steps), and it is on as the car is built, so Stock (AT) has it on and
+  `BEST_VERSION` goes up. Today the kit is one
   rear wing 1.55 m behind the centre of mass, behind the rear axle (`WING_KIT`): steepest, its lift area is 0.65 m²
   beside the body's own 0.3 m², about 620 N at 40 m/s on Earth, 5% of the car's weight. It loads the rear tyres and
   lifts the front a little (at half and 47 m/s the rear axle carries 8.8% more and the front 0.6% less), so the car
@@ -206,49 +220,59 @@ messages of 2026-12-14 about the driving school and the menu, and AV from the de
   already says how the body's downforce is shared between the axles. Reasoning, not measured: a lift area of 2 m²
   would be 1960 N at 40 m/s on Earth, 16% of the weight, and that share times 4.5 on Titan; a rally stage's corners
   are slow, so the time gained is less than the share. To decide: the kit's numbers, looked up from real cars (none
-  is looked up yet); its drag and mass; whether it replaces the wing row or is beside it; and the pace, which knows
-  no air, so the autopilot and the rivals would not use a grip that now matters (`tools/drive.ts --air-pace` has
-  reference speeds with the air in them). It is what AR's step 4 would teach. A [driving] change only if a car as
-  built gets it.
+  is looked up yet); its drag and mass; its steps in the setup; whether `RALLY_CAR` takes it, which records the
+  reference again, or keeps none as it keeps no tyre heat; what the recommended setup gives each world (none where
+  there is no air); and the pace, which knows no air, so the autopilot and the rivals would not use a grip that now
+  matters (`tools/drive.ts --air-pace` has reference speeds with the air in them). It is what AR's step 4 would
+  teach.
+- **AW.** Obstacles with a height [driving], as the user chose on 2026-12-14: each tree, post and wall gets a top, so
+  that a car thrown high enough clears a fence's post and jumps a stone wall 0.9 m high, where today each stops a car
+  at any height (`driving.md`, Walls). To find when it starts: each kind's height (a wall's is 0.9 m), and what a car
+  meets that strikes a top with its underside.
+- **AX.** Zones on the three of `STAGES` [driving], as the user chose on 2026-12-14: NORTH CUT, FROST LINE and RIDGE
+  ROAD get fields, villages and moor, as the other stages on Earth have (`stages.md`, Zones and villages). They are
+  forest all along so that the reference holds; with zones it is recorded again, and `BEST_VERSION` goes up.
+- **AY.** Damage as a setting [look], as the user chose on 2026-12-14: Realistic, as now, or Gentle. Now a hit adds
+  (v − 2.5 m/s) × 3.5% to the body, at most 50%, and within 0.6 m of a wheel a hit above 6 m/s (22 km/h) flattens its
+  tyre, so a hit at 55 km/h leaves a car as the user found it; that is about what a real car would take (6). The page
+  starts with Realistic, so the reference and the best times hold. To decide when it starts: Gentle's numbers; whether
+  it is the page's setting, as the assists are, or the choice's; and whether a best time with it is kept apart.
+- **AZ.** A fan car [driving], a car of its own, as the user chose on 2026-12-14: a fan on the car draws the air from
+  under its floor and presses the car to the ground (the fan is on the car, not in the domes; the user named a new
+  Tesla prototype, not looked up). Fan cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look
+  them up before numbers go into the code). A fan works wherever there is air: on Earth, under a dome (Earth's air at
+  sea level under the world's gravity, `underDome`), most on Titan, whose air is about four times as dense as Earth's,
+  hardly on Mars and not at all on the Moon (a fan pumps air). Its downforce does not fall with the speed, as a wing's
+  does, so it holds in a rally stage's slow corners, where the wing gives little. Reasoning, not measured. To decide
+  when it starts: the fan's numbers, looked up; the power it takes from the engine or the battery; whether it is one
+  of AL's cars; and the pace, which knows no air, so the autopilot and the rivals would not use its grip.
+- **BA.** Tyres made for each world [driving], as the user chose on 2026-12-14: a grip of their own on each world, wear,
+  and a look that changes with their material, so that a tyre made for a world looks made of what it is. The
+  temperature is done: the compound is made for the world's air (`car.tyreBase`), and `setUpFor` scales its window and
+  the load it is rated for by the gravity (`driving.md`, Tyres and energy). Not done: a tyre grips a surface as much on
+  every world (`vehicle.tyres`), and no tyre wears, on any world. The Apollo rover had wire-mesh wheels (from memory:
+  look it up before it goes into the code). To find when it starts: each world's tyre or wheel and its grip, looked
+  up where a rover has one; how fast a tread wears; and what a rally's service does with worn tyres.
+- **BB.** What the chase camera hears [look], as the user chose on 2026-12-14: the sound at the camera on that world,
+  as a microphone there would hear it, so nothing in vacuum, where today it hears what the driver hears (`voicesOf(car,
+  env)` has no camera). To decide when it starts: whether a replay's cameras hear the same.
+- **BC.** The sound of the ground and of grip [look] (H left it as it was), as the user chose on 2026-12-14: tyres and
+  ground heard by the surface and the slip, a tyre's squeal on tarmac, gravel's spray, snow's crunch.
+- **BD.** Light adaptation to the colour of a star, as a setting [look], as the user chose on 2026-12-14 ("As of now,
+  fully, partly or adaptation over time (if easy to make a setting)"). The user asked for it on 2026-12-07: the
+  exposure (`lightAt` in `light.ts`) adapts to the light's brightness and not to its colour, so snow under LHS 1140 b's
+  star is tan and Titan's light is orange. An eye adapts to the colour too (von Kries). The light's numbers stay
+  physical; the adaptation belongs in the last step, where the picture is made. The setting: None (as now), Full,
+  Partial, and Over time if it is easy to make. To decide when it starts: how much Partial takes out.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
 ## Decisions for the user
 
-- Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
-  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
-  X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
-  keys struck 29 posts along the fields, 6 village walls and 34 other things.
-- Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
-  none jumps a stone wall 0.9 m high (`driving.md`, Walls). Giving each a top changes the driving.
-- Zones on the three of `STAGES` (NORTH CUT, FROST LINE, RIDGE ROAD): they are forest all along so that the reference
-  holds; with zones, it is recorded again.
-- A car made for the Moon: the user's idea of 2026-12-09, light and with less power. With no air, neither a wing nor
-  a fan gives downforce (a fan pumps air). A lighter car does not corner faster: the most a tyre can turn a car is its
-  grip times the gravity, whatever the mass. Less power makes a car easier to hold, not quicker in a corner.
-  Reasoning, not measured.
-- Tyres made for each world: their own grip, and wear. The temperature is done: the compound is made for the world's
-  air (`car.tyreBase`), and `setUpFor` scales its window and the load it is rated for by the gravity (`driving.md`,
-  Tyres and energy). Not done: a tyre grips a surface as much on every world (`vehicle.tyres`), and no tyre wears, on
-  any world. The Apollo rover had wire-mesh wheels (from memory: look it up before it goes into the code).
-- A fan car: a fan on the car draws the air from under its floor and presses the car to the ground, as the user said
-  on 2026-12-14 (the fan is on the car, not in the domes; the user named a new Tesla prototype, not looked up). Fan
-  cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look them up before numbers go into the
-  code). A fan works wherever there is air: on Earth, under a dome (Earth's air at sea level under the world's
-  gravity, `underDome`), most on Titan, whose air is about four times as dense as Earth's, hardly on Mars and not at
-  all on the Moon (a fan pumps air). Its downforce does not fall with the speed, as a wing's does, so it holds in a
-  rally stage's slow corners, where the wing gives little. Reasoning, not measured. To decide: the fan's numbers,
-  looked up; the power it takes from the engine or the battery; whether it is a car of its own (AL) or a part of the
-  setup; and the pace, which knows no air, so the autopilot and the rivals would not use its grip.
-- AV, an aero kit: the user chose on 2026-12-14 to do it, and it is a step under For later.
-- What the chase camera hears: the driver's sound as now, silence, or the sound at the camera on that world (none in
-  vacuum). What is heard now is what the driver hears (`voicesOf(car, env)` has no camera).
-- The sound of the ground and of grip (H): left as it is; what should be heard is the user's to say.
+- The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
+  AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
-- Damage (6): a hit adds (v − 2.5 m/s) × 3.5% to the body, at most 50%, and within 0.6 m of a wheel a hit above
-  6 m/s (22 km/h) flattens its tyre, so a hit at 55 km/h leaves a car as the user found it. That is about what a real
-  car would take; gentler damage would be a choice for the game, a [driving] change.
 
 ## Still to test
 
