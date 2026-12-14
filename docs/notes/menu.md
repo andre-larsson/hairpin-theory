@@ -19,9 +19,10 @@ whole choice ("EARTH · NORTH CUT · 6.4 km of gravel · FOUR-WHEEL DRIVE · rai
 is its label in capitals on the left and its value on the right, in the case it is written, so that its units are
 right (km, kW, m/s²); the names of stages are written in capitals. The row the keys are on is lit by a lime bar cut at
 a slant, the one mark of focus, which moves to the next row in 90 ms (at once for a driver who asks for less
-motion); a row that steps shows ◂ ▸ round its value while it is lit; what is chosen is lime; what cannot be chosen is
-struck, with its reason on the card. The setup's rows have a gauge of their steps, with the car as built marked
-under its step. A "◂ Back" button in the corner does what Esc does, for a finger.
+motion); a row that steps shows ◂ ▸ at the ends of its value's room while it is lit, and keeps their room when it
+is not, so that nothing that can be pressed moves (see A simpler menu); what is chosen is lime; what cannot be
+chosen is struck, with its reason on the card. The setup's rows have a gauge of their steps, with the car as built
+marked under its step. A "◂ Back" button at the upper left does what Esc does, for a finger.
 
 The type keeps five sizes (2.6, 2, 1.35, 1, 0.85 and 0.75 rem) and the space five steps (0.25, 0.5, 1, 1.5 and
 2.5 rem); the root's size follows the window (`clamp(12px, 1.45vh + 0.22vw, 24px)`), so the frame is the same at
@@ -40,12 +41,12 @@ drive, how the car is, and the page's settings.
 
 - The home, where the menu opens with nothing behind it: tiles. A wide one, lit, is the choice as it is ("Drive", or
   "Drive again" with its best time once there is one): Enter drives it. Under it, two by two: Stage of the day
-  (today's stage, its best time or "No time yet"), Rally (the rallies; the one chosen, once one is), Free drive (any
+  (today's stage, its best time or "No time yet"), Rally (the rallies; the one chosen, once one is), Time trial (Free drive until 2026-12-14; any
   world, stage and car) and School (the next lesson, and how many are passed). At the foot, small: Options and Lab.
   The counts on the tiles are the lists' lengths. There is no card: the car stays in the picture. The keys move over
   the tiles in two directions and stay at an edge. A tile chooses on Enter and not as the keys pass it, so the
   picture behind is not built again for each tile passed.
-- Stage of the day and Free drive open the hub with that event chosen; Rally opens the list of the rallies alone, on
+- Stage of the day and Time trial open the hub with that event chosen; Rally opens the list of the rallies alone, on
   the one chosen or the first, and Enter there goes on to the hub. The hub's title is the event's (Time trial,
   Rally, Stage of the day). Esc on the hub goes back to the home and keeps what was set, so the wide tile then
   drives it; Esc on the list of rallies puts back what was chosen.
@@ -82,8 +83,8 @@ pause, and reaches the stage of the day's hub through the pause and the home. No
 
 What was not done then is listed under the next part.
 
-Since 2026-12-12 the home has a sixth tile, Practice ("Any stage · No rivals · any setup"), after Free drive: it opens what is driven
-as practice (`game.md`, Practice), titled Practice; Free drive opens it against the clock. What is driven has a last
+Since 2026-12-12 the home has a sixth tile, Practice ("Any stage · No rivals · any setup"), after Time trial (then Free drive): it opens what is driven
+as practice (`game.md`, Practice), titled Practice; Time trial opens it against the clock. What is driven has a last
 row, Mode (Against the clock or Practice), but in a rally and on the stage of the day; and the pause has a Setup row
 in practice, after Restart stage. The tiles stand two by two, so School is alone on its line, and the small ones
 (Options, Lab) start a line of their own, as the keys go (before, the grid put Options beside School while the keys
@@ -160,7 +161,7 @@ The third part, which ends what was proposed (see the two parts above), with ste
   `hairpin-theory/last` in the browser's storage), each time the menu drives a choice. A later visit opens on the
   home with it, so the wide tile drives it again with its best time. A run named by an address is not kept, nor a
   lesson.
-- The build is a car of the driver's own (step 4 of the plan): under the four cars, a fifth, "Your car", which is
+- Until 2026-12-14 (see A simpler menu), the build was a car of the driver's own (step 4 of the plan): under the four cars, a fifth, "Your car", which is
   one of the four with its mass, its power and its tyres' grip built otherwise. Enter on it opens its screen: Based
   on (← → through the cars that run here), Mass, Power, Tyres' grip, Reset and Done, with the car's card (its
   power, mass and power per tonne move as they are set). The four are as built: choosing one leaves the driver's own
@@ -236,7 +237,7 @@ a clear day is the picture as it was. There is one for each combination the game
 rain and fog on Earth's open courses, with no rain on snow; dust on Mars's; a low sun and night on the open courses
 and landforms of the four worlds that turn; none under a dome, whose picture stays), 103 of them, taken by
 `node tools/pictures.mjs --conditions`. They are files of their own that the page fetches when a tile shows them.
-The driver's own cars are up to three (`GARAGE_MOST`, chosen): `MenuState.cars`, each one of the four built
+Until 2026-12-14 (see A simpler menu), the driver's own cars were up to three (`GARAGE_MOST`, chosen): `MenuState.cars`, each one of the four built
 otherwise, and `slot`, the one the build screen builds. Under the four cars as built there is a row for each, "Your
 car", "Your car 2", "Your car 3", and, once every one is built, a place not built yet for the next. Choosing one
 drives its build; Enter builds it; a car as built leaves them as they were; the hub's Car row goes through the four
@@ -278,12 +279,13 @@ Not done:
   The controller's rumble). Seen at 1280×720: the hub's thirteen rows fit. Under it, headed Sound (since
   2026-12-14): Co-driver, Other sounds, Under calls and Calls (picture-and-sound.md: The co-driver's level, the
   rest's, and when the calls come).
-  Under them, headed Camera, FOV: the field of view of the cameras that follow the car, Standard and 1° to 20°
-  more or fewer from top to bottom by the degree, on a slider with Standard marked (`cameras-replays-ghosts.md`,
+  Under them, headed Camera, FOV: the field of view of the cameras that follow the car, 40° to 80° from top to
+  bottom by the degree, the chase camera's at rest (until 2026-12-14 said as Standard and 1° to 20° more or fewer;
+  see A simpler menu), on a slider with 60° marked (`cameras-replays-ghosts.md`,
   The field of view); and Shake: how far a hit or a landing turns the picture, Off and 25% to 150% by quarters on a
   gauge with 100% marked (The arm, the neck and the shake). Each is stepped with ← →, Enter or a click, and stops at
   its ends. The slider (since 2026-12-11, as the user asked: before it the field of view went by 5° on a gauge of
-  nine) is a track as long as the gauge of nine, filled from Standard to the degree set, with a mark there; a press
+  nine) is a track as long as the gauge of nine, filled from its left end to the degree set, with a mark there; a press
   on it, or a drag along it, sets the degree nearest the pointer (`slideMenu`), and an arrow key held down goes on
   by the keyboard's repeat, there only (`pressMenu`'s `repeat`: elsewhere a held key would run through the worlds,
   building the picture for each). The gamepad's d-pad steps it a degree a press; it does not repeat. They are the page's and not the choice's (`src/game/prefs.ts`): the state holds them apart from what Esc
@@ -439,6 +441,46 @@ before the slider.
 Fixed after a review: a struck row does not step (on Earth the set up row changed the best time's key); a number
 between the steps (`?mass=1.1`, `?gravity=4.2`) is shown and steps to the step past it; more air on a world with none
 is not a custom world.
+
+## A simpler menu (2026-12-14)
+
+As the user asked on 2026-12-14:
+
+- **No car of the driver's own.** "Remove the 'Your car' section entirely, only keep the premade cars for now to
+  simplify." The cars' screen has the four as built and nothing under them. The build screen, the garage and its
+  store are gone (`MenuState` has no `cars`, `slot` or `garage`; `last.ts` no `loadGarage` or `saveGarage`). The
+  hub's Car row goes through the four, and a car chosen there or on the cars' screen is as built. An address still
+  builds a car (`?mass`, `?power`, `?grip`, for testing), and the hub's row then says "Four-wheel drive · built
+  otherwise". The last drive is kept without a build: one kept before is read as the car as built. A garage kept
+  under `hairpin-theory/garage` by an earlier visit is left in the store and not read.
+- **Time trial.** The home's tile Free drive is called Time trial; its id stays `free`.
+- **The back button at the upper left**, first in the head (before the game's name and the title), a little larger
+  (padding 0.5 by 0.75 rem, type 0.85 rem). The head's gaps are its parts' own margins, so a screen with no back button
+  (the home) has no gap where it would be.
+- **Nothing that can be pressed moves.** The ◂ moved when the rumble went from 100% to 75%, as the value's room
+  shrank. Now a row that steps (the `steps` class) keeps its ◂ ▸ room focused or not (unfocused they are hidden). Its
+  value takes the room after the label, with the ◂ at its start and the ▸ at the row's end. A gauge's text is at least
+  4.5 rem wide ("Standard" is 4.47 rem in this type). In a list with rows that step, the values of the other rows end
+  where theirs do. The arrows are larger: 1.35 rem, 1.6 rem wide at least and as tall as the row (2.6 rem), where they
+  were 1 rem and as wide as the glyph. The list is 29 rem wide, where it was 26, and the scrim 3 rem wider, so that the
+  labels fit beside them.
+- **The field of view as a number**, from 40° to 80°: the chase camera's at rest, from top to bottom
+  (`FOV_BASE` 60 in `prefs.ts`; `test/camera.test.ts` holds it to the camera's own). The cockpit sees 8° more and the
+  bonnet 4° more, as the note on the card says. It is kept as before, as degrees more or fewer (`fov` −20 to 20), so a
+  setting kept by an earlier visit reads as it was. The slider is filled from its left end, with 60° marked under it.
+
+Tests: `test/menu.test.ts` (the cars' screen has the four alone and Esc puts an address's build back, the hub's row
+goes round the four, the tile's title, the field of view's values 40° to 80°); `test/last.test.ts` (a last drive kept
+with a build is read as the car as built, with a garage in the store); `test/prefs.test.ts` (the names);
+`test/camera.test.ts` (the name is the chase camera's at rest). Errors put in on purpose: the base at 61° failed two
+tests, and the hub's row stepping from the choice and not the car failed one.
+
+Seen in headless Chrome at 1280×720 (`tools/shot.mjs`): the options with the rumble at 100% and at 75%, where the ◂
+and the gauge stay put (the ◂ had moved left by the width of a figure). The places of the ◂ and ▸ were measured on the
+options, the hub, the setup, the assists and the lab: each ▸ stands 28.9 rem from the left on every row, and no label
+is cut. With the list 26 rem wide, "FOV" and "Co-driver" had been cut. The hub's values end in one line. `npm run
+smoke` passed but for its count of the cars under the dome, which was five (the four and Your car) and is four now.
+The narrow layout (390×844) and WebKit were not looked at after the change.
 
 ## Not done
 

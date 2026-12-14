@@ -1,7 +1,7 @@
 // Loads the built site in headless Chrome, at the path it has on the web, and fails on any error:
 // a script error, a console error, an error of the graphics card, a file that did not load, or a file asked for outside
 // the site's path.
-// The bare address opens on the menu's home, whose Free drive tile is the hub: the picture behind it follows the choice, the chart of the worlds chooses
+// The bare address opens on the menu's home, whose Time trial tile (its id is free) is the hub: the picture behind it follows the choice, the chart of the worlds chooses
 // along it and Esc puts back what was, and Enter on START drives the first choice. Then the keys and a gamepad; the
 // menu over the run (the pause), where RESUME goes on with it; the Moon and a course under a dome, chosen with the keys; the stage
 // changed ten times to see that what a stage holds on the graphics card is freed; and the setup. It reads the menu
@@ -100,7 +100,7 @@ try {
   const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'] };
   const OPTIONS = ['fov', 'shake', 'rumble'];
   /** Moves the keys to a row, by its id: down the open screen; and where the row is on another screen, there as a
-   *  driver goes: from the home by its tiles (the options, or free drive for what is driven), from the pause to the
+   *  driver goes: from the home by its tiles (the options, or the time trial for what is driven), from the pause to the
    *  options or the home, and from the options or the assists back. */
   const focusOn = async id => {
     for (let i = 0; i < 60; i++) {
@@ -138,7 +138,7 @@ try {
   /** With --menu-shots, a picture of the screen that is open, by its name. */
   const snap = async name => { if (menuShots) { await sleep(400); await picture(join(menuShots, name + '.png')); } };
   if (!query) {
-    // a bare address opens on the menu's home, on the tile that drives the first stage; free drive is what is driven,
+    // a bare address opens on the menu's home, on the tile that drives the first stage; the time trial (Free drive until 2026-12-14) is what is driven,
     // on START, with the stage's route on the card
     // a first visit (nothing kept) opens on one tile that drives a sprint of the first stage; under it, the home
     const visit = await menu();
@@ -150,10 +150,10 @@ try {
       problems.push('the bare address does not open on the home as it should: ' + JSON.stringify(home));
     await snap('home');
     await focusOn('free'); await keysIn('Enter');
-    const first = await until('free drive', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
+    const first = await until('the time trial', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
     if (first.rows.map(r => r.id).join() !== 'start,world,stage,car,setup,assists,weather,hour,mode' || row(first, 'mode').value !== 'Against the clock' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
-      problems.push('free drive does not open as it should: ' + JSON.stringify(first));
-    console.log(`menu   open on the bare address: ${home.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; free drive: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
+      problems.push('the time trial does not open as it should: ' + JSON.stringify(first));
+    console.log(`menu   open on the bare address: ${home.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; time trial: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
     await snap('hub');
     // with no run behind the menu the picture follows the choice: the Moon on the world row, and nothing starts
     await focusOn('world'); await keysIn('ArrowRight');
@@ -299,21 +299,21 @@ try {
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
     const search = await evaluate('location.search'), foot = (await menu()).footer, fov = await evaluate('window.hairpin.fov()');
     await focusOn('fov'); await keysIn('ArrowRight'); await keysIn('ArrowRight');
-    await until('→ → on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '+2°', 20);
+    await until('→ → on the field of view', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '62°', 20);
     const track = await evaluate(`(() => { const r = document.querySelector('#menu .gauge.slider').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; })()`);
     const mouse = (type, share, buttons) => send('Input.dispatchMouseEvent', { type, x: track.x + share * track.w, y: track.y, button: 'left', buttons, clickCount: 1 });
     await mouse('mousePressed', 0.25, 1);
-    await until('the slider pressed a quarter of the way along', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '\u221210°', 20);
+    await until('the slider pressed a quarter of the way along', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '50°', 20);
     for (const share of [0.4, 0.6, 0.75]) await mouse('mouseMoved', share, 1);
     await mouse('mouseReleased', 0.75, 0);
-    await until('the slider dragged to three quarters', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '+10°', 20);
+    await until('the slider dragged to three quarters', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '70°', 20);
     const wider = await until('the picture behind the menu 10° wider', async () => { const f = await evaluate('window.hairpin.fov()'); return f === fov + 10 && f; }, 20);
     await focusOn('shake'); await keysIn('ArrowLeft');
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     await snap('options');
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
     if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":0,"voice":1,"sounds":1,"duck":0.5,"calls":0}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
-    console.log(`camera the field of view set to +2° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
+    console.log(`camera the field of view set to 62° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
     // which is said on the hub; then back to Standard, which gives the step nothing
     await focusOn('assists'); await keysIn('Enter');
@@ -369,7 +369,7 @@ try {
     await until('Esc to open the menu again', menu, 20);
     await focusOn('car'); await keysIn('Enter');
     const domeMenu = await until('the cars under the dome', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 5 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
+    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 4 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes back to the run as it was, paused
@@ -562,15 +562,14 @@ try {
     if (ownShot) await picture(ownShot.replace(/(\.\w+)$/, '-planet$1'));
     await focusOn('done'); await keysIn('Enter');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
-    // the build is a car of the driver's own: under the four cars, Your car
-    await focusOn('car'); await keysIn('Enter'); await focusOn('own');
-    if (!row(await menu(), 'own')?.current || row(await menu(), 'own').value !== 'Electric') problems.push('the cars\' row of the driver\'s own car does not say it: ' + JSON.stringify(await menu()));
+    // the build that the address names is said on the hub's car row; the menu offers no car of the driver's own (since
+    // 2026-12-14), and its cars are the four as built
+    const built = row(await focusOn('car'), 'car')?.value;
     await keysIn('Enter');
-    const build = await until('the build\'s screen', async () => { const m = await menu(); return m?.id === 'build' && m; }, 20);
-    if (ownShot) await picture(ownShot.replace(/(\.\w+)$/, '-build$1'));
-    const set = ['gravity', 'air', 'temperature'].map(k => row(planet, k)?.value).join(), built = ['mass', 'power', 'grip'].map(k => row(build, 'build:' + k)?.value).join();
-    if (chart.chart?.chosen !== 'custom' || chart.focus !== 'custom' || set !== '5 m/s²,×2,−23 °C' || built !== '120%,150%,Standard') problems.push('the custom world\'s or the build\'s screen is not as it should be: ' + JSON.stringify(planet) + JSON.stringify(build));
-    await focusOn('done'); await keysIn('Enter'); await until('the hub after the build', async () => (await menu())?.id === 'hub', 20);
+    const cars = await until('the cars', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
+    await keysIn('Escape'); await until('the hub after the cars', async () => (await menu())?.id === 'hub', 20);
+    const set = ['gravity', 'air', 'temperature'].map(k => row(planet, k)?.value).join();
+    if (chart.chart?.chosen !== 'custom' || chart.focus !== 'custom' || set !== '5 m/s²,×2,−23 °C' || built !== 'Electric · built otherwise' || cars.rows.length !== 4 || cars.rows.some(r => !r.id.startsWith('car:'))) problems.push('the custom world\'s screen, or the cars with the address\'s build, are not as they should be: ' + JSON.stringify(planet) + ' ' + built + ' ' + JSON.stringify(cars.rows.map(r => r.id)));
     await focusOn('start'); await keysIn('Enter');
     await until('the longer own stage', async () => !(await menu()) && (await text('status')).startsWith('OWN STAGE · 4 km of tarmac'), 100);
     const ownAddress = await evaluate('location.search');
@@ -627,11 +626,6 @@ try {
     const again2 = await until('the home on a later visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 40);
     const lastKept = await evaluate(`localStorage.getItem('hairpin-theory/last')`);
     if (!lastKept || again2.focus !== 'drive' || !again2.footer.includes(row(again2, 'drive').value)) problems.push('a later visit does not open on the last drive: ' + lastKept + ' ' + JSON.stringify(again2));
-    // the driver's own car, built above, is kept too: the cars have it, and under it a place for a second
-    const garageKept = await evaluate(`localStorage.getItem('hairpin-theory/garage')`);
-    await focusOn('car'); await keysIn('Enter');
-    const garage = await until('the cars on a later visit', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (!garageKept || !row(garage, 'own') || row(garage, 'own').value === 'Not built yet' || row(garage, 'own:2')?.value !== 'Not built yet' || row(garage, 'own:3')) problems.push('a later visit does not have the car of the driver\'s own: ' + garageKept + ' ' + JSON.stringify(garage.rows));
     // a stage's picture is in the weather chosen: in fog on Earth every open course's tile has its fog, a dome's has none, and the page has drawn the file
     await send('Page.navigate', { url: site + '?weather=fog' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
@@ -644,7 +638,7 @@ try {
     const fogTiles = foggy.rows.filter(r => r.picture).map(r => r.picture), drawn = await evaluate(`[...document.querySelectorAll('#menu .row.pictured')].filter(b => /\\.fog\\.day/.test(b.style.backgroundImage)).length`);
     if (fogTiles.filter(p => p.endsWith('.earth.fog.day')).length !== 6 || fogTiles.filter(p => p.endsWith('.earth')).length !== 2 || drawn !== 6) problems.push(`the stages' pictures in fog are not as they should be: ${fogTiles.join(' ')}; ${drawn} drawn`);
     await snap('stages-fog');
-    console.log(`garage kept: ${garageKept}; the cars: ${garage.rows.filter(r => r.id.startsWith('own')).map(r => r.label + ' ' + r.value).join(', ')}; in fog ${fogTiles.length} tiles have pictures, ${drawn} of them the fog's`);
+    console.log(`later  the last drive kept: ${lastKept}; in fog ${fogTiles.length} tiles have pictures, ${drawn} of them the fog's`);
     // a lesson of the school, the start from rest to 100 km/h, driven by the autopilot: its result screen, with the verdict
     await send('Page.navigate', { url: site + '?lesson=launch&auto=1' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
@@ -701,10 +695,10 @@ try {
     await until('the home loaded again', async () => (await menu())?.id === 'home', 100);
     const again = await focusOn('fov');
     const was = ['fov', 'shake'].map(id => again.rows.find(r => r.id === id)?.value).join(', ');
-    if (was !== '+10°, 75%') problems.push('the page loaded again does not have the cameras\' settings as they were set: ' + was);
+    if (was !== '70°, 75%') problems.push('the page loaded again does not have the cameras\' settings as they were set: ' + was);
     const middle = await evaluate(`(() => { const r = document.querySelector('#menu .gauge.slider').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...middle, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
-    await until('the slider pressed at its middle', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === 'Standard', 20);
+    await until('the slider pressed at its middle', async () => (await menu())?.rows.find(r => r.id === 'fov')?.value === '60°', 20);
     await focusOn('shake'); await keysIn('ArrowRight');
     await until('→ on the camera\'s shake', async () => (await menu())?.rows.find(r => r.id === 'shake')?.value === '100%', 20);
     console.log(`camera the page loaded again has ${was}; put back to ${await evaluate(`localStorage.getItem('hairpin-theory/prefs')`)}`);

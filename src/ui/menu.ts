@@ -40,7 +40,8 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
   back.type = 'button';
   back.addEventListener('click', () => { back.blur(); on.back(); });
   const path = make('ol', 'path');
-  head.append(game, title, sub, back, path);
+  // the back button first, at the upper left (until 2026-12-14 at the end of the title's line)
+  head.append(back, game, title, sub, path);
   list.append(bar, rows);
   body.append(chart, list, card);
   foot.append(choice, keys);
@@ -88,13 +89,17 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
       b.addEventListener('click', () => { b.blur(); on.click(n, 0); });
       return b;
     }
-    // a slider keeps the room of its ◂ ▸ when it is not focused, so that it stays where it was pressed
-    const value = make('span', 'value'), arrows = r.steps && !r.off && (focus || !!r.gauge?.slider), arrow = (a: string): HTMLElement => make('span', focus ? 'step' : 'step unlit', a);
-    if (arrows) value.append(arrow('◂'));
+    // a row that steps keeps the room of its ◂ ▸ when it is not focused, and they stand at the ends of the value's
+    // room, the ◂ after the label and the ▸ at the row's end: so neither moves as the value changes, nor as the keys
+    // come to the row (the user asked on 2026-12-14: the ◂ moved as the rumble went from 100% to 75%)
+    const value = make('span', 'value'), arrows = r.steps && !r.off, arrow = (a: string): HTMLElement => make('span', focus ? 'step' : 'step unlit', a);
+    if (arrows) { b.classList.add('steps'); value.append(arrow('◂')); }
     if (r.gauge?.slider) {
-      // a track with a mark where it is set, filled from the step as built to it, and the step as built marked under
+      // a track with a mark where it is set, filled from its left end to it (the least to what is set, as the numbers
+      // go: since 2026-12-14 the field of view is said as 40° to 80°, and before it the fill ran from Standard), and
+      // the step as built marked under
       const g = make('span', 'gauge slider'), last = Math.max(1, r.gauge.steps - 1), at = r.gauge.at / last, built = r.gauge.built / last;
-      g.style.setProperty('--at', String(at)); g.style.setProperty('--built', String(built)); g.style.setProperty('--from', String(Math.min(at, built))); g.style.setProperty('--to', String(Math.max(at, built)));
+      g.style.setProperty('--at', String(at)); g.style.setProperty('--built', String(built)); g.style.setProperty('--from', '0'); g.style.setProperty('--to', String(Math.max(0, at)));
       g.append(make('i', 'fill'), make('i', 'built'), ...(r.gauge.at >= 0 ? [make('i', 'mark')] : []));
       value.append(g);
     } else if (r.gauge) {

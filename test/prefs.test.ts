@@ -26,7 +26,8 @@ test('the field of view and the shake are kept and read back at each step, under
     assert.deepEqual(loadPrefs(st), p);
     assert.deepEqual([...st.kept.keys()], ['hairpin-theory/prefs']);
   }
-  assert.deepEqual([-20, -15, -1, 0, 1, 7, 20].map(fovName), ['−20°', '−15°', '−1°', 'Standard', '+1°', '+7°', '+20°']);
+  // said as the chase camera's at rest: from 40° to 80°, both of them more than none
+  assert.deepEqual([-20, -15, -1, 0, 1, 7, 20].map(fovName), ['40°', '45°', '59°', '60°', '61°', '67°', '80°']);
   assert.deepEqual(SHAKE_STEPS.map(shakeName), ['Off', '25%', '50%', '75%', '100%', '125%', '150%']);
 });
 

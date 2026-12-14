@@ -12,6 +12,7 @@ import { AHEAD, ARM, CALM_ARM, armShare, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SH
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, DIALS, DIAL_R, PANEL_AT, SEAT_X, SEGMENTS, WHEEL_HUB, buildCockpit, buildDials, buildNeedle, buildSegments, buildSteeringWheel, gearSign, needleAngle } from '../src/render/models.ts';
 import { TILT_RANGE, ZOOM_RANGE, dragged, lookOf, zoomed } from '../src/input/look.ts';
+import { FOV_BASE, fovName } from '../src/game/prefs.ts';
 import { LOOK_ZONE, padLook } from '../src/input/pad.ts';
 
 let cut: Stage | undefined;
@@ -531,6 +532,9 @@ test('the driver\'s field of view widens the chase camera, the cockpit and the b
       assert.deepEqual([s.eye, s.at, s.up, s.near], [as.eye, as.at, as.up, as.near], `${mode}: the shot is where it was`);
     }
   }
+  // the menu says the setting as the chase camera's at rest (game/prefs.ts: FOV_BASE, fovName), so the two are one
+  const rest = createChaser().follow(carAt(400, 0), 'chase', AHEAD, 1 / 60, true, false, 1, WIDE, -7).fov;
+  assert.equal(rest, FOV_BASE - 7); assert.equal(fovName(-7), `${rest}°`);
   // and through a hit: the arm, the neck and the shake move as they did, frame by frame
   for (const mode of ['cockpit', 'chase'] as const) {
     const cars = [moving(), moving()], ch = [createChaser(), createChaser()], wider = [0, 15];

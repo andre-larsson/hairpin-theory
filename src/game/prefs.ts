@@ -54,8 +54,14 @@ export function savePrefs(store: Store | null, p: Prefs): void {
   try { store?.setItem(KEY, JSON.stringify(p)); } catch { /* held by the page */ }
 }
 
-/** "Standard", "+10°", "−5°". */
-export const fovName = (x: number): string => x ? `${x < 0 ? '−' : '+'}${Math.abs(x)}°` : 'Standard';
+/** The chase camera's field of view at rest from the picture's top to its bottom, degrees (render/camera.ts: follow;
+ *  test/camera.test.ts holds the two the same). The setting is kept as degrees more or fewer than the cameras have
+ *  (FOV_STEPS), and said as the chase camera's at rest with it: 40° to 80°, as the user asked on 2026-12-14 ("a
+ *  number min-max as most other games seem to have it, where min and max are both positive numbers"); until then it
+ *  was said as "Standard", "+10°" or "−5°". The cockpit sees 8° more and the bonnet 4° more. */
+export const FOV_BASE = 60;
+/** "60°", "70°", "55°". */
+export const fovName = (x: number): string => `${FOV_BASE + x}°`;
 /** "Off", "75%". */
 export const shakeName = (x: number): string => x ? `${Math.round(x * 100)}%` : 'Off';
 /** "Late", "Normal", "Early". */

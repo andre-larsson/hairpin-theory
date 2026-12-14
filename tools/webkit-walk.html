@@ -5,7 +5,7 @@
 <script>
 const f = document.getElementById('f'), log = document.getElementById('log'), errors = [], seen = [];
 // each step: its name, and the keys that lead to it from the step before (a first visit: the first screen, the home,
-// free drive's hub, the stages, the cars, a drive with the traction control set by the key 2, the pause)
+// the time trial's hub, the stages, the cars, a drive with the traction control set by the key 2, the pause)
 const steps = [
   ['first', []], ['home', ['ArrowDown', 'Enter']], ['hub', ['ArrowDown', 'ArrowDown', 'Enter']],
   ['stages', ['ArrowDown', 'ArrowDown', 'Enter']], ['hub', ['Enter']], ['cars', ['ArrowDown', 'Enter']],

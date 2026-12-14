@@ -182,9 +182,12 @@ the same setting (the cockpit's 68° is 101° across at 16:9, 116° at 3440×144
 at 60 m/s; the cockpit 68°; the bonnet 64°; the cameras beside the road a long lens that keeps about 14 m of road in
 the picture's height (7° to 55°).
 
-- The driver sets it (FOV, under Camera on the Options screen, on the hub until 2026-12-11, `src/game/prefs.ts`): Standard, and 1° to 20° more or fewer by
-  the degree on a slider (by 5° until the user asked for a slider on 2026-12-11; a field of view kept then reads
-  back as it was), added to the chase camera's, the cockpit's and the bonnet's (`follow`'s `wider` in `camera.ts`), so the chase
+- The driver sets it (FOV, under Camera on the Options screen, on the hub until 2026-12-11, `src/game/prefs.ts`): 40°
+  to 80° by the degree on a slider, the chase camera's at rest (`FOV_BASE` 60, which `test/camera.test.ts` holds to
+  the camera's own). Until 2026-12-14 it was said as Standard and 1° to 20° more or fewer; the user asked then for "a
+  number min-max as most other games seem to have it, where min and max are both positive numbers". It is kept as the
+  degrees more or fewer, so a setting kept before reads as it was (by 5° until the user asked for a slider on
+  2026-12-11; a field of view kept then reads back as it was too). The degrees are added to the chase camera's, the cockpit's and the bonnet's (`follow`'s `wider` in `camera.ts`), so the chase
   camera still widens with speed. In the cockpit that is 48° to 88° high (at 88°, 120° across at 16:9 and 133° at
   3440×1440). One number in degrees for the three rather than one field of view for all, as they differ; the steps
   and the range are chosen. The cameras beside the road keep their lens, which holds the car at one size, and the

@@ -2,7 +2,7 @@
 
 What is left to do, the user's choices about it, and what was done. The steps come from the user's playtests of
 2026-12-09, 2026-12-11 and 2026-12-12 and the request of 2026-12-14. Each step starts when the user says so and is a
-commit of its own. The steps keep their labels (the numbers 1 to 16 and the letters A to Z), because the code and the
+commit of its own. The steps keep their labels (the numbers 1 to 16, the letters A to Z, and then AA, AB and on), because the code and the
 notes name them ("step 9 of `docs/PLAN.md`", "`docs/PLAN.md`, D"). "The plan's step" in the code and the notes is
 the older plan of 2026-12-08 (see AGENTS.md).
 
@@ -56,6 +56,20 @@ What each step must keep:
   obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if the
   user wants it once V to Y are seen.
 
+### The second request of 2026-12-14
+
+The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
+chose. Still open of it, each a commit of its own, in this order:
+
+- **AF.** A reset costs 10 s, where it cost 5 [driving].
+- **AG.** Less shake on landings, the large ones above all [look].
+- **AH.** On a world with no air, small signs beside the road at the splits instead of the arches [look].
+- **AI.** The domes' glass clear, with the world's sky through it [look].
+- **AJ.** LHS 1140 b's courses on islands at the edge of the ocean that its star keeps open [driving], with the sea
+  on the horizon and life on the rocks and in the shallows [look].
+- **AK.** The driving school: a screen with each lesson's instructions before it starts; the first lesson a quarter
+  mile, the second a time and a stop in a box.
+
 ## Decisions for the user
 
 - Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
@@ -104,6 +118,12 @@ What each step must keep:
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The second request of 2026-12-14
+
+- **AA to AE.** A simpler menu [look], 2026-12-14: no car of the driver's own, the four as built (AA); Free drive is
+  Time trial (AB); the back button at the upper left (AC); nothing that can be pressed moves as a value changes, and
+  larger arrows (AD); the field of view as 40° to 80° (AE) (`menu.md`, A simpler menu).
 
 ### The scenery, asked for on 2026-12-14
 

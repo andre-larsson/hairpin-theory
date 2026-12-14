@@ -41,6 +41,7 @@
 //   ?gravity=4.2    the world with another gravity, in m/s² (1 to 25), ?air=2 its air twice as dense (0 to 4), and
 //                   ?temperature=250 its temperature by day, in K (50 to 400)
 //   ?mass=1.2       the car 1.2 times as heavy (0.6 to 1.6), ?power=1.5 (0.5 to 2) and ?grip=0.85 (0.7 to 1.3) alike
+//                   (the address only, for testing: since 2026-12-14 the menu offers the four cars as built)
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
 //   ?camera=cockpit start in the driver's seat, or bonnet, over the bonnet (C changes it)
@@ -71,7 +72,7 @@ import { createMeter, measureText, type Measure } from './game/measure.ts';
 import { LESSONS, barOf, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
 import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
-import { loadGarage, loadLast, saveGarage, saveLast } from './game/last.ts';
+import { loadLast, saveLast } from './game/last.ts';
 import { createHaptics } from './input/haptics.ts';
 import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
@@ -79,7 +80,7 @@ import { createRecording, createReplay, record, type Moment, type Recording, typ
 import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen, type Garage,
+  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { CALL_TIMING, PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
@@ -172,7 +173,7 @@ function boot(query: URLSearchParams): void {
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
   const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
   // what the driver sets for the page (the cameras' field of view and shake): kept between visits, and not part of the choice
-  let prefs = loadPrefs(storage()), garage: readonly Garage[] = loadGarage(storage());
+  let prefs = loadPrefs(storage());
   const showEnv = (r: Run): void => showEnvironment(byId('env'), placeOf(r), r.env);
 
   // the run: what was chosen, the stage on the world's land, and the race on it; and the rally, if one is driven
@@ -425,14 +426,14 @@ function boot(query: URLSearchParams): void {
    *  RESUME and Esc on its pause go back there. */
   const showMenu = (fresh = false, choice: Choice = run.choice, back: RallyKind | null = null, first = false): void => {
     from = back;
-    menuState = openMenu(choice, behind(), fresh, prefs, first ? 'first' : '', garage);
+    menuState = openMenu(choice, behind(), fresh, prefs, first ? 'first' : '');
     enter('menu');
   };
   /** The result of a time trial, over the car where it stopped: opened when the run is over, after its replay, and by
    *  Esc where it was put away. */
   const showResult = (focus = 'retry'): void => {
     from = null;
-    menuState = { ...openMenu(run.choice, false, false, prefs, 'result', garage), focus };
+    menuState = { ...openMenu(run.choice, false, false, prefs, 'result'), focus };
     enter('menu');
   };
   const openRally = (kind: RallyKind, again = false): void => {
@@ -510,8 +511,6 @@ function boot(query: URLSearchParams): void {
   const after = ({ state, act, lesson: asked }: MenuResult): void => {
     menuState = state;
     if (state.prefs !== prefs) setPrefs(state.prefs);
-    // the cars of the driver's own are kept between visits
-    if (state.cars !== garage) { garage = state.cars; saveGarage(storage(), garage); }
     // practice: a setup changed from the pause is taken as the run goes on, where the car is, or as it starts again
     const retuned = practising() && !sameChoice(state.choice, run.choice) && (act === 'resume' || act === 'back' || act === 'restart') && state.screen !== 'result';
     // (after the finish it starts again from the start)

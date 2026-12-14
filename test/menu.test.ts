@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { LESSONS, barOf } from '../src/game/school.ts';
-import { choiceLine, clickMenu, garageOf, openMenu, pickBody, pictureOf, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, openMenu, pickBody, pictureOf, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { RALLIES } from '../src/game/rally.ts';
@@ -85,7 +85,7 @@ test('the home: its tiles, what the keys do over them, and that they choose on E
   assert.deepEqual(keys(second, ['enter']).acts, ['drive']);
   const out = pressMenu(second, 'back', idle).state;
   assert.equal(out.screen, 'home'); assert.equal(out.choice.rally, RALLIES[1]!.id, 'what was set before driving is kept'); assert.equal(screen(out).rows[0]!.value, RALLIES[1]!.name);
-  // with a rally chosen, the tile opens on it; free drive puts the time trial's stage back
+  // with a rally chosen, the tile opens on it; the time trial puts the time trial's stage back
   assert.equal(focused(tile(out, 'rally')).id, 'rally:' + RALLIES[1]!.id);
   assert.equal(tile(out, 'free').choice.rally, ''); assert.equal(tile(out, 'free').choice.stage, FIRST_CHOICE.stage);
 });
@@ -219,12 +219,11 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   // the cars on the Moon: three struck with the reason; moving to one chooses nothing and the card says why
   let car = keys(to(openMenu(moon, false), 'car'), ['enter']).s;
   const cars = screen(car);
-  assert.deepEqual(cars.rows.map(r => r.id), [...VEHICLES.map(x => 'car:' + x.id), 'own']);
-  assert.deepEqual(cars.rows.slice(0, -1).map(r => !!r.off), VEHICLES.map(x => x.id !== 'electric'));
+  // the four as built, and nothing under them: the user asked on 2026-12-14 for no car of the driver's own
+  assert.deepEqual(cars.rows.map(r => r.id), VEHICLES.map(x => 'car:' + x.id));
+  assert.deepEqual(cars.rows.map(r => !!r.off), VEHICLES.map(x => x.id !== 'electric'));
   assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
-  // under the cars, the driver's own: not built yet, it is the car that is chosen, as built
-  car = keys(car, ['down']).s;
-  assert.equal(focused(car).id, 'own'); assert.equal(focused(car).value, 'Not built yet'); assert.equal(car.choice.car, 'electric'); assert.equal(screen(car).card.title, VEHICLES.find(x => x.id === 'electric')!.name);
+  // from the last, down goes round to the first
   car = keys(car, ['down']).s;
   assert.equal(focused(car).id, 'car:rally-car'); assert.equal(car.choice.car, 'electric');
   assert.match(screen(car).card.note, /oxygen/);
@@ -252,7 +251,7 @@ test('the event: a rally keeps the time trial\'s stage for when it comes back; t
   assert.equal(focused(row).value, RALLIES[0]!.name); assert.equal(keys(row, ['right']).s.choice.rally, RALLIES[1]!.id); assert.equal(keys(row, ['left']).s.choice.rally, RALLIES[RALLIES.length - 1]!.id);
   const listed = keys(row, ['enter', 'down', 'enter']).s;
   assert.equal(listed.screen, 'hub'); assert.equal(focused(listed).id, 'event'); assert.equal(listed.choice.rally, RALLIES[1]!.id);
-  // back on the home, Free drive is the time trial as it was left; its hub has no such row
+  // back on the home, Time trial is the time trial as it was left; its hub has no such row
   const free = tile(keys(s, ['back']).s, 'free');
   assert.deepEqual([free.choice.rally, free.choice.stage, free.choice.reverse], ['', 2, true]); assert.ok(!screen(free).rows.some(r => r.id === 'event'));
   // the stage of the day
@@ -437,18 +436,18 @@ test('the camera\'s shake: a setting under the choice, by quarters from none to 
   assert.equal(pressMenu(between, 'right', idle).state.prefs.shake, 0.75); assert.equal(pressMenu(between, 'left', idle).state.prefs.shake, 0.5);
 });
 
-test('the field of view: a setting under the choice, on a slider by the degree from 20° fewer to 20° more, apart from the shake, which the choice and Esc leave alone', () => {
+test('the field of view: a setting under the choice, on a slider by the degree from 40° to 80°, apart from the shake, which the choice and Esc leave alone', () => {
   const s = to(openMenu(FIRST_CHOICE, false), 'fov'), row = focused(s);
-  assert.equal(row.label, 'FOV'); assert.equal(row.group, 'Camera'); assert.equal(row.value, 'Standard'); assert.ok(row.steps);
+  assert.equal(row.label, 'FOV'); assert.equal(row.group, 'Camera'); assert.equal(row.value, '60°'); assert.ok(row.steps);
   assert.deepEqual(row.gauge, { steps: 41, at: 20, built: 20, slider: true });
   assert.match(screen(s).card.note, /field of view/);
   // the shake's row under it, in the same group
   assert.equal(screen(s).rows[screen(s).focus + 1]!.id, 'shake');
   // → to the end, where it stays; ← to the other end, where it stays; Enter and a click do what → does
   const right = (n: number): MenuState => keys(s, Array<MenuKey>(n).fill('right')).s;
-  assert.deepEqual([1, 2, 20, 21].map(n => focused(right(n)).value), ['+1°', '+2°', '+20°', '+20°']);
+  assert.deepEqual([1, 2, 20, 21].map(n => focused(right(n)).value), ['61°', '62°', '80°', '80°']);
   const narrow = keys(s, Array<MenuKey>(21).fill('left')).s;
-  assert.equal(focused(narrow).value, '\u221220°'); assert.equal(narrow.prefs.fov, -20); assert.deepEqual(focused(narrow).gauge, { steps: 41, at: 0, built: 20, slider: true });
+  assert.equal(focused(narrow).value, '40°'); assert.equal(narrow.prefs.fov, -20); assert.deepEqual(focused(narrow).gauge, { steps: 41, at: 0, built: 20, slider: true });
   assert.equal(keys(narrow, ['enter']).s.prefs.fov, -19); assert.equal(clickMenu(narrow, screen(narrow).focus, 0, idle).state.prefs.fov, -19);
   assert.equal(clickMenu(s, screen(s).focus, -1, idle).state.prefs.fov, -1);
   // it is not the choice, nor the shake: the same choice, the same line at the foot, and nothing for the page to do
@@ -460,7 +459,7 @@ test('the field of view: a setting under the choice, on a slider by the degree f
   const car = to(keys(wide, ['back']).s, 'car'), was = car.choice.car, back = keys(keys(car, ['enter', 'down']).s, ['back']).s;
   assert.equal(back.choice.car, was); assert.equal(back.prefs.fov, 10);
   // the menu opens on what the page kept; from a number between the steps, ← → go to the step past it
-  assert.equal(focused(to(openMenu(FIRST_CHOICE, false, false, { ...DEFAULT_PREFS, fov: -10, shake: 1, rumble: 1 }), 'fov')).value, '\u221210°');
+  assert.equal(focused(to(openMenu(FIRST_CHOICE, false, false, { ...DEFAULT_PREFS, fov: -10, shake: 1, rumble: 1 }), 'fov')).value, '50°');
   const between = to(openMenu(FIRST_CHOICE, false, false, { ...DEFAULT_PREFS, fov: 7.5, shake: 1, rumble: 1 }), 'fov');
   assert.equal(focused(between).gauge!.at, -1);
   assert.equal(pressMenu(between, 'right', idle).state.prefs.fov, 8); assert.equal(pressMenu(between, 'left', idle).state.prefs.fov, 7);
@@ -648,11 +647,10 @@ test('a time trial\'s stages are tiles, each with the picture of its course on t
   assert.equal(wet.find(r => r.id === 'course:north-cut')!.picture, 'north-cut.earth.rain.night'); assert.equal(wet.find(r => r.id === 'course:frost-line')!.picture, 'frost-line.earth.clear.night');
   assert.equal(wet.find(r => r.id === 'course:crater-ring')!.picture, 'crater-ring.earth');
   for (const w of WORLDS) for (const weather of ['clear', 'rain', 'fog', 'dust'] as const) for (const hour of ['day', 'low', 'night'] as const) for (const r of screen(keys(to(openMenu({ ...FIRST_CHOICE, world: w.id, car: 'electric', weather, hour }, false), 'stage'), ['enter']).s).rows) if (r.picture) assert.ok(files.includes(r.picture), r.picture);
-  // each car's card has the car's picture, and the driver's own the picture of the car it is built from
+  // each car's card has the car's picture
   const cars = keys(to(openMenu({ ...FIRST_CHOICE, car: VEHICLES[1]!.id }, false), 'car'), ['enter']).s;
   assert.equal(screen(cars).card.picture, 'car.' + VEHICLES[1]!.id);
   for (const v of VEHICLES) assert.equal(screen({ ...cars, focus: 'car:' + v.id }).card.picture, 'car.' + v.id);
-  assert.equal(screen({ ...cars, focus: 'own' }).card.picture, 'car.' + VEHICLES[1]!.id);
   // each world's card on the chart has a picture of that world, and a world of the driver's own the one it is based on
   const chart = keys(to(openMenu({ ...FIRST_CHOICE, world: 'mars', car: 'electric' }, false), 'world'), ['enter']).s;
   assert.equal(chart.screen, 'map');
@@ -664,85 +662,25 @@ test('a time trial\'s stages are tiles, each with the picture of its course on t
   assert.equal(screen(rally).tiles, false); assert.ok(files.includes(screen(rally).card.picture ?? ''));
 });
 
-test('the driver\'s own cars: up to three, each kept as it was built, and the garage is the one that was kept', () => {
-  const first = VEHICLES[0]!, third = VEHICLES[2]!, ids = (s: MenuState): string[] => screen(s).rows.map(r => r.id).filter(id => id.startsWith('own'));
-  // one built: more power on the first car
-  const one = keys(keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter', 'up', 'enter', 'down', 'down', 'right']).s, ['down', 'down', 'down', 'enter']).s;
-  assert.equal(one.screen, 'hub'); assert.deepEqual(one.cars, [{ car: first.id, mass: 1, power: one.choice.power, grip: 1 }]); assert.ok(one.choice.power > 1);
-  // the second: from the cars, on the place under the first; it starts as the chosen car as built, and is built on the third car, lighter
-  const list = keys(one, ['enter']).s;
-  assert.deepEqual(ids(list), ['own', 'own:2']);
-  const place = keys(list, ['down', 'enter']).s;
-  assert.equal(place.screen, 'build'); assert.deepEqual([place.choice.car, place.choice.mass, place.choice.power, place.choice.grip], [first.id, 1, 1, 1]);
-  const two = keys(place, ['right', 'right', 'down', 'left']).s;
-  assert.equal(two.choice.car, third.id); assert.ok(two.choice.mass < 1); assert.equal(two.choice.power, 1);
-  assert.deepEqual(two.cars, [one.cars[0], { car: third.id, mass: two.choice.mass, power: 1, grip: 1 }], 'the first is as it was');
-  // the cars then: both, and a place for a third; each chosen is its own build, and only it is the one driven
-  const both = keys(keys(two, ['up', 'enter']).s, ['enter']).s, rows = screen(both).rows;
-  assert.deepEqual(ids(both), ['own', 'own:2', 'own:3']); assert.equal(focused(both).id, 'own:2');
-  assert.deepEqual(rows.slice(4).map(r => [r.value, r.current]), [[first.name, false], [third.name, true], ['Not built yet', false]]);
-  const up = keys(both, ['up']).s;
-  assert.deepEqual([up.choice.car, up.choice.mass, up.choice.power], [first.id, 1, one.choice.power]); assert.deepEqual(screen(up).rows.slice(4).map(r => r.current), [true, false, false]);
-  assert.notEqual(resolve(up.choice).key, resolve(two.choice).key);
-  // a third, and then no place for more
-  const three = keys(keys(both, ['down', 'enter', 'down', 'down', 'down', 'right']).s, ['down', 'down', 'enter']).s;
-  assert.equal(three.screen, 'hub'); assert.equal(three.cars.length, 3); assert.deepEqual(ids(keys(three, ['enter']).s), ['own', 'own:2', 'own:3']); assert.ok(three.choice.grip > 1);
-  // the hub's row goes through the four as built and the three
-  const seen: string[] = []; let h = three;
-  for (let i = 0; i < 7; i++) { h = keys(h, ['right']).s; seen.push(focused(h).value); }
-  assert.equal(seen.filter(v => v.startsWith('Your car · ')).length, 3); assert.equal(new Set(seen.map((v, i) => v + '/' + JSON.stringify(garageOf(keys(three, Array<MenuKey>(i + 1).fill('right')).s.choice)))).size, 7);
-  // a later visit: the menu opened with the cars that were kept has them, whatever is chosen; a choice that is one of them is that one
-  const later = openMenu(FIRST_CHOICE, false, false, DEFAULT_PREFS, '', three.cars);
-  assert.deepEqual(later.cars, three.cars); assert.deepEqual(ids(keys(to(later, 'car'), ['enter']).s), ['own', 'own:2', 'own:3']);
-  assert.equal(openMenu({ ...FIRST_CHOICE, ...three.cars[1]! }, false, false, DEFAULT_PREFS, '', three.cars).slot, 1);
-  // a choice with a build that is not among them is kept too: in a place not built yet, else in the first's
-  const fresh = { ...FIRST_CHOICE, grip: 1.1 };
-  assert.deepEqual(openMenu(fresh, false, false, DEFAULT_PREFS, '', one.cars).cars, [one.cars[0], garageOf(fresh)]);
-  assert.deepEqual(openMenu(fresh, false, false, DEFAULT_PREFS, '', three.cars).cars, [garageOf(fresh), three.cars[1], three.cars[2]]);
-});
-
-test('a car of the driver\'s own: a fifth car, one of the four built otherwise, kept while a car as built is chosen', () => {
-  const hub = to(openMenu(FIRST_CHOICE, false), 'car'), first = VEHICLES[0]!, second = VEHICLES[1]!;
-  assert.equal(focused(hub).value, first.name);
-  // the fifth row opens the build, on the car it is based on
-  const b = keys(hub, ['enter', 'up', 'enter']).s, v = screen(b);
-  assert.equal(v.id, 'build'); assert.deepEqual(v.rows.map(r => r.id), ['based', 'build:mass', 'build:power', 'build:grip', 'reset', 'done']);
-  assert.equal(v.rows[0]!.value, first.name); assert.ok(v.rows.slice(1, 4).every(r => r.value === 'Standard' && r.gauge && r.gauge.at === r.gauge.built));
-  assert.equal(v.card.title, first.name);
-  // the setup has none of it
+test('the cars: the four as built and no car of the driver\'s own (the user\'s word, 2026-12-14); a build that an address names is said, and a car chosen is as built', () => {
+  const hub = to(openMenu(FIRST_CHOICE, false), 'car');
+  assert.equal(focused(hub).value, VEHICLES[0]!.name);
+  assert.ok(!screen(keys(hub, ['enter']).s).rows.some(r => r.id.startsWith('own')), 'no row for a car of your own');
   assert.ok(!screen(keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter']).s).rows.some(r => r.id.startsWith('build:')));
-  // more power: the card's power is the car's as built times the step, and the best time's key is another
-  const more = keys(b, ['down', 'down', 'right']).s, kw = (c: typeof v.card): number => parseFloat(c.facts[0]!.value);
-  assert.ok(more.choice.power > 1); assert.ok(Math.abs(kw(screen(more).card) / kw(v.card) - more.choice.power) < 0.01); assert.notEqual(resolve(more.choice).key, resolve(FIRST_CHOICE).key);
-  // based on another car: the build stays
-  const other = keys(more, ['up', 'up', 'right']).s;
-  assert.equal(other.choice.car, second.id); assert.equal(other.choice.power, more.choice.power); assert.equal(screen(other).card.title, second.name);
-  // Done goes to what is driven, whose row says it is yours
-  const done = keys(other, ['up', 'enter']).s;
-  assert.equal(done.screen, 'hub'); assert.equal(focused(done).id, 'car'); assert.equal(focused(done).value, `Your car · ${second.name}`);
-  // the list: yours is the one chosen, and the four are as built; choosing one of them leaves yours in the garage
-  const cars = keys(done, ['enter']).s, rows = screen(cars).rows;
-  assert.equal(focused(cars).id, 'own'); assert.deepEqual(rows.map(r => r.current), [false, false, false, false, true, false]); assert.equal(rows[4]!.value, second.name);
-  // once it is built there is a place for another, not built yet
-  assert.deepEqual(rows.slice(4).map(r => [r.id, r.label, r.value]), [['own', 'Your car', second.name], ['own:2', 'Your car 2', 'Not built yet']]);
-  const built = keys(cars, ['up', 'up', 'up']).s;
-  assert.equal(focused(built).id, 'car:' + second.id); assert.equal(built.choice.car, second.id); assert.deepEqual([built.choice.mass, built.choice.power, built.choice.grip], [1, 1, 1]);
-  assert.deepEqual(screen(built).rows.map(r => r.current), [false, true, false, false, false, false]); assert.equal(resolve(built.choice).key, resolve({ ...FIRST_CHOICE, car: second.id }).key);
-  const back = keys(built, ['down', 'down', 'down']).s;
-  assert.equal(focused(back).id, 'own'); assert.equal(back.choice.power, more.choice.power); assert.equal(back.choice.car, second.id);
-  // on the hub ← → go through the four as built and yours
-  const kept = keys(built, ['enter']).s, seen: string[] = [];
-  let h = kept;
+  // on the hub ← → go through the four, round
+  const seen: string[] = []; let h = hub;
   for (let i = 0; i < 5; i++) { h = keys(h, ['right']).s; seen.push(focused(h).value); }
-  assert.deepEqual(seen, [VEHICLES[2]!.name, VEHICLES[3]!.name, `Your car · ${second.name}`, first.name, second.name]);
-  // Reset is the car as built: there is no car of your own then, and the hub's row goes through the four
-  const reset = keys(other, ['down', 'down', 'down', 'down', 'enter']).s;
-  assert.equal(reset.screen, 'build'); assert.deepEqual([reset.choice.mass, reset.choice.power, reset.choice.grip], [1, 1, 1]);
-  assert.equal(screen(keys(reset, ['back']).s).rows[4]!.value, 'Not built yet');
-  // on the Moon a car of your own on an engine cannot be chosen
-  const moon = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'car'), ['enter']).s;
-  const struck = screen({ ...moon, cars: [{ car: first.id, mass: 1, power: 1.25, grip: 1 }] }).rows[4]!;
-  assert.match(struck.off, /oxygen/);
+  assert.deepEqual(seen, [VEHICLES[1]!.name, VEHICLES[2]!.name, VEHICLES[3]!.name, VEHICLES[0]!.name, VEHICLES[1]!.name]);
+  // an address's build (?power=1.25) is said on the hub, and is the car that is current in the list
+  const built = to(openMenu({ ...FIRST_CHOICE, power: 1.25 }, false), 'car');
+  assert.equal(focused(built).value, `${VEHICLES[0]!.name} · built otherwise`);
+  const list = keys(built, ['enter']).s;
+  assert.equal(focused(list).id, 'car:' + VEHICLES[0]!.id); assert.ok(focused(list).current);
+  // a car chosen from the list, or stepped to on the hub, is as built; Esc puts the build back
+  const other = keys(list, ['down']).s;
+  assert.deepEqual([other.choice.car, other.choice.mass, other.choice.power, other.choice.grip], [VEHICLES[1]!.id, 1, 1, 1]);
+  assert.equal(keys(other, ['back']).s.choice.power, 1.25);
+  assert.deepEqual([keys(built, ['right']).s.choice.power, focused(keys(built, ['right']).s).value], [1, VEHICLES[1]!.name]);
 });
 
 test('a struck row does not step, a number between the steps goes to the step past it, and more air on a world with none is not a custom world', () => {
@@ -752,13 +690,7 @@ test('a struck row does not step, a number between the steps goes to the step pa
   for (const k of ['left', 'right'] as const) assert.equal(pressMenu(setup, k, idle).state.choice.setUp, FIRST_CHOICE.setUp);
   assert.equal(clickMenu(setup, screen(setup).focus, 0, idle).state.choice.setUp, FIRST_CHOICE.setUp);
   assert.equal(resolve(pressMenu(setup, 'left', idle).state.choice).key, resolve(FIRST_CHOICE).key, 'the best time stays under its key');
-  // an address's ?mass=1.1 is between 100% and 120%: the row says it, → is heavier and ← lighter
-  const heavy = keys(to(openMenu({ ...FIRST_CHOICE, mass: 1.1 }, false), 'car'), ['enter']).s;
-  assert.equal(focused(heavy).id, 'own'); assert.ok(focused(heavy).current);
-  const mass = keys(heavy, ['enter', 'down']).s;
-  assert.equal(mass.screen, 'build'); assert.equal(focused(mass).id, 'build:mass'); assert.equal(focused(mass).value, '110%');
-  assert.equal(pressMenu(mass, 'right', idle).state.choice.mass, 1.2); assert.equal(pressMenu(mass, 'left', idle).state.choice.mass, 1);
-  // and ?gravity=4.2 is between 3.5 and 5
+  // an address's ?gravity=4.2 is between 3.5 and 5: → is more and ← less
   const world: Choice = { ...FIRST_CHOICE, world: 'mars', car: 'electric', gravity: 4.2 };
   const custom = keys(to(openMenu(world, false), 'world'), ['enter', 'enter', 'down']).s;
   assert.equal(custom.screen, 'custom'); assert.equal(focused(custom).id, 'gravity');
@@ -803,7 +735,7 @@ test('a best time on a card says which assists it was set with, where that is kn
   assert.ok(screen(stage, kept).card.facts.some(f => f.label === 'Set with' && f.value === 'TC Off · Anti-lag'));
 });
 
-test('practice: its tile opens what is driven as practice, Free drive against the clock; paused, the setup, which is kept for the run', () => {
+test('practice: its tile opens what is driven as practice, Time trial against the clock; paused, the setup, which is kept for the run', () => {
   const home = openMenu(FIRST_CHOICE, false), p = tile(home, 'practice');
   assert.equal(p.choice.practice, true); assert.equal(screen(p).title, 'Practice'); assert.equal(focused(p).id, 'start');
   assert.equal(screen(p).rows.find(r => r.id === 'mode')!.value, 'Practice');

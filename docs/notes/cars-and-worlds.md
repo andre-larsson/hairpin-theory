@@ -173,7 +173,8 @@ with no green: `L.BARE`, `L.BARE_ROAD`, `L.BARE_SHOULDER`). Snow still lies on i
 so that a course keeps its surface; in a vacuum at 288 K it would not last), and with any air, however thin, the
 forest stands. Not changed with the air: the body's radius, the temperature; and weather is not offered on a changed
 Earth (`notOffered`; its hours are, see "Cold and the hours"). Under a dome the air is Earth's, under the driver's
-gravity. A car of the driver's own build (`withBuild(vehicle, build)` in `vehicle.ts`, `Build`: each a multiple of the
+gravity. A car of the driver's own build (since 2026-12-14 named by an address only, for testing: the menu offers
+the four cars as built, as the user asked; `menu.md`, A simpler menu) (`withBuild(vehicle, build)` in `vehicle.ts`, `Build`: each a multiple of the
 car as it is; applied before `setUpFor`): `?mass` (0.6 to 1.6: the body's mass and inertia, and in proportion the
 springs, the anti-roll bars, the dampers, the brakes, the differentials' couplings and the load the tyres are rated
 for, so the car rests at the same height and the pedal does as much; the engine, the bump stops and the heat parts
@@ -206,8 +207,9 @@ the build (what each number scales, the same height at rest to 0.1 mm, the pace,
 on crater-ring at each end of each, and north-cut under 25 m/s² in air four times as thick), the choice (the address
 there and back, the keys, what is refused) and the rows. `npm run smoke` opens
 `?track=tarmac&km=3&corners=2&gravity=5&air=2&mass=1.2&power=1.5&car=electric`, opens each screen with the keys, makes
-the stage 4 km and drives it (`--own-shot out/own.png` takes the stage's screen, and the planet's and the build's as
-`own-planet.png` and `own-build.png`). Looked at in headless Chrome: the stage's screen, an Earth with no air (a black
+the stage 4 km and drives it (`--own-shot out/own.png` takes the stage's screen, and the planet's as
+`own-planet.png`; the build's screen, `own-build.png`, until 2026-12-14; since then it sees the hub say the build and
+the cars' screen offer the four as built). Looked at in headless Chrome: the stage's screen, an Earth with no air (a black
 sky over bare ground, on gravel, tarmac and snow) and snow at 3 m/s² in air four times as thick (a pale haze). Not
 done: a surface map or a change of surface on an own stage, more of the car's numbers (drag, the battery), a name for
 an own stage.

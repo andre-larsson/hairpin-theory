@@ -32,13 +32,13 @@
 import { EARTH, WORLDS, ownWorld, type Conditions, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
-import { BUILD_KEYS, TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldFacts } from './atlas.ts';
 import {
-  buildOf, buildRows, buildWhy, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
+  buildOf, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, reasonsOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Run,
-  firstCourse, legLine, rallyRuns, practises, sameChoice, sprints,
+  firstCourse, legLine, rallyRuns, practises, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, NO_TURBO, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -52,7 +52,7 @@ import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
 
-export type ScreenId = 'home' | 'first' | 'pause' | 'result' | 'options' | 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'build' | 'setup' | 'assists' | 'lab' | 'school';
+export type ScreenId = 'home' | 'first' | 'pause' | 'result' | 'options' | 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab' | 'school';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 /** What the page must do after a key: drive the choice, go on with the run that is paused behind the menu, go back to
  *  that run as it was (paused, or on a rally's screen), start its stage again, or nothing. */
@@ -73,10 +73,6 @@ export interface MenuState extends Kept {
   /** What the driver sets for the page (prefs.ts): not part of the choice, and not put back by Esc. The page keeps it
    *  when it changes. */
   prefs: Prefs;
-  /** The driver's own car, kept while a car as built is chosen. */
-  /** The cars of the driver's own, each one of the four built otherwise (one as built is not built yet), at most
-   *  GARAGE_MOST of them; `slot` is the one the build screen builds, and `garage` is that one. */
-  cars: readonly Garage[]; slot: number; garage: Garage;
   /** The row the keys are on, by its id. */
   focus: string;
   /** What was kept when each screen on the way here opened, and the screen and the row it was opened from: the first
@@ -294,9 +290,9 @@ function stepItems(items: readonly Item[], dir: 1 | -1): Choice | null {
   const i = stepRow(items, dir);
   return i < 0 ? null : items[i]!.choice;
 }
-/** In a row of numbers in rising order, from a number `x` that is between its steps (an address's ?mass=1.1), the
+/** In a row of numbers in rising order, from a number `x` that is between its steps (an address's ?gravity=4.2), the
  *  item past it that way; -1 where there is none. */
-const past = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature' | 'mass' | 'power' | 'grip', x: number, dir: 1 | -1): number =>
+const past = (items: readonly Item[], key: 'gravity' | 'air' | 'temperature', x: number, dir: 1 | -1): number =>
   dir > 0 ? items.findIndex(i => !i.off && i.choice[key] > x) : items.findLastIndex(i => !i.off && i.choice[key] < x);
 /** Steps through a list round past its ends, from `at`. */
 const cycle = <T>(list: readonly T[], at: number, dir: 1 | -1): T => list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length]!;
@@ -338,9 +334,9 @@ function leave(s: MenuState, keep: boolean): MenuResult {
 /** The menu as it opens on a choice: on the home, on the tile that drives it; with a run in progress, on the pause, on
  *  RESUME. On a new visit the choice is the recommendation for it; else the preset is what the choice's wing and setup
  *  are. */
-export function openMenu(c: Choice, running: boolean, fresh = false, prefs: Prefs = DEFAULT_PREFS, on: '' | 'result' | 'first' = '', kept: readonly Garage[] = []): MenuState {
-  const preset: Preset = fresh ? 'recommended' : presetOf(c), { cars, slot } = garageWith(kept, c);
-  return settle({ screen: on || (running ? 'pause' : 'home'), focus: on === 'result' ? 'retry' : running ? 'resume' : 'drive', choice: c, preset, own: preset === 'own' ? ownOf(c) : null, custom: customOf(c), trial: trialOf(c), opened: [], prefs, cars, slot, garage: cars[slot]! });
+export function openMenu(c: Choice, running: boolean, fresh = false, prefs: Prefs = DEFAULT_PREFS, on: '' | 'result' | 'first' = ''): MenuState {
+  const preset: Preset = fresh ? 'recommended' : presetOf(c);
+  return settle({ screen: on || (running ? 'pause' : 'home'), focus: on === 'result' ? 'retry' : running ? 'resume' : 'drive', choice: c, preset, own: preset === 'own' ? ownOf(c) : null, custom: customOf(c), trial: trialOf(c), opened: [], prefs });
 }
 
 // The home, the pause and the options.
@@ -406,7 +402,8 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
       enter: () => to('rally', 'event', rally?.id ?? '', rally), note: EVENT_NOTES.rally,
     }),
     line({
-      id: 'free', size: 'tile', label: 'Free drive', value: 'Any world', detail: `${WORLDS.length} worlds · ${stages} stages · ${VEHICLES.length} cars`,
+      // "Free drive" until 2026-12-14, when the user asked for it to be called what it is; its id stays
+      id: 'free', size: 'tile', label: 'Time trial', value: 'Any world', detail: `${WORLDS.length} worlds · ${stages} stages · ${VEHICLES.length} cars`,
       enter: () => to('free', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: false } }), note: EVENT_NOTES.trial,
     }),
     line({
@@ -576,7 +573,7 @@ function presets(s: MenuState): Preset[] {
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
-const FOV_NOTE = 'The field of view from top to bottom, in the chase camera, the cockpit and the bonnet: 68° in the cockpit as standard.';
+const FOV_NOTE = `The chase camera's field of view from top to bottom, ${fovName(0)} as standard; the cockpit sees 8° more and the bonnet 4° more.`;
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture; less on a screen wider than 16:9. Off while your system asks for less motion.';
 const ASSISTS_NOTE = 'The anti-lock brakes, the traction control and the steering help, each at its level. They can be set over a paused run, and the car has them as it goes on. A best time with other levels than Standard is kept apart.';
 const SCHOOL_NOTE = 'The driving school: short lessons, each with one thing to do and a bar to pass, in the four-wheel-drive car on Earth.';
@@ -614,11 +611,12 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
       enter: () => open(s, 'stage', x ? 'rally:0:0' : stageId(c)),
     }),
     line({
-      id: 'car', label: 'Car', value: ownCar(c) ? `Your car · ${r.base.name}` : r.base.name, enter: () => open(s, 'car', ownCar(c) ? ownId(Math.max(0, s.cars.findIndex(g => sameCar(g, garageOf(c))))) : 'car:' + r.base.id), note: reasonsOf(car).join(' '),
-      // ← → go through the cars as built that run here and, once it is built, the driver's own
+      // a build of the driver's own is named by an address only (?mass, ?power, ?grip): the menu offers the four as built
+      id: 'car', label: 'Car', value: r.base.name + (builtOtherwise(c) ? ' · built otherwise' : ''), enter: () => open(s, 'car', 'car:' + r.base.id), note: reasonsOf(car).join(' '),
+      // ← → go through the cars as built that run here
       step: d => {
-        const list: Choice[] = [...VEHICLES.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, mass: 1, power: 1, grip: 1 })), ...s.cars.filter(g => ownCar({ ...c, ...g }) && !r.refused.get(g.car)).map(g => ({ ...c, ...g }))];
-        return list.length > 1 ? withChoice(s, cycle(list, list.findIndex(x => sameChoice(x, c)), d)) : null;
+        const list: Choice[] = VEHICLES.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
+        return list.length > 1 ? withChoice(s, cycle(list, list.findIndex(x => x.car === c.car), d)) : null;
       },
     }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
@@ -806,71 +804,19 @@ function ownCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 
 // Car.
 
-/** The car of the driver's own: a car and what is built otherwise on it. */
-export interface Garage { car: string; mass: number; power: number; grip: number }
+/** The cars as built. A build of the driver's own (?mass, ?power, ?grip in an address) is not offered: the user asked
+ *  on 2026-12-14 for the menu to keep the four as built only, to make it simpler; until then it had a screen to build
+ *  up to three cars of the driver's own, kept between visits. */
 const AS_BUILT_CAR = { mass: 1, power: 1, grip: 1 };
-/** How many cars of the driver's own there can be. Chosen. */
-export const GARAGE_MOST = 3;
-export const garageOf = (c: Choice): Garage => ({ car: c.car, mass: c.mass, power: c.power, grip: c.grip });
-/** Whether a choice drives a car built otherwise than as built: the driver's own. */
-const ownCar = (c: Choice): boolean => c.mass !== 1 || c.power !== 1 || c.grip !== 1;
-const sameCar = (a: Garage, b: Garage): boolean => a.car === b.car && a.mass === b.mass && a.power === b.power && a.grip === b.grip;
-const ownId = (k: number): string => k ? `own:${k + 1}` : 'own';
-/** The cars kept, with the choice's among them where it is one of the driver's own (in the place of one not built yet,
- *  else after them, else in the first's place), and which of them the choice drives. There is always one. */
-function garageWith(kept: readonly Garage[], c: Choice): { cars: Garage[]; slot: number } {
-  const cars = kept.slice(0, GARAGE_MOST).map(g => ({ ...g })), mine = garageOf(c);
-  if (!ownCar(c)) return { cars: cars.length ? cars : [mine], slot: 0 };
-  let slot = cars.findIndex(g => sameCar(g, mine));
-  if (slot < 0) { slot = cars.findIndex(g => !ownCar({ ...c, ...g })); if (slot < 0) slot = cars.length < GARAGE_MOST ? cars.length : 0; cars[slot] = mine; }
-  return { cars, slot };
-}
-/** A choice with the driver's own car, kept as the garage's: in the place that is being built. */
-const withGarage = (s: MenuState, c: Choice): MenuState => { const g = garageOf(c); return withChoice({ ...s, garage: g, cars: Object.assign([...s.cars], { [s.slot]: g }) }, c); };
-/** The cars: the four as built, and the driver's own, each one of them built otherwise. Choosing a car as built
- *  leaves the driver's own in the garage, as they were. Once every car of the driver's own is built there is a
- *  place for one more, up to GARAGE_MOST. */
+/** Whether a choice drives a car built otherwise than as built: only an address names one now. */
+const builtOtherwise = (c: Choice): boolean => c.mass !== 1 || c.power !== 1 || c.grip !== 1;
+/** The four cars, as built. */
 function carLines(s: MenuState): Line[] {
-  const c = s.choice, r = resolve(c), own = ownCar(c), isBuilt = (g: Garage): boolean => ownCar({ ...c, ...g }), driven = own ? s.cars.findIndex(g => sameCar(g, garageOf(c))) : -1;
-  const places: Garage[] = [...s.cars, ...(s.cars.every(isBuilt) && s.cars.length < GARAGE_MOST ? [{ car: c.car, ...AS_BUILT_CAR }] : [])];
-  return [...VEHICLES.map(v => line({
-    id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere({ ...c, ...AS_BUILT_CAR }, r, v)) / 1000)} kW`, current: v === r.base && !own, off: r.refused.get(v.id) ?? '',
+  const c = s.choice, r = resolve(c);
+  return VEHICLES.map(v => line({
+    id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere({ ...c, ...AS_BUILT_CAR }, r, v)) / 1000)} kW`, current: v === r.base, off: r.refused.get(v.id) ?? '',
     pick: t => withChoice(t, { ...t.choice, car: v.id, ...AS_BUILT_CAR }), enter: () => leave(s, true),
-  })), ...places.map((g, k) => {
-    const base = VEHICLES.find(v => v.id === g.car) ?? VEHICLES[0]!, built = isBuilt(g);
-    // the build is of this place: of the car as it is kept there, or, not built yet, of the car that is chosen as built
-    const here = (t: MenuState): MenuState => { const at = built ? g : { car: t.choice.car, ...AS_BUILT_CAR }; return withChoice({ ...t, slot: k, garage: at, cars: Object.assign([...t.cars], { [k]: at }) }, { ...t.choice, ...at }); };
-    return line({
-      // not built yet, it is the way to the build
-      id: ownId(k), label: k ? `Your car ${k + 1}` : 'Your car', value: built ? base.name : 'Not built yet', ...(k ? {} : { group: 'Your own' }), current: k === driven, off: built ? r.refused.get(base.id) ?? '' : '',
-      ...(built ? { pick: (t: MenuState) => withChoice({ ...t, slot: k, garage: g }, { ...t.choice, ...g }) } : {}), enter: () => open(here(s), 'build', 'based'), note: (built ? buildText({ ...c, ...g }) + '. ' : '') + BUILD_NOTE,
-    });
-  })];
-}
-/** "Mass 120% · Power 150%": what of a choice's build is not as built, or ''. */
-const buildText = (c: Choice): string => buildRows(c).map((row, i) => c[BUILD_KEYS[i]!] === 1 ? '' : `${sentence(row.label)} ${Math.round(c[BUILD_KEYS[i]!] * 100)}%`).filter(Boolean).join(' · ');
-const BUILD_NOTE = `A car of your own: one of the four, with its mass, its power and its tyres' grip built otherwise. Enter builds it. You can keep ${GARAGE_MOST}. The rivals drive the same build, and a best time with it is kept apart.`;
-/** The build: the car of the driver's own, as the car it is based on and its mass, power and grip against that car
- *  as built. Every change is kept, in the choice and in the garage; Enter and Done go back to what is driven, Esc to
- *  the cars. */
-function buildLines(s: MenuState): Line[] {
-  const c = s.choice, r = resolve(c), build = buildRows(c), notes = buildWhy(c), done = () => leave(leave(s, true).state, true);
-  const able = VEHICLES.filter(v => !r.refused.get(v.id));
-  return [
-    line({
-      id: 'based', label: 'Based on', value: r.base.name, enter: done, note: 'The car that yours is built from.',
-      ...(able.length > 1 ? { step: (d: 1 | -1) => withGarage(s, { ...c, car: cycle(able, able.indexOf(r.base), d).id }) } : {}),
-    }),
-    ...build.map((row, i) => {
-      const items = row.items, at = items.findIndex(x => x.current), k = BUILD_KEYS[i]!;
-      return line({
-        id: 'build:' + k, label: sentence(row.label), value: items[at]?.name ?? `${Math.round(c[k] * 100)}%`, gauge: { steps: items.length, at, built: items.findIndex(x => x.name === 'Standard') }, enter: done,
-        note: notes[i] ?? '', step: d => { const j = at < 0 ? past(items, k, c[k], d) : at + d; return j < 0 || j >= items.length ? null : withGarage(s, items[j]!.choice); },
-      });
-    }),
-    line({ id: 'reset', label: 'Reset', action: true, enter: () => none(withGarage(s, { ...c, ...AS_BUILT_CAR })), note: 'The car as built.' }),
-    line({ id: 'done', label: 'Done', action: true, enter: done }),
-  ];
+  }));
 }
 function carCard(s: MenuState, l: Line): Card {
   const c = s.choice, r = resolve(c), all = VEHICLES.map(v => carHere(c, r, v)), v = all[VEHICLES.findIndex(x => 'car:' + x.id === l.id)] ?? all[0]!;
@@ -1050,7 +996,6 @@ function linesOf(s: MenuState, ctx: MenuContext): Line[] {
     case 'stage': return stageLines(s);
     case 'own': return ownLines(s);
     case 'car': return carLines(s);
-    case 'build': return buildLines(s);
     case 'setup': return setupLines(s);
     case 'assists': return assistLines(s);
     case 'lab': return labLines(s);
@@ -1062,7 +1007,7 @@ function focusIn(lines: readonly Line[], id: string): number {
   return Math.max(0, lines.findIndex(l => l.id === id));
 }
 
-const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', first: 'Hairpin Theory', pause: 'Paused', result: 'Finish', options: 'Options', hub: 'Time trial', event: 'Rally', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', build: 'Your car', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school' };
+const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', first: 'Hairpin Theory', pause: 'Paused', result: 'Finish', options: 'Options', hub: 'Time trial', event: 'Rally', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   const run: KeyHint[] = ctx.running && !s.opened.length ? [{ key: 'Esc', does: 'back to the run' }] : s.opened.length ? [{ key: 'Esc', does: 'back' }] : [];
@@ -1078,7 +1023,7 @@ function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'stage') return [{ key: '↑ ↓ ← →', does: 'choose' }, { key: 'Enter', does: ['direction', 'length', 'ground'].includes(s.focus) ? 'change' : s.focus === 'own' ? 'set it' : 'keep' }, { key: 'Esc', does: 'as it was' }];
   if (CHOOSE_ONE.includes(s.screen)) return [{ key: '↑ ↓', does: 'choose' }, { key: 'Enter', does: 'keep' }, { key: 'Esc', does: 'as it was' }];
   // the custom world and a stage of your own: Enter keeps what is set there and goes back to the hub, Esc to the map or the stages
-  if (s.screen === 'custom' || s.screen === 'own' || s.screen === 'build') return [MOVE, CHANGE, { key: 'Enter', does: 'done' }, { key: 'Esc', does: s.screen === 'custom' ? 'the map' : s.screen === 'own' ? 'the stages' : 'the cars' }];
+  if (s.screen === 'custom' || s.screen === 'own') return [MOVE, CHANGE, { key: 'Enter', does: 'done' }, { key: 'Esc', does: s.screen === 'custom' ? 'the map' : 'the stages' }];
   return [MOVE, CHANGE, { key: 'Enter/Esc', does: 'done' }];
 }
 
@@ -1096,8 +1041,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     case 'custom': card = customCard(s, l); break;
     case 'stage': card = stageCard(s, ctx, l); break;
     case 'own': card = ownCard(s, ctx, l); break;
-    case 'car': card = l.id.startsWith('own') ? { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note } : carCard(s, l); break;
-    case 'build': card = { ...carCard(s, line({ id: 'car:' + resolve(s.choice).base.id, label: '' })), note: l.note }; break;
+    case 'car': card = carCard(s, l); break;
     case 'setup': card = setupCard(s, l); break;
     case 'assists': card = assistCard(s, ctx, l); break;
     case 'lab': card = labCard(s, l); break;
