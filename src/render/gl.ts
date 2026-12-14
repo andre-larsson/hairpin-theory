@@ -257,7 +257,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 const SKY_FS = `
 precision highp float;      // one quad; a medium float cannot draw a sun disc 0.0005 rad across
 uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidgeFar, uRidgeNear, uSunDir, uDisc, uAureole, uCloud;
-uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds; uniform sampler2D uNoise;
+uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds, uSeaOn; uniform vec3 uSea; uniform sampler2D uNoise;
 in vec2 vP; out vec4 o;
 void main() {
   vec3 d = normalize(uF + uR * vP.x * uTan.x + uU * vP.y * uTan.y);
@@ -275,8 +275,10 @@ void main() {
   col = mix(col, uDisc * 64.0, 1.0 - smoothstep(uSunR * 0.85, uSunR * 1.15, acos(clamp(cs, -1.0, 1.0))));
   float far = 0.05 + 0.022 * sin(az * 2.0 + 1.0) + 0.012 * sin(az * 5.0 + 2.3) + 0.006 * sin(az * 11.0) + 0.007 * abs(fract(az * 0.15915494 * 220.0) - 0.5);
   float near = 0.018 + 0.016 * sin(az * 3.0 + 4.0) + 0.008 * sin(az * 7.0 + 0.7) + 0.012 * abs(fract(az * 0.15915494 * 140.0) - 0.5);
-  if (el < far) col = uRidgeFar;
-  if (el < near) col = uRidgeNear;
+  // on an ocean world no ridges: below the horizon is the sea, past the far land's islands, which mirrors the sky at
+  // its horizon by a grazing light's share (uSea), and darker as it is seen more steeply
+  if (uSeaOn > 0.5) { if (el < 0.0) col = uSea * (1.0 - smoothstep(0.0, 0.08, -el) * 0.6); }
+  else { if (el < far) col = uRidgeFar; if (el < near) col = uRidgeNear; }
   o = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
@@ -305,6 +307,8 @@ export interface Sky {
   uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>;
   uRidgeFar: IUniform<Vector3>; uRidgeNear: IUniform<Vector3>; uSunDir: IUniform<Vector3>; uDisc: IUniform<Vector3>; uAureole: IUniform<Vector3>; uCloud: IUniform<Vector3>;
   uTan: IUniform<Vector2>; uTime: IUniform<number>; uSunR: IUniform<number>; uG: IUniform<number>; uClouds: IUniform<number>; uNoise: IUniform<DataTexture>;
+  /** 1 on an ocean world, and the sea at its horizon there. */
+  uSeaOn: IUniform<number>; uSea: IUniform<Vector3>;
 }
 
 /** All the textures as layers of one array texture, with texels you can see. */
@@ -377,7 +381,7 @@ export function createSky(noise: DataTexture): { sky: Sky; material: RawShaderMa
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
   const sky: Sky = {
     uR: v(), uU: v(), uF: v(), uHorizon: v(), uZenith: v(), uRidgeFar: v(), uRidgeNear: v(), uSunDir: v(), uDisc: v(), uAureole: v(), uCloud: v(),
-    uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise },
+    uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise }, uSeaOn: { value: 0 }, uSea: v(),
   };
   const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { ...sky }, depthTest: false, depthWrite: false });
   // one triangle that covers the picture; the shader places it by the number of each vertex

@@ -23,8 +23,27 @@ export const sunk = (dm: number): number => smooth(RIB, RIB - 6, dm);
 
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
 
+/** LHS 1140 b's islands (2026-12-14, as the user asked for an ocean world): in the picture its land past SHORE[0] m
+ *  from the road falls by up to SHORE_FALL m at SHORE[1], where the land of other stages rises 11 m, so that the sea
+ *  is seen past it (far-land.ts). In the picture only: the stage's land stays as it is, which leaves the driving as it
+ *  was (the wheels' search for the ground goes by the land's steepest slope, physics.ts), and no car is that far off
+ *  the road, which puts one back at OFF_ROAD. The things that stand there are lowered with it (`shoreDrop`). Chosen. */
+export const SHORE: readonly [number, number] = [95, 170], SHORE_FALL = 22;
+export const shores = (st: Stage): boolean => st.land.id === 'lhs1140b' && !st.dome;
+/** How far the land is lowered at `dm` m from the road, m (negative). */
+export const shoreAt = (dm: number): number => -SHORE_FALL * smooth(SHORE[0], SHORE[1], dm);
+/** How far the land is lowered at (x, z), m: from the land grid's distance to the road there, between its points; 0
+ *  where the stage has no shore. */
+export function shoreDrop(st: Stage, x: number, z: number): number {
+  if (!shores(st)) return 0;
+  const g = st.grid, fx = Math.min(Math.max(x / g.cell, 0), g.nx - 1.001), fz = Math.min(Math.max(z / g.cell, 0), g.nz - 1.001);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, D = (i: number, j: number): number => Math.min(g.dm[i + j * g.nx]!, 1e4);
+  return shoreAt(D(ix, iz) * (1 - u) * (1 - v) + D(ix + 1, iz) * u * (1 - v) + D(ix, iz + 1) * (1 - u) * v + D(ix + 1, iz + 1) * u * v);
+}
+
 export function buildTerrainMesh(st: Stage): ChunkedMesh {
-  const g = st.grid, nx = g.nx, nz = g.nz, h = g.h, dm = g.dm, th = themeOf(st.def, st.land);
+  const g = st.grid, nx = g.nx, nz = g.nz, dm = g.dm, th = themeOf(st.def, st.land);
+  const h = shores(st) ? Float32Array.from(g.h, (y, o) => y + shoreAt(dm[o]!)) : g.h;
   const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1);
   const H = (ix: number, iz: number, fb: number): number => { if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return fb; const v = h[ix + iz * nx]!; return v === v ? v : fb; };
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {

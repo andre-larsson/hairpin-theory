@@ -301,6 +301,10 @@ export type BuildingKind = 'house' | 'barn' | 'shed';
  *  that flies, a solar array and a mast. */
 export type BaseKind = 'habitat' | 'lander' | 'buggy' | 'rover' | 'rotorcraft' | 'array' | 'mast';
 export const BASE_KINDS: readonly BaseKind[] = ['habitat', 'lander', 'buggy', 'rover', 'rotorcraft', 'array', 'mast'];
+/** The life of LHS 1140 b (world.ts: life), each a model of its own (render/models.ts: buildLife): a dark mat on the
+ *  snow, a low cushion as a stromatolite is, and a short stout frond. */
+export type LifeKind = 'mat' | 'cushion' | 'frond';
+export const LIFE_KINDS: readonly LifeKind[] = ['mat', 'cushion', 'frond'];
 /** Things beside the road (world.ts: roadside): a fence's post with its rails to the next, a pole for wires, a chevron
  *  board on the outside of a tight corner, a post for the kilometres, a pole that marks the edge of a road in snow, and
  *  in a village a stone wall's stretch to the next (world.ts: villages). */
@@ -358,6 +362,8 @@ export interface Stage extends Road {
   /** A camp's things on another world, or a colony's under a dome, as instances of each kind, and where each camp or
    *  group of the colony stands. */
   base: Record<BaseKind, Instances>; camps: { x: number; z: number }[];
+  /** The life of LHS 1140 b by the road, as instances of each kind: none elsewhere. */
+  life: Record<LifeKind, Instances>;
   /** The land it is built on (land.ts). */
   land: Land;
 }

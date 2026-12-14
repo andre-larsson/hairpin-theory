@@ -2,7 +2,7 @@
 // cover.
 
 import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
-import type { BaseKind, BuildingKind } from '../sim/stage.ts';
+import type { BaseKind, BuildingKind, LifeKind } from '../sim/stage.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { BASE_SPREAD, BUILDING, FOUNDATION } from '../sim/world.ts';
 import { GREENHOUSE, OPENINGS, OUTER, PANELS, PANES, WIPER, panelAt } from './glass.ts';
@@ -467,6 +467,51 @@ export function buildFern(th: Theme): MeshData {
 export function buildTuft(th: Theme): MeshData {
   const mb = new MeshB(64); mb.layer = th.tuft; mb.col = [1, 1, 1]; mb.normal = [0, 1, 0]; mb.sway = 0.5;
   for (let j = 0; j < 3; j++) { const a = j / 3 * Math.PI + 0.2, dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5; card(mb, [-dx, 0, -dz], [dx, 0, dz], [dx, 0.75, dz], [-dx, 0.75, -dz], 0, 1, 1, 0); }
+  return mb.data();
+}
+
+/** The life of LHS 1140 b (sim/world.ts: life), at scale 1. Dark, as a photosynthesizer under a red dwarf may be
+ *  (Kiang et al. 2007): a purple black, with a lighter rim where a cushion grows out over the snow. Shapes and colours
+ *  chosen. A mat: a flat patch 1.2 m across, its edge ragged, lying on the ground. A cushion: a low mound 1 m across and
+ *  0.3 m high, its sides in bands as a stromatolite's layers are. A frond: a stout stalk and a broad blade with a rib,
+ *  0.55 m high, leaning. */
+export const LIFE_DARK: Vec3 = [0.1, 0.05, 0.08], LIFE_RIM: Vec3 = [0.3, 0.2, 0.18], LIFE_MAT: Vec3 = [0.22, 0.07, 0.09];
+export function buildLife(kind: LifeKind): MeshData {
+  const mb = new MeshB(512);
+  mb.layer = L.WHITE; mb.layerB = L.WHITE;
+  if (kind === 'mat') {
+    // a fan of triangles from the middle, its rim at a radius that wanders
+    const N = 12, rim = Array.from({ length: N }, (_, j) => 0.6 * (0.7 + 0.3 * Math.abs(Math.sin(j * 2.3 + 0.4)) + 0.12 * Math.sin(j * 5.1)));
+    mb.col = LIFE_MAT; mb.normal = [0, 1, 0];
+    for (let j = 0; j < N; j++) {
+      const a0 = j / N * 2 * Math.PI, a1 = (j + 1) / N * 2 * Math.PI, r0 = rim[j]!, r1 = rim[(j + 1) % N]!;
+      mb.tri([0, 0, 0], [Math.cos(a1) * r1, 0, Math.sin(a1) * r1], [Math.cos(a0) * r0, 0, Math.sin(a0) * r0], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]);
+    }
+    mb.normal = null;
+    return mb.data();
+  }
+  if (kind === 'cushion') {
+    // rings of a squashed dome, the lowest the rim's colour, the upper ones darker, a band of the rim's halfway up
+    const N = 10, rings = [[0.5, 0], [0.48, 0.09], [0.42, 0.17], [0.32, 0.24], [0.17, 0.29], [0, 0.31]] as const;
+    const cols: Vec3[] = [LIFE_RIM, LIFE_DARK, LIFE_RIM, LIFE_DARK, LIFE_DARK];
+    for (let k = 0; k + 1 < rings.length; k++) {
+      const [r0, y0] = rings[k]!, [r1, y1] = rings[k + 1]!;
+      mb.col = cols[k]!;
+      for (let j = 0; j < N; j++) {
+        const a0 = j / N * 2 * Math.PI, a1 = (j + 1) / N * 2 * Math.PI, w = (a: number, r: number): number => r * (1 + 0.08 * Math.sin(a * 3 + 1));
+        const p = (a: number, r: number, y: number): Vec3 => [Math.cos(a) * w(a, r), y, Math.sin(a) * w(a, r)];
+        if (r1 > 0) mb.quad(p(a0, r0, y0), p(a0, r1, y1), p(a1, r1, y1), p(a1, r0, y0));
+        else mb.tri(p(a0, r0, y0), [0, y1, 0], p(a1, r0, y0), [0, 0], [0.5, 1], [1, 0]);
+      }
+    }
+    return mb.data();
+  }
+  // a frond: the stalk, a bar leaning a little, and the blade, a diamond with a rib, both faces
+  mb.col = LIFE_RIM; mb.bar([0, -0.05, 0], [0, 0.18, 0.04], 0.07);
+  mb.col = LIFE_DARK;
+  const base: Vec3 = [0, 0.16, 0.04], tip: Vec3 = [0, 0.55, 0.16], l: Vec3 = [-0.16, 0.36, 0.1], r: Vec3 = [0.16, 0.36, 0.1];
+  mb.quad(base, r, tip, l); mb.quad(base, l, tip, r);
+  mb.col = LIFE_RIM; mb.bar(base, tip, 0.025);
   return mb.data();
 }
 

@@ -2,19 +2,20 @@
 // scenery as instances.
 
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
-import { BASE_KINDS, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
+import { BASE_KINDS, LIFE_KINDS, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
-import { buildBase, buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
+import { buildBase, buildLife, buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import type { Land } from '../sim/land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
-import { buildArchMesh, buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
+import { buildArchMesh, buildDomeMesh, shoreDrop, shores, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
 const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
 const NEAR = 150;           // ferns and grass are drawn this far, and the spruces with all their sides
 const ROADSIDE = 900;       // posts, poles and signs are drawn this far: past it a pole is a third of a pixel across
 const PEOPLE = 400;         // spectators are drawn this far: a crowd across a valley is seen
+const LIFE = 400;           // the life of LHS 1140 b is drawn this far: a dark patch on snow is seen from afar
 
 interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean; reach?: number }
 
@@ -26,8 +27,8 @@ export interface StageView {
 }
 
 /** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches.
- *  `outside`: the world's land, which is seen through a dome's glass. */
-export function createStageView(st: Stage, world: World, airless = false, outside?: Land): StageView {
+ *  `outside`: the world's land, which is seen through a dome's glass. `ocean`: the world has a sea round its islands. */
+export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false): StageView {
   const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   // the land's textures are laid without their repeat (gl.ts: VARY)
@@ -41,12 +42,26 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   };
 
   const land = buildTerrainMesh(st), road = buildRoadMesh(st);
+  // on LHS 1140 b's islands, what stands where the picture lowers the land toward the sea is lowered with it
+  const lowered = (it: Instances): Instances => {
+    if (!shores(st) || !it.count) return it;
+    const data = it.data.slice();
+    for (let i = 0; i < data.length; i += 8) data[i + 1] = data[i + 1]! + shoreDrop(st, data[i]!, data[i + 2]!);
+    return { ...it, data };
+  };
   const landG = keep(meshGeometry(land.mesh)), roadG = keep(meshGeometry(road.mesh));
   // the land far from the road: always drawn, and left out by three.js where it is not in the picture
-  const far = buildFarLand(st, outside);
+  const far = buildFarLand(st, outside, ocean);
   if (far) {
     const farG = keep(meshGeometry(far.mesh));
     for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), ground); m.matrixAutoUpdate = false; group.add(m); }
+  }
+  // the sea, with a gloss: water reflects 2% straight on and more at a slant, and its floes, rough, little (Fresnel's
+  // f0 of water; the roughness chosen, for a swell)
+  if (far?.sea) {
+    const water = worldMaterial(world, { gloss: { f0: 0.02, roughness: 0.25 } }), seaG = keep(meshGeometry(far.sea.mesh));
+    owned.push(water);
+    for (const c of far.sea.chunks) { const m = new Mesh(keep(chunkGeometry(seaG, c)), water); m.matrixAutoUpdate = false; group.add(m); }
   }
   // the land and the road are drawn at every distance, as the far land is, which leaves out the cells they cover;
   // three.js leaves out a chunk that is not in the picture
@@ -87,7 +102,7 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   };
   const spruceLo = keep(meshGeometry(buildSpruce(th, 1)));
   for (const kind of Object.keys(st.inst) as InstanceKind[]) {
-    const it = st.inst[kind];
+    const it = lowered(st.inst[kind]);
     for (const c of land.chunks) {
       const r = it.ranges.get(c.key!); if (!r) continue;
       const cover = kind === 'fern' || kind === 'tuft';
@@ -114,11 +129,20 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   }
   // a camp's things and a colony's, each in its own colours
   for (const kind of BASE_KINDS) {
-    const it = st.base[kind]; if (!it.count) continue;
+    const it = lowered(st.base[kind]); if (!it.count) continue;
     const model = keep(meshGeometry(buildBase(kind)));
     for (const c of land.chunks) {
       const r = it.ranges.get(c.key!); if (!r) continue;
       add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), built, c);
+    }
+  }
+  // the life of LHS 1140 b, lit as the rest is
+  for (const kind of LIFE_KINDS) {
+    const it = st.life[kind]; if (!it.count) continue;
+    const model = keep(meshGeometry(buildLife(kind)));
+    for (const c of land.chunks) {
+      const r = it.ranges.get(c.key!); if (!r) continue;
+      add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), solid, c, false, false, LIFE);
     }
   }
 

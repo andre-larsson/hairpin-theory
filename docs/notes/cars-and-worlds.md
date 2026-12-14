@@ -157,6 +157,53 @@ changed. v20 of the best times. `test/super-earth.test.ts` (the density and the 
 267 K), `test/conditions-light.test.ts` (the star's height and way), `test/pack.test.ts` (the pack at 267 K, written
 out again) and `test/atlas.test.ts` (the chart's colours, the sky's ring now #494b46) hold it.
 
+The sea and the life (2026-12-14, the same request), in the picture only:
+
+- The sea. Round the islands lies the sea, SEA_BELOW (25 m) under the lowest of the road (`seaLevel` in
+  `far-land.ts`). The far land of an ocean world does not rise from the road as elsewhere. From 100 to 600 m past the
+  road (`ISLAND`) it falls to 30 m under the sea. Where a noise is high, other islands rise out of it (`ISLES`, over
+  2.2 km). Where a cell of the far land is under the sea, a flat cell of sea is drawn at its level (`buildSea`): a
+  texture of dark water with floes of ice (`L.SEA`), tinted darker in the shallows, where the life's mats would be.
+  It has a gloss: water's f0 of 0.02, its roughness 0.25 (chosen). Past the far land, at 6 km, the sky draws the sea
+  under its horizon (`uSea`, half the horizon's light) and no ridges. The stage's own land rises 11 m from 95 to 170 m
+  off the road, which hid the sea. So the picture lowers it there by up to 22 m (`SHORE`, `SHORE_FALL`, `shoreDrop` in
+  `stage-mesh.ts`), with what stands on it. The stage's land is not lowered: the wheels' search for the ground goes by
+  the land's steepest slope (`physics.ts`). Lowering it in the stage changed that slope on 8 of the 16 courses and
+  ways (measured), and so would have changed the driving. No car is 95 m off the road, which puts one back at 38 m.
+  A dome on LHS 1140 b shows the sea outside, through its glass. A world of the driver's own made from LHS 1140 b with
+  no air has no sea (`view.ts`): water does not stay liquid in vacuum. All the numbers are chosen.
+- The life. As the user asked: no intelligent life, only forms like plants, or like the life of Earth's Proterozoic
+  eon, at 1.87 g. Looked up (summaries): under a red dwarf a photosynthesizer may absorb all the light it can and look
+  dark or black (Kiang et al. 2007, Astrobiology 7, 252, as NASA's account gives it), or use the near infrared (Lehmer
+  et al. 2021). No search found anything on life's shapes under a high gravity, so the shapes are chosen, from Earth's
+  (`LifeKind`, `life` in `world.ts`, `buildLife` in `models.ts`):
+  - mats, dark red-brown patches on the snow, as microbial mats were in the Proterozoic and as snow algae are on Earth;
+  - cushions, low dark mounds banded at their sides, as stromatolites are;
+  - fronds, short and stout, as the Ediacaran's were in the sea.
+
+  Under 1.87 g nothing stands higher than 0.6 m. There are about 7 clusters to a kilometre, 5 to 40 m past the road's
+  edge, clear of every obstacle. The life is no obstacle, as ferns are not. It comes from a stream of numbers of its
+  own, placed last. There is none under a dome, on a test track or on open ground.
+
+`node tools/drive.ts --world lhs1140b --drivers auto,keys` gives every column as it was before the sea and the life,
+so the races are unchanged; v20 stays. `test/ocean.test.ts`:
+
+- The life: on every open course both ways; past the road's edge and clear of obstacles; none elsewhere; no higher
+  than 0.6 m.
+- The sea: at its level and in its layer, none near the road, islands far out, and none elsewhere.
+- The shore: the land mesh lowered by the law written out again, and Earth's as the grid.
+
+It fails with the shore starting 20 m nearer, or the life 1 m off the road. The menu's eight pictures of LHS 1140 b
+were taken again. Seen in headless Chrome at 1280×720:
+
+- NORTH CUT at 1.2, 2.6 and 6.1 km: the sea on the horizon, a lagoon, and islands.
+- RIDGE ROAD, MILL RACE and COL DESCENT.
+- Two clusters of cushions, mats and a frond.
+- The eight pictures beside the old.
+
+Not done: waves, a shore with surf, the floes moving, the sea's own haze over its distance (it takes the air's), and
+sea life seen in the shallows (only their tint).
+
 ## A stage, a world and a car of the driver's own
 
 Own, as the user asked on 2026-12-08 ("add option to run on custom world/track with custom parameters, and custom

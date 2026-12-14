@@ -297,6 +297,13 @@ export function makeTextures(): Textures {
       g.font = '700 22px ' + FONT; g.fillText(`SPLIT ${k + 1}`, 64, y + 17);
     }
   }, false, 0);
+  // the sea of LHS 1140 b at the edge of its ice: dark water, a little lighter in its swell, and floes of ice on it,
+  // pale, each with a rim of grey slush, that tile (pn repeats with the texture)
+  px(L.SEA, (x, y) => {
+    const water: RGB = add([24, 34, 42], (pn(x, y, 4, 61) - 0.5) * 14);
+    const floe = pn(x, y, 8, 62) * 0.65 + pn(x, y, 16, 63) * 0.35;
+    return floe > 0.66 ? add([214, 222, 228], (pn(x, y, 32, 64) - 0.5) * 20) : floe > 0.62 ? [120, 132, 140] : water;
+  });
   cv(L.DASH, g => {
     g.fillStyle = '#121416'; g.fillRect(0, 0, S, S);
     const dial = (cx: number, cy: number, r: number, n: number, red: number): void => {

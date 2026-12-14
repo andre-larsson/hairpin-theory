@@ -144,6 +144,10 @@ export function createView(canvas: HTMLCanvasElement): View {
       // a ridge far away: the lit land, through the haze of that much air
       const ridge = (d: number): number[] => [0, 1, 2].map(c => { const k = Math.exp(-L.extinction[c]! * d); return L.ground[c]! * k + L.horizon[c]! * (1 - k); });
       sky.uRidgeFar.value.fromArray(ridge(RIDGES[0])); sky.uRidgeNear.value.fromArray(ridge(RIDGES[1]));
+      // LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid: at the horizon a
+      // grazing light, of which water mirrors about half (Fresnel, from memory), shows the sky's horizon
+      const ocean = planet.land.id === 'lhs1140b' && planet.airDensity > 0;
+      sky.uSeaOn.value = ocean ? 1 : 0; sky.uSea.value.set(L.horizon[0] * 0.5, L.horizon[1] * 0.5, L.horizon[2] * 0.5);
       // a sun that is too faint to see a shadow of casts none: Titan's (under a dome too, whose glass is clear)
       sunDir = L.sunDir; shadows = luminance(L.sun) > 0.05; world.uShadowOn.value = 0;
       shadowDepth = sunDir[1] > 0.5 ? SHADOW_DEPTH : 2 * SHADOW_RISE / sunDir[1];
@@ -152,7 +156,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world, !(env.airDensity > 0), planet.land); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
+      stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
       scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {

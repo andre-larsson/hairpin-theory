@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, hash2, lerp, noise2, rng, smooth } from './util.ts';
-import { BASE_KINDS, DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
+import { BASE_KINDS, DOME_WALL, LIFE_KINDS, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type LifeKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -367,6 +367,8 @@ function buildScenery(st: Stage, land: Land): void {
   // and on another world a camp by the start, under a dome a colony: as far from the road as the farms
   const based = camps(st, land, inst);
   st.camps = based.camps;
+  // and on LHS 1140 b its life, which is no obstacle: last, from numbers of its own
+  const living = life(st, land, obstacles);
 
   // obstacle lookup: cells of 8 m
   const oc = 8, ow = Math.ceil(st.sizeX / oc) + 1, omap = new Map<number, number[]>();
@@ -384,6 +386,52 @@ function buildScenery(st: Stage, land: Land): void {
   st.people = { stand: chunked(people.stand, cs, cwid), sit: chunked(people.sit, cs, cwid) };
   st.buildings = { house: chunked(built.out.house, cs, cwid), barn: chunked(built.out.barn, cs, cwid), shed: chunked(built.out.shed, cs, cwid) };
   st.base = Object.fromEntries(BASE_KINDS.map(k => [k, chunked(based.out[k], cs, cwid)])) as Stage['base'];
+  st.life = Object.fromEntries(LIFE_KINDS.map(k => [k, chunked(living[k], cs, cwid)])) as Stage['life'];
+}
+
+// The life of LHS 1140 b, as the user asked on 2026-12-14: no intelligent life, only forms like plants, or like the
+// life of Earth's Proterozoic eon, on a world of 1.87 g with air of 1 bar (as the user chose). Looked up (summaries,
+// 2026-12-14): under a red dwarf, whose light is mostly near infrared, a photosynthesizer may absorb all it can and look
+// dark or black (Kiang et al. 2007, Astrobiology 7, 252: NASA's account of it), and may use the near infrared (Lehmer et
+// al. 2021). The forms are chosen, from Earth's: mats of microbes, as in the Proterozoic and as snow algae are on
+// Earth's snow, dark on the snow; cushions, low mounds as stromatolites are; and fronds, as the Ediacaran's, short and
+// stout. Under 1.87 g a stem that is as strong holds up less: nothing stands higher than 0.6 m. In clusters beside the
+// road, 5 to 40 m past its edge, a few to a kilometre (chosen); the life is no obstacle, as ferns and tufts are not. None
+// under a dome, on a test track or on open ground; from a stream of numbers of its own, placed last, so that nothing
+// else moves.
+/** Clusters of life to a kilometre of road, and how far past the road's edge they stand, m. Chosen. */
+export const LIFE_PER_KM = 7, LIFE_OUT: readonly [number, number] = [5, 40];
+function life(st: Stage, land: Land, obstacles: number[]): Record<LifeKind, number[]> {
+  const out = Object.fromEntries(LIFE_KINDS.map(k => [k, [] as number[]])) as Record<LifeKind, number[]>;
+  if (land.id !== 'lhs1140b' || st.dome || st.def.test || st.open !== undefined) return out;
+  const R = rng(st.seed * 67 + 5003), tmp = {} as Ground, g = { i: -1, t: 0, d: 0, s: 0 } as Projection;
+  const n = Math.round((st.finishS - st.startS) / 1000 * LIFE_PER_KM);
+  // whether a thing of radius r can stand at (x, z): clear of the road by LIFE_OUT[0], of every obstacle, of a side road;
+  // its ground's height there, or NaN
+  const fits = (x: number, z: number, r: number): number => {
+    projectStage(st, x, z, -1, g);
+    if (g.i < 0 || Math.abs(g.d) < roadAt(st, g.s).hw + LIFE_OUT[0] - 1) return NaN;
+    for (let i = 0; i < obstacles.length; i += 3) if (Math.hypot(obstacles[i]! - x, obstacles[i + 1]! - z) < obstacles[i + 2]! + r + 0.3) return NaN;
+    if (st.parts?.side.length && onSideRoad(st.parts, x, z, r + 2) >= 0) return NaN;
+    const h = groundAt(st, x, z, -1, tmp).h;
+    return h === h ? h : NaN;
+  };
+  for (let k = 0; k < n; k++) {
+    const s = st.startS + R() * (st.finishS - st.startS), side = R() < 0.5 ? -1 : 1, q = roadAt(st, s);
+    const off = q.hw + LIFE_OUT[0] + R() * (LIFE_OUT[1] - LIFE_OUT[0]), cx = q.x - q.tz * side * off, cz = q.z + q.tx * side * off;
+    // a cluster: mats round it, cushions in its middle, and a few fronds among them
+    const mats = 1 + Math.floor(R() * 3), cushions = 3 + Math.floor(R() * 7), fronds = Math.floor(R() * 5);
+    for (const [kind, count, spread] of [['mat', mats, 4], ['cushion', cushions, 2.2], ['frond', fronds, 2.6]] as const) {
+      for (let j = 0; j < count; j++) {
+        const a = R() * TAU, d = spread * Math.sqrt(R()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        const scale = kind === 'mat' ? 0.6 + R() * 1.2 : kind === 'cushion' ? 0.5 + R() * 1.1 : 0.7 + R() * 0.35;
+        const y = fits(x, z, kind === 'mat' ? 0 : 0.6 * scale);
+        if (y !== y) continue;
+        out[kind].push(x, y + (kind === 'mat' ? 0.03 : kind === 'cushion' ? -0.04 * scale : -0.03), z, scale, R() * TAU, 0.75 + R() * 0.25, 1);
+      }
+    }
+  }
+  return out;
 }
 
 // Camps and colonies (docs/PLAN.md, Y): the other worlds stay mostly bare, as the user chose on 2026-12-14, with a
