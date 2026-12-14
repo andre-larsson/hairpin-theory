@@ -7,7 +7,7 @@ import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MOON } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
 import { autoDrive, carStep, makeCar, placeCar } from '../src/sim/physics.ts';
-import { COURSES, DS, LINE_HALF, MU_ICE, MU_MUD, RUT_APART, RUT_HALF, STAGES, ZONE_ROAD, ZONE_VERGE, underfoot, type PatchMap, type Underfoot } from '../src/sim/stage.ts';
+import { COURSES, DS, LINE_HALF, MU_ICE, MU_MUD, RUT_APART, RUT_HALF, STAGES, ZONE_FIELD, ZONE_MOOR, ZONE_OFF, ZONE_ROAD, ZONE_VERGE, underfoot, type PatchMap, type Underfoot } from '../src/sim/stage.ts';
 import { CLASSIC, RALLY_CAR } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { launch } from './pad.ts';
@@ -31,10 +31,11 @@ test('what the tyres feel of the map: the swept line, loose stuff beside it, ice
   const ice = map({ ice: new Float32Array([1, 1, 0]) });
   near(underfoot(ice, 0, 0.5, 0, ZONE_VERGE, mu, verge, u).grip, MU_ICE / mu);
   near(underfoot(ice, 1, 0.5, 0, ZONE_ROAD, mu, verge, u).grip, 1 + 0.5 * (MU_ICE / mu - 1));      // half way out of the patch
-  // mud: its grip, and deep and rough
+  // mud: its grip, all of it mud, and rough; off the road none
   const mud = map({ mud: new Float32Array([1, 1, 1]) });
   near(underfoot(mud, 0, 0, 0, ZONE_ROAD, mu, verge, u).grip, MU_MUD / mu);
-  assert.ok(u.drag > 0 && u.rough > 0 && u.heap > 0);
+  assert.ok(u.mud === 1 && u.rough > 0 && u.heap > 0);
+  for (const zone of [ZONE_OFF, ZONE_FIELD, ZONE_MOOR]) assert.equal(underfoot(mud, 0, 0, 0, zone, mu, verge, u).mud, 0);
   // shade: of the grip, the share `damp` where it is full
   near(underfoot(map({ shade: new Float32Array([1, 1, 1]), damp: 0.15 }), 0, 0, 0, ZONE_ROAD, 1.05, 0.7, u).grip, 0.85);
 });

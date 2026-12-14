@@ -19,7 +19,9 @@ export const L = {
   SPLITS: 46,
   // the sea of LHS 1140 b, with its floes (far-land.ts: buildSea)
   SEA: 47,
-  COUNT: 48,
+  // Earth's ground off the road in a ploughed field and on moor (sim/stage.ts: ZONE_FIELD, ZONE_MOOR; stage-mesh.ts)
+  FIELD: 48, MOOR: 49,
+  COUNT: 50,
 };
 /** How a surface looks: its textures, and the colour of its dust. The light is not here: light.ts makes it from the
  *  world's sun and air. (How thick its ferns grow is part of the stage: FERNS in sim/world.ts.) */
@@ -78,5 +80,6 @@ export function layerKinds(): number[] {
   const kinds = new Array<number>(L.COUNT).fill(0), all = [...Object.values(LAND_THEMES), DOME_THEMES].flatMap(t => Object.values(t));
   for (const t of all) for (const l of [t.shoulder, t.ground, t.rock]) kinds[l] = 2;
   for (const t of all) kinds[t.road] = 1;
+  kinds[L.FIELD] = kinds[L.MOOR] = 2;
   return kinds;
 }

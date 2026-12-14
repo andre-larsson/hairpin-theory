@@ -2,7 +2,7 @@
 // so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, LINE_HALF, RIB, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, type Ground, type Stage } from '../sim/stage.ts';
+import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
@@ -42,8 +42,20 @@ export function shoreDrop(st: Stage, x: number, z: number): number {
   return shoreAt(D(ix, iz) * (1 - u) * (1 - v) + D(ix + 1, iz) * u * (1 - v) + D(ix, iz + 1) * (1 - u) * v + D(ix + 1, iz + 1) * u * v);
 }
 
+/** Of each sample of a stage with fields and moor (softZones), how much its zone is a field's and a moor's, smoothed
+ *  along the road over 40 m each way (as the trees thin: world.ts, treesKept); null on a stage with none. */
+function softShares(st: Stage): { field: Float32Array; moor: Float32Array } | null {
+  if (!st.zone || !softZones(st)) return null;
+  const n = st.n, w = 20, smoothOf = (kind: string): Float32Array => {
+    const raw = Float32Array.from(st.zone!, k => ZONE_KINDS[k] === kind ? 1 : 0), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) { s += raw[j]!; c++; } out[i] = s / c; }
+    return out;
+  };
+  return { field: smoothOf('farmland'), moor: smoothOf('moor') };
+}
+
 export function buildTerrainMesh(st: Stage): ChunkedMesh {
-  const g = st.grid, nx = g.nx, nz = g.nz, dm = g.dm, th = themeOf(st.def, st.land);
+  const g = st.grid, nx = g.nx, nz = g.nz, dm = g.dm, th = themeOf(st.def, st.land), soft = softShares(st);
   const h = shores(st) ? Float32Array.from(g.h, (y, o) => y + shoreAt(dm[o]!)) : g.h;
   const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1);
   const H = (ix: number, iz: number, fb: number): number => { if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return fb; const v = h[ix + iz * nx]!; return v === v ? v : fb; };
@@ -59,7 +71,18 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     // the open ground of a test track is drawn as its road, fading into the land over 10 m past its edge
     if (st.open !== undefined && dm[o]! < st.open + 10) map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(st.open, st.open + 10, dm[o]!), 0);
     else if (side < 10) map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
-    else map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, rocky, 0);
+    else {
+      // a ploughed field past its fence and moor off the road (sim/stage.ts: ZONE_FIELD, ZONE_MOOR) take the place of
+      // the rock as the second layer where their zone is, and a cell further, so that every triangle that touches them does
+      let second = th.rock, blend = rocky;
+      const i = soft && g.near ? g.near[o]! : -1;
+      if (soft && i >= 0) {
+        const e = dm[o]! - st.hw[i]!, field = soft.field[i]!, moor = soft.moor[i]!;
+        if (moor > 0 && moor >= field) { second = L.MOOR; blend = moor * smooth(0, 2, e); }
+        else if (field > 0 && e > FIELD_EDGE - GRID) { second = L.FIELD; blend = field * smooth(FIELD_EDGE, FIELD_EDGE + 2, e); }
+      }
+      map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, second, blend, 0);
+    }
   }
   const chunks: Chunk[] = [], cwid = st.chunkW, cht = Math.ceil(st.sizeZ / st.chunkSize) + 1;
   for (let cz = 0; cz < cht; cz++) for (let cx = 0; cx < cwid; cx++) {

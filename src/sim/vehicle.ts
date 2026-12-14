@@ -3,11 +3,15 @@
 
 import { DEG, type Vec3 } from './util.ts';
 import { EARTH } from './environment.ts';
-import type { Surface } from './stage.ts';
+import type { Surface, Zoned } from './stage.ts';
 
 /** How one tyre grips one kind of ground.
  *  mu: peak grip.  tanAp: tangent of the slip angle at the peak.  kp: slip ratio at the peak.
- *  fall: grip left when sliding hard.  rr: rolling resistance. */
+ *  fall: grip left when sliding hard.  rr: rolling resistance, a share of the load, with the give of the ground. In
+ *  snow over a firm floor (the verge's and the deep snow off a snow course's road: stage.ts, Layer) it is that of a
+ *  wheel that follows in a rut, 0.017 (Richmond, CRREL Report 95-7, 1995), and a wheel that leads is held besides by
+ *  the work of pressing the snow; until 2026-12-14 it was 0.06 on the verge, besides 40 N per m/s, and 0.16 in the
+ *  deep snow (chosen, and from Richmond's equation 4). */
 export interface TyreGrip { mu: number; tanAp: number; kp: number; fall: number; rr: number }
 /** The tyre fitted for one surface. */
 /** A tyre made for one surface grips the road of another (past a change of surface) as that surface's own tyre does,
@@ -15,8 +19,9 @@ export interface TyreGrip { mu: number; tanAp: number; kp: number; fall: number;
 export const OTHER_SURFACE = 0.9;
 export interface Tyre {
   /** Grip on the three zones of a stage: road, verge, off the road; and on a road past a change of surface, which the
-   *  car's tyre takes from the other surface's tyre (physics.ts: tyreOn). */
-  grip: [road: TyreGrip, verge: TyreGrip, off: TyreGrip, other?: TyreGrip];
+   *  car's tyre takes from the other surface's tyre, and in a ploughed field and on moor, where the soil sets the grip
+   *  and the tyre the shape of its slip curve, as off the road (physics.ts: tyreOn). */
+  grip: Zoned<TyreGrip>;
   /** The wheel load, in N, at which the grip is 1.0 times mu. More load gives less, less load gives more. */
   load: number;
   /** The grip that the reference speeds count on, for the road. */
@@ -327,7 +332,7 @@ export const RALLY_CAR: CombustionVehicle = {
   },
   tyres: {
     gravel: { grip: [grip(0.80, 13, 0.20, 0.88, 0.022), grip(0.70, 14, 0.22, 0.90, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3000, pace: 0.78 },
-    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 3000, pace: 0.58 },
+    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 3000, pace: 0.58 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3000, pace: 1.05 },
   },
   pacePower: 200000, paceTop: 47, paceTraction: 0.62,
@@ -361,7 +366,7 @@ export const CLASSIC: CombustionVehicle = {
   },
   tyres: {
     gravel: { grip: [grip(0.80, 13, 0.20, 0.88, 0.022), grip(0.70, 14, 0.22, 0.90, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 0.76 },
-    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 2600, pace: 0.56 },
+    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 2600, pace: 0.56 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
   },
   tyreHeat: TYRE_HEAT,
@@ -395,7 +400,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
   },
   tyres: {
     gravel: { grip: [grip(0.80, 13, 0.20, 0.88, 0.022), grip(0.70, 14, 0.22, 0.90, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 0.76 },
-    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 2600, pace: 0.56 },
+    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 2600, pace: 0.56 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
   },
   tyreHeat: TYRE_HEAT,
@@ -437,7 +442,7 @@ export const ELECTRIC: ElectricVehicle = {
   },
   tyres: {
     gravel: { grip: [grip(0.80, 13, 0.20, 0.88, 0.022), grip(0.70, 14, 0.22, 0.90, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 0.78 },
-    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.06), grip(0.32, 14, 0.25, 0.9, 0.12)], load: 3300, pace: 0.58 },
+    snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 3300, pace: 0.58 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 1.05 },
   },
   tyreHeat: TYRE_HEAT,

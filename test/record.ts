@@ -63,8 +63,10 @@ export const RUN = { startOffset: -6, holdTicks: 60, ticksPerSecond: 60, skill: 
 interface RunDef { name: string; stages: 'all' | string[]; back: number; holdTicks: number; roof?: boolean; lift?: number; aids: boolean; auto: boolean; ticks: number; checkpointEvery: number; aim?: 'post'; script?: ScriptRow[]; shifts?: [number, number][] }
 const KEYS: ScriptRow[] = [[1, 240, 0, 1, 0, 0, 0], [241, 270, -1, 1, 0, 0, 0], [271, 310, -1, 0, 0, 0, 1], [311, 350, 1, 1, 0, 0, 0], [351, 460, 0, 0, 1, 0, 0]];
 export const RUNS: RunDef[] = [
-  // steers at the left post of the start gate at full throttle, then brakes: the only run that hits an obstacle
-  { name: 'post', stages: 'all', back: 30, holdTicks: 60, aids: true, auto: true, ticks: 300, checkpointEvery: 30, aim: 'post' },
+  // steers at the left post of the start gate at full throttle, then brakes: the only run that hits an obstacle (from
+  // 25 m before it since 2026-12-14, when frost-line's verge stopped holding a car by its speed: from 30 m the car came
+  // through the snow too fast to turn onto the post, and passed it 1.4 m off)
+  { name: 'post', stages: 'all', back: 25, holdTicks: 60, aids: true, auto: true, ticks: 300, checkpointEvery: 30, aim: 'post' },
   // keys, not a stick: full throttle, full left, the handbrake at speed, full right, full brake
   { name: 'keys', stages: 'all', back: 6, holdTicks: 60, aids: true, auto: true, ticks: 460, checkpointEvery: 30, script: KEYS, shifts: [] },
   { name: 'keys-no-aids', stages: 'all', back: 6, holdTicks: 60, aids: false, auto: true, ticks: 460, checkpointEvery: 30, script: KEYS, shifts: [] },

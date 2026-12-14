@@ -9,8 +9,9 @@
 import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
-import { DS, groundAt, groundOf, projectStage, roadAt, underfoot, wetShares, type Ground, type GroundZone, type Stage, type Underfoot } from './stage.ts';
+import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
+import { MUD_SOIL } from './land.ts';
 import { OTHER_SURFACE, WING_E, breath, packGives, packStart, packTakes, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
@@ -76,7 +77,7 @@ export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: bo
 export interface Car {
   st: Stage; spec: Vehicle; env: Environment;
   /** The setup and the tyre for the stage's surface, and the ground of its three zones. */
-  su: Setup; tyre: Tyre; ground: [road: GroundZone, verge: GroundZone, off: GroundZone, other?: GroundZone];
+  su: Setup; tyre: Tyre; ground: Zoned<GroundZone>;
   /** The sideways acceleration that full steering lock is sized for, and the height of the centre of mass at rest. */
   lockAcc: number; rideH: number;
   /** For what helps the driver: a speed that was chosen on Earth times this is the speed at which the car does the
@@ -110,8 +111,8 @@ export interface Car {
   /** What else is broken, part by part (see "damage"). It stays through a reset, as the damage does. */
   parts: Parts;
   s: number; d: number; hint: number; zone: number; speed: number; speedF: number; slide: number; spin: number; air: number; onGround: number;
-  /** How many points of the body were in the ground in the last substep. */
-  bodyOnGround: number;
+  /** How many points of the body were in the ground in the last substep, and how many ploughed deep snow. */
+  bodyOnGround: number; bodyInSnow: number;
   /** The temperature of the front motor and of the rear motor, K: the world's where the car has no such motor. */
   motorTemp: [front: number, rear: number];
   /** What the battery holds, J: 0 where the vehicle has none. It stays through a reset, as the parts do. */
@@ -125,7 +126,7 @@ export interface Car {
   tyreWindow: TyreWindow | undefined; tyreBase: number;
   /** Of each zone's dry grip, the share that the weather leaves (wetShares in stage.ts): exactly 1 where it is dry. The
    *  tyre's grip (`tyre`) has it already; the surface map's damp shade needs it apart. */
-  wet: [road: number, verge: number, off: number, other?: number];
+  wet: Zoned<number>;
   events: CarEvent[];
 }
 /** What the picture and the sound read of a car, and no more: a car that drives is one, and so is a car that a replay
@@ -155,7 +156,7 @@ export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?:
  *  (50% of the throttle), `time` within what MaxxECU advises at most (3 to 5 s), both read on their help pages. */
 export const ANTILAG = { hold: 0.85, open: 0.5, arm: 0.5, time: 3 } as const;
 /** Where one wheel meets the ground, for the length of one substep. */
-interface Contact { on: boolean; S: TyreGrip; drag: number; plough: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
+interface Contact { on: boolean; S: TyreGrip; mud: number; layer: Layer | undefined; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
 export const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
@@ -177,6 +178,14 @@ const AID_STRAIGHT = 0.1;  // of full steering, below which the brake aid lets t
 // scale: that damper is stiffer under more gravity) the tread builds the force as fast as at that speed, within 0.03 s,
 // and the car rocks about as it did.
 const RELAX_FLOOR = 10;
+/** A wheel that climbs out of a rut in a layer of loose stuff is out of it this near its top, m. */
+const SINK_GONE = 1e-4;
+/** The width of the body that each of its points stands for as it ploughs a layer of loose stuff, m: half a car's
+ *  (chosen). */
+const HULL_WIDTH = 0.8;
+/** A point of the body that ploughs a layer is held by its strength in full from well over this speed, m/s, and not at
+ *  rest, so that the snow or the gravel does not push a car that stands (chosen). */
+const HULL_SNOW_SLOW = 0.1;
 // The heap: a tyre that slides over loose ground pushes it up in front of itself (GroundZone.heap). The heap builds as
 // the tyre's patch slides forward or sideways over the ground, and is left behind as the tread rolls on: of the patch's
 // motion over the ground, sliding and rolling, take the share that slides; the heap comes to the fourth power of it,
@@ -242,7 +251,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0, absOn: false, tcOn: false,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
-    s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
+    s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
     motorTemp: [env.temperature, env.temperature],
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
@@ -401,10 +410,10 @@ function tyreOn(sp: Vehicle, st: Stage, wet: readonly (number | undefined)[]): T
   if (st.land.looseSnow && st.def.surface !== 'snow') { const snow = sp.tyres.snow.grip; t = { ...t, grip: [t.grip[0], snow[1], snow[2]] }; }
   const change = st.parts?.change;
   if (change) { const o = sp.tyres[change.surface].grip[0]; t = { ...t, grip: [t.grip[0], t.grip[1], t.grip[2], change.surface === fitted ? o : { ...o, mu: o.mu * OTHER_SURFACE }] }; }
-  if (wet[0] === 1 && wet[1] === 1 && wet[2] === 1 && (wet[3] ?? 1) === 1) return t;
-  const g = t.grip;
-  return { ...t, grip: g[3] ? [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }, { ...g[3], mu: g[3].mu * wet[3]! }]
-    : [{ ...g[0], mu: g[0].mu * wet[0]! }, { ...g[1], mu: g[1].mu * wet[1]! }, { ...g[2], mu: g[2].mu * wet[2]! }] };
+  if (softZones(st)) t = { ...t, grip: [t.grip[0], t.grip[1], t.grip[2], t.grip[3], t.grip[2], t.grip[2]] };
+  if (wet.every(x => x === undefined || x === 1)) return t;
+  const g = t.grip, m = (k: number, x: TyreGrip): TyreGrip => ({ ...x, mu: x.mu * wet[k]! });
+  return { ...t, grip: g.length > 3 ? [m(0, g[0]), m(1, g[1]), m(2, g[2]), ...g.slice(3).map((x, k) => x && m(k + 3, x))] as Zoned<TyreGrip> : [m(0, g[0]), m(1, g[1]), m(2, g[2])] };
 }
 /** How the tyres grip the road under the car: the stage's own road, or past a change of surface the other road. */
 const roadGrip = (c: Car): TyreGrip => { const ch = c.st.parts?.change; return ch && c.s >= ch.s ? c.tyre.grip[3]! : c.tyre.grip[0]; };
@@ -675,14 +684,22 @@ function carSub(c: Car, dt: number, opt: Options): void {
       let t = top > 0 ? meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, 0, 0, top) : top === top ? 0 : Infinity;
       if (t === 0) _felt = top;
       // soft ground: the wheel sinks by its load (that of the last substep), and sinks in as it rolls over the tyre's
-      // radius, as the tread relaxes; it does not sink into any other. The ground it feels is lower by that, so the
-      // line comes into it further down.
-      const soil = t < reach ? c.ground[_g.zone]!.soil : undefined;
-      if (soil) {
-        const rolled = dt * Math.max(Math.hypot(V[0], V[1], V[2]), RELAX_FLOOR * c.speedScale) / sp.R;
-        w.sink += (sinkage(soil, c.env.gravity, w.load, 2 * sp.R, TREAD) - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
-        if (_felt + w.sink > 0) t = meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, w.sink, t, _felt + w.sink);
+      // radius, as the tread relaxes. A layer of loose stuff (stage.ts: Layer) it presses to its rut's floor whatever its
+      // load; mud on the road it sinks into by its load, as into a soil, to the road's bed at most (stage.ts:
+      // MUD_DEPTH), and where the mud thins out, as much as there is of it. It sinks into those as it rolls, and on
+      // firmer ground climbs out of their rut as it rolls on (the rut's end is not a step that pushes it back), where it
+      // leaves a soil's at once. It does not sink into any other. The ground it feels is lower by that, so the line comes
+      // into it further down.
+      const here = t < reach ? c.ground[_g.zone]! : undefined, soil = here?.soil, layer = here?.layer, mud = here && _uf ? _uf.mud : 0;
+      const rolled = dt * Math.max(Math.hypot(V[0], V[1], V[2]), RELAX_FLOOR * c.speedScale) / sp.R;
+      if (soil) w.sink += (sinkage(soil, c.env.gravity, w.load, 2 * sp.R, TREAD) - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
+      else if (here && (layer || mud || (w.sink > 0 && !c.ground[w.zone]!.soil))) {
+        const inMud = mud ? Math.min(MUD_DEPTH, sinkage(MUD_SOIL, c.env.gravity, w.load, 2 * sp.R, TREAD)) : 0;
+        const rut = mud * inMud + (1 - mud) * (layer ? layer.rut : 0);
+        w.sink += (rut - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
+        if (!rut && w.sink < SINK_GONE) w.sink = 0;
       } else w.sink = 0;
+      if ((soil || w.sink > 0) && _felt + w.sink > 0) t = meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, w.sink, t, _felt + w.sink);
       if (!(t < reach)) { w.hint = near; w.zone = nearZone; }      // the end of its reach is above the ground
       else {
         const zone = _g.zone, ground = c.ground[zone]!, under = _uf, gx = wx - ux * t, gz = wz - uz * t;
@@ -693,9 +710,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
         if (under && under.dipSlope) { nx -= under.dipSlope * st.tz[hint]!; nz += under.dipSlope * st.tx[hint]!; }      // a rut's sides, across the road
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.plough = ground.plough ?? 0; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
-        if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
-        ct.drag *= c.env.gravity / CALIBRATION_GRAVITY;      // deep ground holds a wheel by its load: chosen on Earth, where this is 1
+        ct.S = c.tyre.grip[zone]!; ct.mud = 0; ct.layer = ground.layer; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
+        if (under) { ct.grip = under.grip; ct.mud = under.mud; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
         const vn = ct.vx * nx + ct.vy * ny + ct.vz * nz;
@@ -795,16 +811,21 @@ function carSub(c: Car, dt: number, opt: Options): void {
       w.heap = ct.heap ? w.heap + (s2 * s2 - w.heap) * Math.min(1, dt * moved / HEAP_BUILD) : 0;
     }
     Fl -= (rr + FLAT_RR * flat) * Fn * clamp(vlong, -1, 1);
-    if (soil) Fl -= compaction(soil, c.env.gravity, w.sink, TREAD) * clamp(vlong, -1, 1);      // pressing the rut
-    // deep ground drags on the wheel whichever way it moves
+    if (soil) Fl -= compaction(soil, c.env.gravity, w.sink, TREAD, 2 * sp.R) * clamp(vlong, -1, 1);      // pressing the rut
+    // a layer of loose stuff: a wheel that leads presses it to its rut's floor (stage.ts: Layer), the front wheels
+    // going forward and the rear ones backing; one that follows rolls in the rut of the one ahead
+    const layer = ct.layer, leads = w.front === (vlong >= 0), mud = ct.mud;
+    if (layer && leads) Fl -= (1 - mud) * layer.strength * TREAD * Math.min(w.sink, layer.rut) * clamp(vlong, -1, 1);
+    // mud: pressing its rut, as on a soil, by as much as there is of it (stage.ts: MUD_DEPTH)
+    if (mud) Fl -= mud * compaction(MUD_SOIL, c.env.gravity, w.sink, TREAD, 2 * sp.R) * clamp(vlong, -1, 1);
     const tvx = ct.vx - nx * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvy = ct.vy - ny * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvz = ct.vz - nz * (ct.vx * nx + ct.vy * ny + ct.vz * nz);
-    addForce(ct.px, ct.py, ct.pz, dx * Fl + sx * Fs + nx * Fn - ct.drag * tvx, dy * Fl + sy * Fs + ny * Fn - ct.drag * tvy, dz * Fl + sz * Fs + nz * Fn - ct.drag * tvz);
-    // deep snow: the front of a tyre that leads sets the snow in its way moving (stage.ts: DEEP_SNOW), the front
-    // wheels going forward and the rear ones backing; one that follows rolls in the rut of the one ahead, and meets
-    // fresh snow only as it slides across it. Not by the gravity: what it takes is the snow's momentum
-    if (ct.plough) {
-      const k = ct.plough * TREAD / (2 * sp.R);
-      if (w.front === (vlong >= 0)) { const u = k * Math.hypot(tvx, tvy, tvz); addForce(ct.px, ct.py, ct.pz, -u * tvx, -u * tvy, -u * tvz); }
+    addForce(ct.px, ct.py, ct.pz, dx * Fl + sx * Fs + nx * Fn, dy * Fl + sy * Fs + ny * Fn, dz * Fl + sz * Fs + nz * Fn);
+    // the plough: the front of a tyre that leads sets the stuff in its way moving, ρ b z a metre at v z / (2R) on
+    // average (stage.ts: Layer), and one that follows meets fresh stuff only as it slides across it. Not by the
+    // gravity: what it takes is the stuff's momentum
+    if (layer) {
+      const k = layer.density * layer.rut * layer.rut * TREAD / (2 * sp.R);
+      if (leads) { const u = k * Math.hypot(tvx, tvy, tvz); addForce(ct.px, ct.py, ct.pz, -u * tvx, -u * tvy, -u * tvz); }
       else { const u = k * Math.abs(vlat) * vlat; addForce(ct.px, ct.py, ct.pz, -u * sx, -u * sy, -u * sz); }
     }
     w.slip = rho; w.slipX = sX; w.slipY = sY;
@@ -897,11 +918,21 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
 
   // ---- body against the ground ----
-  let touching = 0;
+  let touching = 0, ploughing = 0;
   for (let i = 0; i < sp.hull.length; i++) {
     const p = sp.hull[i]!, px = rx * p[0] + ux * p[1] - fx * p[2], py = ry * p[0] + uy * p[1] - fy * p[2], pz = rz * p[0] + uz * p[1] - fz * p[2];
     const gh = groundAt(st, P[0] + px, P[2] + pz, c.hullHint[i]!, _g).h; c.hullHint[i] = _g.i;
-    const pen = gh - (P[1] + py);
+    const deep = c.ground[_g.zone]?.layer, under = gh - (P[1] + py);
+    // in a layer of loose stuff the body meets the floor a wheel presses it to, and over that floor pushes the stuff out
+    // of its way where it leads, that is, where it is ahead of the centre of mass in the way the car goes (stage.ts:
+    // Layer)
+    const pen = deep ? under - deep.rut : under;
+    if (deep && under > 0 && px * V[0] + pz * V[2] > 0) {
+      const vx = V[0] + W[1] * pz - W[2] * py, vz = V[2] + W[0] * py - W[1] * px, vt = Math.hypot(vx, vz);
+      const k = (deep.strength + deep.density * vt * vt) * HULL_WIDTH * Math.min(under, deep.rut) / (vt + HULL_SNOW_SLOW);
+      addForce(px, py, pz, -k * vx, 0, -k * vz);
+      ploughing++;
+    }
     if (!(pen > 0)) continue;
     touching++;
     const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
@@ -914,7 +945,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       hurtSince(c, hurt);
     }
   }
-  c.bodyOnGround = touching;
+  c.bodyOnGround = touching; c.bodyInSnow = ploughing;
 
   // ---- integrate ----
   const im = dt / sp.mass;

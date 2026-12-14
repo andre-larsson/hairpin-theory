@@ -467,6 +467,12 @@ forest, as the stages were; fields; a village; open moor. `zonesOf` in `src/sim/
   and obstacle after them is as it was. Fewer trees dry the road through a zone (`shadeOf`), so its grip changes.
 - Fences. In fields a fence runs along the road all the way (V's, which elsewhere follow the forest's clearings); in a
   village none.
+- The ground (since 2026-12-14). Past a field's fence, `FIELD_EDGE` 6 m beyond the road's edge (`FENCE_BESIDE` is that
+  number), the ground is ploughed soil, and off the road on moor it is peat under a mat of roots: a wheel sinks into
+  them by its load (`ZONE_FIELD` and `ZONE_MOOR` in `stage.ts`; driving.md, Loose stuff, mud, fields and moor). Only on
+  Earth's land where things grow, on a course not on snow, so of the courses COL DESCENT, MILL RACE and SWITCHBACKS
+  have them, and the stages of the day and of the driver's own that draw zones. A village's and a forest's ground off
+  the road stays grass.
 - A village. Houses on both sides of the road every 14 to 24 m, facing it, their fronts 7 to 12 m from its edge
   (`HOUSE_BESIDE`), of the farms' house at 0.8 to 1 of its size, in the farms' paints; and stone walls 3.5 m from the
   edge (`STONE_BESIDE`), a stone every 2.5 m, broken for a gate every 20 to 35 m. On one side of its middle a square of

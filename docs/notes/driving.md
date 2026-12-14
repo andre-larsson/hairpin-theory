@@ -145,7 +145,7 @@ from `LINE_HALF` (1.1 m) out and fully a metre further, loose stuff that grips a
 verge's gravel (`loose`, its share); two ruts along the line, `RUT_APART` (0.75 m) either side of it, of a depth
 `ruts`, shaped (1 − u²)², whose sides tilt the wheel's contact; patches of ice 8 to 30 m long (`ice`, the share of the
 road's length), where the tyres grip `MU_ICE` (0.2) whatever they grip elsewhere; mud in the dips 0.2 m deeper than 20
-m either side (`mud`, the share of such dips), with `MU_MUD` (0.35), the drag of a snow course's verge, more roughness
+m either side (`mud`, the share of such dips), with `MU_MUD` (0.35), the drag of a snow course's verge (until 2026-12-14: see Loose stuff, mud, fields and moor), more roughness
 and a heap; and damp under the trees (`damp`, the grip lost in full shade; the shade is counted from the trees within
 12 m of the road once they stand, `shadeOf` in `world.ts`). Ice lies only on land where snow can lie, mud only where
 plants grow, shade only where trees stand. Rubber on ice grips about 0.1 near melting and up to about 0.3 colder, mud
@@ -156,7 +156,7 @@ the physics takes it into the tyre's grip and the contact. The pace counts on th
 (536 m of 10 km) and is damp under its trees (15%), as the Turini is in January; `crater-ring` has a little grit
 beside its line (0.3); `basalt-yard` has loose gravel beside its line (0.7), ruts of 4 cm and mud in half of its dips
 (84 m), as the dome's floor is watered for its plants. Mud's drag, as a deep ground's, is in N per m/s and holds a
-light car more (no pressure-sinkage set for mud could be checked in step 6). The road is drawn lighter beside the
+light car more (no pressure-sinkage set for mud could be checked in step 6) (until 2026-12-14: see Loose stuff, mud, fields and moor). The road is drawn lighter beside the
 swept line, darker on it, pale on ice and dark in mud and in damp shade (`patchTint` in `stage-mesh.ts`, which leaves
 the road of the three stages as it was); the ruts are narrower than the ribbon's vertices and are not drawn, and the
 co-driver does not call the ice. `test/patches.test.ts` holds the map's arithmetic, the ruts' shape (their slope
@@ -177,7 +177,7 @@ Chrome by eye at the start of basalt-yard and col-descent.
 
 Off the road, the Moon, Mars and Titan have a soil (`Land.soil`, `src/sim/soil.ts`), which `groundOf` puts in the zone
 off the road (the road and its verge are graded, and are as on Earth; off a course on frost on Mars the deep frost
-stays). The laws are terramechanics', for a rigid wheel: Bekker's sinkage with Reece's pressure-sinkage relation, p =
+stays (until 2026-12-14: see Loose stuff, mud, fields and moor)). The laws are terramechanics', for a rigid wheel: Bekker's sinkage with Reece's pressure-sinkage relation, p =
 (kc / b + kφ g / g_soil) zⁿ, in which the ground's own weight holds it up, so that the frictional modulus goes with
 the gravity (J. Y. Wong, Journal of Terramechanics 49 (2012) 49-61, equations 3 to 10, read in full); the compaction
 resistance, (kc + b kφ') z^(n+1) / (n + 1), as a force against the wheel's rolling, by the load and not by the speed;
@@ -213,7 +213,7 @@ Reece's law says otherwise, as Wong shows: in a ground with no cohesion, a car o
 any gravity, since the ground is held up by its own weight; only the cohesion holds a light car up a little more. No
 pressure-sinkage set for snow could be checked (the numbers that are quoted for Wong's snow were found in no source),
 so LHS 1140 b's snow stays a snow course's, with the drag of deep snow in N per m/s (until 2026-12-14: see Deep snow); nor for mud (basalt-yard's mud
-keeps its drag in N per m/s, step 5). `test/soil.test.ts` holds the laws written out again, Wong's equation 10 (to
+keeps its drag in N per m/s, step 5) (until 2026-12-14: see Loose stuff, mud, fields and moor). `test/soil.test.ts` holds the laws written out again, Wong's equation 10 (to
 1e-12), that the ground off the road is each world's soil and Earth's as it was, that every car at rest sinks by its
 load at each wheel (to 0.2%) and sits lower by it (5%), with the pressure under the tyre below 2 bar, that a car
 rolling in neutral slows by the rolling resistance and the compaction (to 3%, the Moon and Mars), and that on locked
@@ -243,7 +243,8 @@ down, which would sink less.
 
 Since 2026-12-12, at the user's word, under a dome the ground off the road is the world's soil (`domeFloor` in
 `land.ts`: the floor still planted, Earth's dome still grass), so a wheel sinks there as outside; and the drag of deep
-ground (the verge's 8 N per m/s at a wheel, deep snow's 260, mud's) goes with the gravity, `gravity /
+ground (the verge's 8 N per m/s at a wheel, deep snow's 260, mud's; none is left since 2026-12-14: see Loose stuff,
+mud, fields and moor) goes with the gravity, `gravity /
 CALIBRATION_GRAVITY`, the same share of the weight at the same speed, as the soil's resistance and the tyre's grip go
 by the load: before, on the Moon it held a car back six times as much against its weight as on Earth. On Earth the
 factor is 1 and the reference holds. `BEST_VERSION` v13. With `node tools/drive.ts` on both dome courses on the Moon,
@@ -269,7 +270,7 @@ drive could not pass it. Cars race on grass at well over 80 km/h (autograss; fro
 
 So grass has no drag now (`GROUND` in `src/sim/stage.ts`): what holds a car back is the rolling resistance, 0.07,
 between concrete's and sand's (chosen), which does not grow with the speed. The verge's gravel keeps its 8 N per m/s,
-deep snow its 260 (until 2026-12-14: see Deep snow) and mud its own. `test/soil.test.ts` holds a car rolling in neutral on the grass (its bumps taken
+deep snow its 260 (until 2026-12-14: see Deep snow) and mud its own (until 2026-12-14: see Loose stuff, mud, fields and moor). `test/soil.test.ts` holds a car rolling in neutral on the grass (its bumps taken
 away, no air) to its rolling resistance alone, the same at 5 and at 20 m/s (to 3%); with a drag of 2 N per m/s it
 failed. The reference changed only in the runs that leave the road (north-cut's and ridge-road's post, keys,
 keys-no-aids and manual runs, and north-cut's race in trouble, from where they leave it); `BEST_VERSION` is v11. With
@@ -307,7 +308,8 @@ R = 0.31 m. The front wheels lead going forward and the rear ones backing; a whe
 as it slides across it. That force is the snow's momentum, so it does not go with the gravity; the rolling resistance
 does. The cars' bodies clear the snow (29 to 32 cm over the ground at rest, against 10 cm of snow left over the rut's
 floor), so nothing ploughs under them. Not followed: snow deeper than the body clears, which would beach a car, the
-snow thrown up by the tyres as a sight, and a snowbank of the plough's harder snow.
+snow thrown up by the tyres as a sight, and a snowbank of the plough's harder snow. (Until the next paragraph: since
+then the snow is 37 cm, the wheels sink into it, and the body ploughs it.)
 
 Measured on the pad, full throttle with the aids and no bumps, km/h at 60 s: on Earth the four-wheel-drive car 94, the
 rear-wheel-drive 32, the front-wheel-drive 47, the electric 100; on LHS 1140 b the electric 137, where its grip, 1.87
@@ -325,6 +327,159 @@ stayed in first, and meets the gate's post at 3.0 m/s where it met it at 10.7. `
 `test/soil.test.ts` holds a car rolling in neutral in the deep snow, forward and backing, on Earth and on LHS 1140 b,
 to its rolling resistance and ρ b z² v² / (2R) at the two wheels that lead (to 3%); with the plough at every wheel it
 failed, and with a rut 10% deeper.
+
+Sinking in (2026-12-14, later, as the user asked: "make the cars sink the actual distance into the snow ... Maybe also
+make the snow deeper"). Until then a wheel rode on the snow's top, as the picture showed it, while the plough reckoned
+with a rut under it. Now the deep snow is 37 cm (chosen: the deepest of Richmond's tests), its rut h (1 − ρ / ρf) =
+22 cm, and a wheel sinks that far into it whatever its load (`DeepSnow.rut` in `stage.ts`, through the wheel's `sink`,
+as on a soil, so the picture and the replay show it as they show a soil's): in as it rolls, over about a tyre's
+radius, and out of it the same way where it rolls onto firmer ground (it leaves a soil's rut at once, as before). The
+rut's end is not a step that pushes the wheel back. The rolling resistance is the deep-snow tyre's `rr`, now 0.16:
+Richmond's equation 4 with the tyre's arc in 22 cm of snow, 0.39 to 0.40 m, holds a leading wheel by 840 to 850 N,
+and with a trailing wheel's 0.017 of its load that is 0.14 to 0.18 of the four cars' weight. The plough at a leading
+wheel goes with z²: 3.2 N per (m/s)² where it was 1.45.
+
+The bodies clear the snow at rest by 9.5 cm (the electric car by 6.5) over the wheels sunk 22 cm, and reach it as they
+pitch and over bumps. A point of the body in deep snow meets the rut's floor as ground (it presses the snow under it as
+a wheel does), and over that floor, where it leads (it is ahead of the centre of mass in the way the car goes), it is
+held back by (e + ρ v²) w p v / (v + 0.1): p how deep it is in the snow, w = 0.8 m of the body's width that it stands
+for (chosen), e = 19 kJ/m³ the work to press a cubic metre of the snow (Richmond's equation 4 for a wheel of 0.31 m,
+over the section b z it presses), ρ v² the momentum of the snow it sets moving at its own speed, and 0.1 m/s so that
+the snow does not push a car that stands (chosen). From 8 m/s with its lowest points 12 cm in the snow, the
+four-wheel-drive car slows at 0.8 g and its nose comes down onto the rut's floor in 0.4 s. The body's points are its
+corners: a belly between the wheels is not followed.
+
+On the pad at full throttle with the aids and no bumps, km/h at 30 s (before, at 60 s): on Earth the four-wheel-drive
+car 53 (94), the front-wheel-drive 15 and still gaining (47), the electric 61 (100), the rear-wheel-drive 3 (32); on
+LHS 1140 b the electric 85 (137). The rear-wheel-drive car's rear tyres grip 0.32 of their load, 0.15 of its weight,
+less than the snow holds, so it does not get through 37 cm of snow on the level. Up a slope steeper than about 0.16 no
+car gets through: the snow takes 0.16 of the weight and the tyres grip 0.32.
+
+With `node tools/drive.ts` on FROST LINE both ways on Earth and on every course of LHS 1140 b, before and after: the
+autopilot the same in 21 of 22 races (COL DESCENT on LHS 1140 b 1.096 of the pace to 1.103). The driver with keys,
+who leaves the road, the same in 12 of 22, quicker in 2 and slower in 8. Quicker: FROST LINE the other way, where it
+had reached the trees, the front-wheel-drive car 1.544 with three resets to 1.217 with none, the electric 2.117 with
+eight, wrecked, to 1.206 with none. Slower: on Earth FROST LINE the four-wheel-drive car the other way 1.178 to 1.270
+with a reset, the rear-wheel-drive 1.182 to 1.278 with a reset, the front-wheel-drive 1.182 to 1.193, the electric
+1.178 to 1.322 with a reset; on LHS 1140 b the electric on NORTH CUT 1.171 to 1.633 with a reset, FROST LINE 1.169 to
+1.326 with a reset, RIDGE ROAD 1.150 to 1.205, MILL RACE 1.171 to 1.181. On NORTH CUT it left the road 5 m to the side, on a slope of 0.15 to
+0.33 along its way, and crawled on at 1 to 3 m/s for 80 s, its wheels spinning, before it stood for the 4 s after
+which this driver presses R; a player would press it sooner. The reference changed in frost-line's three short runs
+that leave the road, as before (post, keys and keys-no-aids): in post the car stays in first gear in the snow and meets
+the gate's post at 3.4 m/s where it met it at 3.0. `BEST_VERSION` v23. `test/soil.test.ts` holds a car standing in
+deep snow on Earth and LHS 1140 b to the rut's depth (its contact points, and the car lower by that than on firm
+snow), its wheels climbing out over a few ticks, and a car whose lowest points reach into the snow to the body's law,
+forward and backing (4%); with the following points ploughing too, with no strength or 15% more, with a rut 5% deeper,
+or climbing out at once, one of them failed.
+
+Since the same day, later, pressing the deep snow is its strength at the wheels that lead, about 850 N each whatever
+their load, and the deep-snow tyre's `rr` is 0.017 (see Loose stuff, mud, fields and moor): the front-wheel-drive car
+is now stuck in it as the rear-wheel-drive car is.
+
+Not followed: a road cut down into the snow, with snowbanks beside it (here the snow's top is the land's, level with
+the road); the snow thrown up by the tyres as a sight; the rut's walls in the picture, which a mark only darkens.
+
+## Loose stuff, mud, fields and moor
+
+As the user asked on 2026-12-14 ("Do all of them", of the grounds where a wheel should sink and did not): the verges
+of every course, the mud in the road's dips, ploughed fields and moor off the road, and the frost off a course on
+Mars. Until then a verge and mud held a wheel by a drag in N per m/s (chosen: 8 on a gravel verge, 40 on a snow
+verge and in mud), and the wheel rode on their top; off the road on Earth was grass whatever stood there; and off a
+course on frost on Mars lay Earth's 37 cm of deep snow. Now no ground holds a wheel by its speed.
+
+- Loose stuff over a firm floor (`Layer` in `stage.ts`), as deep snow is (above): a wheel presses it to `pressed`
+  kg/m³ and sinks to the floor of a rut h (1 − ρ / ρf) deep whatever its load; a wheel that leads is held back by the
+  layer's `strength` (J/m³, the work to press a cubic metre of it) times b z, and by the plough, ρ b z² v² / (2R); one
+  that follows rolls in its rut at its tyre's `rr`; the body's points meet the rut's floor and plough what they reach.
+  None of it goes with the gravity: pressing it is work against its bonds, and the plough is its momentum.
+- The snow verge (`VERGE_SNOW`): 15 cm at 200 kg/m³ (chosen, within Richmond's tests: no measure of the snow at a
+  ploughed road's edge was found), pressed to 500, a rut of 9 cm; its strength 30 kJ/m³ holds a wheel that leads by
+  540 N. The snow tyre's `rr` on the verge is 0.017, Richmond's trailing wheel's, where it was 0.06.
+- The gravel verge (`VERGE_GRAVEL`), beside the gravel and tarmac courses: 5 cm (a gravel road's wearing course is 4
+  to 5 cm: Alzubaidi, VTI meddelande 852A, 1999, read in full) at 1510 kg/m³, dry gravel as it lies loose
+  (Caterpillar's tables of earthwork volumes, read on its page), which traffic and rain shrink by 20% at least
+  (Skorseth & Selim, Gravel Roads Maintenance and Design Manual, 2000, appendix C, read in full): a rut of 1 cm.
+  Pressing it stays the verge's tyre's `rr`, 0.035 (chosen), so its strength is none; the layer adds the centimetre
+  and a plough of 0.05 N per (m/s)² at a wheel that leads. No measure of a tyre's sinking or rolling in loose gravel
+  was found.
+- Deep snow: pressing it is now the layer's strength at a wheel that leads, 850 N whatever its load, and the
+  deep-snow tyre's `rr` is 0.017, a trailing wheel's; until now it was 0.16 of every wheel's load, under every gravity.
+  On Earth that holds the four cars by 0.15 to 0.19 of their weight (0.14 to 0.18 before), on LHS 1140 b by the same
+  newtons, 0.08 to 0.10.
+- Mud (`MUD_SOIL` in `land.ts`): the wettest ground of Wong's table, clayey soil at 55% moisture (n 0.7, kc 16.03
+  kN/m^1.7, kφ 1262.53 kN/m^2.7, c 2.07 kPa, φ 10°; NASA TM-20250006958, table 1, read in full), `MUD_DEPTH` 10 cm deep
+  over the road's bed (chosen: a gravel road is let rut 25 to 50 mm, Skorseth & Selim; no measure of a dip's mud was
+  found). A wheel sinks into it by its load, 3 to 4 cm, and pressing it takes 0.17 to 0.19 of its load, as much as
+  the map's share of mud there; its grip stays `MU_MUD`, 0.35. Only on the road and the verge: the mud is the road's.
+- Fields (`ZONE_FIELD`): where a stage's zone is farmland, from the fence, `FIELD_EDGE` 6 m past the road's edge (the
+  fence stood there already: `FENCE_BESIDE` is now that number). Ploughed sandy loam (`TILLED_SOIL`: Massah &
+  Noorolahi, International Agrophysics 22 (2008) 143, table 2, read in full: kc 1.42 kg cm^-(n+1), kφ −0.036 kg
+  cm^-(n+2), n 1.62, measured dry and loose as the plough left it, with plates 10 to 20 cm wide; its cohesion and
+  friction, which they did not measure, are Wong's damp sandy loam's, 1.72 kPa and 29°). A car's wheel sinks 9 to 10
+  cm, pressing it takes 0.32 to 0.33 of its load, and it holds 0.58 of the load as it shears.
+- Moor (`ZONE_MOOR`): off the road where the zone is moor. Peat under a mat of roots (`PEAT`: the undrained peat of
+  Sepang, Rahman et al., IIUM Engineering Journal 6 (2005), table 1, read in full: kp 224.38 kN/m³, mm 27.07 kN/m³,
+  c 1.36 kPa, φ 23.78°), held up by Wong's law for muskeg, p = kp z + 4 mm z² / Dh, Dh = 4 A / perimeter (He et al.,
+  J. Terramechanics 81 (2019), equations 25 and 26, read in full); `sinkage` solves it by halving, as it has no closed
+  form. It is tropical peat, where a moor's is a blanket bog's: no measured set for a blanket bog was found. A wheel
+  sinks 19 to 22 cm, pressing it takes 0.40 to 0.43 of its load, and it holds 0.47 of the load as it shears. The mat
+  tearing past 10 cm is not followed.
+- Fields and moor lie only on Earth's land where things grow, on a course not on snow (`softZones`), and only in the
+  zones of stages that have them: the three of `STAGES`, the domes and the courses on a world's land have none, so the
+  reference's off-road ground is as it was. `Car.ground` and the tyres' `grip` have up to six zones (`Zoned` in
+  `stage.ts`: road, verge, off, the road past a change, field, moor); a tyre's grip in a field and on moor is its
+  grass grip, under the soil's shear.
+- The frost off a course on Mars: water frost 10 to 200 µm thick (Viking Lander 2 at 48° N: Svitek & Murray, JGR 95
+  (1990) 1495, read in full), far thinner than a tread, so the ground off the road is Mars's soil, which a wheel sinks
+  into as off any course there, and its verge is the gravel verge's layer. Phoenix, at 68° N, saw 30 cm of carbon
+  dioxide frost only late in winter, near the cap (from a summary). It looks as before.
+
+The rumble of a gamepad reads the new zones as off the road (`rumble.ts`); the replay records each wheel's zone as a
+number of its own, as six do not fit the flags it had (`replay.ts`); the land is drawn as ploughed furrows in a field
+and as tawny grass and heather over peat on moor (`textures.ts`, `stage-mesh.ts`: `softShares`).
+
+On the pad at full throttle with the aids and no bumps, km/h at 30 s on Earth (before in brackets), the
+four-wheel-drive car, rear-wheel, front-wheel and electric: on the snow verge 141 (86), spun at 48 (29), 77 (38), 159
+(97), and the electric on LHS 1140 b 210 (101); on the gravel verge 207 (171), 197 (155), 194 (155), 201 (195); in
+deep snow 52 (53), 3 (3), 3 (15), 64 (61), and the electric on LHS 1140 b 104 (85); in a field 113, 3, 4, 128; on
+moor 35, 2, 2, 18. The two-wheel-drive cars are stuck in a field and on moor: their driven tyres grip about half the
+weight at 0.58 and 0.47, less than the ground takes, 0.33 and 0.43. The front-wheel-drive car is stuck in deep snow
+now: the snow holds it by 0.19 of its weight, and its front tyres grip 0.32 of their load.
+
+With `node tools/drive.ts` on every course on Earth both ways, on LHS 1140 b and on Mars, the autopilot at 0.9 and the
+driver with keys at 0.85, before and after: the autopilot within 0.3% in 85 of 92 races, never slower by more than
+0.2%, and quicker by 8 to 9% in two on MILL RACE the other way, where it had been put back once (the front-wheel-drive
+car 1.258 to 1.159, the four-wheel-drive 1.266 to 1.154); its resets 2 to none. On COL DESCENT it has a wheel on the
+moor for 13 to 20 s of each race, cutting the insides of corners, and is as quick as it was. The driver with keys, who leaves the road, the same in 40 of
+92, quicker in 27 and slower in 25; its resets 90 to 78. Most changed: on Earth the electric car on MILL RACE 3.067 of
+the pace with 8 resets to 1.299 with 2 and on NORTH CUT 2.626 with 13 to 1.262 with one, and on LHS 1140 b's NORTH CUT
+1.633 with one to 1.178 with none (the snow verge no longer holds it); the rear-wheel-drive car on NORTH CUT 1.641
+with 2 resets to 2.435 with 8, the front-wheel-drive on NORTH CUT the other way 1.230 to 1.687 with 3, both stuck on
+grass up slopes of 0.05 to 0.15 after leaving the gravel verge faster than it let them, and the four-wheel-drive car
+on BASALT YARD 1.197 to 1.370, put back once for the spectators. On the three courses with fields and moor (COL
+DESCENT, MILL RACE and SWITCHBACKS, both ways), 4 of the keys driver's 35 resets came with a wheel in a field, all on
+MILL RACE the other way (the electric car and the front-wheel-drive car, which were put back 10 and 14 times there,
+12 and 9 before); the fences stand before the fields.
+
+The reference was recorded again: every race and run changed (all three stages have verges), but little: the autopilot
+finishes north-cut on the same tick, frost-line one tick and ridge-road two ticks sooner. Frost-line's post run, from
+30 m before the gate, no longer hit the post: through the verge's snow, which no longer held it by its speed, it came
+too fast to turn onto it and passed 1.4 m off, so the run starts 25 m before the gate on all three (`test/record.ts`):
+it hits at 16.1, 4.2 and 16.4 m/s. `BEST_VERSION` v24. Tests: `test/soil.test.ts` holds each layer's rut and strength to
+Richmond's equations written out again; a car's wheels sinking to the rut of the snow verge, the deep snow and the
+gravel verge, on Earth and LHS 1140 b; a car rolling in neutral there to the hold at the wheels that lead and the
+plough (forward and backing); the muskeg law at rest to the integral written out again; a car at rest on the field
+and the moor to the sinkage by its load; a car rolling in neutral through both to the compaction (from 8 m/s for 0.6
+s, over which it stays above 1 m/s); a car standing in BASALT YARD's mud to its sinkage, and one rolling through it
+losing what the mud's compaction takes over the same road with its mud taken away (6%); the frost off a course on
+Mars as its soil; `test/zones.test.ts` that fields and moor lie where the zones and the fence put them. With a field
+from 5 m, the mat's integral wrong, mud that does not sink or holds nothing or 10% more, the gravel shrinking by 25%,
+the verge's snow 16 cm deep, deep snow off a course on Mars, a layer holding every wheel, or mud in the fields, a
+test failed. `test/recommend.test.ts`'s steep wing on RIDGE ROAD no longer gets the keys driver put back (365.6 s,
+no reset, where before it was put back at least once): it now holds that the car goes more than 3 m off the road (5.3 m) and is slower.
+
+Not followed: grass in a wet winter, a field wet from rain (it was measured dry), the mat of the moor tearing, a
+moor's ditches and pools, and a wheel's slip digging it deeper (in every ground here).
 
 ## Tyres and energy
 

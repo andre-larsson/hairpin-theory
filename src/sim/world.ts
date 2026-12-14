@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, hash2, lerp, noise2, rng, smooth } from './util.ts';
-import { BASE_KINDS, DOME_WALL, LIFE_KINDS, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type LifeKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
+import { BASE_KINDS, DOME_WALL, LIFE_KINDS, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type LifeKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, FIELD_EDGE, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -599,7 +599,7 @@ function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles
 // a web search's summary of their pages; no road authority's spacing was found). Every post and pole stops a car as
 // a tree does; a fence's rails do not, its posts do. Nothing stands near the start and finish gates, on a bridge or on
 // a side road, nor nearer the road anywhere (another leg of a hairpin) than where it was placed beside it.
-const KM_BESIDE = 2.5, CHEVRON_BESIDE = 2.5, POLE_BESIDE = 4.5, POLE_EVERY = 45, FENCE_BESIDE = 6, FENCE_EVERY = 2.5, SNOWPOLE_BESIDE = 0.6, SNOWPOLE_EVERY = 25;
+const KM_BESIDE = 2.5, CHEVRON_BESIDE = 2.5, POLE_BESIDE = 4.5, POLE_EVERY = 45, FENCE_BESIDE = FIELD_EDGE, FENCE_EVERY = 2.5, SNOWPOLE_BESIDE = 0.6, SNOWPOLE_EVERY = 25;
 /** The radius of each as an obstacle, m: a post, a pole, a chevron's post, a kilometre post. */
 export const ROADSIDE_R = { fence: 0.07, pole: 0.14, chevron: 0.06, km: 0.06 } as const;
 /** A fence is a run of at least this many posts, so that none is a stub. */
