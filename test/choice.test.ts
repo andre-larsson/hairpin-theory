@@ -64,10 +64,10 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);
   assert.deepEqual(cars.items.filter(i => i.off).map(i => i.choice.car), ['rally-car', 'classic', 'front']);
   assert.equal(stepRow(cars.items, 1), -1, 'nothing else can be chosen');
-  assert.deepEqual(reasonsOf(cars), ['Its engine needs oxygen in the air, and the air of Moon has too little.']);
+  assert.deepEqual(reasonsOf(cars), ['Its engine needs more oxygen than the air here has.']);
   // the weather asked is not offered: the run is clear; rain and fog are struck for one reason, and dust for its own
   assert.equal(row('weather').items.find(i => i.current)!.name, 'Clear');
-  assert.deepEqual(reasonsOf(row('weather')), ['Rain and fog are modelled on Earth only.', 'Dust hangs in air, and there is none here.']);
+  assert.deepEqual(reasonsOf(row('weather')), ['Rain and fog are Earth\'s alone.', 'Dust hangs in air, and there is none here.']);
   // on Mars a storm of dust is offered, by day and at night, and kept apart; on Earth it is struck
   const mars = rowsOf({ ...FIRST_CHOICE, world: 'mars', weather: 'dust', hour: 'night' }).find(r => r.label === 'weather')!;
   assert.deepEqual(mars.items.map(i => [i.name, i.current, !!i.off]), [['Clear', false, false], ['Rain', false, true], ['Fog', false, true], ['Dust', true, false]]);
@@ -104,13 +104,13 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.deepEqual(paramsOf({ ...FIRST_CHOICE, reverse: true }), [['reverse', '1']]);
   assert.equal(choiceOf(new URLSearchParams('reverse')).reverse, true); assert.equal(choiceOf(new URLSearchParams('reverse=0')).reverse, false);
   assert.equal(resolve({ ...FIRST_CHOICE, reverse: true, rally: RALLIES[0]!.id }).def.id, 'north-cut', 'a rally\'s stage as it is');
-  // a rally's best time is kept under one key whichever of its stages is chosen: SNOW AND ICE in the rain, whose
-  // frost-line is driven clear (no rain on snow) and its other courses in the rain
+  // a rally's best time is kept under one key whichever of its stages is chosen, and whatever world, weather and
+  // hour the choice names: a rally fixes them (since 2026-12-14)
   for (const x of RALLIES) {
-    const c: Choice = { ...FIRST_CHOICE, rally: x.id, weather: 'rain' }, keys = new Set(COURSES.map((_, stage) => rallyKeyOf({ ...c, stage })));
+    const c: Choice = { ...FIRST_CHOICE, rally: x.id }, keys = new Set(COURSES.map((_, stage) => rallyKeyOf({ ...c, stage })));
     assert.equal(keys.size, 1, x.id);
-    // (a rally whose stages name their own world and weather is kept by its first stage's, whatever the choice says)
-    if (RALLIES.indexOf(x) < 2) assert.ok([...keys][0]!.includes('earth-rain'), [...keys][0]);
+    assert.equal(rallyKeyOf({ ...c, world: 'mars', weather: 'rain', hour: 'night', gravity: 5, air: 2 }), [...keys][0], x.id);
+    if (RALLIES.indexOf(x) < 2) assert.ok(/earth(?!-)/.test([...keys][0]!), [...keys][0]);
   }
   assert.equal(aboutRun(resolve({ ...FIRST_CHOICE, stage: 1, world: 'moon' })), 'FROST LINE · 5.1 km of regolith');
 });

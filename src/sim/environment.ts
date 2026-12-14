@@ -63,13 +63,13 @@ export function notOffered(world: Environment, surface: string, dome: boolean, w
   if (w === 'clear') return '';
   if (w === 'dust') {
     const home = world.id.split('-')[0]!;
-    if (world.id !== home) return `Weather is modelled on ${world.name} as it is.`;
+    if (world.id !== home) return 'A world of your own has clear weather.';
     if (!(world.airDensity > 0)) return 'Dust hangs in air, and there is none here.';
     return NO_DUST[home] ?? '';
   }
-  if (world.id.startsWith('earth-')) return 'Weather is modelled on Earth as it is.';
-  if (world.id !== 'earth') return 'Rain and fog are modelled on Earth only.';
-  if (w === 'rain' && surface === 'snow') return 'Rain on snow is slush, which is not modelled.';
+  if (world.id.startsWith('earth-')) return 'A world of your own has clear weather.';
+  if (world.id !== 'earth') return 'Rain and fog are Earth\'s alone.';
+  if (w === 'rain' && surface === 'snow') return 'It does not rain on the snow stages.';
   return '';
 }
 /** Of the weather and the hour that are asked for, what a course offers: each by itself, so that a night stays a

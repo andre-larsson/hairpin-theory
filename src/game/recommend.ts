@@ -18,7 +18,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import type { Surface } from '../sim/stage.ts';
-import { AS_BUILT, TUNE_STEP, WING_E, WING_KIT, breath, limitSpeed, packPace, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, WING_E, WING_KIT, breath, limitSpeed, packPace, type Tune, type Vehicle } from '../sim/vehicle.ts';
 
 export interface Recommended {
   /** The rear wing's setting, 0 flat to 1 steepest, or −1 for none. */
@@ -89,36 +89,33 @@ const n3 = (x: number): string => String(+x.toPrecision(3));
 /** What is recommended for `vehicle` (the car as it runs, with no wing and as built: in the driver's build, and set
  *  up for the gravity if the choice says so) in the air of `env` (a dome's, under a dome) on a road of `surface`. */
 export function recommendedFor(vehicle: Vehicle, env: Environment, surface: Surface): Recommended {
-  const b = basisOf(vehicle, env), g = env.gravity, setUp = vehicle.setupGravity === g, v = Math.round(b.reach);
+  const b = basisOf(vehicle, env), g = env.gravity, setUp = vehicle.setupGravity === g;
   const share = Math.round(vehicle.brakeF / (vehicle.brakeF + vehicle.brakeR) * 100);
   const saves = wingSaves(b);
   // each why is a sentence of its own, which names the setting and what is recommended for it, so that it can be read
   // apart from the others (the menu's setup card lists them)
   const fit = env.airDensity > 0 && saves >= SPREAD && surface === 'tarmac' && b.rear <= REAR_MOST;
-  const wing = !(env.airDensity > 0) ? 'No rear wing: there is no air here (0 kg/m³), so a wing gives no grip.'
-    : saves < SPREAD ? `No rear wing: in ${n3(env.airDensity)} kg/m³ of air a wing at half saves about ${pc(Math.max(0, saves))}, less than one run differs from the next.`
-    : surface !== 'tarmac' ? `No rear wing: on ${surface} one at half was no quicker in 9 runs a stage, and the car went off as often or more.`
-    : b.rear > REAR_MOST ? `No rear wing: one at half would put ${pc(b.rear)} more load on the rear wheels alone, and the car runs wide.`
-    : `The rear wing at half: on a sealed road it saves about ${pc(saves)} at ${v} m/s, if you use its grip in the corners.`;
-  const set = setUp ? `set for this gravity, ${n3(g)} m/s²` : `set for ${n3(vehicle.setupGravity)} m/s², not ${n3(g)}`;
+  // each says what is recommended and, in a clause, why: what the setting does here, not how that was found
+  // (recommend.ts's header and docs/notes/menu-recommend.md have the runs behind each)
+  const wing = !(env.airDensity > 0) ? 'No rear wing: with no air it does nothing.'
+    : saves < SPREAD ? 'No rear wing: the air is too thin for it to help.'
+    : surface !== 'tarmac' ? 'No rear wing: on loose ground it costs more on the straights than it gives in the corners.'
+    : b.rear > REAR_MOST ? 'No rear wing: in air this thick it presses the rear down so hard that the car runs wide.'
+    : `Rear wing at half: on a sealed road it is worth about ${pc(saves)} of the time, if you use its grip in the fast corners.`;
+  const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
     wing: fit ? HALF : -1, tune: { ...AS_BUILT },
     why: {
       wing,
-      ride: `The ride height as built, the centre of mass ${Math.round(vehicle.setups[surface].cgH * 100)} cm up: ${cm(1)} or ${cm(2)} cm higher or lower did not make both drivers quicker.`,
-      springs: setUp
-        ? `The springs as built, ${set}: a step or two softer or stiffer did not make both drivers quicker.`
-        : `The springs as built, ${set}: set the car up for this gravity first.`,
-      brakes: `The brakes as built, ${share}% of the braking at the front: ${pts(1)} or ${pts(2)} points either way did not make both drivers quicker.`,
-      diff: setUp
-        ? `The differentials as built, ${set}: tighter or looser did not make both drivers quicker.`
-        : `The differentials as built, ${set}: set the car up for this gravity first.`,
+      ride: 'Ride height as built: change it for a stage with many crests, or none.',
+      springs: setUp ? 'Springs as built: change them to suit how you drive.' : `Springs as built. ${elsewhere}`,
+      brakes: `Front brakes as built, ${share}% of the braking.`,
+      diff: setUp ? 'Differentials as built: change them to suit how you drive.' : `Differentials as built. ${elsewhere}`,
       gearing: b.gears > b.reach * 1.01
-        ? `The gearing as built: the last gear reaches ${Math.round(b.gears)} m/s, past the ${v} m/s the car reaches here, and no other helped both drivers.`
-        : `The gearing as built: the last gear tops out at ${Math.round(b.gears)} m/s, and shorter or longer did not make both drivers quicker.`,
+        ? `Gearing as built: the last gear reaches ${kmh(b.gears)} km/h, more than the ${kmh(b.reach)} km/h the car reaches here.`
+        : `Gearing as built: the last gear runs out at ${kmh(b.gears)} km/h.`,
     },
   };
 }
 
-const cm = (n: number): number => Math.round(n * TUNE_STEP.ride * 100);
-const pts = (n: number): number => Math.round(n * TUNE_STEP.brakes * 100);
+const kmh = (ms: number): number => Math.round(ms * 3.6);

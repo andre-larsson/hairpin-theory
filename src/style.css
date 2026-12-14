@@ -183,18 +183,15 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 /* the head: the back button at the upper left (since 2026-12-14, as the user asked: it was at the end of the line),
    then the game's name and the screen's title on a line; on the home the title is the game's name, with its line under
    it. The gaps are the parts' own margins, so that a back button that is not there leaves no room */
-#menu > .head { position: relative; display: grid; grid-template: "back game title" auto "sub sub sub" auto / auto auto minmax(0, 1fr); align-items: baseline; padding: 1.5rem 2.5rem 1rem; }
-#menu > .head > .game { grid-area: game; margin-right: 1rem; font-size: 1rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
+#menu > .head { position: relative; display: grid; grid-template: "back title" auto "sub sub" auto "path path" auto / auto minmax(0, 1fr); align-items: baseline; padding: 1.5rem 2.5rem 1rem; }
 #menu > .head > .title { grid-area: title; font-size: 2rem; line-height: 1; text-transform: uppercase; }
 #menu > .head > .sub { grid-area: sub; font-size: 1rem; color: var(--quiet); }
-#menu:is([data-screen="home"], [data-screen="first"]) > .head { grid-template: "back title" auto "sub sub" auto / auto minmax(0, 1fr); row-gap: 0.5rem; padding-top: 2.5rem; padding-bottom: 1.5rem; }
-#menu:is([data-screen="home"], [data-screen="first"]) > .head > .game { display: none; }
+#menu:is([data-screen="home"], [data-screen="first"]) > .head { row-gap: 0.5rem; padding-top: 2.5rem; padding-bottom: 1.5rem; }
 #menu:is([data-screen="home"], [data-screen="first"]) > .head > .title { font-size: 2.6rem; }
 /* a rally's path: its stages in order, a service between the loops, the finish; behind, now, ahead */
-#menu > .head { grid-template-areas: "back game title" "sub sub sub" "path path path"; }
 #menu > .head > .path { grid-area: path; display: flex; gap: 0.25rem; margin-top: 1rem; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 #menu > .head > .path > li { flex: 1 1 0; min-width: 5.5rem; max-width: 12rem; display: grid; align-content: start; gap: 0.15rem; padding-top: 0.5rem; border-top: 0.25rem solid var(--slate3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--quiet); white-space: nowrap; }
-#menu > .head > .path > li .name { overflow: hidden; text-overflow: ellipsis; }
+#menu > .head > .path > li .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu > .head > .path > li .time { font-variant-numeric: tabular-nums; color: var(--frost); }
 #menu > .head > .path > li.service, #menu > .head > .path > li.finish { flex: 0 0 auto; min-width: 4rem; }
 #menu > .head > .path > li.done { border-top-color: var(--frost); }
@@ -290,6 +287,14 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu .row.tile.pictured.focus .value { color: var(--lime); }
 #menu .row.tile:not(.focus):hover .value, #menu .row.tile.small:not(.focus):hover .label { color: var(--lime); }
 
+/* a card with more to read (a rally's stages, what a world is): wider, its table's last column free to wrap, and its
+   button kept in sight at its foot while the rest scrolls */
+#menu.wide > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 1fr) 28rem; }
+#menu.wide .card .table td:last-child { white-space: normal; }
+#menu.wide .card .picture { aspect-ratio: 21 / 9; }
+#menu .card .confirm { position: sticky; bottom: 0; }
+/* the options' rows have long names beside their gauges */
+#menu[data-screen="options"] > .body { grid-template-columns: minmax(0, 33rem) minmax(0, 1fr) 22rem; }
 /* the card: what is focused, its figure, its facts and a note */
 #menu .card { grid-area: 1 / 3; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 1.5rem; background: color-mix(in srgb, var(--slate) 88%, transparent); }
 /* a stage's route: as wide as the card, and as tall as its width makes it (route.css) */
@@ -340,7 +345,6 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
   #menu::before { display: none; }
   /* the game's name is left to the hub */
   #menu > .head, #menu:is([data-screen="home"], [data-screen="first"]) > .head { padding: 1.5rem 1rem 1rem; }
-  #menu > .head > .game { display: none; }
   #menu > .body { display: block; overflow-y: auto; padding: 0 1rem 1rem; }
   #menu .list, #menu .card { max-height: none; overflow: visible; }
   #menu .card { margin-top: 1rem; }

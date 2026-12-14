@@ -377,15 +377,15 @@ function boot(query: URLSearchParams): void {
     const frame = (title: string, rows: MenuRow[], card: Partial<Card>, enter: string): Screen => {
       // the keys that do something here: Esc, where Enter does not already go to the menu
       const keys: KeyHint[] = [...(rows.length > 1 ? [{ key: '↑ ↓', does: 'move' }] : []), ...(rows.some(x => x.steps) ? [{ key: '← →', does: 'change' }] : []),
-        { key: 'Enter', does: enter }, ...(enter === 'the menu' ? [] : [{ key: 'Esc', does: 'the menu' }])];
+        { key: 'Enter', does: enter }, ...(enter === 'menu' ? [] : [{ key: 'Esc', does: 'menu' }])];
       return {
         id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
-        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', path: rallyPath(r.def, r),
+        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', wide: kind === 'result', path: rallyPath(r.def, r),
       };
     };
     if (kind === 'tyres') {
       const t = Math.max(0, TYRES.findIndex(([s]) => s === tyres));
-      const notes = ['', 'Tyres made for another surface than the road grip it less by a tenth, and warm as their own compound does.',
+      const notes = ['', 'Tyres made for another surface than the road grip a tenth less.',
         `A spare weighs ${SPARE_MASS} kg. On a stage, with the car standing, F fits it in place of a flat tyre: ${SPARE_TIME / 60} minutes on the clock.`];
       return {
         screen: frame('Tyres', [row('start', `Start section ${r.loop + 1}`, '', { action: true }), row('tyres', 'Tyres', TYRES[t]![1], { steps: true }), row('spares', 'Spares', SPARES[spares] ?? '', { steps: true })],
@@ -409,7 +409,7 @@ function boot(query: URLSearchParams): void {
     const st = rallyStandings(r);
     return {
       screen: frame('Result', [row('menu', 'Back to the menu', '', { action: true })],
-        { title: r.def.name, sub: `${formatTime(rallyTime(r))} · ${ordinal(st.findIndex(x => x.you) + 1)} of ${st.length}`, table: resultTable(r), note: resultNote }, 'the menu'),
+        { title: r.def.name, sub: `${formatTime(rallyTime(r))} · ${ordinal(st.findIndex(x => x.you) + 1)} of ${st.length}`, table: resultTable(r), note: resultNote }, 'menu'),
       step: () => {}, act: () => { rally = null; showMenu(); },
     };
   };

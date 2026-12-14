@@ -83,7 +83,11 @@ test('the home: its tiles, what the keys do over them, and that they choose on E
   const second = keys(r, ['down', 'enter']).s;
   assert.equal(second.screen, 'hub'); assert.equal(second.choice.rally, RALLIES[1]!.id); assert.equal(screen(second).title, 'Rally'); assert.equal(focused(second).id, 'start');
   assert.deepEqual(keys(second, ['enter']).acts, ['drive']);
-  const out = pressMenu(second, 'back', idle).state;
+  // Esc on a rally goes back to the rallies, on it; Esc there to the home, with the rally that Enter kept
+  const list = pressMenu(second, 'back', idle).state;
+  assert.equal(list.screen, 'event'); assert.equal(focused(list).id, 'rally:' + RALLIES[1]!.id);
+  assert.equal(keys(r, ['down', 'back']).s.choice.rally, '', 'a rally that was only looked at is not kept');
+  const out = pressMenu(list, 'back', idle).state;
   assert.equal(out.screen, 'home'); assert.equal(out.choice.rally, RALLIES[1]!.id, 'what was set before driving is kept'); assert.equal(screen(out).rows[0]!.value, RALLIES[1]!.name);
   // with a rally chosen, the tile opens on it; the time trial puts the time trial's stage back
   assert.equal(focused(tile(out, 'rally')).id, 'rally:' + RALLIES[1]!.id);
@@ -111,7 +115,15 @@ test('a first visit: one tile that drives the sprint, and the way to the home, w
 
 test('what is driven: its rows, START first, and the pause over a run', () => {
   const s = hubOf(openMenu(FIRST_CHOICE, false)), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day', 'Mode']);
+  assert.deepEqual(v.rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day']);
+  // a row is there only where there is something to choose (the user, 2026-12-14): on the Moon no weather, one car
+  // (its row stays, with no ◂ ▸ and why), and on LHS 1140 b no hour
+  const moonRows = screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false))).rows;
+  assert.deepEqual(moonRows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Time of day']);
+  assert.equal(moonRows.find(r => r.id === 'car')!.steps, false); assert.ok(v.rows.find(r => r.id === 'car')!.steps);
+  assert.match(screen(to(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false)), 'car')).card.note, /burn fuel/);
+  assert.deepEqual(screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'lhs1140b', car: 'electric' }, false))).rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists']);
+  assert.ok(v.rows.every(r => !r.off), 'nothing is struck');
   assert.equal(v.rows[v.focus]!.id, 'start'); assert.ok(v.rows[v.focus]!.action); assert.equal(v.card.title, 'NORTH CUT');
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']);
   // its card is the briefing: the route's stage, the car, the best time, the world in figures and, in a line, how it
@@ -122,16 +134,16 @@ test('what is driven: its rows, START first, and the pause over a run', () => {
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, gravity: 5 }, false))).card.lines.length, 1);
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', stage: COURSES.indexOf(DOME_STAGES[0]!) }, false))).card.lines.length, 1);
   // ↑ ↓ go round past the ends
-  assert.equal(focused(keys(s, ['up']).s).id, 'mode'); assert.equal(focused(keys(s, down(9)).s).id, 'start');
+  assert.equal(focused(keys(s, ['up']).s).id, 'hour'); assert.equal(focused(keys(s, down(8)).s).id, 'start');
   // a run paused behind the menu: the pause, on RESUME; Esc goes back to it as it was
   const p = openMenu(FIRST_CHOICE, true), w = screen(p, busy);
   assert.equal(w.id, 'pause'); assert.deepEqual(w.rows.map(r => r.id), ['resume', 'restart', 'assists', 'options', 'home']); assert.equal(w.rows[w.focus]!.id, 'resume'); assert.ok(w.back);
   assert.equal(w.card.title, 'NORTH CUT'); assert.equal(w.tiles, false);
   assert.deepEqual(keys(p, ['enter'], busy).acts, ['resume']); assert.deepEqual(keys(p, ['back'], busy).acts, ['back']);
   assert.deepEqual(keys(p, ['down', 'enter'], busy).acts, ['restart']);
-  // a rally's stage is driven once: the row is struck, says why, and asks nothing
-  const once: MenuContext = { ...busy, norestart: 'A stage of a rally is driven once.' }, struck = keys(p, ['down'], once).s;
-  assert.equal(focused(struck, once).off, once.norestart); assert.equal(screen(struck, once).card.note, once.norestart); assert.deepEqual(keys(struck, ['enter'], once).acts, []);
+  // a rally's stage is driven once: there is no row to start it again
+  const once: MenuContext = { ...busy, norestart: 'A stage of a rally is driven once.' };
+  assert.deepEqual(screen(p, once).rows.map(r => r.id), ['resume', 'assists', 'options', 'home']);
   // the assists and the options open over the run and come back to their rows
   for (const id of ['assists', 'options'] as const) {
     const o = keys(to(p, id, busy), ['enter'], busy).s;
@@ -178,7 +190,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   const v = screen(s), open = [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES];
   assert.equal(v.id, 'stage');
   assert.equal(v.rows.length, 3 + open.length + LAND_STAGES.filter(d => d.world === 'moon').length + DOME_STAGES.length + 1 + 3);
-  assert.deepEqual([...new Set(v.rows.slice(3).map(r => r.label))], ['Stage', 'On the Moon', 'Under a dome', 'Your own', 'Test track']);
+  assert.deepEqual([...new Set(v.rows.filter(r => r.size === 'tile').map(r => r.label))], ['', 'Only on the Moon', 'Under a dome', 'Your own', 'Test track']);
   assert.equal(v.rows[v.focus]!.value, 'NORTH CUT'); assert.ok(v.rows[v.focus]!.current);
   // (the tiles stand two by two: down from the first is the third)
   s = keys(s, ['down']).s;
@@ -197,14 +209,14 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.match(screen(sprint).rows.find(r => r.id === 'course:north-cut')!.detail, /^2\.2 km/); assert.match(screen(sprint).rows.find(r => r.id === 'course:crater-ring')!.detail, /^2\.6 km/);
   assert.match(screen(sprint).footer, /NORTH CUT SPRINT · 2\.2 km/);
   assert.equal(keys(sprint, ['back']).s.choice.short, false);
-  // the test tracks, at the foot of the list, on the ground that the row above the list steps through
-  const ground = keys(hub, ['enter', 'up', 'right', 'right', 'enter']).s;
-  assert.equal(focused(ground).id, 'ground'); assert.equal(focused(ground).value, 'Regolith', 'this hub is on the Moon, whose loose ground is regolith'); assert.equal(ground.choice.ground, 'gravel');
-  const strip = keys(ground, ['down', 'down', 'down', 'down', 'down', 'down', 'left']).s;
+  // the test tracks, at the foot of the list, on the ground that the row over them steps through
+  const ground = keys(hub, ['enter', 'down', 'down', 'down', 'down', 'down', 'enter']).s;
+  assert.equal(focused(ground).id, 'ground'); assert.equal(focused(ground).value, 'regolith', 'this hub is on the Moon, whose loose ground is regolith'); assert.equal(ground.choice.ground, 'gravel');
+  const strip = keys(ground, ['down']).s;
   assert.equal(focused(strip).id, 'test:strip'); assert.ok(focused(strip).current); assert.equal(resolve(strip.choice).def.id, 'test-strip-gravel');
   assert.match(focused(strip).detail, /^1\.2 km · regolith/); assert.match(screen(strip).card.note, /100 km\/h/); assert.match(screen(strip).footer, /STRAIGHT · 1\.2 km of regolith/);
   // a stage chosen after it leaves the test track
-  assert.equal(resolve(keys(strip, ['up']).s.choice).def.test, undefined);
+  assert.equal(resolve(keys(strip, ['up', 'up']).s.choice).def.test, undefined);
   // the lab, from the home: a part off, said on its tile, kept in the choice and in its address
   const lab = keys(to(openMenu(FIRST_CHOICE, false), 'lab'), ['enter', 'left']).s;
   assert.equal(lab.screen, 'lab'); assert.equal(focused(lab).id, 'damage'); assert.equal(focused(lab).value, 'Off'); assert.equal(lab.choice.lab, 'damage');
@@ -215,19 +227,15 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(keys(back, ['back']).s.choice.reverse, false);
   // under a dome every car runs: the note says so
   const dome = keys(hub, ['enter', 'down', 'down', 'down', 'right']).s;
-  assert.equal(resolve(dome.choice).def.id, 'crater-ring'); assert.match(screen(dome).card.note, /every car runs/);
-  // the cars on the Moon: three struck with the reason; moving to one chooses nothing and the card says why
-  let car = keys(to(openMenu(moon, false), 'car'), ['enter']).s;
-  const cars = screen(car);
-  // the four as built, and nothing under them: the user asked on 2026-12-14 for no car of the driver's own
-  assert.deepEqual(cars.rows.map(r => r.id), VEHICLES.map(x => 'car:' + x.id));
-  assert.deepEqual(cars.rows.map(r => !!r.off), VEHICLES.map(x => x.id !== 'electric'));
+  assert.equal(resolve(dome.choice).def.id, 'crater-ring'); assert.match(screen(dome).card.note, /Every car runs/);
+  // the cars on the Moon: the one that runs there, and the card says once why the others are not there
+  const car = keys(to(openMenu(moon, false), 'car'), ['enter']).s, cars = screen(car);
+  assert.deepEqual(cars.rows.map(r => r.id), ['car:electric']); assert.ok(cars.rows.every(r => !r.off));
   assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
-  // from the last, down goes round to the first
-  car = keys(car, ['down']).s;
-  assert.equal(focused(car).id, 'car:rally-car'); assert.equal(car.choice.car, 'electric');
-  assert.match(screen(car).card.note, /oxygen/);
-  assert.equal(keys(car, ['enter']).s.screen, 'car', 'Enter on what cannot be chosen does nothing');
+  assert.match(cars.card.note, /oxygen/); assert.match(cars.card.note, /Under a dome they all run/);
+  // on Earth the four as built, and nothing is said of the air
+  assert.deepEqual(screen(keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s).rows.map(r => r.id), VEHICLES.map(x => 'car:' + x.id));
+  assert.equal(screen(keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s).card.note, '');
   // the car's card: power, mass and power per tonne, each with a bar against the largest of the four
   const earth = keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s, facts = screen(earth).card.facts;
   assert.deepEqual(facts.map(f => f.label), ['Power', 'Mass', 'Per tonne']);
@@ -236,30 +244,37 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(Math.max(...VEHICLES.map((_, i) => screen(keys(earth, down(i)).s).card.facts[1]!.share!)), 1);
 });
 
-test('the event: a rally keeps the time trial\'s stage for when it comes back; the stage of the day is today\'s, and its stage row is struck', () => {
+test('the event: a rally keeps the time trial\'s stage for when it comes back; the stage of the day is today\'s, and has no row for its stage', () => {
   // from a time trial on a stage the other way: the home's Rally tile, its list (the rallies alone), and on to its hub
   const trial = { ...FIRST_CHOICE, stage: 2, reverse: true };
   let s = tile(openMenu(trial, false), 'rally');
   const v = screen(s);
   assert.equal(v.title, 'Rally'); assert.deepEqual(v.rows.map(r => r.id), RALLIES.map(x => 'rally:' + x.id));
   assert.equal(s.choice.rally, RALLIES[0]!.id); assert.equal(s.choice.reverse, false);
-  assert.ok(v.card.lines.length === 1 + RALLIES[0]!.loops.length && v.card.lines[0] === RALLIES[0]!.about && v.card.facts.some(f => f.label === 'Rivals'));
+  // its card: what it is, and each stage in order, the service between the sections among them
+  assert.equal(v.card.sub, RALLIES[0]!.about); assert.ok(v.card.facts.some(f => f.label === 'Rivals')); assert.ok(v.wide);
+  assert.deepEqual(v.card.table.map(t => t.cells[0]), ['1 · NORTH CUT', '2 · MILL RACE', 'Service · 30 min', '3 · RIDGE ROAD', '4 · SWITCHBACKS']);
+  assert.deepEqual(v.card.table[0]!.cells, ['1 · NORTH CUT', '6.4 km · gravel']);
   s = keys(s, ['enter']).s;
-  // a rally's hub has a row for which rally: ← → step through them, Enter opens their list and Enter there comes back
-  assert.deepEqual(screen(s).rows.map(r => r.label), ['Start', 'Rally', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day']);
-  const row = to(s, 'event');
-  assert.equal(focused(row).value, RALLIES[0]!.name); assert.equal(keys(row, ['right']).s.choice.rally, RALLIES[1]!.id); assert.equal(keys(row, ['left']).s.choice.rally, RALLIES[RALLIES.length - 1]!.id);
-  const listed = keys(row, ['enter', 'down', 'enter']).s;
-  assert.equal(listed.screen, 'hub'); assert.equal(focused(listed).id, 'event'); assert.equal(listed.choice.rally, RALLIES[1]!.id);
-  // back on the home, Time trial is the time trial as it was left; its hub has no such row
-  const free = tile(keys(s, ['back']).s, 'free');
+  // what is driven of a rally: what can be set, and nothing that the rally fixes or the list chose (the user, 2026-12-14)
+  assert.deepEqual(screen(s).rows.map(r => r.label), ['Start rally', 'Stages', 'Car', 'Setup', 'Assists']);
+  assert.deepEqual(screen(s).card, v.card, 'the same card as on the list'); assert.deepEqual(screen(s).path, []);
+  // a rally on five worlds says where and in what each stage is, and its one car is a row that does not step
+  const tour = keys(tile(openMenu(trial, false), 'rally'), ['down', 'down', 'enter']).s, tv = screen(tour);
+  assert.equal(tour.choice.rally, 'five-worlds'); assert.equal(tv.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.equal(tv.rows.find(r => r.id === 'car')!.steps, false);
+  assert.deepEqual(tv.card.table.map(t => t.cells[1] ?? ''), ['6.4 km · gravel · Earth · rain', '1.8 km · regolith · Moon', '5.6 km · dust · Mars · dust storm', '', '2.1 km · sand · Titan', '7.2 km · tarmac · LHS 1140 b']);
+  assert.equal(tv.card.facts.find(f => f.label === 'Where')!.value, '5 worlds'); assert.match(tv.footer, /^FIVE WORLDS · 5 stages · 5 worlds · ELECTRIC$/);
+  // a rally fixes its world, its weather and its hour: what the time trial had of them does not reach it
+  const far = keys(tile(openMenu({ ...trial, world: 'mars', car: 'electric', weather: 'dust', hour: 'night' }, false), 'rally'), ['enter']).s;
+  assert.deepEqual(screen(far).card.table, screen(s).card.table); assert.equal(resolve(far.choice).home.id, 'earth'); assert.deepEqual(resolve(far.choice).conditions, { weather: 'clear', hour: 'day' });
+  // back on the home, Time trial is the time trial as it was left
+  const free = tile(keys(s, ['back', 'back']).s, 'free');
   assert.deepEqual([free.choice.rally, free.choice.stage, free.choice.reverse], ['', 2, true]); assert.ok(!screen(free).rows.some(r => r.id === 'event'));
   // the stage of the day
   const day = tile(openMenu(FIRST_CHOICE, false), 'day');
   assert.equal(day.choice.day, '2026-12-08'); assert.ok(!screen(day).rows.some(r => r.id === 'event'));
-  const st = to(day, 'stage');
-  assert.match(focused(st).off, /same for everyone/); assert.equal(screen(st).card.note, focused(st).off);
-  assert.equal(keys(st, ['enter']).s.screen, 'hub', 'Enter on a struck row does nothing');
+  // the day's stage is one stage: no row asks for it, and the card says which it is
+  assert.ok(!screen(day).rows.some(r => r.id === 'stage')); assert.equal(screen(day).card.title, resolve(day.choice).def.name);
   // a rally's stages are there to read: moving chooses nothing
   const rally = keys(to(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false), 'stage'), ['enter']).s, rv = screen(rally);
   assert.equal(rv.rows.length, RALLIES[0]!.loops.flat().length);
@@ -315,7 +330,7 @@ test('the cards say each thing once: a world\'s on the map, a stage\'s with its 
     let s = keys(to(openMenu(FIRST_CHOICE, false), 'world'), ['enter']).s;
     for (let i = 0; i < 6 && screen(s).chart!.focus !== id; i++) s = pressMenu(s, id === 'custom' ? 'up' : 'right', idle).state;
     const card = screen(s).card, labels = card.facts.map(f => f.label);
-    assert.deepEqual(labels, id === 'custom' ? ['Gravity', 'Air', 'By day', 'Ground', 'Cars'] : ['Distance', 'Gravity', 'Air', 'By day', 'Ground', 'Cars'], id);
+    assert.deepEqual(labels, id === 'custom' ? ['Gravity', 'Air', 'By day', 'Ground', 'Cars'] : ['Distance', 'Gravity', 'Air', 'By day', 'Cars'], id);
     assert.ok(card.sub && !card.facts.some(f => f.value === card.sub), `${id}: what it is, once`);
     assert.match(card.note, /^Corners /, id);
   }
@@ -340,9 +355,8 @@ test('the setup: a new visit\'s choice is the recommendation, which follows the 
   // the setup's screen: a steep wing makes it your own, and it stays so on another world: on the Moon, where with no
   // air a wing does nothing and cannot be the recommendation
   let u = keys(to(openMenu(FIRST_CHOICE, false, true), 'setup'), ['enter']).s;
-  assert.deepEqual(screen(u).rows.filter(r => r.group).map(r => r.group), ['The car on Earth', 'Aero', 'Setup']);
-  assert.match(focused(keys(u, ['down']).s).off, /built for Earth/, 'on Earth there is no other gravity to set the car up for');
-  u = keys(u, ['down', 'down', 'right', 'right', 'right', 'right']).s;
+  assert.deepEqual(screen(u).rows.filter(r => r.group).map(r => r.group), ['Aero', 'Setup'], 'on Earth there is no other gravity to set the car up for, and no row');
+  u = keys(u, ['down', 'right', 'right', 'right', 'right']).s;
   assert.equal(focused(u).id, 'wing'); assert.equal(u.choice.wing, 1, 'the gauge stops at its end'); assert.equal(u.preset, 'own');
   u = keys(u, ['enter']).s;
   assert.equal(u.screen, 'hub'); assert.equal(focused(u).value, 'Your own');
@@ -356,7 +370,7 @@ test('the setup: a new visit\'s choice is the recommendation, which follows the 
   assert.deepEqual(set(all[2]!.choice), [-1, 0, 0, 0, 0, 0]);
   assert.equal(all[3]!.choice.wing, 1);
   // the wing's gauge: four steps, None as built, from a setting between steps to the next step that way
-  const w = keys(to(openMenu(named, false), 'setup'), ['enter', 'down', 'down']).s;
+  const w = keys(to(openMenu(named, false), 'setup'), ['enter', 'down']).s;
   assert.equal(focused(w).id, 'wing'); assert.deepEqual(focused(w).gauge, { steps: 4, at: -1, built: 0 });
   assert.equal(pressMenu(w, 'right', idle).state.choice.wing, 1); assert.equal(pressMenu(w, 'left', idle).state.choice.wing, 0.5);
   // a click on a setting's row steps it, and the setup screen stays open
@@ -370,7 +384,7 @@ test('the setup\'s cards: what being set up for the gravity changes on the car, 
   const preset = screen(s).card, rec = recommendationOf(s.choice);
   assert.equal(preset.title, 'Recommended for the Moon');
   assert.deepEqual(preset.lines, [rec.why.wing, ...TUNE_KEYS.map(k => rec.why[k])]);
-  ['rear wing', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(preset.lines[i]!.toLowerCase().startsWith('the ' + name) || preset.lines[i]!.toLowerCase().startsWith('no ' + name), preset.lines[i]));
+  ['rear wing', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(new RegExp('^(no |front )?' + name).test(preset.lines[i]!.toLowerCase()), preset.lines[i]));
   // the set up row: as on Earth and for the Moon, by the gravity's share and its square root (vehicle.ts: setUpFor)
   const g = keys(s, ['down']).s, card = screen(g).card, r = 1.62 / 9.81, num = (cell: string): number => +cell.replace(/[^\d.]/g, '');
   assert.equal(focused(g).id, 'gravity'); assert.deepEqual(card.table[0]!.cells, ['', 'As on Earth', 'For the Moon']);
@@ -411,7 +425,7 @@ test('a stage of your own: Enter on it opens its screen; its changes are kept, b
 
 test('the camera\'s shake: a setting under the choice, by quarters from none to half as much again, which the choice and Esc leave alone', () => {
   const s = to(openMenu(FIRST_CHOICE, false), 'shake'), row = focused(s);
-  assert.equal(row.label, 'Shake'); assert.equal(row.group, ''); assert.equal(row.value, '100%'); assert.ok(row.steps);
+  assert.equal(row.label, 'Camera shake'); assert.equal(row.group, ''); assert.equal(row.value, '100%'); assert.ok(row.steps);
   assert.deepEqual(row.gauge, { steps: 7, at: 4, built: 4 });
   assert.match(screen(s).card.note, /shakes the picture/);
   // → to the end, where it stays; ← to Off, where it stays; Enter and a click do what → does
@@ -438,9 +452,9 @@ test('the camera\'s shake: a setting under the choice, by quarters from none to 
 
 test('the field of view: a setting under the choice, on a slider by the degree from 40° to 80°, apart from the shake, which the choice and Esc leave alone', () => {
   const s = to(openMenu(FIRST_CHOICE, false), 'fov'), row = focused(s);
-  assert.equal(row.label, 'FOV'); assert.equal(row.group, 'Camera'); assert.equal(row.value, '60°'); assert.ok(row.steps);
+  assert.equal(row.label, 'Field of view'); assert.equal(row.group, 'Camera'); assert.equal(row.value, '60°'); assert.ok(row.steps);
   assert.deepEqual(row.gauge, { steps: 41, at: 20, built: 20, slider: true });
-  assert.match(screen(s).card.note, /field of view/);
+  assert.match(screen(s).card.note, /chase camera/);
   // the shake's row under it, in the same group
   assert.equal(screen(s).rows[screen(s).focus + 1]!.id, 'shake');
   // → to the end, where it stays; ← to the other end, where it stays; Enter and a click do what → does
@@ -499,12 +513,12 @@ test('the result of a time trial: the time as its title, each split against the 
   const s = openMenu(FIRST_CHOICE, false, false, DEFAULT_PREFS, 'result'), v = screen(s, ctx);
   assert.equal(v.id, 'result'); assert.equal(v.title, '250.5'); assert.equal(v.sub, 'A new best · −1.5'); assert.ok(v.back);
   assert.deepEqual(v.rows.map(r => r.id), ['retry', 'next', 'replay', 'home']); assert.equal(v.rows[v.focus]!.id, 'retry'); assert.ok(v.rows[0]!.action);
-  assert.deepEqual(v.card.facts, [{ label: 'Time', value: '250.5' }, { label: 'Penalties in it', value: '5 s' }, { label: 'The best before', value: '252.0' }]);
+  assert.deepEqual(v.card.facts, [{ label: 'Time', value: '250.5' }, { label: 'Penalties', value: '5 s' }, { label: 'Previous best', value: '252.0' }]);
   // 80 − 81.5, 170.25 − 169, 250.5 − 252
   assert.deepEqual(v.card.table.map(r => r.cells), [['', 'Time', 'Best'], ['Split 1', '80.0', '−1.5'], ['Split 2', '170.3', '+1.3'], ['Finish', '250.5', '−1.5'], ['Standings'], ['1 · A. RIVAL', '249.0', ''], ['2 · YOU', '250.5', '']]);
   assert.deepEqual(v.card.table.map(r => r.mark), [false, false, false, false, false, false, true]);
   // slower than the best; a first time; a best from before splits were kept; a run that keeps none
-  assert.equal(screen(s, { ...idle, finish: { ...fin, time: 255, fresh: false } }).sub, '+3.0 on the best, 252.0');
+  assert.equal(screen(s, { ...idle, finish: { ...fin, time: 255, fresh: false } }).sub, '+3.0 off your best, 252.0');
   const first = screen(s, { ...idle, finish: { ...fin, was: null } });
   assert.equal(first.sub, 'A first best time'); assert.deepEqual(first.card.table.slice(0, 3).map(r => r.cells), [['Split 1', '80.0'], ['Split 2', '170.3'], ['Finish', '250.5']]);
   const old = screen(s, { ...idle, finish: { ...fin, was: { time: 252, splits: [] } } });
@@ -525,11 +539,9 @@ test('the result of a time trial: the time as its title, each split against the 
   assert.equal(titan.land, LAND_STAGES.find(d => d.world === 'titan')!.id);
   const track = screen(openMenu({ ...FIRST_CHOICE, test: 'strip' }, false, false, DEFAULT_PREFS, 'result'), ctx).rows[1]!;
   assert.equal(track.off, ''); assert.equal(pressMenu(pressMenu(openMenu({ ...FIRST_CHOICE, test: 'strip' }, false, false, DEFAULT_PREFS, 'result'), 'down', ctx).state, 'enter', ctx).state.choice.test, 'jumps');
-  // the stage of the day and a stage of the driver's own have none after them: the row is struck and Enter does nothing
-  for (const one of [{ ...FIRST_CHOICE, day: '2026-12-08' }, { ...FIRST_CHOICE, track: 'gravel' as const }]) {
-    const d = pressMenu(openMenu(one, false, false, DEFAULT_PREFS, 'result'), 'down', ctx).state;
-    assert.ok(focused(d, ctx).off); assert.equal(pressMenu(d, 'enter', ctx).act, 'none'); assert.ok(sameChoice(pressMenu(d, 'enter', ctx).state.choice, one));
-  }
+  // the stage of the day and a stage of the driver's own have none after them, and no row for one
+  for (const one of [{ ...FIRST_CHOICE, day: '2026-12-08' }, { ...FIRST_CHOICE, track: 'gravel' as const }])
+    assert.deepEqual(screen(openMenu(one, false, false, DEFAULT_PREFS, 'result'), ctx).rows.map(r => r.id), ['retry', 'replay', 'home']);
   // Main menu is one way: the home, with nothing under it
   const home = keys(s, ['up', 'enter'], ctx).s;
   assert.equal(home.screen, 'home'); assert.equal(home.opened.length, 0); assert.equal(pressMenu(home, 'back', ctx).act, 'none');
@@ -563,10 +575,9 @@ test('the result of a lesson: the verdict as its title, and Retry, Next lesson, 
   assert.equal(screen(next.state, won).title, LESSONS[1]!.name);
   const go = pressMenu(next.state, 'enter', won);
   assert.equal(go.act, 'lesson'); assert.equal(go.lesson, LESSONS[1]!.id);
-  // after the last lesson there is none: the row is struck, and Retry is the action though it passed
+  // after the last lesson there is none: no row for one, and Retry is the action though it passed
   const end = screen(s, ctx(last.id, true));
-  assert.ok(end.rows[1]!.off); assert.deepEqual(end.rows.map(r => r.action), [true, false, false, false]);
-  assert.equal(pressMenu(pressMenu(s, 'down', ctx(last.id, true)).state, 'enter', ctx(last.id, true)).act, 'none');
+  assert.deepEqual(end.rows.map(r => r.id), ['retry', 'school', 'home']); assert.deepEqual(end.rows.map(r => r.action), [true, false, false]);
   // the school's list, on the lesson, over the home with nothing under that; Esc there is the home
   const school = keys(s, ['down', 'down', 'enter'], won).s;
   assert.equal(school.screen, 'school'); assert.equal(focused(school, won).id, first.id); assert.deepEqual(school.opened.map(o => o.screen), ['home']);
@@ -617,20 +628,22 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
 test('a time trial\'s stages are tiles, each with the picture of its course on the world chosen; there is a picture for each, and the domes say what they are', () => {
   const st = keys(to(openMenu(FIRST_CHOICE, false), 'stage'), ['enter']).s, v = screen(st);
   assert.ok(v.tiles); assert.equal(focused(st).id, 'course:north-cut'); assert.equal(focused(st).picture, 'north-cut.earth'); assert.equal(v.card.picture, undefined);
-  assert.deepEqual(v.rows.slice(0, 3).map(r => [r.id, r.size]), [['direction', 'small'], ['length', 'small'], ['ground', 'small']]);
-  assert.ok(v.rows.slice(3).every(r => r.size === 'tile')); assert.ok(v.rows.every(r => !r.group));
+  // how they are driven over them; the test tracks last, under what they are made of
+  assert.deepEqual(v.rows.filter(r => r.size === 'small').map(r => r.id), ['direction', 'length', 'ground']);
+  assert.deepEqual(v.rows.slice(-4).map(r => r.id), ['ground', 'test:strip', 'test:jumps', 'test:open']);
+  assert.ok(v.rows.every(r => r.size === 'tile' || r.size === 'small')); assert.ok(v.rows.every(r => !r.group));
   // what each is, on its tile: the two under a dome say so
   assert.deepEqual(v.rows.filter(r => r.label === 'Under a dome').map(r => r.value), DOME_STAGES.map(d => d.name));
   assert.deepEqual(v.rows.filter(r => r.label === 'Test track').length, 3); assert.equal(v.rows.find(r => r.id === 'own')!.picture, undefined);
   // the keys move in two directions and choose as they go; Enter on the small tiles changes how the stages are driven
   const right = keys(st, ['right']).s, down = keys(st, ['down']).s;
-  assert.equal(focused(right).id, v.rows[4]!.id); assert.equal(resolve(right.choice).def.id, v.rows[4]!.id.slice(7)); assert.equal(focused(down).id, v.rows[5]!.id);
+  assert.equal(focused(right).id, v.rows[3]!.id); assert.equal(resolve(right.choice).def.id, v.rows[3]!.id.slice(7)); assert.equal(focused(down).id, v.rows[4]!.id);
   const up = keys(st, ['up']).s;
   assert.equal(focused(up).id, 'direction'); assert.equal(focused(keys(up, ['right']).s).id, 'length'); assert.equal(keys(up, ['right']).s.choice.reverse, false);
   assert.equal(keys(up, ['enter']).s.choice.reverse, true); assert.equal(keys(up, ['enter']).s.screen, 'stage');
   // on another world the pictures are that world's, and a landform's its own
   const moon = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'stage'), ['enter']).s, mv = screen(moon);
-  assert.equal(focused(moon).picture, 'north-cut.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.picture, 'crater-rim.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.label, 'On the Moon');
+  assert.equal(focused(moon).picture, 'north-cut.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.picture, 'crater-rim.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.label, 'Only on the Moon');
   for (const c of [{ ...FIRST_CHOICE, reverse: true }, { ...FIRST_CHOICE, short: true }, { ...FIRST_CHOICE, short: true, reverse: true }]) assert.equal(pictureOf(resolve(c).def, 'mars'), 'north-cut.mars', resolve(c).def.id);
   assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, world: 'moon', land: 'crater-rim' }).def, 'titan'), 'crater-rim.moon');
   assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, test: 'strip' }).def, 'earth'), ''); assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, track: 'gravel' }).def, 'earth'), '');
@@ -686,13 +699,14 @@ test('the cars: the four as built and no car of the driver\'s own (the user\'s w
   assert.deepEqual([keys(built, ['right']).s.choice.power, focused(keys(built, ['right']).s).value], [1, VEHICLES[1]!.name]);
 });
 
-test('a struck row does not step, a number between the steps goes to the step past it, and more air on a world with none is not a custom world', () => {
-  // on Earth there is nothing to set the car up for: the row is struck, and ← →, a click and the keys leave it
-  const setup = keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter', 'down']).s;
-  assert.equal(focused(setup).id, 'gravity'); assert.ok(focused(setup).off); assert.equal(focused(setup).steps, false);
-  for (const k of ['left', 'right'] as const) assert.equal(pressMenu(setup, k, idle).state.choice.setUp, FIRST_CHOICE.setUp);
-  assert.equal(clickMenu(setup, screen(setup).focus, 0, idle).state.choice.setUp, FIRST_CHOICE.setUp);
-  assert.equal(resolve(pressMenu(setup, 'left', idle).state.choice).key, resolve(FIRST_CHOICE).key, 'the best time stays under its key');
+test('a row with nothing to choose is not there, a number between the steps goes to the step past it, and more air on a world with none is not a custom world', () => {
+  // on Earth there is nothing to set the car up for: no row, and so nothing that changes the best time's key; on
+  // the Moon there is, and it steps
+  const setup = keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter']).s;
+  assert.ok(!screen(setup).rows.some(r => r.id === 'gravity')); assert.ok(screen(setup).rows.every(r => !r.off));
+  const lunar = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'setup'), ['enter', 'down']).s;
+  assert.equal(focused(lunar).id, 'gravity'); assert.equal(focused(lunar).value, 'The Moon'); assert.ok(focused(lunar).steps);
+  assert.equal(pressMenu(lunar, 'right', idle).state.choice.setUp, false); assert.equal(focused(pressMenu(lunar, 'right', idle).state).value, 'Earth');
   // an address's ?gravity=4.2 is between 3.5 and 5: → is more and ← less
   const world: Choice = { ...FIRST_CHOICE, world: 'mars', car: 'electric', gravity: 4.2 };
   const custom = keys(to(openMenu(world, false), 'world'), ['enter', 'enter', 'down']).s;
@@ -718,12 +732,12 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   assert.equal(v.id, 'school'); assert.equal(v.title, 'Driving school'); assert.deepEqual(v.rows.map(r => r.id), LESSONS.map(l => l.id));
   assert.equal(v.rows[0]!.value, 'Passed · 5.2 s'); assert.equal(v.rows[1]!.value, 'Not passed'); assert.equal(v.rows[v.focus]!.id, 'braking');
   assert.equal(v.card.title, 'STOP IN THE BOX'); assert.match(v.card.sub, /^STRAIGHT · Earth/); assert.deepEqual(v.card.lines, [LESSONS[1]!.task, LESSONS[1]!.tip]);
-  assert.deepEqual(v.card.facts, [{ label: 'Bar', value: '33.0 s' }, { label: 'Best', value: 'Not passed yet' }]);
+  assert.deepEqual(v.card.facts, [{ label: 'Target', value: '33.0 s' }, { label: 'Best', value: 'Not passed yet' }]);
   // Enter opens the lesson's screen: its name, what it asks, how it is judged and the tip, Start lesson and All lessons
   const r = pressMenu(s, 'enter', passed), b = screen(r.state, passed);
   assert.equal(r.act, 'none'); assert.equal(b.id, 'lesson'); assert.equal(b.title, 'STOP IN THE BOX'); assert.equal(b.sub, `Driving school · lesson 2 of ${LESSONS.length}`); assert.ok(b.back);
   assert.deepEqual(b.rows.map(x => x.id), ['start', 'lessons']); assert.equal(b.rows[b.focus]!.id, 'start'); assert.ok(b.rows[0]!.action);
-  assert.equal(b.card.lines.length, 3); assert.equal(b.card.lines[0], LESSONS[1]!.task); assert.match(b.card.lines[1]!, /at rest with all of it inside the lime box/); assert.equal(b.card.lines[2], LESSONS[1]!.tip);
+  assert.equal(b.card.lines.length, 3); assert.equal(b.card.lines[0], LESSONS[1]!.task); assert.match(b.card.lines[1]!, /stands still with all of it inside the lime box/); assert.equal(b.card.lines[2], LESSONS[1]!.tip);
   assert.deepEqual(b.card.facts, v.card.facts);
   const go = pressMenu(r.state, 'enter', passed);
   assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'braking'); assert.equal(go.state.choice, s.choice, 'the choice is as it was');
@@ -753,7 +767,8 @@ test('a best time on a card says which assists it was set with, where that is kn
 test('practice: its tile opens what is driven as practice, Time trial against the clock; paused, the setup, which is kept for the run', () => {
   const home = openMenu(FIRST_CHOICE, false), p = tile(home, 'practice');
   assert.equal(p.choice.practice, true); assert.equal(screen(p).title, 'Practice'); assert.equal(focused(p).id, 'start');
-  assert.equal(screen(p).rows.find(r => r.id === 'mode')!.value, 'Practice');
+  // the tile chose it: no row asks again (until 2026-12-14 a Mode row did)
+  assert.ok(!screen(p).rows.some(r => r.id === 'mode')); assert.ok(!screen(tile(home, 'free')).rows.some(r => r.id === 'mode'));
   // no best time is said for it: not on its card, nor on the home's tile that drives it
   const timed: MenuContext = { ...idle, best: () => '04:12.3' };
   assert.deepEqual(screen(p, timed).card.facts.map(f => f.label), ['Car']);

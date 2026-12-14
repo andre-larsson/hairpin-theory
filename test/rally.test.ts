@@ -75,7 +75,7 @@ test('a stage that fixes its world, its weather, its hour, its direction or its 
   // the sprints' rally is about a third as long as its stages
   const cup = rallyRuns({ ...FIRST_CHOICE, rally: 'sprint-cup' }, RALLIES.find(r => r.id === 'sprint-cup')!).flat();
   assert.ok(cup.every(r => r.def.short) && cup.reduce((km, r) => km + r.def.km, 0) < 16);
-  assert.match(legLine(tour[2]!), /^MILL RACE · 5\.6 km of .* · Mars · dust$/); assert.equal(legLine(resolve(FIRST_CHOICE)), 'NORTH CUT · 6.4 km of gravel');
+  assert.match(legLine(tour[2]!), /^MILL RACE · 5\.6 km of .* · Mars · dust storm$/); assert.equal(legLine(resolve(FIRST_CHOICE)), 'NORTH CUT · 6.4 km of gravel');
 });
 
 test('two stages of a rally on two worlds, driven by the autopilot: the car set up for each, and what the first leaves on it stays for the second', () => {

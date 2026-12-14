@@ -4,20 +4,26 @@
 // browser: the page shows the rally and asks for its choices; the tests drive one.
 
 import { type Car, type Parts } from '../sim/physics.ts';
-import type { Hour, Weather } from '../sim/environment.ts';
+import { EARTH, type Hour, type Weather } from '../sim/environment.ts';
 import { COURSES, LAND_STAGES, type StageDef, type Surface } from '../sim/stage.ts';
 import { packStart, withSpares, type Vehicle } from '../sim/vehicle.ts';
 import { TEST_GROUNDS, TEST_KINDS, testStage } from './proving.ts';
 import type { Race, Standing } from './race.ts';
 import { totalStandings } from './rivals.ts';
 
-/** A stage of a rally: a course (of COURSES, or a course on a world's land), and what this stage fixes whatever the
- *  menu says: the world it is on (as that world is), its weather, its hour, that it is driven the other way, or that
- *  its sprint is driven. What it does not fix is the choice's. */
+/** A stage of a rally: a course (of COURSES, or a course on a world's land), the world it is on (as that world is),
+ *  its weather, its hour, whether it is driven the other way, and whether its sprint is driven. What is left out is
+ *  Earth, clear, by day, forward and whole (legOf): none of it is the choice's. */
 export interface LegDef { course: string; world?: string; weather?: Weather; hour?: Hour; reverse?: boolean; short?: boolean }
 /** A stage by its course's id alone is that course as the choice has it. */
 export type Leg = string | LegDef;
-export const legOf = (l: Leg): LegDef => typeof l === 'string' ? { course: l } : l;
+/** A stage as it is driven: with its world, its weather and its hour. What a rally's definition leaves out is Earth, a
+ *  clear sky and the day. Until 2026-12-14 it was the choice's, so a rally could be driven on another world or in
+ *  another weather from the menu; the user chose that every rally fixes them, so that the menu has nothing to ask. */
+export type FixedLeg = LegDef & { world: string; weather: Weather; hour: Hour };
+export const legOf = (l: Leg): FixedLeg => ({ world: EARTH.id, weather: 'clear', hour: 'day', ...(typeof l === 'string' ? { course: l } : l) });
+/** The worlds a rally is driven on, each once, in the order they come. */
+export const worldsOf = (x: RallyDef): string[] => [...new Set(legsOf(x).map(l => l.world))];
 
 export interface RallyDef {
   id: string; name: string;
@@ -30,7 +36,7 @@ export interface RallyDef {
   service: number;
 }
 
-/** Each rally is driven in the world and with the car chosen in the menu. Its first loop and its second need
+/** Each rally is driven with the car chosen in the menu, on the worlds and in the weather it names. Its first loop and its second need
  *  different tyres, and one loop has both surfaces in it. */
 export const RALLIES: readonly RallyDef[] = [
   // gravel in the forest, then tarmac in the hills, the last stage turning to gravel past its hairpins
@@ -70,7 +76,7 @@ export const RALLIES: readonly RallyDef[] = [
   ] },
 ];
 /** Every stage of a rally, in the order they are driven. */
-export const legsOf = (x: RallyDef): LegDef[] => x.loops.flat().map(legOf);
+export const legsOf = (x: RallyDef): FixedLeg[] => x.loops.flat().map(legOf);
 /** A course by its id: one of COURSES, or one on a world's land. */
 export const courseById = (id: string): StageDef | undefined => {
   // (a test track's id names its kind and its ground: "test-jumps-gravel")

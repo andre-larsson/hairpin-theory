@@ -17,7 +17,7 @@ import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
 import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
 import type { Lesson } from './school.ts';
-import { RALLIES, courseById, legOf, legsOf, type LegDef, type RallyDef } from './rally.ts';
+import { RALLIES, courseById, legOf, legsOf, worldsOf, type LegDef, type RallyDef } from './rally.ts';
 import { recommendedFor, type Recommended } from './recommend.ts';
 
 export interface Choice {
@@ -188,10 +188,15 @@ const landOf = (c: Choice, world: string): StageDef | undefined => c.rally || c.
 export const firstCourse = (x: RallyDef): number => Math.max(0, COURSES.findIndex(s => s.id === legOf(x.loops[0]![0]!).course));
 /** A rally's stages as a choice runs them, loop by loop. */
 export const rallyRuns = (c: Choice, x: RallyDef): Run[][] => { const of = c.rally === x.id ? c : { ...c, rally: x.id }; return x.loops.map(loop => loop.map(l => resolve(of, legOf(l)))); };
-/** What a stage of a rally is, in a line: "NORTH CUT · 6.4 km of gravel", with the world, the weather and the hour that
- *  are not the choice's own or the plain ones: "· Mars · dust". */
+/** Where and in what a stage of a rally is driven, where that is not the plain: its world, in a rally that has more
+ *  than one, "under a dome", and a weather and an hour that are not a clear day: ["Mars", "dust storm"]. */
+export function legMore(r: Run): string[] {
+  const x = RALLIES.find(y => y.id === r.choice.rally), c = r.conditions;
+  return [x && worldsOf(x).length > 1 ? r.home.name : '', r.def.dome ? 'under a dome' : '', c.weather === 'dust' ? 'dust storm' : c.weather !== 'clear' ? c.weather : '', c.hour === 'low' ? 'low sun' : c.hour === 'night' ? 'night' : ''].filter(Boolean);
+}
+/** What a stage of a rally is, in a line: "NORTH CUT · 6.4 km of gravel", and where and in what: "· Mars · dust storm". */
 export function legLine(r: Run, sep = ' of '): string {
-  const c = r.conditions, more = [r.home.id !== r.choice.world || r.def.dome ? r.home.name + (r.def.dome ? ', under a dome' : '') : '', c.weather !== 'clear' ? c.weather : '', c.hour === 'low' ? 'a low sun' : c.hour === 'night' ? 'night' : ''].filter(Boolean);
+  const more = legMore(r);
   return `${r.onLand.name} · ${r.def.km} km${sep}${r.onLand.label.toLowerCase()}` + (more.length ? ' · ' + more.join(' · ') : '');
 }
 
@@ -230,7 +235,7 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const build = buildOf(c), off = labParts(c.lab).off, built = (v: Vehicle): Vehicle => withBuild(v, build);
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
   const setUp = (v: Vehicle): Vehicle => withLab(withWing(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing), off);
-  const refused = new Map([...VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, `Its engine needs oxygen in the air, and the air ${world === home ? 'of ' + world.name : 'here'} has too little.`] as const), ...(refusedToo ?? [])]);
+  const refused = new Map([...VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, 'Its engine needs more oxygen than the air here has.'] as const), ...(refusedToo ?? [])]);
   const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
   return {
     choice, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
@@ -371,16 +376,16 @@ export function trackRows(c: Choice): Row[] {
 }
 /** What each of those rows does, for the line under them. */
 export const trackWhy = (): string[] => [
-  'What the road is made of; on another world\'s land, what that world has in its place. The car is fitted with the tyres and the setup for it.',
-  'From the start line to the finish. The address takes any length from 1.5 to 12 km (?km=7.3).',
-  'Each layout is another road with the same numbers. The address takes any from 1 to 9999 (?layout=42).',
+  'What the road is made of, or what this world has in its place. The car gets the tyres for it.',
+  'From the start line to the finish.',
+  'Each number is another road made from the same settings.',
   'The share of fast bends and of hairpins, and how long the straights are.',
   'The road\'s width: narrow is 5.2 m, ordinary 6.2 m, wide 7.6 m.',
   'How much the land and the road rise and fall; a hilly stage climbs a little all the way.',
-  'Crests on the straights. Whether one is a jump goes by the speed and the gravity.',
-  'Dips, bumps, narrow places, bridges, junctions and corners to cut or not; on a hilly stage, drops beside the road.',
-  'Trees stop a car that leaves the road, and shade it. On land where nothing grows there are none.',
-  'Villages, with fields and open moor between the woods. Their houses and stone walls stop a car. On Earth\'s land only.',
+  'Crests on the straights. Fast enough, or in low gravity, a crest is a jump.',
+  'Dips, bumps, narrow places, bridges, junctions and corners to cut; on a hilly stage, drops beside the road.',
+  'Trees stop a car that leaves the road. Where nothing grows there are none.',
+  'Villages, with fields and open moor between the woods. Houses and stone walls stop a car. On Earth only.',
 ];
 
 const GRAVITIES = [1, 2, 3.5, 5, 7.5, 9.81, 12.5, 15, 20, 25];
@@ -402,9 +407,9 @@ export function planetRows(c: Choice): Row[] {
 export function planetWhy(c: Choice): string[] {
   const r = resolve(c), n = (x: number): number => +x.toPrecision(3);
   return [
-    `In m/s\u00b2: ${WORLDS.map(w => `${w.name} has ${n(w.gravity)}`).join(', ')}. The car is set up for it${c.setUp ? '' : ' (not now: the setup is Earth\'s)'}. The address takes any from ${OWN_GRAVITY[0]} to ${OWN_GRAVITY[1]} (?gravity=4.2).`,
-    `The world's own gas, thinner or thicker, with its oxygen in proportion: ${n(r.home.airDensity * c.air)} kg/m\u00b3 here. Drag, downforce, cooling, an engine's breath, the sound and the sky go by it.${r.home.land.plants && !r.def.dome ? ' With none, nothing grows.' : ''}${r.def.dome ? ' Under a dome the air is Earth\'s, whatever is outside.' : ''}`,
-    `By day: ${WORLDS.map(w => `${w.name} has ${celsius(w.temperature)}`).join(', ')}. Now ${celsius(r.env.temperature)}${r.conditions.hour === 'day' || r.def.dome ? '' : ' at this hour'}. The brakes, the motors and the tyres start at it and cool against it, and the electric car's battery gives less below 10 \u00b0C (it is kept at \u221210 to 40 \u00b0C while the car stands). The address takes any from ${OWN_TEMPERATURE[0]} to ${OWN_TEMPERATURE[1]} K (?temperature=250).${r.def.dome ? ' Under a dome the air is kept at 20 \u00b0C.' : ''}`,
+    `${WORLDS.map(w => `${w.name} ${n(w.gravity)}`).join(' \u00b7 ')} m/s\u00b2. ${c.setUp ? 'The car is set up for it.' : 'The car stays as it is on Earth.'}`,
+    `This world's own air, thinner or thicker: ${n(r.home.airDensity * c.air)} kg/m\u00b3. It changes the drag, what a wing does, the sound and the sky, and whether an engine runs.${r.home.land.plants && !r.def.dome ? ' With none, nothing grows.' : ''}${r.def.dome ? ' Under a dome the air is Earth\'s, whatever is outside.' : ''}`,
+    `By day: ${WORLDS.map(w => `${w.name} ${celsius(w.temperature)}`).join(' \u00b7 ')}. Now ${celsius(r.env.temperature)}${r.conditions.hour === 'day' || r.def.dome ? '' : ' at this hour'}. Brakes, motors and tyres cool against it, and the electric car's battery gives less in the cold.${r.def.dome ? ' Under a dome the air is kept at 20 \u00b0C.' : ''}`,
   ];
 }
 

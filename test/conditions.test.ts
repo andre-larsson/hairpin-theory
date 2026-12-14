@@ -25,9 +25,9 @@ test('a world in some weather and at some hour has its own id; a clear day is th
   assert.equal(wet.gravity, EARTH.gravity); assert.equal(wet.temperature, EARTH.temperature); assert.deepEqual(wet.conditions, RAIN);
   // the weather on Earth's open courses only, and no rain on snow
   assert.equal(notOffered(EARTH, 'gravel', false, 'rain', 'night'), '');
-  assert.match(notOffered(EARTH, 'snow', false, 'rain', 'day'), /slush/);
+  assert.match(notOffered(EARTH, 'snow', false, 'rain', 'day'), /snow stages/);
   assert.equal(notOffered(EARTH, 'snow', false, 'fog', 'low'), '');
-  assert.match(notOffered(MOON, 'gravel', false, 'rain', 'day'), /Earth only/); assert.match(notOffered(MARS, 'gravel', false, 'fog', 'night'), /Earth only/);
+  assert.match(notOffered(MOON, 'gravel', false, 'rain', 'day'), /Earth's alone/); assert.match(notOffered(MARS, 'gravel', false, 'fog', 'night'), /Earth's alone/);
   assert.match(notOffered(EARTH, 'tarmac', true, 'fog', 'day'), /dome/);
   // a storm of dust on Mars, on every surface and at every hour; nowhere else, and not under a dome
   assert.match(notOffered(TITAN, 'gravel', false, 'dust', 'day'), /thin/);
@@ -35,7 +35,7 @@ test('a world in some weather and at some hour has its own id; a clear day is th
   assert.equal(inConditions(MARS, { weather: 'dust', hour: 'low' }).id, 'mars-dust-low');
   assert.match(notOffered(MOON, 'gravel', false, 'dust', 'day'), /no|none/); assert.match(notOffered(EARTH, 'gravel', false, 'dust', 'day'), /deserts/);
   assert.match(notOffered(LHS_1140_B, 'gravel', false, 'dust', 'day'), /snow and ice/); assert.match(notOffered(MARS, 'tarmac', true, 'dust', 'day'), /dome/);
-  assert.equal(notOffered(ownWorld(MARS, 5, MARS.airDensity), 'gravel', false, 'dust', 'day'), 'Weather is modelled on Mars as it is.');
+  assert.equal(notOffered(ownWorld(MARS, 5, MARS.airDensity), 'gravel', false, 'dust', 'day'), 'A world of your own has clear weather.');
   assert.equal(notOffered(ownWorld(EARTH, 5, EARTH.airDensity), 'gravel', false, 'dust', 'day'), notOffered(ownWorld(EARTH, 5, EARTH.airDensity), 'gravel', false, 'rain', 'day'));
   assert.equal(notOffered(MOON, 'gravel', true, 'clear', 'day'), '');
   assert.equal(underDome(MOON).conditions, undefined);
@@ -49,7 +49,7 @@ test('the hours are every world\'s that turns under its star, each with its temp
   // LHS 1140 b keeps one face to its star
   assert.equal(LHS_1140_B.hours, undefined);
   assert.match(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'night'), /one hour/); assert.match(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'low'), /one hour/);
-  assert.match(notOffered(LHS_1140_B, 'gravel', false, 'rain', 'day'), /Earth only/); assert.equal(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'day'), '');
+  assert.match(notOffered(LHS_1140_B, 'gravel', false, 'rain', 'day'), /Earth's alone/); assert.equal(notOffered(LHS_1140_B, 'gravel', false, 'clear', 'day'), '');
   // the temperature is the hour's: the day's is the world's, no hour is warmer than it, and a night is no warmer than a morning
   for (const w of WORLDS) {
     assert.equal(inConditions(w, { weather: 'clear', hour: 'day' }).temperature, w.temperature);

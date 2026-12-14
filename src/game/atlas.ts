@@ -228,14 +228,46 @@ export interface Fact { label: string; value: string; share?: number }
 const AROUND: Record<string, string> = {
   earth: 'in forest', bare: 'on bare ground', moon: 'among craters and boulders', mars: 'among rocks', titan: 'among cobbles of ice', lhs1140b: 'on ice', dome: 'under a dome',
 };
-/** How each world drives, after its corners: from what the code and the notes say of it (docs/notes/menu-atlas.md). */
+/** How each world drives, after its corners: what the driver sees and feels there, in a clause (the user asked on
+ *  2026-12-14 for no talk of the game's workings here: it said what cools the brakes). */
 const DRIVING: Record<string, string> = {
-  earth: 'the air holds a wing down and cools the brakes; rain, fog, a low sun and night',
-  moon: 'no air for a wing or to cool the brakes, long jumps off the crests, and black shade',
-  mars: 'air a sixtieth of Earth\'s, too thin for a wing; ochre dust, and storms of it',
-  titan: 'air four and a half times Earth\'s: much drag, and a wing pulls hard; a dim orange light',
-  lhs1140b: 'the brakes run hot downhill; snow on ice under a red star',
+  earth: 'the grip and the jumps the cars were built for, and the only rain and fog',
+  moon: 'crests throw the car far and it comes down slowly; with no air a wing does nothing',
+  mars: 'the air is too thin for a wing, and dust storms hide the road',
+  titan: 'thick air drags on every straight and presses on a wing; the light is dim and orange',
+  lhs1140b: 'short, hard jumps on snow, under a star that never moves',
 };
+
+/** What each world is, for its card on the chart: a few sentences of what is known of the place, to read (the user
+ *  asked on 2026-12-14 for facts and flavour here, at more length than the rest of the menu). How each fact was read is
+ *  in docs/notes/menu-atlas.md (What a world's card tells). LHS 1140 b's surface has not been seen: what is measured
+ *  and what is thought is said as such, and then what the game has there is said as it is. Its islands are natural:
+ *  the ice at the ocean's edge, broken up. */
+const ABOUT: Record<string, readonly string[]> = {
+  earth: [
+    'The home world, and the only one whose air an engine can breathe. The stages run through forest on gravel, snow and tarmac, past farms, villages and the people who came out to watch.',
+    'It is also the only world here where water falls from the sky: rain and fog are Earth\'s alone.',
+  ],
+  moon: [
+    'Earth\'s one moon, close enough to reach in three days. There is no air: the sky is black at noon, the shadows have hard edges, and nothing carries a sound.',
+    'A day lasts two weeks, and so does the night. The ground is regolith, rock that meteoroids have broken to powder; the Apollo crews said it smelled of spent gunpowder.',
+  ],
+  mars: [
+    'A cold desert the colour of rust. Its air is carbon dioxide, a sixtieth as dense as Earth\'s: too thin to breathe, and too thin for an engine to burn fuel in.',
+    'By day the sky is butterscotch, and at sunset it turns blue round the Sun. Now and then a dust storm grows until it covers the whole planet, as one did in 2018.',
+  ],
+  titan: [
+    'Saturn\'s largest moon, and the only moon anywhere with thick air: nitrogen at half again Earth\'s pressure, under an orange haze that lets through a thousandth of the sunlight Earth gets.',
+    'Lakes and seas of liquid methane lie near its poles. Round the equator, dunes of dark sand a hundred metres high run for hundreds of kilometres over bedrock of water ice. The Huygens probe landed here in 2005.',
+  ],
+  lhs1140b: [
+    'A planet of a red dwarf star in Cetus, found in 2017: 1.7 times as wide as Earth and 5.6 times as heavy, with a year of 25 days. It is thought to keep one face to its star, which then never moves in the sky.',
+    'No one has seen its surface. Its density points to a world rich in water, most likely wrapped in ice with one open ocean facing the star.',
+    'Where that ice meets the ocean it breaks into islands of old ice under fresh snow. Low dark growths spread over them and live on the red light.',
+  ],
+};
+/** What a world is, in a few sentences, for its card; none for a world of the driver's own. */
+export const worldAbout = (w: Environment): readonly string[] => isOwn(w) ? [] : ABOUT[w.id] ?? [];
 
 /** The world as it is that `w` is, or is made from (environment.ts: ownWorld, inConditions, underDome). */
 const homeOf = (w: Environment): Environment => WORLDS.find(x => x.id === w.id.split('-')[0]) ?? EARTH;
@@ -278,12 +310,12 @@ export function worldFacts(w: Environment): Fact[] {
   const land = w.land, names = [land.looseName, land.snow && !land.looseSnow ? land.snowName : '', 'TARMAC'].filter(Boolean).map(s => s.toLowerCase());
   const ground = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}, ${AROUND[land.id] ?? ''}`;
   const runs = VEHICLES.filter(v => engineRuns(setUpFor(v, w.gravity), w));
-  const cars = runs.length === VEHICLES.length ? 'Every car' : `${runs.map((v, i) => i ? v.name.toLowerCase() : v.name).join(' and ')} only; every car under a dome`;
+  const cars = runs.length === VEHICLES.length ? 'Every car' : `${runs.map((v, i) => i ? v.name.toLowerCase() : v.name).join(' and ')} only`;
   // a tyre holds in proportion to the weight on it, so a car set up for the world takes a corner at the square root of
   // the gravity's share of Earth's (the pace has it so: docs/notes/cars-and-worlds.md, Environment and vehicle)
   const pc = Math.round(Math.sqrt(w.gravity / EARTH.gravity) * 100);
   const corners = pc === 100 ? 'Corners at the speed they take on Earth' : pc < 100 ? `Corners at ${pc}% of the speed they take on Earth` : `Corners ${pc - 100}% faster than on Earth`;
-  const air = w.airDensity <= 0 ? 'no air for a wing or to cool the brakes' : w.airDensity < 0.1 ? 'air too thin for a wing' : w.airDensity > 2 * EARTH.airDensity ? 'thick air: much drag, and a wing pulls hard' : 'the air holds a wing down and cools the brakes';
+  const air = w.airDensity <= 0 ? 'with no air a wing does nothing' : w.airDensity < 0.1 ? 'the air is too thin for a wing to matter' : w.airDensity > 2 * EARTH.airDensity ? 'the thick air holds the car back and presses hard on a wing' : 'the air holds a wing down as on Earth';
   return [
     { label: 'Body', value: own ? customOf(w) : body?.what ?? '' },
     ...(own ? [] : [{ label: 'Distance', value: far(home.id) }]),

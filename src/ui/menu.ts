@@ -34,14 +34,15 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', tex
 
 export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<Record<string, string>> = {}): Menu {
   // the parts that stay from screen to screen: the bar keeps its place, so that it can move to the next row
-  const head = make('header', 'head'), game = make('p', 'game', 'Hairpin Theory'), title = make('h2', 'title'), sub = make('p', 'sub'), back = make('button', 'back', '◂ Back');
+  const head = make('header', 'head'), title = make('h2', 'title'), sub = make('p', 'sub'), back = make('button', 'back', '◂ Back');
   const body = make('div', 'body'), list = make('div', 'list'), bar = make('div', 'bar'), rows = make('div', 'rows'), chart = make('div', 'chart'), card = make('aside', 'card');
   const foot = make('footer', 'foot'), choice = make('p', 'choice'), keys = make('p', 'keys');
   back.type = 'button';
   back.addEventListener('click', () => { back.blur(); on.back(); });
   const path = make('ol', 'path');
-  // the back button first, at the upper left (until 2026-12-14 at the end of the title's line)
-  head.append(back, game, title, sub, path);
+  // the back button first, at the upper left (until 2026-12-14 at the end of the title's line); the game's name is
+  // the home's title, and is not said again beside every other screen's
+  head.append(back, title, sub, path);
   list.append(bar, rows);
   body.append(chart, list, card);
   foot.append(choice, keys);
@@ -157,6 +158,7 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
       el.dataset.screen = s.id;
       el.classList.toggle('chart', !!s.chart);
       el.classList.toggle('tiles', s.tiles);
+      el.classList.toggle('wide', s.wide);
       title.textContent = s.title; sub.textContent = s.sub; sub.hidden = !s.sub; back.hidden = !s.back;
       rows.replaceChildren(...s.rows.flatMap((r, n) => {
         const row = rowOf(r, n, n === s.focus);

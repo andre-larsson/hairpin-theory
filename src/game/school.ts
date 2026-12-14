@@ -57,13 +57,13 @@ export const LESSONS: readonly Lesson[] = [
     task: 'Over six jumps to the finish in 75 seconds, with the car in one piece.',
     tip: 'Each jump is higher than the last. Lift before the crest, land straight and with the wheels turning at the road\'s speed. Flat out, the last jumps break the car.' },
   { id: 'corners', name: 'CORNERS', leg: { course: 'north-cut', short: true }, goal: { kind: 'pace', share: PACE_SHARE },
-    task: 'NORTH CUT\'s sprint within the bar.',
+    task: 'NORTH CUT\'s sprint within the target time.',
     tip: 'Listen to the calls: the number is the gear to take the corner in. Brake before the corner, turn in, and take the throttle up as the road opens.' },
   { id: 'hairpins', name: 'HAIRPINS', leg: { course: 'switchbacks', short: true }, goal: { kind: 'pace', share: PACE_SHARE },
-    task: 'SWITCHBACKS\' sprint within the bar.',
+    task: 'SWITCHBACKS\' sprint within the target time.',
     tip: 'A hairpin is slower than it looks. Brake in a straight line, turn in late, and use the handbrake to bring the tail round where the road is too tight.' },
   { id: 'snow', name: 'SNOW', leg: { course: 'frost-line', short: true }, goal: { kind: 'pace', share: PACE_SHARE },
-    task: 'FROST LINE\'s sprint within the bar.',
+    task: 'FROST LINE\'s sprint within the target time.',
     tip: 'Everything takes longer on snow. Be early and gentle with the brake and the wheel, and let the car slide a little: the banks will not forgive a late turn.' },
 ];
 export const lessonOf = (id: string): Lesson | undefined => LESSONS.find(l => l.id === id);

@@ -33,7 +33,7 @@ test('with no air there is no wing, for any car, gravity and ground', () => {
   }
 });
 
-test('every setting is one that the menu offers, and each has one line of why with a number in it', () => {
+test('every setting is one that the menu offers, and each has one line of why that names it and says nothing of how it was found', () => {
   for (const env of AIRS) for (const v0 of VEHICLES) for (const setUp of [true, false]) for (const s of SURFACES) {
     const v = setUp ? setUpFor(v0, env.gravity) : v0;
     if (!engineRuns(v, env)) continue;
@@ -44,7 +44,9 @@ test('every setting is one that the menu offers, and each has one line of why wi
     assert.deepEqual(Object.keys(r.why).sort(), ['wing', ...TUNE_KEYS].sort(), at);
     for (const [k, why] of Object.entries(r.why)) {
       assert.ok(why.length > 20 && why.length < 140 && !why.includes('\n'), `${at}: ${k}: "${why}"`);
-      assert.match(why, /\d/, `${at}: ${k}: "${why}" has no number`);
+      // a line is for the driver: what is recommended, not the runs it was found by (the user, 2026-12-14)
+      assert.doesNotMatch(why, /both drivers|runs a stage|one run differs|kg\/m|\d m\/s(?!²)/, `${at}: ${k}: "${why}" tells of the testing`);
+      assert.match(why, k === 'wing' ? /^(No rear wing|Rear wing at half): / : k === 'ride' ? /^Ride height / : k === 'brakes' ? /^Front brakes / : k === 'diff' ? /^Differentials / : new RegExp('^' + k[0]!.toUpperCase() + k.slice(1) + ' '), `${at}: ${k}: "${why}"`);
       assert.doesNotMatch(why, /NaN|Infinity|undefined/, `${at}: ${k}: "${why}"`);
     }
   }

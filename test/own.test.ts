@@ -63,7 +63,7 @@ test('a world of the driver\'s own: the world itself with its own numbers; its g
   // an engine breathes air twice as thick as well as Earth's, and does not run in a tenth of it
   assert.ok(engineRuns(RALLY_CAR, ownWorld(EARTH, 9.81, 2.4))); assert.ok(!engineRuns(RALLY_CAR, ownWorld(EARTH, 9.81, 0.12)));
   // no weather there, but its hours
-  assert.equal(notOffered(e, 'gravel', false, 'rain', 'day'), 'Weather is modelled on Earth as it is.');
+  assert.equal(notOffered(e, 'gravel', false, 'rain', 'day'), 'A world of your own has clear weather.');
   assert.equal(notOffered(e, 'gravel', false, 'clear', 'day'), ''); assert.equal(notOffered(e, 'gravel', false, 'clear', 'night'), '');
   assert.equal(inConditions(e, { weather: 'clear', hour: 'night' }).id, 'earth-g4.9-a2.4-night');
 });
@@ -79,7 +79,7 @@ test('a world of the driver\'s own may have its own temperature by day: its hour
   assert.throws(() => ownWorld(EARTH, 9.81, 1.2, 0), RangeError);
   const night = inConditions(cold, { weather: 'clear', hour: 'night' });
   assert.equal(night.id, 'earth-t250-night'); assert.equal(night.temperature, cold.hours!.night);
-  assert.match(notOffered(cold, 'gravel', false, 'fog', 'day'), /Earth as it is/);
+  assert.match(notOffered(cold, 'gravel', false, 'fog', 'day'), /world of your own/);
   // a dome keeps its air at 20 °C; on Earth as it is, and with another gravity only, a dome holds the air that is there
   const dome = underDome(cold);
   assert.equal(dome.id, 'earth-t250-dome'); assert.equal(dome.temperature, DOME_TEMPERATURE); assert.equal(dome.airDensity, EARTH.airDensity);
