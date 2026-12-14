@@ -206,6 +206,7 @@ test('a combustion car gives less torque in thinner air, in proportion to its ox
 const ENGINES = VEHICLES.filter((v): v is CombustionVehicle => v.powertrain === 'combustion');
 /** The Moon under a dome of Earth's air, where an engine runs, and the car set up for it. */
 const DOME: Environment = { ...MOON, id: 'moon under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+/** Deep ground that holds a wheel by the speed, 260 N per m/s, as deep snow did until 2026-12-14: here a car is stuck. */
 const DEEP: GroundZone = { kind: 'deepsnow', rough: 0, drag: 260, heap: 0 };
 
 /** Full throttle from a standstill: every shift, as [gear, speed over the ground]. */

@@ -155,7 +155,7 @@ export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?:
  *  (50% of the throttle), `time` within what MaxxECU advises at most (3 to 5 s), both read on their help pages. */
 export const ANTILAG = { hold: 0.85, open: 0.5, arm: 0.5, time: 3 } as const;
 /** Where one wheel meets the ground, for the length of one substep. */
-interface Contact { on: boolean; S: TyreGrip; drag: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
+interface Contact { on: boolean; S: TyreGrip; drag: number; plough: number; heap: number; grip: number; soil: Soil | undefined; nx: number; ny: number; nz: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number; F: number; comp: number }
 
 const SUB = 1 / 240;
 export const AID_LOOK = 0.18, AID_KEYS = 0.85, AID_PAD = 0.4, FRONT_GRIP = 0.96;       // seconds the steering aid looks ahead
@@ -693,7 +693,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         if (under && under.dipSlope) { nx -= under.dipSlope * st.tz[hint]!; nz += under.dipSlope * st.tx[hint]!; }      // a rut's sides, across the road
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
+        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.plough = ground.plough ?? 0; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
         if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.drag *= c.env.gravity / CALIBRATION_GRAVITY;      // deep ground holds a wheel by its load: chosen on Earth, where this is 1
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
@@ -799,6 +799,14 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // deep ground drags on the wheel whichever way it moves
     const tvx = ct.vx - nx * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvy = ct.vy - ny * (ct.vx * nx + ct.vy * ny + ct.vz * nz), tvz = ct.vz - nz * (ct.vx * nx + ct.vy * ny + ct.vz * nz);
     addForce(ct.px, ct.py, ct.pz, dx * Fl + sx * Fs + nx * Fn - ct.drag * tvx, dy * Fl + sy * Fs + ny * Fn - ct.drag * tvy, dz * Fl + sz * Fs + nz * Fn - ct.drag * tvz);
+    // deep snow: the front of a tyre that leads sets the snow in its way moving (stage.ts: DEEP_SNOW), the front
+    // wheels going forward and the rear ones backing; one that follows rolls in the rut of the one ahead, and meets
+    // fresh snow only as it slides across it. Not by the gravity: what it takes is the snow's momentum
+    if (ct.plough) {
+      const k = ct.plough * TREAD / (2 * sp.R);
+      if (w.front === (vlong >= 0)) { const u = k * Math.hypot(tvx, tvy, tvz); addForce(ct.px, ct.py, ct.pz, -u * tvx, -u * tvy, -u * tvz); }
+      else { const u = k * Math.abs(vlat) * vlat; addForce(ct.px, ct.py, ct.pz, -u * sx, -u * sy, -u * sz); }
+    }
     w.slip = rho; w.slipX = sX; w.slipY = sY;
     const sl = Math.min(2, Math.max(0, rho - 0.7)) * Math.min(1, Fn / 2500) * smooth(1.5, 6, Math.abs(vlong) + Math.abs(vlat) + Math.abs(om * sp.R - vlong));
     c.slide += sl * 0.25; c.spin += Math.abs(om * sp.R - vlong) * 0.25;

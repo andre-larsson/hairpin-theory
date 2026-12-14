@@ -55,7 +55,10 @@ export interface BestTimes {
 // 1.26255 kg/m³, where it was 250 K and 1.3488, so the electric car's pack, tyres, motors and drag there changed.
 // v21: the electric car backs no faster than 24 km/h on Earth, and that times the square root of the gravity elsewhere
 // (2026-12-14, as the user asked), where it backed as fast as it went forward.
-export const BEST_VERSION = 'v21';
+// v22: deep snow holds a car by its load and by the snow its leading wheels set moving, where it held each wheel by
+// 260 N per m/s (2026-12-14, as the user asked): off a snow course's road, and off every road on LHS 1140 b, a car is
+// no longer held under 9 km/h.
+export const BEST_VERSION = 'v22';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

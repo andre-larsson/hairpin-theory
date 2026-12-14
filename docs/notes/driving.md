@@ -212,7 +212,7 @@ twice. The plan said a wheel would sink less under a low gravity:
 Reece's law says otherwise, as Wong shows: in a ground with no cohesion, a car of the same mass sinks the same under
 any gravity, since the ground is held up by its own weight; only the cohesion holds a light car up a little more. No
 pressure-sinkage set for snow could be checked (the numbers that are quoted for Wong's snow were found in no source),
-so LHS 1140 b's snow stays a snow course's, with the drag of deep snow in N per m/s; nor for mud (basalt-yard's mud
+so LHS 1140 b's snow stays a snow course's, with the drag of deep snow in N per m/s (until 2026-12-14: see Deep snow); nor for mud (basalt-yard's mud
 keeps its drag in N per m/s, step 5). `test/soil.test.ts` holds the laws written out again, Wong's equation 10 (to
 1e-12), that the ground off the road is each world's soil and Earth's as it was, that every car at rest sinks by its
 load at each wheel (to 0.2%) and sits lower by it (5%), with the pressure under the tyre below 2 bar, that a car
@@ -269,7 +269,7 @@ drive could not pass it. Cars race on grass at well over 80 km/h (autograss; fro
 
 So grass has no drag now (`GROUND` in `src/sim/stage.ts`): what holds a car back is the rolling resistance, 0.07,
 between concrete's and sand's (chosen), which does not grow with the speed. The verge's gravel keeps its 8 N per m/s,
-deep snow its 260 and mud its own. `test/soil.test.ts` holds a car rolling in neutral on the grass (its bumps taken
+deep snow its 260 (until 2026-12-14: see Deep snow) and mud its own. `test/soil.test.ts` holds a car rolling in neutral on the grass (its bumps taken
 away, no air) to its rolling resistance alone, the same at 5 and at 20 m/s (to 3%); with a drag of 2 N per m/s it
 failed. The reference changed only in the runs that leave the road (north-cut's and ridge-road's post, keys,
 keys-no-aids and manual runs, and north-cut's race in trouble, from where they leave it); `BEST_VERSION` is v11. With
@@ -280,6 +280,51 @@ rear-wheel-drive car there 1.59 to 1.23). Three tests drove off the road and lea
 driver's reset now stops 6 m off the road (`test/race.test.ts`), the hits drive on a quarter of the lock until a tyre
 goes flat (`test/telemetry.test.ts`: on 0.3 the car went so far that it was put back first), and the Moon's car with
 keys at 0.85 on north-cut now takes 1.30 of the pace with two resets (`test/worlds.test.ts`). Not done: grass in rain keeps its grip's wet share (0.81) and nothing else.
+
+## Deep snow
+
+The user found on 2026-12-14 that off the road on LHS 1140 b the electric car crawled at 8 to 10 km/h, and asked
+whether that was real. It was not the gravity: on the flat pad at full throttle in the deep snow off a snow course's
+road, the electric car made 8.6 km/h on Earth and 8.4 on LHS 1140 b, the four-wheel-drive car 7.5 and the
+two-wheel-drive cars 2 to 3 on Earth. Deep snow held each wheel by 260 N per m/s (chosen), which goes with the gravity
+as the tyre's grip does, so the drive could not pass (μ − rr) m g₀ / (4 · 260), about 9 km/h, on any world. A drag
+that grows with the speed made the deep snow a wall: a car that left the road at 80 km/h was stopped at 1.7 g.
+
+Looked up (P. W. Richmond, "Motion Resistance of Wheeled Vehicles in Snow", CRREL Report 95-7, 1995, its pages read
+as text taken from their scans on 2026-12-14, so a sign or a subscript may be lost; its tests, of military vehicles and
+an instrumented car, in snow 10 to 37 cm deep at 110 to 250 kg/m³): a wheel presses the snow under it to a final
+density, 500 kg/m³ under up to 210 kPa, so its rut is h (1 − ρ / ρf) deep (equation 1); the snow holds a leading
+wheel by 68.083 (ρ a b)^0.9135 N (equation 4, a the arc of the tyre in the snow), and a wheel that follows in its rut
+by about 0.017 of its load; none of its equations has the speed in it, and the test speeds were not found.
+
+Now (`DEEP_SNOW` in `stage.ts`, the plough in `physics.ts`) the deep snow is 25 cm at 200 kg/m³ (chosen, within
+Richmond's tests), and its rut 15 cm. Pressing it is the deep-snow tyre's rolling resistance, 0.12 of the load, kept:
+Richmond's equation 4 gives 700 N at a leading wheel of the electric car, 0.21 of its load, and with a trailing wheel's
+0.02 that is 0.115 a wheel. At speed the tyre also sets the snow in its way moving: a rolling wheel turns about where it
+meets the ground, so its front at y over the rut's floor goes forward at v y / R, and the snow it takes up, ρ b z a
+metre, leaves at v z / (2R) on average, which holds a leading wheel by ρ b z² v² / (2R), 1.45 N per (m/s)² with
+R = 0.31 m. The front wheels lead going forward and the rear ones backing; a wheel that follows meets fresh snow only
+as it slides across it. That force is the snow's momentum, so it does not go with the gravity; the rolling resistance
+does. The cars' bodies clear the snow (29 to 32 cm over the ground at rest, against 10 cm of snow left over the rut's
+floor), so nothing ploughs under them. Not followed: snow deeper than the body clears, which would beach a car, the
+snow thrown up by the tyres as a sight, and a snowbank of the plough's harder snow.
+
+Measured on the pad, full throttle with the aids and no bumps, km/h at 60 s: on Earth the four-wheel-drive car 94, the
+rear-wheel-drive 32, the front-wheel-drive 47, the electric 100; on LHS 1140 b the electric 137, where its grip, 1.87
+times as much, meets snow that holds it as on Earth. With `node tools/drive.ts` on FROST LINE both ways on Earth and on
+every course of LHS 1140 b, the autopilot at 0.9 and the driver with keys at 0.85, before and after: the autopilot the
+same in 21 of 22 races, and on LHS 1140 b's COL DESCENT 1.096 of the pace where it took 1.156; the driver with keys,
+who leaves the road, the same in 12 of 22, quicker in 8 (FROST LINE: the four-wheel-drive car 1.313 to 1.171, the
+rear-wheel-drive 1.346 with 2 resets to 1.182 with none, the electric 1.258 to 1.178; the other way the
+four-wheel-drive car 1.207 to 1.178; on LHS 1140 b NORTH CUT 1.310 with a reset to 1.171 with none, FROST LINE 1.279
+to 1.169, MILL RACE 1.182 to 1.171, RIDGE ROAD 1.151 to 1.150) and slower in 2: FROST LINE the other way, the front-wheel-drive car 1.283 with one reset
+to 1.544 with three, the electric 1.232 to 2.117 with eight, wrecked. There it leaves the road fast and now reaches the
+trees at 17 to 22 m/s, where the old drag had stopped it short of them. The reference changed only in frost-line's
+short runs that leave the road (post, keys and keys-no-aids): in post the car now shifts up in the deep snow, where it
+stayed in first, and meets the gate's post at 3.0 m/s where it met it at 10.7. `BEST_VERSION` v22.
+`test/soil.test.ts` holds a car rolling in neutral in the deep snow, forward and backing, on Earth and on LHS 1140 b,
+to its rolling resistance and ρ b z² v² / (2R) at the two wheels that lead (to 3%); with the plough at every wheel it
+failed, and with a rut 10% deeper.
 
 ## Tyres and energy
 

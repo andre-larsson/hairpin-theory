@@ -3,11 +3,11 @@
 // Journal of Terramechanics 49 (2012) 49-61, equations 3 to 10), and Mohr-Coulomb shear over the patch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EARTH, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
+import { EARTH, LHS_1140_B, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
 import { DRY_SAND, EARTH_LAND, LUNAR_SOIL, MARS_LAND, MOON_LAND, TITAN_LAND } from '../src/sim/land.ts';
 import type { Car } from '../src/sim/physics.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from '../src/sim/soil.ts';
-import { groundOf, type GroundZone } from '../src/sim/stage.ts';
+import { GROUND, groundOf, type GroundZone } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { DOME_STAGES, STAGES } from '../src/sim/stage.ts';
@@ -202,5 +202,35 @@ test('deep ground holds a wheel by its load: its drag goes with the gravity, and
     }
     const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
     near(v0 - c.speed, expected / mass, 0.03, `${env.id}: the speed lost in ${t} s`);
+  }
+});
+
+test('deep snow holds a car by its load, whatever its speed, and a wheel that leads by the snow it sets moving', () => {
+  // In neutral with no air, on level deep snow with no bumps, going forward and backing: the car slows by the deep-snow
+  // tyre's rolling resistance and, at each wheel that leads (the front ones going forward, the rear ones backing), by
+  // the momentum of the snow in its way: 25 cm at 200 kg/m³ pressed to 500 kg/m³ (Richmond 1995) is a rut z = 15 cm
+  // deep, the tyre takes up 200 b z kg a metre, and its front, turning about the ground, sends it off at v z / (2R).
+  const z = 0.25 * (1 - 200 / 500), ground: GroundZone = { ...GROUND.snow[2], rough: 0, heap: 0 };
+  assert.equal(ground.drag, 0, 'no drag by the speed');
+  for (const env of [{ ...EARTH, airDensity: 0 }, { ...LHS_1140_B, airDensity: 0 }]) for (const way of [1, -1]) {
+    const v = setUpFor(RALLY_CAR, env.gravity), c = padCar(makePad('snow'), padVehicle(v, 'snow', { road: v.tyres.snow.grip[2] }), env), sp = c.spec;
+    c.ground = [ground, ground, ground];
+    c.hold = true;
+    for (let i = 0; i < 6 / H; i++) step(c, IDLE, RAW, H);
+    c.hold = false; c.gear = 0;
+    launch(c, 20 * way);
+    for (let i = 0; i < 0.3 / H; i++) step(c, IDLE, RAW, H);
+    const v0 = c.speed, t = 1, k = 200 * TREAD * z * z / (2 * sp.R);
+    let expected = 0, snow = 0;
+    for (let i = 0; i < t / H; i++) {
+      for (const w of c.wheel) {
+        expected += c.tyre.grip[0].rr * w.load * H;
+        if (w.front === way > 0) { expected += k * c.speed * c.speed * H; snow += k * c.speed * c.speed * H; }
+      }
+      step(c, IDLE, RAW, H);
+    }
+    const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
+    assert.ok(snow > 0.25 * expected, 'the snow is a good share of it');
+    near(v0 - c.speed, expected / mass, 0.03, `${env.id}, ${way > 0 ? 'forward' : 'backing'}: the speed lost in ${t} s`);
   }
 });
