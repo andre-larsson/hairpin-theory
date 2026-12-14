@@ -104,10 +104,6 @@ the code as they were.
   In rain what faces up is a third darker and has water's gloss; at a low angle the gloss mirrors the bright overcast
   sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet. (The road's edge,
   the other half of this step, was done as L.)
-- **7.** Rivals [reference]. More of them, some easy to beat for an average player. There are seven, from 1.06 to 1.52
-  times the pace's time (`base` 0.95 to 1.36, times `PAR` 1.12, in `src/game/rivals.ts`). The user was about 20 s
-  behind after about three sections, so the field has no one an average player beats. The pace's speed against the
-  car's (14) shows where a driver loses time to the rivals.
 
 ## Decisions for the user
 
@@ -155,6 +151,8 @@ What was found and measured in each is in the note named.
   trees, 130 to 270 m from the start, with the damage as it is; the blow-up fixed on 2026-12-10 was not the cause,
   as the same races on the code from before it showed (`driving.md`, Damage by part). Whether it is too harsh is
   among the decisions.
+- **7.** Rivals [reference], 2026-12-14: twelve, the five added slower than the autopilot and a clean driver with keys,
+  at 1.60 to 2.11 of the pace's time, for an average driver to beat (`game.md`, Rivals with a character).
 - **8.** The steering wheel [look], 2026-12-14: drawn from the steering the driver asks for, not from the front wheels,
   so the aid's correction no longer turns it; the record of a run keeps the steering for a replay (`testing.md`, the
   steering chain; `cameras-replays-ghosts.md`, The cabin).

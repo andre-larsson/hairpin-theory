@@ -41,6 +41,19 @@ export const RIVALS: readonly Rival[] = [
   // slow and sure
   { name: 'D. FORSMARK', base: 1.26, surface: { gravel: 1.0, snow: 0.98, tarmac: 1.02 }, world: { lhs1140b: 0.96 }, risk: 0.02 },
   { name: 'T. KALLIOMAA', base: 1.36, surface: { gravel: 0.99, snow: 1.02, tarmac: 1.0 }, world: {}, risk: 0.15 },
+  // From here on, slower than the autopilot at 0.9 of the pace (about 1.14 of its time) and than a driver with keys on
+  // a clean run (1.16 to 1.31): for an average driver to beat, as the user asked after the playtest of 2026-12-09
+  // (docs/PLAN.md, 7). A driver with keys who is put back on the road five times took 1.81 of the pace on north-cut.
+  // a club driver: steady
+  { name: 'S. BRANDT', base: 1.43, surface: { gravel: 1.0, snow: 1.02, tarmac: 0.98 }, world: {}, risk: 0.05 },
+  // at home on tarmac, less so on the loose
+  { name: 'A. MORLEY', base: 1.52, surface: { gravel: 1.04, snow: 1.06, tarmac: 0.95 }, world: {}, risk: 0.1 },
+  // careful on snow and on every other world
+  { name: 'N. ILVES', base: 1.61, surface: { gravel: 1.0, snow: 1.08, tarmac: 1.0 }, world: { moon: 1.05, mars: 1.05, titan: 1.05, lhs1140b: 1.05 }, risk: 0.06 },
+  // a first season: quick in places, and often off the road
+  { name: 'C. OKAFOR', base: 1.74, surface: { gravel: 1.0, snow: 1.0, tarmac: 1.0 }, world: {}, risk: 0.3 },
+  // out for the drive
+  { name: 'H. LUNDIN', base: 1.88, surface: { gravel: 1.0, snow: 1.0, tarmac: 1.0 }, world: {}, risk: 0.03 },
 ];
 
 /** What a mistake costs on Earth, s: a moment off line to a spin (chosen), and longer where everything is slower:

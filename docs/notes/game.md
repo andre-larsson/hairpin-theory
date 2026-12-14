@@ -64,10 +64,17 @@ on col-descent's ice, where studded tyres would.
 
 ## Rivals with a character
 
-`src/game/rivals.ts`: seven rivals (`RIVALS`), each with a speed (`base`, a factor of the pace's time at `PAR`, 1.12),
+`src/game/rivals.ts`: twelve rivals (`RIVALS`), each with a speed (`base`, a factor of the pace's time at `PAR`, 1.12),
 a factor for each surface (on a road that changes its surface, the two by length) and for some worlds (L. AKERVIK is
-quicker where the gravity is low, D. FORSMARK on LHS 1140 b), and a `risk`, mistakes in a kilometre on the average (R.
-CASTELLAN is as quick as the next but makes 0.3 a kilometre, the rest 0.02 to 0.15). Their number on a stage is
+quicker where the gravity is low, D. FORSMARK on LHS 1140 b, N. ILVES slower on every world but Earth), and a `risk`,
+mistakes in a kilometre on the average (R. CASTELLAN is as quick as the next but makes 0.3 a kilometre, and so does
+C. OKAFOR, in a first season; the rest 0.02 to 0.15). The first seven take 1.06 to 1.52 of the pace's time before
+their mistakes. Five more were added on 2026-12-14 (`docs/PLAN.md`, 7), since the user, after the playtest of
+2026-12-09, wanted rivals an average driver can beat: S. BRANDT, A. MORLEY, N. ILVES, C. OKAFOR and H. LUNDIN, at
+1.60 to 2.11 of it (`base` 1.43 to 1.88). Measured with `tools/drive.ts` on the three stages of `STAGES` in the rally
+car that day: the autopilot at 0.9 of the pace took 1.12 to 1.14 of its time, and the driver with keys at 0.85 took
+1.16 and 1.31 on two of them and 1.81 on north-cut, where it was put back on the road five times. So the five are
+slower than both on a clean run, and the slowest is behind the driver with keys who was put back five times. Their number on a stage is
 Poisson's for the risk times the length; each is at a place along the stage drawn evenly, costs 2 to 12 s (`MISTAKE`)
 divided by the speed scale (longer where everything is slower), and ends the rival's run with a chance of 0.08
 (`RETIRE`); every number is chosen. The draws come from a stream of the rival's own, seeded by the stage's seed, the
@@ -84,7 +91,7 @@ place and the gap to the rival just ahead, or in first place to the one just beh
 (`rallyStandings`, `totalStandings`: a rival who retired from a stage is out of the rally, and the driver's total has
 the lateness at service in it); the service's and the tyres' screens say the place after each stage, and the result
 lists the standings with the gap to the first (in minutes from a minute on). Over the eight courses on the five
-worlds, with each world's car, 14 of 280 rivals' runs end in a retirement. E. HALLGREN, clean, is quicker than the
+worlds, with each world's car, 14 of 280 runs of the first seven rivals end in a retirement. E. HALLGREN, clean, is quicker than the
 autopilot at 0.9 on every surface (1.04 to 1.10 of the pace), so the autopilot is first only where he makes a mistake:
 `test/worlds.test.ts`, `vehicles.test.ts` and `domes.test.ts` now take places 1 to 4. `test/rivals.test.ts` holds
 `paceTime` against `refTime`, a rival with no mistakes to the last bit (by surface, by world and past a change of
