@@ -47,7 +47,7 @@ import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from '
 import { CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
-import { LESSONS, barOf, figureText, lessonOf, type Lesson } from './school.ts';
+import { LESSONS, barOf, figureText, lessonAssists, lessonOf, type Lesson } from './school.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
@@ -103,6 +103,9 @@ export interface MenuContext {
   /** A run is in progress behind the menu: the driver started it and it has not reached its result, or a rally is
    *  under way. */
   running: boolean;
+  /** A lesson of the driving school is the run behind the menu: its pause has no Assists row, as a lesson fixes them
+   *  (school.ts: lessonAssists). */
+  taught?: boolean;
   /** The choice of the run behind the menu, which the pause has: the one Back goes up to from a home that a row went to
    *  one way. Without it, the home's own choice. */
   runChoice?: Choice;
@@ -476,7 +479,7 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: '' }),
     ...(ctx.norestart ? [] : [line({ id: 'restart', label: 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: 'From the start line. This run ends.' })]),
     ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Change the setup and drive on from where the car is.' })] : []),
-    line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
+    ...(ctx.taught ? [] : [line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE })]),
     line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'Camera, gamepad and sound.' }),
     line({ id: 'home', label: 'Main menu', enter: () => open(s, 'home', 'drive'), note: 'This run stays paused until you start another.' }),
   ];
@@ -977,7 +980,7 @@ const JUDGED: Record<Lesson['goal']['kind'], string> = {
 function lessonLines(s: MenuState): Line[] {
   const q = briefOf(s);
   return [
-    line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id }), note: 'With the assists as you have set them.' }),
+    line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id }), note: 'With the assists at Standard, whatever you have set: the target is the same for every driver.' }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),
   ];
 }
@@ -989,7 +992,9 @@ function schoolCard(ctx: MenuContext, l: Line): Card {
   const q = lessonOf(l.id) ?? LESSONS[0]!, d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);
   return {
     title: q.name, sub: `${d?.name ?? ''}${q.leg.short ? ' SPRINT' : ''} · Earth · four-wheel drive`, route: null,
-    facts: [{ label: 'Target', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best === null ? 'Not passed yet' : figureText(q, best) }],
+    facts: [{ label: 'Target', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best === null ? 'Not passed yet' : figureText(q, best) },
+      // fixed by the lesson (school.ts: lessonAssists); the anti-lag is the setup's, and is not said
+      { label: 'Assists', value: assistText({ ...lessonAssists(q), antilag: undefined }) }],
     lines: [q.task, q.tip], table: [], note: '',
   };
 }

@@ -9,7 +9,7 @@
 // A track is a StageDef of its own for each surface, with an id of its own, so that the strip and the jumps keep a
 // best time. The lengths, the widths and the jumps are chosen. Nothing here needs a browser.
 
-import { SURFACE_NAMES, type StageDef, type Surface } from '../sim/stage.ts';
+import { COURSES, SURFACE_NAMES, sprintOf, type StageDef, type Surface } from '../sim/stage.ts';
 
 export type TestKind = 'strip' | 'jumps' | 'open';
 export const TEST_KINDS: readonly TestKind[] = ['strip', 'jumps', 'open'];
@@ -41,3 +41,35 @@ export function testStage(kind: TestKind, surface: Surface): StageDef {
     test: kind === 'jumps' ? { crests: JUMPS.map(j => ({ ...j })) } : kind === 'open' ? { open: OPEN_HALF } : {},
   };
 }
+
+// The driving school's own tracks (school.ts), shorter than the test tracks and the stages they are cut from, as the
+// user asked on 2026-12-14 (AQ of docs/PLAN.md: "make track shorter (maybe total time 15s max)"). They are not in
+// COURSES and not offered among the stages: a lesson names them by id (rally.ts: courseById), and each has an id of its
+// own, so that nothing kept for a stage or a test track is taken for them.
+
+/** The school's straight: the test strip's, 0.30 km long, for the box (school.ts: BOX). Chosen. */
+export const SCHOOL_STRIP_KM = 0.3;
+/** The school's jumps: three, 0.8, 1.4 and 2.2 m high and 180 m apart, the test track's second, fourth and sixth, on
+ *  0.7 km. Chosen; a car leaves the ground over each at w / π · √(2 g / h): on Earth 19, 14 and 11 m/s. */
+export const SCHOOL_JUMPS: readonly { at: number; h: number; w: number }[] = [{ at: 180, h: 0.8, w: 12 }, { at: 360, h: 1.4, w: 12 }, { at: 540, h: 2.2, w: 12 }];
+const SCHOOL_JUMPS_KM = 0.7;
+
+/** The first part of a stage, as its sprint is with another share (stage.ts: sprintOf), under an id and a name of its
+ *  own: `km` is its nominal length, and its finish moves to the nearest straight as a sprint's does. */
+function firstPart(id: string, course: string, km: number): StageDef {
+  const def = COURSES.find(c => c.id === course)!;
+  return { ...sprintOf({ ...def, sprint: km / def.km }), id, name: def.name };
+}
+/** The hairpins' course: SWITCHBACKS' numbers on 1.0 km of tarmac, with a stack of four hairpins up a slope a fifth of
+ *  the way along (SWITCHBACKS' stack of eight begins 1.6 km in, so its first kilometre has none). */
+function hairpins(): StageDef {
+  const def = COURSES.find(c => c.id === 'switchbacks')!, { change: _, ...road } = def.road ?? {}, { sprint: _s, ...rest } = def;
+  return { ...rest, id: 'school-hairpins', name: 'HAIRPINS', label: SURFACE_NAMES.tarmac, km: 1, road: { ...road, lacets: { at: 0.2, hairpins: 4, leg: 55, grade: 0.09 } } };
+}
+
+export const SCHOOL_TRACKS: readonly StageDef[] = [
+  ...(['tarmac', 'gravel'] as const).map(s => ({ ...testStage('strip', s), id: `school-strip-${s}`, km: SCHOOL_STRIP_KM })),
+  { ...testStage('jumps', 'gravel'), id: 'school-jumps-gravel', km: SCHOOL_JUMPS_KM, test: { crests: SCHOOL_JUMPS.map(j => ({ ...j })) } },
+  // NORTH CUT's first 0.96 km and FROST LINE's first 0.75 km, as their finishes stand on a straight
+  firstPart('school-corners', 'north-cut', 1), hairpins(), firstPart('school-snow', 'frost-line', 0.8),
+];

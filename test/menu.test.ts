@@ -804,13 +804,17 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   assert.equal(v.id, 'school'); assert.equal(v.title, 'Driving school'); assert.deepEqual(v.rows.map(r => r.id), LESSONS.map(l => l.id));
   assert.equal(v.rows[0]!.value, 'Passed · 5.2 s'); assert.equal(v.rows[1]!.value, 'Not passed'); assert.equal(v.rows[v.focus]!.id, 'braking');
   assert.equal(v.card.title, 'STOP IN THE BOX'); assert.match(v.card.sub, /^STRAIGHT · Earth/); assert.deepEqual(v.card.lines, [LESSONS[1]!.task, LESSONS[1]!.tip]);
-  assert.deepEqual(v.card.facts, [{ label: 'Target', value: '33.0 s' }, { label: 'Best', value: 'Not passed yet' }]);
+  // the assists that the lesson fixes (AQ of docs/PLAN.md)
+  assert.deepEqual(v.card.facts, [{ label: 'Target', value: '13.7 s' }, { label: 'Best', value: 'Not passed yet' }, { label: 'Assists', value: 'Standard' }]);
   // Enter opens the lesson's screen: its name, what it asks, how it is judged and the tip, Start lesson and All lessons
   const r = pressMenu(s, 'enter', passed), b = screen(r.state, passed);
   assert.equal(r.act, 'none'); assert.equal(b.id, 'lesson'); assert.equal(b.title, 'STOP IN THE BOX'); assert.equal(b.sub, `Driving school · lesson 2 of ${LESSONS.length}`); assert.ok(b.back);
   assert.deepEqual(b.rows.map(x => x.id), ['start', 'lessons']); assert.equal(b.rows[b.focus]!.id, 'start'); assert.ok(b.rows[0]!.action);
   assert.equal(b.card.lines.length, 3); assert.equal(b.card.lines[0], LESSONS[1]!.task); assert.match(b.card.lines[1]!, /stands still with all of it inside the lime box/); assert.equal(b.card.lines[2], LESSONS[1]!.tip);
-  assert.deepEqual(b.card.facts, v.card.facts);
+  assert.deepEqual(b.card.facts, v.card.facts); assert.match(b.card.note, /Standard, whatever you have set/);
+  // over a lesson's run the pause has no Assists row: the lesson fixes them
+  assert.ok(!screen(openMenu(FIRST_CHOICE, true), { ...busy, taught: true }).rows.some(x => x.id === 'assists'));
+  assert.ok(screen(openMenu(FIRST_CHOICE, true), busy).rows.some(x => x.id === 'assists'));
   const go = pressMenu(r.state, 'enter', passed);
   assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'braking'); assert.equal(go.state.choice, s.choice, 'the choice is as it was');
   // Esc, or All lessons, is the list on that lesson
@@ -821,7 +825,7 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   assert.match(screen(pressMenu({ ...s, focus: 'launch' }, 'enter', passed).state, passed).card.lines[0]!, /quarter mile \(0\.40 km\)/);
   // a lesson on a stage: its bar from the pace, as a time; with no pace to ask, as a share
   const corners = screen(keys(s, ['down', 'down', 'down'], passed).s, passed).card;
-  assert.equal(corners.title, 'CORNERS'); assert.match(corners.sub, /^NORTH CUT SPRINT/); assert.equal(corners.facts[0]!.value, '2:22.9');
+  assert.equal(corners.title, 'CORNERS'); assert.match(corners.sub, /^NORTH CUT · Earth/); assert.equal(corners.facts[0]!.value, '2:22.9');
   assert.equal(screen(keys(s, ['down', 'down', 'down']).s).card.facts[0]!.value, '70% of the pace');
   assert.equal(pressMenu(s, 'back', passed).state.screen, 'home');
 });

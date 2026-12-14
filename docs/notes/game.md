@@ -331,3 +331,43 @@ As the user asked on 2026-12-14:
   box from 40 m and 10 m (`?lesson=braking&at=1150`). Not driven by hand, so whether the bars suit a person is
   untried.
 
+
+### Shorter lessons, with the assists fixed (2026-12-14)
+
+The user's feedback of 2026-12-14 on the seven lessons (`docs/PLAN.md`, AQ): "I think assists settings should be
+locked here", and each track shorter ("maybe total time 15s max" for the box).
+
+- **The assists.** A lesson names its own (`Lesson.assists`); one that names none, as all seven do, has the three at
+  Standard and no anti-lag, whatever the driver has set (`lessonAssists` in `school.ts`; `assistsNow` in `main.ts`),
+  as the bars were measured so. Over a lesson's run the pause has no Assists row (`MenuContext.taught`); the keys
+  that set an aid while driving (1 to 4, the d-pad) say "A lesson fixes the assists at Standard." and change nothing;
+  the lesson's card has "Assists · Standard" beside the target and the best, and its Start says so. THE QUARTER
+  MILE's tip lost its sentence about traction control off.
+- **The tracks.** The school's own (`SCHOOL_TRACKS` in `proving.ts`), not in `COURSES` and not offered among the
+  stages; a lesson names one by its id (`courseById`):
+
+  | lesson | before | now |
+  | --- | --- | --- |
+  | 2 STOP IN THE BOX | the tarmac strip of 1.2 km, the box at 1160 to 1180 m, 33 s | `school-strip-tarmac`, 0.30 km, the box at 250 to 270 m, 13.7 s |
+  | 3 BRAKING ON GRAVEL | from 100 km/h to rest in 47 m on 1.2 km of gravel | the box again on `school-strip-gravel`, 14.1 s |
+  | 4 JUMPS | six jumps on 1.5 km, 75 s | `school-jumps-gravel`: three of 0.8, 1.4 and 2.2 m at 180, 360 and 540 m on 0.7 km, 35 s, damage 0.03 at most |
+  | 5 CORNERS | NORTH CUT's sprint, 2.14 km, 2:05 | `school-corners`, NORTH CUT's first 0.96 km, six corners, 56 s |
+  | 6 HAIRPINS | SWITCHBACKS' sprint, 2.64 km, 3:05 | `school-hairpins`, SWITCHBACKS' numbers on 1.0 km of tarmac with a stack of four hairpins a fifth of the way along, 68 s |
+  | 7 SNOW | FROST LINE's sprint, 1.85 km, 2:03 | `school-snow`, FROST LINE's first 0.75 km, six corners, 45 s |
+
+  NORTH CUT's and FROST LINE's parts are their sprints with another share (nominal 1.0 and 0.8 km), whose finishes
+  stand on the nearest straight. The stages' targets are the pace's time divided by 0.7 as before (the pace 39.0, 47.9
+  and 31.4 s).
+- **Passes.** Lessons 2 to 7 are other tasks, so their passes are kept apart from those before (`Lesson.edition`,
+  `school:braking@2` in the store of best times); lesson 1's is kept as it was. The ids stay, so `?lesson=braking`
+  drives the new box.
+- **The bars, measured in Node on 2026-12-14** (`test/school.test.ts` drives each rule again, with the assists the
+  lesson fixes): flat out, then the brake held where v² / 2a is left to the box's middle (a 10.5 m/s² on tarmac, 8.6
+  on gravel), the car brakes from 136 km/h at 192 m and rests in the box after 12.6 s on tarmac, from 131 km/h and
+  13.0 s on gravel; at three quarters of the throttle 14.2 s and 14.4 s, which fail; braking 30 m late is past the
+  box. The jumps held to 97 km/h: 28.7 s with 0.02 of damage; held to 80 km/h, 33.7 s with none; flat out 22.7 s with
+  0.10, which fails; at 50 km/h 64.1 s, which fails. The autopilot at 0.8 of the pace passes each stage's part with no
+  reset, and at 0.6 fails it. The box's tip says "from 135 km/h it takes some 70 m", as measured (72 m).
+- With the jumps' bar written as 75 s, the jumps' test failed; with the box's end at 20 m from the finish, its
+  paint's test failed.
+- Not seen by a driver's hand: whether 13.7 s and the others suit a person.

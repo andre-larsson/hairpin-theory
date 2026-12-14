@@ -78,39 +78,6 @@ were the decisions.
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
   Today the lab is a screen of switches (`testing.md`, The lab) and the test tracks are apart from it (`testing.md`,
   The test tracks).
-- **AQ.** The driving school's lessons shorter, with the assists fixed [look]: the user's feedback of 2026-12-14 on the
-  seven lessons. "I think assists settings should be locked here"; lesson 2, "make track shorter (maybe total time 15s
-  max)"; lesson 3, "description looks wrong, should be same task as (2). also make track correspondingly shorter";
-  lessons 4 and 5, "make track/test shorter"; and lessons 6 and 7 shorter as well, if AR is done too. The driving stays:
-  the school's tracks are stage definitions in a list of their own, not in `COURSES` and not offered among the stages.
-  - The assists: a lesson names its own, and one that names none has the three at Standard and no anti-lag, whatever
-    the driver has set (the bars were measured at Standard, without it; since 2026-12-14 the page starts with it on,
-    and a lesson drives with what the driver has set until this is built). In a lesson the pause has no Assists row, the keys that
-    set an aid while driving (1 to 4, the d-pad) say that a lesson fixes them, and the lesson's card says "Assists ·
-    Standard". THE QUARTER MILE's tip loses its sentence about traction control off. Lesson 1 is otherwise as it is.
-  - The lessons, as planned against as they are:
-
-    | lesson | now | planned |
-    | --- | --- | --- |
-    | 2 STOP IN THE BOX | the tarmac straight of 1.2 km, the box at 1160 to 1180 m, 33 s | a tarmac straight of 0.30 km, the box at 250 to 270 m, 13.7 s |
-    | 3 the box on gravel | from 100 km/h to rest in 47 m, on 1.2 km of gravel | lesson 2's task on the same straight on gravel, 14.1 s; its tip says to brake sooner on loose ground |
-    | 4 JUMPS | six jumps on 1.5 km, 75 s, damage 0.03 at most | three jumps of 0.8, 1.4 and 2.2 m, 180 m apart, on 0.7 km of gravel, 35 s, damage 0.03 at most |
-    | 5 CORNERS | NORTH CUT's sprint, 2.14 km, 16 corners, 2:05 | NORTH CUT's first 0.96 km, 6 corners, 56 s |
-    | 6 HAIRPINS | SWITCHBACKS' sprint, 2.64 km, 3:05 | a course of its own, 1.0 km of tarmac with a stack of four hairpins up a slope, 68 s |
-    | 7 SNOW | FROST LINE's sprint, 1.85 km, 2:03 | FROST LINE's first 0.75 km, 6 corners, 45 s |
-
-    SWITCHBACKS' stack of hairpins begins 1.6 km in, so its first kilometre has none: lesson 6 needs a course of its
-    own (SWITCHBACKS' numbers with `lacets: { at: 0.2, hairpins: 4, leg: 55, grade: 0.09 }`, as measured) or a start
-    along the stage. A stage's first part is its sprint with another share (`StageDef.sprint`), under an id of its own.
-  - Passes: lessons 2 to 7 become other tasks, so their passes are not kept (a key of their own in the store of best
-    times); lesson 1's is.
-  - Where the numbers come from: Node on 2026-12-14, one run each, by rules, in scripts that were not kept. They are
-    measured again as tests when this is built (`test/school.test.ts`: each bar by a rule that passes and one that
-    fails). Flat out, then the brake held where v² / 2a is left to the box's middle (a of 10.5 m/s² on tarmac, 8.6 on
-    gravel): at rest in the box after 12.6 s on tarmac and 13.0 s on gravel; at three quarters of the throttle 14.2 s
-    and 14.4 s, which fail. The three jumps flat out: 22.2 s with 0.67 of damage, which fails; held to 97 km/h, 28.7 s
-    with 0.01; held to 80 km/h, 33.7 s with none. The targets on stages are the pace's time divided by 0.7, as now
-    (the pace: 39.0, 47.9 and 31.4 s).
 - **AR.** The driving school extended to the cars, the worlds and the setup [look]: the user asked on 2026-12-14,
   "Could we add more variations in type of vehicles/worlds and setups, to teach the driver the differences?", and
   chose what was suggested. The school becomes courses of lessons. A new lesson repeats a task that the driver knows
@@ -282,6 +249,10 @@ choice was made without the user and is listed under Decisions for the user.
 - **AP.** Anti-lag moved from Assists to Setup [look], 2026-12-14: part of the choice (`antilag=0` in the address where
   it is off), a row of the setup for a car with a turbo, on in Stock and in the recommendation; one best time whatever
   it is, which says what it was set with; 4 and the d-pad no longer switch it (`game.md`, The anti-lag in the setup).
+- **AQ.** The driving school's lessons shorter, with the assists fixed [look], 2026-12-14: the three at Standard and no
+  anti-lag in every lesson; the school's own tracks (the box on 0.30 km of tarmac and of gravel, three jumps on 0.7 km,
+  NORTH CUT's first 0.96 km, four hairpins on 1.0 km, FROST LINE's first 0.75 km); lessons 2 to 7 keep their passes
+  apart (`game.md`, Shorter lessons, with the assists fixed).
 
 ### The second request of 2026-12-14
 

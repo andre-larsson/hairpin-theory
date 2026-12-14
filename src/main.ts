@@ -70,7 +70,7 @@ import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { ANTILAG_IN_SETUP, ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist, type Assists } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
-import { LESSONS, barOf, judgeBox, judgeFinish, judgeMeasure, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { ASSISTS_FIXED, LESSONS, barOf, judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
 import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
 import { loadLast, saveLast } from './game/last.ts';
@@ -221,7 +221,7 @@ function boot(query: URLSearchParams): void {
   const keyNow = (): string => run.key;
   /** The aids at the driver's levels, and the anti-lag as the run's setup has it (since 2026-12-14 the setup's: AP of
    *  docs/PLAN.md); a best time says both. */
-  const assistsNow = (): Assists => ({ ...prefs, antilag: run.choice.antilag ? 1 : 0 });
+  const assistsNow = (): Assists => lesson ? lessonAssists(lesson) : ({ ...prefs, antilag: run.choice.antilag ? 1 : 0 });
   const aidsNow = (changed: boolean): string => changed ? 'changed on the way' : assistText(assistsNow(), turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
   const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(assistsNow(), turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
@@ -353,7 +353,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), runChoice: run.choice, finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
+    today: dayOf(new Date()), running: behind(), runChoice: run.choice, taught: !!lesson, finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -500,6 +500,8 @@ function boot(query: URLSearchParams): void {
   const quickAid = (code: string): boolean => {
     // the three aids; 4 set the anti-lag until 2026-12-14, which is the setup's now (AP of docs/PLAN.md), and says so
     const n = ASSIST_KEYS.length, digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), shown = (): true => { aidsFor = AIDS_SHOWN; message = ''; messageFor = 0; return true; };
+    // a lesson fixes them (school.ts: lessonAssists), so that its bar means the same for every driver
+    if (lesson) { say(ASSISTS_FIXED, 2.5); return true; }
     if (digit === 3) { say(turbo() ? ANTILAG_IN_SETUP : NO_TURBO, 2.5); return true; }
     if (digit >= 0) aidAt = digit;
     else if (code === 'AidPrev' || code === 'AidNext') aidAt = (aidAt + (code === 'AidPrev' ? n - 1 : 1)) % n;
