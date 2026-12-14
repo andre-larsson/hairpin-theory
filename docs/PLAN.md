@@ -72,6 +72,15 @@ The user asked for these to be put in the plan, to be done later. None is starte
   The test tracks).
 - **AN.** Two of the lab's switches renamed [look]: "Air on the body" to "Aerodynamics", on or off; "Turbo lag" to
   "Simulate boost pressure".
+- **AP.** Anti-lag moved from Assists to Setup [look]: it is a strategy of the engine, not an aid to the driver. Today
+  it is one of the page's settings (`prefs.antilag`), on the Assists screen under Turbo, and the driver switches it
+  while driving with 4 or the d-pad (`driving.md`, Anti-lag; `menu.md`). In the setup it is part of the choice: a key
+  of the address, and a row of the setup's screen for a car with a turbo. To decide when it starts: whether a best
+  time with it on is kept apart, as one with another setup is (`carKey` in `choice.ts`), where today there is one
+  whatever the aids and its card says "Anti-lag" under Set with (C); whether the recommended setup for a world turns it
+  on; and whether the driver can still switch it while driving. A real rally car's driver chooses a stage map or a road
+  map for the engine from the cockpit, with no mechanic (the Peugeot 208 T16's user guide of 2015, pages 5, 8 and 13,
+  read on ManualsLib on 2026-12-14). The guide does not say whether the stage map has the anti-lag.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 

@@ -748,7 +748,9 @@ four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as th
   boost target of its own, which it holds, and the turbine is driven by every late-fired stroke, not only by the bangs
   that are heard, with the rotor's inertia between. So by reasoning, not by a reading, the boost holds through the gaps.
 - Off, the step reads the expressions it read before, so the reference holds and `BEST_VERSION` stays. A best time
-  with it on is kept apart (`assistKey` ends in `a`), as with the aids' levels.
+  is not kept apart for it: since the user's decision of 2026-12-11 there is one for each course, world and car
+  whatever the aids and the anti-lag, and it says what it was set with, "Anti-lag" among them (`Best.aids`; `game.md`,
+  The driver's aids at their levels). Moving it to the setup is `docs/PLAN.md`, AP.
 - Measured on 2026-12-11 in Node, before the limit of 3 s (the 1 s lift below is the same with it; the whole stages
   were not driven again, at the user's word), the four-wheel-drive car on RIDGE ROAD: 4 s flat out, 1 s off the throttle, 1 s on
   it. Without: the boost 0 after the lift, the lift cost 0.54 m/s, the second after it gave 3.48 m/s. With: the
