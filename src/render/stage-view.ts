@@ -24,7 +24,8 @@ export interface StageView {
   dispose(): void;
 }
 
-export function createStageView(st: Stage, world: World): StageView {
+/** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches. */
+export function createStageView(st: Stage, world: World, airless = false): StageView {
   const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   // the land's textures are laid without their repeat (gl.ts: VARY)
@@ -54,8 +55,8 @@ export function createStageView(st: Stage, world: World): StageView {
   // each way, and with both faces drawn the two fight for every pixel.
   const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
-  // the splits' arches: a mesh of their own, so that the gates' stays as the reference records it
-  const arches = new Mesh(keep(meshGeometry(buildArchMesh(st))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
+  // the splits' arches, or signs where there is no air: a mesh of their own, so that the gates' stays as the reference records it
+  const arches = new Mesh(keep(meshGeometry(buildArchMesh(st, airless))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
   group.add(arches);
   // the dome's panels spread the light that comes through them: they shine as brightly as they light the floor
   const shell = buildDomeMesh(st);

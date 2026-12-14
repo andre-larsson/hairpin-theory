@@ -196,21 +196,42 @@ export function buildGateMesh(st: Stage): MeshData {
  *  the stage does not, and no race changes. On every world and under every dome, as the start and the finish; none on
  *  open ground, where no split is taken. Nothing stands where its feet are on any course, the other way, its sprint,
  *  150 of the driver's own stages both ways or 120 stages of the day (docs/notes/stages.md, The splits' arches). Sizes and
- *  colours chosen. */
+ *  colours chosen. On a world with no air (`airless`: the Moon, or a world of the driver's own with none; not under a
+ *  dome), where nothing blows an arch up, a small sign on a post at each foot's place instead, its board facing each
+ *  way, as the user asked on 2026-12-14 ("on the moon and planets without atmosphere, remake the checkpoint arcs to
+ *  small roadside signs (that does not stop the car)"): it is in the picture only, as the arch is. */
 export const ARCH_OUT = 1.2, ARCH_TUBE = 0.45, ARCH_HIGH = 5.4, ARCH_CORNER = 1.6, ARCH_BANNER: readonly [w: number, h: number] = [4.8, 1.2];
+/** The sign: its post's thickness, the height of its top over its foot, and its board's width and height, m (the
+ *  banner's shape, 4 to 1). Chosen: a board about as high as a car's roof, as a road sign stands. */
+export const SIGN_POST = 0.08, SIGN_TOP = 1.6, SIGN_BOARD: readonly [w: number, h: number] = [1.6, 0.4];
+/** The sign's post: grey metal. */
+const SIGN_COL: Vec3 = [0.55, 0.57, 0.6];
 /** The arch's cloth: the game's lime, as the start's banner has it. */
 const ARCH_COL: Vec3 = [0.62, 0.74, 0.2];
 /** Where the race takes its splits, m along the stage: none on open ground. */
 export const splitsOf = (st: Stage): number[] => st.open !== undefined ? [] : SPLIT_SHARES.map(f => st.startS + (st.finishS - st.startS) * f);
 
-export function buildArchMesh(st: Stage): MeshData {
+export function buildArchMesh(st: Stage, airless = false): MeshData {
   const mb = new MeshB(2048), tmp = {} as Ground, SIDES = 10;
   splitsOf(st).forEach((s, k) => {
     const q = roadAt(st, s), rx = -q.tz, rz = q.tx, W = q.hw + ARCH_OUT;
     // the point `d` m to the right of the road's middle, `f` m on along it, at height y
     const at = (d: number, y: number, f = 0): Vec3 => [q.x + rx * d + q.tx * f, y, q.z + rz * d + q.tz * f];
     const foot = (d: number): number => { const h = groundAt(st, q.x + rx * d, q.z + rz * d, q.i, tmp).h; return h === h ? h : q.y; };
-    const yl = foot(-W), yr = foot(W), top = Math.max(yl, yr, q.y) + ARCH_HIGH, C = ARCH_CORNER;
+    const yl = foot(-W), yr = foot(W), v0 = k * 0.25, v1 = v0 + 0.25;
+    if (airless && !st.dome) {
+      // a sign at each foot's place: a post from under the ground, and a board on its top facing each way
+      for (const [d, y] of [[-W, yl], [W, yr]] as const) {
+        mb.layer = L.WHITE; mb.layerB = L.WHITE; mb.col = SIGN_COL;
+        mb.bar(at(d, y - 0.3), at(d, y + SIGN_TOP), SIGN_POST);
+        mb.layer = L.SPLITS; mb.layerB = L.SPLITS; mb.col = [1, 1, 1];
+        const [bw, bh] = SIGN_BOARD, f = SIGN_POST / 2 + 0.01, b0 = y + SIGN_TOP - bh, b1 = y + SIGN_TOP;
+        mb.quad(at(d - bw / 2, b0, -f), at(d + bw / 2, b0, -f), at(d + bw / 2, b1, -f), at(d - bw / 2, b1, -f), 0, v1, 1, v0);
+        mb.quad(at(d + bw / 2, b0, f), at(d - bw / 2, b0, f), at(d - bw / 2, b1, f), at(d + bw / 2, b1, f), 0, v1, 1, v0);
+      }
+      return;
+    }
+    const top = Math.max(yl, yr, q.y) + ARCH_HIGH, C = ARCH_CORNER;
     // the tube's middle line in the arch's plane, (d, y): up the left leg from under the ground, round, across, round, down
     const line: [number, number][] = [[-W, yl - 0.3], [-W, top - C]];
     for (let j = 1; j <= 6; j++) { const a = j / 6 * Math.PI / 2; line.push([-W + C - C * Math.cos(a), top - C + C * Math.sin(a)]); }
@@ -241,7 +262,7 @@ export function buildArchMesh(st: Stage): MeshData {
     }
     // the banner, on the top's face toward each way, its row of the texture for this split
     mb.layer = L.SPLITS; mb.layerB = L.SPLITS; mb.col = [1, 1, 1];
-    const [bw, bh] = ARCH_BANNER, v0 = k * 0.25, v1 = v0 + 0.25, f = ARCH_TUBE + 0.04, b0 = top - bh / 2, b1 = top + bh / 2;
+    const [bw, bh] = ARCH_BANNER, f = ARCH_TUBE + 0.04, b0 = top - bh / 2, b1 = top + bh / 2;
     mb.quad(at(-bw / 2, b0, -f), at(bw / 2, b0, -f), at(bw / 2, b1, -f), at(-bw / 2, b1, -f), 0, v1, 1, v0);
     mb.quad(at(bw / 2, b0, f), at(-bw / 2, b0, f), at(-bw / 2, b1, f), at(bw / 2, b1, f), 0, v1, 1, v0);
   });

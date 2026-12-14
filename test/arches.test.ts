@@ -1,6 +1,6 @@
 // The splits' arches (render/stage-mesh.ts: buildArchMesh): each where the race takes its split, as the race's own
 // events say, the other way, in a sprint and under a dome; drawn there, its banner the split's, facing out; none on
-// open ground; and nothing that stands beside the road stands where its feet are.
+// open ground; and nothing that stands beside the road stands where its feet are. On a world with no air, a sign at each foot's place.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { generateStage, wallGap } from '../src/sim/world.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { testStage } from '../src/game/proving.ts';
-import { ARCH_HIGH, ARCH_OUT, ARCH_TUBE, buildArchMesh, splitsOf } from '../src/render/stage-mesh.ts';
+import { ARCH_HIGH, ARCH_OUT, ARCH_TUBE, SIGN_BOARD, SIGN_TOP, buildArchMesh, splitsOf } from '../src/render/stage-mesh.ts';
 import { L } from '../src/render/theme.ts';
 
 const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
@@ -88,4 +88,47 @@ test('nothing beside the road stands where an arch\'s feet are, on every course 
     }
   }
   assert.equal(feet, (2 * COURSES.length + LAND_STAGES.length) * 2 * 2 * 2);
+});
+
+test('on a world with no air a small sign stands at each foot\'s place, its board facing each way at a car\'s roof; under a dome the arch', () => {
+  for (const def of [STAGES[0]!, otherWay(STAGES[2]!)]) {
+    const st = generateStage(def, MOON.land), m = buildArchMesh(st, true), f = new Float32Array(m.verts.buffer, m.verts.byteOffset, m.nv * 8);
+    const layer = (v: number): number => m.verts[v * 32 + 28]!, pos = (v: number): number[] => [f[v * 8]!, f[v * 8 + 1]!, f[v * 8 + 2]!];
+    const g = { i: -1, t: 0, d: 0, s: 0 } as Projection, tmp = {} as Ground;
+    // the boards: two faces a sign, two signs a split, each face two triangles of three corners of their own
+    const board = [...Array(m.nv).keys()].filter(v => layer(v) === L.SPLITS);
+    assert.equal(board.length, 2 * 2 * 2 * 6, def.id);
+    thirds(st).forEach((s, k) => {
+      const q = roadAt(st, s);
+      for (let side = 0; side < 2; side++) {
+        const faces = [0, 1].map(j => board.slice((k * 4 + side * 2 + j) * 6, (k * 4 + side * 2 + j + 1) * 6));
+        for (const vs of faces) {
+          const mid = [0, 1, 2].map(j => vs.reduce((p, v) => p + pos(v)[j]!, 0) / 6);
+          projectStage(st, mid[0]!, mid[2]!, -1, g);
+          const want = (side ? 1 : -1) * (q.hw + ARCH_OUT), foot = groundAt(st, mid[0]!, mid[2]!, q.i, tmp).h;
+          assert.ok(Math.abs(g.s - s) < 0.2 && Math.abs(g.d - want) < 0.2, `${def.id}: split ${k + 1}'s sign at ${g.s.toFixed(2)} m, ${g.d.toFixed(2)} m across; want ${s.toFixed(2)}, ${want.toFixed(2)}`);
+          // its middle a board's half below the post's top over the ground there, and as wide and high as the board
+          assert.ok(Math.abs(mid[1]! - foot - (SIGN_TOP - SIGN_BOARD[1] / 2)) < 0.25, `${def.id}: a board ${mid[1]! - foot} m over the ground`);
+          const ys = vs.map(v => pos(v)[1]!), span = Math.max(...ys) - Math.min(...ys);
+          assert.ok(Math.abs(span - SIGN_BOARD[1]) < 1e-3, `${def.id}: a board ${span} m high`);
+          for (const v of vs) { const tv = f[v * 8 + 4]!; assert.ok(tv >= k * 0.25 - 1e-6 && tv <= k * 0.25 + 0.25 + 1e-6, `${def.id}: its row ${tv}`); }
+        }
+        // the two faces face away from each other, along the road: one to a car that comes, one to a car that goes
+        const n = faces.map(vs => { const v = vs[0]!; return [0, 1, 2].map(j => new Int8Array(m.verts.buffer, m.verts.byteOffset, m.nv * 32)[v * 32 + 20 + j]! / 127); });
+        const along = n.map(x => x[0]! * q.tx + x[2]! * q.tz);
+        assert.ok(along[0]! < -0.9 && along[1]! > 0.9, `${def.id}: the faces along the road ${along}`);
+      }
+      // and nothing of it higher than the post: no arch over the road
+      const top = Math.max(...[...Array(m.nv).keys()].map(v => pos(v)[1]!));
+      assert.ok(top < Math.max(q.y, roadAt(st, thirds(st)[0]!).y, roadAt(st, thirds(st)[1]!).y) + SIGN_TOP + 1.5, `${def.id}: up to ${top} m`);
+    });
+  }
+  // under the Moon's dome there is air: the arch, whatever the world outside
+  const dome = generateStage(DOME_STAGES[0]!, MOON.land);
+  assert.deepEqual(buildArchMesh(dome, true), buildArchMesh(dome));
+  // which rises over the road, where the signs do not
+  const highest = (st: Stage, airless: boolean): number => { const m = buildArchMesh(st, airless), f = new Float32Array(m.verts.buffer, m.verts.byteOffset, m.nv * 8); return Math.max(...[...Array(m.nv).keys()].map(v => f[v * 8 + 1]! - roadAt(st, thirds(st)[0]!).y)); };
+  assert.ok(highest(dome, true) > ARCH_HIGH, 'the arch');
+  const moon = generateStage(STAGES[0]!, MOON.land);
+  assert.ok(highest(moon, true) < SIGN_TOP + 1.5 && highest(moon, false) > ARCH_HIGH, 'a sign, or the arch on the Moon with air');
 });

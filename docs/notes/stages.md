@@ -681,3 +681,17 @@ a banner 4.8 by 1.2 m on each face, SPLIT 1 or SPLIT 2 in the start's lime on sl
   from 100 m, RIDGE ROAD's on the Moon from 70 m (olive in the Moon's light), the tarmac strip's from 110 m, and the
   new menu pictures beside the old.
   Not seen: at night, in fog or rain, from the cockpit, in a replay.
+- Signs where there is no air (2026-12-14, as the user asked: "on the moon and planets without atmosphere, remake the
+  checkpoint arcs to small roadside signs (that does not stop the car)"). No air blows a cloth arch up there, so on a
+  world with no air and not under a dome (the Moon, or a world of the driver's own with none: `view.ts` gives
+  `createStageView` the air that the stage is driven in) a sign stands at each foot's place: a grey post 8 cm thick
+  (`SIGN_POST`), from 0.3 m in the ground to 1.6 m over it (`SIGN_TOP`), and on its top a board 1.6 by 0.4 m
+  (`SIGN_BOARD`, the banner's shape) with the split's row of the banner's texture on each face, one to a car that
+  comes and one to a car that goes. In the picture only, as the arch is. Mars, Titan and LHS 1140 b keep the arch; so
+  does a dome on the Moon, which has air. Sizes and colour chosen. `test/arches.test.ts`: on the Moon on NORTH CUT and
+  RIDGE ROAD the other way, the boards at their splits at 1.2 m beyond the edges, the middle at the board's half below
+  the post's top over the ground there, 0.4 m high, each the split's row, the faces facing along the road one way
+  and the other, and nothing higher than a sign; under the Moon's dome the arch, whether the world outside has air or
+  not, and on the Moon with air the arch. It fails with the signs under a dome too, or the boards 0.4 m higher. Seen in headless Chrome at 1280×720: NORTH CUT's first split on the Moon
+  from 40 m and 12 m (two small boards, SPLIT 1, readable from 12 m). No menu picture had an arch on the Moon outside
+  a dome in sight (see above), so none was taken again.

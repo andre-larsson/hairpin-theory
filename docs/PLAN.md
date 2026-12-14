@@ -61,7 +61,6 @@ What each step must keep:
 The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
 chose. Still open of it, each a commit of its own, in this order:
 
-- **AH.** On a world with no air, small signs beside the road at the splits instead of the arches [look].
 - **AI.** The domes' glass clear, with the world's sky through it [look].
 - **AJ.** LHS 1140 b's courses on islands at the edge of the ocean that its star keeps open [driving], with the sea
   on the horizon and life on the rocks and in the shallows [look].
@@ -128,6 +127,9 @@ What was found and measured in each is in the note named.
 - **AG.** Less shake on landings [look], 2026-12-14: a landing shakes by 0.6 × (1 − e^(−v / 1.5 m/s)) and its
   bottoming out is no hit, so the large ones turn the picture by a third of the angles at most, where they turned it
   fully (`cameras-replays-ghosts.md`, Less shake on landings).
+- **AH.** Signs at the splits where there is no air [look], 2026-12-14: on the Moon (not under its domes) and on a
+  world of the driver's own with no air, a small sign on a post on each side of the road in place of the arch, in the
+  picture only (`stages.md`, The splits' arches).
 
 ### The scenery, asked for on 2026-12-14
 

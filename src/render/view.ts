@@ -152,7 +152,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
+      stage = createStageView(st, world, !(env.airDensity > 0)); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
       scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {
