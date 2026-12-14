@@ -290,6 +290,9 @@ export interface Lighting {
   /** At night, what a lux of the car's lamps is in the picture (1 / NIGHT_WHITE_LUX); by day 0, where the lamps are
    *  nothing against the sun. */
   lamps: number;
+  /** What the eye takes as white, for its adaptation to the colour of the light (adapt.ts): by day a white level
+   *  surface in full light, in the exposure; at night the lamps' light, which is white, so none. */
+  white: Vec3;
 }
 
 /** The light at a place with the sun in `sunDir`. Under a dome, the outside light through clear glass, in the clean
@@ -364,6 +367,7 @@ export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lig
     zenith: s(glowZenith, Math.PI), horizon: s(glowHorizon, Math.PI), aureole: s(glow), g,
     sunRadius: SUN_RADIUS_1AU * (place.star?.radius ?? 1) / place.au, disc: most > 1e-3 ? discCol.map(x => x / most) as Vec3 : [0, 0, 0],
     extinction, curvature: 1 / (2 * place.radius), clouds: place.clouds && !opt.layer, exposure: k, lamps: 0,
+    white: s(lit),
   };
 }
 
@@ -392,5 +396,5 @@ export function lightIn(place: Place, c: Conditions | undefined, opt: LightOptio
   // On another world, the light of what is in its night sky (Place.night), from where Earth's moon stands
   const clear = lightAt(place, dir, opt), night = place.night ?? { lux: MOON_LUX, disc: 1 };
   const lit = lightAt(place, dir, { ...o, exposure: clear.exposure * night.lux / NIGHT_WHITE_LUX });
-  return { ...lit, sunRadius: SUN_RADIUS_1AU * night.disc, disc: night.disc ? lit.disc : [0, 0, 0], lamps: 1 / NIGHT_WHITE_LUX };
+  return { ...lit, sunRadius: SUN_RADIUS_1AU * night.disc, disc: night.disc ? lit.disc : [0, 0, 0], lamps: 1 / NIGHT_WHITE_LUX, white: [1, 1, 1] };
 }

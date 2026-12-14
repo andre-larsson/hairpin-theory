@@ -70,6 +70,42 @@ no darker at a grazing view); the lamps (the brake lights, the dome's lamps on T
 world's exposure, where a lamp of a fixed luminance would stand out more in a dim light; the gloss mirrors the sky
 without the haze near the sun, and does not know what hides the sky from it.
 
+### The colour of the light, as an eye adapts to it (2026-12-15)
+
+The user asked on 2026-12-07 and chose on 2026-12-14 (`docs/PLAN.md`, BD): the exposure adapts to the light's
+brightness and not to its colour, so Titan's noon is orange and snow under LHS 1140 b's star tan; an eye adapts to
+the colour too. So the page has a setting, Colour of the light, on the Options screen under Picture: None (as the
+picture was), Partial, Full and Over time. The light's numbers stay as they are (`light.ts`, which gives `white`: a
+white level surface in full light, in the exposure; at night the lamps', which is white). The adaptation is the last
+step, where the picture is made (`adapt.ts`): von Kries's law, a gain on each of CAT02's cone responses (CIE
+159:2004, the CIECAM02 model; Rec. 709 to XYZ and XYZ to CAT02 written from memory), which sends the light's white
+to a grey of its luminance, by a degree D as CIECAM02 mixes its degree of adaptation, and then exposed again as
+`light.ts` exposes, so that fully adapted the white is 1.0 in every channel. Every shader that puts out a colour
+multiplies it by that matrix before it encodes it (`gl.ts`: `uAdapt`; the world, the sky, the rain, the dust, the
+glass's added light and the drops); at None it is the identity, so the picture is as before.
+
+- Partial is half the way (D = 0.5, chosen). Titan's noon white is [1.00, 0.40, 0.04] at None, [1.00, 0.60, 0.36]
+  at Partial and white at Full; LHS 1140 b's [1.00, 0.56, 0.24] goes to [1.00, 0.73, 0.53]; Mars at noon [1.00,
+  0.85, 0.78] to [1.00, 0.92, 0.88]; in Mars's dust storm [1.00, 0.30, 0.14]. Earth's noon, [1.00, 0.97, 0.89] at
+  None, is white at Full too: the eye takes Earth's daylight as white as well.
+- Over time: from the stage's first frame, the degree is 1 − 0.8 × 2^(−t / 20 s): a fifth at once, then the slow part
+  with a half-life of about 20 s (Rinner and Gegenfurtner 2000, Vision Research 40, read in a search's summary), so
+  90% after a minute (Fairchild and Reniff 1995, J. Opt. Soc. Am. A 12, 824, the same). The split of 0.2 and 0.8 is
+  chosen to fit the two. It goes by the frames' seconds, so it stops while the picture does.
+- At Full the blue of Titan's light is multiplied by about ten, so its sky is grey and near white, and a colour that
+  was dark in blue may show its noise; a colour past 1.0 is cut there, as all are.
+- `test/adapt.test.ts`: at D = 0 the identity to the last bit, a grey light left as it is, the white white at Full on
+  every world and in every weather, each cone's gain alone (von Kries) and the mean of none and all at Partial, with
+  the white exposed again; the time course; and every fragment shader in `gl.ts` that encodes a colour multiplies by
+  `uAdapt`. With the shader of the world leaving it out, or the exposure again left out, a test failed.
+- Seen in headless Chrome on 2026-12-15 (1280x720, the chase camera at the start, the setting changed from the pause's
+  Options): Titan's RIDGE ROAD at None orange, at Partial peach with the car's teal paint showing, at Full a white sky,
+  grey-brown land and a grey road; LHS 1140 b's first course at None tan snow under a grey sky, at Full white snow
+  under a blue one. The brake lamps' red, which has some blue in it, turns pink at Full on Titan, where the blue is
+  multiplied by ten. Not seen: Over time in play, a replay, the cockpit's glass, rain and drops, night.
+- Not done: an eye that adapts back when the light changes within a stage (it does not: the light is set as the stage
+  is shown), and adaptation to the lamps' colour (they are white).
+
 ## No picture when nothing moves
 
 Since 2026-12-11 (`docs/PLAN.md`, A: paused or in the background, the page kept a processor busy). The frame drew the

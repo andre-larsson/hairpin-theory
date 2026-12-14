@@ -18,6 +18,8 @@
 //  - in the rain what faces up is wet: darker, and with water's gloss as far as it is wet (Fresnel's 2% square on, for
 //    n = 1.33), smooth on a road and rough on the ground and on all else (brdf.ts: WET).
 //    How much darker (a third) and the water's roughness (0.25) are chosen;
+//  - every colour that a shader puts out is last multiplied by uAdapt, the eye's adaptation to the colour of the light
+//    (adapt.ts), before it is encoded: the identity where the driver adapts to nothing;
 //  - the cabin's glass (glass.ts) is drawn over the picture last, in two passes: what it lets through, multiplied,
 //    and what it adds, the cabin it mirrors and the light that the dust on it scatters; and the drops on the screen.
 // The clouds' mask has its smoothstep edges in rising order (falling edges are undefined in GLSL). A vertex with no
@@ -25,7 +27,7 @@
 // attributes that three.js wants, one type each.
 
 import {
-  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
+  AddEquation, Matrix3, BufferAttribute, BufferGeometry, CustomBlending, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
   InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter, OneFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, SrcColorFactor, Vector2,
   Vector3, Vector4, ZeroFactor, type IUniform,
 } from 'three';
@@ -123,7 +125,7 @@ precision mediump float; precision mediump sampler2DArray;
 uniform sampler2DArray uTex;
 precision highp sampler2DShadow;
 // the haze's terms are highp: a medium float holds neither 20 km nor an extinction of 1e-5 per metre
-uniform vec3 uFogCol; uniform highp vec3 uExt; uniform int uAlpha;
+uniform vec3 uFogCol; uniform highp vec3 uExt; uniform int uAlpha; uniform mat3 uAdapt;
 uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
 // highp, as the vertex shader has them: a uniform that both stages declare must have one precision, or nothing links
 uniform highp vec3 uSun, uSunCol, uGround; uniform vec3 uZenith, uHorizon;
@@ -238,7 +240,7 @@ void main() {
     }
   }
   vec3 kept = exp(-uExt * vDist);      // highp, as its terms are
-  c.rgb = c.rgb * kept + uFogCol * (1.0 - kept);
+  c.rgb = uAdapt * (c.rgb * kept + uFogCol * (1.0 - kept));
   o = vec4(pow(clamp(c.rgb, 0.0, 1.0), vec3(1.0 / 2.2)), c.a);
 }`;
 /** The sun's depth map: the depth only, with the same holes that alpha cuts in the picture. */
@@ -257,7 +259,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 const SKY_FS = `
 precision highp float;      // one quad; a medium float cannot draw a sun disc 0.0005 rad across
 uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidgeFar, uRidgeNear, uSunDir, uDisc, uAureole, uCloud;
-uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds, uSeaOn; uniform vec3 uSea; uniform sampler2D uNoise;
+uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds, uSeaOn; uniform vec3 uSea; uniform sampler2D uNoise; uniform mat3 uAdapt;
 in vec2 vP; out vec4 o;
 void main() {
   vec3 d = normalize(uF + uR * vP.x * uTan.x + uU * vP.y * uTan.y);
@@ -279,7 +281,7 @@ void main() {
   // its horizon by a grazing light's share (uSea), and darker as it is seen more steeply
   if (uSeaOn > 0.5) { if (el < 0.0) col = uSea * (1.0 - smoothstep(0.0, 0.08, -el) * 0.6); }
   else { if (el < far) col = uRidgeFar; if (el < near) col = uRidgeNear; }
-  o = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  o = vec4(pow(clamp(uAdapt * col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 
 /** The uniforms that every material of the world shares: the light, the fog, the eye, the time and the textures. */
@@ -298,6 +300,8 @@ export interface World {
   /** The car's lamps: where each is, the beam's axis and its up, the intensity of each in the picture's units (0: off),
    *  and the tangents of its spread across and up. */
   uLampA: IUniform<Vector3>; uLampB: IUniform<Vector3>; uLampDir: IUniform<Vector3>; uLampUp: IUniform<Vector3>; uLampI: IUniform<number>; uLampTan: IUniform<Vector2>;
+  /** The eye's adaptation to the colour of the light (adapt.ts), which every colour put out is multiplied by. */
+  uAdapt: IUniform<Matrix3>;
 }
 /** The layer of what the sun's depth map leaves out: the sky, the car's soft shadow, lamps. */
 export const NO_SHADOW_LAYER = 1;
@@ -309,6 +313,8 @@ export interface Sky {
   uTan: IUniform<Vector2>; uTime: IUniform<number>; uSunR: IUniform<number>; uG: IUniform<number>; uClouds: IUniform<number>; uNoise: IUniform<DataTexture>;
   /** 1 on an ocean world, and the sea at its horizon there. */
   uSeaOn: IUniform<number>; uSea: IUniform<Vector3>;
+  /** The world's uAdapt. */
+  uAdapt: IUniform<Matrix3>;
 }
 
 /** All the textures as layers of one array texture, with texels you can see. */
@@ -330,6 +336,7 @@ export function createWorld(tex: DataArrayTexture): World {
     uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uCar: v(), uZenith: v(), uHorizon: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
     uShadowM: { value: new Matrix4() }, uShadow: { value: null }, uShadowTexel: { value: 0 }, uShadowOn: { value: 0 },
     uWet: { value: 0 }, uLampA: v(), uLampB: v(), uLampDir: v(), uLampUp: v(), uLampI: { value: 0 }, uLampTan: { value: new Vector2(1, 1) },
+    uAdapt: { value: new Matrix3() },
   };
 }
 
@@ -377,11 +384,11 @@ export function depthMaterial(w: World, watch = false): RawShaderMaterial {
   return m;
 }
 
-export function createSky(noise: DataTexture): { sky: Sky; material: RawShaderMaterial; geometry: BufferGeometry } {
+export function createSky(noise: DataTexture, adapt: IUniform<Matrix3>): { sky: Sky; material: RawShaderMaterial; geometry: BufferGeometry } {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
   const sky: Sky = {
     uR: v(), uU: v(), uF: v(), uHorizon: v(), uZenith: v(), uRidgeFar: v(), uRidgeNear: v(), uSunDir: v(), uDisc: v(), uAureole: v(), uCloud: v(),
-    uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise }, uSeaOn: { value: 0 }, uSea: v(),
+    uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise }, uSeaOn: { value: 0 }, uSea: v(), uAdapt: adapt,
   };
   const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { ...sky }, depthTest: false, depthWrite: false });
   // one triangle that covers the picture; the shader places it by the number of each vertex
@@ -410,14 +417,15 @@ void main() {
 }`;
 const RAIN_FS = `
 precision mediump float;
+uniform mat3 uAdapt;
 in vec3 vCol; out vec4 o;
-void main() { o = vec4(pow(clamp(vCol, 0.0, 1.0), vec3(1.0 / 2.2)), 0.35); }`;
+void main() { o = vec4(pow(clamp(uAdapt * vCol, 0.0, 1.0), vec3(1.0 / 2.2)), 0.35); }`;
 /** The rain's streaks (rain.ts): as bright as the sky they show, and lit by the lamps at night (a drop sends back
  *  about 0.3 of a lamp's light: chosen), at 0.35 of their colour over what is behind them. */
 export function rainMaterial(w: World, col: Vector3): RawShaderMaterial {
   return new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader: RAIN_VS, fragmentShader: RAIN_FS,
-    uniforms: { uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan, uCol: { value: col } },
+    uniforms: { uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan, uCol: { value: col }, uAdapt: w.uAdapt },
     transparent: true, depthWrite: false,
   });
 }
@@ -461,14 +469,14 @@ void main() {
 }`;
 const DUST_FS = `
 precision mediump float;
-uniform vec3 uFogCol;
+uniform vec3 uFogCol; uniform mat3 uAdapt;
 in vec2 vAt; in float vTau; in vec3 vCol; in vec3 vKept; out vec4 o;
 void main() {
   float r2 = dot(vAt, vAt);
   if (r2 > 1.0) discard;
   // a stone is a dot; a puff a Gaussian, 3σ to its edge, that takes out 1 − e^(−τ) of the light through it
   float a = vTau < 0.0 ? 1.0 : 1.0 - exp(-vTau * exp(-4.5 * r2));
-  vec3 c = vCol * vKept + uFogCol * (1.0 - vKept);
+  vec3 c = uAdapt * (vCol * vKept + uFogCol * (1.0 - vKept));
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), a);
 }`;
 const TRACK_VS = `
@@ -510,7 +518,7 @@ export function dustMaterial(w: World, albedo: Vector3, stone: Vector3): RawShad
     uniforms: {
       uSun: w.uSun, uSunCol: w.uSunCol, uAmb: w.uAmb, uEye: w.uEye, uExt: w.uExt, uFogCol: w.uFogCol,
       uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan,
-      uAlbedo: { value: albedo }, uStone: { value: stone }, uNear: { value: 0 },
+      uAlbedo: { value: albedo }, uStone: { value: stone }, uNear: { value: 0 }, uAdapt: w.uAdapt,
     },
     transparent: true, depthWrite: false,
   });
@@ -531,7 +539,7 @@ const GLASS_FS = `
 precision highp float; precision highp sampler2DShadow;      // highp, as the vertex shader has the uniforms both use
 uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
 uniform vec3 uSun, uSunCol, uAmb, uGround, uZenith, uHorizon, uEye;
-uniform float uF0, uFilm, uFilmG; uniform vec3 uBand, uMirrored; uniform vec2 uBandAt; uniform int uPass;
+uniform float uF0, uFilm, uFilmG; uniform vec3 uBand, uMirrored; uniform vec2 uBandAt; uniform int uPass; uniform mat3 uAdapt;
 // the car's frame (from the world to the models', from the ground), the cabin's shell as half-spaces (glass.ts: SHELL),
 // and its panes, four corners and the way out of each
 uniform mat4 uToCar; uniform vec4 uShell[10]; uniform vec3 uPane[24], uPaneOut[6];
@@ -587,10 +595,12 @@ void main() {
   }
   float gg = uFilmG * uFilmG, hg = (1.0 - gg) / (12.5663706 * pow(1.0 + gg - 2.0 * uFilmG * dot(v, uSun), 1.5));
   vec3 dust = film * (3.14159265 * hg * sun * uSunCol + uAmb * (0.5 + 0.5 * n.y) + uGround * (0.5 - 0.5 * n.y));
-  vec3 added = 2.0 * r1 / (1.0 + r1) * cabin + glass * dust;
+  // what is behind was adapted where it was drawn, and what the glass adds is here (the through pass is a share of
+  // each channel, as near the same either way as the rest of this sum is)
+  vec3 added = uAdapt * (2.0 * r1 / (1.0 + r1) * cabin + glass * dust);
   // a sum is not a sum of the encoded values: this adds what makes it right over what is likely behind the pane, the
   // sky as the sky draws it or the land's light (glass.ts says how far off that is over the rest)
-  vec3 behind = world(v);
+  vec3 behind = uAdapt * world(v);
   o = vec4(max(pow(through * behind + added, vec3(1.0 / 2.2)) - kept * pow(behind, vec3(1.0 / 2.2)), 0.0), 1.0);
 }`;
 /** The cabin's glass (glass.ts), drawn over the picture in two passes with the world's vertex shader: 'through'
@@ -621,12 +631,12 @@ out vec2 vAt;
 void main() { vAt = corner; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
 const DROP_FS = `
 precision mediump float;
-uniform vec3 uHorizon, uGround;
+uniform vec3 uHorizon, uGround; uniform mat3 uAdapt;
 in vec2 vAt; out vec4 o;
 void main() {
   float r = length(vAt), edge = clamp((1.0 - r) / max(fwidth(r), 1e-3), 0.0, 1.0);
   if (edge <= 0.0) discard;
-  vec3 c = mix(uHorizon, uGround, smoothstep(-0.4, 0.4, vAt.y)) * (1.0 - 0.8 * smoothstep(0.6, 1.0, r));
+  vec3 c = uAdapt * mix(uHorizon, uGround, smoothstep(-0.4, 0.4, vAt.y)) * (1.0 - 0.8 * smoothstep(0.6, 1.0, r));
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 0.9 * edge);
 }`;
 /** A drop of rain on the screen is a small lens: it shows what is behind it upside down, the sky in its lower half and
@@ -634,7 +644,7 @@ void main() {
  *  drop hides 0.9 of what is behind it are chosen. Its geometry: dropGeometry. */
 export function dropMaterial(w: World): RawShaderMaterial {
   return new RawShaderMaterial({
-    glslVersion: GLSL3, vertexShader: DROP_VS, fragmentShader: DROP_FS, uniforms: { uHorizon: w.uHorizon, uGround: w.uGround },
+    glslVersion: GLSL3, vertexShader: DROP_VS, fragmentShader: DROP_FS, uniforms: { uHorizon: w.uHorizon, uGround: w.uGround, uAdapt: w.uAdapt },
     side: DoubleSide, transparent: true, depthWrite: false,
   });
 }

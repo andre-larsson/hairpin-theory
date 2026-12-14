@@ -191,12 +191,6 @@ were the decisions.
   env)` has no camera). To decide when it starts: whether a replay's cameras hear the same.
 - **BC.** The sound of the ground and of grip [look] (H left it as it was), as the user chose on 2026-12-14: tyres and
   ground heard by the surface and the slip, a tyre's squeal on tarmac, gravel's spray, snow's crunch.
-- **BD.** Light adaptation to the colour of a star, as a setting [look], as the user chose on 2026-12-14 ("As of now,
-  fully, partly or adaptation over time (if easy to make a setting)"). The user asked for it on 2026-12-07: the
-  exposure (`lightAt` in `light.ts`) adapts to the light's brightness and not to its colour, so snow under LHS 1140 b's
-  star is tan and Titan's light is orange. An eye adapts to the colour too (von Kries). The light's numbers stay
-  physical; the adaptation belongs in the last step, where the picture is made. The setting: None (as now), Full,
-  Partial, and Over time if it is easy to make. To decide when it starts: how much Partial takes out.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
@@ -211,6 +205,9 @@ were the decisions.
   - AP: an anti-lag turned off on the Assists screen before is not carried into the setup; it is on again.
   - AY: Gentle is a hit hurting as one at half its speed; it is the page's setting, on the Assists screen, as the
     aids are; one best time whatever it is, which says "Damage gentle"; a lesson fixes it at Realistic.
+  - BD: the page starts with None; Partial is half the way; Over time is a fifth at once and the rest with a
+    half-life of 20 s, from the stage's first frame; at night the eye adapts to the lamps, so not at all; the white is
+    exposed again after the adaptation, so Full makes it 1.0, Earth's daylight too.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -224,6 +221,8 @@ were the decisions.
 - Getting stuck: R, flat tyres, damage.
 - Safari.
 - A phone: the menu has not been tried with a finger, and there are no touch controls to drive.
+- Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), and the colour of the
+  light at Partial, Full and Over time on each world in play (BD).
 
 ## Done
 
@@ -253,6 +252,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **AY.** Damage as a setting [look], 2026-12-14: Realistic, as before, or Gentle, a hit hurting the car as one at half
   its speed would; one of the page's settings on the Assists screen, one best time whatever it is, which says
   "Damage gentle"; Realistic the same to the last bit (`driving.md` and `game.md`, Damage as a setting).
+- **BD.** Adaptation to the colour of the light, as a setting [look], 2026-12-15: Colour of the light on the Options
+  screen, None (as before), Partial, Full or Over time; von Kries in CAT02's cone space at the last step of each
+  shader, the light's numbers as they were (`picture-and-sound.md`, The colour of the light).
 
 ### The second request of 2026-12-14
 

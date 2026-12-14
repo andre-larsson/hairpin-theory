@@ -22,6 +22,7 @@ import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
 import { makeTextures } from './textures.ts';
 import { LAMP_AIM, LAMP_APART, LAMP_CD, LAMP_HEIGHT, LAMP_SPREAD, lightIn, luminance, placeOf } from './light.ts';
+import { adaptation, degreeOf } from './adapt.ts';
 const FAR = 20000;          // metres: the land far from the road reaches 6 km past the stage (far-land.ts)
 const RIDGES: [far: number, near: number] = [25000, 12000];      // how far away the sky's ridges stand, m
 // The sun's shadow map: 2048 texels a side over 220 m (11 cm a texel), its middle 70 m ahead of the eye, and deep
@@ -59,6 +60,9 @@ export interface Frame {
   /** Degrees more (or fewer) of view from top to bottom for the cameras that follow the car: the driver's setting
    *  (game/prefs.ts); 0 if not given. */
   fov?: number;
+  /** How the eye adapts to the colour of the light: the driver's setting (game/prefs.ts: ADAPT_STEPS, adapt.ts); none
+   *  if not given. Over time it adapts by the frames' seconds since the stage was shown. */
+  adapt?: number;
   /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
    *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
    *  that would otherwise move on its own. */
@@ -85,7 +89,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   renderer.outputColorSpace = LinearSRGBColorSpace;      // the shaders write the colours of the textures as they are
   const textures = makeTextures();
   const world = createWorld(arrayTexture(textures, Math.min(4, renderer.capabilities.getMaxAnisotropy())));
-  const { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noiseTexture(textures));
+  const { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noiseTexture(textures), world.uAdapt);
 
   const scene = new Scene(), camera = new PerspectiveCamera(62, 1, 0.3, FAR), chaser = createChaser();
   const skyMesh = new Mesh(skyGeometry, skyMaterial); skyMesh.frustumCulled = false; skyMesh.renderOrder = -1;
@@ -120,6 +124,8 @@ export function createView(canvas: HTMLCanvasElement): View {
   scene.add(trackMesh);
   let grain: Grain = STONE, air: DustAir = { density: 0, viscosity: 0, path: Infinity, gravity: 0 };
   let wet = false, shown: Stage | null = null;
+  // the light's white, for the eye's adaptation, the seconds since the stage was shown and the degree it was set at
+  let white: [number, number, number] = [1, 1, 1], adaptSeen = 0, adaptAt = -1;
   let stage: StageView | null = null, car: CarView | null = null, ghost: GhostView | null = null;
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
 
@@ -135,6 +141,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       if (car) { scene.remove(car.group); car.dispose(); }
       if (ghost) { scene.remove(ghost.group); ghost.dispose(); }
       const L = lightIn(placeOf(planet), st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
+      white = [L.white[0], L.white[1], L.white[2]]; adaptSeen = 0; adaptAt = -1;
       world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
       world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
       world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;
@@ -172,6 +179,10 @@ export function createView(canvas: HTMLCanvasElement): View {
       }
       camera.updateMatrixWorld();
       camera.matrixWorld.extractBasis(right, up, back);
+      // the eye's adaptation to the colour of the light, set again when its degree has moved by a thousandth
+      adaptSeen += f.dt;
+      const degree = degreeOf(f.adapt ?? 0, adaptSeen);
+      if (Math.abs(degree - adaptAt) > 1e-3) { adaptAt = degree; const m = adaptation(white, degree); world.uAdapt.value.set(...m); }
       const tan = Math.tan(camera.fov * Math.PI / 360);
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
       world.uEye.value.copy(camera.position); world.uTime.value = f.time; world.uCar.value.set(f.car.pos[0], f.car.pos[1], f.car.pos[2]);

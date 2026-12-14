@@ -44,7 +44,7 @@ import { dayStage } from './daily.ts';
 import { DAMAGE_NAMES, DAMAGE_NOTE, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
 import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
-import { CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
+import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
 import { LESSONS, barOf, figureText, lessonAssists, lessonOf, type Lesson } from './school.ts';
@@ -381,6 +381,7 @@ function optionLines(s: MenuState): Line[] {
     // "Field of view" in the label is cut short beside its slider at 1280×720; the note says it in words
     line({ id: 'fov', label: 'Field of view', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting(s, 'fov', FOV_STEPS, true) }),
     line({ id: 'shake', label: 'Camera shake', value: shakeName(s.prefs.shake), note: SHAKE_NOTE, ...setting(s, 'shake', SHAKE_STEPS) }),
+    line({ id: 'adapt', label: 'Colour of the light', value: adaptName(s.prefs.adapt), group: 'Picture', note: ADAPT_NOTE, ...setting(s, 'adapt', ADAPT_STEPS) }),
     line({ id: 'rumble', label: 'Rumble', value: shakeName(s.prefs.rumble), group: 'Gamepad', note: RUMBLE_NOTE, ...setting(s, 'rumble', RUMBLE_STEPS) }),
     line({ id: 'voice', label: 'Co-driver', value: shakeName(s.prefs.voice), group: 'Sound', note: VOICE_NOTE, ...setting(s, 'voice', LEVEL_STEPS) }),
     line({ id: 'sounds', label: 'Engine and effects', value: shakeName(s.prefs.sounds), note: SOUNDS_NOTE, ...setting(s, 'sounds', LEVEL_STEPS) }),
@@ -598,6 +599,7 @@ function presets(s: MenuState): Preset[] {
 }
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
 const FOV_NOTE = `How wide the chase camera sees, from top to bottom: ${fovName(0)} as standard. The cockpit sees 8° more and the bonnet 4° more.`;
+const ADAPT_NOTE = 'How far the picture takes out the colour of a world\'s light, as an eye adapts to it. None: as a camera set for sunlight shows it (Titan\'s noon orange, snow under LHS 1140 b\'s star tan). Full: a white surface in full light is white. Partial: half the way. Over time: as an eye does, from the start of a stage, most of the way in a minute.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture. Off while your system asks for less motion.';
 const ASSISTS_NOTE = 'Anti-lock brakes, traction control and steering help, each at its own level. A best time says which it was set with.';
 const SCHOOL_NOTE = 'Seven short lessons, each with one thing to do and a target to beat, in the four-wheel-drive car on Earth.';

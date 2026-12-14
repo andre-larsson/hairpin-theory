@@ -17,7 +17,7 @@ test('the field of view and the shake are kept and read back at each step, under
   FOV_STEPS.forEach((x, i) => { if (i) assert.equal(x - FOV_STEPS[i - 1]!, 1); });
   for (const old of [-20, -15, -10, -5, 0, 5, 10, 15, 20]) assert.ok(FOV_STEPS.includes(old), `${old}°`);
   assert.deepEqual(SHAKE_STEPS, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]);
-  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, rumble: 1, abs: 2, tc: 2, steer: 2, damage: 0, voice: 1, sounds: 1, duck: 0.5, calls: 0 });
+  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, adapt: 0, rumble: 1, abs: 2, tc: 2, steer: 2, damage: 0, voice: 1, sounds: 1, duck: 0.5, calls: 0 });
   assert.deepEqual(RUMBLE_STEPS, [0, 0.25, 0.5, 0.75, 1]);
   const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.flatMap(shake => RUMBLE_STEPS.map(rumble => ({ ...DEFAULT_PREFS, fov, shake, rumble }))));
   for (const p of every) {
