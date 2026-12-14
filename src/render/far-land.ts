@@ -8,16 +8,19 @@ import { fbm2, noise2, smooth } from '../sim/util.ts';
 import { formHeight, formHills, gridH, valleyWall, type Stage } from '../sim/stage.ts';
 import { MeshB } from './mesh.ts';
 import type { ChunkedMesh, Chunk } from './stage-mesh.ts';
-import { themeOf } from './theme.ts';
+import { LAND_THEMES, themeOf } from './theme.ts';
+import type { Land } from '../sim/land.ts';
 
 export const FAR_CELL = 50;          // metres between its points
 export const FAR_REACH = 6000;       // how far past the stage it goes
 const UNDER = 1.5;                   // how far under the stage's land it lies where the two meet
 const CHUNK_CELLS = 20;              // a kilometre a side, for culling
 
-/** The far land around a stage, or null under a dome, where the shell hides it. */
-export function buildFarLand(st: Stage): ChunkedMesh | null {
-  if (st.dome) return null;
+/** The far land around a stage. Under a dome it is the land outside, seen through the glass: `outside`, the world's
+ *  land, gives its look (the dome's floor is planted); with none it is not built, as until 2026-12-14, when the
+ *  shell was frosted and hid it. */
+export function buildFarLand(st: Stage, outside?: Land): ChunkedMesh | null {
+  if (st.dome && !outside) return null;
   const def = st.def, seed = st.seed, C = FAR_CELL, x0 = -FAR_REACH, z0 = -FAR_REACH;
   const nx = Math.ceil((st.sizeX + 2 * FAR_REACH) / C) + 1, nz = Math.ceil((st.sizeZ + 2 * FAR_REACH) / C) + 1;
   // the road every 50 m: its height carried out by inverse distance
@@ -61,7 +64,7 @@ export function buildFarLand(st: Stage): ChunkedMesh | null {
     }
     known.set(next); corr.set(add);
   }
-  const th = themeOf(def, st.land), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz);
+  const th = st.dome && outside ? LAND_THEMES[outside.id][def.surface] : themeOf(def, st.land), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz);
   const H = (i: number, j: number): number => { const o = i + j * nx; return near[o] === near[o] ? near[o]! - UNDER : h[o]! + corr[o]!; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * C, z = z0 + j * C, y = H(i, j);

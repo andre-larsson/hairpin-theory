@@ -200,7 +200,7 @@ export function makeTextures(): Textures {
     g.fillStyle = '#c3c7ca'; g.beginPath(); g.arc(64, 64, 9, 0, TAU); g.fill();
   }, false, 12);
   px(L.WHITE, () => [255, 255, 255]);
-  px(L.DOME, (x, y) => {                      // one panel of the dome: frosted glass in a frame of ribs, crossed by two cables
+  px(L.DOME, (x, y) => {                      // one panel of the dome: frosted glass in a frame of ribs, crossed by two cables (drawn by nothing since the glass was made clear on 2026-12-14)
     const e = Math.min(x, y, S - 1 - x, S - 1 - y), cable = Math.min(Math.abs(x - y), Math.abs(x + y - (S - 1)));
     if (e < 3) return [70, 76, 82];
     if (e < 5) return [150, 156, 160];

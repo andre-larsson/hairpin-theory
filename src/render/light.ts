@@ -171,8 +171,6 @@ export function placeOf(world: Environment): Place {
   return { ...place, air: { ...place.air, tau: place.air.tau.map(t => t * more) as Vec3, height: place.air.height * high } };
 }
 export const SNOW_GROUND: Vec3 = [0.8, 0.8, 0.8];
-/** What the frosted panels of a dome let through, all of it spread: an assumption. */
-export const DOME_PANELS = 0.8;
 /** The share of the sky above a level surface that lit land, trees and slopes take, as a forest road has them: an
  *  assumption (it is an edge all around at 18° up). That share of the light from above is the land's light, which is
  *  all the light in a shade on the Moon. */
@@ -289,8 +287,8 @@ export interface Lighting {
   lamps: number;
 }
 
-/** The light at a place with the sun in `sunDir`. Under a dome the panels spread the outside light and no beam gets
- *  through; on Titan that is too little, and a dome is lit by lamps with sunlight's colour. */
+/** The light at a place with the sun in `sunDir`. Under a dome, the outside light through clear glass, in the clean
+ *  air inside. */
 export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lighting {
   const mu = Math.max(0.02, sunDir[1]), sunlight = SOLAR_CONSTANT / (place.au * place.au), air = place.air;
   const tint = place.star ? starLight(place.star.temperature, place.star.radius) : null;
@@ -335,10 +333,13 @@ export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lig
   let level: Vec3 = [sun[0] * mu + sky[0], sun[1] * mu + sky[1], sun[2] * mu + sky[2]];
   let extinction = ext as Vec3, glow = aureole as Vec3;
   if (opt.dome) {
-    // under the panels: no beam, the outside light spread evenly from the whole shell, in clean air
-    const lit: Vec3 = place.au > 5 ? [1, 1, 1] : level, inside = lit.map(x => x * DOME_PANELS) as Vec3;
-    sun = [0, 0, 0]; sky = inside; level = inside; glow = [0, 0, 0]; g = 0;
-    glowZenith = inside.map(x => x / Math.PI) as Vec3; glowHorizon = glowZenith;
+    // Under clear glass the sun's beam, the sky and the sky's colour are the world's: on the Moon a black sky and the
+    // sun's beam, on Titan its orange haze and its dim light. The glass takes a share of all of it alike (about a
+    // tenth, from memory, for clear panes), which the exposure gives back, so it is left out. The air inside is clean
+    // and thin beside the column outside, so the haze over a distance is the clean air's; the sky's own light from it
+    // is left out too. Until 2026-12-14 the panels were frosted and spread the outside light evenly, with no beam (an
+    // assumption), and on Titan lamps of sunlight's colour lit the dome: so its sky was white. The user asked then
+    // whether that was real; clear glass shows the world's own sky.
     extinction = cleanAir().tau.map(t => t / 8400) as Vec3;
   }
   // Light from above: the sky's, but in SURROUND of it lit land at the ground's albedo, so the light on a level
@@ -357,7 +358,7 @@ export function lightAt(place: Place, sunDir: Vec3, opt: LightOptions = {}): Lig
     // a radiance L is drawn as the level surface that would shine with it: π L, in the same exposure
     zenith: s(glowZenith, Math.PI), horizon: s(glowHorizon, Math.PI), aureole: s(glow), g,
     sunRadius: SUN_RADIUS_1AU * (place.star?.radius ?? 1) / place.au, disc: most > 1e-3 ? discCol.map(x => x / most) as Vec3 : [0, 0, 0],
-    extinction, curvature: 1 / (2 * place.radius), clouds: place.clouds && !opt.dome && !opt.layer, exposure: k, lamps: 0,
+    extinction, curvature: 1 / (2 * place.radius), clouds: place.clouds && !opt.layer, exposure: k, lamps: 0,
   };
 }
 

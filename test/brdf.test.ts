@@ -62,9 +62,9 @@ test('the paint mirrors each world\'s sky: none on the Moon; the sun\'s glint bu
   // at the mirror angle: the sun's reflection, far brighter than white, where the sun's disc is bright
   for (const id of ['earth', 'moon', 'mars']) assert.ok(Math.min(...at(id, mirror)) > 5, `${id}: ${at(id, mirror)}`);
   const titan = at('titan', mirror); assert.ok(titan[0] < 0.2 && titan[0] > 5 * titan[2], 'Titan: ' + titan);
-  // under a dome the panels spread the light: no beam, so no glint, and the even sky in the mirror
+  // under a dome's clear glass the sun's glint is as in the open
   const L = lightAt(PLACES.moon!, SUN, { dome: true }), g = gloss(L, PAINT_GLOSS.f0, PAINT_GLOSS.roughness, UP, mirror);
-  assert.ok(luminance(g) < 0.1 && luminance(g) > 0, 'a dome: ' + g);
+  assert.deepEqual(g, gloss(lightAt(PLACES.moon!, SUN), PAINT_GLOSS.f0, PAINT_GLOSS.roughness, UP, mirror), 'a dome: ' + g);
 });
 
 test('the rain\'s water: the gloss goes with how wet a surface is, and the ground mirrors little at a glance', () => {

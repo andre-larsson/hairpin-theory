@@ -23,13 +23,41 @@ dome on every world, the autopilot at 0.9 finishes both courses in every car wit
 1.16 times the pace. With keys at 0.85, every car finishes in 1.15 to 1.32 times the pace with no reset, except for
 one each: the rear-wheel-drive car on basalt-yard on Earth, and the front-wheel-drive car under Titan's dome. The pace
 under a dome is Earth's pace, slower by the square root of the gravity ratio, as in the open air. Drawn: the shell
-(`buildDomeMesh`), a shallow cap (it rises a third of its radius) of 10 rings and 48 ribs of frosted panels crossed by
-cables. Its rim is on the lowest land at the wall, with a skirt that goes 40 m into the land, and it is lit evenly, as
-panels that spread the light are. Under it, a floor of basalt dust (`L.REGOLITH`; since 2026-12-12 it drives as the
-world's soil off the road, `domeFloor` in `land.ts`, driving.md: Off the road under a dome), the world's sunlight spread by the
-panels, with no beam and no hard shadow (on Titan, where that is too little, lamps of sunlight's colour), and clean
-air. All of the floor is drawn, and the camera sees as far as the far wall. The look is the same on every world;
-outside the dome nothing is drawn. Checked in headless Chrome by eye, on the Moon.
+(`buildDomeMesh`), a shallow cap (it rises a third of its radius) in 10 rings and 48 ribs. Its rim is on the lowest
+land at the wall, with a skirt that goes 40 m into the land. Under it, a floor of basalt dust (`L.REGOLITH`; since
+2026-12-12 it drives as the world's soil off the road, `domeFloor` in `land.ts`, driving.md: Off the road under a
+dome), and clean air. All of the floor is drawn, and the camera sees as far as the far wall.
+
+Until 2026-12-14 the panels were frosted: they spread the world's sunlight evenly, with no beam and no hard shadow,
+and on Titan lamps of sunlight's colour lit the dome, so every dome's sky was white and outside it nothing was drawn.
+The user asked then whether that was real ("Maybe should e.g. be darker to show real moon sky, or more red/orange to
+show real Titan sky"). It was an assumption, not a fact: a dome may be glazed either way. Since then the glass is
+clear (as the user suggested):
+
+- The light inside is the world's (`lightAt` with `dome`: the beam, the sky, its colours and the exposure as in the
+  open), in the clean air inside, whose haze over a distance is Rayleigh's at sea level. The glass takes a share of
+  every light alike, which the exposure takes back, so it is left out. On the Moon the sky is black and the sun's beam
+  casts hard shadows; on Titan the sky is orange and its dim light lights the floor, with no lamps; Mars's sky is
+  pink, Earth's has its clouds, and LHS 1140 b's is dark under its red star. The weather and the hours are still not
+  offered under a dome.
+- The shell (`buildDomeMesh`, which gives `frame` and `glass`): a footing of concrete from the skirt's foot to 4 m
+  over the lowest ground at the wall (`DOME_FOOT`); clear glass from there to the top, which reflects a little of the
+  light inside (alpha 0.1, `DOME_GLASS`, lit by the sky and the ground and not by the beam, which goes through it);
+  and a frame of a ring at the footing's top and at each ring of glass, and the 48 ribs, each member 1.2 m wide
+  (`DOME_MEMBER`), 0.3 m inside the glass. Every face faces in. Neither the frame nor the glass is in the sun's depth
+  map: the beam comes through, and the frame's shadow is left out. The glass is drawn before the rest that is laid
+  over the picture (`renderOrder` −1). All sizes and the alpha are chosen.
+- The land outside is drawn through the glass: the far land (`buildFarLand` with the world's land, in its look; the
+  dome's floor is planted), out to 6 km, none of it over the floor. Its haze is the clean air's inside, so on Titan
+  the land outside is clearer than it would be.
+- `test/light.test.ts` holds the light under a dome to the open's, field by field, and the Moon's black sky and
+  Titan's orange one; `test/domes.test.ts` holds the shell (the footing into the land and as wide as the dome, the
+  glass from the footing's top to the top of the sphere written out again, every triangle facing the sphere's middle,
+  the glass's alpha) and the far land (the world's ground, none of it within 60 m of the wall inside). Errors put in on
+  purpose: the beam left out under a dome failed two tests, and the shell wound outward one.
+- The menu's ten pictures of CRATER RING and BASALT YARD were taken again. Seen in headless Chrome at 1280×720: CRATER
+  RING on the Moon (a black sky over the frame, the car's shadow on the floor) and looking back, on Titan (an orange
+  sky) and BASALT YARD on Earth (its clouds), and the ten pictures beside the old.
 
 ## Mountain stage
 

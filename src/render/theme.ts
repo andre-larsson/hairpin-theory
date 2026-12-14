@@ -36,7 +36,7 @@ export const THEMES: Record<Surface, Theme> = {
     dust: [0.75, 0.75, 0.74], moss: true },
 };
 
-/** Under a dome: a crater's floor of dark basalt dust. (Its light, the dome's panels spreading the sun's, is in light.ts.) */
+/** Under a dome: a crater's floor of dark basalt dust. (Its light, the world's through the dome's clear glass, is in light.ts.) */
 const UNDER_DOME = { ground: L.REGOLITH, rock: L.ROCK };
 export const DOME_THEMES: Record<Surface, Theme> = {
   gravel: { ...THEMES.gravel, ...UNDER_DOME, shoulder: L.SHOULDER },

@@ -29,8 +29,9 @@ green and 0.69 in blue (the dust absorbs blue, so the sky is butterscotch) and a
 Moon has none, so its sky is black and its shade is lit only by the ground. The sources and the assumptions are in
 comments in `light.ts`; the asymmetry of Earth's aerosol, Titan's albedo in blue and green and its asymmetry, and the
 albedo of each ground are assumptions. The exposure puts a white level surface in full light at 1.0 (Titan's noon is
-about a thousandth of Earth's), or its brightest channel where that is more. A dome's panels spread the outside light:
-no beam, an even sky, clean air; on Titan lamps light it. The shaders (`gl.ts`) add light in linear values (sRGB
+about a thousandth of Earth's), or its brightest channel where that is more. Under a dome the light is the world's,
+through clear glass, in clean air (until 2026-12-14 frosted panels spread it, and lamps lit Titan's: `stages.md`,
+Courses under a dome). The shaders (`gl.ts`) add light in linear values (sRGB
 decoded as a 2.2 power, encoded at the end), light a surface from the sky above and the ground below by the share of
 each it faces (for each vertex: it is linear in the normal), and by the sun for each pixel. The car's paint and
 windows have a gloss (`brdf.ts`, which the shader computes again for each pixel and the tests hold): a dielectric of n

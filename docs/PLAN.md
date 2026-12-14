@@ -61,7 +61,6 @@ What each step must keep:
 The user asked for thirteen things in one message on 2026-12-14; "maybe change track" was left for later, as the user
 chose. Still open of it, each a commit of its own, in this order:
 
-- **AI.** The domes' glass clear, with the world's sky through it [look].
 - **AJ.** LHS 1140 b's courses on islands at the edge of the ocean that its star keeps open [driving], with the sea
   on the horizon and life on the rocks and in the shallows [look].
 - **AK.** The driving school: a screen with each lesson's instructions before it starts; the first lesson a quarter
@@ -147,6 +146,9 @@ What was found and measured in each is in the note named.
 - **AH.** Signs at the splits where there is no air [look], 2026-12-14: on the Moon (not under its domes) and on a
   world of the driver's own with no air, a small sign on a post on each side of the road in place of the arch, in the
   picture only (`stages.md`, The splits' arches).
+- **AI.** The domes' glass clear [look], 2026-12-14: the world's light, sky and sun through it (the Moon's black sky,
+  Titan's orange one), a footing, a frame of rings and ribs, and the land outside drawn; the ten dome pictures taken
+  again (`stages.md`, Courses under a dome).
 
 ### The scenery, asked for on 2026-12-14
 

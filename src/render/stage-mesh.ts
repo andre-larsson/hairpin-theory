@@ -272,26 +272,60 @@ export function buildArchMesh(st: Stage, airless = false): MeshData {
 /** How high a dome rises over its rim, for its radius. A shallow cap: its skin carries the pressure as tension. */
 export const DOME_RISE = 0.32;
 const DOME_RINGS = 10, DOME_RIBS = 48;
+/** The dome's footing: a wall of concrete from the skirt's foot to this high over the lowest ground at the wall, m;
+ *  the frame's members, as wide as this, m; the glass's alpha, what it reflects of the light inside (two faces of
+ *  glass reflect about 8% straight on, more at a slant: from memory). All chosen. */
+export const DOME_FOOT = 4, DOME_MEMBER = 1.2, DOME_GLASS = 0.1;
+const FOOT_COL: Vec3 = [0.52, 0.52, 0.5], FRAME_COL: Vec3 = [0.3, 0.32, 0.35];
 
-/** The shell of a course under a dome, seen from inside: a cap of panels in rings and ribs, its rim on the lowest
- *  ground at the wall, and a skirt that goes down into the land. Lit evenly, as panels that spread the light are. */
-export function buildDomeMesh(st: Stage): MeshData | null {
+/** The shell of a course under a dome, seen from inside, as the user asked on 2026-12-14 (clear, so that the world's
+ *  own sky shows through; it was frosted panels, lit evenly): `frame`, what is opaque, a footing of concrete from
+ *  under the land to DOME_FOOT over it and on it a frame of rings and ribs; and `glass`, the clear panes between them.
+ *  The cap's rim is on the lowest ground at the wall. Every face faces in. */
+export function buildDomeMesh(st: Stage): { frame: MeshData; glass: MeshData } | null {
   const d = st.dome; if (!d) return null;
   let low = Infinity;
   for (let j = 0; j < 180; j++) { const a = j / 180 * 2 * Math.PI, y = gridH(st, d.x + Math.cos(a) * d.r, d.z + Math.sin(a) * d.r); if (y === y) low = Math.min(low, y); }
   if (low === Infinity) low = 60;
   const rise = d.r * DOME_RISE, R = (d.r * d.r + rise * rise) / (2 * rise), cy = low - 2 + rise - R, top = Math.asin(d.r / R);
-  const mb = new MeshB(1 << 12), ring: number[][] = [];
-  const v = (x: number, y: number, z: number, u: number, w: number): number => mb.vert(x, y, z, 0, 1, 0, u, w, 1, 1, 1, 1, L.DOME, L.DOME, 0, 0);
-  // rings from the skirt's foot (k = -1) and the rim (k = 0) to the top; each rib its own column of texture, so a panel is one tile
-  for (let k = -1; k <= DOME_RINGS; k++) {
-    const th = top * (1 - Math.max(0, k) / DOME_RINGS), rr = R * Math.sin(th), y = k < 0 ? low - 40 : cy + R * Math.cos(th), row: number[] = [];
-    for (let j = 0; j <= DOME_RIBS; j++) { const a = j / DOME_RIBS * 2 * Math.PI; row.push(v(d.x + Math.cos(a) * rr, y, d.z + Math.sin(a) * rr, j, k < 0 ? -0.6 : k)); }
-    ring.push(row);
+  // the angle from the top of the point of the cap at height y
+  const angle = (y: number): number => Math.acos(Math.min(1, (y - cy) / R)), foot = angle(low + DOME_FOOT);
+  // the point of the cap at angle th from the top, round by a from +x, `inward` m in from it; and the way in there
+  const on = (th: number, a: number, inward = 0): Vec3 => { const r = R - inward; return [d.x + Math.cos(a) * r * Math.sin(th), cy + r * Math.cos(th), d.z + Math.sin(a) * r * Math.sin(th)]; };
+  const inOf = (p: Vec3): Vec3 => { const x = d.x - p[0], y = cy - p[1], z = d.z - p[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+  const frame = new MeshB(1 << 14), glass = new MeshB(1 << 12);
+  // a quad that faces in: wound so, whichever way its corners come
+  const quad = (mb: MeshB, a: Vec3, b: Vec3, c: Vec3, e: Vec3, uv: [number, number, number, number] = [0, 0, 1, 1]): void => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!], i = inOf(a);
+    if (n[0]! * i[0] + n[1]! * i[1] + n[2]! * i[2] >= 0) mb.quad(a, b, c, e, ...uv); else mb.quad(a, e, c, b, ...uv);
+  };
+  const ribA = (j: number): number => j / DOME_RIBS * 2 * Math.PI;
+  // the footing: straight down from the rim into the land, and up the cap to DOME_FOOT, in panels of concrete
+  frame.layer = L.WHITE; frame.layerB = L.WHITE; frame.col = FOOT_COL;
+  for (let j = 0; j < DOME_RIBS; j++) {
+    const a0 = ribA(j), a1 = ribA(j + 1), r0 = on(top, a0), r1 = on(top, a1);
+    quad(frame, [r0[0], low - 40, r0[2]], [r1[0], low - 40, r1[2]], r1, r0);
+    quad(frame, r0, r1, on(foot, a1), on(foot, a0));
   }
-  for (let k = 0; k < ring.length - 1; k++) for (let j = 0; j < DOME_RIBS; j++) {
-    const a = ring[k]![j]!, b = ring[k]![j + 1]!, c = ring[k + 1]![j + 1]!, e = ring[k + 1]![j]!;
-    mb.idx3(a, b, c); mb.idx3(a, c, e);       // facing in
+  // the glass, from the footing to the top in rings between the ribs
+  glass.layer = L.WHITE; glass.layerB = L.WHITE; glass.col = [1, 1, 1]; glass.alpha = DOME_GLASS;
+  const ringTh = (k: number): number => foot * (1 - k / DOME_RINGS);
+  for (let k = 0; k < DOME_RINGS; k++) for (let j = 0; j < DOME_RIBS; j++) {
+    const t0 = ringTh(k), t1 = ringTh(k + 1), a0 = ribA(j), a1 = ribA(j + 1);
+    if (k === DOME_RINGS - 1) { const p = on(t0, a0), q = on(t0, a1), c = on(0, 0); quad(glass, p, q, c, c); continue; }      // the last to the top: a triangle
+    quad(glass, on(t0, a0), on(t0, a1), on(t1, a1), on(t1, a0));
   }
-  return mb.data();
+  // the frame, a little inside the glass: a ring at the footing's top and at each ring of glass, and the ribs
+  frame.col = FRAME_COL;
+  const half = DOME_MEMBER / 2 / R, IN = 0.3;
+  for (let k = 0; k < DOME_RINGS; k++) for (let j = 0; j < DOME_RIBS; j++) {
+    const t = ringTh(k), a0 = ribA(j), a1 = ribA(j + 1);
+    quad(frame, on(t - half, a0, IN), on(t - half, a1, IN), on(t + half, a1, IN), on(t + half, a0, IN));
+  }
+  for (let j = 0; j < DOME_RIBS; j++) for (let k = 0; k < DOME_RINGS - 1; k++) {
+    const a = ribA(j), t0 = ringTh(k), t1 = ringTh(k + 1), s0 = half / Math.max(Math.sin(t0), 1e-3), s1 = half / Math.max(Math.sin(t1), 1e-3);
+    quad(frame, on(t0, a - s0, IN), on(t0, a + s0, IN), on(t1, a + s1, IN), on(t1, a - s1, IN));
+  }
+  return { frame: frame.data(), glass: glass.data() };
 }

@@ -3,9 +3,10 @@
 
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import { BASE_KINDS, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
-import { WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
+import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { buildBase, buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
+import type { Land } from '../sim/land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
 import { buildArchMesh, buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
@@ -24,8 +25,9 @@ export interface StageView {
   dispose(): void;
 }
 
-/** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches. */
-export function createStageView(st: Stage, world: World, airless = false): StageView {
+/** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches.
+ *  `outside`: the world's land, which is seen through a dome's glass. */
+export function createStageView(st: Stage, world: World, airless = false, outside?: Land): StageView {
   const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   // the land's textures are laid without their repeat (gl.ts: VARY)
@@ -41,7 +43,7 @@ export function createStageView(st: Stage, world: World, airless = false): Stage
   const land = buildTerrainMesh(st), road = buildRoadMesh(st);
   const landG = keep(meshGeometry(land.mesh)), roadG = keep(meshGeometry(road.mesh));
   // the land far from the road: always drawn, and left out by three.js where it is not in the picture
-  const far = buildFarLand(st);
+  const far = buildFarLand(st, outside);
   if (far) {
     const farG = keep(meshGeometry(far.mesh));
     for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), ground); m.matrixAutoUpdate = false; group.add(m); }
@@ -58,12 +60,17 @@ export function createStageView(st: Stage, world: World, airless = false): Stage
   // the splits' arches, or signs where there is no air: a mesh of their own, so that the gates' stays as the reference records it
   const arches = new Mesh(keep(meshGeometry(buildArchMesh(st, airless))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
   group.add(arches);
-  // the dome's panels spread the light that comes through them: they shine as brightly as they light the floor
+  // the dome: its footing and frame, lit as the rest is, and its clear glass, which reflects a little of the light
+  // inside (lit by the sky and the ground and not by the beam, which goes through it), drawn before anything else
+  // that is laid over the picture, as it is behind all of it. Neither is in the sun's depth map: the beam comes
+  // through the glass, and the frame's shadow is left out (chosen; its members are far above a car)
   const shell = buildDomeMesh(st);
   if (shell) {
-    const glow = worldMaterial(world, { sunCol: new Vector3(0, 0, 0) });
-    const dome = new Mesh(keep(meshGeometry(shell)), glow); dome.frustumCulled = false; dome.matrixAutoUpdate = false;
-    owned.push(glow); group.add(dome);
+    const frame = new Mesh(keep(meshGeometry(shell.frame)), solid); frame.frustumCulled = false; frame.matrixAutoUpdate = false;
+    const clear = worldMaterial(world, { blend: true, sunCol: new Vector3(0, 0, 0) });
+    const glass = new Mesh(keep(meshGeometry(shell.glass)), clear); glass.frustumCulled = false; glass.matrixAutoUpdate = false; glass.renderOrder = -1;
+    frame.layers.set(NO_SHADOW_LAYER); glass.layers.set(NO_SHADOW_LAYER);
+    owned.push(clear); group.add(frame, glass);
   }
   // what stands beside the road (sim/world.ts: roadside)
   const side = buildRoadsideMesh(st);

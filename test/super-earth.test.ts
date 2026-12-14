@@ -73,9 +73,9 @@ test('its star is a red dwarf\'s: 0.43 of the light Earth gets, red, from a disc
   assert.ok(L.sun[0] > L.sun[1] && L.sun[1] > L.sun[2] && L.sun[1] / L.exposure < 0.105 * SOLAR_CONSTANT);
   // its thin air, half Earth's column, scatters little: a dark sky, its shade lit mostly by the snow and the sky
   assert.ok(L.skyShare < 0.1 && L.skyShare > 0.03, String(L.skyShare));
-  // under a dome the panels spread its light: no lamps, as on Titan, and its colour
-  const D = lightAt(place, SUN, { dome: true });
-  assert.ok(D.sun.every(x => x === 0) && D.sky[0] > D.sky[1] && D.sky[1] > D.sky[2]);
+  // under a dome its own light comes through the glass: the orange beam and the sky as in the open
+  const D = lightAt(place, SUN, { dome: true }), open = lightAt(place, SUN);
+  assert.deepEqual([D.sun, D.sky], [open.sun, open.sky]); assert.ok(D.sun[0] > D.sun[1] && D.sun[1] > D.sun[2]);
 });
 
 test('every world has its own light and, where its air is not Earth\'s, its own gas', () => {

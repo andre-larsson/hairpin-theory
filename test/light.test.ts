@@ -133,15 +133,17 @@ test('the exposure puts a white level surface in full light at 1.0, without burn
   }
 });
 
-test('under a dome the panels spread the light: no beam, an even sky, clean air; on Titan lamps light it', () => {
+test('under a dome the light is the world\'s, through clear glass, in clean air: the Moon\'s black sky, Titan\'s orange one', () => {
   for (const [id, place] of Object.entries(PLACES)) {
-    const L = lightAt(place, SUN, { dome: true });
-    assert.deepEqual([L.sun, L.aureole, L.disc], [[0, 0, 0], [0, 0, 0], [0, 0, 0]], id);
-    assert.deepEqual(L.zenith, L.horizon, id);
+    const L = lightAt(place, SUN, { dome: true }), O = lightAt(place, SUN);
+    // the beam, the sky, the sky's colours and the sun's disc are the open's, and so is the exposure
+    for (const k of ['sun', 'sky', 'ground', 'zenith', 'horizon', 'aureole', 'disc', 'exposure', 'clouds'] as const) assert.deepEqual(L[k], O[k], `${id}: ${k}`);
+    // the haze over a distance is the clean air's inside: Rayleigh's, as at sea level, over 8.4 km of height
     assert.ok(3.912 / L.extinction[1] > 200e3, id + ': the far wall is clear');
   }
-  const titan = lightAt(PLACES.titan!, SUN, { dome: true });
-  assert.ok(titan.zenith[0] === titan.zenith[1] && titan.zenith[1] === titan.zenith[2], 'lamps of sunlight\'s colour');
+  const moon = lightAt(PLACES.moon!, SUN, { dome: true }), titan = lightAt(PLACES.titan!, SUN, { dome: true });
+  assert.ok(moon.zenith.every(x => x === 0) && moon.horizon.every(x => x === 0) && luminance(moon.sun) > 0.5, 'the Moon: a black sky and the sun\'s beam');
+  assert.ok(titan.zenith[0] > 2 * titan.zenith[2] && titan.horizon[0] > 2 * titan.horizon[2], 'Titan: an orange sky, ' + titan.zenith);
 });
 
 test('the far land carries the stage\'s land out to 6 km, under it where they meet, with no hole', () => {
