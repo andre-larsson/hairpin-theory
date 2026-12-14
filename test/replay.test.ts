@@ -19,7 +19,7 @@ const stage = (): Stage => ring ??= generateStage(DOME_STAGES.find(d => d.id ===
 
 /** What the picture and the sound read of a car, copied as it is now. */
 const seen = (c: Car): Seen => structuredClone({
-  pos: c.pos, q: c.q, vel: c.vel, right: c.right, up: c.up, fwd: c.fwd, steerAngle: c.steerAngle, throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, gear: c.gear, shiftT: c.shiftT,
+  pos: c.pos, q: c.q, vel: c.vel, right: c.right, up: c.up, fwd: c.fwd, steer: c.steer, steerAngle: c.steerAngle, throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, gear: c.gear, shiftT: c.shiftT,
   rpm: c.rpm, boost: c.boost, hold: c.hold, damage: c.damage, hint: c.hint, s: c.s, speed: c.speed, speedF: c.speedF, air: c.air, onGround: c.onGround, motorTemp: c.motorTemp, charge: c.charge,
   packTemp: c.packTemp, rideH: c.rideH, parts: { flat: c.parts.flat, rearToe: c.parts.rearToe, coolant: c.parts.coolant },
   wheel: c.wheel.map(w => ({ lx: w.lx, lz: w.lz, front: w.front, free: w.free, rest: w.rest, comp: w.comp, angle: w.angle, omega: w.omega, load: w.load, contact: w.contact, zone: w.zone, slip: w.slip,
@@ -60,7 +60,7 @@ test('a replay shows the car as it was at each tick', () => {
       near(c.fwd[k]!, was.fwd[k]!, 0.02, at + ' fwd'); near(c.up[k]!, was.up[k]!, 0.02, at + ' up'); near(c.right[k]!, was.right[k]!, 0.02, at + ' right');
     }
     for (let k = 0; k < 4; k++) near(c.q[k]!, was.q[k]!, 1e-6, at + ' q');
-    for (const k of ['steerAngle', 'throttle', 'brake', 'boost', 'shiftT', 'damage', 'air', 'packTemp'] as const) near(c[k], was[k], 1e-4, `${at} ${k}`);
+    for (const k of ['steer', 'steerAngle', 'throttle', 'brake', 'boost', 'shiftT', 'damage', 'air', 'packTemp'] as const) near(c[k], was[k], 1e-4, `${at} ${k}`);
     near(c.rpm, was.rpm, 0.01, at + ' rpm'); near(c.s, was.s, 2e-3, at + ' s'); near(c.charge / was.charge, 1, 1e-6, at + ' charge');
     near(c.speed, was.speed, 1e-4, at + ' speed'); near(c.speedF, Math.hypot(...was.vel) < 1 ? c.speedF : was.speedF, 0.3 + 0.02 * was.speed, at + ' speedF');
     assert.deepEqual([c.gear, c.onGround, c.hint, c.hold, c.handbrake], [was.gear, was.onGround, was.hint, was.hold, was.handbrake], at);

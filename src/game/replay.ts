@@ -14,7 +14,7 @@ import { STEP } from './stepper.ts';
 
 // One tick's row of numbers (the race's clock is kept beside it, exactly).
 const POS = 0, Q = 3, VEL = 7, STEER = 10, THROTTLE = 11, BRAKE = 12, RPM = 13, BOOST = 14, GEAR = 15, SHIFT = 16, DAMAGE = 17, COOLANT = 18, CHARGE = 19, PACK = 20,
-  MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, WHEELS = 31;
+  MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, HANDS = 31, WHEELS = 32;
 // for each wheel
 const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, SINK = 6, PER_WHEEL = 7;
 const ROW = WHEELS + 4 * PER_WHEEL;
@@ -23,7 +23,7 @@ const ROW = WHEELS + 4 * PER_WHEEL;
 // and two bits for the race's phase.
 const F_CONTACT = 0, F_FLAT = 4, F_ZONE = 8, F_HOLD = 16, F_HANDBRAKE = 17, F_CUT = 18, F_PHASE = 19;
 const PHASES: readonly RacePhase[] = ['countdown', 'run', 'finish', 'done'];
-/** The ticks in one block of the record, and the most a record holds: twenty minutes (17 MB). A longer run's replay
+/** The ticks in one block of the record, and the most a record holds: twenty minutes (18 MB). A longer run's replay
  *  ends there. */
 const BLOCK = 3600, MOST = 72000;
 
@@ -66,7 +66,7 @@ export function record(rec: Recording, race: Race): void {
   r[o + STEER] = c.steerAngle; r[o + THROTTLE] = c.throttle; r[o + BRAKE] = c.brake; r[o + RPM] = c.rpm; r[o + BOOST] = c.boost; r[o + GEAR] = c.gear; r[o + SHIFT] = c.shiftT;
   r[o + DAMAGE] = c.damage; r[o + COOLANT] = c.parts.coolant; r[o + CHARGE] = c.charge; r[o + PACK] = c.packTemp;
   r[o + MOTOR] = c.motorTemp[0]; r[o + MOTOR + 1] = c.motorTemp[1]; r[o + TOE] = c.parts.rearToe[0]; r[o + TOE + 1] = c.parts.rearToe[1];
-  r[o + AIR] = c.air; r[o + ON_GROUND] = c.onGround; r[o + HINT] = c.hint; r[o + S] = c.s; r[o + YAW] = vdot(c.w, c.up);
+  r[o + AIR] = c.air; r[o + ON_GROUND] = c.onGround; r[o + HINT] = c.hint; r[o + S] = c.s; r[o + YAW] = vdot(c.w, c.up); r[o + HANDS] = c.steer;
   // the clock as the driver sees it: before GO the seconds to it, below zero; from the finish line on, the result
   rec.clocks[rec.clocks.length - 1]![at] = race.phase === 'countdown' ? -race.count : race.result ? race.result.time : race.time + race.penalty;
   c.wheel.forEach((w, i) => {
@@ -142,7 +142,7 @@ export function createReplay(rec: Recording): Replay {
   const car: Seen = {
     st: from.st, spec: from.spec, tyre: from.tyre, ground: from.ground, rideH: from.rideH,
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
-    steerAngle: 0, throttle: 0, brake: 0, handbrake: false, gear: 1, shiftT: 0, rpm: 0, boost: 0, hold: false, damage: 0, hint: 0, s: 0, speed: 0, speedF: 0, air: 0, onGround: 0,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, gear: 1, shiftT: 0, rpm: 0, boost: 0, hold: false, damage: 0, hint: 0, s: 0, speed: 0, speedF: 0, air: 0, onGround: 0,
     motorTemp: [0, 0], charge: 0, packTemp: 0,
     wheel: [wheel(from.wheel[0]), wheel(from.wheel[1]), wheel(from.wheel[2]), wheel(from.wheel[3])],
     parts: { flat: [0, 0, 0, 0], rearToe: [0, 0], coolant: 1 },
@@ -160,7 +160,7 @@ export function createReplay(rec: Recording): Replay {
     car.fwd = [-2 * (x * z + w * y), -2 * (y * z - w * x), -(1 - 2 * (x * x + y * y))];
     car.vel = [n(VEL), n(VEL + 1), n(VEL + 2)];
     car.speed = Math.hypot(car.vel[0], car.vel[1], car.vel[2]); car.speedF = car.vel[0] * car.fwd[0] + car.vel[1] * car.fwd[1] + car.vel[2] * car.fwd[2];
-    car.steerAngle = n(STEER); car.throttle = n(THROTTLE); car.brake = n(BRAKE); car.rpm = n(RPM); car.boost = n(BOOST); car.shiftT = n(SHIFT);
+    car.steer = n(HANDS); car.steerAngle = n(STEER); car.throttle = n(THROTTLE); car.brake = n(BRAKE); car.rpm = n(RPM); car.boost = n(BOOST); car.shiftT = n(SHIFT);
     car.damage = n(DAMAGE); car.charge = n(CHARGE); car.packTemp = n(PACK); car.motorTemp = [n(MOTOR), n(MOTOR + 1)]; car.air = n(AIR); car.s = n(S);
     replay.yaw = n(YAW);
     // what is one thing or another is the earlier tick's

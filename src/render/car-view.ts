@@ -20,8 +20,11 @@ import {
 } from './models.ts';
 import { L } from './theme.ts';
 
-/** The steering wheel turns this many times as far as the front wheels, and no further than this to each side, rad. */
-export const STEERING_RATIO = 9, STEERING_MOST = 2.6;
+/** How far the steering wheel turns to each side with the steering full over, rad: it is drawn from the steering as
+ *  the driver asks for it (`Seen.steer`, the stick or the keys after their smoothing), not from the front wheels,
+ *  whose angle has the steering aid's correction in it and less lock at speed (docs/PLAN.md, 8). Chosen: as far as
+ *  it turned at most before 2026-12-14, when it turned 9 times the front wheels' angle up to this. */
+export const STEERING_TURN = 2.6;
 /** How much of what is behind a ghost it hides. */
 const GHOST_ALPHA = 0.42;
 /** The most drops drawn on the screen at once. */
@@ -145,7 +148,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
       cabin.visible = inside;
       if (inside) {
         // the wheel faces the driver, so a turn to the right is clockwise to the eye: against its own axis
-        steering.rotation.set(-WHEEL_LEAN, 0, -clamp(car.steerAngle * STEERING_RATIO, -STEERING_MOST, STEERING_MOST));
+        steering.rotation.set(-WHEEL_LEAN, 0, -clamp(car.steer, -1, 1) * STEERING_TURN);
         needles[0]!.rotation.z = needleAngle(Math.abs(car.rpm) / revsMost);
         needles[1]!.rotation.z = needleAngle(Math.abs(car.speedF) / DIAL_SPEED);
         const on = SEGMENTS[gearSign(car.gear, electric)] ?? '';

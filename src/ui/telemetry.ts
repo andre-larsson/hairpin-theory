@@ -15,10 +15,10 @@ import { degrees, formatTime, gearOf } from './hud.ts';
 
 const DEG = 180 / Math.PI;
 
-/** How the cabin's steering wheel is drawn (src/render/car-view.ts: STEERING_RATIO, STEERING_MOST): it turns `ratio`
- *  times the front wheels' angle, and no more than `most` rad either way. */
-export interface Drawn { ratio: number; most: number }
-const drawnAngle = (steerAngle: number, d: Drawn): number => Math.max(-d.most, Math.min(d.most, steerAngle * d.ratio));
+/** How the cabin's steering wheel is drawn (src/render/car-view.ts: STEERING_TURN): from the steering as the driver
+ *  asks for it (`car.steer`, −1 to 1), `turn` rad either way with it full over. */
+export interface Drawn { turn: number }
+const drawnAngle = (steer: number, d: Drawn): number => Math.max(-1, Math.min(1, steer)) * d.turn;
 
 /** A bar that grows from its middle: `share` of its half width, −1 to 1, to the right for more than 0 (it is drawn
  *  no longer than its half width); and what it stands for, in words. */
@@ -80,7 +80,7 @@ export const shareText = (x: number): string => {
  *  what the driver asks for); what the driver asks for after the dead zone and the curve (`asked`, the input's
  *  steer); the steering after its smoothing (`car.steer`); what the aid added (`car.aid`); and the front wheels'
  *  angle (`car.steerAngle`), which is the steering times the lock, plus the aid, plus the pull of a bent arm. The
- *  drawn steering wheel turns as `drawn` says. Each
+ *  drawn steering wheel turns with the steering, as `drawn` says. Each
  *  is on the scale of the lock at the car's speed, so that the steering and the wheels are the same bar with no aid;
  *  the drawn wheel is on the scale of a half turn. */
 export function steeringOf(car: Car, stick: number, asked: number, drawn: Drawn): { bars: Bar[]; lock: string } {
@@ -92,7 +92,7 @@ export function steeringOf(car: Car, stick: number, asked: number, drawn: Drawn)
       { label: 'Steer', share: car.steer, text: shareText(car.steer) },
       { label: 'Aid', share: car.aid / lock, text: angleText(car.aid) },
       { label: 'Wheels', share: car.steerAngle / lock, text: angleText(car.steerAngle) },
-      { label: 'Drawn', share: drawnAngle(car.steerAngle, drawn) / Math.PI, text: angleText(drawnAngle(car.steerAngle, drawn)) },
+      { label: 'Drawn', share: drawnAngle(car.steer, drawn) / Math.PI, text: angleText(drawnAngle(car.steer, drawn)) },
     ],
     lock: angleText(lock).slice(1),
   };
@@ -237,16 +237,17 @@ export function telemetryOf(race: Race, rec: Recording, stick: number, asked: nu
   };
 }
 
-/** The testing mode's readout of a moment of a replay: the record keeps the front wheels' angle, not the stick, the
- *  steering or the aid, so the wheels are on the scale of the car's whole lock (and the drawn wheel of a half turn).
+/** The testing mode's readout of a moment of a replay: the record keeps the steering and the front wheels' angle, not
+ *  the stick or the aid, so the wheels are on the scale of the car's whole lock (and the drawn wheel of a half turn).
  *  The hits are those up to the moment. The record keeps the wheels but for their tyres' heat, and the yaw rate. */
 export function replayTelemetry(replay: Replay, drawn: Drawn, pace: Pace): Telemetry {
   const car = replay.car, most = car.spec.maxLock;
   return {
     replay: true,
     steering: [
+      { label: 'Steer', share: car.steer, text: shareText(car.steer) },
       { label: 'Wheels', share: car.steerAngle / most, text: angleText(car.steerAngle) },
-      { label: 'Drawn', share: drawnAngle(car.steerAngle, drawn) / Math.PI, text: angleText(drawnAngle(car.steerAngle, drawn)) },
+      { label: 'Drawn', share: drawnAngle(car.steer, drawn) / Math.PI, text: angleText(drawnAngle(car.steer, drawn)) },
     ],
     lock: angleText(most).slice(1),
     hits: hitsOf(replay.rec, Math.floor(replay.tick), HITS_DRIVING),

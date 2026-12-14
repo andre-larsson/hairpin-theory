@@ -101,12 +101,12 @@ import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
 import { hitsOf, replayTelemetry, telemetryOf, type Telemetry } from './ui/telemetry.ts';
 import { createTelemetry } from './ui/telemetry-view.ts';
-import { STEERING_MOST, STEERING_RATIO } from './render/car-view.ts';
+import { STEERING_TURN } from './render/car-view.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
 
 /** How the cabin's steering wheel is drawn, for the testing mode. */
-const DRAWN = { ratio: STEERING_RATIO, most: STEERING_MOST };
+const DRAWN = { turn: STEERING_TURN };
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road' };
 const TYRES: readonly [Surface, string][] = [['gravel', 'Gravel'], ['tarmac', 'Tarmac'], ['snow', 'Snow']];
 const SPARES = ['None', 'One', 'Two'];

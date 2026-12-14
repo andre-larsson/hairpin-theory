@@ -113,11 +113,6 @@ the code as they were.
   times the pace's time (`base` 0.95 to 1.36, times `PAR` 1.12, in `src/game/rivals.ts`). The user was about 20 s
   behind after about three sections, so the field has no one an average player beats. The pace's speed against the
   car's (14) shows where a driver loses time to the rivals.
-- **8.** The steering wheel [look]. Draw it from the stick, not from the front wheels. It turns 9 times the front
-  wheels' angle (`STEERING_RATIO` in `src/render/car-view.ts`), which has the steering aid's correction in it
-  (`AID_PAD` 0.4 in `src/sim/physics.ts`), so it moves when the aid corrects, also with the stick held still, and very
-  fast near the centre. The steering chain (9) and the options that switch things off (10) were made for it and for
-  the stick's twitch near the centre.
 
 ## Decisions for the user
 
@@ -158,6 +153,9 @@ What was found and measured in each is in the note named.
   and while paused, with the gamepad's buttons once a gamepad drives (`hud.md`).
 - **4.** The menu [look], 2026-12-11: the build is a screen under the cars, the world's card has a button, and each
   stage's card has a picture that `tools/pictures.mjs` takes (`menu.md`, The rest of the menu around the racing).
+- **8.** The steering wheel [look], 2026-12-14: drawn from the steering the driver asks for, not from the front wheels,
+  so the aid's correction no longer turns it; the record of a run keeps the steering for a replay (`testing.md`, the
+  steering chain; `cameras-replays-ghosts.md`, The cabin).
 
 Tools for testing the handling [tool], asked for by the user on 2026-12-10 for debugging the handling and the physics,
 all done that day (`testing.md`, each in a section of its own):

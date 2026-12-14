@@ -31,12 +31,13 @@ aid the steering and the wheels are the same bar:
   local of the step. 0 without the aids and below 4 m/s (times the speed scale).
 - Wheels: the front wheels' angle (`car.steerAngle`): the steering times the lock, plus the aid, plus the pull of a
   bent arm, within the car's whole lock.
-- Drawn: the drawn steering wheel in the cabin, 9 times the wheels' angle and no more than 149° either way
-  (`STEERING_RATIO` and `STEERING_MOST` in `src/render/car-view.ts`), on the scale of a half turn. So the drawn wheel moves with the aid while the stick is
-  held still: step 8 of the plan.
+- Drawn: the drawn steering wheel in the cabin, on the scale of a half turn. Since 2026-12-14 (step 8 of the plan) it
+  is drawn from the steering (`car.steer`), 149° either way with the steering full over (`STEERING_TURN` in
+  `src/render/car-view.ts`). Before, it turned 9 times the wheels' angle, to 149° at most, so it moved with the aid
+  while the stick was held still, and fast near the centre.
 
-In a replay the record has the wheels' angle and not the rest, so only Wheels and Drawn are shown, on the scale of the
-car's whole lock.
+In a replay the record has the steering and the wheels' angle and not the rest, so Steer, Wheels and Drawn are shown,
+the wheels on the scale of the car's whole lock.
 
 `test/telemetry.test.ts`: on the first stage with the autopilot, at every tick the steering is the smoothing written
 out again, and the wheels' angle is the steering times the lock plus the aid, exactly; without the aids the aid is 0.

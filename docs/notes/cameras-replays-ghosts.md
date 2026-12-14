@@ -208,8 +208,9 @@ them: the cabin is its own shell, the inner faces of the greenhouse with opening
 the dashboard with a hood over the instruments, a roll cage, two seats (the driver's own stays under the eye), the
 tunnel with the gear lever and a tall handbrake, tubs over the rear wheels and a mirror. It is drawn only from the
 seat, casts no shadow of its own, and the body's shadow lies on it, so it is lit by the sky alone. Meshes of their
-own, which `car-view.ts` moves: the steering wheel (9 times the front wheels' angle, to 2.6 rad each way, with a
-mark at its top), a needle for the revs (to the redline over 0.9; for the electric car to the motors' most) and one
+own, which `car-view.ts` moves: the steering wheel (with a mark at its top; since 2026-12-14 drawn from the steering
+the driver asks for, 2.6 rad each way with it full over, and before that 9 times the front wheels' angle, to 2.6 rad,
+which the steering aid turned while the stick was held still), a needle for the revs (to the redline over 0.9; for the electric car to the motors' most) and one
 for the speed (to 252 km/h), and a seven-segment digit for the gear (1 to 8, r, n, d). The instruments are lit by
 themselves, as the brake lamps are, so they read at night. One cabin for every car, as the body is one shape.
 

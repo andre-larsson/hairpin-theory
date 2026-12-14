@@ -43,13 +43,16 @@ test('the aid\'s field: the front wheels\' angle is the steering times the lock 
 test('the steering chain\'s bars: with no aid the steering and the wheels are the same bar; the words are signed', () => {
   const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true }), car = race.car;
   car.steer = 0.25; car.aid = 0; car.steerAngle = 0.25 * steerLock(car, car.speedF);
-  const s = steeringOf(car, 0.4, 0.3, { ratio: 9, most: 2.6 }), bar = (l: string) => s.bars.find(b => b.label === l)!;
+  const s = steeringOf(car, 0.4, 0.3, { turn: 2.6 }), bar = (l: string) => s.bars.find(b => b.label === l)!;
   assert.equal(bar('Stick').share, 0.4); assert.equal(bar('Asked').share, 0.3);
   assert.ok(Math.abs(bar('Wheels').share - bar('Steer').share) < 1e-12);
   assert.equal(bar('Aid').share, 0);
-  assert.ok(Math.abs(bar('Drawn').share - car.steerAngle * 9 / Math.PI) < 1e-12, 'the drawn wheel, on the scale of a half turn');
-  car.steerAngle = -0.4;
-  assert.equal(steeringOf(car, 0, 0, { ratio: 9, most: 2.6 }).bars.find(b => b.label === 'Drawn')!.text, '−149.0°', 'the drawn wheel turns no more than it is drawn');
+  assert.ok(Math.abs(bar('Drawn').share - 0.25 * 2.6 / Math.PI) < 1e-12, 'the drawn wheel: the steering, on the scale of a half turn');
+  // the drawn wheel follows the steering, not the front wheels: the aid's correction does not turn it
+  car.aid = 0.05; car.steerAngle += 0.05;
+  assert.ok(Math.abs(steeringOf(car, 0.4, 0.3, { turn: 2.6 }).bars.find(b => b.label === 'Drawn')!.share - 0.25 * 2.6 / Math.PI) < 1e-12, 'the aid does not turn it');
+  car.steer = -1;
+  assert.equal(steeringOf(car, 0, 0, { turn: 2.6 }).bars.find(b => b.label === 'Drawn')!.text, '−149.0°', 'full over, it turns as far as it is drawn');
   assert.equal(angleText(-0.1), '−5.7°'); assert.equal(angleText(0), '0.0°'); assert.equal(shareText(0.256), '+0.26');
 });
 
@@ -126,7 +129,7 @@ test('the wheels and the car: the slip on the friction circle is the tyre\'s alo
   assert.ok(c.wheel.every(w => w.slipY > 0), 'across: ' + c.wheel.map(w => w.slipY.toFixed(3)).join(' '));
   // a car whose tyres' heat is not followed shows none
   const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
-  assert.ok(telemetryOf(race, createRecording(race.car), 0, 0, { ratio: 9, most: 2.6 }).wheels.every(w => !w.lines.some(l => l.endsWith('°C'))));
+  assert.ok(telemetryOf(race, createRecording(race.car), 0, 0, { turn: 2.6 }).wheels.every(w => !w.lines.some(l => l.endsWith('°C'))));
 });
 
 test('the forces in the step: no tyre gives more than the most it can, and the air is ½ ρ v² times its areas', () => {
