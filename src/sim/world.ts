@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type InstanceKind, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type InstanceKind, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -281,6 +281,8 @@ function buildScenery(st: Stage, land: Land): void {
   }
 
   if (st.parts) partsScenery(st, inst, obstacles, put);
+  // last, so that every obstacle before them is where it was, in the order it was
+  st.roadside = roadside(st, land, obstacles);
 
   // obstacle lookup: cells of 8 m
   const oc = 8, ow = Math.ceil(st.sizeX / oc) + 1, omap = new Map<number, number[]>();
@@ -334,6 +336,109 @@ function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles
     groundAt(st, x, z, -1, tmp);
     put(inst.rock, x, tmp.h - r * 0.3, z, r, 0.8 + 0.2 * R(), 0.9); obstacles.push(x, z, r * 0.85);
   }
+}
+
+// Things beside the road (docs/PLAN.md, V, asked for by the user on 2026-12-14), from a stream of numbers of their own,
+// placed after everything else so that every tree, rock and obstacle before them stays where it was. Every number
+// here is chosen. On Earth's land and under a dome: a post for each kilometre from the start, on the right, and
+// chevron boards on the outside of each tight corner (a hairpin, a one or a two). On Earth's land where things grow,
+// and not under a dome: poles for wires along runs of the road, one every POLE_EVERY m (a low-voltage line spans about
+// 40 to 60 m: from memory), and fences of posts and two rails along the road where the forest opens into a field. On
+// snow, poles that mark the road's edges, every SNOWPOLE_EVERY m on both sides: plastic, so they bend and stop
+// nothing (makers sell them 0.8 to 1.5 m long and longer, in yellow, orange or yellow and black, with reflective tape:
+// a web search's summary of their pages; no road authority's spacing was found). Every post and pole stops a car as
+// a tree does; a fence's rails do not, its posts do. Nothing stands near the start and finish gates, on a bridge or on
+// a side road, nor nearer the road anywhere (another leg of a hairpin) than where it was placed beside it.
+const KM_BESIDE = 2.5, CHEVRON_BESIDE = 2.5, POLE_BESIDE = 4.5, POLE_EVERY = 45, FENCE_BESIDE = 6, FENCE_EVERY = 2.5, SNOWPOLE_BESIDE = 0.6, SNOWPOLE_EVERY = 25;
+/** The radius of each as an obstacle, m: a post, a pole, a chevron's post, a kilometre post. */
+export const ROADSIDE_R = { fence: 0.07, pole: 0.14, chevron: 0.06, km: 0.06 } as const;
+/** A fence is a run of at least this many posts, so that none is a stub. */
+const FENCE_LEAST = 12;
+
+function roadside(st: Stage, land: Land, obstacles: number[]): RoadsideThing[] {
+  const out: RoadsideThing[] = [], def = st.def;
+  if (def.test || st.open !== undefined || def.form || !(land.id === 'earth' || land.id === 'dome')) return out;
+  const R = rng(st.seed * 31 + 557), tmp = {} as Ground, g = { i: -1, t: 0, d: 0, s: 0 } as Projection;
+  const grown = land.id === 'earth' && !st.dome;
+  // how far a point is from the road's edge, the nearest leg of it
+  const edge = (x: number, z: number): number => { projectStage(st, x, z, -1, g); return g.i < 0 ? Infinity : Math.abs(g.d) - st.hw[g.i]!; };
+  // the obstacles so far, in cells of 4 m, for what stands among them
+  const cell = 4, near = new Map<number, number[]>(), key = (x: number, z: number): number => Math.floor(x / cell) + Math.floor(z / cell) * 65536;
+  for (let i = 0; i < obstacles.length; i += 3) { const k = key(obstacles[i]!, obstacles[i + 1]!); let l = near.get(k); if (!l) near.set(k, l = []); l.push(i); }
+  // an obstacle of its own, which what is placed after it keeps clear of
+  const block = (x: number, z: number, r: number): void => {
+    obstacles.push(x, z, r);
+    const k = key(x, z); let l = near.get(k); if (!l) near.set(k, l = []); l.push(obstacles.length - 3);
+  };
+  const crowded = (x: number, z: number, gap: number): boolean => {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const i of near.get(key(x + dx * cell, z + dz * cell)) ?? []) {
+      if (Math.hypot(obstacles[i]! - x, obstacles[i + 1]! - z) < gap + obstacles[i + 2]!) return true;
+    }
+    return false;
+  };
+  const blocked = (s: number, x: number, z: number): boolean =>
+    Math.abs(s - st.startS) < 25 || Math.abs(s - st.finishS) < 25 || !!st.parts?.bridges.some(b => s > b.s0 - 8 && s < b.s1 + 8) || (!!st.parts?.side.length && onSideRoad(st.parts, x, z, 2) >= 0);
+  const at = (s: number, d: number): { x: number; z: number; tx: number; tz: number; hw: number } => {
+    const q = roadAt(st, s), dd = Math.sign(d) * (q.hw + Math.abs(d));
+    return { x: q.x - q.tz * dd, z: q.z + q.tx * dd, tx: q.tx, tz: q.tz, hw: q.hw };
+  };
+  const ground = (x: number, z: number): number => groundAt(st, x, z, -1, tmp).h;
+  const thing = (kind: RoadsideThing['kind'], x: number, y: number, z: number, ax: number, az: number, n = 0): RoadsideThing => ({ kind, x, y, z, ax, az, len: 0, y1: y, n });
+  const link = (a: RoadsideThing, b: RoadsideThing): void => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); a.ax = dx / l; a.az = dz / l; a.len = l; a.y1 = b.y; };
+  // a post for each kilometre, on the right, its plate to the driver who comes
+  for (let k = 1; st.startS + k * 1000 < st.finishS - 30; k++) {
+    const s = st.startS + k * 1000, p = at(s, KM_BESIDE), y = ground(p.x, p.z);
+    if (blocked(s, p.x, p.z) || edge(p.x, p.z) < KM_BESIDE - 0.3 || y !== y) continue;
+    out.push(thing('km', p.x, y, p.z, -p.tx, -p.tz, k)); block(p.x, p.z, ROADSIDE_R.km);
+  }
+  // chevrons on the outside of a tight corner, from its first sixth to its last tenth, facing back along the road and in
+  for (const c of st.segs) {
+    if (c.type !== 'c' || c.sev > 2) continue;
+    const len = c.s1 - c.s0, count = Math.max(3, Math.min(6, Math.round(len / 8)));
+    for (let k = 0; k < count; k++) {
+      const s = c.s0 + len * (0.15 + 0.75 * k / (count - 1)), p = at(s, -c.dir * CHEVRON_BESIDE), y = ground(p.x, p.z);
+      if (blocked(s, p.x, p.z) || edge(p.x, p.z) < CHEVRON_BESIDE - 0.3 || y !== y || crowded(p.x, p.z, 1)) continue;
+      const fx = -p.tx - c.dir * p.tz * 0.6, fz = -p.tz + c.dir * p.tx * 0.6, l = Math.hypot(fx, fz);
+      out.push(thing('chevron', p.x, y, p.z, fx / l, fz / l, c.dir)); block(p.x, p.z, ROADSIDE_R.chevron);
+    }
+  }
+  if (grown) {
+    // poles for wires: runs along the road, each on a side of its own
+    let prev: RoadsideThing | null = null;
+    for (let s = Math.max(0, st.startS - 150); s < Math.min(st.length, st.finishS + 150); s += POLE_EVERY) {
+      if (noise2(s / 700, 0.5, st.seed + 59) < 0.05) { prev = null; continue; }
+      const side = noise2(s / 2000, 2.5, st.seed + 61) > 0 ? 1 : -1, p = at(s, side * (POLE_BESIDE + R())), y = ground(p.x, p.z);
+      if (blocked(s, p.x, p.z) || edge(p.x, p.z) < POLE_BESIDE - 1 || y !== y || crowded(p.x, p.z, 1)) { prev = null; continue; }
+      const t = thing('pole', p.x, y, p.z, p.tx, p.tz);
+      if (prev && Math.hypot(t.x - prev.x, t.z - prev.z) < 75) link(prev, t);
+      out.push(t); block(p.x, p.z, ROADSIDE_R.pole); prev = t;
+    }
+    // fences where the forest opens into a field (where the trees thin out: buildScenery's clearing), a run of posts
+    for (const side of [-1, 1]) {
+      let run: RoadsideThing[] = [];
+      const done = (): void => {
+        if (run.length >= FENCE_LEAST) for (const t of run) { out.push(t); block(t.x, t.z, ROADSIDE_R.fence); }
+        else if (run.length) run[run.length - 1]!.len = 0;
+        run = [];
+      };
+      for (let s = Math.max(0, st.startS - 60); s < Math.min(st.length, st.finishS + 60); s += FENCE_EVERY) {
+        const p = at(s, side * FENCE_BESIDE), open = noise2(p.x / 110, p.z / 110, st.seed + 31) < -0.6, y = ground(p.x, p.z);
+        if (!open || blocked(s, p.x, p.z) || edge(p.x, p.z) < FENCE_BESIDE - 0.5 || y !== y || crowded(p.x, p.z, 1)) { done(); continue; }
+        const t = thing('fence', p.x, y, p.z, p.tx, p.tz), last = run[run.length - 1];
+        if (last && Math.hypot(t.x - last.x, t.z - last.z) > 2 * FENCE_EVERY) done();
+        if (run.length) link(run[run.length - 1]!, t);
+        run.push(t);
+      }
+      done();
+    }
+  }
+  // on snow, poles at the road's edges
+  if (def.surface === 'snow') for (let s = st.startS + 10; s < st.finishS; s += SNOWPOLE_EVERY) for (const side of [-1, 1]) {
+    const p = at(s, side * SNOWPOLE_BESIDE), y = ground(p.x, p.z);
+    if (blocked(s, p.x, p.z) || edge(p.x, p.z) < SNOWPOLE_BESIDE - 0.3 || y !== y) continue;
+    out.push(thing('snowpole', p.x, y, p.z, p.tx, p.tz));
+  }
+  return out;
 }
 
 /** The course as it is on a land: where snow cannot lie, a course on snow is laid on the loose ground, with the same

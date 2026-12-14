@@ -257,8 +257,13 @@ export function makeTextures(): Textures {
     g.fillStyle = rgb(PAL.slate); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) & 1) { g.fillRect(i * 4, 32 + j * 8, 4, 8); g.fillRect(S - 16 + i * 4, 32 + j * 8, 4, 8); }
     g.font = '700 23px ' + FONT; g.fillText('FINISH', 64, 49);
     for (let x = -8; x < S; x += 16) { g.fillStyle = '#c8332b'; g.beginPath(); g.moveTo(x, 72); g.lineTo(x + 8, 72); g.lineTo(x + 16, 64); g.lineTo(x + 8, 64); g.fill(); g.fillStyle = '#e8ecee'; g.beginPath(); g.moveTo(x + 8, 72); g.lineTo(x + 16, 72); g.lineTo(x + 24, 64); g.lineTo(x + 16, 64); g.fill(); }
-    g.fillStyle = rgb(PAL.slate); g.fillRect(0, 72, S, 56);
-    g.fillStyle = rgb(PAL.lime); for (let i = 0; i < 3; i++) { const x = 14 + i * 36; g.beginPath(); g.moveTo(x, 80); g.lineTo(x + 16, 80); g.lineTo(x + 30, 100); g.lineTo(x + 16, 120); g.lineTo(x, 120); g.lineTo(x + 14, 100); g.fill(); }
+    // a chevron that points right, on a board 48 px wide (render/roadside.ts: CHEVRON_UV), and the digits of a
+    // kilometre's plate, five to a row, 16 by 28 px each (digitUV)
+    g.fillStyle = rgb(PAL.slate); g.fillRect(0, 72, 48, 56);
+    g.fillStyle = rgb(PAL.lime); g.beginPath(); g.moveTo(9, 80); g.lineTo(25, 80); g.lineTo(39, 100); g.lineTo(25, 120); g.lineTo(9, 120); g.lineTo(23, 100); g.fill();
+    g.fillStyle = rgb(PAL.frost); g.fillRect(48, 72, S - 48, 56);
+    g.fillStyle = rgb(PAL.slate); g.font = '700 22px ' + FONT;
+    for (let d = 0; d < 10; d++) g.fillText(String(d), 48 + (d % 5) * 16 + 8, 72 + Math.floor(d / 5) * 28 + 15);
   }, false, 0);
   cv(L.DASH, g => {
     g.fillStyle = '#121416'; g.fillRect(0, 0, S, S);

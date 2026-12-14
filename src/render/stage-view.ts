@@ -1,17 +1,20 @@
-// A stage as three.js objects: the land and the road in chunks, the gates, and the scenery as instances.
+// A stage as three.js objects: the land and the road in chunks, the gates, what stands beside the road, and the
+// scenery as instances.
 
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { InstanceKind, Stage } from '../sim/stage.ts';
 import { chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { buildBirch, buildFern, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
+import { buildRoadsideMesh } from './roadside.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
 const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
 const NEAR = 150;           // ferns and grass are drawn this far, and the spruces with all their sides
+const ROADSIDE = 900;       // posts, poles and signs are drawn this far: past it a pole is a third of a pixel across
 
-interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean }
+interface Part { chunk: Chunk; mesh: Mesh; near: boolean; far: boolean; reach?: number }
 
 export interface StageView {
   group: Group;
@@ -27,9 +30,9 @@ export function createStageView(st: Stage, world: World): StageView {
   const solid = worldMaterial(world), ground = worldMaterial(world, { varied: true });
   owned.push(solid, ground);
   const keep = <T extends BufferGeometry>(g: T): T => { owned.push(g); return g; };
-  const add = (g: BufferGeometry, material: Material, chunk: Chunk, near = false, far = false): void => {
+  const add = (g: BufferGeometry, material: Material, chunk: Chunk, near = false, far = false, most?: number): void => {
     const mesh = new Mesh(g, material); mesh.matrixAutoUpdate = false;
-    group.add(mesh); parts.push({ chunk, mesh, near, far });
+    group.add(mesh); parts.push({ chunk, mesh, near, far, ...(most !== undefined ? { reach: most } : {}) });
   };
 
   const land = buildTerrainMesh(st), road = buildRoadMesh(st);
@@ -56,6 +59,12 @@ export function createStageView(st: Stage, world: World): StageView {
     const dome = new Mesh(keep(meshGeometry(shell)), glow); dome.frustumCulled = false; dome.matrixAutoUpdate = false;
     owned.push(glow); group.add(dome);
   }
+  // what stands beside the road (sim/world.ts: roadside)
+  const side = buildRoadsideMesh(st);
+  if (side) {
+    const sideG = keep(meshGeometry(side.mesh));
+    for (const c of side.chunks) add(keep(chunkGeometry(sideG, c)), solid, c, false, false, ROADSIDE);
+  }
 
   // scenery: each kind is one model, drawn once for every instance in a chunk of the land
   const models: Record<InstanceKind, BufferGeometry> = {
@@ -79,7 +88,7 @@ export function createStageView(st: Stage, world: World): StageView {
     update(eyeX, eyeZ) {
       for (const p of parts) {
         const d = Math.hypot(p.chunk.x - eyeX, p.chunk.z - eyeZ);
-        p.mesh.visible = d <= reach + p.chunk.r && (!p.near || d <= NEAR) && (!p.far || d > NEAR);
+        p.mesh.visible = d <= Math.min(reach, p.reach ?? reach) + p.chunk.r && (!p.near || d <= NEAR) && (!p.far || d > NEAR);
       }
     },
     dispose() { for (const o of owned) o.dispose(); },

@@ -51,11 +51,6 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **V.** Things beside the road, on Earth and under the domes [driving: `BEST_VERSION` up; the reference should hold].
-  Fences of posts and rails along fields, poles for wires along the road, signs (chevrons on the outside of a tight
-  corner, posts for the kilometres), and a banner over the start and the finish. A post or a pole stops a car as a
-  tree does; the rails between posts are not hit (the posts are). On snow, marker poles at the road's edges, as roads
-  in the snow have them (from memory: look it up).
 - **W.** Spectators, on Earth and under the domes [driving: a new reason for a reset; `BEST_VERSION` up]. Groups where
   people stand at a rally: above hairpins and on their inside, at jumps, junctions and crests, at the start and the
   finish, behind tape on stakes. Figures of a few dozen triangles, standing or sitting, each with a tint for its
@@ -86,7 +81,8 @@ What each step must keep:
 
 ## Decisions for the user
 
-- Things that give way (Z): wanted or not, once V to Y are seen.
+- Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
+  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h.
 - A car made for the Moon: the user's idea of 2026-12-09, light and with less power. With no air, neither a wing nor
   a fan gives downforce (a fan pumps air). A lighter car does not corner faster: the most a tyre can turn a car is its
   grip times the gravity, whatever the mass. Less power makes a car easier to hold, not quicker in a corner.
@@ -119,6 +115,14 @@ What each step must keep:
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The scenery, asked for on 2026-12-14
+
+- **V.** Things beside the road [driving], 2026-12-14: posts for the kilometres and chevrons on tight corners, on
+  Earth and under the domes; poles with wires and fences along fields on Earth; marker poles on snow. Each post and
+  pole stops a car as a tree does (the poles in snow bend); the reference's races held, its obstacles grew; v14
+  (`stages.md`, Things beside the road). A fence's post stops a car that runs wide onto a field, where a real one
+  would break: that waits on Z. The banner over the start and the finish was there already (the gates).
 
 ### From the playtest of 2026-12-09
 

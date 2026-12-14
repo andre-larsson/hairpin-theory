@@ -515,9 +515,9 @@
           ]
         },
         "obstacles": {
-          "count": 7871,
-          "digest": "8ab6c3de8d92b19cd4ac4816e8dd4e6aa1bc5ba6aeb75704da175fe8b5fb784f",
-          "cells": "57f8fdae718c5e91c28ced80325d1d32a1e90227c16ca554bac9e10ecb88f49a"
+          "count": 8293,
+          "digest": "02437a0d9f13271a610f6fda43827116b796448cd2c7a8d558aa39428baf115a",
+          "cells": "a1b7a697e3c06158adab0cb92f67ce1a43eb2c7331ad2eab741d63e0a951085a"
         },
         "gates": [
           [40, 3.9645628929138184, 59.76924086032128, 59.51838869700571],
@@ -1891,9 +1891,9 @@
           ]
         },
         "obstacles": {
-          "count": 5251,
-          "digest": "d0d74aef5c857760ccb24c0cb792503e90825c285afd6210a529233082c4bb56",
-          "cells": "c801e9c8171de84994520f9ebae23fb0f35284678c95dd9e2c322f42c5c37f68"
+          "count": 5790,
+          "digest": "d73d9319e8936a13b1c641fdb495270f8973505a798da480ac5333f3fb478282",
+          "cells": "3877f1f551c637d8ace84e4a92b942be1cad069ef6ad99072a7189a0017f3442"
         },
         "gates": [
           [40, 3.773721933364868, 60.656638075740105, 60.67289059695506],
@@ -3134,9 +3134,9 @@
           ]
         },
         "obstacles": {
-          "count": 7244,
-          "digest": "c93e053b7de482a7fa019614ac56897fa00ccac066411edbe8be5d5bdeb0f1e2",
-          "cells": "4cf9b7557a9795e3b039c083032a06a946b80ab94ed197d30095d8f8742c5aeb"
+          "count": 7925,
+          "digest": "b9ea582fd447c7a44c9a8ba4dc0c45baebbf8a2026546a5304b33bec56f4a1df",
+          "cells": "9138491113479c815fd94873fdb5304d3aeaabf7e247074ca9cf64363223fbe3"
         },
         "gates": [
           [40, 4.318951845169067, 59.54857758494477, 59.666872588221295],

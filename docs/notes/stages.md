@@ -1,7 +1,7 @@
 # Stages
 
 The courses besides the reference's three: under a dome, the mountain stage, more in the road and jumps, each stage
-the other way, a stage of the day, and courses on a world's landforms.
+the other way, a stage of the day, and courses on a world's landforms; sprints; and the things beside the road.
 
 ## Courses under a dome
 
@@ -271,3 +271,57 @@ on the Stage screen, Full or Sprint.
 - Limits: the land and the scenery are built for the whole stage's road, so a sprint loads no faster than its stage.
   A sprint of a stage of the driver's own would be a shorter own stage, which its Length already sets.
 
+
+## Things beside the road
+
+Since 2026-12-14 (`docs/PLAN.md`, V, the user asked for more things beside the stages that day). `roadside` in
+`src/sim/world.ts` places them, `src/render/roadside.ts` draws them as one mesh in chunks of 120 m, and
+`src/render/stage-view.ts` draws those chunks to 900 m (`ROADSIDE`), past which a pole is a third of a pixel across.
+
+- What, and where. On Earth's land and under a dome: a post for each kilometre from the start, on the right, 2.5 m
+  from the road's edge, with its number on a plate that faces the driver who comes (two digits from 10 km); and on
+  the outside of each tight corner (a hairpin, a one or a two) from three to six chevron boards, 2.5 m from the edge,
+  from the corner's first sixth to its last tenth, each facing back along the road and a little in, its chevron
+  pointing the way the corner turns. On Earth's land where things grow, not under a dome: poles for wires in runs
+  along the road, one every 45 m, 4.5 to 5.5 m from the edge, on a side that changes every few kilometres (a slow
+  noise), with three wires on a cross-arm that sag by 2% of the span; and fences of posts every 2.5 m with two rails,
+  6 m from the edge, where the forest opens into a field (where `buildScenery`'s `clear` thins the trees), a dozen
+  posts or more to a run. On snow, marker poles at both edges every 25 m, 0.6 m out, orange with a black tip, 1.6 m
+  high. Nothing on the other worlds (the user's choice: they stay barren; Y), nor on Earth with no air, on a test
+  track or on a course on a landform. The digits and the chevron are in the signs' texture (`textures.ts`, under the
+  tape).
+- Every number is chosen. A low-voltage line spans about 40 to 60 m (from memory). Of marker poles, a web search
+  found only makers' pages, which sell them from 0.8 to 1.5 m long and more, in yellow, orange or yellow and black,
+  with reflective tape; no road authority's spacing was found, so 25 m is chosen.
+- Hit. Each post and pole is an obstacle, a circle of its own (`ROADSIDE_R`: a fence's post 7 cm, a pole 14 cm, a
+  chevron's and a kilometre's post 6 cm), and stops a car as a tree does. The rails and the wires are not hit, nor
+  are the poles in snow, which are plastic and bend. Nothing stands nearer any leg of the road than its distance
+  beside it (another leg of a hairpin), within 25 m of a gate, on a bridge or on a side road, nor on top of an
+  obstacle that was there.
+- Placed last, from a stream of numbers of its own (`rng(seed × 31 + 557)`), so that every tree, rock and obstacle
+  before them is where it was: the reference's races are as they were, and only its lists of obstacles grew (by 422,
+  539 and 681 on its three stages). `BEST_VERSION` went to v14.
+- First placed at 1.3 m (kilometres) and 1.7 m (chevrons) from the edge, nearer than anything but a bridge's parapet
+  and the rocks at an apex (trees stand 3 m out, boulders 1.9 m and their size): the autopilot at 0.9 then hit the
+  post at 2 km on CRATER RING, at 5.4 m/s in the rally car and 3.1 in the electric. At 2.5 m, `tools/drive.ts` over
+  the eight courses in the rally car and the electric car (32 races) gives the autopilot the same races as before,
+  hit for hit. The driver with keys at 0.85 changes only in the three races where it was put back again and again
+  already: in the electric car on MILL RACE it hits the post at 1 km where it leaves the road anyway (without the
+  post it hits a tree 15 m on); in the rally car on NORTH CUT it runs wide off a fast left at 2.4 km onto a field
+  that was open, and hits a fence's post at 27.7 m/s (body +50%, the radiator +100%), where before its first hit was
+  at 3.9 km. On NORTH CUT on Earth's land at the Moon's gravity (`test/worlds.test.ts`), the same driver in the
+  electric car went from no reset (1.23 of the pace) to seven (1.64), stopped by fences' posts where it ran on over
+  the grass; at 0.8 nothing changed, and the test drives at 0.8 now. So a field beside the road is no longer a free
+  run-off: a real fence's post, 10 cm of wood, would break and let the car through, which needs things that give way
+  (Z).
+- `test/roadside.test.ts` measures each against every segment of the road, not the projection that placed it, keeps
+  any two a metre apart, and counts the mesh's triangles from the list; it fails with the kilometre posts on the left
+  or the chevrons on the inside. It found three poles in one place (a run that began before the road's first sample,
+  where the road's lookup stops) and a pole 0.58 m from a fence's post (what was placed in the same call was not kept
+  clear of): both fixed.
+- Seen on 2026-12-14 in headless Chrome: chevrons on SWITCHBACKS and under CRATER RING's dome, pointing the way of
+  their corners; a fence along a field on NORTH CUT, with chevrons on the outside of a left; a line of poles with
+  three wires; FROST LINE's orange marker poles on both edges; the post at 2 km, its plate reading 2, from the seat.
+  On NORTH CUT at 1.85 km, with poles and fences in sight, the page drew 50 pictures in 15 s with them and 51 without
+  (headless Chrome draws in software; read it as no difference, not as a figure). Not seen: the user's graphics
+  card, a phone.

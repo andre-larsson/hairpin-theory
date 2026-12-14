@@ -229,6 +229,19 @@ export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; d
 export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
 export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
 export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
+/** Things beside the road (world.ts: roadside): a fence's post with its rails to the next, a pole for wires, a chevron
+ *  board on the outside of a tight corner, a post for the kilometres, a pole that marks the edge of a road in snow. */
+export type RoadsideKind = 'fence' | 'pole' | 'chevron' | 'km' | 'snowpole';
+export interface RoadsideThing {
+  kind: RoadsideKind;
+  /** Where it stands, on the ground. */
+  x: number; y: number; z: number;
+  /** A level unit vector: a fence's rails and a pole's wires run along it to the next of the run, `len` m away (0: the
+   *  last of its run), where the ground is at `y1`; a board or a plate faces along it. */
+  ax: number; az: number; len: number; y1: number;
+  /** A chevron's turn (1 to the right, −1 to the left); a kilometre post's number. */
+  n: number;
+}
 export interface Instances { data: Float32Array; ranges: Map<number, [first: number, count: number]>; count: number }
 /** The road of a stage, as buildStage makes it: no land around it yet. */
 export interface Road {
@@ -254,6 +267,8 @@ export interface Road {
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
   grid: Grid; gates: Gate[]; obst: Obstacles; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
+  /** What stands beside the road, as one list (drawn as one mesh: render/roadside.ts). */
+  roadside: RoadsideThing[];
   /** The land it is built on (land.ts). */
   land: Land;
 }
