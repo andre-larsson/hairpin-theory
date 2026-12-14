@@ -437,9 +437,9 @@ try {
     await stage(3, 'Enter: the next stage · V: see it again');
     await stage(4, 'Enter: the result · V: see it again');
     const result = await until('the result', async () => { const m = await menu(); return m?.id === 'result' && m; }, 100);
-    // the stages' times, and the standings: the driver and the seven rivals, each with a time or out
+    // the stages' times, and the standings: the driver and the twelve rivals, each with a time or out
     const table = result.card.table, standings = table.slice(table.findIndex(t => t[0] === 'Standings') + 1);
-    if (!/^\d\d:\d\d\.\d · \d\w\w of 8$/.test(result.card.sub) || standings.length !== 8 || standings.some(t => !/^(\d\d:\d\d\.\d|out)$/.test(t[2]) || !/^[–\d]/.test(t[0]))) problems.push('the rally\'s result is not as it should be: ' + JSON.stringify(result.card));
+    if (!/^\d\d:\d\d\.\d · \d+\w\w of 13$/.test(result.card.sub) || standings.length !== 13 || standings.some(t => !/^(\d\d:\d\d\.\d|out)$/.test(t[2]) || !/^[–\d]/.test(t[0]))) problems.push('the rally\'s result is not as it should be: ' + JSON.stringify(result.card));
     console.log(`rally  ${tyres.card.title}, ${tyres.card.sub}, two spares; the service, the menu and back; ${second.card.sub}, tarmac; the result: "${result.card.sub}": ${table.map(t => t.join(' ')).join(' | ')}`);
   }
   // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
