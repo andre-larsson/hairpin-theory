@@ -455,15 +455,23 @@ forest, as the stages were; fields; a village; open moor. `zonesOf` in `src/sim/
 - Driven with `tools/drive.ts` on the eight courses, the rally car and the electric car, by the autopilot and with
   keys, before and after: the autopilot's 16 races as they were (the pace to a thousandth, the resets and the hits);
   with keys, the rally car on COL DESCENT 1.145 of the pace for 1.144, and the electric car on MILL RACE, already the
-  wildest race (22 resets), now 8 resets and 69 blows, among them the village's walls. `BEST_VERSION` v17.
+  wildest race (3.6 times the pace, 22 resets), now 2.9 times, 8 resets and 69 blows: 29 on the fences' posts along
+  the fields, 6 on the village's walls, the rest in the forest. The fences that now run all along the fields are what
+  such a driver meets most (PLAN, decisions: things that give way). `BEST_VERSION` v17.
 - `test/zones.test.ts`: each stage's zones from its start, in order, never two of a kind in a row, of every kind
   among the stages of the day; an own stage forest all along, or with a village at every length; each sample's zone
   the one its share is in, the same the other way and in a sprint; the trees a zone keeps are the forest's own, fewer
   than a quarter of them in fields, villages and moor and more than nine in ten in forest; every house 6 m and more
   from every leg of the road, in a village, each side on a wall's face, with no tree within 2 m and no obstacle or crowd
   in it; every stone wall 3 m and more from the road's edge and each stretch a wall; the autopilot through the three
-  courses' villages without a wall's blow. It fails with the trees not drawn through the stream, the zones not turned
-  round the other way, a house's walls not set in, or the stone walls not walls.
+  courses' villages and two own stages' without a wall's blow. The houses and the walls are measured on the three
+  courses, the twelve stages of 2026-12-01 to 12 and five own stages with villages, with hairpins, junctions and
+  bridges, among them one (6 km, the tightest corners, layout 26) whose village is in hairpins, where a house placed by
+  one leg of the road would stand by another. It fails with the trees not drawn through the stream, the zones not
+  turned round the other way, a house's walls not set in, the stone walls not walls, the houses placed and checked
+  nearer the road, or a house not checked against the road's other legs. A stone wall is never near another leg in
+  120 own stages with the check taken out (3.5 m out from one leg, it is that far from the other by the road's own
+  shape), so that check is not exercised.
 - Seen on 2026-12-14 in headless Chrome: COL DESCENT's start in its village, houses red, yellow and cream down a
   slope, stone walls on both sides; MILL RACE's village at 2.5 km and its square at 2.6 km with the crowd by the end of
   a wall; SWITCHBACKS' at 0.7 km on open land; fields with fences on both sides at MILL RACE's 1.9 km; COL DESCENT's

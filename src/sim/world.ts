@@ -455,7 +455,9 @@ function villages(st: Stage, land: Land, obstacles: number[], inst: Record<Insta
     for (const side of [-1, 1]) for (let s = i0 * DS + 6 + R() * 6; s < i1 * DS - 6; s += 14 + R() * 10) {
       const q = roadAt(st, s), sc = 0.8 + R() * 0.2, w = BUILDING.house.w * sc, d = BUILDING.house.d * sc;
       const off = q.hw + HOUSE_BESIDE + R() * 5 + d / 2, x = q.x - q.tz * side * off, z = q.z + q.tx * side * off;
-      const t = Math.atan2(q.x - x, q.z - z), c = Math.cos(t), sn = Math.sin(t), print = [x, z, c, sn, w / 2, d / 2];
+      // facing the road: the model's +z along (sin t, cos t) = side · (tz, −tx), exactly, for the walls; the turn itself
+      // only for the picture
+      const t = Math.atan2(side * q.tz, -side * q.tx), c = -side * q.tx, sn = side * q.tz, print = [x, z, c, sn, w / 2, d / 2];
       // the paint is drawn for every house tried, so that one left out does not move the next's
       const walls_ = WALLS_OF.house, paintOf = paint(walls_[Math.floor(R() * walls_.length)]!, snow ? 3 : Math.floor(R() * 3), Math.floor(R() * 4));
       if (onSquare(s, side) || blocked(s, x, z) || prints.some(p => fromPrint(p, x, z) < Math.hypot(w, d) / 2 + 3)) continue;

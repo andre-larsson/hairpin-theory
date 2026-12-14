@@ -9,15 +9,23 @@ import { STEP } from '../src/game/stepper.ts';
 import { dayStage } from '../src/game/daily.ts';
 import { FIRST_TRACK, TRACK_KM, ownStage } from '../src/game/own.ts';
 import { EARTH } from '../src/sim/environment.ts';
-import { COURSES, DS, STAGES, ZONE_KINDS, buildStage, otherWay, sprintOf, zonesOf, type Stage, type StageDef } from '../src/sim/stage.ts';
+import { COURSES, DS, STAGES, ZONE_KINDS, buildStage, otherWay, sprintOf, zonesOf, type Stage } from '../src/sim/stage.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { BUILDING, HOUSE_BESIDE, HOUSE_WALL_R, STONE_BESIDE, STONE_R, generateStage, wallGap } from '../src/sim/world.ts';
 import { autopilot } from './support.ts';
 
 const NOTHING = { steer: 0, throttle: 0, brake: 0, analog: true };
 const zoned = COURSES.filter(d => zonesOf(d).some(z => z.kind !== 'forest'));
-const stages = new Map<string, Stage>(zoned.map(d => [d.id, generateStage(d)]));
 const days = Array.from({ length: 12 }, (_, k) => dayStage(`2026-12-${String(k + 1).padStart(2, '0')}`));
+// own stages with villages, with hairpins, junctions, bridges and cuts, at the shortest and the longest
+const owns = [
+  { corners: 2, extras: 2, km: TRACK_KM[0] }, { corners: 2, extras: 2, km: TRACK_KM[1] }, { corners: 1, extras: 2, hills: 1, km: 6, layout: 7 },
+  { corners: 2, extras: 1, width: -1, km: 4, layout: 3, surface: 'tarmac' as const },
+  // (a village in hairpins: placed by one leg of the road, a house would stand by another)
+  { corners: 2, extras: 1, km: 6, layout: 26 },
+].map(t => ownStage({ ...FIRST_TRACK, ...t, villages: 1 }));
+// the courses' villages, the days' and the own stages': where they are measured
+const stages = new Map<string, Stage>([...zoned, ...days, ...owns].map(d => [d.id, generateStage(d)]));
 
 test('each stage\'s zones begin at its start, go along it, and never two of a kind in a row', () => {
   for (const def of [...COURSES, ...days]) {
@@ -63,7 +71,7 @@ test('each sample\'s zone is the one its share of the stage is in, and a sprint 
 
 test('a zone keeps fewer trees, and those it keeps are the forest\'s own, where they were', () => {
   for (const def of zoned.filter(d => !d.dome)) {
-    const st = stages.get(def.id)!, forest = generateStage({ ...def, zones: [{ at: 0, kind: 'forest' }] } as StageDef);
+    const st = stages.get(def.id)!, forest = generateStage({ ...def, zones: [{ at: 0, kind: 'forest' }] });
     const at = new Set<string>();
     for (const kind of ['spruce', 'birch'] as const) for (let k = 0; k < forest.inst[kind].count; k++) at.add(`${forest.inst[kind].data[k * 8]!.toFixed(3)} ${forest.inst[kind].data[k * 8 + 2]!.toFixed(3)}`);
     // trees within 40 m of the road, by the zone of the sample nearest them
@@ -124,7 +132,7 @@ test('a village\'s houses stand back from every leg of the road, in a village, e
     for (let i = 0; i < st.obst.list.length; i += 3) assert.ok(fromPrint(h, st.obst.list[i]!, st.obst.list[i + 1]!) > st.obst.list[i + 2]!, `${st.def.id}: an obstacle in a house`);
     for (const c of st.crowds) assert.ok(fromPrint(h, c.x, c.z) > c.r, `${st.def.id}: a crowd in a house`);
   }
-  assert.ok(count >= 60, `${count} houses`);
+  assert.ok(count >= 300, `${count} houses`);
   assert.ok(HOUSE_WALL_R > 0);
 });
 
@@ -140,11 +148,11 @@ test('a stone wall stands 3 m and more from the road\'s edge, and each stretch o
     const mx = t.x + t.ax * t.len / 2, mz = t.z + t.az * t.len / 2;
     assert.ok(Math.abs(wallGap(st.walls.list, mx, mz) + STONE_R) < 1e-6, `${st.def.id}: a stretch of stone wall that is not a wall`);
   }
-  assert.ok(count >= 300, `${count} stretches`);
+  assert.ok(count >= 1500, `${count} stretches`);
 });
 
 test('the autopilot drives through every village without touching a wall', () => {
-  for (const id of ['col-descent', 'mill-race', 'switchbacks']) {
+  for (const id of ['col-descent', 'mill-race', 'switchbacks', owns[0]!.id, owns[3]!.id]) {
     const st = stages.get(id)!, race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), drive = autopilot(0.9);
     let hits = 0, walled = 0;
     for (let i = 0; i < 60000 && race.phase !== 'done'; i++) {

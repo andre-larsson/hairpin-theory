@@ -65,7 +65,8 @@ What each step must keep:
 
 - Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
   where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
-  X the fields have fences all along.
+  X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
+  keys struck 29 posts along the fields, 6 village walls and 34 other things.
 - Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
   none jumps a stone wall 0.9 m high (`driving.md`, Walls). Giving each a top changes the driving.
 - Zones on the three of `STAGES` (NORTH CUT, FROST LINE, RIDGE ROAD): they are forest all along so that the reference
