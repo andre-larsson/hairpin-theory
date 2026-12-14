@@ -67,6 +67,23 @@ chose. Still open of it, each a commit of its own, in this order:
 - **AK.** The driving school: a screen with each lesson's instructions before it starts; the first lesson a quarter
   mile, the second a time and a stop in a box.
 
+### For later (asked for on 2026-12-14)
+
+The user asked for these to be put in the plan, to be done later. None is started.
+
+- **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
+  special rally car for high gravity. The user wrote "high-gravity Titan", but Titan's gravity is 1.35 m/s², less
+  than the Moon's 1.62 m/s². The world of high gravity is LHS 1140 b (1.87 g), so ask which world is meant (Titan's
+  thick air is its own case). Each car is a `Vehicle` of its own
+  (`cars-and-worlds.md`), with numbers looked up where a real rover or car has them.
+- **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
+  setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
+  what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
+  Today the lab is a screen of switches (`testing.md`, The lab) and the test tracks are apart from it (`testing.md`,
+  The test tracks).
+- **AN.** Two of the lab's switches renamed [look]: "Air on the body" to "Aerodynamics", on or off; "Turbo lag" to
+  "Simulate boost pressure".
+
 ## Decisions for the user
 
 - Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,

@@ -478,9 +478,11 @@ tests, and the hub's row stepping from the choice and not the car failed one.
 Seen in headless Chrome at 1280×720 (`tools/shot.mjs`): the options with the rumble at 100% and at 75%, where the ◂
 and the gauge stay put (the ◂ had moved left by the width of a figure). The places of the ◂ and ▸ were measured on the
 options, the hub, the setup, the assists and the lab: each ▸ stands 28.9 rem from the left on every row, and no label
-is cut. With the list 26 rem wide, "FOV" and "Co-driver" had been cut. The hub's values end in one line. `npm run
-smoke` passed but for its count of the cars under the dome, which was five (the four and Your car) and is four now.
-The narrow layout (390×844) and WebKit were not looked at after the change.
+is cut. With the list 26 rem wide, "FOV" and "Co-driver" had been cut. `npm run smoke` passed but for its count of
+the cars under the dome, which was five (the four and Your car) and is four now. Looked at after the commit: the hub
+at 1280×720, whose values (Earth, NORTH CUT, Standard, Against the clock) end in one line before the ▸'s room; the
+home, where the head has no gap where the back button would be; and the options and the hub at 390×844, where they
+fit with no label cut. WebKit was not looked at after the change.
 
 ## Not done
 
