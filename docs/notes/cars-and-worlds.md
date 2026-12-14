@@ -170,6 +170,14 @@ The sea and the life (2026-12-14, the same request), in the picture only:
   `stage-mesh.ts`), with what stands on it. The stage's land is not lowered: the wheels' search for the ground goes by
   the land's steepest slope (`physics.ts`). Lowering it in the stage changed that slope on 8 of the 16 courses and
   ways (measured), and so would have changed the driving. No car is 95 m off the road, which puts one back at 38 m.
+  That was not so behind the start until 2026-12-14: the user backed off the start of the day's stage (BLACK RUN) and
+  drove over the sea, the car and its marks in the air over the lowered land. Past an end of the road its nearest
+  point is that end, and the car's `d` is only the part of the way to it that lies across the road, so a car that
+  backed straight off it was never put back. Reproduced in Node: 172 m behind the road's first point, `d` 3.9 m, the
+  picture's land 22 m under the car. Now past an end a car is put back by its distance from that end (`run` in
+  `race.ts`), and beside the road as before, so the reference is unchanged. `test/race.test.ts` backs a car off
+  north-cut's start: it is put back within a metre of 38 m from the road, `d` under 19 m all the way; with the old
+  rule it never was.
   A dome on LHS 1140 b shows the sea outside, through its glass. A world of the driver's own made from LHS 1140 b with
   no air has no sea (`view.ts`): water does not stay liquid in vacuum. All the numbers are chosen.
 - The life. As the user asked: no intelligent life, only forms like plants, or like the life of Earth's Proterozoic

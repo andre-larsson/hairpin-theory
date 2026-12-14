@@ -27,7 +27,8 @@ function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.
  *  from the road falls by up to SHORE_FALL m at SHORE[1], where the land of other stages rises 11 m, so that the sea
  *  is seen past it (far-land.ts). In the picture only: the stage's land stays as it is, which leaves the driving as it
  *  was (the wheels' search for the ground goes by the land's steepest slope, physics.ts), and no car is that far off
- *  the road, which puts one back at OFF_ROAD. The things that stand there are lowered with it (`shoreDrop`). Chosen. */
+ *  the road, which puts one back at OFF_ROAD (past an end of the road, by its distance from that end, since 2026-12-14:
+ *  race.ts). The things that stand there are lowered with it (`shoreDrop`). Chosen. */
 export const SHORE: readonly [number, number] = [95, 170], SHORE_FALL = 22;
 export const shores = (st: Stage): boolean => st.land.id === 'lhs1140b' && !st.dome;
 /** How far the land is lowered at `dm` m from the road, m (negative). */

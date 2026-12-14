@@ -187,8 +187,13 @@ function run(r: Race, input: Input, dt: number): void {
   r.idleT = car.speed < 0.7 && (Math.abs(car.d) > q.hw + 0.8 || car.throttle > 0.5) ? r.idleT + dt : 0;      // off the road, or pushing against something
   // a car upside down is put back once it lies on the ground: under a low gravity it can fly upside down for longer
   const rolled = r.flipT > ROLLED_AFTER && car.bodyOnGround > 0;
+  // past an end of the road its nearest point is that end, and car.d is only the part of the way to it that lies across
+  // the road: there a car is put back by its distance from the end. Until 2026-12-14 a car that drove straight back
+  // from the start was never put back, and on LHS 1140 b it went past the shore that the picture lowers (stage-mesh.ts)
+  const end = car.s <= 0 ? 0 : car.s >= (st.n - 1) * DS ? st.n - 1 : -1;
+  const away = end < 0 ? Math.abs(car.d) : Math.hypot(car.pos[0] - st.px[end]!, car.pos[2] - st.pz[end]!);
   if (towardCrowd(st, car, dt)) reset(r, 'spectator');
-  else if (rolled || Math.abs(car.d) > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
+  else if (rolled || away > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
   r.wrongWay = r.wrongT > WRONG_WAY_AFTER; r.stuck = r.idleT > STUCK_AFTER;
   if (car.s >= st.finishS) finish(r);
 }

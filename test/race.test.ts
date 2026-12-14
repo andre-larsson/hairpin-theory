@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { CALL_TIMING, COUNTDOWN, RESET_PENALTY, createRace, passSplits, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
+import { CALL_TIMING, COUNTDOWN, OFF_ROAD, RESET_PENALTY, createRace, passSplits, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { autoDrive, placeCar } from '../src/sim/physics.ts';
 import { FILE, raceOf, stageOf, standingRows, type Reference, type Row } from './record.ts';
@@ -73,6 +73,24 @@ test('a reset by the driver puts the car back on the road, standing, and costs t
   assert.deepEqual(race.car.vel, [0, 0, 0], 'it stands');
   assert.ok(Math.abs(race.car.s - (s - 2)) < 1e-9, 'two metres back along the road');
   assert.equal(raceTime(race), t + RESET_PENALTY);
+});
+
+test('a car that backs straight off the start of the road is put back once it is OFF_ROAD from the road, as beside it', () => {
+  const st = stage('north-cut'), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true });
+  // the nearest of the road's samples, found by looking at every one
+  const fromRoad = (): number => { let m = Infinity; for (let i = 0; i < st.n; i++) m = Math.min(m, Math.hypot(race.car.pos[0] - st.px[i]!, race.car.pos[2] - st.pz[i]!)); return m; };
+  while (race.phase === 'countdown') raceStep(race, { steer: 0, throttle: 0, brake: 0 }, STEP);
+  let last = 0, most = 0, at = -1;
+  for (let i = 0; i < 60 * 30 && at < 0; i++) {
+    last = fromRoad(); most = Math.max(most, Math.abs(race.car.d));
+    raceStep(race, { steer: 0, throttle: 0, brake: 1, analog: true }, STEP);      // the brake held: it backs
+    if (race.events.some(e => e.type === 'reset')) at = i;
+    race.events.length = 0;
+  }
+  assert.ok(at >= 0, 'it was put back');
+  assert.ok(most < OFF_ROAD / 2, 'across the road it stayed near it (' + most.toFixed(1) + ' m), which alone puts no car back');
+  assert.ok(last > OFF_ROAD - 1 && last < OFF_ROAD + 1, 'the tick before, it was ' + last.toFixed(2) + ' m from the road');
+  assert.ok(race.car.s > 0 && Math.abs(race.car.d) < 1e-9, 'back on the road');
 });
 
 test('a car placed past a split before GO says no split for it, and the next one in its time', () => {
