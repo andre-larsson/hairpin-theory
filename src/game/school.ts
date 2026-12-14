@@ -40,9 +40,9 @@ export interface Lesson {
   edition?: number;
 }
 
-/** The assists that a lesson is driven with: the three at Standard and no anti-lag, unless it names others. The bars
- *  were measured so. */
-export const lessonAssists = (l: Lesson): Assists => ({ abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0, ...l.assists });
+/** The assists that a lesson is driven with: the three at Standard, no anti-lag and Realistic damage, unless it names
+ *  others. The bars were measured so. */
+export const lessonAssists = (l: Lesson): Assists => ({ abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0, damage: 0, ...l.assists });
 /** What the keys that set an aid while driving say in a lesson. */
 export const ASSISTS_FIXED = 'A lesson fixes the assists at Standard.';
 

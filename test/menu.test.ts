@@ -620,7 +620,12 @@ test('the anti-lag is the setup\'s (AP of docs/PLAN.md): a row of the setup for 
   assert.equal(stock.preset, 'built'); assert.equal(stock.choice.antilag, true);
   // the assists have no row for it
   const aids = keys(to(openMenu(FIRST_CHOICE, false), 'assists'), ['enter']).s;
-  assert.deepEqual(screen(aids).rows.map(r => r.id), ['abs', 'tc', 'steer', 'done']);
+  assert.deepEqual(screen(aids).rows.map(r => r.id), ['abs', 'tc', 'steer', 'damage', 'done']);
+  // the damage (AY of docs/PLAN.md): Realistic, as the page starts; → Gentle, the page's, kept as the aids are, and said
+  const gentle = keys({ ...aids, focus: 'damage' }, ['right']).s;
+  assert.equal(screen(aids).rows.find(r => r.id === 'damage')!.value, 'Realistic'); assert.equal(gentle.prefs.damage, 1); assert.equal(screen(gentle).rows.find(r => r.id === 'damage')!.value, 'Gentle');
+  assert.equal(keys(gentle, ['right']).s.prefs.damage, 1, 'the gauge stops at its end'); assert.ok(sameChoice(gentle.choice, aids.choice), 'the choice is as it was');
+  assert.equal(screen(keys(gentle, ['back']).s).rows.find(r => r.id === 'assists')!.value, 'Damage gentle');
 });
 
 test('Back goes one level up, always (AS of docs/PLAN.md): the top is the pause while a run is in progress and the home otherwise; on the pause it is Resume, on the home nothing', () => {

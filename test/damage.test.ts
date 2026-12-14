@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, type Environment } from '../src/sim/environment.ts';
-import { coolantShare, nextGear, wholeParts, type Car } from '../src/sim/physics.ts';
+import { carStep, coolantShare, nextGear, wholeParts, type Car } from '../src/sim/physics.ts';
 import type { Stage } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, type Vehicle } from '../src/sim/vehicle.ts';
 import { damageText } from '../src/ui/damage.ts';
@@ -165,4 +165,34 @@ test('the readout names what is broken', () => {
   assert.equal(damageText(c), '');
   c.damage = 0.234; c.pull = 0.01; c.parts.flat[1] = 1; c.parts.lost = 0b11000; c.parts.radiator = 0.5; c.parts.coolant = 0.3; c.parts.damper[2] = 0.5; c.parts.rearToe[1] = 0.02;
   assert.equal(damageText(c), 'body 23% · flat FR · 4th, 5th gone · steering · arm RR · radiator · hot · damper RL');
+});
+
+test('damage at Gentle (AY of docs/PLAN.md): a hit hurts the car as one at half its speed, by the same closed form; Realistic is all of it', () => {
+  const GENTLE = 0.5, opts = (harm?: number) => ({ ...RAW, ...(harm === undefined ? {} : { harm }) });
+  /** The first hit's speed and what it did to the bodywork, driving at `v` into a post `aside` m to the right. */
+  const hit = (v: number, aside: number, harm?: number): { v: number; body: number; c: Car } => {
+    const { c } = withPost(4, aside);
+    moving(c, v);
+    let first: { v: number; body: number } | null = null;
+    for (let i = 0; i < 2 / H; i++) {
+      // (pad.ts's step empties the events; this reads them)
+      carStep(c, NOTHING, H, opts(harm));
+      for (const e of c.events) if (!first && e.type === 'hit' && e.hurt) first = { v: e.v, body: e.hurt.body };
+      c.events.length = 0;
+    }
+    return { ...first!, c };
+  };
+  // on the nose at 9 m/s: the same hit, and the body takes (v − 2.5) × 3.5% of it, or (v / 2 − 2.5) × 3.5% at Gentle
+  const real = hit(9, 0), gentle = hit(9, 0, GENTLE), one = hit(9, 0, 1);
+  assert.equal(gentle.v, real.v, 'the push is the same');
+  within(real.body, (real.v - 2.5) * 0.035, 1e-9, 'Realistic');
+  within(gentle.body, (gentle.v * GENTLE - 2.5) * 0.035, 1e-9, 'Gentle');
+  // a share of 1 is the same to the last bit as none
+  assert.equal(one.c.damage, real.c.damage); assert.deepEqual(one.c.parts, real.c.parts); assert.deepEqual(one.c.pos, real.c.pos);
+  // on the front-right wheel: its tyre goes flat where the hit is over 6 m/s, and at Gentle only over 12
+  for (const v of [12, 16, 24]) {
+    const r = hit(v, 0.82), g = hit(v, 0.82, GENTLE);
+    assert.equal(r.c.parts.flat[1], r.v > 6 ? 1 : 0, `${v} m/s, a hit at ${r.v}`); assert.equal(g.c.parts.flat[1], g.v * GENTLE > 6 ? 1 : 0, `${v} m/s at Gentle, a hit at ${g.v}`);
+  }
+  assert.ok([12, 16, 24].some(v => hit(v, 0.82).c.parts.flat[1] === 1 && hit(v, 0.82, GENTLE).c.parts.flat[1] === 0), 'a hit that flattens a tyre and does not at Gentle');
 });

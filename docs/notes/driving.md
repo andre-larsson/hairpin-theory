@@ -109,6 +109,19 @@ at 129 m (body +22%, flat front right); that blow-up came 9 km into the stage. S
 had guessed it might be. Whether the damage is too harsh is left to the user: a hit into a tree at 55 km/h ends a
 real rally car's stage, and every number of the damage is chosen. It was not changed.
 
+### Damage as a setting (2026-12-14)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, AY): Realistic, as above, or Gentle. At Gentle a hit hurts the car as
+one at half its speed would (`Options.harm`, `DAMAGE_HARM` 0.5 in `assists.ts`, chosen): the bodywork takes
+(v / 2 − 2.5 m/s) × 3.5%, so a hit at 55 km/h costs it 18% where it costs 45%; a tyre at the wheel goes flat only above
+12 m/s (43 km/h), and a damper goes from 8 m/s; a landing hurts only past 12 m/s of sink, where it hurts past 6. The
+push of the hit is all of it either way: Gentle changes what breaks, not how the car bounces. `harm` multiplies the
+hit's speed where it hurts (`meet`, the landing in `carSub`); left out it is 1, and x × 1 is x, so Realistic is the
+same to the last bit (`npm run record -- --check`: unchanged), and `BEST_VERSION` stays. `test/damage.test.ts`: on
+the nose at 9 m/s the body takes the closed form with v and with v / 2, a share of 1 is the same car to the last bit,
+and a wheel's tyre goes flat by the hit's own speed over 6 m/s, and at Gentle over 12; with the parts struck at the
+whole speed at Gentle, it failed. Where it is set and what a best time says: `game.md`, Damage as a setting.
+
 ### Walls
 
 Since 2026-12-14 (`docs/PLAN.md`, X, for the houses and the stone walls by the road). A wall is a segment with a

@@ -144,7 +144,10 @@ export interface Input { steer: number; throttle: number; brake: number; analog?
  *  traction control). `abs`: likewise the share of the slip at which the brake lets go of a locking wheel (1 with none
  *  given; more lets it slip further first; 0 is no anti-lock). With none of them given the step does the arithmetic it
  *  did before they were there (game/assists.ts gives none at Standard). */
-export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number; /** The turbo's anti-lag is on (ANTILAG); nothing for an engine with no turbo. */ antilag?: boolean; /** For testing (game/lab.ts): the car is whole again after every step, so nothing on it stays broken. */ whole?: boolean }
+export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number; /** The turbo's anti-lag is on (ANTILAG); nothing for an engine with no turbo. */ antilag?: boolean; /** For testing (game/lab.ts): the car is whole again after every step, so nothing on it stays broken. */ whole?: boolean;
+  /** Of a hit's speed and a hard landing's, the share that hurts the car (game/assists.ts: DAMAGE_HARM, the damage at
+   *  Gentle); left out, all of it. A share of 1 is the same to the last bit: x × 1 is x. The push of the hit is all of
+   *  it either way. */ harm?: number }
 /** Anti-lag: with the throttle closed, the engine's management holds the throttle a little open and fires late, so
  *  that the charge burns in the exhaust manifold and keeps the turbine turning; the boost is there when the driver
  *  comes back to the throttle. `hold`: the boost it keeps, of the full boost at these revs. `open`: of the engine's
@@ -941,7 +944,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     if (vy < -3 && pen < 0.06) {      // bottoming out: loud, and it only hurts when it is hard
       const hurt = partsNow(c, -vy);
       c.events.push({ type: 'hit', v: -vy * 0.6, ground: true, hurt });
-      if (vy < -6) { c.damage = Math.min(1, c.damage + clamp((-vy - 6) * 0.004, 0, 0.03)); landed(c, -vy - 6, p[2] < 0); }
+      const sink = -vy * (opt.harm ?? 1);
+      if (sink > 6) { c.damage = Math.min(1, c.damage + clamp((sink - 6) * 0.004, 0, 0.03)); landed(c, sink - 6, p[2] < 0); }
       hurtSince(c, hurt);
     }
   }
@@ -980,8 +984,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   } else { w1 += a1 * dt; w2 += a2 * dt; w3 += a3 * dt; }
   W[0] = rx * w1 + ux * w2 - fx * w3; W[1] = ry * w1 + uy * w2 - fy * w3; W[2] = rz * w1 + uz * w2 - fz * w3;
 
-  collideObstacles(c);
-  collideWalls(c);
+  collideObstacles(c, opt.harm ?? 1);
+  collideWalls(c, opt.harm ?? 1);
 
   P[0] += V[0] * dt; P[1] += V[1] * dt; P[2] += V[2] * dt;
   const q = c.q, hx = W[0] * dt * 0.5, hy = W[1] * dt * 0.5, hz = W[2] * dt * 0.5;
@@ -1048,7 +1052,7 @@ function landed(c: Car, hard: number, front: boolean): void {
 }
 
 // Trees, rocks and posts: the car is three circles seen from above, an obstacle is one.
-function collideObstacles(c: Car): void {
+function collideObstacles(c: Car, harm: number): void {
   const sp = c.spec, ob = c.st.obst, P = c.pos, RC = sp.bumperR;
   for (let k = -1; k <= 1; k++) {
     const ox = c.fwd[0] * k * sp.bumperStep, oz = c.fwd[2] * k * sp.bumperStep, cx = P[0] + ox, cz = P[2] + oz;
@@ -1059,15 +1063,16 @@ function collideObstacles(c: Car): void {
         const o = l[m]!, dx = cx - ob.list[o]!, dz = cz - ob.list[o + 1]!, rr = RC + ob.list[o + 2]!, d2 = dx * dx + dz * dz;
         if (d2 >= rr * rr || d2 < 1e-6) continue;
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = rr - d;
-        meet(c, ox, oz, nx, nz, pen);
+        meet(c, ox, oz, nx, nz, pen, harm);
       }
     }
   }
 }
 
 /** A car's circle (ox, oz from its centre of mass) against something that does not move, which it is `pen` m into
- *  along the way (nx, nz) out of it: the car is pushed out, and if it was going in, struck. */
-function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: number): void {
+ *  along the way (nx, nz) out of it: the car is pushed out, and if it was going in, struck; `harm` of the hit's speed
+ *  hurts it (Options.harm). */
+function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: number, harm: number): void {
   const sp = c.spec, P = c.pos, V = c.vel, W = c.w, I = sp.I, RC = sp.bumperR;
   // contact point from the centre of mass, at about bumper height
   const px = ox - nx * RC, py = sp.bumperY, pz = oz - nz * RC;
@@ -1086,9 +1091,10 @@ function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: numbe
   W[0] += c.right[0] * d1 + c.up[0] * d2b - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2b - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2b - c.fwd[2] * d3;
   const hit = -vn, hurt = hit > 1 ? partsNow(c, hit) : null;
   if (hurt) c.events.push({ type: 'hit', v: hit, hurt });
-  if (hit > 2.5) {
-    c.damage = Math.min(1, c.damage + clamp((hit - 2.5) * 0.035, 0, 0.5));
-    struck(c, hit, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+  const hurts = hit * harm;
+  if (hurts > 2.5) {
+    c.damage = Math.min(1, c.damage + clamp((hurts - 2.5) * 0.035, 0, 0.5));
+    struck(c, hurts, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
   }
   if (hurt) hurtSince(c, hurt);
 }
@@ -1096,7 +1102,7 @@ function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: numbe
 /** A car's three circles (as collideObstacles has them) against the walls (stage.ts: Walls): each wall is met as a
  *  circle of its r at the point of its line nearest the circle's middle, so its ends are round. Only the cell that
  *  the circle's middle is in is read: a wall is listed in every cell within its r and WALL_REACH of it. */
-function collideWalls(c: Car): void {
+function collideWalls(c: Car, harm: number): void {
   const wl = c.st.walls, L = wl.list;
   if (!L.length) return;
   const sp = c.spec, P = c.pos, RC = sp.bumperR;
@@ -1109,7 +1115,7 @@ function collideWalls(c: Car): void {
       const dx = cx - (ax + ex * t), dz = cz - (az + ez * t), rr = RC + L[o + 4]!, d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr || d2 < 1e-6) continue;
       const d = Math.sqrt(d2);
-      meet(c, ox, oz, dx / d, dz / d, rr - d);
+      meet(c, ox, oz, dx / d, dz / d, rr - d, harm);
     }
   }
 }

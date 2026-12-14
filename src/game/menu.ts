@@ -41,7 +41,7 @@ import {
   firstCourse, legLine, legMore, rallyRuns, practises, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
+import { DAMAGE_NAMES, DAMAGE_NOTE, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
 import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
@@ -1030,13 +1030,18 @@ function assistLines(s: MenuState): Line[] {
       id: k, label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '', gauge: { steps: ASSIST_STEPS.length, at: ASSIST_STEPS.indexOf(s.prefs[k]), built: STANDARD },
       step: d => to(k, ASSIST_STEPS[ASSIST_STEPS.indexOf(s.prefs[k]) + d]), enter: done, note: ASSIST_NOTES[k],
     })),
+    // how much a hit hurts the car (AY of docs/PLAN.md): Realistic, as before, or Gentle
+    line({
+      id: 'damage', label: 'Damage', value: DAMAGE_NAMES[s.prefs.damage] ?? '', group: 'Damage', gauge: { steps: DAMAGE_NAMES.length, at: s.prefs.damage, built: 0 },
+      step: d => { const x = s.prefs.damage + d; return x < 0 || x >= DAMAGE_NAMES.length ? null : { ...s, prefs: { ...s.prefs, damage: x } }; }, enter: done, note: DAMAGE_NOTE,
+    }),
     line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),
   ];
 }
 function assistCard(s: MenuState, l: Line): Card {
   const turbo = hasTurbo(resolve(s.choice).base);
   return {
-    title: 'Assists', sub: assistText(s.prefs, turbo), route: null, facts: ASSIST_KEYS.map(k => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '' })), table: [],
+    title: 'Assists', sub: assistText(s.prefs, turbo), route: null, facts: [...ASSIST_KEYS.map(k => ({ label: ASSIST_LABELS[k], value: ASSIST_LEVELS[s.prefs[k]] ?? '' })), { label: 'Damage', value: DAMAGE_NAMES[s.prefs.damage] ?? '' }], table: [],
     lines: ['A best time says which assists it was set with.'],
     note: l.off || l.note,
   };

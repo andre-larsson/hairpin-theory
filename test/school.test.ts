@@ -34,7 +34,7 @@ test('the lessons: each on a track that is there, on Earth in the first car as b
   assert.equal(lessonOf('nothing'), undefined);
   // the assists, fixed (the user, 2026-12-14: AQ of docs/PLAN.md): the three at Standard and no anti-lag, which give
   // the step nothing
-  for (const l of LESSONS) { assert.deepEqual(lessonAssists(l), { abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 }, l.id); assert.deepEqual(assistOptions(lessonAssists(l)), {}); }
+  for (const l of LESSONS) { assert.deepEqual(lessonAssists(l), { abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0, damage: 0 }, l.id); assert.deepEqual(assistOptions(lessonAssists(l)), {}); }
   // lessons 2 to 7 became other tasks that day: their passes are kept apart from those before; the first's as it was
   assert.deepEqual(LESSONS.map(lessonKey), ['school:launch', ...LESSONS.slice(1).map(l => `school:${l.id}@2`)]);
   // the shorter tracks: the school's own, none of them a course of the stages' list, each with an id of its own

@@ -8,7 +8,7 @@ import { STAGES } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { BANGS, bangStep, createBangs } from '../src/game/bangs.ts';
-import { ABS_SLIP, ANTILAG_DEFAULT, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
+import { ABS_SLIP, ANTILAG_DEFAULT, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistOptions, assistText, type Assists, DAMAGE_HARM } from '../src/game/assists.ts';
 
 const STEP = 1 / 60, tarmac = generateStage(STAGES.find(d => d.surface === 'tarmac')!);
 /** The aids at Standard but for `a`, and the anti-lag off, as the car drove before there were levels. */
@@ -39,6 +39,10 @@ test('Standard gives the step nothing, so it does what it did; each other level 
   assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }, false), {}); assert.deepEqual(assistOptions({ ...at({}), antilag: 0 }), {});
   assert.equal(assistText({ ...at({ tc: 0 }), antilag: 1 }), 'TC Off'); assert.equal(assistText(at({ tc: 0 })), 'TC Off · Anti-lag off');
   assert.equal(assistText(at({})), 'Anti-lag off'); assert.equal(assistText({ ...at({}), antilag: 1 }, false), 'Standard');
+  // the damage (AY of docs/PLAN.md): Realistic gives the step nothing; Gentle gives it the share that hurts, and is said
+  assert.deepEqual(assistOptions({ ...at({}), damage: 0 }), {}); assert.deepEqual(assistOptions({ ...at({}), damage: 1 }), { harm: DAMAGE_HARM });
+  assert.equal(DAMAGE_HARM, 0.5); assert.equal(assistText({ abs: STANDARD, tc: 0, steer: STANDARD, damage: 1 }), 'TC Off · Damage gentle');
+  assert.equal(assistText({ abs: STANDARD, tc: STANDARD, steer: STANDARD, damage: 0 }), 'Standard');
   // the page's aids alone, with no anti-lag (it is the setup's since 2026-12-14), say nothing of it
   assert.equal(assistText({ abs: STANDARD, tc: 0, steer: STANDARD }), 'TC Off'); assert.deepEqual(assistOptions({ abs: STANDARD, tc: STANDARD, steer: STANDARD }), {});
 });

@@ -171,6 +171,24 @@ around the racing).
 - Not done: the brakes' balance and the differentials on the same screen (they are in the setup, which a run is built
   with); a key or a button that changes a level without the menu; the level on the HUD.
 
+## Damage as a setting (2026-12-14)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, AY): Realistic, as the car was hurt before, or Gentle, a hit hurting
+the car as one at half the speed would (`driving.md`, Damage as a setting). Chosen without the user, as the plan left
+it to decide:
+
+- It is one of the page's settings, as the aids are (`prefs.damage`, 0 Realistic and 1 Gentle), on the Assists screen
+  under Damage, kept between visits and not in the address; the page starts with Realistic, so a store from before
+  reads as Realistic. A change reaches the car behind the menu at its next tick, and a run in which it changed after
+  GO says "changed on the way", as for the aids.
+- One best time whatever it is, as for the aids (the user's decision of 2026-12-11): the time says what it was set
+  with ("Damage gentle" under Set with, beside "TC Off" and the like; `assistText`).
+- A lesson fixes it at Realistic with the rest (`lessonAssists`): JUMPS is judged by the damage.
+- Not set while driving: the keys 1 to 3 and the d-pad are the aids'.
+- Tests: `test/assists.test.ts` (Realistic gives the step nothing, Gentle `harm` 0.5, and the words),
+  `test/prefs.test.ts` (kept and read back; a store from before is Realistic), `test/menu.test.ts` (the row, its
+  steps, the hub's Assists row saying "Damage gentle"). The smoke reads the row at Realistic.
+
 ## The anti-lag in the setup (2026-12-14)
 
 The user's choice of 2026-12-14 (`docs/PLAN.md`, AP): the anti-lag is a strategy of the engine, not an aid to the

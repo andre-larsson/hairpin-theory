@@ -170,11 +170,6 @@ were the decisions.
 - **AX.** Zones on the three of `STAGES` [driving], as the user chose on 2026-12-14: NORTH CUT, FROST LINE and RIDGE
   ROAD get fields, villages and moor, as the other stages on Earth have (`stages.md`, Zones and villages). They are
   forest all along so that the reference holds; with zones it is recorded again, and `BEST_VERSION` goes up.
-- **AY.** Damage as a setting [look], as the user chose on 2026-12-14: Realistic, as now, or Gentle. Now a hit adds
-  (v − 2.5 m/s) × 3.5% to the body, at most 50%, and within 0.6 m of a wheel a hit above 6 m/s (22 km/h) flattens its
-  tyre, so a hit at 55 km/h leaves a car as the user found it; that is about what a real car would take (6). The page
-  starts with Realistic, so the reference and the best times hold. To decide when it starts: Gentle's numbers; whether
-  it is the page's setting, as the assists are, or the choice's; and whether a best time with it is kept apart.
 - **AZ.** A fan car [driving], a car of its own, as the user chose on 2026-12-14: a fan on the car draws the air from
   under its floor and presses the car to the ground (the fan is on the car, not in the domes; the user named a new
   Tesla prototype, not looked up). Fan cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look
@@ -214,6 +209,8 @@ were the decisions.
     level of the menu.
   - AP: the recommended setup has the anti-lag on, on every world.
   - AP: an anti-lag turned off on the Assists screen before is not carried into the setup; it is on again.
+  - AY: Gentle is a hit hurting as one at half its speed; it is the page's setting, on the Assists screen, as the
+    aids are; one best time whatever it is, which says "Damage gentle"; a lesson fixes it at Realistic.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -253,6 +250,9 @@ choice was made without the user and is listed under Decisions for the user.
   anti-lag in every lesson; the school's own tracks (the box on 0.30 km of tarmac and of gravel, three jumps on 0.7 km,
   NORTH CUT's first 0.96 km, four hairpins on 1.0 km, FROST LINE's first 0.75 km); lessons 2 to 7 keep their passes
   apart (`game.md`, Shorter lessons, with the assists fixed).
+- **AY.** Damage as a setting [look], 2026-12-14: Realistic, as before, or Gentle, a hit hurting the car as one at half
+  its speed would; one of the page's settings on the Assists screen, one best time whatever it is, which says
+  "Damage gentle"; Realistic the same to the last bit (`driving.md` and `game.md`, Damage as a setting).
 
 ### The second request of 2026-12-14
 

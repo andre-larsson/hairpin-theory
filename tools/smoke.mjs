@@ -313,13 +313,13 @@ try {
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     await snap('options');
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"voice":1,"sounds":1,"duck":0.5,"calls":0,"v":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"damage":0,"voice":1,"sounds":1,"duck":0.5,"calls":0,"v":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to 62° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
     // which is said on the hub; then back to Standard, which gives the step nothing
     await focusOn('assists'); await keysIn('Enter');
     const aidRows = await until('the assists', async () => { const m = await menu(); return m?.id === 'assists' && m; }, 20);
-    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,done' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
+    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,damage,done' || aidRows.rows[3].value !== 'Realistic' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
     await focusOn('tc'); await keysIn('ArrowLeft', 'ArrowLeft');
     await until('the traction control off', async () => (await menu())?.rows.find(r => r.id === 'tc')?.value === 'Off', 20);
     const given = await evaluate('JSON.stringify(window.hairpin.race().opt)');
@@ -371,8 +371,10 @@ try {
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes up to the pause, and there it is Resume (AS of docs/PLAN.md: until 2026-12-14 it left the run paused)
+    const drawnBefore = await evaluate('window.hairpin.draws()');
     await toRun();
-    await until('Esc up to the pause and Resume', async () => !(await menu()) && !/^Paused/.test(await cell('message') ?? ''), 20);
+    // (two frames drawn after it: headless Chrome draws slowly, and what the card holds is read after them)
+    await until('Esc up to the pause and Resume', async () => !(await menu()) && !/^Paused/.test(await cell('message') ?? '') && await evaluate('window.hairpin.draws()') >= drawnBefore + 2, 100);
     // the two courses under a dome, five times each: what the graphics card holds is the same on the same course
     const memory = () => evaluate('JSON.stringify(window.hairpin.memory())');
     await sleep(500);
@@ -396,7 +398,8 @@ try {
     const setup = await until('the setup\'s screen', async () => { const m = await menu(); return m?.id === 'setup' && m; }, 20);
     await focusOn('tune:springs'); await keysIn('ArrowRight');
     const stiff = await menu(), tunes = setup.rows.filter(r => r.id.startsWith('tune:'));
-    if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'Stock'))
+    // (the four-wheel-drive car under the dome: its turbo's anti-lag is a row of the setup since 2026-12-14)
+    if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,antilag,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'Stock'))
       || !/^Recommended for the Moon$/.test(row(setup, 'preset').value) || row(stiff, 'preset').value !== 'Your own' || row(stiff, 'tune:springs').value !== 'Stiff' || !/stiffer|Stiffer/.test(stiff.card.note))
       problems.push('the setup\'s screen is not as it should be: ' + JSON.stringify(stiff));
     if (setupShot) await picture(setupShot);

@@ -13,7 +13,15 @@ import { AID_KEYS, AID_PAD, type Options } from '../sim/physics.ts';
 export type AssistKey = 'abs' | 'tc' | 'steer';
 /** Each aid's level: 0 Off, 1 Low, 2 Standard, 3 High. */
 export type Assists = Record<AssistKey, number> & { /** The turbo's anti-lag (the setup's): 1 on, else off; left out,
- *  nothing is said of it. */ antilag?: number };
+ *  nothing is said of it. */ antilag?: number; /** The damage: 0 Realistic, 1 Gentle (DAMAGE_HARM); left out,
+ *  Realistic. */ damage?: number };
+/** The damage's settings, as the user chose on 2026-12-14 (AY of docs/PLAN.md): Realistic, as the car was hurt before
+ *  there was a setting, and Gentle. */
+export const DAMAGE_NAMES: readonly string[] = ['Realistic', 'Gentle'];
+/** At Gentle, the share of a hit's speed (and a hard landing's) that hurts the car (physics.ts: Options.harm): a hit
+ *  hurts it as one at half the speed would. So a hit at 55 km/h costs the body 18% where it costs 45%, a tyre goes
+ *  flat at a wheel only above 43 km/h where it does above 22, and a landing hurts only past 12 m/s of sink. Chosen. */
+export const DAMAGE_HARM = 0.5;
 /** The anti-lag as the car is built: on, as the user asked on 2026-12-14 ("Antilag should be on by default"); until
  *  then it was off. */
 export const ANTILAG_DEFAULT = 1;
@@ -37,13 +45,14 @@ const level = (x: number): number => ASSIST_STEPS.includes(x) ? x : STANDARD;
 
 /** What the step is given for these levels, over `{ aids, auto }`: nothing for an aid at Standard, and the anti-lag
  *  only where it is on and the car's engine has a turbo (`turbo`). */
-export function assistOptions(a: Assists, turbo = true): Pick<Options, 'aid' | 'aidKeys' | 'tc' | 'abs' | 'antilag'> {
+export function assistOptions(a: Assists, turbo = true): Pick<Options, 'aid' | 'aidKeys' | 'tc' | 'abs' | 'antilag' | 'harm'> {
   const abs = level(a.abs), tc = level(a.tc), steer = level(a.steer);
   return {
     ...(abs === STANDARD ? {} : { abs: ABS_SLIP[abs]! }),
     ...(tc === STANDARD ? {} : { tc: TC_SLIP[tc]! }),
     ...(steer === STANDARD ? {} : { aid: STEER_SHARE[steer]! * AID_PAD, aidKeys: STEER_SHARE[steer]! * AID_KEYS }),
     ...(a.antilag === 1 && turbo ? { antilag: true } : {}),
+    ...(a.damage === 1 ? { harm: DAMAGE_HARM } : {}),
   };
 }
 
@@ -51,7 +60,7 @@ export function assistOptions(a: Assists, turbo = true): Pick<Options, 'aid' | '
  *  2026-12-14 says "Anti-lag" where it was on, and "Standard" with it off, as the page started then. */
 export function assistText(a: Assists, turbo = true): string {
   const lag = a.antilag === undefined ? ANTILAG_DEFAULT : a.antilag === 1 ? 1 : 0;
-  const said = [...ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD).map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`), ...(turbo && lag !== ANTILAG_DEFAULT ? [lag ? 'Anti-lag' : 'Anti-lag off'] : [])];
+  const said = [...ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD).map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`), ...(turbo && lag !== ANTILAG_DEFAULT ? [lag ? 'Anti-lag' : 'Anti-lag off'] : []), ...(a.damage === 1 ? ['Damage gentle'] : [])];
   return said.length ? said.join(' · ') : 'Standard';
 }
 
@@ -71,6 +80,7 @@ export function aidPanel(a: Assists, at: number): AidRow[] {
 }
 export const assistLine = (a: Assists, key: AssistKey): string => `${ASSIST_LABELS[key]} · ${ASSIST_LEVELS[level(a[key])]}`;
 
+export const DAMAGE_NOTE = 'Realistic: a hit costs the car about what it would cost a real one: at 55 km/h, half its bodywork and a tyre. Gentle: a hit hurts the car as one at half the speed would. A best time says which it was set with.';
 export const ANTILAG_NOTE = 'Keeps the turbo turning for up to 3 s off the throttle, by burning in the exhaust: the boost is there at once when you come back to it. The engine brakes the car less, and it bangs.';
 export const NO_TURBO = 'This car\'s engine has no turbo.';
 /** What 4 says while driving, where it set the anti-lag until 2026-12-14. */
