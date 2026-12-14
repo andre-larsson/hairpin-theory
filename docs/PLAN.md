@@ -134,16 +134,6 @@ were the decisions.
 
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
-- **AU.** No spectators on the other worlds, and cameras in their place [driving], as the user asked on 2026-12-14:
-  "Remove spectators, from non-earth worlds, instead just show cameras or similar, indicating it is viewed remotely
-  only". Today the groups stand on Earth's land and under every dome, on whichever world the dome is (`spectators`
-  in `world.ts`; `stages.md`, Spectators), so on the other worlds they are under the domes and nowhere else. To
-  build: groups on Earth only, its domes with them; on the Moon, Mars, Titan and LHS 1140 b a camera on a stand where
-  a group would be (the hairpins, the crests, past the start and before the finish), under their domes and in the
-  open, where nothing stands today. The reference is Earth's and stays; `BEST_VERSION` goes up, as a car is no longer
-  put back with 15 s for coming at a group on those courses. The menu's pictures of those courses are taken again
-  (`tools/pictures.mjs`). A camera is no obstacle, as the people are none, as the user chose on 2026-12-14. To decide
-  when it starts: what the page says of it, if anything.
 - **AV.** An aero kit in place of the wing alone [driving]: the user's idea of 2026-12-14, "instead of only having a
   wing, we have an 'aero kit' based on real car aero, that improves aero throughout", so that the air does more;
   the user chose on 2026-12-14 to do it. The user's choices of 2026-12-14: the kit replaces the wing (the setup's Wing
@@ -205,6 +195,7 @@ were the decisions.
     exposed again after the adaptation, so Full makes it 1.0, Earth's daylight too.
   - BB: a replay's cameras beside the road hear as the chase camera does, from where they stand; the bonnet's camera
     hears the driver; the air's way at the chase camera is as loud as the driver hears it.
+  - AU: the page says nothing of the cameras; a camera stands at a group's middle, and none where a tree or rock is.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -259,6 +250,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **BC.** The sound of the ground and of grip [look], 2026-12-15: the squeal, the spray and the crunch were there; soft
   ground is now heard by its soil (clods, mud, sand) and not as gravel or grass, and snow colder than −10 °C squeaks
   (`picture-and-sound.md`, The ground and the grip, heard). Not heard by ear.
+- **AU.** No spectators on the other worlds, and cameras in their place [driving], 2026-12-15: groups on Earth only, in
+  the open and under its domes; off Earth a camera on a stand where a group would be, which follows the car and is no
+  obstacle; `BEST_VERSION` v25; the pictures off Earth taken again (`stages.md`, Cameras in their place off Earth).
 
 ### The second request of 2026-12-14
 

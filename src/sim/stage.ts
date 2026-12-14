@@ -359,8 +359,9 @@ export interface Stage extends Road {
   grid: Grid; gates: Gate[]; obst: Obstacles; walls: Walls; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
   /** What stands beside the road, as one list (drawn as one mesh: render/roadside.ts). */
   roadside: RoadsideThing[];
-  /** Spectators: the groups, and the people standing and sitting, as instances (whose tint picks their clothes). */
-  crowds: Crowd[]; people: { stand: Instances; sit: Instances };
+  /** Spectators: the groups, and the people standing and sitting, as instances (whose tint picks their clothes); off
+   *  Earth none, and cameras on stands where they would be (world.ts: spectators). */
+  crowds: Crowd[]; people: { stand: Instances; sit: Instances; cameras: Instances };
   /** Buildings, as instances of each kind (whose tint picks their paint: world.ts, paint), and the farms' yards. */
   buildings: Record<BuildingKind, Instances>; farms: { x: number; z: number }[];
   /** A camp's things on another world, or a colony's under a dome, as instances of each kind, and where each camp or

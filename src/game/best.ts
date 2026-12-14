@@ -63,7 +63,10 @@ export interface BestTimes {
 // v24: the verges hold a car by their loose stuff, which a wheel sinks into, where they held it by its speed; mud on
 // the road, ploughed fields and moor off it are soils that a wheel sinks into; the frost off a course on Mars is the
 // soil's (2026-12-14, as the user asked): leaving the road costs more on Earth's fields and moor, and less on a verge.
-export const BEST_VERSION = 'v24';
+// v25: off Earth no group of spectators stands by the road, under the domes either, and cameras on stands are there,
+// which are no obstacle and have no ring: a car under a dome on another world is no longer put back with 15 s for
+// coming at a group (2026-12-15, AU of docs/PLAN.md, as the user asked).
+export const BEST_VERSION = 'v25';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

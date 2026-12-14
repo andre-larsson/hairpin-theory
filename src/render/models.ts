@@ -539,6 +539,25 @@ export function buildPerson(sitting: boolean): MeshData {
   return mb.data();
 }
 
+/** A camera on a stand, where a group of spectators would stand on Earth (sim/world.ts: spectators, AU of
+ *  docs/PLAN.md): the rally on the other worlds is watched from afar. Three legs to a head 1.3 m up, a body, a lens
+ *  and its hood that face +z, and a red lamp on top, lit while it records. It turns to follow the car as the people do
+ *  (gl.ts: WATCH), legs and all. Sizes and colours chosen. */
+const CAM_BODY: Vec3 = [0.13, 0.13, 0.14], CAM_LEG: Vec3 = [0.42, 0.43, 0.45], CAM_GLASS: Vec3 = [0.04, 0.06, 0.1], CAM_LAMP: Vec3 = [0.95, 0.08, 0.06];
+export function buildCamera(): MeshData {
+  const mb = new MeshB(128);
+  mb.layer = L.WHITE;
+  const box = (col: Vec3, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, skip = 'u'): void => { mb.col = col; mb.box(x0, y0, z0, x1, y1, z1, 0, skip); };
+  for (const [x, z] of [[-0.32, -0.22], [0.32, -0.22], [0, 0.34]] as const) box(CAM_LEG, x - 0.02, 0, z - 0.02, x + 0.02, 1.3, z + 0.02);
+  box(CAM_LEG, -0.34, 1.28, -0.24, 0.34, 1.32, 0.36, '');
+  box(CAM_BODY, -0.12, 1.32, -0.26, 0.12, 1.58, 0.16, '');
+  box(CAM_BODY, -0.075, 1.37, 0.16, 0.075, 1.52, 0.36, 'f');
+  box(CAM_BODY, -0.1, 1.52, 0.24, 0.1, 1.55, 0.42, 'f');
+  box(CAM_GLASS, -0.06, 1.38, 0.36, 0.06, 1.51, 0.37, 'f');
+  box(CAM_LAMP, -0.025, 1.58, 0.1, 0.025, 1.61, 0.14, '');
+  return mb.data();
+}
+
 // Buildings (sim/world.ts: farms), each one model drawn for every instance of its kind. Its walls, its roof and its
 // door are marked in these colours, for which the shader puts the paint that the instance's tint picks (gl.ts: BUILT).
 export const WALL: Vec3 = [1, 0, 1], ROOF: Vec3 = [0, 1, 1], DOOR: Vec3 = [1, 1, 0];

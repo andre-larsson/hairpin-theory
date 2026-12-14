@@ -366,8 +366,8 @@ them.
   on its side road's side, past the start and 40 m before the finish, on both sides: 5 to 19 groups a course, 32 to
   123 people. A group reaches 1.6 to 3 m from its middle, with a person for about every 0.8 m² where no tree or rock
   stands (a group stands among the trees), a quarter of them sitting, facing the road. Every number is chosen. Only on
-  Earth's land and under a dome: on no other world can anyone stand outside with no air to breathe, nor on Earth with
-  its air taken away.
+  Earth, in the open and under its domes (since 2026-12-15; until then under every dome): off Earth cameras stand
+  in their place (Cameras in their place off Earth, below).
 - The ring. Round each group is a ring 1.5 m wider (`RING_MORE`), which comes no nearer than 3 m (`CROWD_GAP`) to the
   edge of any leg of the road, so a car on the road or its verge is never put back for them; a group is tried further
   out by 2 m at a time, and left out where it cannot be or where fewer than three find room in it on ground within 1.5
@@ -402,6 +402,30 @@ them.
   its own unturned copy. Since the farms' commit the map draws them in a pass of their own, turned as they are drawn
   (`WATCH_LAYER`, `depthMaterial(world, true)`). Seen in headless Chrome over the bonnet from 11 m, the car put in
   front of a group and 70° round from it: the sitters' knees toward the car, the figures lit evenly.
+
+### Cameras in their place off Earth (2026-12-15)
+
+The user asked on 2026-12-14 (`docs/PLAN.md`, AU): "Remove spectators, from non-earth worlds, instead just show
+cameras or similar, indicating it is viewed remotely only". Until then the groups stood on Earth's land and under
+every dome, on whichever world. Now `spectators` is given the world outside (`generateStage`'s land; under a dome the
+land outside it) and places groups only on Earth, in the open and under its domes; on the Moon, Mars, Titan,
+LHS 1140 b and an airless Earth of the driver's own it places at the same spots (the hairpins, the crests, by a
+junction, past the start and before the finish, a village's square) a camera on a stand, at the middle where the
+group would be, where no tree or rock stands within 0.6 m and with the same room kept from the road (at least 6.1 m
+from its edge). A camera is no obstacle and has no ring, as the user chose: a car is not put back for it, and drives
+through it. It is drawn as boxes (`buildCamera` in `models.ts`: three legs to a head 1.3 m up, a body, a lens with its
+hood, a red lamp), with the people's shader, so it turns to follow the car as they do. What the page says of it:
+nothing (chosen). Earth's groups are as they were, to the last number (the same stream), so the reference holds;
+`BEST_VERSION` went to v25, as a car under a dome on another world is no longer put back for a group. The menu's
+pictures of the courses on the other worlds were taken again (`tools/pictures.mjs`). `test/spectators.test.ts`: off
+Earth no group and no one, in the open and under each dome; every camera 6.1 m or more from every leg of the road,
+facing it (or another leg as near, give or take 15 m, inside a hairpin), clear of trees and rocks; four or more on
+nine courses in ten; on Earth no camera, and under a dome on Earth the groups. Counted on 2026-12-15: 5 to 19 cameras
+a course on the Moon, Mars, Titan and LHS 1140 b, against 5 to 19 groups on Earth (fewer by up to three where a tree
+or rock stood at a group's middle). Seen in headless Chrome on 2026-12-15 at NORTH CUT's start: on Earth the groups
+past the start on both sides, as before; on Mars in their place a camera on its stand on the right, three legs and the
+black head (small at that distance; its lens and hood not made out), and no one. Not seen: a camera turning to follow
+the car, near.
 
 ## Farms
 

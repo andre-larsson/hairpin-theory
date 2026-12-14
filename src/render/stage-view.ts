@@ -4,7 +4,7 @@
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import { BASE_KINDS, LIFE_KINDS, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
-import { buildBase, buildLife, buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
+import { buildBase, buildLife, buildBirch, buildBuilding, buildCamera, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import type { Land } from '../sim/land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
@@ -114,7 +114,9 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   }
   // spectators: each turns to watch the car (gl.ts: WATCH)
   const watch = worldMaterial(world, { watch: true }); owned.push(watch);
-  const people: [BufferGeometry, typeof st.people.stand][] = [[keep(meshGeometry(buildPerson(false))), st.people.stand], [keep(meshGeometry(buildPerson(true))), st.people.sit]];
+  // and off Earth the cameras where they would stand, which turn to follow the car as they do
+  const people: [BufferGeometry, typeof st.people.stand][] = [[keep(meshGeometry(buildPerson(false))), st.people.stand], [keep(meshGeometry(buildPerson(true))), st.people.sit],
+    [keep(meshGeometry(buildCamera())), st.people.cameras]];
   for (const [model, it] of people) for (const c of land.chunks) {
     const r = it.ranges.get(c.key!); if (!r) continue;
     add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), watch, c, false, false, PEOPLE).layers.set(WATCH_LAYER);

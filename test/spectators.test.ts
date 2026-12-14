@@ -35,12 +35,39 @@ test('each crowd\'s ring keeps 3 m from the edge of every leg of the road, and i
   }
 });
 
-test('no one stands outside on a world without air, and under a dome they do', () => {
-  for (const def of courses.filter(d => !d.dome)) for (const land of [MOON_LAND, MARS_LAND, TITAN_LAND, LHS_1140_B_LAND, BARE_EARTH_LAND]) {
-    const st = generateStage(def, land);
+test('off Earth no one stands, in the open or under a dome, and a camera on a stand is where a group would be (AU)', () => {
+  const counts: number[] = [];
+  for (const def of courses) for (const land of [MOON_LAND, MARS_LAND, TITAN_LAND, LHS_1140_B_LAND, BARE_EARTH_LAND]) {
+    const st = generateStage(def, land), cams = st.people.cameras;
     assert.equal(st.crowds.length + st.people.stand.count + st.people.sit.count, 0, `${def.id} on ${land.id}`);
+    counts.push(cams.count);
+    for (let k = 0; k < cams.count; k++) {
+      const x = cams.data[k * 8]!, z = cams.data[k * 8 + 2]!;
+      // as far from the road's edge as a group's ring, at its smallest (1.6 m, and 1.5 m more), keeps 3 m from it
+      let least = Infinity, at = 0;
+      for (let i = 0; i < st.n; i++) { const d = Math.hypot(st.px[i]! - x, st.pz[i]! - z) - st.hw[i]!; if (d < least) { least = d; at = i; } }
+      assert.ok(least >= 3 + 1.5 + 1.6 - 1e-9, `${def.id} on ${land.id}: a camera ${least.toFixed(2)} m from the road's edge`);
+      // facing the road: its front, (sin a, cos a), toward a part of it as near as its nearest give or take 15 m (on
+      // the inside of a hairpin the other leg may be the nearer)
+      const fx = cams.data[k * 8 + 5]!, fz = cams.data[k * 8 + 4]!;
+      let faces = false;
+      for (let i = 0; i < st.n && !faces; i++) {
+        const rx = st.px[i]! - x, rz = st.pz[i]! - z;
+        faces = Math.hypot(rx, rz) - st.hw[i]! <= least + 15 && (fx * rx + fz * rz) / Math.hypot(rx, rz) > 0.9;
+      }
+      assert.ok(faces, `${def.id} on ${land.id}: a camera that faces away from the road, ${least.toFixed(1)} m from it at ${at}`);
+      // and on the ground, where no tree or rock stands
+      for (let i = 0; i < st.obst.list.length; i += 3) assert.ok(Math.hypot(st.obst.list[i]! - x, st.obst.list[i + 1]! - z) >= st.obst.list[i + 2]! + 0.6, `${def.id}: a camera in a tree`);
+    }
   }
-  for (const def of DOME_STAGES) assert.ok(generateStage(def, MOON_LAND).crowds.length > 0, `${def.id} under a dome on the Moon`);
+  assert.ok(counts.filter(n => n >= 4).length >= counts.length * 0.9, 'cameras on most courses: ' + counts.join(' '));
+  // on Earth, in the open and under a dome, the groups and no camera
+  for (const def of courses) assert.equal(stages.get(def.id)!.people.cameras.count, 0, def.id);
+  for (const def of DOME_STAGES) {
+    const earth = generateStage(def), moon = generateStage(def, MOON_LAND);
+    assert.ok(earth.crowds.length > 0 && earth.people.cameras.count === 0, `${def.id} under a dome on Earth`);
+    assert.ok(moon.crowds.length === 0 && moon.people.cameras.count > 0, `${def.id} under a dome on the Moon`);
+  }
 });
 
 test('the ring is wider than its group by more than a car goes in a tick', () => {

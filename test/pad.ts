@@ -20,7 +20,7 @@ export function makePad(surface: Surface): Stage {
   const n = 3, f = (v: number[]): Float32Array => new Float32Array(v), zeros = (): Float32Array => new Float32Array(n);
   return {
     def: { ...STAGES[0]!, id: 'pad', name: 'PAD', surface, label: 'PAD' }, seed: 0, n, length: (n - 1) * DS, startS: 0, finishS: (n - 1) * DS, segs: [],
-    sizeX: PAD, sizeZ: PAD, land: EARTH_LAND, roadside: [], crowds: [], people: { stand: NO_ONE, sit: NO_ONE },
+    sizeX: PAD, sizeZ: PAD, land: EARTH_LAND, roadside: [], crowds: [], people: { stand: NO_ONE, sit: NO_ONE, cameras: NO_ONE },
     buildings: { house: NO_ONE, barn: NO_ONE, shed: NO_ONE }, farms: [],
     base: { habitat: NO_ONE, lander: NO_ONE, buggy: NO_ONE, rover: NO_ONE, rotorcraft: NO_ONE, array: NO_ONE, mast: NO_ONE }, camps: [], life: { mat: NO_ONE, cushion: NO_ONE, frond: NO_ONE }, walls: { list: [], cell: 8, w: 1, map: new Map() },
     px: zeros(), py: zeros(), pz: f([PAD / 2, PAD / 2 - DS, PAD / 2 - 2 * DS]), tx: zeros(), tz: f([-1, -1, -1]),      // the road runs north

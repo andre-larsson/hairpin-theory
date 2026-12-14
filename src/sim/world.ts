@@ -256,7 +256,7 @@ function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceK
   }
 }
 
-function buildScenery(st: Stage, land: Land): void {
+function buildScenery(st: Stage, land: Land, world: Land = land): void {
   const R = rng(st.seed + 77), def = st.def, g = st.grid, nx = g.nx, dm = g.dm, ferns = FERNS[def.surface];
   const inst: Record<InstanceKind, number[]> = { spruce: [], birch: [], rock: [], fern: [], tuft: [] };      // x, y, z, scale, rot, tint, sy
   const obstacles: number[] = [];                                                    // x, z, r
@@ -358,7 +358,7 @@ function buildScenery(st: Stage, land: Land): void {
   // last, so that every obstacle before them is where it was, in the order it was
   st.roadside = [...town.stones, ...roadside(st, land, obstacles, town)];
   // and the spectators, who are no obstacle: a car is put back on the road before it reaches them (race.ts)
-  const people = spectators(st, land, obstacles, town);
+  const people = spectators(st, world, obstacles, town);
   st.crowds = people.crowds;
   // and farms, far enough from the road that no car reaches them
   const built = farms(st, land, inst);
@@ -383,7 +383,7 @@ function buildScenery(st: Stage, land: Land): void {
   const cs = GRID * CHUNK, cwid = Math.ceil(st.sizeX / cs) + 1;
   st.chunkSize = cs; st.chunkW = cwid; st.inst = {} as Stage['inst'];
   for (const type in inst) st.inst[type as InstanceKind] = chunked(inst[type as InstanceKind], cs, cwid);
-  st.people = { stand: chunked(people.stand, cs, cwid), sit: chunked(people.sit, cs, cwid) };
+  st.people = { stand: chunked(people.stand, cs, cwid), sit: chunked(people.sit, cs, cwid), cameras: chunked(people.cameras, cs, cwid) };
   st.buildings = { house: chunked(built.out.house, cs, cwid), barn: chunked(built.out.barn, cs, cwid), shed: chunked(built.out.shed, cs, cwid) };
   st.base = Object.fromEntries(BASE_KINDS.map(k => [k, chunked(based.out[k], cs, cwid)])) as Stage['base'];
   st.life = Object.fromEntries(LIFE_KINDS.map(k => [k, chunked(living[k], cs, cwid)])) as Stage['life'];
@@ -831,14 +831,19 @@ function roadside(st: Stage, land: Land, obstacles: number[], town: Pick<Town, '
 // from its middle, of a person for every 0.8 m² or so where no tree or rock stands, three or more, a quarter of them
 // sitting; round it is a ring RING_MORE m wider,
 // that a car may not enter: race.ts puts a car back on the road before it does, with a penalty. No ring comes within
-// CROWD_GAP m of the road's edge, of any leg of it, so a car on the road or its verge is never put back for them. Only
-// on Earth's land and under a dome: on no other world can anyone stand outside, with no air to breathe. Every number
-// is chosen. The people are no obstacle: the race keeps a car from them.
+// CROWD_GAP m of the road's edge, of any leg of it, so a car on the road or its verge is never put back for them.
+// Only on Earth, in the open and under its domes, as the user asked on 2026-12-14 (AU): on the other worlds no one
+// stands outside, and the rally is watched from afar, by a camera on a stand where a group would be (under their
+// domes too), which turns to follow the car as the people do and is no obstacle and has no ring (until then the
+// groups stood under every dome, on whichever world). Every number is chosen. The people are no obstacle: the race
+// keeps a car from them.
 export const RING_MORE = 1.5, CROWD_GAP = 3;
 
-function spectators(st: Stage, land: Land, obstacles: number[], town: Pick<Town, 'walls' | 'prints' | 'squares'>): { crowds: Crowd[]; stand: number[]; sit: number[] } {
-  const crowds: Crowd[] = [], stand: number[] = [], sit: number[] = [], def = st.def;
-  if (def.test || st.open !== undefined || def.form || !(land.id === 'earth' || land.id === 'dome')) return { crowds, stand, sit };
+function spectators(st: Stage, world: Land, obstacles: number[], town: Pick<Town, 'walls' | 'prints' | 'squares'>): { crowds: Crowd[]; stand: number[]; sit: number[]; cameras: number[] } {
+  const crowds: Crowd[] = [], stand: number[] = [], sit: number[] = [], cameras: number[] = [], def = st.def;
+  if (def.test || st.open !== undefined || def.form) return { crowds, stand, sit, cameras };
+  // where a camera stands, as a group would: the next keeps as far from it
+  const people = world.id === 'earth', stands: { x: number; z: number; r: number }[] = [];
   const R = rng(st.seed * 37 + 1009), tmp = {} as Ground;
   // how far a ring of radius `ring` at (x, z) is from the road's edge, at its nearest, over every sample of the road
   const clearOf = (x: number, z: number, ring: number): number => {
@@ -860,11 +865,18 @@ function spectators(st: Stage, land: Land, obstacles: number[], town: Pick<Town,
       const d = side * (q.hw + Math.max(out, g + RING_MORE + CROWD_GAP + 0.5) + 2 * k), x = q.x - q.tz * d, z = q.z + q.tx * d;
       if (clearOf(x, z, ring) < CROWD_GAP || walledIn(town, x, z, g)) continue;
       if (st.dome && Math.hypot(x - st.dome.x, z - st.dome.z) > st.dome.r - DOME_WALL / 2) return false;
-      if (crowds.some(c => Math.hypot(c.x - x, c.z - z) < c.r + g + 1)) return false;
+      if ((people ? crowds : stands).some(c => Math.hypot(c.x - x, c.z - z) < c.r + g + 1)) return false;
       const y0 = groundAt(st, x, z, -1, tmp).h;
       if (y0 !== y0) continue;
       // facing the road: a model's front (+z) turned by `a` looks along (sin a, cos a)
-      const face = Math.atan2(q.x - x, q.z - z), n = Math.round(g * g * 1.3), placed: number[] = [], up: number[] = [], down: number[] = [];
+      const face = Math.atan2(q.x - x, q.z - z);
+      if (!people) {
+        // a camera on its stand at the group's middle, where no tree or rock stands
+        if (!free(x, z, 0.6)) continue;
+        cameras.push(x, y0, z, 1, face, 0, 1); stands.push({ x, z, r: g });
+        return true;
+      }
+      const n = Math.round(g * g * 1.3), placed: number[] = [], up: number[] = [], down: number[] = [];
       for (let tries = 0; placed.length < n * 2 && tries < n * 8; tries++) {
         const a = R() * TAU, rr = g * Math.sqrt(R()), px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr;
         let ok = true;
@@ -901,7 +913,7 @@ function spectators(st: Stage, land: Land, obstacles: number[], town: Pick<Town,
   for (const s of [st.startS + 12, st.finishS - 40]) for (const side of [-1, 1]) group(s, side, 4);
   // in each village, on its square
   for (const q of town.squares) group(q.s, q.side, 4);
-  return { crowds, stand, sit };
+  return { crowds, stand, sit, cameras };
 }
 
 // Farms (docs/PLAN.md, X, asked for by the user on 2026-12-14): a house, a barn and a shed or two round a yard, in the
@@ -1019,7 +1031,7 @@ export function generateStage(def: StageDef, world: Land = EARTH_LAND): Stage {
   const st = buildStage(landStage(def, land)) as Stage;      // the road; the calls below add what makes it a Stage
   st.land = land;
   buildTerrain(st, land);
-  buildScenery(st, land);
+  buildScenery(st, land, world);
   // ice lies only where snow can, and mud needs the water that plants need; the shade is the trees'
   if (st.patch && !land.snow) st.patch.ice.fill(0);
   if (st.patch && !land.plants) st.patch.mud.fill(0);
