@@ -2,9 +2,9 @@
 // scenery as instances.
 
 import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
-import type { BuildingKind, InstanceKind, Stage } from '../sim/stage.ts';
+import { BASE_KINDS, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
 import { WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
-import { buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
+import { buildBase, buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
 import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
@@ -96,6 +96,15 @@ export function createStageView(st: Stage, world: World): StageView {
   for (const kind of Object.keys(st.buildings) as BuildingKind[]) {
     const it = st.buildings[kind]; if (!it.count) continue;
     const model = keep(meshGeometry(buildBuilding(kind)));
+    for (const c of land.chunks) {
+      const r = it.ranges.get(c.key!); if (!r) continue;
+      add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), built, c);
+    }
+  }
+  // a camp's things and a colony's, each in its own colours
+  for (const kind of BASE_KINDS) {
+    const it = st.base[kind]; if (!it.count) continue;
+    const model = keep(meshGeometry(buildBase(kind)));
     for (const c of land.chunks) {
       const r = it.ranges.get(c.key!); if (!r) continue;
       add(keep(instancedGeometry(model, it.data, r[0], r[1], c)), built, c);

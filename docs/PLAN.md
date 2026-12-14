@@ -51,11 +51,10 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **Y.** The other worlds [look; driving where a thing can be hit]. Mostly barren, as the user chose. A few objects:
-  marker poles at the road's edges, a lander, a habitat or a parked rover by the start, a mast, solar panels. Each is
-  looked up in what real or planned bases have before it goes in. Zones of the land itself where the world has them,
-  from what is known of each world: fields of boulders and smooth ground; on the Moon, ground with more craters and
-  with fewer. Under a dome, a colony's buildings and people, as in V to X.
+- **Y.** The other worlds [driving]. Done of it: a camp by the start and a colony under each dome, none of which a car
+  can reach (below, Done). Left: zones of the land itself where the world has them, from what is known of each world:
+  fields of boulders and smooth ground; on the Moon, ground with more craters and with fewer. Boulders are obstacles
+  and craters are ground, so this changes the driving on every other world.
 - **Z.** Things that give way [driving]: hay bales on the outside of corners and in front of what a car would hit, as
   rallies place them; rails, tape and small signs. A car pushes them and slows, and they move or fall. That is an
   obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if the
@@ -67,6 +66,8 @@ What each step must keep:
   where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
   X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
   keys struck 29 posts along the fields, 6 village walls and 34 other things.
+- Marker poles along the road on the other worlds (Y): left out, as the user asked for little there; they would be in
+  some ninety of the menu's pictures and the trailer.
 - Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
   none jumps a stone wall 0.9 m high (`driving.md`, Walls). Giving each a top changes the driving.
 - Zones on the three of `STAGES` (NORTH CUT, FROST LINE, RIDGE ROAD): they are forest all along so that the reference
@@ -127,6 +128,11 @@ What was found and measured in each is in the note named.
   both walls that stop a car, and a crowd on each village's square. On COL DESCENT, MILL RACE and SWITCHBACKS, the
   stages of the day, and a stage of the driver's own with its new Villages step; the three of `STAGES` stay forest,
   so the reference held; v17 (`stages.md`, Zones and villages).
+- **Y, camps** [look], 2026-12-14: by the start of every course on the Moon, Mars, Titan and LHS 1140 b a camp of
+  what such a world has or is planned to have, at its size (looked up: a lander of the lunar module's class, a
+  habitat of the Foundation Surface Habitat's size, rovers of the Apollo rover's and Perseverance's, a lander that
+  flies of Dragonfly's; arrays and a mast chosen), and under each dome a colony's habitats; 45 m and more from the
+  road, so no race changed (`stages.md`, Camps and colonies).
 
 ### From the playtest of 2026-12-09
 

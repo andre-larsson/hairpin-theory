@@ -2,9 +2,9 @@
 // cover.
 
 import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
-import type { BuildingKind } from '../sim/stage.ts';
+import type { BaseKind, BuildingKind } from '../sim/stage.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
-import { BUILDING, FOUNDATION } from '../sim/world.ts';
+import { BASE_SPREAD, BUILDING, FOUNDATION } from '../sim/world.ts';
 import { GREENHOUSE, OPENINGS, OUTER, PANELS, PANES, WIPER, panelAt } from './glass.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
@@ -569,5 +569,147 @@ export function buildBuilding(kind: BuildingKind): MeshData {
   }
   // a step of stone before the house's door
   if (kind === 'house') { mb.layer = L.ROCK; mb.col = STONE; mb.box(-0.8, FLOOR - 0.6, hz, 0.8, FLOOR - 0.05, hz + 0.8, 2, 'u'); }
+  return mb.data();
+}
+
+// A camp's things (sim/world.ts: camps), each one model drawn for every instance of its kind, in colours of their own
+// (the BUILT shader leaves a colour that is not a paint's mark as it is). Its front faces +z. The sizes are those of
+// sim/world.ts (from search summaries: docs/notes/stages.md, Camps); the shapes and the colours are chosen.
+const HULL: Vec3 = [0.86, 0.86, 0.83], METAL: Vec3 = [0.58, 0.59, 0.61], DARK: Vec3 = [0.13, 0.13, 0.14], GOLD: Vec3 = [0.8, 0.62, 0.26];
+const CELLS: Vec3 = [0.07, 0.09, 0.17], STRAP: Vec3 = [0.66, 0.66, 0.64];
+/** How far below its floor each thing reaches, so that it stands on ground that falls BASE_SPREAD under it. */
+const SKIRT = BASE_SPREAD + 0.2;
+
+/** A cylinder about the vertical line through (x, z), from y0 to y1, of n sides, with its top and its bottom. */
+function cylinder(mb: MeshB, x: number, z: number, r: number, y0: number, y1: number, n: number, ends = 'tu'): void {
+  const p = (k: number, y: number): Vec3 => [x + r * Math.sin(k * TAU / n), y, z + r * Math.cos(k * TAU / n)];
+  for (let k = 0; k < n; k++) {
+    const m = k + 0.5;
+    quadF(mb, p(k, y0), p(k + 1, y0), p(k + 1, y1), p(k, y1), [Math.sin(m * TAU / n), 0, Math.cos(m * TAU / n)], k / n * 4, 0, (k + 1) / n * 4, 1);
+    if (ends.includes('t')) triF(mb, [x, y1, z], p(k, y1), p(k + 1, y1), [0, 1, 0], [0.5, 0.5], [0, 0], [1, 0]);
+    if (ends.includes('u')) triF(mb, [x, y0, z], p(k, y0), p(k + 1, y0), [0, -1, 0], [0.5, 0.5], [0, 0], [1, 0]);
+  }
+}
+/** A cone's side, about the vertical line through (x, z), from radius r0 at y0 to r1 at y1. */
+function frustum(mb: MeshB, x: number, z: number, r0: number, y0: number, r1: number, y1: number, n: number): void {
+  for (let k = 0; k < n; k++) {
+    const a = k * TAU / n, b = (k + 1) * TAU / n, m = (k + 0.5) * TAU / n, up = (r0 - r1) / Math.max(1e-6, y1 - y0);
+    quadF(mb, [x + r0 * Math.sin(a), y0, z + r0 * Math.cos(a)], [x + r0 * Math.sin(b), y0, z + r0 * Math.cos(b)], [x + r1 * Math.sin(b), y1, z + r1 * Math.cos(b)], [x + r1 * Math.sin(a), y1, z + r1 * Math.cos(a)],
+      vnorm([Math.sin(m), up, Math.cos(m)]));
+  }
+}
+/** A wheel whose axle runs along x, at (x, y, z), of radius r and width w, with a tyre dark and a hub of `hub`. */
+function wheelX(mb: MeshB, x: number, y: number, z: number, r: number, w: number, hub: Vec3, n = 10): void {
+  const p = (k: number, sx: number, rr: number): Vec3 => [x + sx * w / 2, y + rr * Math.cos(k * TAU / n), z + rr * Math.sin(k * TAU / n)];
+  mb.layer = L.WHITE;
+  for (let k = 0; k < n; k++) {
+    const m = (k + 0.5) * TAU / n;
+    mb.col = DARK; quadF(mb, p(k, -1, r), p(k + 1, -1, r), p(k + 1, 1, r), p(k, 1, r), [0, Math.cos(m), Math.sin(m)]);
+    mb.col = hub;
+    for (const sx of [-1, 1]) triF(mb, [x + sx * w / 2, y, z], p(k, sx, r), p(k + 1, sx, r), [sx, 0, 0], [0.5, 0.5], [0, 0], [1, 0]);
+  }
+}
+
+export function buildBase(kind: BaseKind): MeshData {
+  const mb = new MeshB(2048);
+  mb.layer = L.WHITE;
+  switch (kind) {
+    case 'habitat': {
+      // a metal part 4.4 m across and 2.6 m high on the ground, and on it the inflatable, 6.5 m across and 5.2 m high,
+      // with straps round it, a rounded top, an airlock's hatch and three small windows (the arrangement chosen)
+      mb.col = METAL; cylinder(mb, 0, 0, 2.2, -SKIRT, 2.6, 16);
+      mb.col = HULL; cylinder(mb, 0, 0, 3.25, 2.6, 7.2, 20, 'u'); frustum(mb, 0, 0, 3.25, 7.2, 2.4, 7.8, 20); cylinder(mb, 0, 0, 2.4, 7.8, 7.8, 20, 't');
+      mb.col = STRAP; for (const y of [3.7, 5.0, 6.3]) cylinder(mb, 0, 0, 3.3, y, y + 0.12, 20, '');
+      mb.col = METAL; mb.box(-0.8, 0, 2.05, 0.8, 2.3, 2.9, 0, 'u');
+      mb.col = DARK; mb.box(-0.5, 0.1, 2.9, 0.5, 2.0, 2.94, 0, 'u');
+      for (const a of [-0.5, 0, 0.5]) {
+        const r = 3.27, c = Math.cos(a), s = Math.sin(a), tx = c * 0.25, tz = -s * 0.25;
+        quadF(mb, [r * s - tx, 5.4, r * c - tz], [r * s + tx, 5.4, r * c + tz], [r * s + tx, 5.9, r * c + tz], [r * s - tx, 5.9, r * c - tz], [s, 0, c]);
+      }
+      break;
+    }
+    case 'lander': {
+      // a descent stage 4.3 m across its widest and 3.23 m high on its legs: an octagonal body in gold foil from 1.2 to
+      // 3.1 m, a deck on it (the ascent stage gone, as at the Apollo sites), the engine's bell under it, and four legs out
+      // to footpads 0.94 m across, 9.45 m apart across the diagonal
+      mb.col = GOLD; cylinder(mb, 0, 0, 2.15, 1.2, 3.1, 8, '');
+      mb.col = DARK; cylinder(mb, 0, 0, 2.17, 1.6, 2.7, 4, '');
+      mb.col = METAL; cylinder(mb, 0, 0, 2.15, 3.1, 3.23, 8, 't'); cylinder(mb, 0, 0, 2.15, 1.05, 1.2, 8, 'u');
+      mb.col = DARK; frustum(mb, 0, 0, 0.75, 0.55, 0.35, 1.05, 10);
+      for (let k = 0; k < 4; k++) {
+        const a = (k + 0.5) * TAU / 4, sx = Math.sin(a), sz = Math.cos(a), foot: Vec3 = [4.25 * sx, 0.35, 4.25 * sz];
+        mb.col = GOLD; mb.bar([1.9 * sx, 2.8, 1.9 * sz], foot, 0.16);
+        mb.col = METAL; mb.bar([1.7 * sx + 0.8 * sz, 1.2, 1.7 * sz - 0.8 * sx], vadd(foot, [0, 0.5, 0]), 0.08); mb.bar([1.7 * sx - 0.8 * sz, 1.2, 1.7 * sz + 0.8 * sx], vadd(foot, [0, 0.5, 0]), 0.08);
+        mb.col = METAL; cylinder(mb, foot[0], foot[2], 0.47, -SKIRT, 0.35, 10, 't');
+      }
+      break;
+    }
+    case 'buggy': {
+      // an open rover 3.1 m long (along +z) and 1.8 m wide, its wheels 0.8 m across, 2.3 m apart along it: a frame, two
+      // seats, fenders, the controls between the seats and a dish on a mast in front (the dish and its mast chosen)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) wheelX(mb, sx * 0.78, 0.4, sz * 1.15, 0.4, 0.23, METAL);
+      mb.col = METAL; mb.box(-0.6, 0.42, -1.55, 0.6, 0.55, 1.55, 0);
+      mb.col = GOLD; for (const sx of [-1, 1]) for (const sz of [-1, 1]) mb.box(sx * 0.78 - 0.115, 0.82, sz * 1.15 - 0.45, sx * 0.78 + 0.115, 0.86, sz * 1.15 + 0.45, 0);
+      mb.col = DARK; for (const sx of [-1, 1]) { mb.box(sx * 0.35 - 0.24, 0.55, -0.55, sx * 0.35 + 0.24, 0.65, -0.05, 0); mb.box(sx * 0.35 - 0.24, 0.65, -0.6, sx * 0.35 + 0.24, 1.1, -0.52, 0); }
+      mb.col = METAL; mb.box(-0.15, 0.55, 0.05, 0.15, 1.0, 0.3, 0);
+      mb.bar([0, 0.55, 0.95], [0, 1.55, 0.95], 0.05);
+      mb.col = HULL; frustum(mb, 0, 0.95, 0.5, 1.55, 0.06, 1.75, 10);
+      break;
+    }
+    case 'rover': {
+      // a rover 3 m long (along +z), 2.7 m wide and 2.2 m high at its mast's head: a white body, six wheels 0.52 m
+      // across on rockers, a mast at the front with its head, an arm folded in front, and its generator at the back
+      for (const sx of [-1, 1]) for (const z of [-1.05, 0, 1.05]) wheelX(mb, sx * 1.15, 0.26, z, 0.26, 0.4, METAL);
+      mb.col = METAL; for (const sx of [-1, 1]) { mb.bar([sx * 1.0, 0.75, -1.05], [sx * 1.0, 0.95, 0], 0.08); mb.bar([sx * 1.0, 0.95, 0], [sx * 1.0, 0.75, 1.05], 0.08); }
+      mb.col = HULL; mb.box(-0.85, 0.7, -1.05, 0.85, 1.35, 1.0, 0);
+      mb.col = METAL; mb.box(-0.9, 1.35, -1.1, 0.9, 1.42, 1.05, 0, 'u');
+      mb.bar([0.6, 1.42, 0.85], [0.6, 2.0, 0.85], 0.12);
+      mb.col = HULL; mb.box(0.35, 2.0, 0.7, 0.85, 2.2, 1.0, 0);
+      mb.col = DARK; mb.box(0.4, 2.05, 1.0, 0.8, 2.15, 1.03, 0, 'u');
+      mb.col = METAL; mb.bar([-0.5, 1.0, 1.1], [0.3, 1.0, 1.45], 0.1); mb.bar([0.3, 1.0, 1.45], [0.3, 0.6, 1.45], 0.1);
+      mb.col = DARK; mb.bar([0, 1.1, -1.0], [0, 1.35, -1.3], 0.4);
+      break;
+    }
+    case 'rotorcraft': {
+      // a lander that flies, 3.85 m square across its rotors and 1.75 m high: a body on two skids, four arms, and on
+      // each a pair of rotors, one over the other, of two blades 1.35 m across (the layout of the rotors chosen);
+      // its generator at the back
+      mb.col = METAL; for (const sx of [-1, 1]) { mb.bar([sx * 0.7, 0.08, -1.1], [sx * 0.7, 0.08, 1.1], 0.08); for (const z of [-0.7, 0.7]) mb.bar([sx * 0.7, 0.08, z], [sx * 0.55, 0.6, z], 0.06); }
+      mb.col = HULL; mb.box(-0.6, 0.6, -1.2, 0.6, 1.4, 1.2, 0);
+      mb.col = DARK; mb.box(-0.3, 0.9, -1.5, 0.3, 1.25, -1.2, 0);
+      mb.col = METAL;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const cx = sx * 1.25, cz = sz * 1.25;
+        mb.bar([sx * 0.55, 1.35, sz * 0.9], [cx, 1.5, cz], 0.08);
+        cylinder(mb, cx, cz, 0.08, 1.45, 1.75, 6, 't');
+        for (const [y, a] of [[1.58, 0.4], [1.72, 1.2]] as const) { mb.col = DARK; mb.bar([cx - 0.675 * Math.cos(a), y, cz - 0.675 * Math.sin(a)], [cx + 0.675 * Math.cos(a), y, cz + 0.675 * Math.sin(a)], 0.05); }
+        mb.col = METAL;
+      }
+      break;
+    }
+    case 'array': {
+      // a panel 4 m wide and 2 m deep, tilted 30° to face +z, its low edge 0.5 m up, on four legs
+      const t = 30 * TAU / 360, lo: number = 0.5, hi = lo + 2 * Math.sin(t), zf = Math.cos(t), up: Vec3 = [0, Math.cos(t), Math.sin(t)];
+      mb.col = CELLS; quadF(mb, [-2, lo, zf], [2, lo, zf], [2, hi, -zf], [-2, hi, -zf], up);
+      mb.col = METAL; quadF(mb, [-2, lo - 0.04, zf], [2, lo - 0.04, zf], [2, hi - 0.04, -zf], [-2, hi - 0.04, -zf], vscale(up, -1));
+      for (const x of [-1.6, 1.6]) { mb.bar([x, -SKIRT, zf - 0.1], [x, lo, zf - 0.1], 0.08); mb.bar([x, -SKIRT, -zf + 0.1], [x, hi, -zf + 0.1], 0.08); }
+      mb.col = STRAP; for (const x of [-1, 0, 1]) quadF(mb, [x - 0.015, lo + 0.005, zf], [x + 0.015, lo + 0.005, zf], [x + 0.015, hi + 0.005, -zf], [x - 0.015, hi + 0.005, -zf], up);
+      break;
+    }
+    case 'mast': {
+      // a lattice mast 12 m high, three legs on a triangle 0.6 m a side, braced every 1.5 m, with a dish and a whip
+      // aerial at its top (chosen)
+      const leg = (k: number, y: number): Vec3 => [0.35 * Math.sin(k * TAU / 3), y, 0.35 * Math.cos(k * TAU / 3)];
+      mb.col = METAL;
+      for (let k = 0; k < 3; k++) {
+        mb.bar(leg(k, -SKIRT), leg(k, 12), 0.06);
+        for (let y = 0; y < 12; y += 1.5) mb.bar(leg(k, y), leg(k + 1, y + 1.5), 0.03);
+      }
+      mb.box(-0.4, -SKIRT, -0.4, 0.4, 0.1, 0.4, 0, 'u');
+      mb.bar([0, 12, 0], [0, 14, 0], 0.03);
+      mb.col = HULL; frustum(mb, 0, 0.65, 0.6, 11.2, 0.05, 11.45, 12);
+      break;
+    }
+  }
   return mb.data();
 }

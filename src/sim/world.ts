@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, hash2, lerp, noise2, rng, smooth } from './util.ts';
-import { DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, WALL_REACH, ZONE_KINDS } from './stage.ts';
+import { BASE_KINDS, DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, WALL_REACH, ZONE_KINDS } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -298,6 +298,9 @@ function buildScenery(st: Stage, land: Land): void {
   const built = farms(st, land, inst);
   st.farms = built.farms;
   built.out.house.push(...town.houses);
+  // and on another world a camp by the start, under a dome a colony: as far from the road as the farms
+  const based = camps(st, land, inst);
+  st.camps = based.camps;
 
   // obstacle lookup: cells of 8 m
   const oc = 8, ow = Math.ceil(st.sizeX / oc) + 1, omap = new Map<number, number[]>();
@@ -314,6 +317,94 @@ function buildScenery(st: Stage, land: Land): void {
   for (const type in inst) st.inst[type as InstanceKind] = chunked(inst[type as InstanceKind], cs, cwid);
   st.people = { stand: chunked(people.stand, cs, cwid), sit: chunked(people.sit, cs, cwid) };
   st.buildings = { house: chunked(built.out.house, cs, cwid), barn: chunked(built.out.barn, cs, cwid), shed: chunked(built.out.shed, cs, cwid) };
+  st.base = Object.fromEntries(BASE_KINDS.map(k => [k, chunked(based.out[k], cs, cwid)])) as Stage['base'];
+}
+
+// Camps and colonies (docs/PLAN.md, Y): the other worlds stay mostly bare, as the user chose on 2026-12-14, with a
+// camp by the start of each course: what has been or is planned to be set down on such a world, at its size. On the
+// Moon a lander of the Apollo lunar module's class, its descent stage left as at the Apollo sites; a habitat of the
+// size of NASA's Foundation Surface Habitat; an open rover of the Apollo Lunar Roving Vehicle's size; solar arrays and
+// a mast. On Mars the habitat, a rover of Perseverance's size, arrays and a mast. On Titan a lander that flies, of
+// Dragonfly's size, the habitat and a mast, and no arrays: Dragonfly runs on a radioisotope generator. On LHS 1140 b,
+// where nothing has gone, the habitat, arrays and a mast, all chosen. Under a dome, a colony's habitats in groups by
+// its wall. Each thing stands BUILDING_CLEAR m or more from every sample of the road, as the farms do, so no car
+// reaches one and they are no obstacle; none stands on a boulder, on a side road, or where the ground under it falls
+// more than BASE_SPREAD m. From a stream of numbers of their own, placed last. The sizes are from search summaries of
+// NASA's pages and papers (docs/notes/stages.md, Camps); the shapes, the layout, the arrays and the mast are chosen.
+/** Each thing's footprint, as a circle round its middle (m): the habitat 6.5 m across, the lander's footpads 9.45 m
+ *  apart across its diagonal and 0.94 m across, the open rover 3.1 by 1.8 m, the rover 3 by 2.7 m, the flying lander
+ *  3.85 m square, a panel 4 by 1.7 m on the ground, a mast's foot. */
+export const BASE: Readonly<Record<BaseKind, number>> = { habitat: 3.35, lander: 5.2, buggy: 1.85, rover: 2.1, rotorcraft: 2.75, array: 2.3, mast: 1.3 };
+/** How far the ground may fall under a thing of a camp: each reaches this far below the highest ground under it. */
+export const BASE_SPREAD = 1;
+/** Things on wheels or skids, which reach nowhere below them: they stand where the ground under their wheels (a
+ *  circle of this radius round the middle, through the outer wheels or the skids' ends) is within ON_WHEELS_SPREAD m,
+ *  at the middle of that. */
+export const ON_WHEELS: Readonly<Partial<Record<BaseKind, number>>> = { buggy: 1.5, rover: 1.75, rotorcraft: 1.4 }, ON_WHEELS_SPREAD = 0.25;
+/** Each world's camp: its things, each `u` m along the road from the camp's middle and `v` m further from the road. */
+const CAMP_ARRAYS = [14, 19.5, 25, 30.5].map(u => ({ kind: 'array' as const, u, v: 12 }));
+const CAMPS: Partial<Record<Land['id'], { kind: BaseKind; u: number; v: number }[]>> = {
+  moon: [{ kind: 'habitat', u: 0, v: 0 }, { kind: 'lander', u: -24, v: 6 }, { kind: 'buggy', u: 8, v: -5 }, ...CAMP_ARRAYS, { kind: 'mast', u: -9, v: 12 }],
+  mars: [{ kind: 'habitat', u: 0, v: 0 }, { kind: 'rover', u: 9, v: -5 }, ...CAMP_ARRAYS, { kind: 'mast', u: -9, v: 12 }],
+  titan: [{ kind: 'habitat', u: 0, v: 0 }, { kind: 'rotorcraft', u: -15, v: 2 }, { kind: 'mast', u: -8, v: 12 }],
+  lhs1140b: [{ kind: 'habitat', u: 0, v: 0 }, ...CAMP_ARRAYS, { kind: 'mast', u: -9, v: 12 }],
+};
+/** Under a dome: a group of three habitats, twice, by the wall and no nearer to it than this. */
+const COLONY = [{ kind: 'habitat' as const, u: 0, v: 0 }, { kind: 'habitat' as const, u: 9, v: 3 }, { kind: 'habitat' as const, u: -9, v: 3 }];
+export const COLONY_WALL = 15;
+/** Where else a thing of a camp is tried, in m along the road and away from it, when its own place will not do. */
+const NEAR_SPOT = [[0, 0], [0, 5], [5, 0], [-5, 0], [0, 10], [7, 7], [-7, 7], [10, 0], [-10, 0], [0, 15], [-10, 12], [10, 12], [-16, 6], [16, 6], [0, 22], [-20, 0], [20, 0]] as const;
+
+function camps(st: Stage, land: Land, inst: Record<InstanceKind, number[]>): { camps: { x: number; z: number }[]; out: Record<BaseKind, number[]> } {
+  const out = Object.fromEntries(BASE_KINDS.map(k => [k, [] as number[]])) as Record<BaseKind, number[]>, at: { x: number; z: number }[] = [];
+  const plan = st.dome ? COLONY : CAMPS[land.id];
+  if (!plan || st.def.test || st.open !== undefined) return { camps: at, out };
+  const R = rng(st.seed * 61 + 4001), tmp = {} as Ground, rocks = treeCells({ ...inst, spruce: [], birch: [] });
+  const placed: { x: number; z: number; r: number }[] = [];
+  // whether a thing of radius r can stand at (x, z), and the ground it stands on
+  const fits = (x: number, z: number, r: number, wheels?: number): number => {
+    for (let i = 0; i < st.n; i++) if (Math.hypot(st.px[i]! - x, st.pz[i]! - z) < BUILDING_CLEAR + r) return NaN;
+    if (st.dome && Math.hypot(x - st.dome.x, z - st.dome.z) > st.dome.r - COLONY_WALL - r) return NaN;
+    if (st.parts?.side.length && onSideRoad(st.parts, x, z, r + 3) >= 0) return NaN;
+    if (placed.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r + 1)) return NaN;
+    if (treeIn(rocks, x, z, 1, 0, r + 1.5, r + 1.5)) return NaN;
+    let lo = Infinity, hi = -Infinity;
+    const gr = wheels ?? r;
+    for (let k = 0; k <= 8; k++) {
+      const a = k * TAU / 8, gx = k === 8 ? x : x + gr * Math.cos(a), gz = k === 8 ? z : z + gr * Math.sin(a), h = groundAt(st, gx, gz, -1, tmp).h;
+      if (h !== h) return NaN;
+      lo = Math.min(lo, h); hi = Math.max(hi, h);
+    }
+    return wheels !== undefined ? (hi - lo <= ON_WHEELS_SPREAD ? (hi + lo) / 2 : NaN) : hi - lo <= BASE_SPREAD ? hi : NaN;
+  };
+  // the camp's middle: by the start, ahead of it first, then behind; under a dome anywhere round it, twice
+  const tries: [number, number][] = [];
+  if (st.dome) for (let k = 0; k < 60; k++) tries.push([st.startS + R() * (st.finishS - st.startS), R() < 0.5 ? -1 : 1]);
+  else for (const s of [60, 90, 120, 150, 180, 210, 240, 270, 300, -40, -80, -120, -160, -200]) { const side = R() < 0.5 ? -1 : 1; tries.push([st.startS + s, side], [st.startS + s, -side]); }
+  for (const [s, side] of tries) {
+    if (at.length >= (st.dome ? 2 : 1)) break;
+    const q = roadAt(st, s), ax = q.tx, az = q.tz, nx = -q.tz * side, nz = q.tx * side;
+    for (const out0 of [52, 60, 68, 76, 84]) {
+      const off = q.hw + out0, cx = q.x + nx * off, cz = q.z + nz * off;
+      if (Number.isNaN(fits(cx, cz, BASE.habitat))) continue;
+      // facing the road: a model's +z along (sin t, cos t) = −n
+      const t = Math.atan2(-nx, -nz);
+      for (const m of plan) {
+        // its place in the camp, or near it where that has a boulder or a slope (the habitat, first, only there)
+        for (const [du, dv] of m.kind === 'habitat' && m.u === 0 && m.v === 0 ? [[0, 0]] : NEAR_SPOT) {
+          const x = cx + ax * (m.u + du!) + nx * (m.v + dv!), z = cz + az * (m.u + du!) + nz * (m.v + dv!), r = BASE[m.kind], y = fits(x, z, r, ON_WHEELS[m.kind]);
+          if (Number.isNaN(y)) continue;
+          placed.push({ x, z, r });
+          // (an open rover parked along the road, the rest facing it)
+          out[m.kind].push(x, y, z, 1, m.kind === 'buggy' ? Math.atan2(ax, az) : t, 1, 1);
+          break;
+        }
+      }
+      at.push({ x: cx, z: cz });
+      break;
+    }
+  }
+  return { camps: at, out };
 }
 
 /** Instances of 7 numbers each (x, y, z, scale, turn, tint, y scale), sorted into the land's chunks, 8 numbers each

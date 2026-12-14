@@ -481,3 +481,72 @@ forest, as the stages were; fields; a village; open moor. `zonesOf` in `src/sim/
 - Not done: the three of `STAGES` could have zones, with the reference recorded again; a village's own things
   (a church, a shop, gardens); a stone wall that a car can be thrown over (no obstacle has a height: `driving.md`,
   Walls).
+
+## Camps and colonies
+
+Since 2026-12-14 (`docs/PLAN.md`, Y, the first part). The user chose on 2026-12-14 that the other worlds stay mostly
+bare, with a few things. `camps` in `src/sim/world.ts` places them, `buildBase` in `src/render/models.ts` draws them.
+
+- What. By the start of every course on the Moon, Mars, Titan and LHS 1140 b, a camp, keyed on the world's id (Earth's
+  land with nothing growing on it has none). On the Moon a lander, a habitat, an open rover for two, four solar arrays
+  and a mast; on Mars the habitat, a rover, the arrays and the mast; on Titan a lander that flies, the habitat and the
+  mast, and no arrays (Dragonfly, the lander that flies there, runs on a radioisotope generator, and Titan's sunlight
+  at the ground was not looked up); on LHS 1140 b, where nothing has gone, the habitat, the arrays and the mast, all
+  chosen. No lander there: none is known that would come down through its air. Under every dome, on every world, a
+  colony: two groups of three habitats by the dome's wall, 15 m or more inside it.
+- The sizes, from search summaries of NASA's pages and papers, on 2026-12-14 (each read as a summary, not in the
+  paper):
+  - The lander: the Apollo lunar module's descent stage. It is 14 ft 1 in across at its widest and 10 ft 7 in high
+    with its gear out. Its footpads are 37 in across, 31 ft apart across the diagonal (Grumman's sheet and NASA's
+    overview and Key Facts). It is left without its ascent stage, as at the Apollo sites.
+  - The habitat: NASA's Foundation Surface Habitat (a NASA paper of the 2022 ASCEND conference). The inflatable is
+    6.5 m across and 5.2 m high, and the metal part 4.4 m across and 2.6 m high. Standing the inflatable on the metal
+    part is chosen.
+  - The open rover: the Apollo Lunar Roving Vehicle. It is 3.1 m long, 1.8 m wide and 1.14 m high, with a wheelbase
+    of 2.3 m (NASA's SP-4214 and NSSDC). Its wheels 0.8 m across and its dish on a mast are chosen.
+  - The rover: Perseverance, 3 m long, 2.7 m wide and 2.2 m high (JPL's quick facts). Its wheels 0.52 m across are
+    from memory.
+  - The lander that flies: Dragonfly, 3.85 m long and wide and 1.75 m high, an octocopter (NASA's fact sheet). Four
+    pairs of rotors, each 1.35 m across, are chosen.
+  - The sun stands at 51° by day on every world (`environment.ts`), so the arrays are the tilted kind on frames. The
+    vertical arrays NASA plans for the Moon's south pole, on masts 10 to 16 m high, are for a sun near the horizon.
+    Each panel 4 by 2 m tilted 30°, and the lattice mast 12 m high with its dish, are chosen.
+- Where. The camp's middle is tried at 60 to 300 m past the start and then 40 to 200 m before it, on both sides, 52 to
+  84 m from the road's edge. The camp stands where its habitat fits. Each other thing is tried at its own place in
+  the camp's layout and at up to 16 places round it, and left out where none will do. Every thing stands
+  `BUILDING_CLEAR` (45 m) and its own radius or more from every sample of the road, as the farms do (`OFF_ROAD`, 38
+  m, puts a car back first). So no car reaches one, they are no obstacle, no race changes, and the best times keep
+  their version. None stands on a boulder (a box of its radius and 1.5 m), on a side road, or on another thing. None
+  stands where the ground under it falls more than `BASE_SPREAD` (1 m), which each model reaches below its floor.
+  Things on wheels or skids need the ground under their wheels within 0.25 m, and stand at the middle of it. They
+  come from a stream of numbers of their own, placed last.
+- Counted: every course on the four worlds has its camp. The Moon's lander stands on 5 of 8 courses, the open rover on
+  7, the rover on Mars on 6, the lander that flies on Titan on 7. In COL DESCENT's steep valley a camp has room for
+  little: there are 2 to 5 things, 180 to 210 m past the start. Every dome has its colony of 5 or 6 habitats. Models:
+  habitat 370 triangles, lander 356, open rover 312, rover 380, flying lander 312, array 58, mast 370.
+- Driven with `tools/drive.ts`: the electric car on every course of the Moon, Mars, Titan and LHS 1140 b and under
+  their domes, by the autopilot and with keys. The races were the same, column for column, before and after. The
+  reference holds.
+- `test/camps.test.ts` holds the camps:
+  - a camp on every course of the four worlds, by the start, with only what its world has;
+  - a colony under every dome by its wall, and nothing on Earth's land, bare or not, or on a test track;
+  - every thing 45 m and its radius from every sample of the road, with no boulder in its footprint, not in another;
+  - the ground under each thing, at 36 places, within its reach below its floor; under a thing on wheels, within a few
+    centimetres of its middle;
+  - each model of its size, within its footprint, reaching as far down as the ground may fall, its wheels within the
+    circle the ground is read on.
+
+  It fails with the camp placed and checked 30 m from the road, with the boulder check out, with the ground check out,
+  or with the wheels allowed 1 m of slope.
+- Seen on 2026-12-14 in headless Chrome:
+  - NORTH CUT's start line on the Moon and Mars, the camp 81 m off to the left;
+  - from 28 m, on the Moon, the lander in gold on its four legs, the habitat with its straps, windows and hatch, the
+    open rover, four arrays and the mast;
+  - on Mars the six-wheeled rover; on Titan the lander that flies under the orange sky; LHS 1140 b's camp;
+  - a colony's three habitats under CRATER RING's dome on the Moon.
+
+  The domes' menu pictures at 700 m do not show a colony, so none was taken again. Not seen: a camp at night, in a
+  storm of dust, or on a phone.
+- Not done: zones of the land itself on the other worlds (fields of boulders and smooth ground, more craters and
+  fewer): PLAN, Y. Marker poles along the road there were left out: they would be in some ninety of the menu's
+  pictures and the trailer, and the user asked for little on those worlds.

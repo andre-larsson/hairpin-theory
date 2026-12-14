@@ -271,6 +271,11 @@ export const WALL_REACH = 1.5;
 export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
 /** The buildings (world.ts: farms), each a model of its own (render/models.ts). */
 export type BuildingKind = 'house' | 'barn' | 'shed';
+/** The things of a camp on another world and of a colony under a dome (world.ts: camps), each a model of its own
+ *  (render/models.ts: buildBase): a habitat, a lander, an open rover for two, a rover that drives itself, a lander
+ *  that flies, a solar array and a mast. */
+export type BaseKind = 'habitat' | 'lander' | 'buggy' | 'rover' | 'rotorcraft' | 'array' | 'mast';
+export const BASE_KINDS: readonly BaseKind[] = ['habitat', 'lander', 'buggy', 'rover', 'rotorcraft', 'array', 'mast'];
 /** Things beside the road (world.ts: roadside): a fence's post with its rails to the next, a pole for wires, a chevron
  *  board on the outside of a tight corner, a post for the kilometres, a pole that marks the edge of a road in snow, and
  *  in a village a stone wall's stretch to the next (world.ts: villages). */
@@ -322,6 +327,9 @@ export interface Stage extends Road {
   crowds: Crowd[]; people: { stand: Instances; sit: Instances };
   /** Buildings, as instances of each kind (whose tint picks their paint: world.ts, paint), and the farms' yards. */
   buildings: Record<BuildingKind, Instances>; farms: { x: number; z: number }[];
+  /** A camp's things on another world, or a colony's under a dome, as instances of each kind, and where each camp or
+   *  group of the colony stands. */
+  base: Record<BaseKind, Instances>; camps: { x: number; z: number }[];
   /** The land it is built on (land.ts). */
   land: Land;
 }
