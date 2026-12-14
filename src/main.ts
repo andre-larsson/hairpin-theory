@@ -48,8 +48,10 @@
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
 //   ?debug          the testing mode, for looking at the handling (src/ui/telemetry.ts): a panel beside the HUD with
 //                   the steering from the stick to the front wheels, the wheels, the forces, the speed against the
-//                   pace and the hits. T turns it on and off at any time; in it, L saves the record of the run (or of
-//                   the replay) as a table, a CSV file (src/game/trace.ts)
+//                   pace and the hits, and the frame meter top left. T turns it on and off at any time; in it, L saves
+//                   the record of the run (or of the replay) as a table, a CSV file (src/game/trace.ts)
+//   ?fps            the frame meter alone, top left, over the menu too (src/ui/frames.ts): frames a second, a frame's
+//                   length on average and at its longest, the page's own work in a frame, and the frames drawn
 //   ?aids=0         for testing, the car with no aids: no steering aid, no brake aid, no traction control; ?aid=0.2
 //                   the steering aid's share with a gamepad (0 to 1; 0.4 as built); ?curve=1 the stick's curve past
 //                   its dead zone (1, none, to 3; 1.6 as built); ?slow=0.25 the whole game at a quarter of its speed
@@ -102,6 +104,7 @@ import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
 import { hitsOf, replayTelemetry, telemetryOf, type Telemetry } from './ui/telemetry.ts';
 import { createTelemetry } from './ui/telemetry-view.ts';
+import { createFrameMeter, frameText, type FrameStats } from './ui/frames.ts';
 import { STEERING_TURN } from './render/car-view.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
@@ -184,6 +187,9 @@ function boot(query: URLSearchParams): void {
   // the testing mode (?debug, T), and what it showed last, for tools/smoke.mjs
   const probe = createTelemetry(byId('probe'));
   let probing = query.has('debug'), lastProbe: Telemetry | null = null;
+  // the frame meter, in the testing mode or alone (?fps), and the figures it showed last
+  const frameMeter = createFrameMeter(), meterBox = byId('fps'), meterAlone = query.has('fps');
+  let meterShown: FrameStats | null = null;
   let rally: Rally | null = null;
   // a lesson of the driving school (game/school.ts), if one is driven, and whether this run of it has its verdict
   let lesson: Lesson | null = null, judged = false, verdictText = '';
@@ -748,6 +754,7 @@ function boot(query: URLSearchParams): void {
   };
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
+    const began = performance.now(), drewBefore = draws;
     const frameSeconds = Math.min(0.1, (now - last) / 1000 || 0), still = paused || !!screen || (away && race.phase === 'done');
     last = now;
     // the gamepad is read every frame, paused or not, so that Start can go on
@@ -805,6 +812,11 @@ function boot(query: URLSearchParams): void {
     snap = false;
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick
     if (!running && (ticks > 0 || screen)) { running = true; document.documentElement.dataset.state = 'running'; }
+    // the frame meter: this frame's work, and its words when a window's figures are new
+    frameMeter.frame(now, performance.now() - began, draws > drewBefore);
+    const metering = probing || meterAlone;
+    meterBox.hidden = !metering;
+    if (metering && frameMeter.stats() !== meterShown) { meterShown = frameMeter.stats(); meterBox.textContent = frameText(meterShown); }
   };
   window.addEventListener('resize', () => { view.resize(); stale = true; });
   view.resize();
@@ -834,6 +846,8 @@ function boot(query: URLSearchParams): void {
     hud: () => lastHud && { ...lastHud, device, brief: panel.classList.contains('brief') },
     // the testing mode's readout as it was last shown, as data: null while it is off or a screen is open
     probe: () => lastProbe,
+    // the frame meter's figures over its last window, shown or not, and whether it is shown
+    frames: () => ({ ...frameMeter.stats(), shown: !meterBox.hidden }),
     // the record of the run (or of the replay) as a table, as L saves it in the testing mode
     record: () => recordTable(replay ? replay.rec : rec),
     // every hit of the run (or of the replay, to where it is) that broke something, in words, and those that did not

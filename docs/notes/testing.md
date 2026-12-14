@@ -16,6 +16,25 @@ not the game's look: small type on a plate of ink. The page gives what it showed
 with the pace and the grip, T puts it away and brings it back, the record's table has its header, and the brief says
 that the run keeps no best time.
 
+## The frame meter
+
+As the user asked on 2026-12-14 ("add an FPS meter for debugging"): a line in small type at the top left, over the
+menu too (`#fps`), in the testing mode (T, `?debug`) or alone with `?fps`. `src/ui/frames.ts` takes the figures, with
+no DOM, over windows of half a second (`FRAME_WINDOW`), and the page writes them when a window is whole: the frames a
+second, a frame's length on average and at its longest, the page's own work in a frame (the time in the frame loop:
+the step, the sound's numbers and the drawing as the processor hands it to the graphics card, which may go on drawing
+after), and the frames drawn a second (none is drawn when nothing moves, so behind a still screen that is 0 while the
+frames go on). A frame that comes a second or more after the last (a tab in the background) starts the window again.
+The screen's refresh caps the frames a second; the work against a frame's length says how much is spare. It reads
+the frame's time that the browser gives, not the frame loop's step, which stops at 0.1 s. The page gives the last
+window's figures in `window.hairpin.frames()`, with whether the meter is shown.
+
+`test/frames.test.ts`: the figures against frames whose times are written out (60 a second; a frame of 50 ms among
+16 ms ones; half of them drawn; the next window of its own frames only; a pause). Seen in headless Chrome at
+1280×720 and 390×844: driving, in the testing mode beside the panel, and over the menu's home, where the menu's
+camera goes round the car and every frame is drawn. Headless Chrome draws in software: 2 to 5 frames a second with
+4 to 5 ms of work in a frame, the rest the drawing that follows the frame loop. Not seen on a graphics card.
+
 ## The steering chain (step 9)
 
 Six bars that grow from their middle, each on the scale of the lock at the car's speed (`steerLock`), so that with no

@@ -19,7 +19,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 - `node tools/pictures.mjs [id …]`, after a build, takes the pictures of the stages, the worlds and the cars for the menu's cards and tiles (`src/pictures/`) with the game itself; run it when a course's look changes. It needs `google-chrome` and `ffmpeg`.
 - `node tools/webkit.mjs`, after a build, walks the menu in WebKit (WebKitGTK's MiniBrowser on a virtual display) and takes a picture of each step into `out/webkit/`: look at them. It needs `xvfb-run` and `ffmpeg`.
 - `node tools/film.mjs`, after a build, makes a 15 s trailer with the game's own engine (`out/film.mp4`; `?film`, `src/film.ts`). `--preview 15` gives every 15th frame as pictures. It needs `google-chrome` and `ffmpeg`.
-- For testing the handling: `?debug` (or T) shows the testing mode, a panel of the steering, the wheels, the forces, the speed against the pace and the hits; `?aids=0`, `?aid`, `?curve`, `?slow` change the driving and keep no best time (`docs/notes/testing.md`).
+- For testing the handling: `?debug` (or T) shows the testing mode, a panel of the steering, the wheels, the forces, the speed against the pace and the hits, and a frame meter (`?fps` alone); `?aids=0`, `?aid`, `?curve`, `?slow` change the driving and keep no best time (`docs/notes/testing.md`).
 - For a picture of a place: `?at=1200` starts 1200 m along the stage, `?camera=cockpit`, `?look=90` (degrees to the right; 180 is behind), `?auto=0.9` lets the autopilot drive. The header of `src/main.ts` lists every key of the address.
 
 ## Layers
