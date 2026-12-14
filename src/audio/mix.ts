@@ -2,10 +2,11 @@
 // how loud it comes through the car and through the air outside. src/audio/sound.ts plays it with WebAudio. Plain
 // TypeScript with no browser, so that the tests can run it.
 //
-// The listener is the driver in the seat (see air.ts), even with the chase camera outside: on an airless world a
-// listener outside would hear nothing at all. Every source has two gains, `body` for the way through the car and
-// `air` for the way through the air outside. Only `air` knows the air: in vacuum it is 0 for every source. The
-// co-driver is on the intercom, so the calls are heard everywhere.
+// The listener is the driver in the seat (see air.ts), with the cameras in the car; with a camera outside it, the
+// chase camera or one beside the road in a replay, it is a microphone there (heardOutside, since 2026-12-15): on an
+// airless world it hears nothing at all. Every source has two gains, `body` for the way through the car and `air` for
+// the way through the air outside. Only `air` knows the air: in vacuum it is 0 for every source. The co-driver is on
+// the intercom, so the calls are heard everywhere.
 //
 // A gain is the amplitude of a source, where 1 is about the loudest that the mix expects of it. How each source
 // grows with the revs, the load and the speed is chosen to sound right on Earth, and says so where it is; how the
@@ -215,6 +216,23 @@ const SILENT_MOTOR: MotorVoice = { whine: 0, drive: 0, regen: 0, body: 0, air: 0
 export function windLevel(air: Air, speed: number): number {
   if (!air.gas) return 0;
   return air.density / EARTH_OPEN.density * (EARTH_OPEN.speed / air.speed) * (speed / WIND_SPEED) ** 3;
+}
+
+/** About how far the chase camera is from the car, m (render/camera.ts: 5.3 m, and more with the speed): a listener
+ *  outside the car hears the way through the air as loud as the driver does at this distance (chosen). */
+export const OUTSIDE_AT = 6;
+/** What a microphone outside the car hears, `distance` m from it (BB of docs/PLAN.md, as the user chose on
+ *  2026-12-14): nothing through the car, which it does not touch, and the way through the air by spherical spreading,
+ *  a pressure that falls as 1 / r, as loud as the driver hears it at OUTSIDE_AT and no louder nearer. So in vacuum,
+ *  nothing at all. The calls are on the intercom and stay. The way into the cabin (CABIN_TOP) is left as it is. */
+export function heardOutside(mix: Mix, distance: number): Mix {
+  const k = Math.min(1, OUTSIDE_AT / Math.max(distance, 1e-3));
+  const out = <P extends Paths>(p: P): P => ({ ...p, body: 0, air: p.air * k });
+  return {
+    ...mix, engine: { ...out(mix.engine), model: out(mix.engine.model) }, turbo: out(mix.turbo), motors: [out(mix.motors[0]), out(mix.motors[1])],
+    inverter: out(mix.inverter), squeal: out(mix.squeal), scrub: out(mix.scrub), tread: mix.tread.map(out), grit: out(mix.grit),
+    texture: [out(mix.texture[0]), out(mix.texture[1])], roar: out(mix.roar), rumble: out(mix.rumble), wind: out(mix.wind), impacts: mix.impacts.map(out),
+  };
 }
 
 /** The continuous sources of a car in an environment: everything but the impacts and the calls. */

@@ -96,7 +96,7 @@ import { STEP, createStepper } from './game/stepper.ts';
 import { createKeys } from './input/keys.ts';
 import { createLook } from './input/pointer.ts';
 import { CURVE, createPad, type Button, type PadLike } from './input/pad.ts';
-import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type Look } from './render/camera.ts';
+import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type CameraMode, type Look } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
 import {
@@ -760,6 +760,13 @@ function boot(query: URLSearchParams): void {
   // and the graphics card busy for nothing (the user's playtest of 2026-12-11). `stale` asks for a picture whatever
   // the frame holds: a new size, or a new stage, car or world to show.
   let drawnAs = '', draws = 0, focused = true, lastRumble = STILL;
+  // the camera outside the car (the chase camera, one beside the road) hears as a microphone there would, from where
+  // it was at the last picture; the cockpit and the bonnet hear the driver (audio/mix.ts: heardOutside)
+  const heardFrom = (name: CameraMode, car: { pos: readonly number[] }): number | undefined => {
+    if (name === 'cockpit' || name === 'bonnet') return undefined;
+    const e = view.eye();
+    return Math.hypot(e[0] - car.pos[0]!, e[1] - car.pos[1]!, e[2] - car.pos[2]!);
+  };
   const draw = (f: Parameters<View['draw']>[0]): void => {
     const c = f.car, l = f.look, g = f.ghost, near = (x: number): number => Math.round(x * 1e4);
     const as = f.dt ? '' : [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], f.time, f.camera, near(l.yaw), near(l.pitch), near(l.zoom), g ? g.pos.join() + g.q.join() : '', f.brake, f.snap, f.calm, f.shake, f.fov, f.adapt].join();
@@ -790,7 +797,7 @@ function boot(query: URLSearchParams): void {
       if (by) { moment = r.play(by); if (r.tick >= r.last) { replayPaused = true; hush(); } }
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
-      sound.update(car, run.env, by, speed === 1 ? m.events : []);
+      sound.update(car, run.env, by, speed === 1 ? m.events : [], heardFrom(name, car));
       draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, bang: bangOf(m.events), snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, r.rec.car.st, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
@@ -801,7 +808,7 @@ function boot(query: URLSearchParams): void {
       if (resultAt && seconds >= resultAt) { resultAt = 0; resultDue = true; }
       if (resultDue) { resultDue = false; if (!screen) showResult(verdict?.passed && lessonOf(verdict.lesson) !== LESSONS[LESSONS.length - 1] ? 'next' : 'retry'); }
       const car = race.car;
-      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard);
+      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard, heardFrom(round ? 'chase' : CAMERAS[camera]!, car));
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;

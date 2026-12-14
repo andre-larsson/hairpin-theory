@@ -335,7 +335,8 @@ seen: at night, in a replay, in a race with anti-lag set from the menu.
 ## Sound
 
 Sound (`src/audio/`), as the user asked on 2026-12-07: made with WebAudio alone, with no files. The listener is the
-driver in the seat, with air at Earth's pressure around the head (a cabin or a helmet). A source reaches the driver
+driver in the seat, with air at Earth's pressure around the head (a cabin or a helmet), with the cameras in the car;
+with one outside it, a microphone there (What a camera outside the car hears, below). A source reaches the driver
 two ways, each with its own gain. Through the car (structure-borne, low-passed at 700 Hz) whatever the air outside:
 the engine and the motors on their mounts, the tyres' scrub and grit, the road's rumble, the blows. Through the air
 outside over `AIR_PATH` (2 m): the engine, the motors, the turbo, the squeal, the tyres' roar, the wind. That way is
@@ -379,6 +380,24 @@ the speed goes from 1.5 to 10 m/s, so the sound there is steady. Louder than the
 tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz with Q 12), 5 dB(A) under the note;
 on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at
 25 to 30 m/s, a roar that fills 2 to 12 kHz (since fitted to a cabin: see The tyres and the wind, below).
+
+### What a camera outside the car hears (2026-12-15)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, BB): the chase camera hears the sound at the camera on that world, as a
+microphone there would, so nothing in vacuum; until then every camera heard the driver. `heardOutside` in `mix.ts`:
+nothing through the car, which the camera does not touch, and the way through the air by spherical spreading, a
+pressure that falls as 1 / r with the camera's distance from the car, as loud as the driver hears it at 6 m
+(`OUTSIDE_AT`, about the chase camera's arm, 5.3 m and more with the speed: chosen) and no louder nearer. The calls
+are on the intercom and stay. So on the Moon the chase camera hears the co-driver alone, and on Earth the engine's
+firing through the mounts, the scrub, the grit's knocks on the floor and the blows' thump are gone from it. The
+cockpit and the bonnet hear the driver (the bonnet's camera is fixed to the car). In a replay the cameras beside the
+road hear the same, from where they stand (chosen, as the plan left it to decide), so a car going by 40 m off is
+heard at 0.15 of the chase camera's level. The page reads the camera's place at the last picture (`View.eye`).
+`test/audio.test.ts`: every pair of ways in a mix, the engine's model too, has nothing through the car outside, and
+the air's way times 1 at 2 and 6 m, 0.25 at 24 m and 0.1 at 60 m; on the Moon nothing at all, where the driver hears
+the car through it; with the inverter left as the driver hears it, it failed. Not done: the way into the cabin
+(`CABIN_TOP`) still takes the top off the tyres and the wind outside, the air over the distance absorbs no more than
+over the 2 m of `AIR_PATH`, and there is no Doppler shift as the car goes by. Not heard: by ear, in a browser.
 
 ### The tyres and the wind
 

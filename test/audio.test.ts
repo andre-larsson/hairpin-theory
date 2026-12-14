@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { CABIN_TOP, ROAD_TOP, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { CABIN_TOP, OUTSIDE_AT, ROAD_TOP, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, heardOutside, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, MOTOR_SOUNDS } from '../src/audio/voices.ts';
 import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
@@ -716,4 +716,33 @@ test('anti-lag bangs: each bang the race says is heard at its strength, through 
   const m = createMixer(), c = carIn(RALLY_CAR, EARTH, { throttle: 0 });
   c.boost = 0.9;
   for (let k = 0; k < 60; k++) assert.ok(m.step(c, EARTH, 1 / 60, []).impacts.every(i => i.kind !== 'pop'));
+});
+
+test('a camera outside the car hears as a microphone there would: nothing through the car, the air by 1 / r, and in vacuum nothing', () => {
+  /** Every pair of ways in a mix, wherever it is (the engine's model too), by where it is. */
+  const ways = (x: unknown, at = 'mix'): [string, Paths][] => {
+    if (!x || typeof x !== 'object') return [];
+    const o = x as Record<string, unknown>, here: [string, Paths][] = typeof o.body === 'number' && typeof o.air === 'number' ? [[at, o as unknown as Paths]] : [];
+    return [...here, ...Object.entries(o).flatMap(([k, v]) => ways(v, at + '.' + k))];
+  };
+  for (const vehicle of [RALLY_CAR, ELECTRIC]) {
+    const earth = createMixer().step(carIn(vehicle, EARTH, { slip: 1.4, throttle: 0.6 }), EARTH, 1 / 60, ROUGH);
+    const driver = new Map(ways(earth));
+    assert.ok(driver.size >= 18 && driver.has('mix.engine.model'), [...driver.keys()].join(' '));
+    for (const [r, k] of [[OUTSIDE_AT, 1], [2, 1], [4 * OUTSIDE_AT, 0.25], [60, 0.1]] as const) {
+      const out = heardOutside(earth, r), heard = ways(out);
+      assert.equal(heard.length, driver.size, 'every source is there');
+      for (const [at, p] of heard) {
+        assert.equal(p.body, 0, at + ' through the car, which the camera does not touch');
+        assert.ok(Math.abs(p.air - driver.get(at)!.air * k) <= 1e-15, `${at} at ${r} m: ${p.air}, the driver's ${driver.get(at)!.air} × ${k}`);
+      }
+      assert.deepEqual(out.calls, earth.calls, 'the co-driver is on the intercom');
+      assert.deepEqual(out.air, earth.air);
+    }
+    assert.ok(ways(earth).some(([, p]) => p.body > 0) && ways(earth).some(([, p]) => p.air > 0), 'the driver hears both ways');
+    // on the Moon a camera outside hears nothing at all, where the driver hears the car through it
+    const moon = createMixer().step(carIn(vehicle, MOON, { slip: 1.4, throttle: 0.6 }), MOON, 1 / 60, ROUGH);
+    assert.ok(ways(moon).some(([, p]) => p.body > 0), 'the driver on the Moon');
+    for (const [at, p] of ways(heardOutside(moon, OUTSIDE_AT))) assert.ok(p.body === 0 && p.air === 0, at + ' on the Moon, outside');
+  }
 });

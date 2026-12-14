@@ -186,9 +186,6 @@ were the decisions.
   every world (`vehicle.tyres`), and no tyre wears, on any world. The Apollo rover had wire-mesh wheels (from memory:
   look it up before it goes into the code). To find when it starts: each world's tyre or wheel and its grip, looked
   up where a rover has one; how fast a tread wears; and what a rally's service does with worn tyres.
-- **BB.** What the chase camera hears [look], as the user chose on 2026-12-14: the sound at the camera on that world,
-  as a microphone there would hear it, so nothing in vacuum, where today it hears what the driver hears (`voicesOf(car,
-  env)` has no camera). To decide when it starts: whether a replay's cameras hear the same.
 - **BC.** The sound of the ground and of grip [look] (H left it as it was), as the user chose on 2026-12-14: tyres and
   ground heard by the surface and the slip, a tyre's squeal on tarmac, gravel's spray, snow's crunch.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
@@ -208,6 +205,8 @@ were the decisions.
   - BD: the page starts with None; Partial is half the way; Over time is a fifth at once and the rest with a
     half-life of 20 s, from the stage's first frame; at night the eye adapts to the lamps, so not at all; the white is
     exposed again after the adaptation, so Full makes it 1.0, Earth's daylight too.
+  - BB: a replay's cameras beside the road hear as the chase camera does, from where they stand; the bonnet's camera
+    hears the driver; the air's way at the chase camera is as loud as the driver hears it.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -221,8 +220,9 @@ were the decisions.
 - Getting stuck: R, flat tyres, damage.
 - Safari.
 - A phone: the menu has not been tried with a finger, and there are no touch controls to drive.
-- Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), and the colour of the
-  light at Partial, Full and Over time on each world in play (BD).
+- Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), the colour of the
+  light at Partial, Full and Over time on each world in play (BD), and what the chase camera and a replay's cameras
+  hear (BB).
 
 ## Done
 
@@ -255,6 +255,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **BD.** Adaptation to the colour of the light, as a setting [look], 2026-12-15: Colour of the light on the Options
   screen, None (as before), Partial, Full or Over time; von Kries in CAT02's cone space at the last step of each
   shader, the light's numbers as they were (`picture-and-sound.md`, The colour of the light).
+- **BB.** What the chase camera hears [look], 2026-12-15: a camera outside the car hears as a microphone there would,
+  nothing through the car and the air's way by 1 / r from 6 m, so nothing in vacuum; the cockpit and the bonnet hear
+  the driver (`picture-and-sound.md`, What a camera outside the car hears).
 
 ### The second request of 2026-12-14
 

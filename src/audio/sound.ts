@@ -23,7 +23,7 @@ import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
 import { ENGINE_PROCESSOR, normalGains, type EngineVoice, type Gains } from './engine-model.ts';
-import { BODY_CUTOFF, CABIN_TOP, ROAD_TOP, STRIP_SECONDS, fillStrip, GRAIN_Q, SPRAY, createMixer, firingPulses, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Rolling, type Sprayed, type Tone } from './mix.ts';
+import { BODY_CUTOFF, CABIN_TOP, ROAD_TOP, STRIP_SECONDS, fillStrip, GRAIN_Q, SPRAY, createMixer, firingPulses, heardOutside, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Rolling, type Sprayed, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -31,8 +31,10 @@ export interface Sound {
   /** Silent while the race is paused; the co-driver stops. */
   pause(on: boolean): void;
   /** Each frame: the car, the environment it drives in (under a dome, the dome's air), the seconds since the last
-   *  frame, and the race's events since the last frame. It reads the events and leaves the list as it is. */
-  update(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[]): void;
+   *  frame, and the race's events since the last frame. It reads the events and leaves the list as it is. `outside`:
+   *  the camera is outside the car, this many metres from it, and hears as a microphone there would (mix.ts:
+   *  heardOutside); none, the driver in the seat. */
+  update(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[], outside?: number): void;
   mute(on: boolean): void;
   readonly muted: boolean;
   /** The driver's levels (game/prefs.ts): the co-driver's and the other sounds', each 0 to 1, and how far the other
@@ -96,10 +98,10 @@ export function createSound(options: SoundOptions = {}): Sound {
       state();
     },
     ready() { return graph?.ready ?? Promise.resolve(false); },
-    update(car, env, dt, events) {
+    update(car, env, dt, events, outside) {
       if (!started || paused) return;
       let mix: Mix;
-      try { mix = mixer.step(car, env, dt, events); } catch { return; }
+      try { mix = mixer.step(car, env, dt, events); if (outside !== undefined) mix = heardOutside(mix, outside); } catch { return; }
       if (!muted && levels.voice > 0 && mix.calls.length) voice?.say(mix.calls.join(', '), levels.voice);
       if (speaking >= 0 && (speaking += dt) > LONGEST_CALL) spoke(false);
       run(g => g?.apply(mix));

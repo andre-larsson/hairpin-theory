@@ -77,6 +77,8 @@ export interface View {
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
+  /** Where the camera was at the last picture: for the sound, which a camera outside the car hears from there. */
+  eye(): Vec3;
   /** How many geometries and textures the graphics card holds: a stage that is replaced must free its own. */
   memory(): { geometries: number; textures: number };
   /** The field of view of the picture last drawn, degrees from top to bottom: for tools/smoke.mjs. */
@@ -240,6 +242,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     },
     memory: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
     fov: () => camera.fov,
+    eye() { return [camera.position.x, camera.position.y, camera.position.z]; },
     resize() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;
