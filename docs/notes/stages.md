@@ -560,7 +560,13 @@ fields and the village, and the soft ground past them); RIDGE ROAD the same. Tes
 wanted NORTH CUT forest all along takes it so (`{ ...STAGES[0], zones: forest }`); the ground the same either way
 leaves out the samples within two of where a zone gives way to the next, which a point off the road may be taken to
 either side of; the fields and the moor are soils; FROST LINE's zones have no fields on snow. With NORTH CUT's moor
-taken out, the zones' test failed.
+taken out, the zones' test failed. Seen in headless Chrome on 2026-12-15, one picture each: NORTH CUT at 2.3 km, a
+ploughed field behind its fence on the left; at 2.8 km the village, houses on both sides and its stone walls; at 5.7
+km open moor with a few spruces; FROST LINE's village at 2.45 km under snow, its walls and its marker poles; RIDGE
+ROAD's village at 1.7 km on the sealed road. The menu's pictures, at 1.2 km, are in the forest of the first fifth
+and were not taken again. Off Earth the three are built as before to the last number (their obstacles, walls,
+instances and ground the same with and without the zones, on the Moon, Mars, Titan, LHS 1140 b and a bare Earth).
+Not seen: the soft ground and the fences in a run, at speed.
 
 ## Camps and colonies
 

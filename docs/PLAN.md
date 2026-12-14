@@ -209,7 +209,8 @@ were the decisions.
 - A phone: the menu has not been tried with a finger, and there are no touch controls to drive.
 - Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), the colour of the
   light at Partial, Full and Over time on each world (BD), what the chase camera and a replay's cameras hear (BB),
-  and the ground's new sounds, soils and cold snow (BC).
+  the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
+  fields, villages and moor of the reference's three driven at speed (AX).
 
 ## Done
 
