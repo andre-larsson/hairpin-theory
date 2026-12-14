@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, lerp, noise2, rng, smooth } from './util.ts';
-import { DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface } from './stage.ts';
+import { DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, WALL_REACH } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -297,6 +297,7 @@ function buildScenery(st: Stage, land: Land): void {
     let l = omap.get(k); if (!l) omap.set(k, l = []); l.push(i);
   }
   st.obst = { list: obstacles, cell: oc, w: ow, map: omap };
+  st.walls = wallIndex([], oc, ow);
 
   // sort the instances into chunks
   const cs = GRID * CHUNK, cwid = Math.ceil(st.sizeX / cs) + 1;
@@ -308,6 +309,20 @@ function buildScenery(st: Stage, land: Land): void {
 
 /** Instances of 7 numbers each (x, y, z, scale, turn, tint, y scale), sorted into the land's chunks, 8 numbers each
  *  (the turn as its cosine and sine). */
+/** Walls (five numbers each: stage.ts, Walls) listed in cells of `cell` m, `w` to a row: each in every cell that holds
+ *  a point within its r and WALL_REACH of its line (the box round it, so a little more). */
+export function wallIndex(list: number[], cell: number, w: number): Walls {
+  const map = new Map<number, number[]>();
+  for (let i = 0; i < list.length; i += 5) {
+    const m = list[i + 4]! + WALL_REACH, x0 = Math.min(list[i]!, list[i + 2]!) - m, x1 = Math.max(list[i]!, list[i + 2]!) + m;
+    const z0 = Math.min(list[i + 1]!, list[i + 3]!) - m, z1 = Math.max(list[i + 1]!, list[i + 3]!) + m;
+    for (let gz = Math.floor(z0 / cell); gz <= Math.floor(z1 / cell); gz++) for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) {
+      const k = gx + gz * w; let l = map.get(k); if (!l) map.set(k, l = []); l.push(i);
+    }
+  }
+  return { list, cell, w, map };
+}
+
 function chunked(a: number[], cs: number, cwid: number): Instances {
   const n = a.length / 7, order = new Uint32Array(n), keys = new Int32Array(n);
   for (let i = 0; i < n; i++) { order[i] = i; keys[i] = Math.floor(a[i * 7]! / cs) + Math.floor(a[i * 7 + 2]! / cs) * cwid; }

@@ -21,7 +21,7 @@ export function makePad(surface: Surface): Stage {
   return {
     def: { ...STAGES[0]!, id: 'pad', name: 'PAD', surface, label: 'PAD' }, seed: 0, n, length: (n - 1) * DS, startS: 0, finishS: (n - 1) * DS, segs: [],
     sizeX: PAD, sizeZ: PAD, land: EARTH_LAND, roadside: [], crowds: [], people: { stand: NO_ONE, sit: NO_ONE },
-    buildings: { house: NO_ONE, barn: NO_ONE, shed: NO_ONE }, farms: [],
+    buildings: { house: NO_ONE, barn: NO_ONE, shed: NO_ONE }, farms: [], walls: { list: [], cell: 8, w: 1, map: new Map() },
     px: zeros(), py: zeros(), pz: f([PAD / 2, PAD / 2 - DS, PAD / 2 - 2 * DS]), tx: zeros(), tz: f([-1, -1, -1]),      // the road runs north
     kap: zeros(), bank: zeros(), hw: f([3, 3, 3]), dl: zeros(), dr: zeros(),
     crests: [], heading0: 0, hcell: 20, hw_: 1, hash: new Map(), notes: [],

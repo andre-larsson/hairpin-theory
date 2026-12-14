@@ -228,6 +228,13 @@ export interface Ground extends Projection { h: number; zone: number }
 export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; dm: Float32Array; steep: number }
 export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
 export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
+/** Walls (world.ts: walls): segments, five numbers each (x0, z0, x1, z1, and r, how far the wall reaches to either
+ *  side of the line), which stop a car as a tree does (physics.ts: collideWalls). In cells of `cell` m, each wall
+ *  listed in every cell that holds a point within its r and WALL_REACH of it: so a car's circle, which is smaller,
+ *  meets every wall it touches in the one cell its middle is in. */
+export interface Walls { list: number[]; cell: number; w: number; map: Map<number, number[]> }
+/** Beyond a car's circle (its bumperR), and more: how far a wall is listed in the cells around it. */
+export const WALL_REACH = 1.5;
 export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
 /** The buildings (world.ts: farms), each a model of its own (render/models.ts). */
 export type BuildingKind = 'house' | 'barn' | 'shed';
@@ -271,7 +278,7 @@ export interface Road {
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
-  grid: Grid; gates: Gate[]; obst: Obstacles; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
+  grid: Grid; gates: Gate[]; obst: Obstacles; walls: Walls; chunkSize: number; chunkW: number; inst: Record<InstanceKind, Instances>;
   /** What stands beside the road, as one list (drawn as one mesh: render/roadside.ts). */
   roadside: RoadsideThing[];
   /** Spectators: the groups, and the people standing and sitting, as instances (whose tint picks their clothes). */

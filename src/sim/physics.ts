@@ -935,6 +935,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
   W[0] = rx * w1 + ux * w2 - fx * w3; W[1] = ry * w1 + uy * w2 - fy * w3; W[2] = rz * w1 + uz * w2 - fz * w3;
 
   collideObstacles(c);
+  collideWalls(c);
 
   P[0] += V[0] * dt; P[1] += V[1] * dt; P[2] += V[2] * dt;
   const q = c.q, hx = W[0] * dt * 0.5, hy = W[1] * dt * 0.5, hz = W[2] * dt * 0.5;
@@ -1002,7 +1003,7 @@ function landed(c: Car, hard: number, front: boolean): void {
 
 // Trees, rocks and posts: the car is three circles seen from above, an obstacle is one.
 function collideObstacles(c: Car): void {
-  const sp = c.spec, ob = c.st.obst, P = c.pos, V = c.vel, W = c.w, I = sp.I, RC = sp.bumperR;
+  const sp = c.spec, ob = c.st.obst, P = c.pos, RC = sp.bumperR;
   for (let k = -1; k <= 1; k++) {
     const ox = c.fwd[0] * k * sp.bumperStep, oz = c.fwd[2] * k * sp.bumperStep, cx = P[0] + ox, cz = P[2] + oz;
     const ax = Math.floor((cx - 2.6) / ob.cell), bx = Math.floor((cx + 2.6) / ob.cell), az = Math.floor((cz - 2.6) / ob.cell), bz = Math.floor((cz + 2.6) / ob.cell);
@@ -1012,29 +1013,57 @@ function collideObstacles(c: Car): void {
         const o = l[m]!, dx = cx - ob.list[o]!, dz = cz - ob.list[o + 1]!, rr = RC + ob.list[o + 2]!, d2 = dx * dx + dz * dz;
         if (d2 >= rr * rr || d2 < 1e-6) continue;
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = rr - d;
-        // contact point from the centre of mass, at about bumper height
-        const px = ox - nx * RC, py = sp.bumperY, pz = oz - nz * RC;
-        const vx = V[0] + W[1] * pz - W[2] * py, vz = V[2] + W[0] * py - W[1] * px, vn = vx * nx + vz * nz;
-        P[0] += nx * pen; P[2] += nz * pen;
-        if (vn >= 0) continue;
-        // r x n, in car axes, for the effective mass
-        const cxn: Vec3 = [py * nz, pz * nx - px * nz, -py * nx];
-        const b1 = vdot(cxn, c.right), b2 = vdot(cxn, c.up), b3 = -vdot(cxn, c.fwd);
-        const kk = 1 / sp.mass + b1 * b1 / I[0] + b2 * b2 / I[1] + b3 * b3 / I[2], j = -(1.15) * vn / kk;
-        const tx = vx - nx * vn, tz = vz - nz * vn, tl = Math.hypot(tx, tz), jt = tl > 1e-3 ? Math.min(0.35 * j, tl / kk) / tl : 0;
-        const ix = nx * j - tx * jt, iz = nz * j - tz * jt;
-        V[0] += ix / sp.mass; V[2] += iz / sp.mass;
-        const tq: Vec3 = [py * iz, pz * ix - px * iz, -py * ix];
-        const d1 = vdot(tq, c.right) / I[0], d2b = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
-        W[0] += c.right[0] * d1 + c.up[0] * d2b - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2b - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2b - c.fwd[2] * d3;
-        const hit = -vn, hurt = hit > 1 ? partsNow(c, hit) : null;
-        if (hurt) c.events.push({ type: 'hit', v: hit, hurt });
-        if (hit > 2.5) {
-          c.damage = Math.min(1, c.damage + clamp((hit - 2.5) * 0.035, 0, 0.5));
-          struck(c, hit, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
-        }
-        if (hurt) hurtSince(c, hurt);
+        meet(c, ox, oz, nx, nz, pen);
       }
+    }
+  }
+}
+
+/** A car's circle (ox, oz from its centre of mass) against something that does not move, which it is `pen` m into
+ *  along the way (nx, nz) out of it: the car is pushed out, and if it was going in, struck. */
+function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: number): void {
+  const sp = c.spec, P = c.pos, V = c.vel, W = c.w, I = sp.I, RC = sp.bumperR;
+  // contact point from the centre of mass, at about bumper height
+  const px = ox - nx * RC, py = sp.bumperY, pz = oz - nz * RC;
+  const vx = V[0] + W[1] * pz - W[2] * py, vz = V[2] + W[0] * py - W[1] * px, vn = vx * nx + vz * nz;
+  P[0] += nx * pen; P[2] += nz * pen;
+  if (vn >= 0) return;
+  // r x n, in car axes, for the effective mass
+  const cxn: Vec3 = [py * nz, pz * nx - px * nz, -py * nx];
+  const b1 = vdot(cxn, c.right), b2 = vdot(cxn, c.up), b3 = -vdot(cxn, c.fwd);
+  const kk = 1 / sp.mass + b1 * b1 / I[0] + b2 * b2 / I[1] + b3 * b3 / I[2], j = -(1.15) * vn / kk;
+  const tx = vx - nx * vn, tz = vz - nz * vn, tl = Math.hypot(tx, tz), jt = tl > 1e-3 ? Math.min(0.35 * j, tl / kk) / tl : 0;
+  const ix = nx * j - tx * jt, iz = nz * j - tz * jt;
+  V[0] += ix / sp.mass; V[2] += iz / sp.mass;
+  const tq: Vec3 = [py * iz, pz * ix - px * iz, -py * ix];
+  const d1 = vdot(tq, c.right) / I[0], d2b = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
+  W[0] += c.right[0] * d1 + c.up[0] * d2b - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2b - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2b - c.fwd[2] * d3;
+  const hit = -vn, hurt = hit > 1 ? partsNow(c, hit) : null;
+  if (hurt) c.events.push({ type: 'hit', v: hit, hurt });
+  if (hit > 2.5) {
+    c.damage = Math.min(1, c.damage + clamp((hit - 2.5) * 0.035, 0, 0.5));
+    struck(c, hit, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+  }
+  if (hurt) hurtSince(c, hurt);
+}
+
+/** A car's three circles (as collideObstacles has them) against the walls (stage.ts: Walls): each wall is met as a
+ *  circle of its r at the point of its line nearest the circle's middle, so its ends are round. Only the cell that
+ *  the circle's middle is in is read: a wall is listed in every cell within its r and WALL_REACH of it. */
+function collideWalls(c: Car): void {
+  const wl = c.st.walls, L = wl.list;
+  if (!L.length) return;
+  const sp = c.spec, P = c.pos, RC = sp.bumperR;
+  for (let k = -1; k <= 1; k++) {
+    const ox = c.fwd[0] * k * sp.bumperStep, oz = c.fwd[2] * k * sp.bumperStep, cx = P[0] + ox, cz = P[2] + oz;
+    const l = wl.map.get(Math.floor(cx / wl.cell) + Math.floor(cz / wl.cell) * wl.w); if (!l) continue;
+    for (let m = 0; m < l.length; m++) {
+      const o = l[m]!, ax = L[o]!, az = L[o + 1]!, ex = L[o + 2]! - ax, ez = L[o + 3]! - az, e2 = ex * ex + ez * ez;
+      const t = e2 > 0 ? clamp(((cx - ax) * ex + (cz - az) * ez) / e2, 0, 1) : 0;
+      const dx = cx - (ax + ex * t), dz = cz - (az + ez * t), rr = RC + L[o + 4]!, d2 = dx * dx + dz * dz;
+      if (d2 >= rr * rr || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      meet(c, ox, oz, dx / d, dz / d, rr - d);
     }
   }
 }

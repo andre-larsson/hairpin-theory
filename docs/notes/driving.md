@@ -109,6 +109,26 @@ at 129 m (body +22%, flat front right); that blow-up came 9 km into the stage. S
 had guessed it might be. Whether the damage is too harsh is left to the user: a hit into a tree at 55 km/h ends a
 real rally car's stage, and every number of the damage is chosen. It was not changed.
 
+### Walls
+
+Since 2026-12-14 (`docs/PLAN.md`, X, for the houses and the stone walls by the road). A wall is a segment with a
+thickness either side of its line (`Walls` in `stage.ts`, five numbers each). The car meets it with the three circles
+it meets trees with (`collideWalls` in `physics.ts`, after `collideObstacles`): each wall is met as a circle of its
+thickness at the point of its line nearest the circle's middle, so it pushes straight out of the line and its ends
+are round, and the blow is the obstacles' own (`meet`, the part of `collideObstacles` after it finds a contact, moved
+into a function of its own with its arithmetic as it was: the reference held). The walls are listed in cells of 8 m,
+each in every cell that holds a point within its thickness and `WALL_REACH` (1.5 m, more than any car's 0.8 m
+circle) of its line, so a circle reads the one cell its middle is in and meets each wall once. A thin wall can be
+crossed in a tick by a car fast enough to go further than its circle and the wall's thickness, as a post can: at 60
+m/s a car goes 1 m in a tick, so a wall 0.25 m thick, met from 1.05 m, holds.
+
+`test/walls.test.ts`: every car's circle within `WALL_REACH`; the index against a brute force over 200 walls and
+20,000 points; a car hit square on by a wall at 12 m/s struck on the same step and with the same blow (to a
+millionth of the damage and a millimetre a second) as by a post of the wall's thickness straight ahead; and a car
+sent at a wall at 90° and 30 m/s, 45° and 40, 20° and 46, 5° and 46 never comes through it (no circle more than 0.15 m
+into it). It fails with the walls taken out of the step, with each met at its middle, or with each listed only in the
+cell of its middle.
+
 ## Grip that changes along the road
 
 A `StageDef` may ask for a surface map (`patches`, a `PatchDef`); the three stages do not, so with no map nothing in
