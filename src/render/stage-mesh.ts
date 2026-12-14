@@ -4,6 +4,7 @@
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
 import { DS, LINE_HALF, RIB, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
+import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, themeOf } from './theme.ts';
 
@@ -184,6 +185,66 @@ export function buildGateMesh(st: Stage): MeshData {
       mb.quad(ba, bb, tb, ta, 0, 0.56, 5, 0.5); mb.quad(bb, ba, ta, tb, 0, 0.56, 5, 0.5);
     }
   }
+  return mb.data();
+}
+
+/** The splits' arches, as the user asked on 2026-12-14 ("add checkpoint markers to track"): an arch of cloth blown up
+ *  over the road where the race takes each split (race.ts: run; game/route.ts: SPLIT_SHARES), its legs ARCH_OUT m
+ *  beyond the road's edges, ARCH_HIGH m from the higher of its feet and the road to the middle of its top, of a tube
+ *  ARCH_TUBE m thick, round at the corners; and a banner on its top that says which split it is, to a car that comes
+ *  either way. Air in cloth, so it stops nothing, as the snow poles do (sim/world.ts: roadside): the picture has it and
+ *  the stage does not, and no race changes. On every world and under every dome, as the start and the finish; none on
+ *  open ground, where no split is taken. Nothing stands where its feet are on any course, the other way, its sprint,
+ *  150 of the driver's own stages both ways or 120 stages of the day (docs/notes/stages.md, The splits' arches). Sizes and
+ *  colours chosen. */
+export const ARCH_OUT = 1.2, ARCH_TUBE = 0.45, ARCH_HIGH = 5.4, ARCH_CORNER = 1.6, ARCH_BANNER: readonly [w: number, h: number] = [4.8, 1.2];
+/** The arch's cloth: the game's lime, as the start's banner has it. */
+const ARCH_COL: Vec3 = [0.62, 0.74, 0.2];
+/** Where the race takes its splits, m along the stage: none on open ground. */
+export const splitsOf = (st: Stage): number[] => st.open !== undefined ? [] : SPLIT_SHARES.map(f => st.startS + (st.finishS - st.startS) * f);
+
+export function buildArchMesh(st: Stage): MeshData {
+  const mb = new MeshB(2048), tmp = {} as Ground, SIDES = 10;
+  splitsOf(st).forEach((s, k) => {
+    const q = roadAt(st, s), rx = -q.tz, rz = q.tx, W = q.hw + ARCH_OUT;
+    // the point `d` m to the right of the road's middle, `f` m on along it, at height y
+    const at = (d: number, y: number, f = 0): Vec3 => [q.x + rx * d + q.tx * f, y, q.z + rz * d + q.tz * f];
+    const foot = (d: number): number => { const h = groundAt(st, q.x + rx * d, q.z + rz * d, q.i, tmp).h; return h === h ? h : q.y; };
+    const yl = foot(-W), yr = foot(W), top = Math.max(yl, yr, q.y) + ARCH_HIGH, C = ARCH_CORNER;
+    // the tube's middle line in the arch's plane, (d, y): up the left leg from under the ground, round, across, round, down
+    const line: [number, number][] = [[-W, yl - 0.3], [-W, top - C]];
+    for (let j = 1; j <= 6; j++) { const a = j / 6 * Math.PI / 2; line.push([-W + C - C * Math.cos(a), top - C + C * Math.sin(a)]); }
+    for (let j = 0; j <= 6; j++) { const a = j / 6 * Math.PI / 2; line.push([W - C + C * Math.sin(a), top - C + C * Math.cos(a)]); }
+    line.push([W, yr - 0.3]);
+    // rings round it, each square to the line where it is (halfway between its two pieces at a bend)
+    const rings: number[] = [];
+    line.forEach(([d, y], i) => {
+      const [d0, y0] = line[Math.max(0, i - 1)]!, [d1, y1] = line[Math.min(line.length - 1, i + 1)]!, l = Math.hypot(d1 - d0, y1 - y0) || 1;
+      const nd = -(y1 - y0) / l, ny = (d1 - d0) / l, first = mb.n;
+      for (let j = 0; j < SIDES; j++) {
+        const a = j / SIDES * 2 * Math.PI, c = Math.cos(a), sn = Math.sin(a);
+        // out from the line: across it in the arch's plane, and along the road
+        const n: Vec3 = [rx * nd * c + q.tx * sn, ny * c, rz * nd * c + q.tz * sn], p = at(d, y);
+        mb.vert(p[0] + n[0] * ARCH_TUBE, p[1] + n[1] * ARCH_TUBE, p[2] + n[2] * ARCH_TUBE, n[0], n[1], n[2], j / SIDES, i, ARCH_COL[0], ARCH_COL[1], ARCH_COL[2], 1, L.WHITE, L.WHITE, 0, 0);
+      }
+      rings.push(first);
+    });
+    // each quad between two rings, wound so that it faces out (the side it is seen from)
+    const pos = (v: number): Vec3 => [mb.f[v * 8]!, mb.f[v * 8 + 1]!, mb.f[v * 8 + 2]!];
+    for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < SIDES; j++) {
+      const a = rings[i]! + j, b = rings[i]! + (j + 1) % SIDES, c = rings[i + 1]! + (j + 1) % SIDES, e = rings[i + 1]! + j;
+      const pa = pos(a), pb = pos(b), pc = pos(c), mid = at(...line[i]!);
+      const u = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]], v = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
+      const nrm = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+      if (nrm[0]! * (pa[0] - mid[0]) + nrm[1]! * (pa[1] - mid[1]) + nrm[2]! * (pa[2] - mid[2]) > 0) { mb.idx3(a, b, c); mb.idx3(a, c, e); }
+      else { mb.idx3(a, c, b); mb.idx3(a, e, c); }
+    }
+    // the banner, on the top's face toward each way, its row of the texture for this split
+    mb.layer = L.SPLITS; mb.layerB = L.SPLITS; mb.col = [1, 1, 1];
+    const [bw, bh] = ARCH_BANNER, v0 = k * 0.25, v1 = v0 + 0.25, f = ARCH_TUBE + 0.04, b0 = top - bh / 2, b1 = top + bh / 2;
+    mb.quad(at(-bw / 2, b0, -f), at(bw / 2, b0, -f), at(bw / 2, b1, -f), at(-bw / 2, b1, -f), 0, v1, 1, v0);
+    mb.quad(at(bw / 2, b0, f), at(-bw / 2, b0, f), at(-bw / 2, b1, f), at(bw / 2, b1, f), 0, v1, 1, v0);
+  });
   return mb.data();
 }
 

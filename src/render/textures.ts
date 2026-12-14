@@ -288,6 +288,15 @@ export function makeTextures(): Textures {
     g.fillStyle = rgb(PAL.slate); g.font = '700 22px ' + FONT;
     for (let d = 0; d < 10; d++) g.fillText(String(d), 48 + (d % 5) * 16 + 8, 72 + Math.floor(d / 5) * 28 + 15);
   }, false, 0);
+  // the splits' banners, one to a row of 32 px: SPLIT 1 and SPLIT 2, as the start's, lime on slate
+  cv(L.SPLITS, g => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const k of [0, 1]) {
+      const y = k * 32;
+      g.fillStyle = rgb(PAL.slate); g.fillRect(0, y, S, 32); g.fillStyle = rgb(PAL.lime); g.fillRect(0, y, 10, 32); g.fillRect(S - 10, y, 10, 32);
+      g.font = '700 22px ' + FONT; g.fillText(`SPLIT ${k + 1}`, 64, y + 17);
+    }
+  }, false, 0);
   cv(L.DASH, g => {
     g.fillStyle = '#121416'; g.fillRect(0, 0, S, S);
     const dial = (cx: number, cy: number, r: number, n: number, red: number): void => {

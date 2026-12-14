@@ -7,7 +7,7 @@ import { WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMater
 import { buildBase, buildBirch, buildBuilding, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import { buildRoadsideMesh } from './roadside.ts';
-import { buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
+import { buildArchMesh, buildDomeMesh, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
 const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
@@ -54,6 +54,9 @@ export function createStageView(st: Stage, world: World): StageView {
   // each way, and with both faces drawn the two fight for every pixel.
   const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
+  // the splits' arches: a mesh of their own, so that the gates' stays as the reference records it
+  const arches = new Mesh(keep(meshGeometry(buildArchMesh(st))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
+  group.add(arches);
   // the dome's panels spread the light that comes through them: they shine as brightly as they light the floor
   const shell = buildDomeMesh(st);
   if (shell) {

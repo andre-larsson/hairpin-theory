@@ -639,3 +639,39 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
 
   71 of the menu's pictures of the other worlds were taken again (all but COL DESCENT's, whose picture stands in a
   plain zone, and the domes'). Not seen: a field at night, in a storm of dust, or on a phone.
+
+## The splits' arches
+
+As the user asked on 2026-12-14 ("add checkpoint markers to track"): an arch over the road where the race takes each
+of its two splits, a third and two thirds of the way from the start line to the finish (`race.ts`: `run`), so the
+driver sees a split coming. `buildArchMesh` in `render/stage-mesh.ts` (`splitsOf` gives where, from
+`game/route.ts`: `SPLIT_SHARES`, as the HUD's ticks and the route's): a tube of lime cloth blown up, 0.45 m thick
+(`ARCH_TUBE`), its legs 1.2 m beyond the road's edges (`ARCH_OUT`) on the ground and 0.3 m into it, round at the
+corners (1.6 m), the middle of its top 5.4 m over the higher of its feet and the road (`ARCH_HIGH`); and on its top
+a banner 4.8 by 1.2 m on each face, SPLIT 1 or SPLIT 2 in the start's lime on slate (a texture layer of its own,
+`L.SPLITS`). Every number and colour is chosen.
+
+- It is air in cloth, so it stops nothing, as the snow poles do: it is in the picture and not in the stage, so no
+  race changes, the reference holds and the best times keep their version. A car that runs wide at a split goes
+  through a leg as it is drawn, as through a snow pole (`docs/PLAN.md`: things that give way). The start and finish
+  gates' posts stop a car and are part of the stage (`st.gates`, obstacles pushed before the rest); arches there would
+  have moved everything placed after them. The arches are a mesh of their own, as the reference records the gates'.
+- On every world and under every dome, as the start and finish are, the other way and in a sprint (where the stage's
+  own start and finish are); on a test track of a road too, and none on open ground, where no split is taken.
+- Nothing keeps clear of the arches, and nothing had to: measured with a scratch script, at 1.2 m beyond the edge no
+  obstacle, wall, thing beside the road (a post, a pole, a snow pole, a sign) or crowd stands within the tube and a
+  margin of a foot, no side road and no other leg of the road is there, and the ground is within 1 m of the road's,
+  at all 44 splits of the courses both ways and in their sprints on each of the five worlds, the 600 splits of 150
+  of the driver's own stages driven both ways on Earth (with villages, bridges and junctions), and the 240 of 120
+  stages of the day on Earth and on the Moon; one of those is within 8 m of a bridge's end, on ground. At 2.5 m out five splits on Earth's courses had
+  a tree or a rock in a foot, at 4.5 m eighteen.
+- `test/arches.test.ts`: the autopilot through NORTH CUT, the other way, RIDGE ROAD's sprint and CRATER RING, the car
+  crossing each arch's line in the tick of its split; the banners at their splits over the road, each the split's row
+  of the texture, and every triangle of the tube facing out; none on open ground; nothing in a foot on every course
+  both ways on Earth and the Moon. It fails with the splits at thirds of the road's length, the banners' rows
+  swapped, the legs 3.5 m out, or the tube wound inward.
+- The menu's pictures with an arch in view taken again: CRATER RING and BASALT YARD on every world (the arch 167 and
+  33 m ahead). FROST LINE and SWITCHBACKS have one 500 m ahead of theirs, behind trees, and were not changed.
+- Seen in headless Chrome at 1280×720: FROST LINE's first arch from 80 and 20 m and from the side at 5 m, NORTH CUT's
+  from 100 m, RIDGE ROAD's on the Moon from 70 m (olive in the Moon's light), and the new menu pictures beside the old.
+  Not seen: at night, in fog or rain, from the cockpit, in a replay.
