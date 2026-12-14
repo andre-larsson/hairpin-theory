@@ -265,8 +265,8 @@ As the user asked on 2026-12-14:
   402.336 m (`QUARTER_MILE` in `measure.ts`, a quarter of 1609.344 m), said as 0.40 km, within 14.5 s. The meter
   times the distances it is set to (`runs`): the lesson's quarter mile, or 400 m on a test track as before. The bar,
   measured in Node: flat out with the aids the car does it in 13.28 s (13.22 s without), and at three quarters of
-  the throttle in 15.65 s, which fails. The strip's first arch, at 400 m, stands 2.3 m short of its end, and the tip
-  says so.
+  the throttle in 15.65 s, which fails. The car waits 4.5 m behind the start line, so the quarter mile from rest ends
+  2 m before the strip's first arch, at 400 m past the line: the tip says it ends at the arch.
 - **The second lesson** ("Change goal to finishing the track within a set time, AND stopping within a designated
   area"): STOP IN THE BOX. A lime box is painted on the tarmac straight from 1160 to 1180 m past the start line, its
   end 20 m short of the finish line (`BOX` in `school.ts`; `buildBoxMesh`, lines 0.5 m wide, drawn only in the

@@ -113,20 +113,24 @@ export function buildFarLand(st: Stage, outside?: Land, ocean = false): FarLand 
   return { mesh: mb.data(), chunks, sea: ocean ? buildSea(nx, nz, x0, z0, H, sea) : null };
 }
 
-/** The sea: a flat cell at its level wherever a corner of the far land's cell is under it, with its floes; a shallow
- *  cell, where the land under it is less than SHALLOW m down, tinted with the dark life on its floor. */
+/** The sea: a flat cell at its level wherever a corner of the far land's cell is under it, with its floes; where the
+ *  land under it is less than SHALLOW m down, tinted with the dark life on its floor. */
 const SHALLOW = 4;
 function buildSea(nx: number, nz: number, x0: number, z0: number, H: (i: number, j: number) => number, sea: number): ChunkedMesh {
-  const C = FAR_CELL, mb = new MeshB(1 << 14), chunks: Chunk[] = [];
-  mb.layer = L.SEA; mb.layerB = L.SEA; mb.normal = [0, 1, 0];
+  const C = FAR_CELL, mb = new MeshB(1 << 14), chunks: Chunk[] = [], map = new Int32Array(nx * nz).fill(-1);
+  // each point of the grid once, shared by the cells round it, tinted where the land under it is shallow
+  const at = (i: number, j: number): number => {
+    const o = i + j * nx;
+    if (map[o]! < 0) { const x = x0 + i * C, z = z0 + j * C, k = H(i, j) > sea - SHALLOW ? 0.7 : 1; map[o] = mb.vert(x, sea, z, 0, 1, 0, x / SEA_TILE, z / SEA_TILE, k, k * 0.85, k * 0.9, 1, L.SEA, L.SEA, 0, 0); }
+    return map[o]!;
+  };
   for (let cj = 0; cj * CHUNK_CELLS < nz - 1; cj++) for (let ci = 0; ci * CHUNK_CELLS < nx - 1; ci++) {
     const start = mb.ni;
     for (let j = cj * CHUNK_CELLS; j < (cj + 1) * CHUNK_CELLS && j < nz - 1; j++) for (let i = ci * CHUNK_CELLS; i < (ci + 1) * CHUNK_CELLS && i < nx - 1; i++) {
-      const ys = [H(i, j), H(i + 1, j), H(i, j + 1), H(i + 1, j + 1)];
-      if (Math.min(...ys) >= sea) continue;
-      const x = x0 + i * C, z = z0 + j * C, k = Math.max(...ys) > sea - SHALLOW ? 0.7 : 1;
-      mb.col = [k, k * 0.85, k * 0.9];
-      mb.quad([x, sea, z + C], [x + C, sea, z + C], [x + C, sea, z], [x, sea, z], x / SEA_TILE, (z + C) / SEA_TILE, (x + C) / SEA_TILE, z / SEA_TILE);
+      if (Math.min(H(i, j), H(i + 1, j), H(i, j + 1), H(i + 1, j + 1)) >= sea) continue;
+      // facing up, as the land's cells are wound
+      const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
+      mb.idx3(a, d, c); mb.idx3(a, c, b);
     }
     const half = CHUNK_CELLS * C / 2;
     if (mb.ni > start) chunks.push({ x: x0 + ci * CHUNK_CELLS * C + half, y: sea, z: z0 + cj * CHUNK_CELLS * C + half, r: half * Math.SQRT2 + 30, off: start, count: mb.ni - start });

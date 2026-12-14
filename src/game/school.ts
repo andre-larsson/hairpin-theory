@@ -46,7 +46,7 @@ export const BOX: readonly [from: number, to: number] = [1160, 1180];
 export const LESSONS: readonly Lesson[] = [
   { id: 'launch', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 },
     task: 'From rest, a quarter mile (0.40 km) in 14.5 seconds.',
-    tip: 'Full throttle from the lights, and keep it there: the quarter mile ends just past the first arch. With traction control off, hold the wheels at the edge of spinning: a wheel that spins pushes less.' },
+    tip: 'Full throttle from the lights, and keep it there: the quarter mile ends at the first arch. With traction control off, hold the wheels at the edge of spinning: a wheel that spins pushes less.' },
   { id: 'braking', name: 'STOP IN THE BOX', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 33 },
     task: 'Down the straight and stop with the whole car in the box before the finish, within 33 seconds.',
     tip: 'Flat out, then brake hard and in a straight line where the car will stop in the box: from 200 km/h it takes some 150 m. Too late and you are past it; too early and the clock runs while you creep up to it.' },

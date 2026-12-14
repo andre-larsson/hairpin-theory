@@ -597,11 +597,11 @@ function boot(query: URLSearchParams): void {
     const q = new URLSearchParams(location.search); if (!from) q.delete('at'); q.delete('check'); q.set('lesson', l.id);
     history.replaceState(null, '', '?' + q.toString());
   };
-  /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered. */
+  /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered and that began at the start (no ?at). */
   const judge = (v: Verdict): void => {
     judged = true; verdictText = v.text; say(v.text, 7);
     verdict = { lesson: lesson!.id, passed: v.passed, text: v.text }; resultAt = seconds + VERDICT_HOLD;
-    if (v.passed && !skill && !altered.length && !stepped) bests.offer(lessonKey(lesson!), { time: v.figure, penalty: 0, splits: [], standings: [] });
+    if (v.passed && !skill && !at && !altered.length && !stepped) bests.offer(lessonKey(lesson!), { time: v.figure, penalty: 0, splits: [], standings: [] });
   };
   /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */
   const bars = new Map<string, number>();

@@ -201,8 +201,13 @@ were taken again. Seen in headless Chrome at 1280×720:
 - Two clusters of cushions, mats and a frond.
 - The eight pictures beside the old.
 
-Not done: waves, a shore with surf, the floes moving, the sea's own haze over its distance (it takes the air's), and
-sea life seen in the shallows (only their tint).
+The sea is 163,000 triangles on 83,000 points shared between its cells (NORTH CUT), where the far land it covers had
+158,000 triangles. It costs 25 ms more to build there, 159 ms in all, measured in Node. How it draws on a weak
+graphics card was not measured.
+
+Not seen: the floes, which at the sea's distance are a pixel or two. Not done: waves, a shore with surf, the floes
+moving, the sea's own haze over its distance (it takes the air's), and sea life seen in the shallows (only their
+tint).
 
 ## A stage, a world and a car of the driver's own
 
