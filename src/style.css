@@ -293,6 +293,8 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu.wide .card .table td:last-child { white-space: normal; }
 #menu.wide .card .picture { aspect-ratio: 21 / 9; }
 #menu .card .confirm { position: sticky; bottom: 0; }
+/* in a list to choose one from, the button is for a finger, whose first tap on a row only goes to it */
+#menu:not(.touch) .card .confirm.finger { display: none; }
 /* the options' rows have long names beside their gauges */
 #menu[data-screen="options"] > .body { grid-template-columns: minmax(0, 33rem) minmax(0, 1fr) 22rem; }
 /* the card: what is focused, its figure, its facts and a note */

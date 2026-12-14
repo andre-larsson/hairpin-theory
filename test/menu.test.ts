@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { LESSONS, barOf } from '../src/game/school.ts';
-import { choiceLine, clickMenu, openMenu, pickBody, pictureOf, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, hoverBody, hoverMenu, openMenu, pickBody, pictureOf, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { RALLIES } from '../src/game/rally.ts';
@@ -47,8 +47,10 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the home: its tiles, what the keys do over them, and that they choose on Enter alone', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.id), ['drive', 'day', 'rally', 'free', 'practice', 'school', 'options', 'lab']);
-  assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile', 'tile', 'small', 'small']);
+  assert.deepEqual(v.rows.map(r => r.id), ['drive', 'day', 'rally', 'free', 'practice', 'school', 'options']);
+  assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile', 'tile', 'small']);
+  // the foot says what the tile the keys are on is (the home has no card), and names no stage
+  assert.match(v.footer, /^Start driving/); assert.match(screen(keys(s, ['down', 'right']).s).footer, /^Several stages for one time/); assert.equal(screen(tile(s, 'options')).footer, '');
   assert.ok(v.tiles); assert.equal(v.card.title, '', 'no card on the home'); assert.equal(v.rows[v.focus]!.id, 'drive'); assert.equal(v.back, false);
   // the wide tile is the choice as it is, and drives it
   assert.equal(v.rows[0]!.label, 'Drive'); assert.equal(v.rows[0]!.value, 'NORTH CUT'); assert.equal(v.rows[0]!.detail, 'Earth · 6.4 km of gravel · Four-wheel drive');
@@ -62,13 +64,13 @@ test('the home: its tiles, what the keys do over them, and that they choose on E
   const at = (list: MenuKey[]): string => focused(keys(s, list).s).id;
   assert.equal(at(['down']), 'day'); assert.equal(at(['down', 'right']), 'rally'); assert.equal(at(['down', 'right', 'right']), 'rally'); assert.equal(at(['down', 'right', 'down']), 'practice');
   assert.equal(at(['down', 'down', 'down']), 'school'); assert.equal(at(['down', 'right', 'down', 'down']), 'school'); assert.equal(at(['down', 'down', 'down', 'down']), 'options');
-  assert.equal(at(['down', 'down', 'down', 'down', 'right']), 'lab'); assert.equal(at(['down', 'down', 'down', 'down', 'down']), 'options');
+  assert.equal(at(['down', 'down', 'down', 'down', 'right']), 'options'); assert.equal(at(['down', 'down', 'down', 'down', 'down']), 'options');
   assert.equal(at(['down', 'right', 'up']), 'drive'); assert.equal(at(['up']), 'drive'); assert.equal(at(['left']), 'drive'); assert.equal(at(['down', 'left']), 'day');
   // moving chooses nothing, so that the picture behind is not built again for each tile
   for (const list of [['down'], ['down', 'right'], ['down', 'down', 'right', 'down', 'left', 'up', 'up']] as MenuKey[][]) assert.equal(keys(s, list).s.choice, s.choice);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the home goes nowhere');
   // each tile opens its screen, and Esc there comes back to the tile with the choice as it was
-  for (const [id, to, title] of [['day', 'hub', 'Stage of the day'], ['rally', 'event', 'Rally'], ['free', 'hub', 'Time trial'], ['practice', 'hub', 'Practice'], ['school', 'school', 'Driving school'], ['options', 'options', 'Options'], ['lab', 'lab', 'Lab']] as const) {
+  for (const [id, to, title] of [['day', 'hub', 'Stage of the day'], ['rally', 'event', 'Rally'], ['free', 'hub', 'Time trial'], ['practice', 'hub', 'Practice'], ['school', 'school', 'Driving school'], ['options', 'options', 'Options']] as const) {
     const o = tile(s, id);
     assert.equal(o.screen, to, id); assert.equal(screen(o).title, title); assert.ok(screen(o).back);
     const b = pressMenu(o, 'back', idle).state;
@@ -217,13 +219,18 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.match(focused(strip).detail, /^1\.2 km · regolith/); assert.match(screen(strip).card.note, /100 km\/h/); assert.match(screen(strip).footer, /STRAIGHT · 1\.2 km of regolith/);
   // a stage chosen after it leaves the test track
   assert.equal(resolve(keys(strip, ['up', 'up']).s.choice).def.test, undefined);
-  // the lab, from the home: a part off, said on its tile, kept in the choice and in its address
-  const lab = keys(to(openMenu(FIRST_CHOICE, false), 'lab'), ['enter', 'left']).s;
+  // the lab is practice's (until 2026-12-14 a tile of the home's): a part off, said on its row, kept in the choice
+  // and in its address; a time trial, a rally and the stage of the day are driven with everything on
+  const lab = keys(to(tile(openMenu(FIRST_CHOICE, false), 'practice'), 'lab'), ['enter', 'left']).s;
   assert.equal(lab.screen, 'lab'); assert.equal(focused(lab).id, 'damage'); assert.equal(focused(lab).value, 'Off'); assert.equal(lab.choice.lab, 'damage');
   assert.deepEqual(screen(lab).rows.map(r => r.id), ['damage', 'heat', 'air', 'lag', 'done']);
   const two = keys(lab, ['down', 'down', 'left', 'back']).s;
-  assert.equal(two.screen, 'home'); assert.equal(two.choice.lab, 'damage.air'); assert.equal(focused(two).value, 'No damage, no air on the body');
+  assert.equal(two.screen, 'hub'); assert.equal(two.choice.lab, 'damage.air'); assert.equal(focused(two).value, 'No damage, no air on the body');
   assert.equal(keys(two, ['enter', 'right']).s.choice.lab, 'air');
+  const left = keys(two, ['back']).s;
+  assert.equal(left.screen, 'home'); assert.equal(left.choice.lab, 'damage.air', 'practice keeps it');
+  for (const id of ['free', 'day', 'rally']) assert.equal(tile(left, id).choice.lab, '', id);
+  assert.ok(!screen(tile(left, 'free')).rows.some(r => r.id === 'lab')); assert.equal(tile(left, 'practice').choice.lab, 'damage.air');
   assert.equal(keys(back, ['back']).s.choice.reverse, false);
   // under a dome every car runs: the note says so
   const dome = keys(hub, ['enter', 'down', 'down', 'down', 'right']).s;
@@ -263,7 +270,7 @@ test('the event: a rally keeps the time trial\'s stage for when it comes back; t
   const tour = keys(tile(openMenu(trial, false), 'rally'), ['down', 'down', 'enter']).s, tv = screen(tour);
   assert.equal(tour.choice.rally, 'five-worlds'); assert.equal(tv.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.equal(tv.rows.find(r => r.id === 'car')!.steps, false);
   assert.deepEqual(tv.card.table.map(t => t.cells[1] ?? ''), ['6.4 km · gravel · Earth · rain', '1.8 km · regolith · Moon', '5.6 km · dust · Mars · dust storm', '', '2.1 km · sand · Titan', '7.2 km · tarmac · LHS 1140 b']);
-  assert.equal(tv.card.facts.find(f => f.label === 'Where')!.value, '5 worlds'); assert.match(tv.footer, /^FIVE WORLDS · 5 stages · 5 worlds · ELECTRIC$/);
+  assert.equal(tv.card.facts.find(f => f.label === 'Where')!.value, '5 worlds'); assert.match(choiceLine(tour.choice), /^FIVE WORLDS · 5 stages · 5 worlds · ELECTRIC$/); assert.equal(tv.footer, '', 'what is driven says it in its rows');
   // a rally fixes its world, its weather and its hour: what the time trial had of them does not reach it
   const far = keys(tile(openMenu({ ...trial, world: 'mars', car: 'electric', weather: 'dust', hour: 'night' }, false), 'rally'), ['enter']).s;
   assert.deepEqual(screen(far).card.table, screen(s).card.table); assert.equal(resolve(far.choice).home.id, 'earth'); assert.deepEqual(resolve(far.choice).conditions, { weather: 'clear', hour: 'day' });
@@ -800,4 +807,35 @@ test('practice: its tile opens what is driven as practice, Time trial against th
   assert.equal(focused(done, practising).id, 'setup'); assert.deepEqual(keys(done, ['up', 'up', 'enter'], practising).acts, ['resume']);
   const trial = openMenu(FIRST_CHOICE, true), assists = keys(to(trial, 'assists', busy), ['enter'], busy).s;
   assert.ok(sameChoice(pressMenu({ ...assists, choice: { ...assists.choice, springs: 1 } }, 'back', busy).state.choice, FIRST_CHOICE));
+});
+
+test('the pointer: coming to a row moves the keys there and no more; a click is Enter; a finger\'s first tap on a row of a list to choose from only goes to it', () => {
+  const home = openMenu(FIRST_CHOICE, false), at = (id: string): number => screen(home).rows.findIndex(r => r.id === id);
+  // over the home's tiles: the foot says what the tile is, and nothing is chosen or opened
+  const h = hoverMenu(home, at('rally'), idle).state;
+  assert.equal(h.screen, 'home'); assert.equal(focused(h).id, 'rally'); assert.equal(h.choice, home.choice); assert.match(screen(h).footer, /rivals/);
+  assert.equal(hoverMenu(h, at('rally'), idle).state, h, 'the same row again is nothing'); assert.equal(hoverMenu(h, 99, idle).state, h);
+  // the rallies: the pointer on a rally shows its card, as a key that goes to it, and Esc puts back; a click goes on
+  const list = clickMenu(home, at('rally'), 0, idle).state, over = hoverMenu(list, 2, idle).state;
+  assert.equal(over.screen, 'event'); assert.equal(over.choice.rally, RALLIES[2]!.id); assert.equal(screen(over).card.title, RALLIES[2]!.name);
+  assert.equal(pressMenu(over, 'back', idle).state.choice.rally, '');
+  assert.equal(clickMenu(over, 2, 0, idle).state.screen, 'hub'); assert.equal(clickMenu(list, 2, 0, idle).state.choice.rally, RALLIES[2]!.id, 'a click without the pointer\'s coming first is the same');
+  // a finger: its first tap on another rally goes to it, and the card has a button; its second, or the button, is Enter
+  const tap = clickMenu(list, 3, 0, idle, true).state;
+  assert.equal(tap.screen, 'event'); assert.equal(focused(tap).id, 'rally:' + RALLIES[3]!.id); assert.equal(screen(tap).confirm, `Choose ${RALLIES[3]!.name}`); assert.equal(screen(tap).pointed, false);
+  assert.equal(clickMenu(tap, 3, 0, idle, true).state.screen, 'hub'); assert.equal(pressMenu(tap, 'enter', idle).state.choice.rally, RALLIES[3]!.id);
+  // the cars and the stages likewise; a tile of the home's and a row of what is driven are not lists to choose from
+  const cars = keys(to(home, 'car'), ['enter']).s, car = clickMenu(cars, 1, 0, idle, true).state;
+  assert.equal(car.screen, 'car'); assert.equal(car.choice.car, VEHICLES[1]!.id); assert.equal(screen(car).confirm, `Choose ${VEHICLES[1]!.name}`); assert.equal(clickMenu(car, 1, 0, idle, true).state.screen, 'hub');
+  const stages = keys(to(home, 'stage'), ['enter']).s, mill = screen(stages).rows.findIndex(r => r.id === 'course:mill-race'), tapped = clickMenu(stages, mill, 0, idle, true).state;
+  assert.equal(tapped.screen, 'stage'); assert.equal(resolve(tapped.choice).def.id, 'mill-race'); assert.equal(screen(tapped).confirm, 'Choose MILL RACE');
+  assert.equal(clickMenu(stages, 0, 0, idle, true).state.choice.reverse, true, 'a tap on Direction turns it at once'); assert.equal(screen({ ...stages, focus: 'direction' }).confirm, '');
+  assert.equal(clickMenu(home, at('rally'), 0, idle, true).state.screen, 'event'); assert.equal(clickMenu(to(home, 'start'), 3, 0, idle, true).state.screen, 'car');
+  assert.equal(screen(home).confirm, ''); assert.equal(screen(to(home, 'start')).confirm, '');
+  // the chart: the pointer on a world shows its card, and a click then keeps it; its button is for every pointer
+  const map = keys(to(home, 'world'), ['enter']).s, mars = hoverBody(map, 'mars', idle).state;
+  assert.equal(mars.screen, 'map'); assert.equal(screen(mars).chart!.focus, 'mars'); assert.equal(screen(mars).card.title, 'Mars'); assert.ok(screen(mars).pointed);
+  assert.equal(hoverBody(mars, 'mars', idle).state, mars); assert.equal(hoverBody(mars, 'jupiter', idle).state, mars);
+  const kept = pickBody(mars, 'mars', idle).state;
+  assert.equal(kept.screen, 'hub'); assert.equal(kept.choice.world, 'mars'); assert.equal(pressMenu(mars, 'back', idle).state.choice.world, 'earth');
 });

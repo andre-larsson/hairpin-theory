@@ -81,7 +81,7 @@ import { createRecording, createReplay, record, type Moment, type Recording, typ
 import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  choiceLine, clickMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
+  choiceLine, clickMenu, hoverBody, hoverMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { CALL_TIMING, PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
@@ -380,7 +380,7 @@ function boot(query: URLSearchParams): void {
         { key: 'Enter', does: enter }, ...(enter === 'menu' ? [] : [{ key: 'Esc', does: 'menu' }])];
       return {
         id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
-        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', wide: kind === 'result', path: rallyPath(r.def, r),
+        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', pointed: false, wide: kind === 'result', path: rallyPath(r.def, r),
       };
     };
     if (kind === 'tyres') {
@@ -551,10 +551,16 @@ function boot(query: URLSearchParams): void {
     return true;
   };
   const menu = createMenu(menuEl, {
-    click: (n, part) => {
-      if (screen === 'menu') after(clickMenu(menuState!, n, part, context()));
+    click: (n, part, touch) => {
+      if (screen === 'menu') after(clickMenu(menuState!, n, part, context(), touch));
       else if (screen) { focus = n; rallyKey(part < 0 ? 'left' : part > 0 ? 'right' : 'enter'); }
     },
+    // the pointer came to a row: the keys go there, so that its card can be read
+    hover: n => {
+      if (screen === 'menu') { const r = hoverMenu(menuState!, n, context()); if (r.state !== menuState) after(r); }
+      else if (screen && focus !== n) { focus = n; show(); }
+    },
+    over: id => { if (screen === 'menu') { const r = hoverBody(menuState!, id, context()); if (r.state !== menuState) after(r); } },
     slide: (n, share) => { if (screen === 'menu') after(slideMenu(menuState!, n, share, context())); },
     pick: id => { if (screen === 'menu') after(pickBody(menuState!, id, context())); },
     back: () => { screenKey('Escape'); },

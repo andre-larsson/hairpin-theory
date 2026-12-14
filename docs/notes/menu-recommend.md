@@ -225,6 +225,14 @@ corners, the corners would be grip / 2 quicker and the straights drag / 3 slower
 fifth of that (0.15 to 0.27 over every world and car), as most of the time is spent slower, where the wing does
 little. It holds the measured cases above to a fifth.
 
+Since 2026-12-14 each why says what is recommended and, in a clause, what the setting does here, and not the runs it
+was found by: the user found the menu telling of its own making ("did not make both drivers quicker", "in 9 runs a
+stage", "less than one run differs from the next"). The measurements are this note's; the menu says "No rear wing: on
+loose ground it costs more on the straights than it gives in the corners", "Springs as built: change them to suit how
+you drive", "Gearing as built: the last gear reaches 220 km/h, more than the 169 km/h the car reaches here" (speeds
+in km/h, as the HUD has them). `test/recommend.test.ts` holds each why to naming its setting and to none of those
+words. What follows is what each why said until then, and still what decides it.
+
 The wing's why: with no air, it gives no grip. Where it would save less than one run differs from the next (0.05%,
 the keys driver's median spread), it says so with the number. Elsewhere it says about what it saves (the formula is a fit in the middle of what was measured, not a bound), at what speed,
 and what it adds to the rear wheels' load, the reason that the drivers went off more with it. Gravity cancels out of

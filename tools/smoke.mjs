@@ -97,7 +97,7 @@ try {
   const menu = () => evaluate('JSON.stringify(window.hairpin.menu())').then(JSON.parse);
   const row = (m, id) => m.rows.find(r => r.id === id);
   // the home's tiles, by the keys that go to each from its first
-  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'] };
+  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'] };
   const OPTIONS = ['fov', 'shake', 'rumble'];
   /** Moves the keys to a row, by its id: down the open screen; and where the row is on another screen, there as a
    *  driver goes: from the home by its tiles (the options, or the time trial for what is driven), from the pause to the
@@ -146,14 +146,15 @@ try {
     await snap('first');
     await keysIn('ArrowDown', 'Enter');
     const home = await until('the home from a first visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
-    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,school,options,lab' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^EARTH · NORTH CUT · /.test(home.footer))
+    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,school,options' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^Earth · 6\.4 km of gravel/.test(row(home, 'drive').detail) || !/driv/i.test(home.footer))
       problems.push('the bare address does not open on the home as it should: ' + JSON.stringify(home));
     await snap('home');
     await focusOn('free'); await keysIn('Enter');
     const first = await until('the time trial', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
-    if (first.rows.map(r => r.id).join() !== 'start,world,stage,car,setup,assists,weather,hour,mode' || row(first, 'mode').value !== 'Against the clock' || first.focus !== 'start' || first.running || !/^EARTH · NORTH CUT · /.test(first.footer) || !first.card.route)
+    // (a row only where there is something to choose, and the whole choice at the foot only of the screens under this one: since 2026-12-14)
+    if (first.rows.map(r => r.id).join() !== 'start,world,stage,car,setup,assists,weather,hour' || first.rows.some(r => r.off) || first.focus !== 'start' || first.running || first.title !== 'Time trial' || first.card.title !== 'NORTH CUT' || first.footer || !first.card.route)
       problems.push('the time trial does not open as it should: ' + JSON.stringify(first));
-    console.log(`menu   open on the bare address: ${home.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; time trial: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; "${first.footer}"`);
+    console.log(`menu   open on the bare address: ${home.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; time trial: ${first.rows.map(r => r.label + (r.value ? ' ' + r.value : '')).join(', ')}; the home's foot "${home.footer}"`);
     await snap('hub');
     // with no run behind the menu the picture follows the choice: the Moon on the world row, and nothing starts
     await focusOn('world'); await keysIn('ArrowRight');
@@ -164,7 +165,7 @@ try {
     const chart = await until('the chart of the worlds', async () => { const m = await menu(); return m?.id === 'map' && m; }, 20);
     await keysIn('ArrowRight');
     const mars = await menu(), labels = mars.card.facts.map(f => f.label);
-    if (chart.chart?.focus !== 'moon' || mars.chart?.focus !== 'mars' || mars.chart.chosen !== 'mars' || labels.join() !== 'Distance,Gravity,Air,By day,Ground,Cars' || !/^MARS$/i.test(mars.card.title)) problems.push('the chart of the worlds is not as it should be: ' + JSON.stringify(mars));
+    if (chart.chart?.focus !== 'moon' || mars.chart?.focus !== 'mars' || mars.chart.chosen !== 'mars' || labels.join() !== 'Distance,Gravity,Air,By day,Cars' || mars.card.lines.length < 2 || !/^MARS$/i.test(mars.card.title)) problems.push('the chart of the worlds is not as it should be: ' + JSON.stringify(mars));
     await snap('map');
     // a click on the custom world as the chart draws it puts the keys on it (it is the Moon as it is until something of it is set); a second opens its screen;
     // Esc there is the chart again
@@ -350,14 +351,15 @@ try {
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
     await focusOn('world'); await keysIn('ArrowRight');
     await focusOn('car'); await keysIn('Enter');
-    const moon = await until('the cars on the Moon', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20), struck = moon.rows.filter(r => r.off);
-    if (moon.focus !== 'car:electric' || struck.length !== 3 || !struck.every(r => /oxygen/.test(r.off)) || !/^MOON · /.test(moon.footer) || !/^Earth/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
+    // (the cars that cannot run there are left out, and the card says why: since 2026-12-14; until then three struck rows)
+    const moon = await until('the cars on the Moon', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
+    if (moon.focus !== 'car:electric' || moon.rows.length !== 1 || moon.rows.some(r => r.off) || !/oxygen/.test(moon.card.note) || !/^MOON · /.test(moon.footer) || !/^Earth/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await snap('car');
     await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()) && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
     const address = await evaluate('location.search'), status = await text('status');
     if (address !== '?world=moon' || !/only the electric car runs here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
-    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, ${struck.map(r => r.label).join(', ')} struck: "${struck[0]?.off}"; the address ${address}`);
+    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, the only one listed: "${moon.card.note}"; the address ${address}`);
     // a stage from the list of stages: it is chosen as the keys move, Enter keeps it, and START drives it
     const choose = async id => {
       await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
@@ -520,7 +522,7 @@ try {
     const dayHome = await until('the home over the run', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
     await focusOn('day'); await keysIn('Enter');
     const dayMenu = await until('the stage of the day, before it is driven', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
-    if (row(dayMenu, 'event') || dayMenu.title !== 'Stage of the day' || !daily.startsWith(row(dayHome, 'drive').value) || !/the stage of the day$/.test(dayMenu.footer.split(' · FOUR-WHEEL')[0])) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayHome) + JSON.stringify(dayMenu));
+    if (row(dayMenu, 'event') || dayMenu.title !== 'Stage of the day' || !daily.startsWith(row(dayHome, 'drive').value) || row(dayMenu, 'stage') || !daily.startsWith(dayMenu.card.title)) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayHome) + JSON.stringify(dayMenu));
     console.log(`day    "${daily.split(' · the autopilot')[0]}"; the hub's title: ${dayMenu.title}`);
     // a course on a landform, on its own world: the Moon's crater rim, current in the list of stages
     await send('Page.navigate', { url: site + '?world=moon&land=crater-rim&auto=0.9' });
@@ -541,7 +543,7 @@ try {
     await until('the menu on the own stage', menu, 20);
     const ownMenu = await focusOn('stage');
     if (ownEnv !== 'Earth · changed gravity 5 m/s² · air 2.4 kg/m³ · −23 °C' || row(ownMenu, 'world')?.value !== 'Earth · custom' || row(ownMenu, 'stage')?.value !== 'Own stage'
-      || !/^EARTH · CUSTOM · OWN STAGE · 3 km of tarmac/.test(ownMenu.footer)) problems.push('the driver\'s own stage, world and build are not as they should be: ' + ownEnv + ' ' + JSON.stringify(ownMenu));
+      || !/^3 km of tarmac/.test(ownMenu.card.sub) || !/^Earth · custom · /.test(ownMenu.card.lines[0])) problems.push('the driver\'s own stage, world and build are not as they should be: ' + ownEnv + ' ' + JSON.stringify(ownMenu));
     await focusOn('stage'); await keysIn('Enter');
     await until('the stage screen', async () => (await menu())?.id === 'stage', 20);
     await focusOn('own'); await keysIn('Enter');
@@ -625,7 +627,7 @@ try {
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
     const again2 = await until('the home on a later visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 40);
     const lastKept = await evaluate(`localStorage.getItem('hairpin-theory/last')`);
-    if (!lastKept || again2.focus !== 'drive' || !again2.footer.includes(row(again2, 'drive').value)) problems.push('a later visit does not open on the last drive: ' + lastKept + ' ' + JSON.stringify(again2));
+    if (!lastKept || again2.focus !== 'drive' || !row(again2, 'drive').value || !JSON.parse(lastKept)) problems.push('a later visit does not open on the last drive: ' + lastKept + ' ' + JSON.stringify(again2));
     // a stage's picture is in the weather chosen: in fog on Earth every open course's tile has its fog, a dome's has none, and the page has drawn the file
     await send('Page.navigate', { url: site + '?weather=fog' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));

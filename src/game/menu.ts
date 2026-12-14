@@ -181,6 +181,9 @@ export interface Screen {
   path: PathStep[];
   /** The card has more to read than most (a rally's stages, what a world is) and is drawn wider. */
   wide: boolean;
+  /** The card's button is for every pointer (the chart, where a click on a body only goes to it); else it is for a
+   *  finger, whose first tap on a row only goes to it. */
+  pointed: boolean;
   /** A button on the card that does what Enter does, in words ("Choose Mars"): where a pointer has no other clear
    *  way to keep what is shown; else ''. */
   confirm: string;
@@ -406,7 +409,7 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
     line({
       id: 'drive', size: 'wide', label: best ? 'Drive again' : 'Drive', value: x ? x.name : r.def.name, detail: driveLine(c),
       // the home has no card for a note: over a run, the tile says what driving does to it
-      tag: ctx.running ? 'The paused run ends' : best ? `Best ${best}` : '', enter: () => ({ state: s, act: 'drive' }),
+      tag: ctx.running ? 'The paused run ends' : best ? `Best ${best}` : '', enter: () => ({ state: s, act: 'drive' }), note: best ? 'Your last drive, again.' : 'Start driving.',
     }),
     ...(day && dayRun ? [line({
       id: 'day', size: 'tile', label: 'Stage of the day', value: dayRun.def.name, detail: lengthOf(dayRun.def, dayRun.world.land), tag: dayBest ? `Best ${dayBest}` : 'No time yet',
@@ -418,19 +421,18 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
     }),
     line({
       // "Free drive" until 2026-12-14, when the user asked for it to be called what it is; its id stays
-      id: 'free', size: 'tile', label: 'Time trial', value: 'Any world', detail: `${WORLDS.length} worlds · ${stages} stages · ${VEHICLES.length} cars`,
-      enter: () => to('free', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: false } }), note: EVENT_NOTES.trial,
+      id: 'free', size: 'tile', label: 'Time trial', value: 'One stage', detail: `${WORLDS.length} worlds · ${stages} stages · ${VEHICLES.length} cars`,
+      enter: () => to('free', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: false, lab: '' } }), note: EVENT_NOTES.trial,
     }),
     line({
-      id: 'practice', size: 'tile', label: 'Practice', value: 'Any stage', detail: 'No rivals · any setup',
+      id: 'practice', size: 'tile', label: 'Practice', value: 'No clock', detail: 'Any stage · any setup',
       enter: () => to('practice', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: true } }), note: EVENT_NOTES.practice,
     }),
     line({
       id: 'school', size: 'tile', label: 'School', value: next ? next.name : 'All passed', detail: `${passed} of ${LESSONS.length} passed`,
       enter: () => open({ ...s, focus: 'school' }, 'school', (next ?? LESSONS[0]!).id), note: SCHOOL_NOTE,
     }),
-    line({ id: 'options', size: 'small', label: 'Options', enter: () => open({ ...s, focus: 'options' }, 'options', 'fov') }),
-    line({ id: 'lab', size: 'small', label: 'Lab', value: c.lab ? sentence(labWords(c.lab)) : '', enter: () => open({ ...s, focus: 'lab' }, 'lab', LAB_KEYS[0]!), note: LAB_NOTE }),
+    line({ id: 'options', size: 'small', label: 'Options', enter: () => open({ ...s, focus: 'options' }, 'options', 'fov'), note: 'Camera, gamepad and sound.' }),
   ];
 }
 /** Whether a screen's rows are tiles: the home, a first visit, and a time trial's stages. */
@@ -556,8 +558,9 @@ function eventItems(s: MenuState, ctx: MenuContext): EventItem[] {
   const c = s.choice, day = c.day || ctx.today;
   return [
     { id: 'trial', name: 'Time trial', value: 'One stage', choice: eventOf(c) === 'trial' ? c : { ...c, rally: '', day: '', ...s.trial }, group: '' },
-    ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
-    ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false, practice: false }, group: 'Today' }] : []),
+    // (the lab is practice's: a rally and the stage of the day are driven with everything on)
+    ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, lab: '', stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
+    ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false, practice: false, lab: '' }, group: 'Today' }] : []),
   ];
 }
 /** Chooses an event; the stage of the time trial is kept while another is chosen. */
@@ -636,6 +639,8 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r, !!x), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     ...(x ? [] : [...conditions('weather', 'Weather', weather), ...conditions('hour', 'Time of day', hour)]),
+    // the lab is practice's (until 2026-12-14 a tile of the home's): parts of the car's physics on a switch
+    ...(practises(c) ? [line({ id: 'lab', label: 'Lab', value: c.lab ? sentence(labWords(c.lab)) : 'Everything on', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE })] : []),
   ];
 }
 /** Why one car alone runs, in a line: for the car's row and the cars' card. */
@@ -994,7 +999,7 @@ function labCard(s: MenuState, l: Line): Card {
   const lab = s.choice.lab;
   return {
     title: 'Lab', sub: lab ? sentence(labWords(lab)) : 'Everything on', route: null, facts: [], table: [],
-    lines: [LAB_NOTE, 'Press T while driving to see the steering, each wheel\'s load and slip, and the forces on the car.'],
+    lines: [LAB_NOTE, 'Press T while driving to see the steering, each wheel\'s load and slip, and the forces on the car.', 'The test tracks are the last of the stages: a straight, jumps and open ground.'],
     note: l.note,
   };
 }
@@ -1074,6 +1079,9 @@ function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   return [MOVE, CHANGE, { key: 'Enter/Esc', does: 'done' }];
 }
 
+/** The screens with the whole choice at their foot: those that set a part of it, away from the rows that say the rest.
+ *  Until 2026-12-14 every screen had it: the options and a lesson named a stage that was not about to be driven. */
+const FOOTED: readonly ScreenId[] = ['event', 'map', 'custom', 'stage', 'own', 'car', 'setup', 'lab'];
 /** What a state shows. */
 export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   const lines = linesOf(s, ctx), focus = focusIn(lines, s.focus), l = lines[focus]!;
@@ -1102,11 +1110,13 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   return {
     id: s.screen, title, sub: s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `Driving school · lesson ${LESSONS.indexOf(brief) + 1} of ${LESSONS.length}` : '', rows, focus, tiles: tiled(s), card,
     chart: s.screen === 'map' ? { focus: l.id, chosen: changed(s.choice) ? CUSTOM : s.choice.world, custom: customText(s.custom) } : null,
-    footer: choiceLine(s.choice), keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running || s.screen === 'result',
+    footer: s.screen === 'home' ? l.note : FOOTED.includes(s.screen) ? choiceLine(s.choice) : '', keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running || s.screen === 'result',
     // a rally's path, on the pause, as the rally under way has it (what is driven has its stages on its card)
     path: s.screen === 'pause' ? ctx.path ?? [] : [],
     wide: s.screen === 'map' || (s.screen === 'hub' || s.screen === 'event') && !!rallyOf(s.choice),
-    confirm: s.screen !== 'map' ? '' : l.id === CUSTOM ? 'Set the custom world' : `Choose ${l.label}`,
+    // on the chart always; in the other lists to choose one from it is drawn for a finger only (ui/menu.ts)
+    confirm: s.screen === 'map' ? l.id === CUSTOM ? 'Set the custom world' : `Choose ${l.label}` : l.pick ? l.id === 'own' ? 'Set up your stage' : `Choose ${l.size ? l.value : l.label}` : '',
+    pointed: s.screen === 'map',
   };
 }
 
@@ -1138,11 +1148,27 @@ export function pressMenu(s: MenuState, key: MenuKey, ctx: MenuContext, repeat =
   return none(l.step?.(1) ?? s);
 }
 
+/** The pointer came to a row: the keys go to it, as ↑ ↓ would take them, and nothing more, so that its card can be
+ *  read without choosing it (the user, 2026-12-14: a click on a rally entered it "when I just want to read the
+ *  description"). In a list to choose one from that chooses what the row holds, as the keys do, and Esc puts it back. */
+export function hoverMenu(s: MenuState, row: number, ctx: MenuContext): MenuResult {
+  const lines = linesOf(s, ctx), l = lines[row];
+  return none(l && l.id !== s.focus ? focusOn(s, lines, row) : s);
+}
+/** The pointer came to a body on the chart: as a key that goes to it. */
+export function hoverBody(s: MenuState, id: string, ctx: MenuContext): MenuResult {
+  const lines = linesOf(s, ctx), i = lines.findIndex(l => l.id === id);
+  return none(s.screen === 'map' && i >= 0 && id !== s.focus ? focusOn(s, lines, i) : s);
+}
+
 /** A click on a row: on its ◂ or ▸ (−1, 1) it steps; elsewhere it moves the keys to it and does what Enter does, but
- *  on a row that steps where Enter means done, it steps. */
-export function clickMenu(s: MenuState, row: number, part: -1 | 0 | 1, ctx: MenuContext): MenuResult {
+ *  on a row that steps where Enter means done, it steps. A finger (`touch`) has no pointer to come to a row with: in
+ *  a list to choose one from, its first tap on a row moves the keys there, so that the card can be read, and a tap
+ *  on that row again, or on the card's button, is Enter. */
+export function clickMenu(s: MenuState, row: number, part: -1 | 0 | 1, ctx: MenuContext, touch = false): MenuResult {
   const lines = linesOf(s, ctx), t = focusOn(s, lines, row), l = lines[row];
   if (!l) return none(s);
+  if (touch && !part && l.pick && l.id !== s.focus) return none(t);
   if (part) return pressMenu(t, part < 0 ? 'left' : 'right', ctx);
   return pressMenu(t, l.step && !l.action && !['hub', 'stage'].includes(s.screen) ? 'right' : 'enter', ctx);
 }

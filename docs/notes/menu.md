@@ -4,7 +4,10 @@ The menu as it was made again on 2026-12-08, over the whole page: a hub and the 
 screens in the same frame, and the picture of the choice behind it. Since 2026-12-11 it opens on a home of tiles, and
 over a run on a pause (The home, the pause and the options, below): the hub is what is driven, before it is. Where a
 passage below says that the menu opens on the hub, or that a setting of the page's is on the hub, read it with that
-section. The choice itself, its address and its rows are in
+section. Since 2026-12-14 a row is there only where there is something to choose, a rally's screen is its briefing,
+the pointer shows a card before a click, and the words were written again (A row for each thing to choose, the
+pointer and the words, the last section): where an earlier passage tells of a struck row, a Rally, Mode or Event row,
+the lab on the home, or the whole choice at every screen's foot, read it with that. The choice itself, its address and its rows are in
 `game.md` (The choice and its address) and `cars-and-worlds.md` (A stage, a world and a car of the driver's own); the
 chart of the worlds and a stage's route have parts of their own (`src/game/atlas.ts`, `src/game/route.ts`), and so has
 the recommended setup (`src/game/recommend.ts`).
@@ -484,9 +487,102 @@ at 1280×720, whose values (Earth, NORTH CUT, Standard, Against the clock) end i
 home, where the head has no gap where the back button would be; and the options and the hub at 390×844, where they
 fit with no label cut. WebKit was not looked at after the change.
 
+## A row for each thing to choose, the pointer and the words (2026-12-14)
+
+The user reviewed the menu on 2026-12-14 and said it "feels very confusing, sometimes showing irrelevant options,
+e.g. disabled options due to incompatibility with other settings", with a rally's own Rally, World and Stage rows as
+the example; "if no option or only one option it should not be a menu item"; with a mouse, a click on a rally
+"enters that item, when I just want to read the description for it"; and that the words told of how the game was made
+(a world's line on what cools the brakes). After the review the user agreed to what follows, chose that every rally
+fixes its world, its weather and its hours, and asked for the length of a text to follow its purpose: a world's
+description longer, with facts and flavour; an item that only informs short ("Electric"), with the reason on pressing
+it.
+
+**Rows.** A row is there only where there is something to choose here; what is fixed is told on the card.
+
+- A rally (`rally.ts`: `legOf`, `FixedLeg`, `worldsOf`): every stage has its world, its weather and its hour; what a
+  definition leaves out is Earth, a clear sky and the day. Until now those were the choice's, so the menu had rows
+  for them, and FOREST AND HILLS could be driven on Mars. An address's `?world`, `?weather` and `?hour` no longer
+  reach a rally. A result kept for a rally on another world or in another weather stays in the store under its old
+  key and is not shown; `BEST_VERSION` is as it was, since nothing drives otherwise.
+- What is driven of a rally: START RALLY, Stages ("5 · 23.1 km"; Enter lists them with their routes and pictures,
+  to read), Car, Setup ("Recommended", with no world named) and Assists. Its card (`rallyCard`), the same as on the
+  rallies' list: what it is, Stages, Where ("Earth", "5 worlds"), Rivals, Best, and a table of its stages in order,
+  "1 · NORTH CUT" and "6.4 km · gravel · Earth · rain" (`legMore` in `choice.ts`: the world where the rally has more
+  than one, "under a dome", a weather and an hour that are not a clear day), with "Service · 30 min" between the
+  sections. The path over the rows is the pause's and the rally's own screens' only: before the rally it said what
+  the card says.
+- The rallies' list: Enter goes on to the rally (`open`, so the list is under it), Esc there comes back to the list
+  on that rally, and Esc on the list goes to the home with the rally that Enter last kept and what was set for it
+  (`commit`); a rally only looked at is put back.
+- Gone besides: the Rally row under START, the Stage row of the stage of the day, the Mode row (the home's tile
+  chose; `practice` is set by the tile alone), a Weather or Time of day row where the stage has one (the Moon's
+  weather, LHS 1140 b's hour, both under a dome), the setup's gravity row on Earth, the custom world's Air row on a
+  world with none, Restart stage over a rally, Next stage and Next lesson where there is none, and Anti-lag for a
+  car with no turbo. No row of the menu is struck now (the frame still draws one, for the rally's own screens).
+- The cars: those that run here. Where a car is left out, each card says once why ("The other cars burn fuel, and
+  the air here has too little oxygen for that. Under a dome they all run."; in a rally, that it has stages with no
+  air for that). The Car row of what is driven stays where one car runs, with no ◂ ▸, and Enter shows that.
+- The lab is a row of Practice (`hubLines`), no tile of the home's: a time trial, a rally and the stage of the day
+  take `lab` out of the choice. An address's `?lab` still means what it names. The plan's AM (the lab as a mode of
+  its own) is not started.
+- The stages' tiles: Direction and Length over them; the test tracks last, under "Test tracks on" (their ground),
+  which was over the stages, far from what it sets. A stage's tile has no label over its name; the others say what
+  they are (Only on the Moon, Under a dome, Your own, Test track).
+
+**The pointer** (`hoverMenu`, `hoverBody`, `clickMenu`'s `touch`; `ui/menu.ts`, `ui/atlas.ts`).
+
+- A mouse's pointer over a row, a tile or a world on the chart moves the keys there, as ↑ ↓ would: its card shows,
+  and in a list to choose one from the choice and the picture follow, which Esc or Back puts back. A click is then
+  Enter. Only as the pointer itself moves (`pointermove` at new coordinates): rows drawn again under a pointer at
+  rest do not take the keys back from where ↑ ↓ put them. A row that the pointer came to is not scrolled into view.
+- A finger has no pointer to come with. In a list to choose one from, its first tap on a row moves the keys there,
+  and a second tap, or the card's button ("Choose MILL RACE", "Set up your stage"), is Enter. The button is drawn
+  for a finger in those lists (`Screen.pointed` false, the menu's `touch` class from the last `pointerdown`) and for
+  every pointer on the chart. A tile of the home's, a row of what is driven and a row that steps do at once what
+  they did.
+
+**The words.**
+
+- What a world is (`atlas.ts`: `ABOUT`, `worldAbout`; `menu-atlas.md`, What a world's card tells): a few sentences
+  on its card on the chart, the longest text in the menu. Its line of how it drives says what the driver sees and
+  feels. The card has no Ground row (the text says it), and Cars says "Electric only".
+- The line of a world on a time trial's card (`WORLD_LINES`) likewise; the recommendations (`recommend.ts`) say what
+  is recommended and in a clause why, not the runs it was found by (`menu-recommend.md`); the custom world's and an
+  own stage's notes no longer name the address's parameters; the weather's reasons do not say what is "modelled".
+- Wrong before: the assists' note on what is driven said that a best time with other levels than Standard "is kept
+  apart" (one is kept, which says what it was set with: `best.ts`); Titan's recommendation said "on gravel" where
+  the ground is sand (the surface's id, not the land's name; it says "on loose ground").
+- The options: Field of view, Camera shake, Rumble, Co-driver, Engine and effects, During calls, Call timing; their
+  list is 33 rem wide, so that no name is cut beside its gauge. The keys at the foot: select, cancel, open, start,
+  hide, back. Target for a lesson's bar. The home's tiles Time trial and Practice say "One stage" and "No clock".
+- The foot: on the home, what the tile the keys are on is (the home has no card); the whole choice only on the
+  screens that set a part of it away from the rows that say the rest (`FOOTED`: the rallies, the chart, the custom
+  world, the stages, an own stage, the cars, the setup, the lab). The game's name is the home's title and is not
+  said beside every other screen's.
+- A card with much to read (`Screen.wide`: a rally, the chart, a rally's result) is 28 rem wide; its table's last
+  column wraps, and its button stays at its foot while the rest scrolls.
+
+Tests (`test/menu.test.ts`): the rows of what is driven on Earth, the Moon and LHS 1140 b, and that none is struck;
+a rally's rows and its card's table written out (FOREST AND HILLS, FIVE WORLDS), a rally from a time trial on Mars in
+dust at night driven on Earth, clear, by day; Esc from a rally to the list and from the list to the home, kept and
+not kept; the cars on the Moon and on Earth; the lab from practice and gone from the other three; the pause with no
+Restart, the results with no Next; the setup's gravity row on the Moon only; the home's foot; and the pointer: over
+the home, the rallies, the cars, the stages and the chart, with a finger's two taps. `test/choice.test.ts`: a rally's
+key is one whatever world, weather, hour, gravity and air the choice names. `test/recommend.test.ts`: each reason
+names its setting and tells nothing of the testing. With an error put in on purpose each failed: a finger's first
+tap being Enter (the pointer's test), and a rally's stage left as the choice has it (the event's test and the key's).
+
+Seen in headless Chrome at 1280×720 (`tools/shot.mjs`): the rallies' list and FIVE WORLDS as driven, with its card;
+LHS 1140 b on the chart (the card's text fits over its button); the Moon's time trial with the Car row's reason; the
+options with every name whole. Not seen: a real mouse over the rows (the handler was driven with made-up pointer
+events), a finger on a phone, Safari.
+
 ## Not done
 
 - Safari, a real gamepad and a finger on a real phone were not seen.
-- A choose-one screen chooses on the first tap, so on a phone a card is read only after the choice.
+- The home's tiles on a phone have no card and no foot with keys: what a tile is shows at the foot only as the keys
+  or a mouse come to it.
+- A rally of another world than its own (FOREST AND HILLS on Mars) can no longer be driven; the user chose so.
 - At 2560×1080 the hub's card has room for about three lines of note under a stage's route; the other rows' notes
   were not looked at there.

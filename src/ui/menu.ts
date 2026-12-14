@@ -9,8 +9,11 @@ import { createAtlas } from './atlas.ts';
 import { drawRoute } from './route.ts';
 
 export interface MenuActions {
-  /** Row `row` was clicked: on its ◂ (−1) or its ▸ (1), or elsewhere (0). */
-  click(row: number, part: -1 | 0 | 1): void;
+  /** Row `row` was clicked: on its ◂ (−1) or its ▸ (1), or elsewhere (0); `touch`, by a finger. */
+  click(row: number, part: -1 | 0 | 1, touch: boolean): void;
+  /** A mouse's pointer came to row `row`, or to a body on the chart of the worlds. */
+  hover(row: number): void;
+  over(id: string): void;
   /** Row `row`'s slider was pressed, or dragged over, `share` of the way along it (0 to 1). */
   slide(row: number, share: number): void;
   /** A body on the chart of the worlds was clicked. */
@@ -47,7 +50,24 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
   body.append(chart, list, card);
   foot.append(choice, keys);
   el.replaceChildren(head, body, foot);
-  const atlas = createAtlas(chart, { pick: id => on.pick(id) });
+  const atlas = createAtlas(chart, { pick: id => on.pick(id), over: id => on.over(id) });
+  // a finger's tap is told from a mouse's click (a click's event says which in every browser since 2020), and while a
+  // finger is what points, the card's button is drawn in every list to choose one from
+  const byFinger = (e: Event): boolean => (e as PointerEvent).pointerType === 'touch';
+  el.addEventListener('pointerdown', e => el.classList.toggle('touch', e.pointerType === 'touch'), true);
+  // a mouse's pointer over a row moves the keys there, so that the card says what the row is before it is clicked.
+  // Only as the pointer itself moves: rows drawn again under a pointer at rest, or a list that scrolls under it, do
+  // not count, so that the keys are not taken back from where ↑ ↓ put them
+  let shown = -1, hovering = false, lastX = NaN, lastY = NaN;
+  rows.addEventListener('pointermove', e => {
+    const moved = e.clientX !== lastX || e.clientY !== lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    if (!moved || e.pointerType !== 'mouse' || sliding !== null) return;
+    const row = (e.target as HTMLElement).closest<HTMLElement>('.row'), n = row ? Number(row.dataset.row) : -1;
+    if (n < 0 || n === shown) return;
+    hovering = true;
+    try { on.hover(n); } finally { hovering = false; }
+  });
   // the card's parts: the figure holds a stage's route, which src/ui/route.ts draws in a box of its own
   const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
   const confirm = make('button', 'confirm');
@@ -87,7 +107,7 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
       // a picture behind it, darkened at the foot, where its words are
       const src = r.picture ? pictures[r.picture] ?? '' : '';
       if (src) { b.classList.add('pictured'); b.style.backgroundImage = `linear-gradient(to top, rgb(8 16 22 / 0.92), rgb(8 16 22 / 0.35) 55%, rgb(8 16 22 / 0.1)), url("${src}")`; }
-      b.addEventListener('click', () => { b.blur(); on.click(n, 0); });
+      b.addEventListener('click', e => { b.blur(); on.click(n, 0, byFinger(e)); });
       return b;
     }
     // a row that steps keeps the room of its ◂ ▸ when it is not focused, and they stand at the ends of the value's
@@ -117,7 +137,7 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
       // a press on a slider set it already (above)
       if ((e.target as HTMLElement).closest('.slider')) return;
       const step = (e.target as HTMLElement).closest('.step');
-      on.click(n, step ? (step.textContent === '◂' ? -1 : 1) : 0);
+      on.click(n, step ? (step.textContent === '◂' ? -1 : 1) : 0, byFinger(e));
     });
     return b;
   };
@@ -169,6 +189,8 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
       showCard(s.card);
       card.hidden = !s.card.title;
       confirm.textContent = s.confirm; confirm.hidden = !s.confirm;
+      confirm.classList.toggle('finger', !s.pointed);
+      shown = s.focus;
       // a rally's path: each step with its name, and its time once driven; a service and the finish are marks
       path.hidden = !s.path.length;
       path.replaceChildren(...s.path.map(p => {
@@ -192,7 +214,8 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
         if (fresh) bar.classList.add('jump');
         bar.style.transform = `translateY(${lit.offsetTop}px)`; bar.style.height = `${lit.offsetHeight}px`;
         if (fresh) { void bar.offsetWidth; bar.classList.remove('jump'); }
-        lit.scrollIntoView({ block: 'nearest' });
+        // (a row that the pointer came to is in view already, and scrolling would move another under the pointer)
+        if (!hovering) lit.scrollIntoView({ block: 'nearest' });
       }
       if (fresh) { list.scrollTop = 0; body.scrollTop = 0; lit?.scrollIntoView({ block: 'nearest' }); }
     },

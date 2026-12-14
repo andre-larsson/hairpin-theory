@@ -31,7 +31,8 @@ regroups or services (from memory, not looked up).
 
 `src/game/rally.ts`: a rally (`RALLIES`: FOREST AND HILLS, north-cut and mill-race then ridge-road and switchbacks;
 SNOW AND ICE, frost-line and col-descent then north-cut and switchbacks; each loop needs other tyres than the other)
-is driven in the world and the car chosen in the menu, its stages one after the other with one time (`rallyTime`: the
+is driven in the car chosen in the menu (and until 2026-12-14 in the world chosen there: see Rallies whose stages fix
+their own world and weather), its stages one after the other with one time (`rallyTime`: the
 stages' times with their penalties, and the lateness at service). Before each loop the driver fits a set of tyres for
 one surface (`Vehicle.fitted`: on another surface's road they grip as that surface's own tyre does, less a tenth,
 `OTHER_SURFACE`, the same rule as past a change of surface, and warm as their own compound; the pace knows; unset, the
@@ -170,7 +171,11 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
 
 - A stage of a rally is a course, and what that stage fixes whatever the menu says: its world (as that world is: no
   gravity or air of the driver's own), its weather, its hour, that it is driven the other way, or that its sprint is
-  driven. A stage given by its course's id alone is the course as the choice has it, as in the first two rallies.
+  driven. Until 2026-12-14 a stage given by its course's id alone was the course as the choice had it, as in the
+  first two rallies. Since then every stage has its world, its weather and its hour (`legOf`: what a definition
+  leaves out is Earth, a clear sky and the day), as the user chose after a review of the menu, so that the menu has
+  no row for what a rally fixes (`menu.md`, A row for each thing to choose). A rally's key no longer changes with
+  the choice's world, weather or hour (`test/choice.test.ts`).
 - `resolve(choice)` of a rally's choice runs its first stage, and `resolve(choice, leg)` that stage; the run's
   `choice` stays the rally's, so nothing that a stage fixes reaches the address or the menu's choice (before, the
   page drove each stage by writing the course into the choice's `stage`). The car is set up for the gravity of each

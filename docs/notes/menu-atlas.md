@@ -104,20 +104,58 @@ cannot be picked.
 `worldFacts(world)` gives the card: Body ("Moon of Saturn, its largest"), Distance ("150 million km from the Sun",
 "384,400 km from Earth", Titan as Saturn, "1.43 billion km from the Sun", "48.8 light-years away"), Gravity and Air
 with a bar against the most of the five (LHS 1140 b's gravity, Titan's air), By day, Ground (what the courses there
-are on, from the land's names, and what lies round them: "Dust, frost or tarmac, among rocks"), Cars (those whose
-engine runs in that air, `engineRuns`; "Every car", or "Electric only; every car under a dome") and Driving, one line:
-how fast a corner is taken against Earth, the square root of the gravity's share (a tyre holds in proportion to its
-load, and the pace goes so: cars-and-worlds.md), and then what the code and the notes say of the world:
+are on, from the land's names, and what lies round them: "Dust, frost or tarmac, among rocks"; on the card of a
+custom world only, since 2026-12-14), Cars (those whose engine runs in that air, `engineRuns`; "Every car" or
+"Electric only") and Driving, one line: how fast a corner is taken against Earth, the square root of the gravity's
+share (a tyre holds in proportion to its load, and the pace goes so: cars-and-worlds.md), and then, since 2026-12-14,
+what the driver sees and feels there (`DRIVING`; until then it said what the code does with the air, "no air for a
+wing or to cool the brakes", which the user found to be the game's workings and not the world's):
 
-- Earth: the air holds a wing down and cools the brakes; rain, fog, a low sun and night (environment.ts: notOffered,
-  the weather on Earth).
-- The Moon: no air for a wing or to cool the brakes, long jumps off the crests (a crest is a jump by the speed and
-  the gravity, stages.md), and black shade (light.ts: SURROUND_BARE, "a shade on the Moon is nearly black").
-- Mars: air a sixtieth of Earth's (environment.ts), too thin for a wing; ochre dust, and storms of it (MARS_STORM).
-- Titan: air four and a half times Earth's: much drag, and a wing pulls hard; a dim orange light (light.ts: Titan's
-  noon about a thousandth of Earth's, three parts red to one of green).
-- LHS 1140 b: the brakes run hot downhill (cars-and-worlds.md: on col-descent its hottest brake is 700 °C, past the
-  fade); snow on ice under a red star.
+- Earth: the grip and the jumps the cars were built for, and the only rain and fog (environment.ts: notOffered).
+- The Moon: crests throw the car far and it comes down slowly (stages.md: a crest is a jump by the speed and the
+  gravity); with no air a wing does nothing.
+- Mars: the air is too thin for a wing, and dust storms hide the road (MARS_STORM).
+- Titan: thick air drags on every straight and presses on a wing; the light is dim and orange (light.ts).
+- LHS 1140 b: short, hard jumps on snow, under a star that never moves.
+
+### What a world's card tells (2026-12-14)
+
+`worldAbout(world)` (`ABOUT`) is what the world is, in two or three short paragraphs under its facts: the user asked
+for "interesting facts about the planet or world" with some flavour, at more length than the rest of the menu. Each
+fact and how it was read (WebSearch on 2026-12-14, its summaries of the pages named, unless it says from memory):
+
+- Earth: nothing looked up; that only its air lets an engine run, and that rain and fog are Earth's alone, are the
+  game's (environment.ts).
+- The Moon: a day and a night of about two Earth weeks each (NASA, science.nasa.gov/moon: the Moon turns once a
+  month); no air to scatter the light (NASA's Ask an Astrophysicist, 1998), from which the black sky at noon and the
+  hard shadows follow, as the game draws them; regolith as rock broken by meteoroids (a summary of phys.org's
+  "mysterious moondust", 2006: almost half of it is glass made by meteoroids); the smell of spent gunpowder (Gene
+  Cernan and Charlie Duke, as space.com and others quote them); "three days" to reach it is Apollo's, from memory.
+- Mars: "the colour of rust" is its iron oxide, from memory; carbon dioxide, a sixtieth as dense as Earth's air
+  (environment.ts, which has where that is from); a butterscotch sky by day and blue round the Sun at sunset
+  (Viking and Pathfinder, as JPL's PIA00917 and NASA's "what does a sunset look like on Mars" give them; Curiosity's
+  blue sunset of 2015); the dust storm that covered the planet in 2018 (JPL: it had covered Mars by 20 June 2018,
+  and Opportunity was lost in it).
+- Titan: the only moon with a dense atmosphere, and its orange haze (ESA, sci.esa.int: "Science highlights from
+  Huygens: hazy Titan"); "half again Earth's pressure" is 1.45 to 1.6 bar (Wikipedia and OpenStax differ);
+  a thousandth of Earth's sunlight (the summaries of the Huygens accounts; light.ts has the same); lakes and seas of
+  liquid methane and ethane near the poles, dunes of dark organic grains about 100 m high and hundreds of
+  kilometres long round the equator, and icy bedrock (NASA's Titan facts and Cassini pages, Scientific American's
+  "The moon that would be a planet"); Huygens landed on 14 January 2005 (ESA).
+- LHS 1140 b: in Cetus, found in 2017 by MEarth (Dittmann et al., Nature; ESO's eso1712); 1.730 Earth radii and
+  5.60 Earth masses, a year of 24.737 days (Cadieux et al. 2024, as cars-and-worlds.md has them); 48.8 light-years
+  is Gaia's (above; the reports of 2017 said 40). That it keeps one face to its star is assumed (cars-and-worlds.md),
+  and the card says "is thought to". Its surface has not been seen: the card says so, then what its density points
+  to and what the climate models give (a world rich in water, ice with one open ocean under the star: Cadieux et
+  al. 2024, the press release), as likely and not as known.
+
+  Then the card says what the game has there, as it is, without the reasoning: "Where that ice meets the ocean it
+  breaks into islands of old ice under fresh snow. Low dark growths spread over them and live on the red light."
+  The user asked on 2026-12-14 whether the islands are natural or made, and left the choice open, allowing some
+  science fiction where the game needs it. Chosen: natural, and of ice. A world with a tenth or more of its mass in
+  water has no rock above its sea, so an island there can only be ice: the edge of the shell, broken up and
+  grounded. That fits the ground the game already has there (snow on ice, cars-and-worlds.md) and needs no
+  terraforming. The roads, the camps and the domes on every world are people's, which the game does not explain.
 
 A world of the driver's own (an id with -g, -a or -t in it, environment.ts: ownWorld) has no distance; its Body is
 what it is ("Earth with 25 m/s², air ×4"), and its Driving line is the corner and its air: none, under 0.1 kg/m³, more

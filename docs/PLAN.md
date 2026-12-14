@@ -147,6 +147,12 @@ What was found and measured in each is in the note named.
 - **AJ, the look.** LHS 1140 b's sea and life [look], 2026-12-14: the sea round the islands to the horizon, with
   floes and other islands, and dark mats, cushions and fronds by the road; the races as they were
   (`cars-and-worlds.md`, The sea and the life).
+- **AO.** The menu's rows, pointer and words [look], 2026-12-14, after a review that the user asked for: a row only
+  where there is something to choose (a rally fixes its worlds, weather and hours, and its screen is its briefing;
+  nothing is struck); the pointer over a row shows its card and a click chooses, a finger's first tap goes to a row;
+  a world's card tells what the world is, and no text tells of how the game was made (`menu.md`, A row for each
+  thing to choose, the pointer and the words; `menu-atlas.md`, What a world's card tells). The lab is a row of
+  Practice until AM.
 - **AK.** The driving school [look], 2026-12-14: a screen with each lesson's instructions before it starts; the first
   lesson a quarter mile (0.40 km) in 14.5 s, the second a stop in a box before the finish within 33 s (`game.md`, A
   screen for each lesson, the quarter mile and the box).

@@ -15,7 +15,7 @@ export interface Atlas { show(s: AtlasState): void }
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-export function createAtlas(el: HTMLElement, on: { pick(id: string): void }): Atlas {
+export function createAtlas(el: HTMLElement, on: { pick(id: string): void; over?(id: string): void }): Atlas {
   const make = <K extends keyof SVGElementTagNameMap>(tag: K, parent: Element, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[K] => {
     const e = document.createElementNS(SVG, tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -43,6 +43,8 @@ export function createAtlas(el: HTMLElement, on: { pick(id: string): void }): At
       g.setAttribute('role', 'button'); g.setAttribute('aria-label', b.name);
       make('circle', g, { class: 'hit', cx: b.x, cy: b.y, r: b.r + 16 });
       g.addEventListener('click', () => on.pick(b.id));
+      // a mouse's pointer over a world shows its card; a click then keeps it
+      g.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') on.over?.(b.id); });
     }
     // the sky's ring, just round the disc, a sixth of its radius wide
     if (b.sky) make('circle', g, { class: 'sky', cx: b.x, cy: b.y, r: b.r * 1.08, stroke: b.sky, 'stroke-width': b.r * 0.16 });
