@@ -2,16 +2,19 @@
 // rally or a race car has a dial for the first two, which the driver turns between corners; here they are set in the
 // menu, also over a paused run, and the car has them from the next tick. They are the page's (prefs.ts), not the
 // choice's: not in the address, and they rebuild nothing. With them, a switch that such a car has too: the turbo's
-// anti-lag, on or off.
+// anti-lag, on or off, and on when the page starts (ANTILAG_DEFAULT).
 //
-// Standard is the car as it drove before there were levels, and gives the step nothing to read, so the arithmetic is
-// the same to the last bit. The other levels are chosen, not measured. Nothing here needs a browser.
+// An aid at Standard is the car as it drove before there were levels, and gives the step nothing to read, so the
+// arithmetic is the same to the last bit. The other levels are chosen, not measured. Nothing here needs a browser.
 
 import { AID_KEYS, AID_PAD, type Options } from '../sim/physics.ts';
 
 export type AssistKey = 'abs' | 'tc' | 'steer';
 /** Each aid's level: 0 Off, 1 Low, 2 Standard, 3 High. */
-export type Assists = Record<AssistKey, number> & { /** The turbo's anti-lag: 1 on, else off. */ antilag?: number };
+export type Assists = Record<AssistKey, number> & { /** The turbo's anti-lag: 1 on, else off. */ antilag: number };
+/** The anti-lag when the page starts: on, as the user asked on 2026-12-14 ("Antilag should be on by default"); until
+ *  then it was off. */
+export const ANTILAG_DEFAULT = 1;
 export const ASSIST_KEYS: readonly AssistKey[] = ['abs', 'tc', 'steer'];
 export const ASSIST_LEVELS: readonly string[] = ['Off', 'Low', 'Standard', 'High'];
 export const STANDARD = 2;
@@ -42,9 +45,11 @@ export function assistOptions(a: Assists, turbo = true): Pick<Options, 'aid' | '
   };
 }
 
-/** "Standard", or what is not: "ABS Low · TC Off". */
+/** "Standard", or what is not as the page starts: "ABS Low · TC Off", "TC Off · Anti-lag off". A best time kept before
+ *  2026-12-14 says "Anti-lag" where it was on, and "Standard" with it off, as the page started then. */
 export function assistText(a: Assists, turbo = true): string {
-  const said = [...ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD).map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`), ...(a.antilag === 1 && turbo ? ['Anti-lag'] : [])];
+  const lag = a.antilag === 1 ? 1 : 0;
+  const said = [...ASSIST_KEYS.filter(k => level(a[k]) !== STANDARD).map(k => `${ASSIST_SHORT[k]} ${ASSIST_LEVELS[level(a[k])]}`), ...(turbo && lag !== ANTILAG_DEFAULT ? [lag ? 'Anti-lag' : 'Anti-lag off'] : [])];
   return said.length ? said.join(' · ') : 'Standard';
 }
 

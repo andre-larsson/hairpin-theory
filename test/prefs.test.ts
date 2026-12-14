@@ -17,7 +17,7 @@ test('the field of view and the shake are kept and read back at each step, under
   FOV_STEPS.forEach((x, i) => { if (i) assert.equal(x - FOV_STEPS[i - 1]!, 1); });
   for (const old of [-20, -15, -10, -5, 0, 5, 10, 15, 20]) assert.ok(FOV_STEPS.includes(old), `${old}°`);
   assert.deepEqual(SHAKE_STEPS, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5]);
-  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, rumble: 1, abs: 2, tc: 2, steer: 2, antilag: 0, voice: 1, sounds: 1, duck: 0.5, calls: 0 });
+  assert.deepEqual(DEFAULT_PREFS, { fov: 0, shake: 1, rumble: 1, abs: 2, tc: 2, steer: 2, antilag: 1, voice: 1, sounds: 1, duck: 0.5, calls: 0 });
   assert.deepEqual(RUMBLE_STEPS, [0, 0.25, 0.5, 0.75, 1]);
   const every: Prefs[] = FOV_STEPS.flatMap(fov => SHAKE_STEPS.flatMap(shake => RUMBLE_STEPS.map(rumble => ({ ...DEFAULT_PREFS, fov, shake, rumble }))));
   for (const p of every) {
@@ -49,8 +49,14 @@ test('with no store, nothing kept, or what is kept not a step, each setting is a
   assert.deepEqual(loadPrefs(holding('{"rumble":0}')), { ...DEFAULT_PREFS, fov: 0, shake: 1, rumble: 0 });
   // each aid at its level, on its own; a level that is none of them is Standard
   for (const k of ['abs', 'tc', 'steer'] as const) for (const x of [0, 1, 2, 3]) assert.deepEqual(loadPrefs(holding(JSON.stringify({ [k]: x }))), { ...DEFAULT_PREFS, [k]: x });
-  assert.deepEqual(loadPrefs(holding('{"antilag":1}')), { ...DEFAULT_PREFS, antilag: 1 });
-  for (const bad of ['{"abs":4}', '{"tc":-1}', '{"steer":1.5}', '{"abs":"0"}', '{"antilag":2}', '{"antilag":true}']) assert.deepEqual(loadPrefs(holding(bad)), DEFAULT_PREFS, bad);
+  // the anti-lag starts on since 2026-12-14 (the user): a store from before then (no `v`) held it off whether chosen or
+  // not, and is read as on; one kept since says what was chosen; saved and read back, each is as it was
+  assert.equal(DEFAULT_PREFS.antilag, 1);
+  for (const old of ['{"antilag":0}', '{"antilag":1}', '{"fov":10,"antilag":0,"v":1}']) assert.equal(loadPrefs(holding(old)).antilag, 1, old);
+  assert.deepEqual(loadPrefs(holding('{"fov":10,"tc":0,"antilag":0}')), { ...DEFAULT_PREFS, fov: 10, tc: 0, antilag: 1 });
+  assert.equal(loadPrefs(holding('{"antilag":0,"v":2}')).antilag, 0); assert.equal(loadPrefs(holding('{"antilag":1,"v":2}')).antilag, 1);
+  for (const x of [0, 1]) { const st = memory(); savePrefs(st, { ...DEFAULT_PREFS, antilag: x }); assert.equal(JSON.parse(st.kept.get('hairpin-theory/prefs')!).v, 2); assert.equal(loadPrefs(st).antilag, x); }
+  for (const bad of ['{"abs":4}', '{"tc":-1}', '{"steer":1.5}', '{"abs":"0"}', '{"antilag":2,"v":2}', '{"antilag":true,"v":2}', '{"antilag":0,"v":"2"}']) assert.deepEqual(loadPrefs(holding(bad)), DEFAULT_PREFS, bad);
   // the sound's levels and the calls, each at its step on its own; a store from before they were kept has none
   for (const [k, steps] of [['voice', LEVEL_STEPS], ['sounds', LEVEL_STEPS], ['duck', DUCK_STEPS], ['calls', CALL_STEPS]] as const) {
     for (const x of steps) {

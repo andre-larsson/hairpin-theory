@@ -878,8 +878,10 @@ Not done:
 ## Anti-lag
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, D): a switch for the car that has a turbo (the
-four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as the car is built. `ANTILAG` in
-`physics.ts`, `Options.antilag`.
+four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo. `ANTILAG` in `physics.ts`, `Options.antilag`.
+It is on when the page starts since 2026-12-14, as the user asked ("Antilag should be on by default"), and was off
+until then (`ANTILAG_DEFAULT` in `assists.ts`; how the settings kept before are read, `game.md`, The driver's aids at
+their levels).
 
 - The turbo as it was: the boost goes to the throttle times how far the revs are from 2000 to 3800 rpm, up at 3.5 a
   second and down at 8, and the engine gives 1 − turbo + turbo × boost of its torque. So after a lift the boost is
@@ -902,10 +904,12 @@ four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as th
   log of a real engine was found that shows a dip with each bang (two searches, 2026-12-12); an ECU aims anti-lag at a
   boost target of its own, which it holds, and the turbine is driven by every late-fired stroke, not only by the bangs
   that are heard, with the rotor's inertia between. So by reasoning, not by a reading, the boost holds through the gaps.
-- Off, the step reads the expressions it read before, so the reference holds and `BEST_VERSION` stays. A best time
-  is not kept apart for it: since the user's decision of 2026-12-11 there is one for each course, world and car
-  whatever the aids and the anti-lag, and it says what it was set with, "Anti-lag" among them (`Best.aids`; `game.md`,
-  The driver's aids at their levels). Moving it to the setup is `docs/PLAN.md`, AP.
+- Off, the step reads the expressions it read before, so the reference holds and `BEST_VERSION` stays; the reference
+  and `?check` are driven with it off, as they were, and so is `tools/drive.ts` without `--antilag`. Starting on
+  changes no physics, so `BEST_VERSION` stays for that too. A best time is not kept apart for it: since the user's
+  decision of 2026-12-11 there is one for each course, world and car whatever the aids and the anti-lag, and it says
+  what it was set with, "Anti-lag off" among them since 2026-12-14 ("Anti-lag" where it was on, before; `Best.aids`;
+  `game.md`, The driver's aids at their levels). Moving it to the setup is `docs/PLAN.md`, AP.
 - Measured on 2026-12-11 in Node, before the limit of 3 s (the 1 s lift below is the same with it; the whole stages
   were not driven again, at the user's word), the four-wheel-drive car on RIDGE ROAD: 4 s flat out, 1 s off the throttle, 1 s on
   it. Without: the boost 0 after the lift, the lift cost 0.54 m/s, the second after it gave 3.48 m/s. With: the
@@ -923,5 +927,6 @@ four-wheel-drive car, `turbo` 0.4), on the Assists screen under Turbo, off as th
   0.09 s after a lift, so a car without it never bangs and the reference has no bang in it. Since the limit of 3 s,
   a lift has bangs for 3 s at most.
 - Not followed: what anti-lag costs a real engine, the heat in the manifold and the turbine and the fuel; nothing
-  here follows an exhaust's heat or a tank. The pace does not know it, so the rivals drive without.
+  here follows an exhaust's heat or a tank. The pace does not know it, so the rivals drive without; since it starts
+  on, a driver in the four-wheel-drive car has about half a percent on them that the driver had to choose before.
 

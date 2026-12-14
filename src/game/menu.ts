@@ -41,7 +41,7 @@ import {
   firstCourse, legLine, legMore, rallyRuns, practises, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
-import { ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
+import { ANTILAG_DEFAULT, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
 import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
@@ -1015,7 +1015,7 @@ function assistLines(s: MenuState): Line[] {
       step: d => to(k, ASSIST_STEPS[ASSIST_STEPS.indexOf(s.prefs[k]) + d]), enter: done, note: ASSIST_NOTES[k],
     })),
     ...(turbo ? [line({
-      id: 'antilag', label: 'Anti-lag', value: lag ? 'On' : 'Off', group: 'Turbo', gauge: { steps: 2, at: lag ? 1 : 0, built: 0 },
+      id: 'antilag', label: 'Anti-lag', value: lag ? 'On' : 'Off', group: 'Turbo', gauge: { steps: 2, at: lag ? 1 : 0, built: ANTILAG_DEFAULT },
       step: d => d > 0 === lag ? null : { ...s, prefs: { ...s.prefs, antilag: lag ? 0 : 1 } }, enter: done, note: ANTILAG_NOTE,
     })] : []),
     line({ id: 'done', label: 'Done', action: true, enter: done, note: '' }),

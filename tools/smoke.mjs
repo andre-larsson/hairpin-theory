@@ -290,7 +290,8 @@ try {
     const lag = await until('4 for the anti-lag', async () => { const m = await aid(); return /^Anti-lag · /.test(m) && m; }, 40);
     await press('Digit4', 52);
     const lagOff = await until('4 again', async () => { const m = await aid(); return /^Anti-lag · /.test(m) && m !== lag && m; }, 40);
-    if (lag !== 'Anti-lag · On' || lagOff !== 'Anti-lag · Off') problems.push(`the anti-lag while driving is not as it should be: "${lag}", "${lagOff}"`);
+    // it starts on (the user, 2026-12-14): 4 turns it off, and 4 again on
+    if (lag !== 'Anti-lag · Off' || lagOff !== 'Anti-lag · On') problems.push(`the anti-lag while driving is not as it should be: "${lag}", "${lagOff}"`);
     console.log(`aids   driving, 2: "${said}", then ${round.join(', ')}; 4: "${lag}", "${lagOff}"`);
     // the cameras' field of view and shake, the options' rows, over the run: → → makes the view 2° wider, and the
     // mouse pressed on its slider a quarter of the way along and dragged to three quarters 10° wider, which the
@@ -313,29 +314,29 @@ try {
     const shaken = await until('← on the camera\'s shake', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'shake')?.value === '75%' && m; }, 20);
     await snap('options');
     const kept = await evaluate(`localStorage.getItem('hairpin-theory/prefs')`);
-    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":0,"voice":1,"sounds":1,"duck":0.5,"calls":0}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
+    if (kept !== '{"fov":10,"shake":0.75,"rumble":1,"abs":2,"tc":2,"steer":2,"antilag":1,"voice":1,"sounds":1,"duck":0.5,"calls":0,"v":2}' || shaken.footer !== foot || await evaluate('location.search') !== search) problems.push(`the cameras' settings are not kept apart from the choice: ${kept}; "${shaken.footer}"`);
     console.log(`camera the field of view set to 62° with → →, then to ${shaken.rows.find(r => r.id === 'fov').value} on its slider with the mouse over the run (the picture from ${fov}° to ${wider}° high), the shake to ${shaken.rows.find(r => r.id === 'shake').value}, kept as ${kept}; the choice as it was`);
     // the driver's aids, over the run: the traction control off, which the car behind the menu has at once, and
     // which is said on the hub; then back to Standard, which gives the step nothing
     await focusOn('assists'); await keysIn('Enter');
     const aidRows = await until('the assists', async () => { const m = await menu(); return m?.id === 'assists' && m; }, 20);
-    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,antilag,done' || aidRows.rows[3].value !== 'Off' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
+    if (aidRows.rows.map(r => r.id).join() !== 'abs,tc,steer,antilag,done' || aidRows.rows[3].value !== 'On' || aidRows.rows.slice(0, 3).some(r => r.value !== 'Standard' || r.gauge?.at !== 2)) problems.push('the assists are not as they should be: ' + JSON.stringify(aidRows));
     await focusOn('tc'); await keysIn('ArrowLeft', 'ArrowLeft');
     await until('the traction control off', async () => (await menu())?.rows.find(r => r.id === 'tc')?.value === 'Off', 20);
     const given = await evaluate('JSON.stringify(window.hairpin.race().opt)');
-    if (given !== '{"aids":true,"auto":true,"tc":0}') problems.push('the car behind the menu does not have the traction control off: ' + given);
+    if (given !== '{"aids":true,"auto":true,"tc":0,"antilag":true}') problems.push('the car behind the menu does not have the traction control off: ' + given);
     await keysIn('Escape');
     const onHub = await until('the pause', async () => { const m = await menu(); return m?.id === 'pause' && m.rows.find(r => r.id === 'assists')?.value; }, 20);
     if (onHub !== 'TC Off') problems.push('the pause does not say which aid is off: ' + onHub);
-    // the anti-lag of the turbo, which this car has: on, and off again
-    await keysIn('Enter'); await focusOn('antilag'); await keysIn('ArrowRight');
-    await until('the anti-lag on', async () => (await menu())?.rows.find(r => r.id === 'antilag')?.value === 'On', 20);
+    // the anti-lag of the turbo, which this car has: on as the page starts, off, and on again
+    await keysIn('Enter'); await focusOn('antilag'); await keysIn('ArrowLeft');
+    await until('the anti-lag off', async () => (await menu())?.rows.find(r => r.id === 'antilag')?.value === 'Off', 20);
     const lagging = await evaluate('JSON.stringify(window.hairpin.race().opt)');
-    if (lagging !== '{"aids":true,"auto":true,"tc":0,"antilag":true}') problems.push('the car behind the menu does not have the anti-lag on: ' + lagging);
-    await keysIn('ArrowLeft'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
+    if (lagging !== '{"aids":true,"auto":true,"tc":0}') problems.push('the car behind the menu does not have the anti-lag off: ' + lagging);
+    await keysIn('ArrowRight'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
     await until('the pause', async () => (await menu())?.id === 'pause', 20);
     const standard = await evaluate('JSON.stringify(window.hairpin.race().opt)');
-    if (standard !== '{"aids":true,"auto":true}') problems.push('at Standard the step is given more than before: ' + standard);
+    if (standard !== '{"aids":true,"auto":true,"antilag":true}') problems.push('at Standard, with the anti-lag on, the step is given other than that: ' + standard);
     console.log(`aids   ${aidRows.rows.slice(0, 3).map(r => r.label).join(', ')}; the traction control off over the run: the step given ${given}, the pause "${onHub}"; back at Standard: ${standard}`);
     // a sprint: Length on the Stage screen; the footer and the stage's row say its name and its length; put back
     await focusOn('stage'); await keysIn('Enter');

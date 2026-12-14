@@ -8,15 +8,16 @@ import { STAGES } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { BANGS, bangStep, createBangs } from '../src/game/bangs.ts';
-import { ABS_SLIP, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
+import { ABS_SLIP, ANTILAG_DEFAULT, ASSIST_LEVELS, STANDARD, STEER_SHARE, TC_SLIP, assistOptions, assistText, type Assists } from '../src/game/assists.ts';
 
 const STEP = 1 / 60, tarmac = generateStage(STAGES.find(d => d.surface === 'tarmac')!);
-const at = (a: Partial<Assists>): Assists => ({ abs: STANDARD, tc: STANDARD, steer: STANDARD, ...a });
+/** The aids at Standard but for `a`, and the anti-lag off, as the car drove before there were levels. */
+const at = (a: Partial<Assists>): Assists => ({ abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0, ...a });
 const opt = (a: Partial<Assists>): Options => ({ aids: true, auto: true, ...assistOptions(at(a)) });
 
 test('Standard gives the step nothing, so it does what it did; each other level gives its share, and its own key and words', () => {
   assert.deepEqual(assistOptions(at({})), {});
-  assert.equal(assistText(at({})), 'Standard');
+  assert.equal(assistText({ ...at({}), antilag: 1 }), 'Standard'); assert.equal(assistText(at({}), false), 'Standard');
   assert.deepEqual(ASSIST_LEVELS, ['Off', 'Low', 'Standard', 'High']);
   assert.deepEqual(assistOptions(at({ abs: 0 })), { abs: 0 });
   assert.deepEqual(assistOptions(at({ tc: 1 })), { tc: TC_SLIP[1] });
@@ -25,16 +26,19 @@ test('Standard gives the step nothing, so it does what it did; each other level 
   for (const t of [ABS_SLIP, TC_SLIP]) { assert.equal(t[0], 0); assert.equal(t[STANDARD], 1); assert.ok(t[1]! > 1 && t[3]! < 1 && t[3]! > 0); }
   assert.deepEqual([...STEER_SHARE], [0, 0.5, 1, 1.5]);
   // a level that is none of them is Standard
-  assert.deepEqual(assistOptions({ abs: 7, tc: -1, steer: 1.5 }), {});
+  assert.deepEqual(assistOptions({ abs: 7, tc: -1, steer: 1.5, antilag: 0 }), {});
   // every setting says what is not Standard, each in words of its own (a best time is noted with them)
   const said = new Set<string>();
-  for (const abs of [0, 1, 2, 3]) for (const tc of [0, 1, 2, 3]) for (const steer of [0, 1, 2, 3]) said.add(assistText({ abs, tc, steer }));
+  for (const abs of [0, 1, 2, 3]) for (const tc of [0, 1, 2, 3]) for (const steer of [0, 1, 2, 3]) said.add(assistText({ abs, tc, steer, antilag: ANTILAG_DEFAULT }));
   assert.equal(said.size, 64);
-  assert.equal(assistText({ abs: 1, tc: 0, steer: 2 }), 'ABS Low · TC Off');
-  // the anti-lag: only on, and only in a car with a turbo, is it given, said and in the key
+  assert.equal(assistText({ abs: 1, tc: 0, steer: 2, antilag: 1 }), 'ABS Low · TC Off');
+  // the anti-lag: only on, and only in a car with a turbo, is it given; it starts on (the user, 2026-12-14), so it is
+  // said, and in a best time's key, only where it is off in a car with a turbo
+  assert.equal(ANTILAG_DEFAULT, 1);
   assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }), { antilag: true });
   assert.deepEqual(assistOptions({ ...at({}), antilag: 1 }, false), {}); assert.deepEqual(assistOptions({ ...at({}), antilag: 0 }), {});
-  assert.equal(assistText({ ...at({ tc: 0 }), antilag: 1 }), 'TC Off · Anti-lag'); assert.equal(assistText({ ...at({}), antilag: 1 }, false), 'Standard');
+  assert.equal(assistText({ ...at({ tc: 0 }), antilag: 1 }), 'TC Off'); assert.equal(assistText(at({ tc: 0 })), 'TC Off · Anti-lag off');
+  assert.equal(assistText(at({})), 'Anti-lag off'); assert.equal(assistText({ ...at({}), antilag: 1 }, false), 'Standard');
 });
 
 /** A car at rest at the start of the tarmac stage. */
@@ -170,8 +174,8 @@ test('an aid set while driving goes a level at a time and stops at Off and High;
   // the panel: the three aids by name with their levels, the anti-lag only with a turbo, and one row lit
   const shown = aidPanel({ abs: 0, tc: 1, steer: 3, antilag: 1 }, true, 1);
   assert.deepEqual(shown, [{ label: 'Anti-lock', value: 'Off', on: false }, { label: 'Traction', value: 'Low', on: true }, { label: 'Steering', value: 'High', on: false }, { label: 'Anti-lag', value: 'On', on: false }]);
-  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2 }, false, 0).map(r => r.label + ' ' + r.value + (r.on ? '*' : '')), ['Anti-lock Standard*', 'Traction Standard', 'Steering Standard']);
-  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2 }, true, 3).filter(r => r.on).map(r => r.label + ' ' + r.value), ['Anti-lag Off']);
+  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2, antilag: 0 }, false, 0).map(r => r.label + ' ' + r.value + (r.on ? '*' : '')), ['Anti-lock Standard*', 'Traction Standard', 'Steering Standard']);
+  assert.deepEqual(aidPanel({ abs: 2, tc: 2, steer: 2, antilag: 0 }, true, 3).filter(r => r.on).map(r => r.label + ' ' + r.value), ['Anti-lag Off']);
   const a: Assists = { abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0 };
   // up from Standard is High, and High again stays; down goes Low, Off, Off; the other aids are as they were
   assert.deepEqual(stepAssist(a, 'tc', 1), { ...a, tc: 3 }); assert.deepEqual(stepAssist({ ...a, tc: 3 }, 'tc', 1), { ...a, tc: 3 });

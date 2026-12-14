@@ -292,7 +292,8 @@ chosen; a flash, as such flames are seen on film, from memory). The page hands t
 frame's events (`bangOf`), from the run or from a replay's record. Seen in headless Chrome on 2026-12-12 with the
 boost and the throttle held as anti-lag holds them: from behind on the right, the flame out of the pipe in two
 frames of three; from the chase camera, before the glow, hardly anything, and with it a yellow flash at the pipe, low
-in the picture by the rev counter's right end. Anti-lag is off as built (4, or the assists' Turbo row, turns it on). Not
+in the picture by the rev counter's right end. Anti-lag is on as the page starts since 2026-12-14, and was off before
+(4, or the assists' Turbo row, turns it off and on). Not
 seen: at night, in a replay, in a race with anti-lag set from the menu.
 
 ## Sound

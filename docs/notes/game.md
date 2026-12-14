@@ -152,14 +152,20 @@ around the racing).
 - Best times: one for each course, world and car whatever the aids, as the user decided on 2026-12-11 (before, each
   combination of levels had a key of its own, `|aids:…`, and a run in which a level changed kept none; times kept
   under such keys are no longer read, and those at Standard are where they were). A best time holds the aids it was
-  set with as the page writes them (`Best.aids`: "Standard", "TC Off · Anti-lag", or "changed on the way" for a run
-  or a rally in which a level changed after it began), a card in the menu says them under the time ("Set with"),
+  set with as the page writes them (`Best.aids`: "Standard", "TC Off · Anti-lag off", or "changed on the way" for a
+  run or a rally in which a level changed after it began), a card in the menu says them under the time ("Set with"),
   and a finish that does not beat a best set with other aids says which. So there is one ghost too, the best run's.
-  A time from before has no aids to say.
+  A time from before has no aids to say. "Standard" is what the page starts with: since 2026-12-14 that has the
+  anti-lag on, and a car with a turbo says "Anti-lag off" where it is off; a time kept before then says "Standard"
+  with it off and "Anti-lag" with it on, and is left as it was written.
 - `?aids=0` still takes every aid away, and `?aid=` is over the steering help's level; both keep no best time.
 - Seen in headless Chrome at 1280×720: the screen with its three gauges and the card; the smoke sets the traction
   control off over a run and reads what the step is given. Not driven by hand at any level but Standard.
 - On the same screen, under Turbo: the anti-lag, on or off, struck out for a car with no turbo (driving.md: Anti-lag).
+  It starts on since 2026-12-14, as the user asked; it started off before. The page keeps every setting whenever one
+  changes, so a store from before held the anti-lag off whether the driver chose it or not: the store has a version
+  since then (`v` 2 in `hairpin-theory/prefs`), and one with none is read with the anti-lag on and the rest as kept
+  (`test/prefs.test.ts`). A driver who had turned it off before has it on once more.
 - Not done: the brakes' balance and the differentials on the same screen (they are in the setup, which a run is built
   with); a key or a button that changes a level without the menu; the level on the HUD.
 
