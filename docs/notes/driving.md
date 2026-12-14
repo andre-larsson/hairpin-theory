@@ -307,7 +307,8 @@ R = 0.31 m. The front wheels lead going forward and the rear ones backing; a whe
 as it slides across it. That force is the snow's momentum, so it does not go with the gravity; the rolling resistance
 does. The cars' bodies clear the snow (29 to 32 cm over the ground at rest, against 10 cm of snow left over the rut's
 floor), so nothing ploughs under them. Not followed: snow deeper than the body clears, which would beach a car, the
-snow thrown up by the tyres as a sight, and a snowbank of the plough's harder snow.
+snow thrown up by the tyres as a sight, and a snowbank of the plough's harder snow. (Until the next paragraph: since
+then the snow is 37 cm, the wheels sink into it, and the body ploughs it.)
 
 Measured on the pad, full throttle with the aids and no bumps, km/h at 60 s: on Earth the four-wheel-drive car 94, the
 rear-wheel-drive 32, the front-wheel-drive 47, the electric 100; on LHS 1140 b the electric 137, where its grip, 1.87
@@ -325,6 +326,53 @@ stayed in first, and meets the gate's post at 3.0 m/s where it met it at 10.7. `
 `test/soil.test.ts` holds a car rolling in neutral in the deep snow, forward and backing, on Earth and on LHS 1140 b,
 to its rolling resistance and ρ b z² v² / (2R) at the two wheels that lead (to 3%); with the plough at every wheel it
 failed, and with a rut 10% deeper.
+
+Sinking in (2026-12-14, later, as the user asked: "make the cars sink the actual distance into the snow ... Maybe also
+make the snow deeper"). Until then a wheel rode on the snow's top, as the picture showed it, while the plough reckoned
+with a rut under it. Now the deep snow is 37 cm (chosen: the deepest of Richmond's tests), its rut h (1 − ρ / ρf) =
+22 cm, and a wheel sinks that far into it whatever its load (`DeepSnow.rut` in `stage.ts`, through the wheel's `sink`,
+as on a soil, so the picture and the replay show it as they show a soil's): in as it rolls, over about a tyre's
+radius, and out of it the same way where it rolls onto firmer ground (it leaves a soil's rut at once, as before). The
+rut's end is not a step that pushes the wheel back. The rolling resistance is the deep-snow tyre's `rr`, now 0.16:
+Richmond's equation 4 with the tyre's arc in 22 cm of snow, 0.39 to 0.40 m, holds a leading wheel by 840 to 850 N,
+and with a trailing wheel's 0.017 of its load that is 0.14 to 0.18 of the four cars' weight. The plough at a leading
+wheel goes with z²: 3.2 N per (m/s)² where it was 1.45.
+
+The bodies clear the snow at rest by 9.5 cm (the electric car by 6.5) over the wheels sunk 22 cm, and reach it as they
+pitch and over bumps. A point of the body in deep snow meets the rut's floor as ground (it presses the snow under it as
+a wheel does), and over that floor, where it leads (it is ahead of the centre of mass in the way the car goes), it is
+held back by (e + ρ v²) w p v / (v + 0.1): p how deep it is in the snow, w = 0.8 m of the body's width that it stands
+for (chosen), e = 19 kJ/m³ the work to press a cubic metre of the snow (Richmond's equation 4 for a wheel of 0.31 m,
+over the section b z it presses), ρ v² the momentum of the snow it sets moving at its own speed, and 0.1 m/s so that
+the snow does not push a car that stands (chosen). From 8 m/s with its lowest points 12 cm in the snow, the
+four-wheel-drive car slows at 0.8 g and its nose comes down onto the rut's floor in 0.4 s. The body's points are its
+corners: a belly between the wheels is not followed.
+
+On the pad at full throttle with the aids and no bumps, km/h at 30 s (before, at 60 s): on Earth the four-wheel-drive
+car 53 (94), the front-wheel-drive 15 and still gaining (47), the electric 61 (100), the rear-wheel-drive 3 (32); on
+LHS 1140 b the electric 85 (137). The rear-wheel-drive car's rear tyres grip 0.32 of their load, 0.15 of its weight,
+less than the snow holds, so it does not get through 37 cm of snow on the level. Up a slope steeper than about 0.16 no
+car gets through: the snow takes 0.16 of the weight and the tyres grip 0.32.
+
+With `node tools/drive.ts` on FROST LINE both ways on Earth and on every course of LHS 1140 b, before and after: the
+autopilot the same in 21 of 22 races (COL DESCENT on LHS 1140 b 1.096 of the pace to 1.103). The driver with keys,
+who leaves the road, the same in 12 of 22, quicker in 2 and slower in 8. Quicker: FROST LINE the other way, where it
+had reached the trees, the front-wheel-drive car 1.544 with three resets to 1.217 with none, the electric 2.117 with
+eight, wrecked, to 1.206 with none. Slower: on Earth FROST LINE the four-wheel-drive car the other way 1.178 to 1.270
+with a reset, the rear-wheel-drive 1.182 to 1.278 with a reset, the front-wheel-drive 1.182 to 1.193, the electric
+1.178 to 1.322 with a reset; on LHS 1140 b the electric on NORTH CUT 1.171 to 1.633 with a reset, FROST LINE 1.169 to
+1.326 with a reset, RIDGE ROAD 1.150 to 1.205, MILL RACE 1.171 to 1.181. On NORTH CUT it left the road 5 m to the side, on a slope of 0.15 to
+0.33 along its way, and crawled on at 1 to 3 m/s for 80 s, its wheels spinning, before it stood for the 4 s after
+which this driver presses R; a player would press it sooner. The reference changed in frost-line's three short runs
+that leave the road, as before (post, keys and keys-no-aids): in post the car stays in first gear in the snow and meets
+the gate's post at 3.4 m/s where it met it at 3.0. `BEST_VERSION` v23. `test/soil.test.ts` holds a car standing in
+deep snow on Earth and LHS 1140 b to the rut's depth (its contact points, and the car lower by that than on firm
+snow), its wheels climbing out over a few ticks, and a car whose lowest points reach into the snow to the body's law,
+forward and backing (4%); with the following points ploughing too, with no strength or 15% more, with a rut 5% deeper,
+or climbing out at once, one of them failed.
+
+Not followed: a road cut down into the snow, with snowbanks beside it (here the snow's top is the land's, level with
+the road); the snow thrown up by the tyres as a sight; the rut's walls in the picture, which a mark only darkens.
 
 ## Tyres and energy
 

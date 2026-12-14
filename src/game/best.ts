@@ -58,7 +58,9 @@ export interface BestTimes {
 // v22: deep snow holds a car by its load and by the snow its leading wheels set moving, where it held each wheel by
 // 260 N per m/s (2026-12-14, as the user asked): off a snow course's road, and off every road on LHS 1140 b, a car is
 // no longer held under 9 km/h.
-export const BEST_VERSION = 'v22';
+// v23: deep snow is 37 cm where it was 25, a wheel sinks 22 cm into it where it rode on its top, and the body ploughs it
+// where it reaches it (2026-12-14, as the user asked): off a snow course's road a car is slower, and can stick.
+export const BEST_VERSION = 'v23';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

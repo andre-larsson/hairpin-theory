@@ -88,14 +88,14 @@ test('the ring keeps the last quads and says which were written, across its end'
   clearTracks(t); assert.deepEqual(takeFresh(t), [[0, MAX_MARKS]]);
 });
 
-test('on a soil a wheel leaves a rut: its mark as dark as the rut is deep, laid over the rut at the ground\'s top', () => {
-  // the mark, written out again: at least MARK.rut times the depth over RUT_DEEP, all of it from RUT_DEEP down; on
-  // other ground the depth changes nothing
-  const roll = MARK.gravel * MARK.rolling;
-  for (const rut of [0, 0.01, 0.03, RUT_DEEP, 0.15]) {
+test('on a soil and in deep snow a wheel leaves a rut: its mark as dark as the rut is deep, laid over the rut at the ground\'s top', () => {
+  // the mark, written out again: at least MARK.rut times the depth over RUT_DEEP, all of it from RUT_DEEP down
+  const roll = MARK.gravel * MARK.rolling, snow = MARK.snow * MARK.rolling;
+  for (const rut of [0, 0.01, 0.03, RUT_DEEP, 0.15, 0.22]) {
     assert.equal(markOf('gravel', true, 0, 1, false, rut), Math.max(roll, MARK.rut * Math.min(1, rut / RUT_DEEP)), `${rut} m`);
-    assert.equal(markOf('gravel', false, 0, 1, false, rut), roll);
+    assert.equal(markOf('deepsnow', false, 0, 1, false, rut), Math.max(snow, MARK.rut * Math.min(1, rut / RUT_DEEP)), `${rut} m of snow`);
   }
+  assert.equal(markOf('gravel', false, 0, 1, false, 0), roll, 'no rut, no more than a rolling mark');
   assert.equal(markOf('gravel', true, 8, 1, false, 0.03), Math.max(MARK.gravel, MARK.rut / 2), 'a slide marks it as before');
   // a car whose wheels have sunk 4 cm into the Moon's soil, moved along by hand: each quad's far end is the contact
   // point moved up the car's axis by the mark's lift and the rut's depth

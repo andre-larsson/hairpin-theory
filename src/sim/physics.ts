@@ -110,8 +110,8 @@ export interface Car {
   /** What else is broken, part by part (see "damage"). It stays through a reset, as the damage does. */
   parts: Parts;
   s: number; d: number; hint: number; zone: number; speed: number; speedF: number; slide: number; spin: number; air: number; onGround: number;
-  /** How many points of the body were in the ground in the last substep. */
-  bodyOnGround: number;
+  /** How many points of the body were in the ground in the last substep, and how many ploughed deep snow. */
+  bodyOnGround: number; bodyInSnow: number;
   /** The temperature of the front motor and of the rear motor, K: the world's where the car has no such motor. */
   motorTemp: [front: number, rear: number];
   /** What the battery holds, J: 0 where the vehicle has none. It stays through a reset, as the parts do. */
@@ -177,6 +177,13 @@ const AID_STRAIGHT = 0.1;  // of full steering, below which the brake aid lets t
 // scale: that damper is stiffer under more gravity) the tread builds the force as fast as at that speed, within 0.03 s,
 // and the car rocks about as it did.
 const RELAX_FLOOR = 10;
+/** A wheel that climbs out of a rut in deep snow is out of it this near its top, m. */
+const SINK_GONE = 1e-4;
+/** The width of the body that each of its points stands for as it ploughs deep snow, m: half a car's (chosen). */
+const HULL_WIDTH = 0.8;
+/** A point of the body that ploughs deep snow is held by the snow's strength in full from well over this speed, m/s, and
+ *  not at rest, so that the snow does not push a car that stands (chosen). */
+const HULL_SNOW_SLOW = 0.1;
 // The heap: a tyre that slides over loose ground pushes it up in front of itself (GroundZone.heap). The heap builds as
 // the tyre's patch slides forward or sideways over the ground, and is left behind as the tread rolls on: of the patch's
 // motion over the ground, sliding and rolling, take the share that slides; the heap comes to the fourth power of it,
@@ -242,7 +249,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0, absOn: false, tcOn: false,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
-    s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0,
+    s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
     motorTemp: [env.temperature, env.temperature],
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
@@ -675,14 +682,19 @@ function carSub(c: Car, dt: number, opt: Options): void {
       let t = top > 0 ? meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, 0, 0, top) : top === top ? 0 : Infinity;
       if (t === 0) _felt = top;
       // soft ground: the wheel sinks by its load (that of the last substep), and sinks in as it rolls over the tyre's
-      // radius, as the tread relaxes; it does not sink into any other. The ground it feels is lower by that, so the
-      // line comes into it further down.
-      const soil = t < reach ? c.ground[_g.zone]!.soil : undefined;
-      if (soil) {
-        const rolled = dt * Math.max(Math.hypot(V[0], V[1], V[2]), RELAX_FLOOR * c.speedScale) / sp.R;
-        w.sink += (sinkage(soil, c.env.gravity, w.load, 2 * sp.R, TREAD) - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
-        if (_felt + w.sink > 0) t = meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, w.sink, t, _felt + w.sink);
+      // radius, as the tread relaxes. Deep snow it presses to its rut's floor whatever its load (stage.ts, DEEP_SNOW),
+      // and sinks in as it rolls; on firmer ground it climbs out of that rut as it rolls on (the rut's end is not a step
+      // that pushes it back), where it leaves a soil's at once. It does not sink into any other. The ground it feels is
+      // lower by that, so the line comes into it further down.
+      const here = t < reach ? c.ground[_g.zone]! : undefined, soil = here?.soil;
+      const rolled = dt * Math.max(Math.hypot(V[0], V[1], V[2]), RELAX_FLOOR * c.speedScale) / sp.R;
+      if (soil) w.sink += (sinkage(soil, c.env.gravity, w.load, 2 * sp.R, TREAD) - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
+      else if (here && (here.deep || (w.sink > 0 && !c.ground[w.zone]!.soil))) {
+        const rut = here.deep ? here.deep.rut : 0;
+        w.sink += (rut - w.sink) * Math.min(1, rolled / (1 + rolled / 2));
+        if (!rut && w.sink < SINK_GONE) w.sink = 0;
       } else w.sink = 0;
+      if ((soil || w.sink > 0) && _felt + w.sink > 0) t = meetGround(c, wx, wy, wz, ux, uy, uz, lean, steep, reach, near, w.sink, t, _felt + w.sink);
       if (!(t < reach)) { w.hint = near; w.zone = nearZone; }      // the end of its reach is above the ground
       else {
         const zone = _g.zone, ground = c.ground[zone]!, under = _uf, gx = wx - ux * t, gz = wz - uz * t;
@@ -693,7 +705,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         if (under && under.dipSlope) { nx -= under.dipSlope * st.tz[hint]!; nz += under.dipSlope * st.tx[hint]!; }      // a rut's sides, across the road
         const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
         ct.on = true; w.contact = true; grounded++;
-        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.plough = ground.plough ?? 0; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
+        ct.S = c.tyre.grip[zone]!; ct.drag = ground.drag; ct.plough = ground.deep ? ground.deep.density * ground.deep.rut * ground.deep.rut : 0; ct.heap = ground.heap; ct.grip = 1; ct.soil = ground.soil;
         if (under) { ct.grip = under.grip; ct.drag += under.drag; ct.heap = Math.max(ct.heap, under.heap); } ct.nx = nx; ct.ny = ny; ct.nz = nz;
         ct.drag *= c.env.gravity / CALIBRATION_GRAVITY;      // deep ground holds a wheel by its load: chosen on Earth, where this is 1
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
@@ -897,11 +909,20 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
 
   // ---- body against the ground ----
-  let touching = 0;
+  let touching = 0, ploughing = 0;
   for (let i = 0; i < sp.hull.length; i++) {
     const p = sp.hull[i]!, px = rx * p[0] + ux * p[1] - fx * p[2], py = ry * p[0] + uy * p[1] - fy * p[2], pz = rz * p[0] + uz * p[1] - fz * p[2];
     const gh = groundAt(st, P[0] + px, P[2] + pz, c.hullHint[i]!, _g).h; c.hullHint[i] = _g.i;
-    const pen = gh - (P[1] + py);
+    const deep = c.ground[_g.zone]?.deep, under = gh - (P[1] + py);
+    // in deep snow the body meets the floor a wheel presses it to, and over that floor pushes the snow out of its way
+    // where it leads, that is, where it is ahead of the centre of mass in the way the car goes (stage.ts, DEEP_SNOW)
+    const pen = deep ? under - deep.rut : under;
+    if (deep && under > 0 && px * V[0] + pz * V[2] > 0) {
+      const vx = V[0] + W[1] * pz - W[2] * py, vz = V[2] + W[0] * py - W[1] * px, vt = Math.hypot(vx, vz);
+      const k = (deep.strength + deep.density * vt * vt) * HULL_WIDTH * Math.min(under, deep.rut) / (vt + HULL_SNOW_SLOW);
+      addForce(px, py, pz, -k * vx, 0, -k * vz);
+      ploughing++;
+    }
     if (!(pen > 0)) continue;
     touching++;
     const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
@@ -914,7 +935,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
       hurtSince(c, hurt);
     }
   }
-  c.bodyOnGround = touching;
+  c.bodyOnGround = touching; c.bodyInSnow = ploughing;
 
   // ---- integrate ----
   const im = dt / sp.mass;

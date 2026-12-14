@@ -605,7 +605,10 @@ nothing in sim or game changed, and the reference is as it was.
   2026-12-14: 0.15 on the Moon). Seen in headless Chrome at
   1280×720, the four-wheel-drive car driven 14 m beside CRATER RING under the domes: two dark lines behind it on the
   Moon (3 cm), two black grooves on Mars (8 to 9 cm). The wheel itself is drawn as before: its sinking is what the
-  physics gives and no more.
+  physics gives and no more. Since 2026-12-14 the same in deep snow, where a wheel sinks 22 cm (driving.md, Deep
+  snow): seen in headless Chrome at 1280×720 on FROST LINE, the four-wheel-drive car set down 8 to 9 m beside the road
+  stands with the lower third of each wheel under the snow, and set rolling at 9 m/s it leaves two grey lines and dips
+  a corner of its bumper into the snow.
 - The marks are the car's that is shown: the driver's, or the replay's. The ghost leaves none. They go when the
   stage is shown again and when the car is put more than 3 m away between two frames (a start, a reset, a replay
   sought); at a snap of the camera (a reset however near, a change of camera) the marks stay and new ones do not

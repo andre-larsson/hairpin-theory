@@ -9,7 +9,7 @@
 // offset d (metres to the right of the centre line).
 
 import type { Land } from './land.ts';
-import type { Soil } from './soil.ts';
+import { TREAD, type Soil } from './soil.ts';
 import { DEG, clamp, lerp, noise1, rng, smooth } from './util.ts';
 
 export type Surface = 'gravel' | 'snow' | 'tarmac';
@@ -377,7 +377,7 @@ export const ZONE_OTHER = 3;
 
 /** What the ground of one zone is like, whatever drives on it.
  *  kind: for the sound and the dust.  rough: bump height in m.  drag: N per m/s per wheel (deep stuff).
- *  plough: deep snow's density times the square of the rut a wheel makes in it, kg/m (DEEP_SNOW).
+ *  deep: deep snow, which a wheel sinks into and a body ploughs (DeepSnow, DEEP_SNOW).
  *  heap: loose ground that a sliding tyre pushes up in front of itself pushes back: with a full heap, by this share
  *  of the wheel's load, on top of what the tyre grips (see physics.ts, "the heap"). So on loose gravel a car stops
  *  shorter on locked wheels than with wheels held at the slip where the tyre grips best: on 5 cm of loose crushed
@@ -391,25 +391,44 @@ export const ZONE_OTHER = 3;
  *  2026-12-12 grass had 45 N per m/s per wheel (chosen), which at 72 km/h held a car back as much as 0.37 of its
  *  weight, more than sand: the rear-wheel-drive car could not pass 33 km/h on it at full throttle, the four-wheel-drive
  *  85 (docs/notes/driving.md: Grass). */
-export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number; /** Soft ground (soil.ts): it sets the grip, the sinkage and the resistance to rolling. */ soil?: Soil; plough?: number }
-/** The deep snow off a snow course's road: 25 cm of settled snow at 200 kg/m³ (chosen: CRREL's tests of wheeled vehicles
- *  in snow were in 10 to 37 cm at 110 to 250 kg/m³). A wheel presses it to 500 kg/m³ under a tyre at up to 210 kPa,
- *  so its rut is h (1 − ρ / ρf) = 15 cm deep (P. W. Richmond, "Motion Resistance of Wheeled Vehicles in Snow", CRREL
- *  Report 95-7, 1995, equation 1 and the final densities by pressure; its pages read on 2026-12-14, as text taken from
- *  their scans). Pressing it is a resistance by the load, not by the speed: the deep-snow tyre's `rr`, 0.12, where
- *  Richmond's equation 4 gives about 700 N at a leading wheel of the electric car in this snow, 0.21 of its load, and
- *  his trailing wheel about 0.02, 0.115 together (computed with its arc in the snow, 0.32 m, and the tread, 0.2 m).
+export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number; /** Soft ground (soil.ts): it sets the grip, the sinkage and the resistance to rolling. */ soil?: Soil; deep?: DeepSnow }
+/** Snow deeper than a wheel presses it: a wheel sinks into it to its rut's floor, `rut` m under its top, whatever its
+ *  load; the body's points meet that floor as ground, and push the snow over it out of their way. `density`, kg/m³:
+ *  of the snow as it lies. `strength`, J/m³: the work it takes to press a cubic metre of it to the rut's floor. */
+export interface DeepSnow { rut: number; density: number; strength: number }
+/** The deep snow off a snow course's road: 37 cm of settled snow at 200 kg/m³ (chosen: the deepest snow of CRREL's
+ *  tests of wheeled vehicles in snow, which were in 10 to 37 cm at 110 to 250 kg/m³). A wheel presses it to 500 kg/m³
+ *  under a tyre at up to 210 kPa, so its rut is h (1 − ρ / ρf) = 22 cm deep (P. W. Richmond, "Motion Resistance of
+ *  Wheeled Vehicles in Snow", CRREL Report 95-7, 1995, equation 1 and the final densities by pressure; its pages read
+ *  on 2026-12-14, as text taken from their scans), and the wheel sinks that far into it. Pressing it is a resistance
+ *  by the load, not by the speed: the deep-snow tyre's `rr`, 0.16 (vehicle.ts), where Richmond's equation 4
+ *  (snowHold) holds a leading wheel by about 850 N in this snow, 0.26 to 0.33 of its load in the four cars, and his
+ *  trailing wheel by about 0.017 of its load, 0.14 to 0.18 of the car's weight together (computed with its arc in the
+ *  snow, 0.39 to 0.40 m, and the tread, 0.2 m).
  *  At speed the tyre also sets the snow in its way moving: a rolling wheel turns about where it meets the ground, so
  *  its front at y above the rut's floor moves forward at v y / R, and the snow it takes up, ρ b z a metre, leaves at
- *  v z / (2R) on average. So a wheel that leads is held back by ρ b z² v² / (2R) (`plough` is ρ z²); one that follows
- *  in its rut, only as it slides across it. Until 2026-12-14 deep snow held a wheel by 260 N per m/s (chosen), which
- *  held every car to under 9 km/h off the road: the drive could not pass it whatever the power. */
-export const DEEP_SNOW = { depth: 0.25, density: 200, pressed: 500 } as const;
-const RUT = DEEP_SNOW.depth * (1 - DEEP_SNOW.density / DEEP_SNOW.pressed);
+ *  v z / (2R) on average. So a wheel that leads is held back by ρ b z² v² / (2R); one that follows in its rut, only as
+ *  it slides across it.
+ *  The cars' bodies clear the snow at rest by 6.5 to 9.5 cm, over the wheels sunk 22 cm, and reach it as they pitch
+ *  and over bumps: a point of the body in the snow presses the snow under it to the rut's floor, as a wheel does, and
+ *  sets the snow before it moving at its own speed, so where it leads it is held back by (strength + ρ v²) w p, with p
+ *  how deep it is in the snow and w the width of the body it stands for (HULL_WIDTH in physics.ts).
+ *  Until 2026-12-14 deep snow held a wheel by 260 N per m/s (chosen), which held every car to under 9 km/h off the road:
+ *  the drive could not pass it whatever the power; from then the snow was 25 cm, its rut 15 cm, and a wheel rode on its
+ *  top as the picture showed it, until the user asked that the cars sink into it. */
+export const DEEP_SNOW = { depth: 0.37, density: 200, pressed: 500 } as const;
+/** How deep a wheel's rut in the deep snow is, m. */
+export const SNOW_RUT = DEEP_SNOW.depth * (1 - DEEP_SNOW.density / DEEP_SNOW.pressed);
+/** Richmond's equation 4: what the deep snow holds a leading wheel back by, N, with `a` m of its tyre's arc in the
+ *  snow and its tread `b` m wide. */
+export const snowHold = (a: number, b: number): number => 68.083 * (DEEP_SNOW.density * a * b) ** 0.9135;
+/** The work to press the deep snow to the rut's floor, J/m³: a leading wheel of 0.31 m, the four-wheel-drive car's,
+ *  as Richmond's equation holds it, over the section of snow it presses, b z. About 19 kJ/m³. */
+const SNOW_STRENGTH = snowHold(0.31 * Math.acos(1 - SNOW_RUT / 0.31), TREAD) / (TREAD * SNOW_RUT);
 /** The ground of a stage, by its surface: road, verge, off the road. */
 export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: GroundZone]> = {
   gravel: [{ kind: 'gravel', rough: 0.010, drag: 0, heap: 0.18 }, { kind: 'gravel', rough: 0.022, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 0, heap: 0 }],
-  snow: [{ kind: 'snow', rough: 0.007, drag: 0, heap: 0.18 }, { kind: 'snow', rough: 0.02, drag: 40, heap: 0.36 }, { kind: 'deepsnow', rough: 0.04, drag: 0, heap: 0.36, plough: DEEP_SNOW.density * RUT * RUT }],
+  snow: [{ kind: 'snow', rough: 0.007, drag: 0, heap: 0.18 }, { kind: 'snow', rough: 0.02, drag: 40, heap: 0.36 }, { kind: 'deepsnow', rough: 0.04, drag: 0, heap: 0.36, deep: { rut: SNOW_RUT, density: DEEP_SNOW.density, strength: SNOW_STRENGTH } }],
   tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0, heap: 0 }, { kind: 'gravel', rough: 0.02, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 0, heap: 0 }],
 };
 
