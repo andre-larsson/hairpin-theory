@@ -57,11 +57,24 @@ test('each sample\'s land zone is the one its share of the stage is in, the same
 function rocksIn(st: Stage, zoned: Stage, land: Land, kind: 'plain' | 'strewn' | 'smooth', from = 16, what: 'rock' | 'fern' = 'rock'): { rocks: Set<string>; obstacles: number } {
   const lz = landShares(zoned, land)!, k = LAND_ZONE_KINDS.indexOf(kind), rocks = new Set<string>();
   const full = (i: number): boolean => { for (let j = Math.max(0, i - 21); j <= Math.min(zoned.n - 1, i + 21); j++) if (zoned.landZone![j] !== k) return false; return lz.boulders[i]! > 0; };
+  // The road's samples by squares of 48 m. A thing is measured against the samples of its square and the eight around
+  // it, which hold every sample nearer than 48 m: none farther can be the nearest under 40 m, or within 8 m more than
+  // it, so the answer is the one that every sample of the road gives (measured against all of them, the file took
+  // 150 s of the 160 that npm test took on 2026-12-14).
+  const CELL = 48, cells = new Map<string, number[]>();
+  for (let i = 0; i < st.n; i++) {
+    const key = `${Math.floor(st.px[i]! / CELL)} ${Math.floor(st.pz[i]! / CELL)}`;
+    const c = cells.get(key);
+    if (c) c.push(i); else cells.set(key, [i]);
+  }
   const at = (x: number, z: number): number => {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), near: number[] = [];
+    for (let a = cx - 1; a <= cx + 1; a++) for (let c = cz - 1; c <= cz + 1; c++) near.push(...(cells.get(`${a} ${c}`) ?? []));
+    near.sort((p, q) => p - q);
     let b = Infinity, bi = -1;
-    for (let i = 0; i < st.n; i++) { const d = Math.hypot(st.px[i]! - x, st.pz[i]! - z); if (d < b) { b = d; bi = i; } }
+    for (const i of near) { const d = Math.hypot(st.px[i]! - x, st.pz[i]! - z); if (d < b) { b = d; bi = i; } }
     if (!(b > from && b < 40)) return -1;
-    for (let i = 0; i < st.n; i++) if (Math.hypot(st.px[i]! - x, st.pz[i]! - z) < b + 8 && !full(i)) return -1;
+    for (const i of near) if (Math.hypot(st.px[i]! - x, st.pz[i]! - z) < b + 8 && !full(i)) return -1;
     return bi;
   };
   const r = st.inst[what];
