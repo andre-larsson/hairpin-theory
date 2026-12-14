@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, hash2, lerp, noise2, rng, smooth } from './util.ts';
-import { BASE_KINDS, DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, WALL_REACH, ZONE_KINDS } from './stage.ts';
+import { BASE_KINDS, DOME_WALL, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -44,6 +44,33 @@ function craterField(st: Stage, land: Land): ((x: number, z: number) => number) 
     return y;
   };
 }
+// The land's zones on each world (docs/PLAN.md, Y): how many boulders, cobbles and small craters a stretch of each kind
+// has, as a share of what the land has (land.ts). Strewn: a field of boulders, as lies round a young crater on the
+// Moon, densest by its rim (LROC's boulder counts, as a search summary gives them: they thin as the crater ages), or a
+// plain strewn with rocks to the horizon, as Viking 2's on Mars (JPL's captions); on Titan a bed of the cobbles that
+// Huygens saw; on LHS 1140 b blocks of ice where pressure broke it (an assumption, as its land's are). Smooth: younger
+// ground with few rocks and, on the Moon and Mars, fewer small craters than the land's (fewer craters is younger ground,
+// the principle of dating a surface by its craters, from memory); on Titan the sand between its dunes. The shares are
+// chosen.
+type Shares = { boulders: number; stones: number; craters: number };
+const LAND_ZONES: Partial<Record<Land['id'], Record<LandZoneKind, Shares>>> = {
+  moon: { plain: { boulders: 1, stones: 1, craters: 1 }, strewn: { boulders: 20, stones: 3, craters: 1 }, smooth: { boulders: 0.1, stones: 0.4, craters: 0.25 } },
+  mars: { plain: { boulders: 1, stones: 1, craters: 1 }, strewn: { boulders: 12, stones: 2, craters: 1 }, smooth: { boulders: 0.1, stones: 0.3, craters: 0.5 } },
+  titan: { plain: { boulders: 1, stones: 1, craters: 1 }, strewn: { boulders: 5, stones: 4, craters: 1 }, smooth: { boulders: 0.1, stones: 0.2, craters: 1 } },
+  lhs1140b: { plain: { boulders: 1, stones: 1, craters: 1 }, strewn: { boulders: 12, stones: 2, craters: 1 }, smooth: { boulders: 0.1, stones: 0.4, craters: 1 } },
+};
+/** The shares of each sample of a stage on a land with zones, smoothed over 40 m either way; null where the land has
+ *  none or the stage is plain throughout. */
+export function landShares(st: Road, land: Land): { boulders: Float32Array; stones: Float32Array; craters: Float32Array } | null {
+  const table = LAND_ZONES[land.id], z = st.landZone;
+  if (!table || !z) return null;
+  const n = st.n, w = 20, out = { boulders: new Float32Array(n), stones: new Float32Array(n), craters: new Float32Array(n) };
+  for (const key of ['boulders', 'stones', 'craters'] as const) {
+    const raw = Float32Array.from(z, k => table[LAND_ZONE_KINDS[k]!]![key]);
+    for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) { s += raw[j]!; c++; } out[key][i] = s / c; }
+  }
+  return out;
+}
 // Craters stay this far from the road: the road was built across land that was levelled. And they fade out before the
 // land ends, where the far land (render/far-land.ts, too coarse for them) carries it on.
 const CRATER_CLEAR: [from: number, to: number] = [10, 28], CRATER_EDGE: [from: number, to: number] = [165, 125];
@@ -52,7 +79,7 @@ const FORM_VERGE: [from: number, to: number] = [8, 30];
 
 function buildTerrain(st: Stage, land: Land): void {
   const def = st.def, seed = st.seed, nx = Math.ceil(st.sizeX / GRID) + 1, nz = Math.ceil(st.sizeZ / GRID) + 1;
-  const h = new Float32Array(nx * nz).fill(NaN), dm = new Float32Array(nx * nz).fill(1e6), near = st.zone ? new Int32Array(nx * nz).fill(-1) : null;
+  const lz = landShares(st, land), h = new Float32Array(nx * nz).fill(NaN), dm = new Float32Array(nx * nz).fill(1e6), near = st.zone || lz ? new Int32Array(nx * nz).fill(-1) : null;
   const C = 60, cw = Math.ceil(st.sizeX / C) + 1, ch = Math.ceil(st.sizeZ / C) + 1, cells: (number[] | undefined)[] = new Array(cw * ch);
   for (let i = 0; i < st.n; i += 3) { const k = Math.floor(st.px[i]! / C) + Math.floor(st.pz[i]! / C) * cw; (cells[k] || (cells[k] = [])).push(i); }
   const R2 = 180 * 180, px = st.px, py = st.py, pz = st.pz, dome = st.dome;
@@ -87,7 +114,7 @@ function buildTerrain(st: Stage, land: Land): void {
       const level = st.open !== undefined ? smooth(st.open + 15, st.open + 60, d) : 1;
       const N = level === 0 ? 0 : level * (def.relief * fbm2(x / 260, z / 260, seed + 21, 3) + def.relief * 0.22 * noise2(x / 60, z / 60, seed + 22) + 0.45 * noise2(x / 14, z / 14, seed + 23));
       h[o] = (under ? (sy + FAR_WEIGHT * mean) / (sw + FAR_WEIGHT) : sy / sw) + N * smooth(6, 70, d) + 11 * smooth(95, 170, d);
-      if (craters && level !== 0) h[o] += craters(x, z) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
+      if (craters && level !== 0) h[o] += craters(x, z) * (lz && bi >= 0 ? lz.craters[bi]! : 1) * smooth(CRATER_CLEAR[0], CRATER_CLEAR[1], d) * (under ? 1 : smooth(CRATER_EDGE[0], CRATER_EDGE[1], d));
       if (def.valley) h[o] += valleyWall(def.valley, d);
       if (form) h[o] += (formHeight(st, x, z) - sf / sw) * smooth(FORM_VERGE[0], FORM_VERGE[1], d);
     }
@@ -165,26 +192,61 @@ function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceK
   put: (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => void): void {
   const def = st.def, g = st.grid, nx = g.nx, dm = g.dm, tmp = {} as Ground;
   const near = (): number => tmp.i >= 0 ? Math.abs(tmp.d) - st.hw[tmp.i]! : 99;
+  // On a stage with zones of land (landShares), a cell keeps its boulders and stones by its zone's share where that is
+  // less than 1, by a number of the cell's own (hash2, not the stream: every number of the stream is drawn as it was, a
+  // thing not kept going to `gone`, so the rest is where it was); where the share is more, the rest come from a stream
+  // of their own (M), after.
+  const lz = landShares(st, land), gone: number[] = [], M = rng(st.seed * 73 + 6007);
+  const share = (o: number, key: 'boulders' | 'stones'): number => lz && g.near && g.near[o]! >= 0 ? lz[key][g.near[o]!]! : 1;
+  const kept = (o: number, ix: number, iz: number, key: 'boulders' | 'stones', salt: number): boolean => { const s = share(o, key); return s >= 1 || hash2(ix, iz, st.seed * 7 + salt) < s; };
+  const boulder = (dc: number, x: number, z: number, r: number, tint: number, sy: number, turn: number): void => {
+    groundAt(st, x, z, -1, tmp);
+    if (near() > 1.9 + r && tmp.h === tmp.h) {
+      inst.rock.push(x, tmp.h - r * 0.35, z, r, turn, tint, sy);
+      if (r >= 0.5 && dc < 45) obstacles.push(x, z, r * 0.85);
+    }
+  };
   for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
     const o = ix + iz * nx, d0 = dm[o]!, d1 = dm[o + 1]!, d2 = dm[o + nx]!, d3 = dm[o + nx + 1]!;
     if (d0 > 1e5 || d1 > 1e5 || d2 > 1e5 || d3 > 1e5) continue;
     const dc = (d0 + d1 + d2 + d3) / 4, x0 = ix * GRID, z0 = iz * GRID;
     // boulders, as many far from the road as near it
     if (dc > 5 && R() < 0.012 * def.rocks * land.boulders) {
-      const x = x0 + R() * GRID, z = z0 + R() * GRID, r = 0.35 + R() * R() * 1.1;
+      const x = x0 + R() * GRID, z = z0 + R() * GRID, r = 0.35 + R() * R() * 1.1, k = kept(o, ix, iz, 'boulders', 11);
       groundAt(st, x, z, -1, tmp);
       if (near() > 1.9 + r && tmp.h === tmp.h) {
-        put(inst.rock, x, tmp.h - r * 0.35, z, r, 0.8 + R() * 0.2, (0.7 + R() * 0.4) * (0.5 + 0.5 * land.flat));
-        if (r >= 0.5 && dc < 45) obstacles.push(x, z, r * 0.85);
+        put(k ? inst.rock : gone, x, tmp.h - r * 0.35, z, r, 0.8 + R() * 0.2, (0.7 + R() * 0.4) * (0.5 + 0.5 * land.flat));
+        if (k && r >= 0.5 && dc < 45) obstacles.push(x, z, r * 0.85);
       }
     }
     // stones and cobbles near the road
     if (dc < 40) {
       const cnt = Math.floor(R() * land.stones);
       for (let k = 0; k < cnt; k++) {
-        const x = x0 + R() * GRID, z = z0 + R() * GRID, r = land.stoneMax * (0.15 + R() * R() * 0.85);
+        const x = x0 + R() * GRID, z = z0 + R() * GRID, r = land.stoneMax * (0.15 + R() * R() * 0.85), keep = kept(o, ix * 8 + k, iz, 'stones', 12);
         groundAt(st, x, z, -1, tmp);
-        if (near() > 0.6 && tmp.h === tmp.h) put(inst.fern, x, tmp.h - r * 0.3, z, r, 0.75 + R() * 0.25, land.flat * (0.8 + R() * 0.4));
+        if (near() > 0.6 && tmp.h === tmp.h) put(keep ? inst.fern : gone, x, tmp.h - r * 0.3, z, r, 0.75 + R() * 0.25, land.flat * (0.8 + R() * 0.4));
+      }
+    }
+  }
+  if (!lz) return;
+  // the more of a strewn zone, from their own stream
+  for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
+    const o = ix + iz * nx, d0 = dm[o]!, d1 = dm[o + 1]!, d2 = dm[o + nx]!, d3 = dm[o + nx + 1]!;
+    if (d0 > 1e5 || d1 > 1e5 || d2 > 1e5 || d3 > 1e5) continue;
+    const dc = (d0 + d1 + d2 + d3) / 4, x0 = ix * GRID, z0 = iz * GRID, sb = share(o, 'boulders') - 1, ss = share(o, 'stones') - 1;
+    if (sb > 0 && dc > 5 && M() < 0.012 * def.rocks * land.boulders * sb) {
+      // (a field's blocks run larger than the land's: up to 4.3 m across, where the land's reach 2.9 m; `r` is a
+      // boulder's radius; chosen)
+      const x = x0 + M() * GRID, z = z0 + M() * GRID, r = 0.35 + M() * M() * 1.8;
+      boulder(dc, x, z, r, 0.8 + M() * 0.2, (0.7 + M() * 0.4) * (0.5 + 0.5 * land.flat), M() * TAU);
+    }
+    if (ss > 0 && dc < 40) {
+      const cnt = Math.floor(M() * land.stones * ss);
+      for (let k = 0; k < cnt; k++) {
+        const x = x0 + M() * GRID, z = z0 + M() * GRID, r = land.stoneMax * (0.15 + M() * M() * 0.85);
+        groundAt(st, x, z, -1, tmp);
+        if (near() > 0.6 && tmp.h === tmp.h) inst.fern.push(x, tmp.h - r * 0.3, z, r, M() * TAU, 0.75 + M() * 0.25, land.flat * (0.8 + M() * 0.4));
       }
     }
   }

@@ -253,8 +253,9 @@ a level surface sees lit land in 2% of its sky (`SURROUND_BARE` in `light.ts`, a
 assumption), so a shade on the Moon is nearly black. `test/land.test.ts` holds it; on the bare land of the Moon, Mars,
 Titan and LHS 1140 b (`test/land-drive-*.test.ts`, a file for each world, so that the races run at once) the autopilot
 at 0.9 drives every stage in the electric car with no reset and no damage, in 1.08 to 1.2 times the pace. Checked in
-headless Chrome by eye on the Moon, Mars (dust and frost) and Titan, with both cameras. Not done: the far land's
-craters; dunes only beside the dune corridor (see the plan's step 12). The dust that a car raises: see the plan's step
+headless Chrome by eye on the Moon, Mars (dust and frost) and Titan, with both cameras. Since 2026-12-14 the land
+comes in zones along a stage, fields of boulders and smooth ground (`stages.md`, The land's zones on other worlds).
+Not done: the far land's craters; dunes only beside the dune corridor (see the plan's step 12). The dust that a car raises: see the plan's step
 8.
 
 ## The road's edge

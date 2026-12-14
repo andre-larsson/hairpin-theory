@@ -47,7 +47,9 @@ export interface BestTimes {
 // v16: a group of spectators on the inside of every hairpin, not 9 in 30 (the same day): where a car is put back moved.
 // v17: zones along COL DESCENT, MILL RACE, SWITCHBACKS, the stages of the day and an own stage with villages (the
 // same day): fewer trees in fields, moor and villages, and houses and stone walls that stop a car.
-export const BEST_VERSION = 'v17';
+// v18: the land's own zones on the Moon, Mars, Titan and LHS 1140 b (the same day): fields of boulders that stop a car,
+// and smooth ground with few, and on the Moon and Mars fewer craters there.
+export const BEST_VERSION = 'v18';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

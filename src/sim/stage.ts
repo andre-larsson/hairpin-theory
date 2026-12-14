@@ -45,6 +45,31 @@ export interface StageDef {
   /** What stands along the stage (docs/PLAN.md, X): from `at` of its length on, to the next, one ZoneKind. With none,
    *  drawn from its seed (zonesFrom). Read on Earth's land where things grow; elsewhere it is all as the land has it. */
   zones?: ZoneDef[];
+  /** The land's own zones along the stage on another world (docs/PLAN.md, Y): from `at` of its length on, one
+   *  LandZoneKind. With none, drawn from its seed (landZonesOf). Read where nothing grows and not under a dome. */
+  landZones?: LandZoneDef[];
+}
+/** The land's own kinds of ground along a stage on another world (world.ts: LAND_ZONES): plain, as the land is; strewn,
+ *  a field of boulders such as lies round a young crater or on a rocky plain; smooth, younger or wind-laid ground with
+ *  few rocks and, on the Moon, fewer craters. */
+export type LandZoneKind = 'plain' | 'strewn' | 'smooth';
+export const LAND_ZONE_KINDS: readonly LandZoneKind[] = ['plain', 'strewn', 'smooth'];
+export interface LandZoneDef { at: number; kind: LandZoneKind }
+/** A stage's zones of land: its own, or drawn from its seed, from a stream of numbers of their own. A course under a
+ *  dome or a test track has none: it is plain throughout. Plain stretches 600 to 1600 m long, smooth 500 to 1500 m,
+ *  strewn 250 to 600 m (a field of boulders round a crater is small); never two of a kind in a row. Chosen. */
+export function landZonesOf(def: StageDef): LandZoneDef[] {
+  if (def.landZones) return def.landZones;
+  if (def.dome || def.test) return [{ at: 0, kind: 'plain' }];
+  const R = rng(def.seed * 67 + 5), len = def.km * 1000, out: LandZoneDef[] = [];
+  let at = 0, r0 = R(), kind: LandZoneKind = r0 < 0.5 ? 'plain' : r0 < 0.75 ? 'smooth' : 'strewn';
+  while (at < 1) {
+    out.push({ at, kind });
+    at += (kind === 'strewn' ? 250 + R() * 350 : kind === 'plain' ? 600 + R() * 1000 : 500 + R() * 1000) / len;
+    const r = R();
+    kind = kind === 'plain' ? (r < 0.5 ? 'strewn' : 'smooth') : kind === 'strewn' ? (r < 0.6 ? 'plain' : 'smooth') : r < 0.6 ? 'plain' : 'strewn';
+  }
+  return out;
 }
 /** What stands along a stretch of a stage (world.ts): forest, as the stages were; farmland, fields with few trees,
  *  fences along the road and farms; a village, houses and stone walls by the road and a crowd; moor, open land with
@@ -317,6 +342,9 @@ export interface Road {
   /** The zone of each sample (its number in ZONE_KINDS), on a stage whose zones are not forest throughout (zonesOf).
    *  A sample before the start has the first zone's, one past the finish the last's. */
   zone?: Float32Array;
+  /** The land's zone of each sample (its number in LAND_ZONE_KINDS), where the stage's land is not plain throughout
+   *  (landZonesOf); read on another world. */
+  landZone?: Float32Array;
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
@@ -869,6 +897,16 @@ export function buildStage(def: StageDef): Road {
       st.zone[i] = ZONE_KINDS.indexOf(zones[k]!.kind);
     }
   }
+  // and the land's, the same way
+  const lands = landZonesOf(def);
+  if (lands.some(z => z.kind !== 'plain')) {
+    st.landZone = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const share = (i * DS - st.startS) / (def.km * 1000);
+      let k = 0; for (let j = 0; j < lands.length; j++) if (lands[j]!.at <= share) k = j;
+      st.landZone[i] = LAND_ZONE_KINDS.indexOf(lands[k]!.kind);
+    }
+  }
   buildNotes(st);
   return st;
 }
@@ -970,6 +1008,7 @@ export function reverseRoad(f: Road, def: StageDef): Road {
   if (f.patch) st.patch = { ...f.patch, line: map(f.patch.line, -1), ice: map(f.patch.ice), mud: map(f.patch.mud), shade: map(f.patch.shade) };
   // the zones where they were; on the road that goes on, the last
   if (f.zone) st.zone = back(f.zone);
+  if (f.landZone) st.landZone = back(f.landZone);
   const p = f.parts;
   if (p) {
     const span = <T extends { s0: number; s1: number }>(x: T): T => ({ ...x, s0: at(x.s1), s1: at(x.s0) });

@@ -547,6 +547,83 @@ bare, with a few things. `camps` in `src/sim/world.ts` places them, `buildBase` 
 
   The domes' menu pictures at 700 m do not show a colony, so none was taken again. Not seen: a camp at night, in a
   storm of dust, or on a phone.
-- Not done: zones of the land itself on the other worlds (fields of boulders and smooth ground, more craters and
-  fewer): PLAN, Y. Marker poles along the road there were left out: they would be in some ninety of the menu's
-  pictures and the trailer, and the user asked for little on those worlds.
+- Not done: marker poles along the road were left out. They would be in some ninety of the menu's pictures and the
+  trailer, and the user asked for little on those worlds. The land's own zones are in the next section.
+
+## The land's zones on other worlds
+
+Since 2026-12-14 (`docs/PLAN.md`, Y, the second part; the user asked for "different zones if possible" on the other
+worlds). A stage on the Moon, Mars, Titan or LHS 1140 b is a run of zones of its land along the road, as a stage on
+Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/stage.ts` draws them, and `LAND_ZONES`,
+`landShares` and `bareLand` in `src/sim/world.ts` lay them. Best times v18.
+
+- The kinds:
+  - plain: the land as it was;
+  - strewn: a field of boulders and cobbles;
+  - smooth: few boulders and, on the Moon and Mars, fewer craters.
+- What each world's are. Each share is of what the land has (`land.ts`); the shares are chosen.
+  - The Moon: a strewn zone has 20 times the boulders and 3 times the stones; a smooth one 0.1 of the boulders, 0.4 of
+    the stones and a quarter of the small craters.
+  - Mars: strewn 12 and 2; smooth 0.1, 0.3, and half the craters.
+  - Titan: strewn 5 and 4 (beds of cobbles); smooth 0.1 and 0.2 (the sand between its dunes).
+  - LHS 1140 b: strewn 12 and 2 (blocks of ice); smooth 0.1 and 0.4.
+
+  A field's boulders run up to 4.3 m across, where the land's reach 2.9 m (chosen). As the land's do, one of half a
+  metre's radius or more within 45 m of the road stops a car.
+- Where the facts come from, on 2026-12-14:
+  - On the Moon, boulders lie in fields round young craters, densest near the rim, and thin as the crater ages (LROC
+    counts by Watkins and others, read in a search summary, not in the paper).
+  - On Mars, the plain at Viking 2's site, Utopia Planitia, is strewn with rocks to the horizon, some several metres
+    across (JPL's captions, read in a search summary).
+  - Fewer small craters means younger ground: the principle of dating a surface by its craters, from memory.
+  - Titan's cobbles are Huygens's (picture-and-sound.md, The land of each world). LHS 1140 b's blocks of ice, where
+    pressure broke it, are an assumption, as its land is.
+- How they are drawn. Each course's zones come from its seed, from a stream of their own (`def.seed * 67 + 5`). A stage
+  starts plain half the time and strewn or smooth a quarter each. A strewn zone is 250 to 600 m long, a plain one 600
+  to 1600 m and a smooth one 500 to 1500 m. A plain zone is followed by strewn or smooth, even odds; strewn and
+  smooth are followed by plain 6 times in 10. A stage's definition can list its own (`landZones`). Under a dome and
+  on a test track the land is plain throughout, and so is Earth's land, bare or not. Each sample of the road has its
+  zone (`Road.landZone`), turned round the other way and cut with a sprint, as `Road.zone` is. Each sample's shares
+  are smoothed over 40 m either way.
+- How they are laid. A cell of the ground takes the shares of the road sample nearest it, which `buildTerrain`
+  records. The craters of a cell are the land's times its crater share. Where a share is under 1, a cell keeps a
+  boulder or a stone by a number of its own (`hash2`), not by the stream. The stream draws every number as before, so
+  everything else is where it was. Where a share is over 1, the boulders and stones beyond the land's come from a
+  stream of their own (`seed * 73 + 6007`), placed after the land's. The rock banks on the inside of corners are the
+  road's and stay in every zone.
+- Measured with `test/land-zones.test.ts`, the boulders 16 to 40 m from the road's middle (beyond the rock banks) on
+  the six courses and the landforms, in each zone kind against the same stages with the land plain throughout:
+  - the Moon: strewn 2951 against 153, 19 times; smooth 61 against 566, 0.11;
+  - Mars: strewn 12.4 times; smooth 0.10;
+  - Titan: strewn 5.7 times; smooth 0.13;
+  - LHS 1140 b: strewn 11.4 times; smooth 0.11.
+- Driven with `tools/drive.ts`: the electric car on every course of the four worlds and under their domes, by the
+  autopilot and with keys, before and after. The autopilot's races were as they were, column for column, on all four
+  worlds. The driver with keys runs wide and goes off, and met the fields:
+  - on the Moon, MILL RACE: a blow at 9.0 m/s at 4521 m, in a field (4 hits for 1, 1.288 of the pace for 1.277);
+  - on Mars, MILL RACE: two blows at 4514 and 4542 m, in a field, and a flat tyre, where it had none (1.259 for
+    1.250); NORTH CUT: one at 2381 m, in a field from 2271 m, where it had others before (1.231 for 1.247);
+  - Titan and LHS 1140 b: the same but for one time on Titan (RIDGE ROAD 1.165 for 1.173).
+- `test/land-zones.test.ts` holds it:
+  - each stage's zones from its start, of every kind, none twice in a row, plain under a dome;
+  - each sample's zone the one its share of the stage is in, the same the other way and in a sprint;
+  - a plain zone's rocks and obstacles exactly the plain land's;
+  - a smooth zone's boulders among the plain land's, a tenth of them, and a strewn zone's all of them and many more,
+    as many of them obstacles;
+  - the Moon's craters on smooth ground a quarter of the plain land's, cell by cell, against the land with none;
+  - Earth's bare land unchanged;
+  - the autopilot through NORTH CUT's fields on the Moon without a blow.
+
+  It fails with nothing thinned, the fields' boulders drawn from the land's stream, the craters not scaled, the
+  fields' boulders not obstacles, or the zones not turned round.
+- Seen on 2026-12-14 in headless Chrome:
+  - NORTH CUT on the Moon, in its field at 2.35 km, from behind and from the side: boulders a metre and more across on
+    both sides, where the plain land has a few;
+  - its smooth ground at 1.5 km; Mars's field at 2.35 km, dark blocks on the ochre plain;
+  - Titan's field, seen with 4 times the boulders before they were made 5 (few even so: its cobbles are small);
+    LHS 1140 b's blocks white on the snow;
+  - the 71 new menu pictures, by day and in each weather and hour, beside the old: more rocks where a field is in view,
+    and no car facing one.
+
+  71 of the menu's pictures of the other worlds were taken again (all but COL DESCENT's, whose picture stands in a
+  plain zone, and the domes'). Not seen: a field at night, in a storm of dust, or on a phone.

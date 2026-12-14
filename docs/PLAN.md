@@ -51,10 +51,6 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **Y.** The other worlds [driving]. Done of it: a camp by the start and a colony under each dome, none of which a car
-  can reach (below, Done). Left: zones of the land itself where the world has them, from what is known of each world:
-  fields of boulders and smooth ground; on the Moon, ground with more craters and with fewer. Boulders are obstacles
-  and craters are ground, so this changes the driving on every other world.
 - **Z.** Things that give way [driving]: hay bales on the outside of corners and in front of what a car would hit, as
   rallies place them; rails, tape and small signs. A car pushes them and slows, and they move or fall. That is an
   obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if the
@@ -133,6 +129,10 @@ What was found and measured in each is in the note named.
   habitat of the Foundation Surface Habitat's size, rovers of the Apollo rover's and Perseverance's, a lander that
   flies of Dragonfly's; arrays and a mast chosen), and under each dome a colony's habitats; 45 m and more from the
   road, so no race changed (`stages.md`, Camps and colonies).
+- **Y, the land's zones** [driving], 2026-12-14: a stage on the Moon, Mars, Titan or LHS 1140 b as a run of zones of
+  its land, plain, strewn and smooth: fields of boulders that stop a car (on the Moon 20 times the land's), smooth
+  ground with a tenth of them and, on the Moon and Mars, fewer craters. The autopilot's races were as they were; the
+  driver with keys met the fields on MILL RACE and NORTH CUT. v18 (`stages.md`, The land's zones on other worlds).
 
 ### From the playtest of 2026-12-09
 
