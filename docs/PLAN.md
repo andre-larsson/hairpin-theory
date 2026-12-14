@@ -260,6 +260,73 @@ U. Off the road under the Moon's dome it is hard to pass 5 to 10 km/h. Found: th
    drawn sunk as far as the physics sinks them, a few cm; the marks lay under the land on a soil, and now lie over
    the rut, as dark as it is deep (`docs/notes/picture-and-sound.md`, Ruts in a soil).
 
+## More in the scenery (2026-12-14)
+
+The user asked on 2026-12-14 for more varied stages and more objects: houses, fences, spectators and the other things
+seen beside a rally stage. No refactor is needed. The game draws with three.js already. Its scenery is placed by
+`buildScenery` (`src/sim/world.ts`, in Node, from the stage's seed), built as models in code (`src/render/models.ts`),
+and drawn once per kind for each 80 m chunk with instancing (`src/render/stage-view.ts`), through the world's shader.
+The user's choices on 2026-12-14:
+
+- The other worlds (the Moon, Mars, Titan, LHS 1140 b) stay mostly barren for now: a few objects, and zones of their
+  own land where that can be done.
+- A car that is about to hit a spectator is put back on the road before it does, with a penalty.
+- Models are written in code first. Blender is only for a model too fiddly for code. Such a model is converted to the
+  game's mesh (`MeshData`) by a tool in `tools/` at build time, each material to a texture layer. It is not loaded as
+  glTF, whose materials would miss each world's light, its fog and the sway.
+
+What each step must keep:
+
+- A new kind is an `InstanceKind` (`src/sim/stage.ts`), a `build…()` in `models.ts`, a placement in `world.ts`, and a
+  distance to draw it to in `stage-view.ts`: a house to 2.5 km (`DRAW_DIST`), people to 150 m (`NEAR`), as the ferns
+  are. Each kind costs one draw per chunk. Each new texture (wood, plaster, a roof, cloth) is one more layer of the
+  array texture (`L` in `theme.ts`, drawn in `textures.ts`).
+- Its own random numbers, as `partsScenery` has them. `buildScenery` draws all its numbers from one stream, so one more
+  draw there moves every tree, rock and obstacle after it. With nothing placed where the reference's cars drive, the
+  reference holds (`npm run record -- --check`).
+- Facing the road. `put` turns every instance at random; fences, houses, signs and people take their turn from the
+  road's direction.
+- The car hits circles only (`collideObstacles` in `physics.ts`). A post or a pole is one circle, as a bridge's
+  parapet is a stone every metre. A wall or a house needs a box or a segment, which is new physics.
+- Whatever a car can hit alters the stage, so `BEST_VERSION` goes up with each step that adds such a thing.
+- A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
+  of the road), so the grip there changes.
+
+Done in turn, one commit each, when the user says so.
+
+V. Things beside the road, on Earth and under the domes [driving: `BEST_VERSION` up; the reference should hold].
+   Fences of posts and rails along fields, poles for wires along the road, signs (chevrons on the outside of a tight
+   corner, posts for the kilometres), and a banner over the start and the finish. A post or a pole stops a car as a
+   tree does; the rails between posts are not hit (the posts are). On snow, marker poles at the road's edges, as
+   roads in the snow have them (from memory: look it up).
+W. Spectators, on Earth and under the domes [driving: a new reason for a reset; `BEST_VERSION` up]. Groups where people
+   stand at a rally: above hairpins and on their inside, at jumps, junctions and crests, at the start and the finish,
+   behind tape on stakes. Figures of a few dozen triangles, standing or sitting, each with a tint for its clothes.
+   They turn to watch the car, in the vertex shader as the trees sway (the car's place as a uniform). Round each
+   group is a ring, a metre or two wider than the group, that the car may not enter. A car that would be inside it
+   at the next tick is put back on the road as a reset puts it (`reset` in `src/game/race.ts`: on the road, 2 m
+   behind where it is, at a standstill), with a penalty and a reason `'spectator'` that the page says. The people are
+   never hit and never drawn hit. The ring is part of the stage (`world.ts`) and the check is in the race, so it runs
+   in Node and `tools/drive.ts` counts the resets. A reset costs one penalty whatever its reason now
+   (`RESET_PENALTY` in `race.ts`, which `main.ts` says), so the race and the page must take the penalty of each
+   reason. No one stands outside on the other worlds: none has air to breathe.
+X. Zones along a stage [driving: `BEST_VERSION` up; the reference recorded again if the three of `STAGES` change]. A
+   stage as a run of zones along its road, each of which says what stands there and how thickly: forest, as the
+   stages are now; farmland, with fields, fences, a farm (a house, a barn, sheds) and few trees; a village, with houses
+   and stone walls near the road and a crowd; open moor. A house and a wall need an obstacle that is not a circle (a
+   box or a segment in `collideObstacles`), which is new physics. The zones are in the stage's definition (a list along
+   the road, as a surface's patches are), with a default from the seed. The stage of the day draws its own
+   (`daily.ts`), and a stage of the driver's own gets a setting for them (`own.ts`, beside `trees`).
+Y. The other worlds [look; driving where a thing can be hit]. Mostly barren, as the user chose. A few objects: marker
+   poles at the road's edges, a lander, a habitat or a parked rover by the start, a mast, solar panels. Each is looked
+   up in what real or planned bases have before it goes in. Zones of the land itself where the world has them, from
+   what is known of each world: fields of boulders and smooth ground; on the Moon, ground with more craters and with
+   fewer. Under a dome, a colony's buildings and people, as in V to X.
+Z. Things that give way [driving]: hay bales on the outside of corners and in front of what a car would hit, as
+   rallies place them; rails, tape and small signs. A car pushes them and slows, and they move or fall. That is an
+   obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if
+   the user wants it once V to Y are seen.
+
 ## Decisions for the user
 
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11).
@@ -272,6 +339,8 @@ U. Off the road under the Moon's dome it is hard to pass 5 to 10 km/h. Found: th
 - Fans under the domes.
 - What the chase camera hears: the driver's sound as now, silence, or the sound at the camera on that world (none in
   vacuum).
+- The penalty for a car about to hit a crowd (W). A reset costs 5 s now.
+- Things that give way (Z): wanted or not, once V to Y are seen.
 
 ## Still to test
 
