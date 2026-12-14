@@ -75,7 +75,7 @@ test('on dry tarmac a wheel that rolls leaves nothing; locked wheels leave rubbe
   };
   const dry = marks(false), wet = marks(true);
   assert.ok(dry.rolling < 40, `${dry.rolling} quads from the launch alone`);
-  assert.ok(dry.braking > 40 && dry.darkest > 0.3 && dry.darkest <= MARK.rubber, `${dry.braking} quads of rubber, the darkest ${dry.darkest}`);
+  assert.ok(dry.braking > 40 && dry.darkest > 0.6 * MARK.rubber && dry.darkest <= Math.fround(MARK.rubber), `${dry.braking} quads of rubber, the darkest ${dry.darkest}`);
   assert.equal(wet.rolling + wet.braking, 0);
 });
 

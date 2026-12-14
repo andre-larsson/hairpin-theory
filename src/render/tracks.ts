@@ -19,8 +19,11 @@ export const TRACK_JUMP = 3;
 /** How much of the ground's light a mark takes at its darkest, by the ground; and on loose ground, the share of that
  *  which a wheel leaves by rolling alone. */
 // (2026-12-11, after the user saw them: a wheel that rolls only disturbs the ground, a tenth of its light on gravel
-// where it was a quarter; the dark marks are a slide's)
-export const MARK = { gravel: 0.4, snow: 0.28, grass: 0.3, rubber: 0.5, rolling: 0.25, rut: 0.5 } as const;
+// where it was a quarter; the dark marks are a slide's. 2026-12-14, as the user asked, "make tire tracks less dark":
+// every strength 0.6 of what it was, gravel 0.4, snow 0.28, grass 0.3, rubber and a rut 0.5. A rear wheel in a front
+// wheel's mark darkens it again, so a slide's mark on gravel takes 1 − (1 − 0.24)² = 0.42 of the light, where it took
+// 0.64.)
+export const MARK = { gravel: 0.24, snow: 0.17, grass: 0.18, rubber: 0.3, rolling: 0.25, rut: 0.3 } as const;
 /** On soft ground (a soil) a wheel leaves a rut as deep as it sank (Wheel.sink), whose walls keep the light from it: its
  *  mark is at least MARK.rut times its depth over RUT_DEEP, m (2026-12-12, when the user saw the wheels roll over the
  *  regolith as over a road: chosen). And it is laid over the rut, at the ground's top, which the picture draws: at its

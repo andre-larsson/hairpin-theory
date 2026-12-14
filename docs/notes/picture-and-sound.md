@@ -582,10 +582,13 @@ nothing in sim or game changed, and the reference is as it was.
   each wheel each 0.3 m, 0.2 m wide, on the ground under the wheel's contact point, drawn as a darkening of the
   ground (black with the mark's strength as its share), thinner through haze and gone past 160 m. On loose ground
   (gravel, snow, grass, a soil) a wheel that rolls leaves 0.25 of the darkest mark and one whose tread slides at 4 m/s
-  or more all of it (gravel 0.4 of the ground's light, snow 0.28, grass 0.3; the user found the first marks of a
-  rolling wheel on gravel, 0.27, too dark: it is 0.1 now, ground that is disturbed, and the dark marks are a slide's); on a hard road only a tread that slides
-  leaves anything, rubber, from 1.5 m/s to 0.5 at 6 m/s under the tyre's full load, and nothing in the wet. Every
-  number there is chosen.
+  or more all of it (gravel 0.24 of the ground's light, snow 0.17, grass 0.18); on a hard road only a tread that
+  slides leaves anything, rubber, from 1.5 m/s to 0.3 at 6 m/s under the tyre's full load, and nothing in the wet.
+  Every number there is chosen. The user found the first marks of a rolling wheel on gravel, 0.27, too dark, and they
+  became 0.1 of the light (ground that is disturbed; the dark marks are a slide's). On 2026-12-14 they asked to "make
+  tire tracks less dark", and every strength became 0.6 of what it was: gravel 0.4, snow 0.28, grass 0.3, rubber and
+  a rut 0.5 before. The quads are blended over each other, so a rear wheel in a front wheel's mark darkens it again:
+  a slide's mark on gravel takes 1 − (1 − 0.24)² = 0.42 of the light, where it took 0.64, and a rolling wheel's 0.12.
 - Ruts in a soil, since 2026-12-12: the user found the wheels rolling over the regolith under the Moon's dome as over a
   road. They were drawn sunk as far as the physics sinks them (the wheel hangs from the body, which sits lower by it),
   but 3 cm on the Moon is little against a dark tyre on dark ground, and the ground's bumps (5 cm, `rough`) are in the
@@ -594,7 +597,8 @@ nothing in sim or game changed, and the reference is as it was.
   Mars (mean 8.3). So the marks, laid 2.5 cm over the contact point, lay under the land on Mars and half the time on
   the Moon. Now on a soil a mark is laid over the rut, at the ground's top (the contact point and the wheel's `sink`,
   which `SeenWheel` now carries and the replay records), and it is at least `MARK.rut` 0.5 of the ground's light times
-  the rut's depth over `RUT_DEEP` 6 cm (chosen): 0.25 on the Moon, all of it on Mars. Seen in headless Chrome at
+  the rut's depth over `RUT_DEEP` 6 cm (chosen): 0.25 on the Moon, all of it on Mars (`MARK.rut` 0.3 since
+  2026-12-14: 0.15 on the Moon). Seen in headless Chrome at
   1280×720, the four-wheel-drive car driven 14 m beside CRATER RING under the domes: two dark lines behind it on the
   Moon (3 cm), two black grooves on Mars (8 to 9 cm). The wheel itself is drawn as before: its sinking is what the
   physics gives and no more.
