@@ -59,7 +59,7 @@ What each step must keep:
 ### For later (asked for on 2026-12-14)
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
-messages of 2026-12-14 about the driving school and the menu.
+messages of 2026-12-14 about the driving school and the menu, and AV from the decisions, as the user chose that day.
 
 - **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
   special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
@@ -194,37 +194,9 @@ messages of 2026-12-14 about the driving school and the menu.
   put back with 15 s for coming at a group on those courses. The menu's pictures of those courses are taken again
   (`tools/pictures.mjs`). To decide when it starts: whether a camera stops a car as a post does or is no obstacle
   (suggested: none, as the people are none); and what the page says of it, if anything.
-- "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
-  for now.
-
-## Decisions for the user
-
-- Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
-  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
-  X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
-  keys struck 29 posts along the fields, 6 village walls and 34 other things.
-- The fields of boulders on the other worlds (Y): how many and how big is chosen. On the Moon a field has 20 times the
-  land's boulders, up to 4.3 m across, from 1.9 m and their radius beyond the road's edge. The autopilot never meets
-  them; a driver who runs wide does: with keys, MILL RACE went from 1 hit to 4 on the Moon and from none to 3, with a
-  flat tyre, on Mars. Fewer or smaller is a [driving] change.
-- Marker poles along the road on the other worlds (Y): left out, as the user asked for little there; they would be in
-  some ninety of the menu's pictures and the trailer.
-- Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
-  none jumps a stone wall 0.9 m high (`driving.md`, Walls). Giving each a top changes the driving.
-- Zones on the three of `STAGES` (NORTH CUT, FROST LINE, RIDGE ROAD): they are forest all along so that the reference
-  holds; with zones, it is recorded again.
-- A car made for the Moon: the user's idea of 2026-12-09, light and with less power. With no air, neither a wing nor
-  a fan gives downforce (a fan pumps air). A lighter car does not corner faster: the most a tyre can turn a car is its
-  grip times the gravity, whatever the mass. Less power makes a car easier to hold, not quicker in a corner.
-  Reasoning, not measured.
-- Tyres made for each world, with their own grip, wear and temperature. The Apollo rover had wire-mesh wheels (from
-  memory: look it up before it goes into the code).
-- Fans under the domes. Under a dome the air is Earth's at sea level, under the world's gravity (`underDome`), where
-  the wing works. The pace does not know the wing, so the autopilot and the rivals do not use its grip. On Titan,
-  whose air is about four times as dense as Earth's, a wing's downforce over the car's weight is 4.5 times Earth's
-  (`driving.md`); a dome there would put thinner air in its place.
-- An aero kit in place of the wing alone: the user's idea of 2026-12-14, "instead of only having a wing, we have an
-  'aero kit' based on real car aero, that improves aero throughout", so that the air does more. Today the kit is one
+- **AV.** An aero kit in place of the wing alone [driving]: the user's idea of 2026-12-14, "instead of only having a
+  wing, we have an 'aero kit' based on real car aero, that improves aero throughout", so that the air does more;
+  the user chose on 2026-12-14 to do it. Today the kit is one
   rear wing 1.55 m behind the centre of mass, behind the rear axle (`WING_KIT`): steepest, its lift area is 0.65 m²
   beside the body's own 0.3 m², about 620 N at 40 m/s on Earth, 5% of the car's weight. It loads the rear tyres and
   lifts the front a little (at half and 47 m/s the rear axle carries 8.8% more and the front 0.6% less), so the car
@@ -238,6 +210,37 @@ messages of 2026-12-14 about the driving school and the menu.
   no air, so the autopilot and the rivals would not use a grip that now matters (`tools/drive.ts --air-pace` has
   reference speeds with the air in them). It is what AR's step 4 would teach. A [driving] change only if a car as
   built gets it.
+- "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
+  for now.
+
+## Decisions for the user
+
+- Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
+  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
+  X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
+  keys struck 29 posts along the fields, 6 village walls and 34 other things.
+- Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
+  none jumps a stone wall 0.9 m high (`driving.md`, Walls). Giving each a top changes the driving.
+- Zones on the three of `STAGES` (NORTH CUT, FROST LINE, RIDGE ROAD): they are forest all along so that the reference
+  holds; with zones, it is recorded again.
+- A car made for the Moon: the user's idea of 2026-12-09, light and with less power. With no air, neither a wing nor
+  a fan gives downforce (a fan pumps air). A lighter car does not corner faster: the most a tyre can turn a car is its
+  grip times the gravity, whatever the mass. Less power makes a car easier to hold, not quicker in a corner.
+  Reasoning, not measured.
+- Tyres made for each world: their own grip, and wear. The temperature is done: the compound is made for the world's
+  air (`car.tyreBase`), and `setUpFor` scales its window and the load it is rated for by the gravity (`driving.md`,
+  Tyres and energy). Not done: a tyre grips a surface as much on every world (`vehicle.tyres`), and no tyre wears, on
+  any world. The Apollo rover had wire-mesh wheels (from memory: look it up before it goes into the code).
+- A fan car: a fan on the car draws the air from under its floor and presses the car to the ground, as the user said
+  on 2026-12-14 (the fan is on the car, not in the domes; the user named a new Tesla prototype, not looked up). Fan
+  cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look them up before numbers go into the
+  code). A fan works wherever there is air: on Earth, under a dome (Earth's air at sea level under the world's
+  gravity, `underDome`), most on Titan, whose air is about four times as dense as Earth's, hardly on Mars and not at
+  all on the Moon (a fan pumps air). Its downforce does not fall with the speed, as a wing's does, so it holds in a
+  rally stage's slow corners, where the wing gives little. Reasoning, not measured. To decide: the fan's numbers,
+  looked up; the power it takes from the engine or the battery; whether it is a car of its own (AL) or a part of the
+  setup; and the pace, which knows no air, so the autopilot and the rivals would not use its grip.
+- AV, an aero kit: the user chose on 2026-12-14 to do it, and it is a step under For later.
 - What the chase camera hears: the driver's sound as now, silence, or the sound at the camera on that world (none in
   vacuum). What is heard now is what the driver hears (`voicesOf(car, env)` has no camera).
 - The sound of the ground and of grip (H): left as it is; what should be heard is the user's to say.
@@ -327,6 +330,8 @@ What was found and measured in each is in the note named.
   its land, plain, strewn and smooth: fields of boulders that stop a car (on the Moon 20 times the land's), smooth
   ground with a tenth of them and, on the Moon and Mars, fewer craters. The autopilot's races were as they were; the
   driver with keys met the fields on MILL RACE and NORTH CUT. v18 (`stages.md`, The land's zones on other worlds).
+  The user on 2026-12-14: the fields of boulders are fine as they are (on the Moon 20 times the land's boulders, up to
+  4.3 m across), and the other worlds stay without marker poles along the road.
 
 ### From the playtest of 2026-12-09
 
