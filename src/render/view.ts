@@ -29,6 +29,9 @@ const RIDGES: [far: number, near: number] = [25000, 12000];      // how far away
 // the land, and its box is as deep as it takes to reach SHADOW_RISE over the car toward the sun (the mountain stage's
 // valley wall rises 700 m); its texels lie stretched on level ground by 1 / sin of its height (0.9 m at 7°).
 const SHADOW_SIZE = 2048, SHADOW_HALF = 110, SHADOW_AHEAD = 70, SHADOW_DEPTH = 1200, SHADOW_RISE = 800;
+/** In the cockpit no puff of dust or spray is drawn nearer the eye than this, m (gl.ts: DUST_VS): past the windscreen's
+ *  foot, which is 1.0 to 1.4 m from the eye, and the side glass, 0.4 to 0.8 m (glass.ts: PANES). Chosen. */
+const CABIN_DEPTH = 1.5;
 // from the sun camera's clip space (−1..1) to the map's (0..1)
 const TO_MAP = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -107,7 +110,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   let lamps = 0;
   // the dust and the stones
   const dust = createDust(), dustAlbedo = new Vector3(), stoneAlbedo = new Vector3(), dustGeo = dustGeometry(dust.draw, dust.tau);
-  const dustMesh = new Mesh(dustGeo, dustMaterial(world, dustAlbedo, stoneAlbedo));
+  const dustMat = dustMaterial(world, dustAlbedo, stoneAlbedo), dustMesh = new Mesh(dustGeo, dustMat);
   dustMesh.frustumCulled = false; dustMesh.renderOrder = 3; dustMesh.layers.set(NO_SHADOW_LAYER);
   scene.add(dustMesh);
   // the wheels' marks on the ground
@@ -169,6 +172,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       world.uEye.value.copy(camera.position); world.uTime.value = f.time;
       stage.update(camera.position.x, camera.position.z);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
+      dustMat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
       ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down

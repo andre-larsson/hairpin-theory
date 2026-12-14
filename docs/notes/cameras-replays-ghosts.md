@@ -207,12 +207,40 @@ each camera.
 them: the cabin is its own shell, the inner faces of the greenhouse with openings for its glass, the doors, the floor,
 the dashboard with a hood over the instruments, a roll cage, two seats (the driver's own stays under the eye), the
 tunnel with the gear lever and a tall handbrake, tubs over the rear wheels and a mirror. It is drawn only from the
-seat, casts no shadow of its own, and the body's shadow lies on it, so it is lit by the sky alone. Meshes of their
+seat, casts no shadow of its own, is lit by the sky alone and is never wet (see The cabin's flashing). Meshes of their
 own, which `car-view.ts` moves: the steering wheel (with a mark at its top; since 2026-12-14 drawn from the steering
 the driver asks for, 2.6 rad each way with it full over, and before that 9 times the front wheels' angle, to 2.6 rad,
 which the steering aid turned while the stick was held still), a needle for the revs (to the redline over 0.9; for the electric car to the motors' most) and one
 for the speed (to 252 km/h), and a seven-segment digit for the gear (1 to 8, r, n, d). The instruments are lit by
 themselves, as the brake lamps are, so they read at night. One cabin for every car, as the body is one shape.
+
+### The cabin's flashing
+
+The user saw the cabin's textures flash in brightness, a little in dry weather and more in rain (the playtest of
+2026-12-09; `docs/PLAN.md`, 2). Measured on 2026-12-14 in headless Chrome, on COL DESCENT 300 m in with the autopilot
+at 0.9, `?slow=0.05`, thirty pictures one after the other (a copy of `tools/shot.mjs` that takes a picture after
+another, each about a tick and a half of the game apart), at points on the dashboard, the floor, the left pillar and
+the roof. Three causes, each found and taken out:
+
+- Spray, in rain. In some pictures the dashboard, the floor and the pillar brightened all together by 5 to 13 levels
+  of 255 (57 to 70) and the bright roof did not: a light grey laid over the whole cabin. A puff of spray or dust is a
+  square that faces the eye at the depth of its middle (`DUST_VS` in `gl.ts`), so a puff beside the driver's head lay
+  in front of everything in the cabin. Now, in the cockpit, a puff nearer the eye than `CABIN_DEPTH` (1.5 m, chosen:
+  past the windscreen's foot, 1.0 to 1.4 m from the eye, and the side glass, 0.4 to 0.8 m) has its square moved out
+  along the eye's rays to that depth, as large as it looked, where the cabin hides it and the glass shows it; one
+  whose middle is behind the eye is not drawn. After it, the same 30 pictures in rain (at 11 m/s, where before the car
+  was at 7.4) moved those points by 0 to 0.6 levels.
+- The wet, in rain. The cabin was drawn with the land's material, and in rain that makes what faces up darker and
+  glossy by how far it faces up in the world, which changed as the car pitched and rolled. The cabin's materials are
+  dry now (`dry` in `worldMaterial`): the rain does not reach it.
+- The sun, in dry weather. With the car moving, the left pillar's inner face showed stripes that came and went from one
+  picture to the next. The cabin's faces lie a few cm inside the body's, and the sun's map has texels of 11 cm, so the
+  body's shadow on them was found or missed by a texel as the car moved. The cabin is lit by the sky alone now, as
+  this note had said it was (its `sunCol` is 0). After it, on COL DESCENT's tarmac at 16 m/s in dry weather, those
+  points moved by 0, and on NORTH CUT's gravel by 0 to 1.
+
+Not seen: the user's graphics card (the pictures are headless Chrome's software drawing), and the sun's light coming
+through the glass onto the dashboard, which is gone with it.
 
 ### The cabin's glass
 

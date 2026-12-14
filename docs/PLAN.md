@@ -89,12 +89,6 @@ What each step must keep:
 What the code says in each was read for the plan on 2026-12-09; on 2026-12-14 its names and numbers were found in
 the code as they were.
 
-- **2.** The cockpit's flashing [look]. In the cockpit camera the textures flash in brightness: a little in dry
-  weather, more in rain. The cabin is drawn with the land's material (`plain` in `src/render/car-view.ts`). In rain
-  that material makes what faces up wet and glossy, by how far it faces up in the world (`uWet` in `gl.ts`,
-  `smoothstep(0.3, 0.8, n.y)`), so the dashboard gets wetter or drier as the car pitches and rolls. That is wrong in
-  any case, since a cabin is dry, and a likely cause in rain. First keep the cabin dry; then find what flashes in dry
-  weather.
 - **5.** The wet ground [look]. On Earth in rain some ground is much brighter and whiter than the rest (COL DESCENT).
   In rain what faces up is a third darker and has water's gloss; at a low angle the gloss mirrors the bright overcast
   sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet. (The road's edge,
@@ -140,6 +134,10 @@ What was found and measured in each is in the note named.
 
 - **1.** A HUD for driving [look], 2026-12-10: the clock, the split, the car's state and a warning; the help before GO
   and while paused, with the gamepad's buttons once a gamepad drives (`hud.md`).
+- **2.** The cockpit's flashing [look], 2026-12-14: in rain, spray beside the driver's head was drawn in front of the
+  cabin (now pushed out past the glass) and the cabin got wet as the car pitched (now dry); in dry weather, the
+  body's sun shadow came and went on the cabin by a texel (now lit by the sky alone). Measured on pictures one after
+  another in headless Chrome (`cameras-replays-ghosts.md`, The cabin's flashing). Not seen on the user's card yet.
 - **3.** The co-driver [look], 2026-12-14: in the options, a level for the co-driver and one for the other sounds,
   how far the other sounds go down while a call is said (by half as the page starts), and the calls late, normal or
   early (0.7, 1 and 1.4 of the lead; normal as before, so the reference holds) (`picture-and-sound.md`, The

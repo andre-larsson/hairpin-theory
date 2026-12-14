@@ -72,7 +72,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   const group = new Group(), body = new Group(), owned: (BufferGeometry | Material)[] = [];
   const keep = <T extends BufferGeometry | Material>(o: T): T => { owned.push(o); return o; };
   body.add(new Mesh(keep(meshGeometry(buildCarBody(vehicle))), keep(worldMaterial(world, { gloss: PAINT_GLOSS }))));
-  const lit = (k: number): Material => keep(worldMaterial(world, { amb: new Vector3(k, k, k), sunCol: new Vector3(0, 0, 0) }));
+  const lit = (k: number, dry = false): Material => keep(worldMaterial(world, { amb: new Vector3(k, k, k), sunCol: new Vector3(0, 0, 0), dry }));
   const glow = new Mesh(keep(meshGeometry(buildBrakeGlow())), lit(1.5));
   glow.layers.set(NO_SHADOW_LAYER); body.add(glow);
   // anti-lag's flame at the pipe, lit by itself and laid over what is behind it
@@ -85,14 +85,18 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   wiper.rotation.z = WIPER.park; body.add(wiperHolder(wiper));
   group.add(body);
 
-  // the cabin, drawn only from the seat: it casts no shadow of its own, and the body's shadow lies on it
-  const cabin = new Group(), plain = keep(worldMaterial(world));
+  // the cabin, drawn only from the seat: it casts no shadow of its own, and it is lit by the sky alone. Until
+  // 2026-12-14 the sun's beam lit it where the sun's map put no shadow of the body on it, and its faces lie a few cm
+  // inside the body's, against texels of 11 cm, so the shadow came and went in stripes over them as the car moved
+  // (docs/PLAN.md, 2). The rain does not reach it, so it is never wet: before, the land's wet made what faced up darker
+  // and glossy by how far it faced up in the world, which changed as the car pitched and rolled
+  const cabin = new Group(), plain = keep(worldMaterial(world, { dry: true, sunCol: new Vector3(0, 0, 0) }));
   const inCabin = (d: MeshData, m: Material, to: Group = cabin): Mesh => { const o = new Mesh(keep(meshGeometry(d)), m); o.layers.set(NO_SHADOW_LAYER); to.add(o); return o; };
   inCabin(buildCockpit(vehicle), plain);
   const steering = inCabin(buildSteeringWheel(), plain);
   steering.position.set(WHEEL_HUB[0], WHEEL_HUB[1] - CG, WHEEL_HUB[2]); steering.rotation.order = 'XYZ';
   // the instruments are lit by themselves, so that they read at night
-  const panel = new Group(), dialM = lit(0.9), electric = vehicle.powertrain === 'electric';
+  const panel = new Group(), dialM = lit(0.9, true), electric = vehicle.powertrain === 'electric';
   const revsMost = electric ? Math.max(vehicle.front?.maxRpm ?? 0, vehicle.rear?.maxRpm ?? 0) : vehicle.redline / 0.9;
   panel.position.set(PANEL_AT[0], PANEL_AT[1] - CG, PANEL_AT[2]); panel.rotation.x = -PANEL_LEAN;
   inCabin(buildDials(electric ? 2 : 0.9), dialM, panel);

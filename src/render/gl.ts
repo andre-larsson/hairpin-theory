@@ -282,6 +282,8 @@ export interface MaterialOptions {
   amb?: Vector3; ground?: Vector3; sunCol?: Vector3;
   /** For the land and the road: each tile of a texture draws its own piece of it, so that nothing repeats (FS: VARY). */
   varied?: boolean;
+  /** Never wet: for the cabin, which the rain does not reach. */
+  dry?: boolean;
 }
 /** A material that draws with the world's shader. Meshes that are not instanced get one instance that changes nothing. */
 export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMaterial {
@@ -290,6 +292,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
     uniforms: {
       ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uGround: o.ground ? { value: o.ground } : o.amb ? { value: o.amb } : w.uGround,
       uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uF0: { value: o.gloss?.f0 ?? 0 }, uRough: { value: o.gloss?.roughness ?? 1 }, uAlpha: { value: o.blend ? 1 : 0 },
+      ...(o.dry ? { uWet: { value: 0 } } : {}),
     },
     side: FrontSide, defines: o.varied ? { VARY: 1 } : {},
     transparent: !!o.blend, depthWrite: !o.blend,
@@ -361,6 +364,7 @@ uniform mat4 viewMatrix, projectionMatrix;
 uniform highp vec3 uSun, uSunCol, uAmb, uEye;
 uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
 uniform highp vec3 uExt; uniform vec3 uAlbedo, uStone;
+uniform highp float uNear;      // in the cockpit: no puff is drawn nearer than this, m (0: as it is)
 out vec2 vAt; out float vTau; out vec3 vCol; out vec3 vKept;
 highp float lampOn(highp vec3 at, highp vec3 p) {
   highp vec3 d = p - at; highp float r2 = max(dot(d, d), 1e-4), ahead = dot(d, uLampDir);
@@ -371,6 +375,16 @@ highp float lampOn(highp vec3 at, highp vec3 p) {
 void main() {
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   highp vec3 p = inst.xyz + (right * position.x + up * position.y) * inst.w;
+  if (uNear > 0.0) {
+    // A puff's square faces the eye at the depth of its middle, so one beside the driver's head lay over the whole
+    // cabin, and the cabin brightened and darkened as the spray went by (docs/PLAN.md, 2). Nearer than uNear its
+    // square is moved out along the eye's rays to that depth, as large as it looked, where the cabin hides it and the
+    // glass shows it; one whose middle is behind the eye is not drawn.
+    highp vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+    highp float ahead = dot(inst.xyz - uEye, fwd);
+    if (ahead <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (ahead < uNear) p = uEye + (p - uEye) * (uNear / ahead);
+  }
   vAt = position.xy; vTau = depth;
   // a cloud is lit from above by the sky, and by the sun on the half of it that faces the sun (chosen); a stone as a
   // level surface
@@ -431,7 +445,7 @@ export function dustMaterial(w: World, albedo: Vector3, stone: Vector3): RawShad
     uniforms: {
       uSun: w.uSun, uSunCol: w.uSunCol, uAmb: w.uAmb, uEye: w.uEye, uExt: w.uExt, uFogCol: w.uFogCol,
       uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan,
-      uAlbedo: { value: albedo }, uStone: { value: stone },
+      uAlbedo: { value: albedo }, uStone: { value: stone }, uNear: { value: 0 },
     },
     transparent: true, depthWrite: false,
   });
