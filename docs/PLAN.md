@@ -62,6 +62,10 @@ What each step must keep:
   where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
   X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
   keys struck 29 posts along the fields, 6 village walls and 34 other things.
+- The fields of boulders on the other worlds (Y): how many and how big is chosen. On the Moon a field has 20 times the
+  land's boulders, up to 4.3 m across, from 1.9 m and their radius beyond the road's edge. The autopilot never meets
+  them; a driver who runs wide does: with keys, MILL RACE went from 1 hit to 4 on the Moon and from none to 3, with a
+  flat tyre, on Mars. Fewer or smaller is a [driving] change.
 - Marker poles along the road on the other worlds (Y): left out, as the user asked for little there; they would be in
   some ninety of the menu's pictures and the trailer.
 - Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
