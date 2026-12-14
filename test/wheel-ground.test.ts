@@ -16,7 +16,9 @@ import { generateStage, steepest } from '../src/sim/world.ts';
 import { makePad } from './pad.ts';
 
 const course = (id: string): Stage => generateStage(COURSES.find(d => d.id === id)!, EARTH.land);
-const st = course('col-descent'), cut = course('switchbacks'), car = setUpFor(ELECTRIC, EARTH.gravity);
+// (COL DESCENT as the car on its side was taken on it, before its zones: forest all along, with no fence by the road at
+// 9.2 km, whose posts, which have no height (driving.md, Walls), would stop a car 15 m over them)
+const st = generateStage({ ...COURSES.find(d => d.id === 'col-descent')!, zones: [{ at: 0, kind: 'forest' }] }, EARTH.land), cut = course('switchbacks'), car = setUpFor(ELECTRIC, EARTH.gravity);
 const H = 1 / 240, RAW = { aids: false, auto: false }, NOTHING = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: true };
 const DEG = Math.PI / 180;
 // how close to the march's crossing the meeting must be: physics.ts finds it to a micrometre or two (MEET_TOL)

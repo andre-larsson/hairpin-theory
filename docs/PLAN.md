@@ -51,14 +51,6 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **X.** Zones along a stage [driving: `BEST_VERSION` up; the reference recorded again if the three of `STAGES`
-  change]. Done of it: farms 45 m and more from the road, where no car reaches them (below, Done). Left: a stage as
-  a run of zones along its road, each of which says what stands there and how thickly: forest, as the stages are
-  now; farmland, with fields, fences, a farm (a house, a barn, sheds) and few trees; a village, with houses and stone
-  walls near the road and a crowd; open moor. A house and a wall need an obstacle that is not a circle (a box or a
-  segment in `collideObstacles`), which is new physics. The zones are in the stage's definition (a list along the
-  road, as a surface's patches are), with a default from the seed. The stage of the day draws its own (`daily.ts`),
-  and a stage of the driver's own gets a setting for them (`own.ts`, beside `trees`).
 - **Y.** The other worlds [look; driving where a thing can be hit]. Mostly barren, as the user chose. A few objects:
   marker poles at the road's edges, a lander, a habitat or a parked rover by the start, a mast, solar panels. Each is
   looked up in what real or planned bases have before it goes in. Zones of the land itself where the world has them,
@@ -72,7 +64,12 @@ What each step must keep:
 ## Decisions for the user
 
 - Things that give way (Z): wanted or not, once V to Y are seen. Since V a fence's post stops a car as a tree does,
-  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h.
+  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
+  X the fields have fences all along.
+- Obstacles with a height: no tree, post or wall has one, so a car thrown over a fence's post is stopped by it, and
+  none jumps a stone wall 0.9 m high (`driving.md`, Walls). Giving each a top changes the driving.
+- Zones on the three of `STAGES` (NORTH CUT, FROST LINE, RIDGE ROAD): they are forest all along so that the reference
+  holds; with zones, it is recorded again.
 - A car made for the Moon: the user's idea of 2026-12-09, light and with less power. With no air, neither a wing nor
   a fan gives downforce (a fan pumps air). A lighter car does not corner faster: the most a tyre can turn a car is its
   grip times the gravity, whatever the mass. Less power makes a car easier to hold, not quicker in a corner.
@@ -121,6 +118,14 @@ What was found and measured in each is in the note named.
   110 m from the road and none nearer than 45 m, so that no car reaches them and they are no obstacle; painted by
   their tint; on Earth's land where things grow, 1 to 4 farms a course. The spectators' shadows now turn with them
   (`stages.md`, Farms).
+- **X, walls** [physics, no race changed], 2026-12-14: an obstacle that is not a circle, a segment with a thickness
+  that the car meets with its three circles, the blow the obstacles' own; the reference held (`driving.md`, Walls).
+- **X, zones** [driving], 2026-12-14: a stage as a run of zones along its road, forest, fields, a village and open
+  moor, listed in its definition or drawn from its seed. Fewer trees out of the forest (the forest's own, where they
+  were); fences along the fields and farms in them; villages of houses facing the road and stone walls with gates,
+  both walls that stop a car, and a crowd on each village's square. On COL DESCENT, MILL RACE and SWITCHBACKS, the
+  stages of the day, and a stage of the driver's own with its new Villages step; the three of `STAGES` stay forest,
+  so the reference held; v17 (`stages.md`, Zones and villages).
 
 ### From the playtest of 2026-12-09
 

@@ -36,7 +36,8 @@
 //                   each hour has its temperature (src/sim/environment.ts: notOffered)
 //   ?track=gravel   a stage of the driver's own, on gravel, tarmac or snow (src/game/own.ts), with ?km=7.5 (1.5 to
 //                   12), ?layout=3 (1 to 9999: each another road), and steps: ?corners (−2 fastest to 2 tightest),
-//                   ?width (−1 to 1), ?hills (−1 to 1), ?crests (−1 to 1), ?extras (0 to 2), ?trees (0 forest to 2 open)
+//                   ?width (−1 to 1), ?hills (−1 to 1), ?crests (−1 to 1), ?extras (0 to 2), ?trees (0 forest to 2 open),
+//                   ?villages (0 none, 1 some)
 //   ?gravity=4.2    the world with another gravity, in m/s² (1 to 25), ?air=2 its air twice as dense (0 to 4), and
 //                   ?temperature=250 its temperature by day, in K (50 to 400)
 //   ?mass=1.2       the car 1.2 times as heavy (0.6 to 1.6), ?power=1.5 (0.5 to 2) and ?grip=0.85 (0.7 to 1.3) alike

@@ -395,9 +395,9 @@ Since 2026-12-14 (`docs/PLAN.md`, X, the first part: the houses that the user as
   opens (the clearings of buildScenery's trees, which V's fences follow too), no two farms within 300 m. A farm needs
   its house and its barn; a building is left out where a tree or a rock stands within 3 m of its walls, on a side
   road, or where the ground under its corners falls more than 2.5 m (its foundation's depth: its floor stands 0.4 m
-  over the highest corner). Only on Earth's land where things grow, and not under a dome or on a test track. NORTH CUT
-  has 3 farms, FROST LINE 4, RIDGE ROAD 2, MILL RACE 3, SWITCHBACKS 1; COL DESCENT none (its valley is too steep), and
-  the domes none.
+  over the highest corner). Only on Earth's land where things grow, and not under a dome or on a test track. In a
+  stage's fields (Zones, below) a farm needs no clearing. NORTH CUT has 3 farms, FROST LINE 4, RIDGE ROAD 2, MILL RACE
+  7, SWITCHBACKS 3; COL DESCENT none (its valley is too steep), and the domes none.
 - No obstacle. Every building stands 45 m or more (`BUILDING_CLEAR`) from every sample of the road, and a car is put
   back on the road when its middle is 38 m from it (`OFF_ROAD`): no car reaches one. So the farms change no race, the
   reference holds, and the best times keep their version. Placed last, from a stream of numbers of their own, in a
@@ -414,5 +414,62 @@ Since 2026-12-14 (`docs/PLAN.md`, X, the first part: the houses that the user as
   17 and 36 m from that farm, its house white with a red roof, a blue door and a chimney, the barn red, a brown shed;
   on FROST LINE a red barn and house under white roofs. From the road at 2.3 km on NORTH CUT the forest hides the farm
   there. Not seen: a farm at night or in fog; the user's graphics card.
-- Not done: farms by the road, villages, stone walls and fields of their own, which need an obstacle that is not a
-  circle (PLAN, X).
+- Since the zones (below), a village's houses are in the same list, at 0.8 to 1 of the size: `test/buildings.test.ts`
+  tells a farm's buildings by their yard and holds the 45 m to them only.
+
+## Zones and villages
+
+Since 2026-12-14 (`docs/PLAN.md`, X). A stage is a run of zones along its road, each of which says what stands there:
+forest, as the stages were; fields; a village; open moor. `zonesOf` in `src/sim/stage.ts` gives them, `treesKept` and
+`villages` in `src/sim/world.ts` place what they hold.
+
+- The zones. A `StageDef` may list them (`zones`, each from a share of the stage's length); with none, they are drawn
+  from its seed (a stream of their own): a village of 250 to 450 m, a forest of 600 to 2000 m, fields and moor 500 to
+  1500 m, one after another by chances chosen so that a village has fields or forest on each side, never two of a
+  kind in a row. COL DESCENT starts and ends in a village, with moor in its valley; MILL RACE has a village between
+  fields at 2.5 km; SWITCHBACKS starts in fields with a village at 0.7 km and ends on moor. The three of `STAGES` are
+  forest all along, so the reference holds; so are the domes, the courses on a world's land and the test tracks. The
+  stages of the day draw theirs from their own seeds; a stage of the driver's own is forest all along unless its
+  `villages` step is on (`own.ts`), when it gets its seed's zones and, where they have no village, one of 350 m from
+  its middle. The road carries the zone of each sample (`Road.zone`), turned round with it the other way and cut with
+  it in a sprint.
+- Trees. A zone keeps a share of the forest's trees: fields 0.1, a village 0.07, moor 0.03, smoothed over 40 m either
+  way. Which ones it keeps is a hash of each tree's place (`hash2`, not the stream), and the stream draws every tree's
+  numbers whether it is kept or not, so the trees that stand are the forest's own, where they were, and every rock
+  and obstacle after them is as it was. Fewer trees dry the road through a zone (`shadeOf`), so its grip changes.
+- Fences. In fields a fence runs along the road all the way (V's, which elsewhere follow the forest's clearings); in a
+  village none.
+- A village. Houses on both sides of the road every 14 to 24 m, facing it, their fronts 7 to 12 m from its edge
+  (`HOUSE_BESIDE`), of the farms' house at 0.8 to 1 of its size, in the farms' paints; and stone walls 3.5 m from the
+  edge (`STONE_BESIDE`), a stone every 2.5 m, broken for a gate every 20 to 35 m. On one side of its middle a square of
+  30 m, where nothing is built and a crowd stands. No house stands within `HOUSE_BESIDE` − 1 m of any leg of the road,
+  within 2 m of a tree or a rock, on a side road, at a bridge, within 25 m of the start or the finish, or where the
+  ground under it falls more than its foundation is deep; no stone wall where the road's other leg is near. From a
+  stream of numbers of their own, after the trees and the parts of the road; the things beside the road and the
+  spectators keep clear of the houses and the walls.
+- They stop a car. A house's four sides, set in by their thickness (0.25 m) so that their faces are the model's, and
+  each stretch of a stone wall (0.3 m) are walls (`driving.md`, Walls). The stone walls are drawn in the roadside's
+  mesh, 0.9 m high, leaning in to the top, in the rock's texture.
+- Counted: COL DESCENT 63 houses and 557 stretches of stone wall, MILL RACE 30 and 266, SWITCHBACKS 22 and 260; the
+  stages of 2026-12-14 to 16 63, 51 and none (that day drew no village). Generating one of them takes 130 to 310 ms in Node.
+- Driven with `tools/drive.ts` on the eight courses, the rally car and the electric car, by the autopilot and with
+  keys, before and after: the autopilot's 16 races as they were (the pace to a thousandth, the resets and the hits);
+  with keys, the rally car on COL DESCENT 1.145 of the pace for 1.144, and the electric car on MILL RACE, already the
+  wildest race (22 resets), now 8 resets and 69 blows, among them the village's walls. `BEST_VERSION` v17.
+- `test/zones.test.ts`: each stage's zones from its start, in order, never two of a kind in a row, of every kind
+  among the stages of the day; an own stage forest all along, or with a village at every length; each sample's zone
+  the one its share is in, the same the other way and in a sprint; the trees a zone keeps are the forest's own, fewer
+  than a quarter of them in fields, villages and moor and more than nine in ten in forest; every house 6 m and more
+  from every leg of the road, in a village, each side on a wall's face, with no tree within 2 m and no obstacle or crowd
+  in it; every stone wall 3 m and more from the road's edge and each stretch a wall; the autopilot through the three
+  courses' villages without a wall's blow. It fails with the trees not drawn through the stream, the zones not turned
+  round the other way, a house's walls not set in, or the stone walls not walls.
+- Seen on 2026-12-14 in headless Chrome: COL DESCENT's start in its village, houses red, yellow and cream down a
+  slope, stone walls on both sides; MILL RACE's village at 2.5 km and its square at 2.6 km with the crowd by the end of
+  a wall; SWITCHBACKS' at 0.7 km on open land; fields with fences on both sides at MILL RACE's 1.9 km; COL DESCENT's
+  moor at 4.5 km; an own stage with villages at 2.4 km, fields and the village ahead; the own stage's screen with its
+  Villages row. Not seen: a village at night, in fog or under snow (on a stage of the day or an own stage on snow, its
+  roofs white), on a phone or on the user's graphics card.
+- Not done: the three of `STAGES` could have zones, with the reference recorded again; a village's own things
+  (a church, a shop, gardens); a stone wall that a car can be thrown over (no obstacle has a height: `driving.md`,
+  Walls).

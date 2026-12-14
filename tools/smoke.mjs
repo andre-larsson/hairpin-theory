@@ -548,7 +548,7 @@ try {
     const track = await until('the own stage\'s screen', async () => { const m = await menu(); return m?.id === 'own' && m; }, 20);
     await focusOn(track.rows.find(r => r.label === 'Length').id); await keysIn('ArrowRight');
     const longer = await menu();
-    if (track.rows.map(r => r.label).join() !== 'Surface,Length,Layout,Corners,Width,Hills,Crests,In the road,Trees,Done' || track.rows.slice(0, 9).map(r => r.value).join() !== 'Tarmac,3 km,1,Tightest,Ordinary,Rolling,Some,Nothing more,Forest'
+    if (track.rows.map(r => r.label).join() !== 'Surface,Length,Layout,Corners,Width,Hills,Crests,In the road,Trees,Villages,Done' || track.rows.slice(0, 10).map(r => r.value).join() !== 'Tarmac,3 km,1,Tightest,Ordinary,Rolling,Some,Nothing more,Forest,None'
       || longer.rows.find(r => r.label === 'Length').value !== '4 km' || !/OWN STAGE · 4 km of tarmac/.test(longer.footer)) problems.push('the own stage\'s screen is not as it should be: ' + JSON.stringify(longer));
     if (ownShot) await picture(ownShot);
     await keysIn('Enter');

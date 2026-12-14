@@ -42,6 +42,35 @@ export interface StageDef {
    *  offered. The road keeps to a band of it (layoutBand), and the land beyond the road takes its shape (formHeight). */
   form?: LandForm;
   world?: string;
+  /** What stands along the stage (docs/PLAN.md, X): from `at` of its length on, to the next, one ZoneKind. With none,
+   *  drawn from its seed (zonesFrom). Read on Earth's land where things grow; elsewhere it is all as the land has it. */
+  zones?: ZoneDef[];
+}
+/** What stands along a stretch of a stage (world.ts): forest, as the stages were; farmland, fields with few trees,
+ *  fences along the road and farms; a village, houses and stone walls by the road and a crowd; moor, open land with
+ *  almost no trees. */
+export type ZoneKind = 'forest' | 'farmland' | 'village' | 'moor';
+export const ZONE_KINDS: readonly ZoneKind[] = ['forest', 'farmland', 'village', 'moor'];
+export interface ZoneDef { at: number; kind: ZoneKind }
+/** A stage's zones: its own, or drawn from its seed, from a stream of numbers of their own. A course under a dome, on a
+ *  landform or a test track has none: it is forest throughout, which on its land means as the land has it. Stretches
+ *  of forest 600 to 2000 m long, farmland and moor 500 to 1500 m, villages 250 to 450 m; never two of a kind in a row,
+ *  and a village only between other kinds. Chosen. */
+export function zonesOf(def: StageDef): ZoneDef[] {
+  if (def.zones) return def.zones;
+  if (def.dome || def.form || def.test) return [{ at: 0, kind: 'forest' }];
+  const R = rng(def.seed * 53 + 11), len = def.km * 1000, out: ZoneDef[] = [];
+  let at = 0, kind: ZoneKind = R() < 0.25 ? 'village' : 'forest';
+  while (at < 1) {
+    out.push({ at, kind });
+    at += (kind === 'village' ? 250 + R() * 200 : kind === 'forest' ? 600 + R() * 1400 : 500 + R() * 1000) / len;
+    const r = R();
+    kind = kind === 'village' ? (r < 0.6 ? 'farmland' : 'forest')
+      : kind === 'farmland' ? (r < 0.35 ? 'village' : r < 0.8 ? 'forest' : 'moor')
+      : kind === 'forest' ? (r < 0.5 ? 'farmland' : r < 0.65 ? 'village' : 'moor')
+      : r < 0.6 ? 'forest' : 'farmland';
+  }
+  return out;
 }
 /** A landform that a course is laid on. A crater: the road runs round it on the outer flank of its rim, between
  *  `band[0]` and `band[1]` m outside the rim's crest; `rim` is the crest's height above the land around, `depth` the
@@ -225,7 +254,11 @@ export interface Ground extends Projection { h: number; zone: number }
 // The next four are built by world.ts.
 /** The land on a grid of `cell` metres. `steep`: the steepest slope of any of its cells, rise per metre (the land is
  *  no steeper than that between its points; physics.ts finds where a wheel meets it by that). */
-export interface Grid { nx: number; nz: number; cell: number; h: Float32Array; dm: Float32Array; steep: number }
+export interface Grid {
+  nx: number; nz: number; cell: number; h: Float32Array; dm: Float32Array; steep: number;
+  /** On a stage with zones: the road's sample nearest each point of the grid (of every third), or −1. */
+  near?: Int32Array;
+}
 export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
 export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
 /** Walls (world.ts: walls): segments, five numbers each (x0, z0, x1, z1, and r, how far the wall reaches to either
@@ -239,8 +272,9 @@ export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';
 /** The buildings (world.ts: farms), each a model of its own (render/models.ts). */
 export type BuildingKind = 'house' | 'barn' | 'shed';
 /** Things beside the road (world.ts: roadside): a fence's post with its rails to the next, a pole for wires, a chevron
- *  board on the outside of a tight corner, a post for the kilometres, a pole that marks the edge of a road in snow. */
-export type RoadsideKind = 'fence' | 'pole' | 'chevron' | 'km' | 'snowpole';
+ *  board on the outside of a tight corner, a post for the kilometres, a pole that marks the edge of a road in snow, and
+ *  in a village a stone wall's stretch to the next (world.ts: villages). */
+export type RoadsideKind = 'fence' | 'pole' | 'chevron' | 'km' | 'snowpole' | 'stone';
 export interface RoadsideThing {
   kind: RoadsideKind;
   /** Where it stands, on the ground. */
@@ -275,6 +309,9 @@ export interface Road {
   patch?: PatchMap;
   /** The parts of a road whose StageDef asks for them. */
   parts?: RoadParts;
+  /** The zone of each sample (its number in ZONE_KINDS), on a stage whose zones are not forest throughout (zonesOf).
+   *  A sample before the start has the first zone's, one past the finish the last's. */
+  zone?: Float32Array;
 }
 /** A whole stage, as generateStage in world.ts makes it: the road, the land, the obstacles and the scenery. */
 export interface Stage extends Road {
@@ -348,16 +385,18 @@ function groundBesides(st: { def: StageDef; land: Land }): [road: GroundZone, ve
   return st.land.plants || g[2].kind !== 'grass' ? g : [g[0], g[1], { ...g[2], kind: 'gravel' }];
 }
 
+// the reference's stages are forest throughout, as they were
+const FOREST: ZoneDef[] = [{ at: 0, kind: 'forest' }];
 export const STAGES: StageDef[] = [
   { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1,
     relief: 13, A1: 16, L1: 520, A2: 2.2, L2: 95, climb: 0,
-    sev: [0.5, 1, 2.2, 3, 3, 2.4, 1.6], straight: 150, crests: 6, trees: 1, birch: 0.3, rocks: 1 },
+    sev: [0.5, 1, 2.2, 3, 3, 2.4, 1.6], straight: 150, crests: 6, trees: 1, birch: 0.3, rocks: 1, zones: FOREST },
   { id: 'frost-line', name: 'FROST LINE', surface: 'snow', label: 'SNOW', km: 5.1, seed: 19, hw: 2.9,
     relief: 9, A1: 10, L1: 600, A2: 1.6, L2: 110, climb: 0,
-    sev: [0.15, 0.5, 1.4, 2.6, 3.2, 3, 2.4], straight: 210, crests: 5, trees: 0.9, birch: 0.1, rocks: 0.5 },
+    sev: [0.15, 0.5, 1.4, 2.6, 3.2, 3, 2.4], straight: 210, crests: 5, trees: 0.9, birch: 0.1, rocks: 0.5, zones: FOREST },
   { id: 'ridge-road', name: 'RIDGE ROAD', surface: 'tarmac', label: 'TARMAC', km: 7.2, seed: 31, hw: 3.3,
     relief: 22, A1: 24, L1: 640, A2: 2, L2: 120, climb: 0.012,
-    sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2 },
+    sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2, zones: FOREST },
 ];
 
 /** Courses under a dome: short, as a domed crater holds them. A 10 to 30 km stage is too long for one dome; these are
@@ -386,7 +425,8 @@ export const MOUNTAIN_STAGES: StageDef[] = [
   { id: 'col-descent', name: 'COL DESCENT', surface: 'tarmac', label: 'TARMAC', km: 10, seed: 61, hw: 3.0,
     relief: 26, A1: 4, L1: 600, A2: 0.8, L2: 110, climb: -0.072,
     sev: [1.6, 1.5, 2.2, 2.4, 1.8, 1.1, 0.5], straight: 110, crests: 1, trees: 0.5, birch: 0.05, rocks: 2.6,
-    valley: { grade: 0.45, height: 700 }, patches: { ice: 0.05, damp: 0.15 } },
+    valley: { grade: 0.45, height: 700 }, patches: { ice: 0.05, damp: 0.15 },
+    zones: [{ at: 0, kind: 'village' }, { at: 0.04, kind: 'forest' }, { at: 0.35, kind: 'moor' }, { at: 0.55, kind: 'forest' }, { at: 0.88, kind: 'farmland' }, { at: 0.95, kind: 'village' }] },
 ];
 /** Stages with more in the road (the plan's step 9; RoadDef). `mill-race`, gravel through a forest along a stream: dips,
  *  bumps, narrow places, bridges over the stream's gullies, junctions, and corners to cut and not to. `switchbacks`,
@@ -396,11 +436,13 @@ export const ROAD_STAGES: StageDef[] = [
   { id: 'mill-race', name: 'MILL RACE', surface: 'gravel', label: 'GRAVEL', km: 5.6, seed: 71, hw: 3.0,
     relief: 11, A1: 12, L1: 520, A2: 2, L2: 95, climb: 0,
     sev: [0.4, 1, 2.2, 3, 3, 2.2, 1.4], straight: 160, crests: 3, trees: 1, birch: 0.35, rocks: 1,
-    road: { dips: 4, bumps: 3, narrows: 2, bridges: 3, junctions: 3, cuts: 0.35 } },
+    road: { dips: 4, bumps: 3, narrows: 2, bridges: 3, junctions: 3, cuts: 0.35 },
+    zones: [{ at: 0, kind: 'forest' }, { at: 0.28, kind: 'farmland' }, { at: 0.44, kind: 'village' }, { at: 0.52, kind: 'farmland' }, { at: 0.68, kind: 'forest' }] },
   { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC AND GRAVEL', km: 5.2, seed: 83, hw: 3.1,
     relief: 18, A1: 14, L1: 600, A2: 1.6, L2: 110, climb: 0.008,
     sev: [0.8, 1.4, 2.4, 2.8, 2.2, 1.4, 0.8], straight: 120, crests: 2, trees: 0.6, birch: 0.1, rocks: 2,
     road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 }, change: { at: 0.6, surface: 'gravel' } },
+    zones: [{ at: 0, kind: 'farmland' }, { at: 0.13, kind: 'village' }, { at: 0.21, kind: 'forest' }, { at: 0.66, kind: 'moor' }],
     sprint: 0.5 },      // so that its sprint has the hairpins, which begin at 0.3 of it
 ];
 /** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
@@ -808,6 +850,17 @@ export function buildStage(def: StageDef): Road {
   hashRoad(st);
   if (def.patches) st.patch = buildPatches(st, def.patches);
   if (parts) { partsPlaced(st, parts, lay.segs); st.parts = parts; }
+  // the zones, by the share of the stage's nominal length from its start (so a sprint, which is this road, has them
+  // where its stage has)
+  const zones = zonesOf(def);
+  if (zones.some(z => z.kind !== 'forest')) {
+    st.zone = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const share = (i * DS - st.startS) / (def.km * 1000);
+      let k = 0; for (let j = 0; j < zones.length; j++) if (zones[j]!.at <= share) k = j;
+      st.zone[i] = ZONE_KINDS.indexOf(zones[k]!.kind);
+    }
+  }
   buildNotes(st);
   return st;
 }
@@ -907,6 +960,8 @@ export function reverseRoad(f: Road, def: StageDef): Road {
   // the surface map where it was; on the road that goes on, none
   const map = (a: Float32Array, sign = 1): Float32Array => back(a, sign).fill(0, n);
   if (f.patch) st.patch = { ...f.patch, line: map(f.patch.line, -1), ice: map(f.patch.ice), mud: map(f.patch.mud), shade: map(f.patch.shade) };
+  // the zones where they were; on the road that goes on, the last
+  if (f.zone) st.zone = back(f.zone);
   const p = f.parts;
   if (p) {
     const span = <T extends { s0: number; s1: number }>(x: T): T => ({ ...x, s0: at(x.s1), s1: at(x.s0) });

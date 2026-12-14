@@ -3,7 +3,8 @@
 // only, so the tests build it. Every size here is chosen, about as such things are (from memory): a field's fence of
 // posts and two rails 1.2 m high; a wooden pole 8 m high and 24 cm across with a cross-arm for three wires, which sag
 // by 2% of their span; a board 0.6 m wide with a chevron, its foot 1 m up; a kilometre's plate under a metre up; a
-// marker pole of plastic 1.6 m high, orange with a black tip.
+// marker pole of plastic 1.6 m high, orange with a black tip; in a village a wall of stones 0.9 m high and 0.6 m thick
+// at its foot, narrower at its top (sim/world.ts: villages, which makes it a wall that stops a car).
 
 import type { RoadsideThing, Stage } from '../sim/stage.ts';
 import type { Vec3 } from '../sim/util.ts';
@@ -14,7 +15,8 @@ import { L } from './theme.ts';
 const CELL = 120;
 export const FENCE_TOP = 1.2, FENCE_RAILS = [0.5, 1.05] as const, POLE_TOP = 8, ARM_Y = 7.6, ARM = 0.75, SAG = 0.02, SPANS = 8;
 const WOOD: Vec3 = [0.46, 0.39, 0.31], POLE_WOOD: Vec3 = [0.3, 0.23, 0.17], METAL: Vec3 = [0.55, 0.57, 0.58], WIRE: Vec3 = [0.12, 0.12, 0.13];
-const ORANGE: Vec3 = [0.95, 0.42, 0.06], BLACK: Vec3 = [0.08, 0.08, 0.09];
+const ORANGE: Vec3 = [0.95, 0.42, 0.06], BLACK: Vec3 = [0.08, 0.08, 0.09], STONE: Vec3 = [0.62, 0.61, 0.58];
+export const STONE_TOP = 0.9;
 // where the signs' texture (textures.ts: L.SIGNS) has a chevron that points right, and its digits
 export const CHEVRON_UV = { u0: 0, u1: 48 / 128, v0: 72 / 128, v1: 1 } as const;
 export const digitUV = (d: number): { u0: number; u1: number; v0: number; v1: number } => {
@@ -81,6 +83,27 @@ function drawThing(mb: MeshB, t: RoadsideThing, next: RoadsideThing | undefined)
     case 'snowpole': {
       mb.col = ORANGE; mb.bar([x, y - 0.2, z], [x, y + 1.35, z], 0.035);
       mb.col = BLACK; mb.bar([x, y + 1.35, z], [x, y + 1.6, z], 0.035);
+      break;
+    }
+    case 'stone': {
+      // a stretch to the next of its run: its sides lean in from 0.3 m at the foot to 0.22 m at the top, its foot in
+      // the ground; a little lighter or darker by where it stands
+      if (!t.len) break;
+      const bx = x + t.ax * t.len, bz = z + t.az * t.len, nx = -t.az, nz = t.ax, k = 0.9 + 0.2 * (((Math.floor(x * 7) * 31 + Math.floor(z * 7) * 17) % 13 + 13) % 13) / 12;
+      mb.layer = L.ROCK; mb.col = [STONE[0] * k, STONE[1] * k, STONE[2] * k];
+      const P = (u: number, side: number, up: number): Vec3 => {
+        const half = up > 0 ? 0.22 : 0.3, px = u ? bx : x, pz = u ? bz : z, py = (u ? t.y1 : y) + (up > 0 ? STONE_TOP : -0.3);
+        return [px + nx * side * half, py, pz + nz * side * half];
+      };
+      const v = t.len / 2;
+      for (const side of [-1, 1]) {
+        const a = P(0, side, -1), b = P(1, side, -1), c = P(1, side, 1), d = P(0, side, 1);
+        if (side > 0) mb.quad(a, b, c, d, 0, 0, v, 0.6); else mb.quad(b, a, d, c, 0, 0, v, 0.6);
+      }
+      mb.quad(P(0, 1, 1), P(1, 1, 1), P(1, -1, 1), P(0, -1, 1), 0, 0, v, 0.25);
+      // its ends, which a gate's gap shows
+      mb.quad(P(0, -1, -1), P(0, 1, -1), P(0, 1, 1), P(0, -1, 1), 0, 0, 0.3, 0.6);
+      mb.quad(P(1, 1, -1), P(1, -1, -1), P(1, -1, 1), P(1, 1, 1), 0, 0, 0.3, 0.6);
       break;
     }
   }

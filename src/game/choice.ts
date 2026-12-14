@@ -58,7 +58,7 @@ export interface Choice {
   /** A stage of the driver's own (own.ts), in place of `stage`: its surface, or '' for none; and its numbers (Track),
    *  which are kept while it is not chosen. A rally drives its own courses. */
   track: Surface | '';
-  km: number; layout: number; corners: number; width: number; hills: number; crests: number; extras: number; trees: number;
+  km: number; layout: number; corners: number; width: number; hills: number; crests: number; extras: number; trees: number; villages: number;
   /** A world of the driver's own (environment.ts: ownWorld): the world chosen, with this gravity, m/s² (0: its own),
    *  its air this many times as dense (1: as it is), and this temperature by day, K (0: its own). */
   gravity: number; air: number; temperature: number;
@@ -109,7 +109,7 @@ export function choiceOf(q: Params): Choice {
 
 const SURFACES = Object.keys(SURFACE_NAMES) as Surface[];
 /** The track of a choice (own.ts), whether or not it is chosen now: on gravel, where no surface is. */
-export const trackIn = (c: Choice): Track => ({ surface: c.track || FIRST_TRACK.surface, km: c.km, layout: c.layout, corners: c.corners, width: c.width, hills: c.hills, crests: c.crests, extras: c.extras, trees: c.trees });
+export const trackIn = (c: Choice): Track => ({ surface: c.track || FIRST_TRACK.surface, km: c.km, layout: c.layout, corners: c.corners, width: c.width, hills: c.hills, crests: c.crests, extras: c.extras, trees: c.trees, villages: c.villages });
 /** The build of a choice's car. */
 export const buildOf = (c: Build): Build => ({ mass: c.mass, power: c.power, grip: c.grip });
 const standard = (c: Build): boolean => BUILD_KEYS.every(k => c[k] === 1);
@@ -366,6 +366,7 @@ export function trackRows(c: Choice): Row[] {
     steps('crests', 'crests', -1, ['None', 'Some', 'Many']),
     steps('in the road', 'extras', 0, ['Nothing more', 'Some', 'Much']),
     steps('trees', 'trees', 0, ['Forest', 'Sparse', 'Open land']),
+    steps('villages', 'villages', 0, ['None', 'Some']),
   ];
 }
 /** What each of those rows does, for the line under them. */
@@ -379,6 +380,7 @@ export const trackWhy = (): string[] => [
   'Crests on the straights. Whether one is a jump goes by the speed and the gravity.',
   'Dips, bumps, narrow places, bridges, junctions and corners to cut or not; on a hilly stage, drops beside the road.',
   'Trees stop a car that leaves the road, and shade it. On land where nothing grows there are none.',
+  'Villages, with fields and open moor between the woods. Their houses and stone walls stop a car. On Earth\'s land only.',
 ];
 
 const GRAVITIES = [1, 2, 3.5, 5, 7.5, 9.81, 12.5, 15, 20, 25];

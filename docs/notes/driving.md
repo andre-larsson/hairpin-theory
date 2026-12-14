@@ -120,7 +120,13 @@ into a function of its own with its arithmetic as it was: the reference held). T
 each in every cell that holds a point within its thickness and `WALL_REACH` (1.5 m, more than any car's 0.8 m
 circle) of its line, so a circle reads the one cell its middle is in and meets each wall once. A thin wall can be
 crossed in a tick by a car fast enough to go further than its circle and the wall's thickness, as a post can: at 60
-m/s a car goes 1 m in a tick, so a wall 0.25 m thick, met from 1.05 m, holds.
+m/s a car goes 1 m in a tick, so a wall 0.25 m thick, met from 1.05 m, holds. The houses and the stone walls of a
+village are such walls (`stages.md`, Zones and villages).
+
+A limit: neither a wall nor an obstacle has a height. A car meets a tree, a post or a wall at any height, so one
+thrown 15 m over a fence's post is stopped by it, and none can be jumped over a stone wall 0.9 m high. It was so for
+the trees before; the fences in the fields made it show: the car on its side over COL DESCENT's mountainside at 9.2 km
+(`test/wheel-ground.test.ts`) was over a fence there, and the test now keeps the forest it was taken in.
 
 `test/walls.test.ts`: every car's circle within `WALL_REACH`; the index against a brute force over 200 walls and
 20,000 points; a car hit square on by a wall at 12 m/s struck on the same step and with the same blow (to a

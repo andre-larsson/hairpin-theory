@@ -13,25 +13,27 @@ const courses = COURSES.filter(d => !d.test);
 const stages = new Map<string, Stage>(courses.map(d => [d.id, generateStage(d)]));
 const KINDS: BuildingKind[] = ['house', 'barn', 'shed'];
 
-/** Each building of a stage: its kind, where it stands, its floor's ground, its turn's cosine and sine, its tint. */
-function buildings(st: Stage): { kind: BuildingKind; x: number; y: number; z: number; c: number; s: number; tint: number }[] {
+/** Each building of a stage: its kind, where it stands, its floor's ground, its size, its turn's cosine and sine,
+ *  its tint, and whether it is a farm's (within 25 m of a farm's yard) or a village's (test/zones.test.ts). */
+function buildings(st: Stage): { kind: BuildingKind; x: number; y: number; z: number; sc: number; c: number; s: number; tint: number; farm: boolean }[] {
   return KINDS.flatMap(kind => {
     const it = st.buildings[kind];
     return Array.from({ length: it.count }, (_, k) => {
-      const d = it.data.subarray(k * 8, k * 8 + 8);
-      return { kind, x: d[0]!, y: d[1]!, z: d[2]!, c: d[4]!, s: d[5]!, tint: d[6]! };
+      const d = it.data.subarray(k * 8, k * 8 + 8), x = d[0]!, z = d[2]!;
+      return { kind, x, y: d[1]!, z, sc: d[3]!, c: d[4]!, s: d[5]!, tint: d[6]!, farm: st.farms.some(f => Math.hypot(f.x - x, f.z - z) < 25) };
     });
   });
 }
+const farmBuildings = (st: Stage): ReturnType<typeof buildings> => buildings(st).filter(b => b.farm);
 /** A point `u` of the half width and `v` of the half depth from a building's middle (a model's x turned lies along
  *  (c, −s), its z along (s, c): the turn of gl.ts's vertex shader, written out again). */
 const corner = (b: ReturnType<typeof buildings>[number], u: number, v: number): [number, number] => {
-  const { w, d } = BUILDING[b.kind];
+  const w = BUILDING[b.kind].w * b.sc, d = BUILDING[b.kind].d * b.sc;
   return [b.x + u * w / 2 * b.c + v * d / 2 * b.s, b.z + v * d / 2 * b.c - u * w / 2 * b.s];
 };
 /** How far (px, pz) is from a building's footprint: 0 inside it. */
 function fromFootprint(b: ReturnType<typeof buildings>[number], px: number, pz: number): number {
-  const { w, d } = BUILDING[b.kind], dx = px - b.x, dz = pz - b.z;
+  const w = BUILDING[b.kind].w * b.sc, d = BUILDING[b.kind].d * b.sc, dx = px - b.x, dz = pz - b.z;
   const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
   return Math.hypot(Math.max(0, Math.abs(lx) - w / 2), Math.max(0, Math.abs(lz) - d / 2));
 }
@@ -44,6 +46,8 @@ test('farms stand on most courses of Earth\'s land, and nowhere else', () => {
     // each farm has its house and its barn
     for (const f of st.farms) for (const kind of ['house', 'barn'] as const)
       assert.ok(buildings(st).some(b => b.kind === kind && Math.hypot(b.x - f.x, b.z - f.z) < 25), `${st.def.id}: a farm with no ${kind}`);
+    // a farm's buildings are as built, and every building is a farm's or a village's house
+    for (const b of buildings(st)) assert.ok(b.farm ? b.sc === 1 : b.kind === 'house' && st.zone, `${st.def.id}: a ${b.kind} of neither a farm nor a village`);
   }
   for (const def of courses.filter(d => !d.dome)) for (const land of [MOON_LAND, MARS_LAND, TITAN_LAND, LHS_1140_B_LAND, BARE_EARTH_LAND])
     assert.equal(buildings(generateStage(def, land)).length, 0, `${def.id}: a building on ${land.id}`);
@@ -54,7 +58,7 @@ test('no car reaches a building: each stands 45 m from every sample of the road,
   // the samples are 2 m apart
   assert.ok(BUILDING_CLEAR > OFF_ROAD + 2 + 1 + 1, 'the margin');
   let count = 0;
-  for (const st of stages.values()) for (const b of buildings(st)) {
+  for (const st of stages.values()) for (const b of farmBuildings(st)) {
     count++;
     for (let i = 0; i < st.n; i++) {
       const d = fromFootprint(b, st.px[i]!, st.pz[i]!);
@@ -67,12 +71,12 @@ test('no car reaches a building: each stands 45 m from every sample of the road,
 test('no tree or rock stands in a building, and the ground under it is within its foundation', () => {
   const g = {} as Ground;
   for (const st of stages.values()) {
-    const all = buildings(st);
+    const all = buildings(st), farmed = all.filter(b => b.farm);
     for (const kind of ['spruce', 'birch', 'rock'] as const) {
       const it = st.inst[kind];
       for (let k = 0; k < it.count; k++) {
         const x = it.data[k * 8]!, z = it.data[k * 8 + 2]!;
-        for (const b of all) assert.ok(fromFootprint(b, x, z) > 2.5, `${st.def.id}: a ${kind} ${fromFootprint(b, x, z).toFixed(1)} m from a ${b.kind}`);
+        for (const b of farmed) assert.ok(fromFootprint(b, x, z) > 2.5, `${st.def.id}: a ${kind} ${fromFootprint(b, x, z).toFixed(1)} m from a ${b.kind}`);
       }
     }
     for (const b of all) {

@@ -133,7 +133,7 @@ test('what goes by the world finds a world of the driver\'s own: its gas, its du
 test('a stage of the driver\'s own: the same numbers give the same course, each number another; the middle steps are north-cut\'s', () => {
   const first = ownStage(FIRST_TRACK), north = STAGES[0]!;
   assert.deepEqual(ownStage(FIRST_TRACK), first);
-  assert.equal(first.id, 'own-gravel-5-1-0.0.0.0.0.0'); assert.equal(first.name, 'OWN STAGE'); assert.equal(first.label, 'GRAVEL'); assert.equal(first.km, 5);
+  assert.equal(first.id, 'own-gravel-5-1-0.0.0.0.0.0.0'); assert.equal(first.name, 'OWN STAGE'); assert.equal(first.label, 'GRAVEL'); assert.equal(first.km, 5);
   for (const k of ['hw', 'relief', 'A1', 'L1', 'A2', 'L2', 'climb', 'straight', 'trees', 'birch', 'rocks'] as const) assert.equal(first[k], north[k], k);
   assert.deepEqual(first.sev, north.sev); assert.equal(first.crests, 3); assert.equal(first.road, undefined);
   assert.ok(!first.dome && !first.valley && !first.patches && !first.form && !first.reverse);
@@ -147,8 +147,8 @@ test('a stage of the driver\'s own: the same numbers give the same course, each 
   assert.equal(ownStage({ ...FIRST_TRACK, extras: 2, km: 11.2, hills: 1 }).road!.drops, 10); assert.equal(ownStage({ ...FIRST_TRACK, extras: 2, km: 11.2 }).road!.dips, 8);
   assert.equal(ownStage({ ...FIRST_TRACK, crests: 1, km: 12 }).crests, 12); assert.equal(ownStage({ ...FIRST_TRACK, crests: -1 }).crests, 0);
   // numbers out of their ranges are taken into them
-  assert.deepEqual(trackOf({ surface: 'snow', km: 99, layout: 0, corners: 9, width: -9, hills: 0.4, crests: NaN, extras: -1, trees: 7 }),
-    { surface: 'snow', km: TRACK_KM[1], layout: 1, corners: 2, width: -1, hills: 0, crests: 0, extras: 0, trees: 2 });
+  assert.deepEqual(trackOf({ surface: 'snow', km: 99, layout: 0, corners: 9, width: -9, hills: 0.4, crests: NaN, extras: -1, trees: 7, villages: 3 }),
+    { surface: 'snow', km: TRACK_KM[1], layout: 1, corners: 2, width: -1, hills: 0, crests: 0, extras: 0, trees: 2, villages: 1 });
   assert.equal(trackOf({ ...FIRST_TRACK, km: 0.2 }).km, TRACK_KM[0]); assert.equal(trackOf({ ...FIRST_TRACK, km: 7.26 }).km, 7.3); assert.equal(trackOf({ ...FIRST_TRACK, layout: 1e9 }).layout, TRACK_LAYOUTS);
   assert.notEqual(first.seed, dayStage('2026-12-08').seed);
 });
@@ -259,13 +259,13 @@ test('the autopilot drives a course at each end of each of the build\'s numbers,
 test('the choice: the address names a stage, a world and a build of the driver\'s own, each in the best time\'s key; as they are, nothing changes', () => {
   assert.equal(resolve(FIRST_CHOICE).key, 'north-cut/earth/rally-car/own'); assert.deepEqual(paramsOf(FIRST_CHOICE), []);
   // a stage
-  const t = q('track=snow&km=7.26&layout=42&corners=2&width=-1&hills=1&crests=-1&extras=2&trees=1');
-  assert.equal(resolve(t).def.id, 'own-snow-7.3-42-2.-1.1.-1.2.1'); assert.equal(resolve(t).key, 'own-snow-7.3-42-2.-1.1.-1.2.1/earth/rally-car/own');
-  assert.deepEqual(paramsOf(t), [['track', 'snow'], ['km', '7.3'], ['layout', '42'], ['corners', '2'], ['width', '-1'], ['hills', '1'], ['crests', '-1'], ['extras', '2'], ['trees', '1']]);
+  const t = q('track=snow&km=7.26&layout=42&corners=2&width=-1&hills=1&crests=-1&extras=2&trees=1&villages=1');
+  assert.equal(resolve(t).def.id, 'own-snow-7.3-42-2.-1.1.-1.2.1.1'); assert.equal(resolve(t).key, 'own-snow-7.3-42-2.-1.1.-1.2.1.1/earth/rally-car/own');
+  assert.deepEqual(paramsOf(t), [['track', 'snow'], ['km', '7.3'], ['layout', '42'], ['corners', '2'], ['width', '-1'], ['hills', '1'], ['crests', '-1'], ['extras', '2'], ['trees', '1'], ['villages', '1']]);
   assert.deepEqual(paramsOf(q('track=gravel')), [['track', 'gravel']]); assert.equal(resolve(q('track=gravel')).def.id, ownStage(FIRST_TRACK).id);
   assert.equal(q('track=mud&km=9').track, ''); assert.equal(q('track=mud&km=9').km, FIRST_TRACK.km, 'with no track, its numbers are the first');
   assert.equal(q('track=tarmac&km=x&layout=-4&corners=7').km, 5); assert.equal(q('track=tarmac&km=x&layout=-4&corners=7').layout, 1); assert.equal(q('track=tarmac&corners=7').corners, 2);
-  assert.equal(resolve({ ...t, reverse: true }).def.id, 'own-snow-7.3-42-2.-1.1.-1.2.1-reverse');
+  assert.equal(resolve({ ...t, reverse: true }).def.id, 'own-snow-7.3-42-2.-1.1.-1.2.1.1-reverse');
   assert.equal(resolve({ ...t, world: 'moon' }).onLand.label, 'REGOLITH');
   // it runs in place of a course, a day's stage and a landform's, but not in a rally
   assert.equal(resolve({ ...t, day: '2026-12-08', world: 'moon', land: 'crater-rim', stage: 2 }).def.id, resolve({ ...t, world: 'moon' }).def.id);
@@ -328,8 +328,8 @@ test('the menu: a row for the track, the planet and the build, each as it is or 
   assert.ok(row(changed, 'weather').items.slice(1).every(i => i.off));
   // the screens' rows
   const tr = trackRows({ ...own, track: 'tarmac', km: 8, layout: 3, corners: -2, trees: 2 });
-  assert.deepEqual(tr.map(x => x.label), ['surface', 'length', 'layout', 'corners', 'width', 'hills', 'crests', 'in the road', 'trees']);
-  assert.deepEqual(tr.map(x => x.items.find(i => i.current)?.name), ['Tarmac', '8 km', '3', 'Fastest', 'Ordinary', 'Rolling', 'Some', 'Nothing more', 'Open land']);
+  assert.deepEqual(tr.map(x => x.label), ['surface', 'length', 'layout', 'corners', 'width', 'hills', 'crests', 'in the road', 'trees', 'villages']);
+  assert.deepEqual(tr.map(x => x.items.find(i => i.current)?.name), ['Tarmac', '8 km', '3', 'Fastest', 'Ordinary', 'Rolling', 'Some', 'Nothing more', 'Open land', 'None']);
   assert.equal(tr[0]!.items[2]!.choice.track, 'tarmac'); assert.equal(tr[0]!.items[1]!.choice.track, 'snow'); assert.equal(tr[3]!.items[4]!.choice.corners, 2);
   assert.ok(trackRows({ ...own, km: 7.3, layout: 42 }).slice(1, 3).every(x => x.items.every(i => !i.current)), 'a length or a layout of the address is none of the rows\'');
   for (const x of tr) for (const i of x.items) assert.equal(resolve(i.choice).def.id.startsWith('own-'), true);

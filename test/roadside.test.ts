@@ -32,7 +32,7 @@ const of = (st: Stage, kind: RoadsideThing['kind']): RoadsideThing[] => st.roads
 test('each thing stands as far beside the road as its kind does, from every leg of the road, and none by a gate', () => {
   // the least distance from the road's edge for each kind (world.ts places them 0.3 to 1 m further, give or take
   // a pole's step)
-  const least: Record<RoadsideThing['kind'], number> = { km: 2.2, chevron: 2.2, pole: 3.5, fence: 5.4, snowpole: 0.3 };
+  const least: Record<RoadsideThing['kind'], number> = { km: 2.2, chevron: 2.2, pole: 3.5, fence: 5.4, snowpole: 0.3, stone: 3 };
   for (const st of stages.values()) for (const t of st.roadside) {
     const n = nearest(st, t.x, t.z);
     assert.ok(n.edge >= least[t.kind] - 0.05, `${st.def.id}: a ${t.kind} at ${n.s.toFixed(0)} m stands ${n.edge.toFixed(2)} m from the road's edge`);
@@ -77,8 +77,9 @@ test('every post and pole stops a car, as an obstacle of its own size; the poles
   for (const st of stages.values()) {
     const l = st.obst.list, at = new Set<string>();
     for (let i = 0; i < l.length; i += 3) at.add(`${l[i]!.toFixed(3)} ${l[i + 1]!.toFixed(3)} ${l[i + 2]!.toFixed(3)}`);
-    const radius: Record<RoadsideThing['kind'], number> = { fence: 0.07, pole: 0.14, chevron: 0.06, km: 0.06, snowpole: 0 };
-    for (const t of st.roadside) {
+    const radius: Record<RoadsideThing['kind'], number> = { fence: 0.07, pole: 0.14, chevron: 0.06, km: 0.06, snowpole: 0, stone: 0 };
+    // (a stone wall is a wall: test/zones.test.ts)
+    for (const t of st.roadside.filter(t => t.kind !== 'stone')) {
       const k = `${t.x.toFixed(3)} ${t.z.toFixed(3)} ${radius[t.kind].toFixed(3)}`;
       assert.equal(at.has(k), t.kind !== 'snowpole', `${st.def.id}: a ${t.kind}`);
     }
@@ -136,6 +137,8 @@ test('the roadside mesh: as many triangles as the list counts, every one in its 
         case 'chevron': tris += BAR + 4; break;
         case 'km': tris += BAR + 4 * String(t.n).length; break;
         case 'snowpole': tris += 2 * BAR; break;
+        // a stretch to the next: two sides, the top and two ends
+        case 'stone': tris += t.len > 0 ? 10 : 0; break;
       }
     }
     const m = buildRoadsideMesh(st)!;
