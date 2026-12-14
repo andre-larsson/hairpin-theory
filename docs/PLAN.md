@@ -61,9 +61,9 @@ What each step must keep:
 The user asked for these to be put in the plan, to be done later. None is started.
 
 - **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
-  special rally car for high gravity. The user wrote "high-gravity Titan", but Titan's gravity is 1.35 m/s², less
-  than the Moon's 1.62 m/s². The world of high gravity is LHS 1140 b (1.87 g), so ask which world is meant (Titan's
-  thick air is its own case). Each car is a `Vehicle` of its own
+  special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
+  (1.87 g) was meant; Titan's gravity is 1.35 m/s², less than the Moon's. Titan's thick air is its own case, and
+  whether it gets a rover is still open. Each car is a `Vehicle` of its own
   (`cars-and-worlds.md`), with numbers looked up where a real rover or car has them.
 - **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
   setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
