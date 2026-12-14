@@ -4,10 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
-import { DRY_SAND, EARTH_LAND, LUNAR_SOIL, MARS_LAND, MOON_LAND, TITAN_LAND } from '../src/sim/land.ts';
-import type { Car } from '../src/sim/physics.ts';
+import { DRY_SAND, EARTH_LAND, LUNAR_SOIL, MARS_LAND, MOON_LAND, MUD_SOIL, PEAT, TILLED_SOIL, TITAN_LAND } from '../src/sim/land.ts';
+import { makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from '../src/sim/soil.ts';
-import { GROUND, groundAt, groundOf, type GroundZone } from '../src/sim/stage.ts';
+import { DS, GROUND, MUD_DEPTH, groundAt, groundOf, type GroundZone } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { DOME_STAGES, STAGES } from '../src/sim/stage.ts';
@@ -30,7 +30,7 @@ test('the laws: sinkage, compaction and shear, and how the gravity changes the s
   for (const s of [LUNAR_SOIL, DRY_SAND]) for (const g of [1.62, 3.71, 9.81]) {
     const z = sinkage(s, g, W, D, TREAD);
     near(z, sinkOf(s, g, W, D, TREAD), 1e-12, 'sinkage');
-    near(compaction(s, g, z, TREAD), pressOf(s, g, z, TREAD), 1e-12, 'compaction');
+    near(compaction(s, g, z, TREAD, D), pressOf(s, g, z, TREAD), 1e-12, 'compaction');
     near(shear(s, W, z, D, TREAD), shearOf(s, W, z, D, TREAD), 1e-12, 'shear');
   }
   // Wong's equation 10: on a ground with no cohesion, under the same load, the sinkage goes as (g_e / g_x)^(2/(2n+1));
@@ -42,6 +42,20 @@ test('the laws: sinkage, compaction and shear, and how the gravity changes the s
   assert.ok(sinkage(DRY_SAND, MARS.gravity, W * MARS.gravity / EARTH.gravity, D, TREAD) < sinkage(DRY_SAND, EARTH.gravity, W, D, TREAD));
 });
 
+test('peat under a mat: the load and the compaction of Wong\'s law for muskeg, over a rigid wheel\'s patch', () => {
+  // p = kp z + 4 mm z² / Dh over the patch b by √(D z), integrated from the wheel's bottom to where it enters the
+  // ground, where the ground is z - x² / D deep: ∫ z' dx = ⅔ z l, ∫ z'² dx = 8/15 z² l; Dh = 4 b l / (2 (b + l))
+  const { kp, mm } = PEAT.mat!, D = 0.62;
+  for (const W of [500, 2600, 3300]) {
+    const z = sinkage(PEAT, 9.81, W, D, TREAD), l = Math.sqrt(D * z), dh = 4 * TREAD * l / (2 * (TREAD + l));
+    near(TREAD * (kp * 2 / 3 * z * l + 4 * mm / dh * 8 / 15 * z * z * l), W, 1e-9, `the load that ${z.toFixed(3)} m holds`);
+    near(compaction(PEAT, 9.81, z, TREAD, D), TREAD * (kp * z * z / 2 + 4 * mm * z ** 3 / (3 * dh)), 1e-12, 'its compaction');
+    near(shear(PEAT, W, z, D, TREAD), shearOf(PEAT, W, z, D, TREAD), 1e-12, 'its shear');
+  }
+  // a car's wheel sinks past its mat's 10 cm (Rahman et al. 2005: there it bogs)
+  assert.ok(sinkage(PEAT, 9.81, 3000, D, TREAD) > 0.1);
+});
+
 test('the ground off the road is the world\'s soil on the Moon, Mars and Titan, and on Earth as it was', () => {
   for (const [land, env] of [[MOON_LAND, MOON], [MARS_LAND, MARS], [TITAN_LAND, TITAN]] as const) {
     const st = generateStage(STAGES[0]!, land), g = groundOf(st);
@@ -49,13 +63,15 @@ test('the ground off the road is the world\'s soil on the Moon, Mars and Titan, 
     assert.equal(g[0].soil, undefined); assert.equal(g[1].soil, undefined);
   }
   for (const def of STAGES) assert.ok(groundOf(generateStage(def)).every(z => z?.soil === undefined), def.id);
-  // a course on frost on Mars keeps its deep frost off the road
-  assert.equal(groundOf(generateStage(STAGES[1]!, MARS_LAND))[2].kind, 'deepsnow');
+  // a course on frost on Mars: its frost is microns thick, on the soil, and its verge loose stuff under the frost
+  const frost = groundOf(generateStage(STAGES[1]!, MARS_LAND));
+  assert.equal(frost[2].soil, MARS_LAND.soil); assert.equal(frost[2].layer, undefined);
+  assert.equal(frost[1].layer, GROUND.gravel[1].layer);
 });
 
 /** A car at rest on soft ground on the pad. */
 function resting(vehicle: Vehicle, env: Environment, soil: Soil): Car {
-  const ground: GroundZone = { kind: 'gravel', rough: 0, drag: 0, heap: 0, soil };
+  const ground: GroundZone = { kind: 'gravel', rough: 0, heap: 0, soil };
   const c = padCar(makePad('gravel'), padVehicle(setUpFor(vehicle, env.gravity), 'gravel'), env);
   c.ground = [ground, ground, ground];
   c.hold = true;
@@ -64,11 +80,12 @@ function resting(vehicle: Vehicle, env: Environment, soil: Soil): Car {
 }
 
 test('a car at rest sinks by its load at each wheel, and the tyres stay rigid against the ground', () => {
-  for (const [env, soil] of [[MOON, LUNAR_SOIL], [MARS, MARS_LAND.soil!], [TITAN, TITAN_LAND.soil!], [EARTH, DRY_SAND]] as const) {
+  for (const [env, soil] of [[MOON, LUNAR_SOIL], [MARS, MARS_LAND.soil!], [TITAN, TITAN_LAND.soil!], [EARTH, DRY_SAND], [EARTH, TILLED_SOIL], [EARTH, MUD_SOIL], [EARTH, PEAT]] as const) {
     for (const vehicle of VEHICLES) {
       const c = resting(vehicle, env, soil), D = 2 * c.spec.R;
       for (const w of c.wheel) {
-        near(w.sink, sinkOf(soil, env.gravity, w.load, D, TREAD), 0.002, `${vehicle.id} on ${env.id}: the sinkage at its load`);
+        const want = soil.mat ? sinkage(soil, env.gravity, w.load, D, TREAD) : sinkOf(soil, env.gravity, w.load, D, TREAD);
+        near(w.sink, want, 0.002, `${vehicle.id} on ${env.id}: the sinkage at its load`);
         // the pressure under a rigid wheel is the load over the patch, b √(D z): below a tyre's 2 bar, so the tyre is as
         // a rigid wheel to this ground (Wong)
         const p = w.load / (TREAD * Math.sqrt(D * w.sink));
@@ -88,15 +105,19 @@ test('rolling through it, the car slows by the work of pressing its ruts', () =>
   // in neutral on the Moon (no air): what slows the car is the tyres' own rolling resistance, as on a sealed road (the
   // soil's give is its compaction, and is not counted twice), and the compaction of the soil, against the car's mass
   // and its wheels' inertia (the four-wheel-drive car, whose engine neutral leaves out)
-  for (const [env, soil] of [[MOON, LUNAR_SOIL], [MARS, MARS_LAND.soil!]] as const) {
+  // (in a ploughed field and on moor, which hold a car back by a third of its weight and more, from 8 m/s for 0.6 s,
+  // while it is well over 1 m/s, under which the resistance fades out to rest)
+  const earth = { ...EARTH, airDensity: 0 };
+  for (const [env, soil, v, t] of [[MOON, LUNAR_SOIL, 4, 1], [MARS, MARS_LAND.soil!, 4, 1], [earth, TILLED_SOIL, 8, 0.6], [earth, PEAT, 8, 0.6]] as const) {
     const c = resting(RALLY_CAR, env, soil), sp = c.spec;
     c.hold = false; c.gear = 0;
-    launch(c, 4);
+    launch(c, v);
     for (let i = 0; i < 0.5 / H; i++) step(c, IDLE, RAW, H);     // the ruts settle at speed
-    const v0 = c.speed, t = 1;
+    const v0 = c.speed;
+    if (env === earth) assert.ok(v0 - 4.5 * t > 1, `${env.id}: ${v0} m/s`);
     let expected = 0;
     for (let i = 0; i < t / H; i++) {
-      for (const w of c.wheel) expected += (sp.tyres.tarmac.grip[0].rr * w.load + compaction(soil, env.gravity, w.sink, TREAD)) * H;
+      for (const w of c.wheel) expected += (sp.tyres.tarmac.grip[0].rr * w.load + compaction(soil, env.gravity, w.sink, TREAD, 2 * sp.R)) * H;
       step(c, IDLE, RAW, H);
     }
     const lost = v0 - c.speed, mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
@@ -182,56 +203,62 @@ test('under a dome the ground off the road is the world\'s soil, the floor still
   for (const def of DOME_STAGES) { const g = groundOf(generateStage(def, EARTH_LAND)); assert.equal(g[2].kind, 'grass'); assert.equal(g[2].soil, undefined); }
 });
 
-test('deep ground holds a wheel by its load: its drag goes with the gravity, and is as it was on Earth', () => {
-  // in neutral with no air, on level ground with a drag of D N per m/s at a wheel (as Earth's deep snow has it per
-  // m/s) and no bumps: the car slows by its tyres' rolling resistance and by D g / 9.81 times the speed at each wheel
-  const D = 40, ground: GroundZone = { kind: 'snow', rough: 0, drag: D, heap: 0 };
-  for (const env of [{ ...EARTH, airDensity: 0 }, MOON]) {
-    const c = padCar(makePad('gravel'), padVehicle(setUpFor(RALLY_CAR, env.gravity), 'gravel'), env), sp = c.spec;
-    c.ground = [ground, ground, ground];
-    c.hold = true;
-    for (let i = 0; i < 6 / H; i++) step(c, IDLE, RAW, H);
-    c.hold = false; c.gear = 0;
-    launch(c, 10);
-    for (let i = 0; i < 0.3 / H; i++) step(c, IDLE, RAW, H);
-    const v0 = c.speed, t = 1;
-    let expected = 0;
-    for (let i = 0; i < t / H; i++) {
-      for (const w of c.wheel) expected += (c.tyre.grip[0].rr * w.load + D * env.gravity / 9.81 * c.speed) * H;
-      step(c, IDLE, RAW, H);
-    }
-    const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
-    near(v0 - c.speed, expected / mass, 0.03, `${env.id}: the speed lost in ${t} s`);
-  }
+/** Richmond's equation 4, again: what snow of density ρ holds a wheel that leads back by, N, with an arc a in it. */
+const richmond = (rho: number, a: number, b: number): number => 68.083 * (rho * a * b) ** 0.9135;
+/** A layer's rut, again: depth h pressed from ρ to ρf (Richmond's equation 1). */
+const rutOf = (h: number, rho: number, rhoF: number): number => h * (1 - rho / rhoF);
+
+test('the layers: deep snow and the verges\' snow, by Richmond, and the verges\' gravel', () => {
+  // the snow's strength is Richmond's equation 4 for a wheel of 0.31 m over the section b z it presses
+  const snow = (h: number, rho: number): { rut: number; e: number } => {
+    const z = rutOf(h, rho, 500), a = 0.31 * Math.acos(1 - z / 0.31);
+    return { rut: z, e: richmond(rho, a, TREAD) / (TREAD * z) };
+  };
+  const deep = GROUND.snow[2].layer!, verge = GROUND.snow[1].layer!, want = snow(0.37, 200);
+  near(deep.rut, want.rut, 1e-12, 'the deep snow\'s rut'); near(deep.strength, want.e, 1e-12, 'the deep snow\'s strength');
+  near(deep.strength, 19200, 0.01, 'the deep snow\'s strength, J/m³');
+  const w = snow(verge.depth, verge.density);
+  near(verge.rut, w.rut, 1e-12, 'the verge\'s rut'); near(verge.strength, w.e, 1e-12, 'the verge\'s strength');
+  assert.ok(verge.rut < deep.rut, 'the verge\'s snow is shallower');
+  near(verge.rut, 0.09, 1e-9, 'the verge\'s rut, m'); near(verge.strength, 30100, 0.01, 'the verge\'s strength, J/m³');
+  // the gravel: 5 cm at 1510 kg/m³, shrunk by a fifth; pressing it is in the verge's tyre's rolling resistance
+  const gravel = GROUND.gravel[1].layer!;
+  near(gravel.rut, rutOf(0.05, 1510, 1510 / 0.8), 1e-12, 'the verge\'s gravel\'s rut');
+  near(gravel.rut, 0.01, 1e-9, 'the verge\'s gravel\'s rut, m');
+  assert.equal(gravel.strength, 0);
+  assert.equal(GROUND.tarmac[1].layer, gravel);
 });
 
-test('deep snow holds a car by its load, whatever its speed, and a wheel that leads by the snow it sets moving', () => {
-  // In neutral with no air, on level deep snow with no bumps, going forward and backing: the car slows by the deep-snow
-  // tyre's rolling resistance and, at each wheel that leads (the front ones going forward, the rear ones backing), by
-  // the momentum of the snow in its way: 37 cm at 200 kg/m³ pressed to 500 kg/m³ (Richmond 1995) is a rut z = 22 cm
-  // deep, the tyre takes up 200 b z kg a metre, and its front, turning about the ground, sends it off at v z / (2R).
-  const z = 0.37 * (1 - 200 / 500), ground: GroundZone = { ...GROUND.snow[2], rough: 0, heap: 0 };
-  assert.equal(ground.drag, 0, 'no drag by the speed');
-  for (const env of [{ ...EARTH, airDensity: 0 }, { ...LHS_1140_B, airDensity: 0 }]) for (const way of [1, -1]) {
-    const v = setUpFor(RALLY_CAR, env.gravity), c = padCar(makePad('snow'), padVehicle(v, 'snow', { road: v.tyres.snow.grip[2] }), env), sp = c.spec;
-    c.ground = [ground, ground, ground];
-    c.hold = true;
-    for (let i = 0; i < 6 / H; i++) step(c, IDLE, RAW, H);
-    c.hold = false; c.gear = 0;
-    launch(c, 20 * way);
-    for (let i = 0; i < 0.3 / H; i++) step(c, IDLE, RAW, H);
-    const v0 = c.speed, t = 1, k = 200 * TREAD * z * z / (2 * sp.R);
-    let expected = 0, snow = 0;
-    for (let i = 0; i < t / H; i++) {
-      for (const w of c.wheel) {
-        expected += c.tyre.grip[0].rr * w.load * H;
-        if (w.front === way > 0) { expected += k * c.speed * c.speed * H; snow += k * c.speed * c.speed * H; }
+test('a layer holds a wheel that leads by its strength and the stuff it sets moving, one that follows by its tyre', () => {
+  // In neutral with no air, on a level layer with no bumps, going forward and backing: the car slows by the zone's tyre
+  // rolling resistance at every wheel and, at each wheel that leads (the front ones going forward, the rear ones
+  // backing), by the work of pressing the rut, e b z, and the momentum of what is in its way: the tyre takes up ρ b z kg
+  // a metre, and its front, turning about the ground, sends it off at v z / (2R). Neither goes with the gravity.
+  for (const [surface, zone] of [['snow', 2], ['snow', 1], ['gravel', 1]] as const) {
+    const ground: GroundZone = { ...GROUND[surface][zone], rough: 0, heap: 0 }, L = ground.layer!, z = rutOf(L.depth, L.density, L.pressed);
+    for (const env of [{ ...EARTH, airDensity: 0 }, { ...LHS_1140_B, airDensity: 0 }]) for (const way of [1, -1]) {
+      const v = setUpFor(RALLY_CAR, env.gravity), grip = v.tyres[surface].grip[zone];
+      const c = padCar(makePad(surface), padVehicle(v, surface, { road: grip }), env), sp = c.spec;
+      c.ground = [ground, ground, ground];
+      c.hold = true;
+      for (let i = 0; i < 6 / H; i++) step(c, IDLE, RAW, H);
+      for (const w of c.wheel) near(w.sink, z, 1e-6, `${surface} ${zone}, ${env.id}: sunk`);
+      c.hold = false; c.gear = 0;
+      launch(c, 20 * way);
+      for (let i = 0; i < 0.3 / H; i++) step(c, IDLE, RAW, H);
+      const v0 = c.speed, t = 1, k = L.density * TREAD * z * z / (2 * sp.R), press = L.strength * TREAD * z;
+      let expected = 0, layer = 0;
+      for (let i = 0; i < t / H; i++) {
+        for (const w of c.wheel) {
+          expected += grip.rr * w.load * H;
+          if (w.front === way > 0) { const f = (press + k * c.speed * c.speed) * H; expected += f; layer += f; }
+        }
+        step(c, IDLE, RAW, H);
       }
-      step(c, IDLE, RAW, H);
+      const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
+      if (surface === 'snow') assert.ok(layer > 0.25 * expected, `${surface} ${zone}: the snow is a good share of it`);
+      near(Math.abs(v0 - c.speed), expected / mass, 0.03, `${surface} ${zone}, ${env.id}, ${way > 0 ? 'forward' : 'backing'}: the speed lost in ${t} s`);
     }
-    const mass = sp.mass + 4 * sp.wheelI / (sp.R * sp.R);
-    assert.ok(snow > 0.25 * expected, 'the snow is a good share of it');
-    near(v0 - c.speed, expected / mass, 0.03, `${env.id}, ${way > 0 ? 'forward' : 'backing'}: the speed lost in ${t} s`);
   }
 });
 
@@ -239,7 +266,7 @@ test('a wheel sinks into deep snow to its rut\'s floor, whatever its load, and c
   // 37 cm at 200 kg/m³ pressed to 500 kg/m³ (Richmond 1995): the rut's floor is z = 22 cm under the snow's top. A car that
   // stands on it stands z lower than on firm snow, on every world; driven from it onto firm snow, its wheels climb out
   // over about a tyre's radius rolled, not at once.
-  const z = 0.37 * (1 - 200 / 500), deep: GroundZone = { ...GROUND.snow[2], rough: 0, heap: 0 }, firm: GroundZone = { ...GROUND.snow[1], rough: 0, heap: 0, drag: 0 };
+  const z = 0.37 * (1 - 200 / 500), deep: GroundZone = { ...GROUND.snow[2], rough: 0, heap: 0 }, firm: GroundZone = { ...GROUND.snow[0], rough: 0, heap: 0 };
   for (const env of [EARTH, LHS_1140_B]) for (const base of [RALLY_CAR, ELECTRIC]) {
     const v = setUpFor(base, env.gravity), height = (ground: GroundZone): { y: number; c: Car } => {
       const pad = makePad('snow'), c = padCar(pad, padVehicle(v, 'snow', { road: v.tyres.snow.grip[2] }), env);
@@ -287,7 +314,7 @@ test('in deep snow a point of the body that leads presses the snow under it and 
       const v = Math.abs(c.speed);
       for (const w of c.wheel) {
         expected += c.tyre.grip[0].rr * w.load * H;
-        if (w.front === way > 0) expected += k * v * v * H;
+        if (w.front === way > 0) expected += (e * TREAD * z + k * v * v) * H;
       }
       for (const p of sp.hull) {
         const x = c.pos[0] + c.right[0] * p[0] + c.up[0] * p[1] - c.fwd[0] * p[2], y = c.pos[1] + c.right[1] * p[0] + c.up[1] * p[1] - c.fwd[1] * p[2];
@@ -303,4 +330,48 @@ test('in deep snow a point of the body that leads presses the snow under it and 
     assert.ok(body > 0.5 * expected, 'the body takes most of it');
     near(v0 - c.speed, expected / mass, 0.04, `${way > 0 ? 'forward' : 'backing'}: the speed lost in ${t} s`);
   }
+});
+
+test('in mud on the road a wheel sinks by its load, as into the wettest clayey soil', () => {
+  // BASALT YARD has mud in its dips: a car set down where the mud is whole sinks into it as Bekker's law has it
+  // (the mud is deeper than that, MUD_DEPTH)
+  const st = generateStage(DOME_STAGES.find(d => d.id === 'basalt-yard')!, EARTH_LAND), p = st.patch!;
+  const i = p.mud.findIndex((_, k) => k > 3 && k < st.n - 3 && [-3, -2, -1, 0, 1, 2, 3].every(j => p.mud[k + j] === 1));
+  assert.ok(i > 0, 'a dip full of mud');
+  const v = setUpFor(RALLY_CAR, EARTH.gravity), c = makeCar(st, v, EARTH);
+  placeCar(c, i * DS, p.line[i]!);
+  c.hold = true;
+  for (let k = 0; k < 4 / H; k++) step(c, IDLE, RAW, H);
+  for (const w of c.wheel) {
+    const z = sinkOf(MUD_SOIL, EARTH.gravity, w.load, 2 * c.spec.R, TREAD);
+    assert.ok(z < MUD_DEPTH, 'short of the road\'s bed');
+    near(w.sink, z, 0.01, `sunk ${w.sink.toFixed(4)} m`);
+  }
+});
+
+test('rolling through mud, a car loses the speed that pressing its ruts takes over what the same road without mud takes', () => {
+  // the same stage with its mud taken away is the same road, slopes and all: the difference in the speed lost is the
+  // work of pressing the mud, Bekker's resistance, at each wheel that has sunk into it
+  const st = generateStage(DOME_STAGES.find(d => d.id === 'basalt-yard')!, EARTH_LAND), p = st.patch!;
+  const i = p.mud.findIndex((_, k) => k > 3 && k < st.n - 7 && [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6].every(j => p.mud[k + j] === 1));
+  assert.ok(i > 0, 'a dip full of mud');
+  const dry = { ...st, patch: { ...p, mud: new Float32Array(p.mud.length) } };
+  const v = setUpFor(RALLY_CAR, EARTH.gravity), t = 0.4;
+  const roll = (stage: typeof st): { lost: number; work: number; mass: number } => {
+    const c = makeCar(stage, v, EARTH), sp = c.spec;
+    placeCar(c, i * DS, p.line[i]!);
+    c.hold = true;
+    for (let k = 0; k < 4 / H; k++) step(c, IDLE, RAW, H);
+    c.hold = false; c.gear = 0;
+    launch(c, 8);
+    let work = 0;
+    for (let k = 0; k < t / H; k++) {
+      if (stage !== dry) for (const w of c.wheel) work += compaction(MUD_SOIL, EARTH.gravity, w.sink, TREAD, 2 * sp.R) * H;
+      step(c, IDLE, RAW, H);
+    }
+    return { lost: 8 - c.speed, work, mass: sp.mass + 4 * sp.wheelI / (sp.R * sp.R) };
+  };
+  const wet = roll(st), plain = roll(dry);
+  assert.ok(wet.work > 0, 'the wheels sank');
+  near(wet.lost - plain.lost, wet.work / wet.mass, 0.06, `the speed the mud took in ${t} s`);
 });

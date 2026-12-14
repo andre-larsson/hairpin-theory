@@ -36,6 +36,24 @@ export const MARS_SOIL: Soil = Object.freeze({ ...DRY_SAND, c: 1000, phi: 33.5 *
  *  Earth's dry sand, which it was until 2026-12-12, bore 4 to 14. */
 export const TITAN_SOIL: Soil = Object.freeze({ n: 0.7, kc: 5270, kphi: 1515.04e3, g: 9.81, c: 1720, phi: 29 * Math.PI / 180 });
 
+/** A field ploughed to 18 cm, sandy loam: Massah & Noorolahi, "Effects of tillage operation on soil properties from
+ *  Pakdasht, Iran", International Agrophysics 22 (2008) 143-146, table 2, read in full (kc 1.42 kg cm^-(n+1),
+ *  kφ −0.036 kg cm^-(n+2), n 1.62, measured with plates 10 to 20 cm wide, which the tread of 20 cm is within; the
+ *  negative kφ is their fit's, and holds the pressure positive for plates narrower than 39 cm). Its cohesion and
+ *  friction were not measured there: they are those of the damp sandy loam of Wong's table (as Titan's soil, below).
+ *  Measured dry (1% moisture), loose as the plough left it (1.14 g/cm³): a field in a wet winter is not followed. */
+export const TILLED_SOIL: Soil = Object.freeze({ n: 1.62, kc: 1.42 * 98066.5 * 100 ** 0.62, kphi: -0.036 * 98066.5 * 100 ** 1.62, g: 9.81, c: 1720, phi: 29 * Math.PI / 180 });
+/** Peat under a mat of roots, as a moor's is: the undrained peat of Sepang (Rahman et al., IIUM Engineering Journal 6
+ *  (2005), table 1, from Rahman et al. 2004, read in full: kp 224.38 kN/m³, mm 27.07 kN/m³, c 1.36 kPa, φ 23.78°), held
+ *  up by Wong's law for muskeg (soil.ts). Tropical peat, where a moor's is a blanket bog's, up to 6 or 7 m deep over
+ *  rock or glacial till (the IUCN UK Peatland Programme; Parry et al., JGR Biogeosciences 119 (2014) 567): no measured
+ *  set for a blanket bog was found. Its mat was 100 mm thick; past that it tears, which is not followed. */
+export const PEAT: Soil = Object.freeze({ n: 1, kc: 0, kphi: 0, g: 9.81, c: 1360, phi: 23.78 * Math.PI / 180, mat: Object.freeze({ kp: 224.38e3, mm: 27.07e3 }) });
+/** Mud: the wettest ground of Wong's table, clayey soil at 55% moisture (n 0.7, kc 16.03 kN/m^(n+1), kφ 1262.53
+ *  kN/m^(n+2), c 2.07 kPa, φ 10°; Wong, Theory of Ground Vehicles, as NASA TM-20250006958's table 1 quotes it, read in
+ *  full). */
+export const MUD_SOIL: Soil = Object.freeze({ n: 0.7, kc: 16030, kphi: 1262.53e3, g: 9.81, c: 2070, phi: 10 * Math.PI / 180 });
+
 export interface Land {
   readonly id: 'earth' | 'bare' | 'moon' | 'mars' | 'titan' | 'lhs1140b' | 'dome';
   /** Trees, brush, ferns and grass grow on it: on Earth, and on the planted floor of a dome. */

@@ -8,13 +8,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basisOf, recommendedFor, wingSaves } from '../src/game/recommend.ts';
-import { createRace } from '../src/game/race.ts';
+import { createRace, raceStep } from '../src/game/race.ts';
+import { STEP } from '../src/game/stepper.ts';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS, ownWorld, underDome, type Environment } from '../src/sim/environment.ts';
 import { engineRuns } from '../src/sim/physics.ts';
-import { COURSES, type Surface } from '../src/sim/stage.ts';
+import { COURSES, DS, type Surface } from '../src/sim/stage.ts';
 import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_KIT, setUpFor, withBuild, withTune, withWing, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { keysDriver, runRace } from './support.ts';
+import { keysDriver } from './support.ts';
+
+const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
 
 const SURFACES: Surface[] = ['gravel', 'snow', 'tarmac'];
 /** The settings of the wing that the menu offers: none, flat, half, steep. */
@@ -155,17 +158,25 @@ test('measured: the keys driver is slower and goes off with the steep wing that 
   // ten-thousandth to four either side of 0.85; with the wing steep, 911.2 s and 22 resets. Since a wheel meets the
   // ground where its line does (2026-12-10, v8), at those nine skills: as built the same; steep, slower in all nine
   // and off the road in all nine, 369.2 to 898.6 s (median 397.9) with 1 to 22 resets (median 2), and at 0.85 370.2 s
-  // with one; the same nine before v8, 366.0 to 995.8 s (median 720.4) with 0 to 27 (median 17). The game's keys
-  // driver does not use a wing's grip: the steep wing is driven against the car with the recommended setup and no
-  // wing.
+  // with one; the same nine before v8, 366.0 to 995.8 s (median 720.4) with 0 to 27 (median 17). Since the verges hold
+  // a car by their loose stuff and not by its speed (2026-12-14), at 0.85: as built 361.5 s, never 0.7 m past the
+  // road's edge; steep 365.6 s, 5.3 m off the road and more than a metre off it for 5.3 s, and back on it with no
+  // reset. The game's keys driver does not use a wing's grip: the steep wing is driven against the car with the
+  // recommended setup and no wing.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, EARTH.land), r = recommendedFor(ELECTRIC, EARTH, 'tarmac');
-  const run = (v: Vehicle): { time: number; resets: number } => {
-    const race = createRace(st, v, EARTH, { aids: true, auto: true }), { resets } = runRace(race, keysDriver(0.85));
+  const run = (v: Vehicle): { time: number; off: number } => {
+    const race = createRace(st, v, EARTH, { aids: true, auto: true }), driver = keysDriver(0.85);
+    let off = 0;      // how far past the road's edge it has been, m
+    for (let t = 0; race.phase !== 'done' && t < 150000; t++) {
+      raceStep(race, race.phase === 'run' ? driver(race) : IDLE, STEP); race.events.length = 0;
+      const i = Math.min(st.n - 1, Math.max(0, Math.round(race.car.s / DS)));
+      off = Math.max(off, Math.abs(race.car.d) - st.hw[i]!);
+    }
     assert.ok(race.result, 'it finishes');
-    return { time: race.result.time, resets };
+    return { time: race.result.time, off };
   };
   const got = run(withTune(ELECTRIC, r.tune)), steep = run(withWing(ELECTRIC, 1));
   assert.notEqual(r.wing, 1, 'the wing is never recommended steep');
-  assert.ok(Math.abs(got.time - 361.5) < 0.5 && got.resets === 0, `as built: ${got.time} s, ${got.resets} resets`);
-  assert.ok(steep.time > got.time && steep.resets > 0, `steep: ${steep.time} s, ${steep.resets} resets`);
+  assert.ok(Math.abs(got.time - 361.5) < 0.5 && got.off < 1, `as built: ${got.time} s, ${got.off} m off`);
+  assert.ok(steep.time > got.time && steep.off > 3, `steep: ${steep.time} s, ${steep.off} m off`);
 });

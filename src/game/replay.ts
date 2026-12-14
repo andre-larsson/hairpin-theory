@@ -16,12 +16,12 @@ import { STEP } from './stepper.ts';
 const POS = 0, Q = 3, VEL = 7, STEER = 10, THROTTLE = 11, BRAKE = 12, RPM = 13, BOOST = 14, GEAR = 15, SHIFT = 16, DAMAGE = 17, COOLANT = 18, CHARGE = 19, PACK = 20,
   MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, HANDS = 31, WHEELS = 32;
 // for each wheel
-const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, SINK = 6, PER_WHEEL = 7;
+const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, SINK = 6, ZONE = 7, PER_WHEEL = 8;
 const ROW = WHEELS + 4 * PER_WHEEL;
-// The flags: a bit for each wheel on the ground (from 0) and for each flat tyre (from 4), two bits for the zone under
-// each wheel (from 8), the start line's hold, the handbrake, a cut (the car was put somewhere since the tick before),
-// and two bits for the race's phase.
-const F_CONTACT = 0, F_FLAT = 4, F_ZONE = 8, F_HOLD = 16, F_HANDBRAKE = 17, F_CUT = 18, F_PHASE = 19;
+// The flags: a bit for each wheel on the ground (from 0) and for each flat tyre (from 4), the start line's hold, the
+// handbrake, a cut (the car was put somewhere since the tick before), and two bits for the race's phase. (The zone
+// under each wheel is a number of its own: there are six, ZONE_ROAD to ZONE_MOOR in stage.ts.)
+const F_CONTACT = 0, F_FLAT = 4, F_HOLD = 8, F_HANDBRAKE = 9, F_CUT = 10, F_PHASE = 11;
 const PHASES: readonly RacePhase[] = ['countdown', 'run', 'finish', 'done'];
 /** The ticks in one block of the record, and the most a record holds: twenty minutes (18 MB). A longer run's replay
  *  ends there. */
@@ -71,8 +71,8 @@ export function record(rec: Recording, race: Race): void {
   rec.clocks[rec.clocks.length - 1]![at] = race.phase === 'countdown' ? -race.count : race.result ? race.result.time : race.time + race.penalty;
   c.wheel.forEach((w, i) => {
     const p = o + WHEELS + i * PER_WHEEL;
-    r[p + COMP] = w.comp; r[p + ANGLE] = w.angle; r[p + LOAD] = w.load; r[p + SLIP] = w.slip; r[p + SLIP_X] = w.slipX; r[p + SLIP_Y] = w.slipY; r[p + SINK] = w.sink;
-    flags |= (w.contact ? 1 : 0) << (F_CONTACT + i) | (c.parts.flat[i]! > 0 ? 1 : 0) << (F_FLAT + i) | (w.zone & 3) << (F_ZONE + 2 * i);
+    r[p + COMP] = w.comp; r[p + ANGLE] = w.angle; r[p + LOAD] = w.load; r[p + SLIP] = w.slip; r[p + SLIP_X] = w.slipX; r[p + SLIP_Y] = w.slipY; r[p + SINK] = w.sink; r[p + ZONE] = w.zone;
+    flags |= (w.contact ? 1 : 0) << (F_CONTACT + i) | (c.parts.flat[i]! > 0 ? 1 : 0) << (F_FLAT + i);
   });
   r[o + FLAGS] = flags;
 }
@@ -173,7 +173,7 @@ export function createReplay(rec: Recording): Replay {
       const p = WHEELS + k * PER_WHEEL;
       wh.comp = n(p + COMP); wh.angle = n(p + ANGLE); wh.load = n(p + LOAD); wh.slip = n(p + SLIP); wh.slipX = n(p + SLIP_X); wh.slipY = n(p + SLIP_Y); wh.sink = n(p + SINK);
       wh.omega = w1 > w0 && !cutAt(rec, w1) ? (num(rec, w1, p + ANGLE) - num(rec, w0, p + ANGLE)) / STEP : 0;
-      wh.contact = flag(rec, i, F_CONTACT + k) === 1; wh.zone = flag(rec, i, F_ZONE + 2 * k, 2);
+      wh.contact = flag(rec, i, F_CONTACT + k) === 1; wh.zone = num(rec, i, p + ZONE);
       // where it meets the ground: under its hub by its radius, which is near enough for the dust it throws
       const up = car.spec.top - (wh.free - wh.comp) - R;
       wh.cpx = car.pos[0] + car.right[0] * wh.lx + car.up[0] * up - car.fwd[0] * wh.lz;

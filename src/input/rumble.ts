@@ -10,7 +10,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import type { Seen } from '../sim/physics.ts';
-import { ZONE_OFF, ZONE_VERGE } from '../sim/stage.ts';
+import { ZONE_OTHER, ZONE_ROAD } from '../sim/stage.ts';
 import { clamp, smooth } from '../sim/util.ts';
 
 /** What each motor is asked for, 0 to 1. */
@@ -54,7 +54,7 @@ export function tyreBuzz(car: Seen, g = 1): number {
   for (const w of car.wheel) {
     if (!w.contact) continue;
     const zone = car.ground[w.zone] ?? car.ground[0];
-    if (w.zone === ZONE_VERGE || w.zone === ZONE_OFF) texture += Math.min(1.5, zone.rough / RUMBLE.rough) * Math.min(1, car.speed / (RUMBLE.speed * g));
+    if (w.zone !== ZONE_ROAD && w.zone !== ZONE_OTHER) texture += Math.min(1.5, zone.rough / RUMBLE.rough) * Math.min(1, car.speed / (RUMBLE.speed * g));
     slide += smooth(RUMBLE.slipFrom, RUMBLE.slipFull, w.slip) * Math.min(1, car.speed / (3 * g));
   }
   return clamp(RUMBLE.texture * texture / 4 + RUMBLE.slide * slide / 4, 0, 1);

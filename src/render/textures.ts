@@ -116,6 +116,26 @@ export function makeTextures(): Textures {
     return mix(c, [124, 122, 112], smooth(0.43, 0.5, t + (grain(x >> 1, y >> 1, 31) - 0.5) * 0.04));
   });
   px(L.SNOWROCK, (x, y) => mix(rock(x, y, 32), [226, 232, 240], smooth(0.42, 0.5, pn(x, y, 4, 36) * 0.7 + pn(x, y, 16, 37) * 0.3)));
+  // a field ploughed in the autumn and left over the winter (sim/stage.ts: ZONE_FIELD): ten furrows across a tile of
+  // 4 m, the ridges' tops lit and their sides in shadow, clods on them, and a little straw of the last crop
+  px(L.FIELD, (x, y) => {
+    const v = y / S * 10 + (pn(x, y, 4, 80) - 0.5) * 0.25, f = v - Math.floor(v), ridge = Math.sin(f * Math.PI);
+    let c = mix([66, 50, 38], [118, 94, 70], ridge * ridge);
+    c = add(c, (pn(x, y, 16, 81) - 0.5) * 22 + (grain(x >> 1, y >> 1, 82) - 0.5) * 26);
+    const g = grain(x >> 1, y >> 1, 83);
+    if (g > 0.965 && ridge > 0.5) c = [150, 136, 96]; else if (g < 0.04) c = add(c, -24);
+    return c;
+  });
+  // moor: grass gone tawny in the winter, heather dark and purple-brown in clumps, over black peat where it shows
+  px(L.MOOR, (x, y) => {
+    const n = pn(x, y, 4, 84) * 0.6 + pn(x, y, 16, 85) * 0.4, heather = smooth(0.45, 0.62, pn(x, y, 8, 86));
+    let c = mix([112, 104, 68], [96, 100, 64], smooth(0.3, 0.7, n));
+    c = mix(c, [78, 58, 62], heather * 0.85);
+    c = add(c, (grain(x >> 1, y >> 1, 87) - 0.5) * 24);
+    const g = grain(x >> 1, y >> 1, 88);
+    if (g > 0.95) c = [140, 128, 86]; else if (g < 0.05) c = [40, 34, 30];
+    return c;
+  });
 
   // ---- trees ----
   px(L.BARK, (x, y) => {

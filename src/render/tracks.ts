@@ -24,11 +24,11 @@ export const TRACK_JUMP = 3;
 // wheel's mark darkens it again, so a slide's mark on gravel takes 1 − (1 − 0.24)² = 0.42 of the light, where it took
 // 0.64.)
 export const MARK = { gravel: 0.24, snow: 0.17, grass: 0.18, rubber: 0.3, rolling: 0.25, rut: 0.3 } as const;
-/** On soft ground (a soil) and in deep snow a wheel leaves a rut as deep as it sank (Wheel.sink), whose walls keep the
- *  light from it: its mark is at least MARK.rut times its depth over RUT_DEEP, m (2026-12-12, when the user saw the
- *  wheels roll over the regolith as over a road: chosen; in deep snow since 2026-12-14). And it is laid over the rut, at
- *  the ground's top, which the picture draws: at its bottom it lay under the land wherever the wheel had sunk deeper
- *  than the mark's lift. */
+/** On soft ground (a soil), in loose stuff (deep snow, a verge) and in mud a wheel leaves a rut as deep as it sank
+ *  (Wheel.sink), whose walls keep the light from it: its mark is at least MARK.rut times its depth over RUT_DEEP, m
+ *  (2026-12-12, when the user saw the wheels roll over the regolith as over a road: chosen; in deep snow, the verges and
+ *  mud since 2026-12-14). And it is laid over the rut, at the ground's top, which the picture draws: at its bottom it
+ *  lay under the land wherever the wheel had sunk deeper than the mark's lift. */
 export const RUT_DEEP = 0.06;
 
 export interface Tracks {
@@ -56,7 +56,7 @@ export function clearTracks(t: Tracks): void { t.shade.fill(0); t.pos.fill(0); t
 
 /** How dark a mark a wheel leaves: `kind` the ground under it, `soil` that it is soft ground, `slide` how fast its
  *  tread slides over the ground, m/s, `load` its load as a share of the load the tyre is made for, `rut` how deep it has
- *  sunk into a soil or deep snow, m. */
+ *  sunk into a soil, loose stuff or mud, m. */
 export function markOf(kind: string, soil: boolean, slide: number, load: number, wet: boolean, rut = 0): number {
   const loose = kind === 'gravel' || kind === 'snow' || kind === 'deepsnow' || kind === 'grass' || soil;
   if (loose) {

@@ -8,7 +8,7 @@
 // The road is a row of samples every DS metres. A point near it has a station s (metres along) and an
 // offset d (metres to the right of the centre line).
 
-import type { Land } from './land.ts';
+import { PEAT, TILLED_SOIL, type Land } from './land.ts';
 import { TREAD, type Soil } from './soil.ts';
 import { DEG, clamp, lerp, noise1, rng, smooth } from './util.ts';
 
@@ -159,12 +159,16 @@ export interface PatchMap { line: Float32Array; ice: Float32Array; mud: Float32A
 // The grip of a tyre on ice and in mud, whatever it grips elsewhere. Rubber on ice grips about 0.1 near melting and up
 // to about 0.3 colder; mud about 0.3 to 0.4: these are chosen within those ranges.
 export const MU_ICE = 0.2, MU_MUD = 0.35;
-/** The ground in mud: as deep as a snow course's verge, rougher and heaped as loose gravel is. */
-const MUD_DRAG = 40, MUD_ROUGH = 0.015, MUD_HEAP = 0.36;
-/** What the surface map makes of the ground at one point: the share of the grip that is left there, what it adds to
- *  the ground's drag and roughness, the heap there if it is more than the ground's, and how deep a rut is there and
- *  how it slopes across the road (dip, m, and its change with d, m per m). */
-export interface Underfoot { grip: number; drag: number; rough: number; heap: number; dip: number; dipSlope: number }
+/** The ground in mud: rougher and heaped as loose gravel is. A wheel sinks into it by its load, as into a soil (land.ts:
+ *  MUD), to the road's bed under it at most, MUD_DEPTH m down. */
+const MUD_ROUGH = 0.015, MUD_HEAP = 0.36;
+/** How deep the mud in a dip is over the road's bed, m: chosen (a gravel road is let rut 25 to 50 mm, AASHTO as Skorseth
+ *  & Selim give it; no measure of a dip's mud was found). A car's wheel sinks 3 to 4 cm into it, short of that. */
+export const MUD_DEPTH = 0.1;
+/** What the surface map makes of the ground at one point: the share of the grip that is left there, how much mud
+ *  there is (0 to 1), what it adds to the ground's roughness, the heap there if it is more than the ground's, and how
+ *  deep a rut is there and how it slopes across the road (dip, m, and its change with d, m per m). */
+export interface Underfoot { grip: number; mud: number; rough: number; heap: number; dip: number; dipSlope: number }
 /** The swept line is as wide as a car's track and its tyres: the loose stuff begins LINE_HALF m from its middle, and
  *  lies fully a metre further out. */
 export const LINE_HALF = 1.1;
@@ -180,7 +184,7 @@ const at = (a: Float32Array, i: number, t: number): number => a[i]! + ((a[i + 1]
  *  `verge` on the verge, with `wet` of its dry grip there in the rain (wetShares). */
 export function underfoot(p: PatchMap, i: number, t: number, d: number, zone: number, mu: number, verge: number, out: Underfoot, wet = 1): Underfoot {
   let f = 1;
-  out.drag = 0; out.rough = 0; out.heap = 0; out.dip = 0; out.dipSlope = 0;
+  out.mud = 0; out.rough = 0; out.heap = 0; out.dip = 0; out.dipSlope = 0;
   if (zone === ZONE_ROAD && p.ruts) {
     const x = d - lineAt(p, i, t), u = (Math.abs(x) - RUT_APART) / RUT_HALF;
     if (u > -1 && u < 1) { const q = 1 - u * u; out.dip = p.ruts * q * q; out.dipSlope = -4 * p.ruts * u * q / RUT_HALF * (x < 0 ? -1 : 1); }
@@ -190,10 +194,10 @@ export function underfoot(p: PatchMap, i: number, t: number, d: number, zone: nu
     f *= 1 + off * (Math.min(1, verge / mu) - 1);
     out.heap = off * GROUND.gravel[1].heap;
   }
-  if (zone !== ZONE_OFF) {
+  if (zone === ZONE_ROAD || zone === ZONE_VERGE || zone === ZONE_OTHER) {
     const ice = at(p.ice, i, t), mud = at(p.mud, i, t), shade = at(p.shade, i, t);
     if (ice) f *= 1 + ice * (Math.min(1, MU_ICE / mu) - 1);
-    if (mud) { f *= 1 + mud * (Math.min(1, MU_MUD / mu) - 1); out.drag = MUD_DRAG * mud; out.rough = MUD_ROUGH * mud; out.heap = Math.max(out.heap, MUD_HEAP * mud); }
+    if (mud) { f *= 1 + mud * (Math.min(1, MU_MUD / mu) - 1); out.mud = mud; out.rough = MUD_ROUGH * mud; out.heap = Math.max(out.heap, MUD_HEAP * mud); }
     // in the rain all of the road is wet (`mu` is the wet grip already), and the shade takes no more than its damp
     // would: the lower of the two, not both (with no rain, wet is 1 and this is 1 - damp · shade)
     if (shade) f *= Math.min(1, (1 - p.damp * shade) / wet);
@@ -374,10 +378,16 @@ const CROWN = 0.05;        // the middle of the road stands this much higher tha
 export const ZONE_ROAD = 0, ZONE_VERGE = 1, ZONE_OFF = 2;
 /** The road past a change of surface (RoadDef.change). */
 export const ZONE_OTHER = 3;
+/** Off the road on Earth's land where things grow (softZones): a ploughed field, past the fence, FIELD_EDGE m and more
+ *  beyond the road's edge where the stage's zone is farmland; and moor, off the road where it is moor. */
+export const ZONE_FIELD = 4, ZONE_MOOR = 5;
+/** A field begins this far beyond the road's edge, m: at its fence (world.ts: FENCE_BESIDE). */
+export const FIELD_EDGE = 6;
+const FARMLAND = ZONE_KINDS.indexOf('farmland'), MOOR = ZONE_KINDS.indexOf('moor');
 
 /** What the ground of one zone is like, whatever drives on it.
- *  kind: for the sound and the dust.  rough: bump height in m.  drag: N per m/s per wheel (deep stuff).
- *  deep: deep snow, which a wheel sinks into and a body ploughs (DeepSnow, DEEP_SNOW).
+ *  kind: for the sound and the dust.  rough: bump height in m.
+ *  layer: loose stuff over a firm floor, which a wheel sinks into and a body ploughs (Layer).
  *  heap: loose ground that a sliding tyre pushes up in front of itself pushes back: with a full heap, by this share
  *  of the wheel's load, on top of what the tyre grips (see physics.ts, "the heap"). So on loose gravel a car stops
  *  shorter on locked wheels than with wheels held at the slip where the tyre grips best: on 5 cm of loose crushed
@@ -385,51 +395,69 @@ export const ZONE_OTHER = 3;
  *  1999-01-1287), which 0.36 gives the four-wheel-drive car on the loose gravel of a verge here (test/tyre.test.ts).
  *  On a swept road there is about half as much loose stuff to push, and snow is taken to be as gravel: those numbers
  *  are chosen, not measured.
- *  Grass has no drag: what holds a car back on it is the tyre's rolling resistance (TyreGrip.rr, 0.07 of the load
- *  off the road), which does not grow with the speed. Car tyres roll at 0.010 to 0.015 on concrete and 0.30 on sand
- *  (Gillespie, Fundamentals of Vehicle Dynamics, p. 117, as Wikipedia's table of rolling resistance quotes it). Until
- *  2026-12-12 grass had 45 N per m/s per wheel (chosen), which at 72 km/h held a car back as much as 0.37 of its
- *  weight, more than sand: the rear-wheel-drive car could not pass 33 km/h on it at full throttle, the four-wheel-drive
- *  85 (docs/notes/driving.md: Grass). */
-export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; drag: number; heap: number; /** Soft ground (soil.ts): it sets the grip, the sinkage and the resistance to rolling. */ soil?: Soil; deep?: DeepSnow }
-/** Snow deeper than a wheel presses it: a wheel sinks into it to its rut's floor, `rut` m under its top, whatever its
- *  load; the body's points meet that floor as ground, and push the snow over it out of their way. `density`, kg/m³:
- *  of the snow as it lies. `strength`, J/m³: the work it takes to press a cubic metre of it to the rut's floor. */
-export interface DeepSnow { rut: number; density: number; strength: number }
+ *  No ground holds a wheel by its speed: what holds it back is the tyre's rolling resistance (TyreGrip.rr), which
+ *  counts the give of the ground with it, and where the ground is soft, the work of pressing the rut (a soil's
+ *  compaction, a layer's strength) and the momentum of what a wheel that leads sets moving (a layer's plough). Car
+ *  tyres roll at 0.010 to 0.015 on concrete and 0.30 on sand (Gillespie, Fundamentals of Vehicle Dynamics, p. 117, as
+ *  Wikipedia's table of rolling resistance quotes it). Until 2026-12-12 grass held a wheel by 45 N per m/s (chosen),
+ *  which at 72 km/h held a car back as much as 0.37 of its weight, more than sand: the rear-wheel-drive car could not
+ *  pass 33 km/h on it at full throttle, the four-wheel-drive 85 (docs/notes/driving.md: Grass); deep snow by 260 N per
+ *  m/s until 2026-12-14 (Deep snow), and the verges, of gravel by 8 and of snow by 40, until later that day (The
+ *  verges). */
+export interface GroundZone { kind: 'gravel' | 'grass' | 'snow' | 'deepsnow' | 'tarmac'; rough: number; heap: number; /** Soft ground (soil.ts): it sets the grip, the sinkage and the resistance to rolling. */ soil?: Soil; layer?: Layer }
+/** Loose stuff over a firm floor: deep snow, the loose snow of a snow course's verge, the loose gravel of a verge. A
+ *  wheel presses it to `pressed` kg/m³, as dense as it gets under a tyre, so it sinks to the floor of a rut
+ *  depth (1 − density / pressed) deep (`rut`, m) whatever its load (Richmond's equation 1, for snow); the body's points
+ *  meet that floor as ground. `density`, kg/m³: of the stuff as it lies. `strength`, J/m³: the work it takes to press
+ *  a cubic metre of it to the rut's floor, which holds back a wheel that leads by strength b z (it presses b z m³ a
+ *  metre: b the tread, z how far it has sunk), and a point of the body that leads by strength w p. A wheel that
+ *  follows rolls in the rut of the one ahead. What a wheel or the body that leads sets moving, it sets moving at the
+ *  speed of its front (physics.ts: the plough). */
+export interface Layer { depth: number; density: number; pressed: number; rut: number; strength: number }
+const layerOf = (depth: number, density: number, pressed: number, strength: (rut: number) => number): Layer => {
+  const rut = depth * (1 - density / pressed);
+  return Object.freeze({ depth, density, pressed, rut, strength: strength(rut) });
+};
+/** Richmond's equation 4: what snow of `density` kg/m³ holds a wheel that leads back by, N, with `a` m of its tyre's
+ *  arc in the snow and its tread `b` m wide (P. W. Richmond, "Motion Resistance of Wheeled Vehicles in Snow", CRREL
+ *  Report 95-7, 1995; its pages read on 2026-12-14, as text taken from their scans). */
+export const snowHold = (density: number, a: number, b: number): number => 68.083 * (density * a * b) ** 0.9135;
+/** Snow's strength, J/m³, with a rut `rut` m deep: Richmond's equation 4 for a wheel of 0.31 m (the four-wheel-drive
+ *  car's; the four cars' are 0.30 to 0.31), over the section it presses, b z. It is less in deeper snow: the tyre's
+ *  arc in the snow grows as the square root of the rut. */
+const snowStrength = (density: number) => (rut: number): number => snowHold(density, 0.31 * Math.acos(1 - rut / 0.31), TREAD) / (TREAD * rut);
 /** The deep snow off a snow course's road: 37 cm of settled snow at 200 kg/m³ (chosen: the deepest snow of CRREL's
  *  tests of wheeled vehicles in snow, which were in 10 to 37 cm at 110 to 250 kg/m³). A wheel presses it to 500 kg/m³
- *  under a tyre at up to 210 kPa, so its rut is h (1 − ρ / ρf) = 22 cm deep (P. W. Richmond, "Motion Resistance of
- *  Wheeled Vehicles in Snow", CRREL Report 95-7, 1995, equation 1 and the final densities by pressure; its pages read
- *  on 2026-12-14, as text taken from their scans), and the wheel sinks that far into it. Pressing it is a resistance
- *  by the load, not by the speed: the deep-snow tyre's `rr`, 0.16 (vehicle.ts), where Richmond's equation 4
- *  (snowHold) holds a leading wheel by about 850 N in this snow, 0.26 to 0.33 of its load in the four cars, and his
- *  trailing wheel by about 0.017 of its load, 0.14 to 0.18 of the car's weight together (computed with its arc in the
- *  snow, 0.39 to 0.40 m, and the tread, 0.2 m).
- *  At speed the tyre also sets the snow in its way moving: a rolling wheel turns about where it meets the ground, so
- *  its front at y above the rut's floor moves forward at v y / R, and the snow it takes up, ρ b z a metre, leaves at
- *  v z / (2R) on average. So a wheel that leads is held back by ρ b z² v² / (2R); one that follows in its rut, only as
- *  it slides across it.
- *  The cars' bodies clear the snow at rest by 6.5 to 9.5 cm, over the wheels sunk 22 cm, and reach it as they pitch
- *  and over bumps: a point of the body in the snow presses the snow under it to the rut's floor, as a wheel does, and
- *  sets the snow before it moving at its own speed, so where it leads it is held back by (strength + ρ v²) w p, with p
- *  how deep it is in the snow and w the width of the body it stands for (HULL_WIDTH in physics.ts).
+ *  under a tyre at up to 210 kPa, so its rut is h (1 − ρ / ρf) = 22 cm deep (Richmond's equation 1 and the final
+ *  densities by pressure), and the wheel sinks that far into it. Its strength, 19 kJ/m³, holds a wheel that leads by
+ *  about 850 N, 0.26 to 0.33 of its load in the four cars; a wheel that follows rolls at Richmond's 0.017 of its load
+ *  (the deep-snow tyre's `rr`, vehicle.ts). So pressing it takes 0.15 to 0.19 of the four cars' weight on Earth, and
+ *  under another gravity the same newtons at the wheels that lead: pressing snow is work against the snow's bonds, not
+ *  its weight (Richmond's equation has no load in it).
+ *  The cars' bodies clear it at rest by 6.5 to 9.5 cm, over the wheels sunk 22 cm, and reach it as they pitch and over
+ *  bumps.
  *  Until 2026-12-14 deep snow held a wheel by 260 N per m/s (chosen), which held every car to under 9 km/h off the road:
  *  the drive could not pass it whatever the power; from then the snow was 25 cm, its rut 15 cm, and a wheel rode on its
- *  top as the picture showed it, until the user asked that the cars sink into it. */
-export const DEEP_SNOW = { depth: 0.37, density: 200, pressed: 500 } as const;
-/** How deep a wheel's rut in the deep snow is, m. */
-export const SNOW_RUT = DEEP_SNOW.depth * (1 - DEEP_SNOW.density / DEEP_SNOW.pressed);
-/** Richmond's equation 4: what the deep snow holds a leading wheel back by, N, with `a` m of its tyre's arc in the
- *  snow and its tread `b` m wide. */
-export const snowHold = (a: number, b: number): number => 68.083 * (DEEP_SNOW.density * a * b) ** 0.9135;
-/** The work to press the deep snow to the rut's floor, J/m³: a leading wheel of 0.31 m, the four-wheel-drive car's,
- *  as Richmond's equation holds it, over the section of snow it presses, b z. About 19 kJ/m³. */
-const SNOW_STRENGTH = snowHold(0.31 * Math.acos(1 - SNOW_RUT / 0.31), TREAD) / (TREAD * SNOW_RUT);
+ *  top as the picture showed it, until the user asked that the cars sink into it; until later that day pressing it was
+ *  the deep-snow tyre's `rr`, 0.16 of the load, under every gravity. */
+export const DEEP_SNOW: Layer = layerOf(0.37, 200, 500, snowStrength(200));
+/** The loose snow of a snow course's verge, over the road's packed snow: 15 cm at 200 kg/m³ (chosen, within Richmond's
+ *  tests: no measure of the snow at a ploughed road's edge was found), pressed to 500 kg/m³ as the deep snow is, so a
+ *  rut of 9 cm. Its strength is 30 kJ/m³, and holds a wheel that leads by about 540 N. */
+export const VERGE_SNOW: Layer = layerOf(0.15, 200, 500, snowStrength(200));
+/** The loose gravel of a verge, over the graded floor of the road's bed: 5 cm (chosen, as the loose crushed limestone of
+ *  SAE 1999-01-1287, the heap's test; a gravel road's wearing course is 4 to 5 cm, Alzubaidi, VTI meddelande 852A,
+ *  1999, read in full), at 1510 kg/m³, dry gravel as it lies loose (Caterpillar's tables of earthwork volumes, read on
+ *  its page), which traffic and rain shrink by 20% at least (Skorseth & Selim, Gravel Roads Maintenance and Design
+ *  Manual, 2000, appendix C, read in full): a rut of 1 cm. Pressing it is in the verge's tyre's `rr` (0.035, chosen;
+ *  0.02 on rolled gravel and 0.04 to 0.08 on loose worn gravel, as the Engineering ToolBox gives them, with no
+ *  source), so its strength here is none: the layer gives the sinking and the plough. */
+export const VERGE_GRAVEL: Layer = layerOf(0.05, 1510, 1510 / 0.8, () => 0);
 /** The ground of a stage, by its surface: road, verge, off the road. */
 export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: GroundZone]> = {
-  gravel: [{ kind: 'gravel', rough: 0.010, drag: 0, heap: 0.18 }, { kind: 'gravel', rough: 0.022, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 0, heap: 0 }],
-  snow: [{ kind: 'snow', rough: 0.007, drag: 0, heap: 0.18 }, { kind: 'snow', rough: 0.02, drag: 40, heap: 0.36 }, { kind: 'deepsnow', rough: 0.04, drag: 0, heap: 0.36, deep: { rut: SNOW_RUT, density: DEEP_SNOW.density, strength: SNOW_STRENGTH } }],
-  tarmac: [{ kind: 'tarmac', rough: 0.003, drag: 0, heap: 0 }, { kind: 'gravel', rough: 0.02, drag: 8, heap: 0.36 }, { kind: 'grass', rough: 0.05, drag: 0, heap: 0 }],
+  gravel: [{ kind: 'gravel', rough: 0.010, heap: 0.18 }, { kind: 'gravel', rough: 0.022, heap: 0.36, layer: VERGE_GRAVEL }, { kind: 'grass', rough: 0.05, heap: 0 }],
+  snow: [{ kind: 'snow', rough: 0.007, heap: 0.18 }, { kind: 'snow', rough: 0.02, heap: 0.36, layer: VERGE_SNOW }, { kind: 'deepsnow', rough: 0.04, heap: 0.36, layer: DEEP_SNOW }],
+  tarmac: [{ kind: 'tarmac', rough: 0.003, heap: 0 }, { kind: 'gravel', rough: 0.02, heap: 0.36, layer: VERGE_GRAVEL }, { kind: 'grass', rough: 0.05, heap: 0 }],
 };
 
 /** Of a tyre's grip on dry ground, the share it keeps on the same ground wet (the plan's step 8). The average peak
@@ -440,24 +468,40 @@ export const GROUND: Record<Surface, [road: GroundZone, verge: GroundZone, off: 
  *  this is chosen); snow keeps its grip, as rain is not offered on snow. A soil (the other worlds) has no rain. */
 export const WET: Record<GroundZone['kind'], number> = { tarmac: 0.65, gravel: 0.81, grass: 0.81, snow: 1, deepsnow: 1 };
 /** The share of its grip that each zone keeps: in rain the wet share of its ground, and exactly 1 where it is dry. */
-export function wetShares(zones: readonly (GroundZone | undefined)[], rain: boolean): [road: number, verge: number, off: number, other?: number] {
+export function wetShares(zones: readonly (GroundZone | undefined)[], rain: boolean): Zoned<number> {
   const w = (z: GroundZone | undefined): number => rain && z && !z.soil ? WET[z.kind] : 1;
-  return zones.length > 3 ? [w(zones[0]), w(zones[1]), w(zones[2]), w(zones[3])] : [w(zones[0]), w(zones[1]), w(zones[2])];
+  return zones.length > 3 ? [w(zones[0]), w(zones[1]), w(zones[2]), ...zones.slice(3).map(z => z ? w(z) : undefined)] as Zoned<number> : [w(zones[0]), w(zones[1]), w(zones[2])];
 }
+/** Something for each zone of a stage's ground: the road, the verge and off the road; and where the stage has them,
+ *  the road past a change of surface, a ploughed field and moor (ZONE_OTHER, ZONE_FIELD, ZONE_MOOR). */
+export type Zoned<T> = [road: T, verge: T, off: T, other?: T, field?: T, moor?: T];
+/** A stage has fields and moor off its road where its zones have them, on Earth's land where things grow, on a course
+ *  that is not on snow (where the deep snow lies over them). */
+export const softZones = (st: { def: StageDef; land: Land; zone?: Float32Array }): boolean =>
+  !!st.zone && st.land.plants && st.def.surface !== 'snow' && !st.land.looseSnow;
+/** A ploughed field: soil tilled to a plough's depth, which a wheel sinks into by its load (land.ts: TILLED_SOIL). */
+export const FIELD_GROUND: GroundZone = { kind: 'gravel', rough: 0.05, heap: 0, soil: TILLED_SOIL };
+/** Moor: grass and heather over peat (land.ts: PEAT). */
+export const MOOR_GROUND: GroundZone = { kind: 'grass', rough: 0.05, heap: 0, soil: PEAT };
 
 /** The ground of a stage on its land. Where nothing grows, the ground off the road is the land's loose ground, not
- *  grass, and where the land has a soil (soil.ts) it is that soil: as rough as Earth's grass (an assumption), with no
- *  drag of its own, for the soil sinks and holds the wheel by its load (off a course on snow or frost, the deep snow
- *  stays). Where the loose ground is snow, the verge and
- *  the ground off a sealed road are a snow course's. The road and its verge are graded and are as on Earth. */
-export function groundOf(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone, other?: GroundZone] {
-  const base = groundBesides(st), change = st.def.road?.change;
-  return change ? [base[0], base[1], base[2], GROUND[change.surface][0]] : base;
+ *  grass, and where the land has a soil (soil.ts) it is that soil: as rough as Earth's grass (an assumption), for the
+ *  soil sinks and holds the wheel by its load. Off a course on frost (Mars) it is the soil too, under frost far
+ *  thinner than a tyre's tread, and its verge is loose stuff under the frost, as a gravel verge is; until 2026-12-14 it
+ *  was Earth's deep snow. Where the loose ground is snow, the verge and the ground off a sealed road are a snow
+ *  course's. The road and its verge are graded and are as on Earth. On Earth's land where things grow, fields and moor
+ *  lie off the road where the stage's zones have them (softZones). */
+export function groundOf(st: { def: StageDef; land: Land; zone?: Float32Array }): Zoned<GroundZone> {
+  const base = groundBesides(st), change = st.def.road?.change, other = change ? GROUND[change.surface][0] : undefined;
+  return softZones(st) ? [base[0], base[1], base[2], other, FIELD_GROUND, MOOR_GROUND] : other ? [base[0], base[1], base[2], other] : base;
 }
 function groundBesides(st: { def: StageDef; land: Land }): [road: GroundZone, verge: GroundZone, off: GroundZone] {
   const g = GROUND[st.def.surface];
   if (st.land.looseSnow && st.def.surface !== 'snow') return [g[0], GROUND.snow[1], GROUND.snow[2]];
-  if (st.land.soil && st.def.surface !== 'snow') return [g[0], g[1], { kind: 'gravel', rough: GROUND.gravel[2].rough, drag: 0, heap: 0, soil: st.land.soil }];
+  // frost on a soil (Mars): water frost 10 to 200 µm thick (Viking Lander 2 at 48° N: Svitek & Murray, JGR 95 (1990)
+  // 1495, read in full), on the soil, which the wheel sinks into; beside the road the loose stuff of a verge under it
+  if (st.land.soil && st.def.surface === 'snow') return [g[0], { ...g[1], layer: VERGE_GRAVEL }, { kind: 'snow', rough: GROUND.gravel[2].rough, heap: 0, soil: st.land.soil }];
+  if (st.land.soil && st.def.surface !== 'snow') return [g[0], g[1], { kind: 'gravel', rough: GROUND.gravel[2].rough, heap: 0, soil: st.land.soil }];
   return st.land.plants || g[2].kind !== 'grass' ? g : [g[0], g[1], { ...g[2], kind: 'gravel' }];
 }
 
@@ -1255,7 +1299,11 @@ export function gridH(st: Stage, x: number, z: number): number {
 export function groundAt(st: Stage, x: number, z: number, hint: number, out: Ground): Ground {
   projectStage(st, x, z, hint, out);
   const ad = Math.abs(out.d);
-  if (out.i < 0 || ad >= RIB) { out.h = gridH(st, x, z); out.zone = (st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0) || (st.open !== undefined && (out.i < 0 || ad < st.open)) ? ZONE_ROAD : ZONE_OFF; return out; }      // (too far from an open ground's road to find it: the car is put back before its edge)
+  if (out.i < 0 || ad >= RIB) {
+    out.h = gridH(st, x, z); out.zone = (st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0) || (st.open !== undefined && (out.i < 0 || ad < st.open)) ? ZONE_ROAD : ZONE_OFF;      // (too far from an open ground's road to find it: the car is put back before its edge)
+    if (out.zone === ZONE_OFF && out.i >= 0 && st.zone && softZones(st)) out.zone = softZone(st.zone[out.i]!, ad - st.hw[out.i]!);
+    return out;
+  }
   const i = out.i, t = out.t;
   const hw = st.hw[i]! + (st.hw[i + 1]! - st.hw[i]!) * t, yc = st.py[i]! + (st.py[i + 1]! - st.py[i]!) * t;
   const bank = st.bank[i]! + (st.bank[i + 1]! - st.bank[i]!) * t;
@@ -1267,8 +1315,11 @@ export function groundAt(st: Stage, x: number, z: number, hint: number, out: Gro
   out.zone = e < -0.05 ? ZONE_ROAD : e < ((out.d < 0 ? dl : dr) < 0 ? 0.15 : 0.7) ? ZONE_VERGE : ZONE_OFF;
   if (out.zone !== ZONE_ROAD && (st.open !== undefined || (st.parts?.side.length && onSideRoad(st.parts, x, z) >= 0))) out.zone = ZONE_ROAD;
   else if (out.zone === ZONE_ROAD && st.parts?.change && out.s >= st.parts.change.s) out.zone = ZONE_OTHER;
+  else if (out.zone === ZONE_OFF && st.zone && softZones(st)) out.zone = softZone(st.zone[i]!, e);
   return out;
 }
+/** Off the road, in the stage's zone `kind` (its number in ZONE_KINDS), `e` m beyond the road's edge. */
+const softZone = (kind: number, e: number): number => kind === MOOR ? ZONE_MOOR : kind === FARMLAND && e >= FIELD_EDGE ? ZONE_FIELD : ZONE_OFF;
 
 // Position and direction of the road at station s (for cameras, resets, signs).
 export function roadAt(st: Road, s: number): RoadPoint {

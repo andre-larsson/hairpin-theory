@@ -9,7 +9,8 @@ import { STEP } from '../src/game/stepper.ts';
 import { dayStage } from '../src/game/daily.ts';
 import { FIRST_TRACK, TRACK_KM, ownStage } from '../src/game/own.ts';
 import { EARTH } from '../src/sim/environment.ts';
-import { COURSES, DS, STAGES, ZONE_KINDS, buildStage, otherWay, sprintOf, zonesOf, type Stage } from '../src/sim/stage.ts';
+import { COURSES, DS, STAGES, ZONE_FIELD, ZONE_KINDS, ZONE_MOOR, ZONE_OFF, buildStage, groundAt, groundOf, onSideRoad, otherWay, sprintOf, zonesOf, type Ground, type Stage } from '../src/sim/stage.ts';
+import { PEAT, TILLED_SOIL } from '../src/sim/land.ts';
 import { RALLY_CAR } from '../src/sim/vehicle.ts';
 import { BUILDING, HOUSE_BESIDE, HOUSE_WALL_R, STONE_BESIDE, STONE_R, generateStage, wallGap } from '../src/sim/world.ts';
 import { autopilot } from './support.ts';
@@ -163,4 +164,29 @@ test('the autopilot drives through every village without touching a wall', () =>
     assert.ok(race.result, `${id}: it finishes`);
     assert.equal(walled, 0, `${id}: ${walled} of ${hits} hits by a wall`);
   }
+});
+
+test('off the road the ground is a ploughed field past the fence where the zone is farmland, and moor where it is moor', () => {
+  // at samples well inside a zone (the zone 40 m either way the same), at e m beyond the road's edge on either side
+  let seen = 0;
+  for (const def of zoned) {
+    const st = stages.get(def.id)!, z = st.zone!, g = groundOf(st), out = {} as Ground;
+    assert.equal(g[ZONE_FIELD]!.soil, TILLED_SOIL, def.id); assert.equal(g[ZONE_MOOR]!.soil, PEAT, def.id);
+    for (let i = 20; i < st.n - 20; i += 7) {
+      const kind = ZONE_KINDS[z[i]!]!;
+      if (z[i - 20] !== z[i] || z[i + 20] !== z[i]) continue;
+      for (const side of [-1, 1]) for (const e of [3, 5.5, 6.5, 12]) {
+        const d = side * (st.hw[i]! + e), x = st.px[i]! - st.tz[i]! * d, zz = st.pz[i]! + st.tx[i]! * d;
+        groundAt(st, x, zz, i, out);
+        if (Math.abs(out.i - i) > 2 || Math.abs(Math.abs(out.d) - st.hw[i]! - e) > 0.3) continue;      // another leg of the road is nearer
+        if (st.parts?.side.length && onSideRoad(st.parts, x, zz) >= 0) continue;      // on a side road
+        const want = kind === 'moor' ? ZONE_MOOR : kind === 'farmland' && e >= 6 ? ZONE_FIELD : ZONE_OFF;
+        assert.equal(out.zone, want, `${def.id} at ${i * DS} m, ${kind}, ${e} m off`);
+        seen++;
+      }
+    }
+  }
+  assert.ok(seen > 1000, `${seen} points`);
+  // none on snow, where the deep snow lies over them, nor where the stage is forest all along
+  for (const st of [generateStage(STAGES[1]!), generateStage(STAGES[0]!)]) assert.equal(groundOf(st).length, 3, st.def.id);
 });

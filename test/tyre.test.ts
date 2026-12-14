@@ -59,7 +59,7 @@ function stop(vehicle: Vehicle, env: Environment, ground: GroundZone, v: number,
 // The four-wheel-drive car with its engine across it, so that nothing spinning in it turns it as it brakes (see
 // test/accuracy.test.ts), on its gravel tyres, which grip on the loose gravel of a verge as on a stage's.
 const ACROSS: Vehicle = { ...RALLY_CAR, spinAxis: [-1, 0, 0] };
-const LOOSE: GroundZone = { ...GROUND.gravel[1], rough: 0, drag: 0 }, FIRM: GroundZone = { ...LOOSE, heap: 0 };
+const LOOSE: GroundZone = { ...GROUND.gravel[1], rough: 0 }, FIRM: GroundZone = { ...LOOSE, heap: 0 };
 const onLoose = padVehicle(ACROSS, 'gravel', { road: RALLY_CAR.tyres.gravel.grip[1] });
 
 test('on loose gravel a car stops shorter on locked wheels than with anti-lock brakes, by what the heap gives', () => {

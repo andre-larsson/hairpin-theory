@@ -608,7 +608,16 @@ nothing in sim or game changed, and the reference is as it was.
   physics gives and no more. Since 2026-12-14 the same in deep snow, where a wheel sinks 22 cm (driving.md, Deep
   snow): seen in headless Chrome at 1280×720 on FROST LINE, the four-wheel-drive car set down 8 to 9 m beside the road
   stands with the lower third of each wheel under the snow, and set rolling at 9 m/s it leaves two grey lines and dips
-  a corner of its bumper into the snow.
+  a corner of its bumper into the snow. Later that day the same in the verges, mud, fields and moor (driving.md, Loose
+  stuff, mud, fields and moor), and the land is drawn as what it is there: a field past its fence as ploughed earth,
+  ten furrows to a tile of 4 m with clods and straw (`L.FIELD`), and moor as tawny grass and purple-brown heather with
+  peat between (`L.MOOR`), each the land's second layer, coming in over 2 m from the fence and from the road's edge, in
+  the share of fields or moor in the zones within 40 m either way (`softShares` in `stage-mesh.ts`). Seen in headless
+  Chrome at 1280×720: on MILL RACE at 1.9 km a car set down 12 m beside the road stands in brown furrows past the
+  fence, its wheels sunk 9 to 11 cm; on COL DESCENT at 4.5 km one set down 9 m beside the road stands on moor, its
+  wheels about a fifth under it (they sank 20 cm); on FROST LINE at 1.5 km one with its right wheels on the verge leans
+  into it, those wheels sunk 9 cm. Not seen: a car rolling through them (the pictures were taken in the countdown,
+  which holds it), the gravel verge's centimetre, mud on BASALT YARD, and the furrows from far off or at night.
 - The marks are the car's that is shown: the driver's, or the replay's. The ghost leaves none. They go when the
   stage is shown again and when the car is put more than 3 m away between two frames (a start, a reset, a replay
   sought); at a snap of the camera (a reset however near, a change of camera) the marks stay and new ones do not

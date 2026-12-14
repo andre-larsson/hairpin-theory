@@ -31,7 +31,9 @@ export function ghostOf(rec: Recording): Ghost | null {
   const end = rec.ticks - 1, time = clockAt(rec, rec.finishTick);
   // the clock that the ghost goes by: the race's, which stands at the result from the line on, and then the ticks
   const clock = (i: number): number => i <= rec.finishTick ? clockAt(rec, i) : time + (i - rec.finishTick) * STEP;
-  const n = Math.floor(clock(end) * GHOST_HZ) + 1, pos = new Float32Array(n * 3), q = new Int16Array(n * 4), cuts: number[] = [], at = { pos: [0, 0, 0] as Vec3, q: [0, 0, 0, 1] as Quat };
+  // (a place at every tenth of a second to the clock's end: one that the clock's sum of ticks falls short of by a
+  // rounding, as 125.1 s as 125.09999999999436, is counted)
+  const n = Math.floor(clock(end) * GHOST_HZ + 1e-6) + 1, pos = new Float32Array(n * 3), q = new Int16Array(n * 4), cuts: number[] = [], at = { pos: [0, 0, 0] as Vec3, q: [0, 0, 0, 1] as Quat };
   let i = rec.goTick, cut = false;
   for (let k = 0; k < n; k++) {
     const t = k / GHOST_HZ;

@@ -60,7 +60,10 @@ export interface BestTimes {
 // no longer held under 9 km/h.
 // v23: deep snow is 37 cm where it was 25, a wheel sinks 22 cm into it where it rode on its top, and the body ploughs it
 // where it reaches it (2026-12-14, as the user asked): off a snow course's road a car is slower, and can stick.
-export const BEST_VERSION = 'v23';
+// v24: the verges hold a car by their loose stuff, which a wheel sinks into, where they held it by its speed; mud on
+// the road, ploughed fields and moor off it are soils that a wheel sinks into; the frost off a course on Mars is the
+// soil's (2026-12-14, as the user asked): leaving the road costs more on Earth's fields and moor, and less on a verge.
+export const BEST_VERSION = 'v24';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

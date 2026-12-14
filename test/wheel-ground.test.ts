@@ -143,7 +143,7 @@ function tilted(sx: number, sz: number): Stage {
   pad.grid.steep = steepest(pad.grid);
   return pad;
 }
-const BARE: GroundZone = { kind: 'gravel', rough: 0, drag: 0, heap: 0 };
+const BARE: GroundZone = { kind: 'gravel', rough: 0, heap: 0 };
 
 test('on a tilted plane, a wheel meets it where the closed form puts it, and soft ground lowered by its sinking likewise', () => {
   // the ground h = sx x + sz z: the line from the top (x, y, z) down u meets it at t = (y - h(x, z)) / (uy - sx ux - sz uz)
