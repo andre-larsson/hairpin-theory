@@ -479,8 +479,9 @@ forest, as the stages were; fields; a village; open moor. `zonesOf` in `src/sim/
   from its seed (a stream of their own): a village of 250 to 450 m, a forest of 600 to 2000 m, fields and moor 500 to
   1500 m, one after another by chances chosen so that a village has fields or forest on each side, never two of a
   kind in a row. COL DESCENT starts and ends in a village, with moor in its valley; MILL RACE has a village between
-  fields at 2.5 km; SWITCHBACKS starts in fields with a village at 0.7 km and ends on moor. The three of `STAGES` are
-  forest all along, so the reference holds; so are the domes, the courses on a world's land and the test tracks. The
+  fields at 2.5 km; SWITCHBACKS starts in fields with a village at 0.7 km and ends on moor. The three of `STAGES` were
+  forest all along until 2026-12-15, so that the reference held, and have zones since (below, Zones on the reference's
+  three); the domes are forest, the courses on a world's land and the test tracks. The
   stages of the day draw theirs from their own seeds; a stage of the driver's own is forest all along unless its
   `villages` step is on (`own.ts`), when it gets its seed's zones and, where they have no village, one of 350 m from
   its middle. The road carries the zone of each sample (`Road.zone`), turned round with it the other way and cut with
@@ -539,6 +540,27 @@ forest, as the stages were; fields; a village; open moor. `zonesOf` in `src/sim/
 - Not done: the three of `STAGES` could have zones, with the reference recorded again; a village's own things
   (a church, a shop, gardens); a stone wall that a car can be thrown over (no obstacle has a height: `driving.md`,
   Walls).
+
+### Zones on the reference's three (2026-12-15)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, AX): NORTH CUT, FROST LINE and RIDGE ROAD get fields, villages and moor,
+as the other stages on Earth have. Their zones, chosen, each forest in its first fifth, where the driving school's
+lessons on NORTH CUT and FROST LINE drive (`SCHOOL_TRACKS`): NORTH CUT forest, fields at 0.3, a village at 0.42,
+fields at 0.48, forest at 0.6, moor at 0.84; FROST LINE forest, fields at 0.28, a village at 0.46, forest at 0.53,
+moor at 0.78 (on snow the deep snow lies over the fields and the moor, which are no soils there); RIDGE ROAD forest, a
+village at 0.22, fields at 0.28, forest at 0.45, moor at 0.72, forest at 0.9. The reference was recorded again
+(`npm run record`): the worlds' and the meshes' digests changed, and of the races only NORTH CUT's trouble race, whose
+car, placed 40 m before the first split and driven flat out with no steering, now runs off into a fence's post by the
+field there at 16.6 m/s, so its splits came 1.33 s and 0.02 s later; the autopilot's races on all three, and the
+others, are the same to the last bit. `BEST_VERSION` went to v26. `tools/drive.ts` on the three, in the rally car and
+the electric car: the autopilot the same (no hit); the driver with keys at 0.85 met the scenery otherwise, the rally
+car on NORTH CUT 1 reset where it had 0 and 0.11 of damage where it had 1.00, the electric car on NORTH CUT 9 resets
+and 18 hits where it had 1 and 4, and on FROST LINE 3 and 10 where it had 0 and 2 (the fences and the walls of the
+fields and the village, and the soft ground past them); RIDGE ROAD the same. Tests changed with it: a fixture that
+wanted NORTH CUT forest all along takes it so (`{ ...STAGES[0], zones: forest }`); the ground the same either way
+leaves out the samples within two of where a zone gives way to the next, which a point off the road may be taken to
+either side of; the fields and the moor are soils; FROST LINE's zones have no fields on snow. With NORTH CUT's moor
+taken out, the zones' test failed.
 
 ## Camps and colonies
 

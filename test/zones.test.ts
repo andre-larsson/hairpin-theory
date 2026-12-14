@@ -37,8 +37,13 @@ test('each stage\'s zones begin at its start, go along it, and never two of a ki
       assert.notEqual(z[k]!.kind, z[k - 1]!.kind, `${def.id}: two ${z[k]!.kind}s`);
     }
   }
-  // the reference's three are forest throughout, and have no zones on their road
-  for (const def of STAGES) assert.equal(buildStage(def).zone, undefined, def.id);
+  // the reference's three have zones since 2026-12-15 (AX of docs/PLAN.md), each forest in its first fifth, where the
+  // driving school's lessons drive, and a field, a village and moor further on
+  for (const def of STAGES) {
+    const z = zonesOf(def), st = buildStage(def);
+    assert.ok(st.zone !== undefined && z[0]!.kind === 'forest' && z[1]!.at >= 0.2, def.id);
+    for (const kind of ['farmland', 'village', 'moor'] as const) assert.ok(z.some(x => x.kind === kind), `${def.id}: no ${kind}`);
+  }
   // the stages of the day have zones of their own, of every kind between them
   const kinds = new Set(days.flatMap(d => zonesOf(d).map(z => z.kind)));
   assert.deepEqual([...kinds].sort(), [...ZONE_KINDS].sort());
@@ -169,7 +174,8 @@ test('the autopilot drives through every village without touching a wall', () =>
 test('off the road the ground is a ploughed field past the fence where the zone is farmland, and moor where it is moor', () => {
   // at samples well inside a zone (the zone 40 m either way the same), at e m beyond the road's edge on either side
   let seen = 0;
-  for (const def of zoned) {
+  // (on snow none: FROST LINE has zones since 2026-12-15, AX, and the deep snow lies over its fields)
+  for (const def of zoned.filter(d => d.surface !== 'snow')) {
     const st = stages.get(def.id)!, z = st.zone!, g = groundOf(st), out = {} as Ground;
     assert.equal(g[ZONE_FIELD]!.soil, TILLED_SOIL, def.id); assert.equal(g[ZONE_MOOR]!.soil, PEAT, def.id);
     for (let i = 20; i < st.n - 20; i += 7) {
@@ -188,5 +194,5 @@ test('off the road the ground is a ploughed field past the fence where the zone 
   }
   assert.ok(seen > 1000, `${seen} points`);
   // none on snow, where the deep snow lies over them, nor where the stage is forest all along
-  for (const st of [generateStage(STAGES[1]!), generateStage(STAGES[0]!)]) assert.equal(groundOf(st).length, 3, st.def.id);
+  for (const st of [generateStage(STAGES[1]!), generateStage({ ...STAGES[0]!, zones: [{ at: 0, kind: 'forest' }] })]) assert.equal(groundOf(st).length, 3, st.def.id);
 });

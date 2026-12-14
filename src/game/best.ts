@@ -66,7 +66,9 @@ export interface BestTimes {
 // v25: off Earth no group of spectators stands by the road, under the domes either, and cameras on stands are there,
 // which are no obstacle and have no ring: a car under a dome on another world is no longer put back with 15 s for
 // coming at a group (2026-12-15, AU of docs/PLAN.md, as the user asked).
-export const BEST_VERSION = 'v25';
+// v26: NORTH CUT, FROST LINE and RIDGE ROAD have fields, villages and moor, with their fences, walls and soft ground,
+// where they were forest all along (2026-12-15, AX of docs/PLAN.md, as the user chose).
+export const BEST_VERSION = 'v26';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

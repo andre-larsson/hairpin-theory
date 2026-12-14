@@ -157,9 +157,6 @@ were the decisions.
   that a car thrown high enough clears a fence's post and jumps a stone wall 0.9 m high, where today each stops a car
   at any height (`driving.md`, Walls). To find when it starts: each kind's height (a wall's is 0.9 m), and what a car
   meets that strikes a top with its underside.
-- **AX.** Zones on the three of `STAGES` [driving], as the user chose on 2026-12-14: NORTH CUT, FROST LINE and RIDGE
-  ROAD get fields, villages and moor, as the other stages on Earth have (`stages.md`, Zones and villages). They are
-  forest all along so that the reference holds; with zones it is recorded again, and `BEST_VERSION` goes up.
 - **AZ.** A fan car [driving], a car of its own, as the user chose on 2026-12-14: a fan on the car draws the air from
   under its floor and presses the car to the ground (the fan is on the car, not in the domes; the user named a new
   Tesla prototype, not looked up). Fan cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look
@@ -196,6 +193,7 @@ were the decisions.
   - BB: a replay's cameras beside the road hear as the chase camera does, from where they stand; the bonnet's camera
     hears the driver; the air's way at the chase camera is as loud as the driver hears it.
   - AU: the page says nothing of the cameras; a camera stands at a group's middle, and none where a tree or rock is.
+  - AX: where the zones lie on each of the three, forest in each first fifth, for the school's lessons.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -253,6 +251,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **AU.** No spectators on the other worlds, and cameras in their place [driving], 2026-12-15: groups on Earth only, in
   the open and under its domes; off Earth a camera on a stand where a group would be, which follows the car and is no
   obstacle; `BEST_VERSION` v25; the pictures off Earth taken again (`stages.md`, Cameras in their place off Earth).
+- **AX.** Zones on the three of `STAGES` [driving], 2026-12-15: fields, villages and moor on NORTH CUT, FROST LINE and
+  RIDGE ROAD, each forest in its first fifth; the reference recorded again (the autopilot the same to the last bit;
+  the trouble race meets a fence's post); `BEST_VERSION` v26 (`stages.md`, Zones on the reference's three).
 
 ### The second request of 2026-12-14
 

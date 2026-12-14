@@ -506,18 +506,22 @@ function groundBesides(st: { def: StageDef; land: Land }): [road: GroundZone, ve
   return st.land.plants || g[2].kind !== 'grass' ? g : [g[0], g[1], { ...g[2], kind: 'gravel' }];
 }
 
-// the reference's stages are forest throughout, as they were
-const FOREST: ZoneDef[] = [{ at: 0, kind: 'forest' }];
+// the reference's stages were forest throughout until 2026-12-15, so that the reference held; since then they have
+// fields, villages and moor as the other stages on Earth (AX of docs/PLAN.md), each in its first fifth forest, where the
+// driving school's lessons on NORTH CUT and FROST LINE drive (proving.ts: SCHOOL_TRACKS). The zones are chosen.
 export const STAGES: StageDef[] = [
   { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1,
     relief: 13, A1: 16, L1: 520, A2: 2.2, L2: 95, climb: 0,
-    sev: [0.5, 1, 2.2, 3, 3, 2.4, 1.6], straight: 150, crests: 6, trees: 1, birch: 0.3, rocks: 1, zones: FOREST },
+    sev: [0.5, 1, 2.2, 3, 3, 2.4, 1.6], straight: 150, crests: 6, trees: 1, birch: 0.3, rocks: 1,
+    zones: [{ at: 0, kind: 'forest' }, { at: 0.3, kind: 'farmland' }, { at: 0.42, kind: 'village' }, { at: 0.48, kind: 'farmland' }, { at: 0.6, kind: 'forest' }, { at: 0.84, kind: 'moor' }] },
   { id: 'frost-line', name: 'FROST LINE', surface: 'snow', label: 'SNOW', km: 5.1, seed: 19, hw: 2.9,
     relief: 9, A1: 10, L1: 600, A2: 1.6, L2: 110, climb: 0,
-    sev: [0.15, 0.5, 1.4, 2.6, 3.2, 3, 2.4], straight: 210, crests: 5, trees: 0.9, birch: 0.1, rocks: 0.5, zones: FOREST },
+    sev: [0.15, 0.5, 1.4, 2.6, 3.2, 3, 2.4], straight: 210, crests: 5, trees: 0.9, birch: 0.1, rocks: 0.5,
+    zones: [{ at: 0, kind: 'forest' }, { at: 0.28, kind: 'farmland' }, { at: 0.46, kind: 'village' }, { at: 0.53, kind: 'forest' }, { at: 0.78, kind: 'moor' }] },
   { id: 'ridge-road', name: 'RIDGE ROAD', surface: 'tarmac', label: 'TARMAC', km: 7.2, seed: 31, hw: 3.3,
     relief: 22, A1: 24, L1: 640, A2: 2, L2: 120, climb: 0.012,
-    sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2, zones: FOREST },
+    sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2,
+    zones: [{ at: 0, kind: 'forest' }, { at: 0.22, kind: 'village' }, { at: 0.28, kind: 'farmland' }, { at: 0.45, kind: 'forest' }, { at: 0.72, kind: 'moor' }, { at: 0.9, kind: 'forest' }] },
 ];
 
 /** Courses under a dome: short, as a domed crater holds them. A 10 to 30 km stage is too long for one dome; these are

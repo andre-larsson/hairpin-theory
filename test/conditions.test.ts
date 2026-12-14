@@ -82,7 +82,8 @@ test('of what is asked for, a course offers each by itself: a night stays a nigh
 });
 
 test('dry, the car\'s tyres are the vehicle\'s own and every zone keeps all of its grip', () => {
-  const st = generateStage(STAGES[0]!), c = makeCar(st, RALLY_CAR, EARTH);
+  // (NORTH CUT as it was, forest all along: since 2026-12-15 its fields and moor add zones of their own, AX)
+  const st = generateStage({ ...STAGES[0]!, zones: [{ at: 0, kind: 'forest' }] }), c = makeCar(st, RALLY_CAR, EARTH);
   assert.equal(c.tyre, RALLY_CAR.tyres.gravel); assert.deepEqual(c.wet, [1, 1, 1]);
   const f = makeCar(st, RALLY_CAR, inConditions(EARTH, { weather: 'fog', hour: 'night' }));
   assert.equal(f.tyre, RALLY_CAR.tyres.gravel, 'fog leaves the road dry');
