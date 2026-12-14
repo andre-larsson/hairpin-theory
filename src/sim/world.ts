@@ -452,7 +452,8 @@ function roadside(st: Stage, land: Land, obstacles: number[]): RoadsideThing[] {
 // Spectators (docs/PLAN.md, W, asked for by the user on 2026-12-14), from a stream of numbers of their own, placed
 // after everything else. Groups stand where people watch a rally: on the inside of each hairpin, beside the crests
 // that a car may jump, by a junction's side road, past the start and before the finish. A group is 1.6 to 3 m across
-// its middle, of a person for every 0.8 m² or so, a quarter of them sitting; round it is a ring RING_MORE m wider,
+// its middle, of a person for every 0.8 m² or so where no tree or rock stands, three or more, a quarter of them
+// sitting; round it is a ring RING_MORE m wider,
 // that a car may not enter: race.ts puts a car back on the road before it does, with a penalty. No ring comes within
 // CROWD_GAP m of the road's edge, of any leg of it, so a car on the road or its verge is never put back for them. Only
 // on Earth's land and under a dome: on no other world can anyone stand outside, with no air to breathe. Every number
@@ -475,39 +476,45 @@ function spectators(st: Stage, land: Land, obstacles: number[]): { crowds: Crowd
     return true;
   };
   /** A group beside the road at `s`, on `side` (1: right), its middle `out` m from the edge or further, facing the
-   *  road. Tried further out by 2 m at a time, three times, until its ring is clear of the road. */
-  const group = (s: number, side: number, out: number): void => {
-    if (s < 0 || s > st.length) return;
+   *  road. Tried further out by 2 m at a time, three times, until its ring is clear of the road. Whether it stands. */
+  const group = (s: number, side: number, out: number): boolean => {
+    if (s < 0 || s > st.length) return false;
     const g = 1.6 + R() * 1.4, ring = g + RING_MORE, q = roadAt(st, s);
     for (let k = 0; k < 4; k++) {
       const d = side * (q.hw + Math.max(out, g + RING_MORE + CROWD_GAP + 0.5) + 2 * k), x = q.x - q.tz * d, z = q.z + q.tx * d;
-      if (clearOf(x, z, ring) < CROWD_GAP || !free(x, z, g)) continue;
-      if (st.dome && Math.hypot(x - st.dome.x, z - st.dome.z) > st.dome.r - DOME_WALL / 2) return;
-      if (crowds.some(c => Math.hypot(c.x - x, c.z - z) < c.r + g + 1)) return;
+      if (clearOf(x, z, ring) < CROWD_GAP) continue;
+      if (st.dome && Math.hypot(x - st.dome.x, z - st.dome.z) > st.dome.r - DOME_WALL / 2) return false;
+      if (crowds.some(c => Math.hypot(c.x - x, c.z - z) < c.r + g + 1)) return false;
       const y0 = groundAt(st, x, z, -1, tmp).h;
       if (y0 !== y0) continue;
       // facing the road: a model's front (+z) turned by `a` looks along (sin a, cos a)
-      const face = Math.atan2(q.x - x, q.z - z), n = Math.round(g * g * 1.3), placed: number[] = [];
+      const face = Math.atan2(q.x - x, q.z - z), n = Math.round(g * g * 1.3), placed: number[] = [], up: number[] = [], down: number[] = [];
       for (let tries = 0; placed.length < n * 2 && tries < n * 8; tries++) {
         const a = R() * TAU, rr = g * Math.sqrt(R()), px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr;
         let ok = true;
         for (let j = 0; j < placed.length; j += 2) if (Math.hypot(placed[j]! - px, placed[j + 1]! - pz) < 0.65) { ok = false; break; }
-        if (!ok) continue;
+        // each where no tree or rock stands: a group stands among them
+        if (!ok || !free(px, pz, 0.3)) continue;
         const y = groundAt(st, px, pz, -1, tmp).h;
         if (y !== y || Math.abs(y - y0) > 1.5) continue;
         placed.push(px, pz);
         // the tint picks the clothes and the skin (render/gl.ts: WATCH)
         const sitting = R() < 0.25, tint = R();
-        (sitting ? sit : stand).push(px, y, pz, 0.92 + R() * 0.16, face + (R() - 0.5) * 0.8, tint, 0.94 + R() * 0.12);
+        (sitting ? down : up).push(px, y, pz, 0.92 + R() * 0.16, face + (R() - 0.5) * 0.8, tint, 0.94 + R() * 0.12);
       }
+      // three or more make a group
+      if (placed.length < 6) continue;
+      stand.push(...up); sit.push(...down);
       crowds.push({ x, z, r: g, ring, s });
-      return;
+      return true;
     }
+    return false;
   };
   for (const c of st.segs) {
     if (c.type !== 'c') continue;
-    // on the inside of a hairpin, and of a one now and then
-    if (c.sev === 0 || (c.sev === 1 && R() < 0.3)) group((c.s0 + c.s1) / 2, c.dir, 6);
+    // on the inside of a hairpin, and of a one now and then: at its middle, or where else along it there is room (the
+    // inside of a corner often has a bank of rocks, and a hairpin's other leg is near)
+    if (c.sev === 0 || (c.sev === 1 && R() < 0.3)) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) if (group(c.s0 + (c.s1 - c.s0) * f, c.dir, 6)) break;
   }
   for (const c of st.crests) if (c.h >= 0.8) group(c.s, R() < 0.5 ? -1 : 1, 5);
   for (const r of st.parts?.side ?? []) {

@@ -93,7 +93,21 @@ test('a car driven at a crowd is put back on the road before any part of it reac
   assert.ok(tried >= 3, `${tried} crowds tried`);
 });
 
-test('the autopilot drives SWITCHBACKS, its eight hairpins with a crowd inside each, and is never put back for them', () => {
+test('a crowd stands on the inside of every hairpin', () => {
+  let count = 0;
+  for (const st of stages.values()) for (const c of st.segs) {
+    if (c.type !== 'c' || c.sev !== 0) continue;
+    const k = st.crowds.find(k => k.s >= c.s0 && k.s <= c.s1);
+    assert.ok(k, `${st.def.id}: no crowd at the hairpin at ${(c.s0 - st.startS).toFixed(0)} m`);
+    // on its inside: the side the corner turns to (right of the way (tx, tz) is (−tz, tx))
+    const i = Math.round(k.s / 2), side = Math.sign((k.x - st.px[i]!) * -st.tz[i]! + (k.z - st.pz[i]!) * st.tx[i]!);
+    assert.equal(side, c.dir, `${st.def.id}: a crowd on the outside of a hairpin`);
+    count++;
+  }
+  assert.ok(count >= 25, `${count} hairpins`);
+});
+
+test('the autopilot drives SWITCHBACKS, its nine hairpins with a crowd inside each, and is never put back for them', () => {
   const st = stages.get('switchbacks')!, race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), drive = autopilot(0.9);
   let crowd = 0;
   for (let i = 0; i < 40000 && race.phase !== 'done'; i++) {

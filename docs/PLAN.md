@@ -112,7 +112,7 @@ What was found and measured in each is in the note named.
   pole stops a car as a tree does (the poles in snow bend); the reference's races held, its obstacles grew; v14
   (`stages.md`, Things beside the road). A fence's post stops a car that runs wide onto a field, where a real one
   would break: that waits on Z. The banner over the start and the finish was there already (the gates).
-- **W.** Spectators [driving], 2026-12-14: groups on the inside of hairpins, by crests, junctions, the start and the
+- **W.** Spectators [driving], 2026-12-14: groups on the inside of every hairpin, by crests, junctions, the start and the
   finish, on Earth and under the domes, figures that turn to watch the car, in colours of their own. A ring 1.5 m
   wider than each group, 3 m clear of the road, that a car is put back from with 15 s, the reason said on the page;
   the reference held; v15 (`stages.md`, Spectators).
