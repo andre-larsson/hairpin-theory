@@ -8,7 +8,7 @@ import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/st
 import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { AHEAD, ARM, CALM_ARM, armShare, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, turned, type Look, type Shot } from '../src/render/camera.ts';
+import { AHEAD, ARM, CALM_ARM, armShare, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, mountAt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, sway, swayAlong, turned, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import { CG, DIALS, DIAL_R, PANEL_AT, SEAT_X, SEGMENTS, WHEEL_HUB, buildCockpit, buildDials, buildNeedle, buildSegments, buildSteeringWheel, gearSign, needleAngle } from '../src/render/models.ts';
 import { TILT_RANGE, ZOOM_RANGE, dragged, lookOf, zoomed } from '../src/input/look.ts';
@@ -210,7 +210,7 @@ test('the spring is stepped exactly: as the equation goes, in a long step as in 
     assert.deepEqual(spring(0.3, -2, omega, zeta, 0), [0.3, -2]);
   }
   // let go from 1, an underdamped spring swings past to −exp(−πζ/√(1−ζ²)) at half its period; critically damped, it never passes
-  for (const zeta of [ARM.zeta[1], ARM.zeta[0], NECK.zeta[1]]) {
+  for (const zeta of [ARM.zeta[1], ARM.zeta[0], ARM.zeta[2], NECK.zeta[1]]) {
     let s: [number, number] = [1, 0], least = Infinity;
     for (let i = 0; i < 300; i++) { s = spring(s[0], s[1], 8, zeta, 1 / 144); least = Math.min(least, s[0]); }
     const past = Math.exp(-Math.PI * zeta / Math.sqrt(1 - zeta * zeta));
@@ -232,7 +232,7 @@ test('the chase camera hangs on a spring: braking brings it nearer by a/ω², a 
   setVel(c, vscale3(c.fwd, 50)); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
   let shot!: Shot;
   for (let i = 1; i <= 240; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
-  const nearer = dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd), want = a / ARM.omega[0] ** 2;
+  const nearer = dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd), want = a / ARM.omega[2] ** 2;
   assert.ok(Math.abs(nearer - want) < 0.01 * want, `${nearer} m nearer, ${want} by a/ω²`);
   assert.ok(Math.abs(dot(sub(shot.at, rested(c, 'chase').at), c.fwd) - nearer) < 1e-9, 'what it looks at moves with it: it does not turn');
   // a landing: falling at 4 m/s, and stopped in a tick. The camera dips to Δv e^(−ζωt) sin(ω_d t) / ω_d at its
@@ -264,6 +264,37 @@ test('the chase camera hangs on a spring: braking brings it nearer by a/ω², a 
   setVel(h, vscale3(h.fwd, 30)); hc.follow(h, 'chase', AHEAD, 1 / 60, true);
   setVel(h, [0, 0, 0]);
   for (let i = 0; i < 60; i++) assert.ok(len(sub(hc.follow(h, 'chase', AHEAD, 1 / 60, false).eye, was)) <= ARM.most + 1e-9);
+});
+
+test('the chase arm springs along the camera\'s heading: braking moves it by a/ω² along it and a corner by a/ω² across it, whichever way the car points', () => {
+  // the arm along the heading is stiffer and damped more than across it (the user asked for less spring fore and aft)
+  assert.ok(ARM.omega[2]! > ARM.omega[0]! && ARM.zeta[2]! > ARM.zeta[0]!);
+  // a level car pointed `deg` from the world's −z, held for 4 s at `a` m/s² along `dir` (its forward or its right):
+  // the camera moves a/ω² along that, by the arm's own ω there, and not at all across it
+  const pull = (deg: number, side: boolean, a: number): { along: number; across: number } => {
+    const c = moving(), t = deg * Math.PI / 180;
+    c.fwd = [Math.sin(t), 0, -Math.cos(t)]; c.right = [Math.cos(t), 0, Math.sin(t)]; c.up = [0, 1, 0];
+    const dir = side ? c.right : c.fwd, other = side ? c.fwd : c.right, chaser = createChaser(), rest = rested(c, 'chase').eye;
+    setVel(c, [0, 0, 0]); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
+    let shot!: Shot;
+    for (let i = 1; i <= 240; i++) { setVel(c, vscale3(dir, a * i / 60)); c.speed = 0; c.speedF = 0; shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
+    const d = sub(shot.eye, rest);
+    return { along: -dot(d, dir), across: dot(d, other) };
+  };
+  for (const deg of [0, 45, 130, -100]) {
+    const brake = pull(deg, false, 4), corner = pull(deg, true, 4);
+    const wantB = 4 / ARM.omega[2]! ** 2, wantC = 4 / ARM.omega[0]! ** 2;
+    assert.ok(Math.abs(brake.along - wantB) < 0.01 * wantB && Math.abs(brake.across) < 1e-6, `${deg}°: ${brake.along} m back, ${wantB} by a/ω²; ${brake.across} across`);
+    assert.ok(Math.abs(corner.along - wantC) < 0.01 * wantC && Math.abs(corner.across) < 1e-6, `${deg}°: ${corner.along} m out, ${wantC} by a/ω²; ${corner.across} along`);
+  }
+  // the mount is kept along the world's axes: on a spring that is the same along every axis, turning axes change nothing
+  const even = { omega: [5, 5, 5] as Vec3, zeta: [0.4, 0.4, 0.4] as Vec3, most: 10 }, m1 = mountAt([0, 0, 0]), m2 = mountAt([0, 0, 0]);
+  const world: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let i = 1; i <= 120; i++) {
+    const t = i * 0.05, vel: Vec3 = [3 * Math.sin(t * 1.3), Math.cos(t * 2), 2 * t], cy = Math.cos(t * 3), sy = Math.sin(t * 3);
+    sway(m1, vel, world, even, 1 / 60); swayAlong(m2, vel, [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], even, 1 / 60);
+  }
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(m1.x[k]! - m2.x[k]!) < 1e-12 && Math.abs(m1.v[k]! - m2.v[k]!) < 1e-11, `${m1.x} and ${m2.x}`);
 });
 
 test('in the cockpit the head sits on the neck: it leans as the car brakes, rises when it flies, and stops in the seat', () => {
@@ -522,7 +553,7 @@ test('above Earth\'s gravity the chase arm swings as far for a load in the world
     for (let i = 1; i <= 240; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
     return dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd);
   };
-  const w = ARM.omega[0] ** 2;
+  const w = ARM.omega[2] ** 2;
   for (const [g, a, want] of [[null, 8, 8 / w], [9.81, 8, 8 / w], [1.62, 1.5, 1.5 / w], [2 * 9.81, 16, 8 / w]] as const) {
     const got = nearer(g, a);
     assert.ok(Math.abs(got - want) < 0.01 * want, `g ${g}, braking at ${a} m/s²: ${got} m nearer, ${want} wanted`);

@@ -51,10 +51,19 @@ exactly (`spring`), so a frame of any length moves it as many short ones would a
 not at all; a change of velocity in such a frame (ticks one at a time while paused, `.` in the testing mode) is let
 go, as it would otherwise come out at once when the race went on. `snap` and a change of camera put both at rest.
 
-- The arm (`ARM`, chosen), along the world's axes: across the ground ω 4.5 rad/s, ζ 0.35 (braking at 1 g brings the
-  camera 0.48 m nearer, and when the brake is let go it swings past by a third of that); up and down ω 7 rad/s,
-  ζ 0.25, so that a landing dips it and it bounces back up by nearly half the dip (e^(−πζ/√(1−ζ²)) = 0.44), and
-  down once more. Before the user's second ask it was ω 5 and 8, ζ 0.6 and 0.4. It moves the eye and the point it
+- The arm (`ARM`, chosen), along the camera's heading, level: across it ω 4.5 rad/s, ζ 0.35 (a corner at 1 g swings
+  the camera 0.48 m out, and as the corner ends it swings past by a third of that); along it ω 5 rad/s, ζ 0.55
+  (braking at 1 g brings it 0.39 m nearer, and when the brake is let go it swings past by an eighth of that); up and
+  down ω 7 rad/s, ζ 0.25, so that a landing dips it and it bounces back up by nearly half the dip
+  (e^(−πζ/√(1−ζ²)) = 0.44), and down once more. Before the user's second ask it was ω 5 and 8, ζ 0.6 and 0.4, along
+  the world's axes; after it, until 2026-12-14, the same ω 4.5 and ζ 0.35 across the ground every way. On 2026-12-14
+  the user asked to "make camera a bit less springy in forward/backward direction": the arm's axes turn with the
+  camera's heading (`swayAlong`: the offset is kept along the world's axes and taken along the arm's for each frame,
+  so it stays where it is in the world as they turn, and only the spring's pull goes by them), and along the heading
+  it is stiffer and damped more. Measured with a scratch script (the rally car, the autopilot at 0.9, NORTH CUT and
+  RIDGE ROAD on Earth, the shot against a camera that has just snapped, at 60 frames a second): the arm's swing along
+  the heading, rms, 0.162 to 0.126 m and 0.198 to 0.152 m, and at its most forward 0.50 to 0.36 m and 0.41 to
+  0.26 m; across, 0.065 and 0.081 m before and after. Not looked at in motion: a picture holds no spring. It moves the eye and the point it
   looks at alike: it swings and does not turn, so the car moves in the picture. It stops 1.2 m from where it rests,
   inside the nearest that the chase camera stands off (2.65 m, at half the distance); the 0.7 m over the ground holds
   after it. The turning (yaw) is as it was, a lag of a seventh of a second, so a bend is seen as soon as before.

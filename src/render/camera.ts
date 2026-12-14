@@ -50,11 +50,14 @@ const POST_EVERY = 170, POST_AT = 0.62, POST_OUT = 5, POST_HIGH = [1.6, 3.4, 2.2
 /** A spring that a mass hangs on, along three axes: how fast it swings, rad/s, and its damping ratio (1 swings back
  *  without passing where it rests); and how far it can go from there, m, before it stops against something. */
 export interface Spring { omega: Vec3; zeta: Vec3; most: number }
-/** The chase camera's arm, along the world's three axes (y up): softer across the ground (braking at 1 g brings it
- *  0.48 m nearer, and letting go of the brake it swings past by a third of that), stiffer up and down, and lively, so
- *  that a landing dips it and it bounces back up by nearly half the dip. It stops 1.2 m from where it rests, well
- *  inside the 2.65 m that the nearest chase camera stands off. Chosen. */
-export const ARM: Spring = { omega: [4.5, 7, 4.5], zeta: [0.35, 0.25, 0.35], most: 1.2 };
+/** The chase camera's arm, along the camera's heading: across it (to the right), up, and along it (back), level
+ *  whatever the slope. Soft across (a corner at 1 g swings it 0.48 m out, and it swings past by a third of that as
+ *  the corner ends); stiffer and damped more along it, so that braking at 1 g brings it 0.39 m nearer and letting go
+ *  of the brake swings it past by an eighth of that (e^(−πζ/√(1−ζ²)) at ζ 0.55), as the user asked on 2026-12-14,
+ *  "make camera a bit less springy in forward/backward direction" (it was as across: 0.48 m, a third); stiffer up and
+ *  down, and lively, so that a landing dips it and it bounces back up by nearly half the dip. It stops 1.2 m from
+ *  where it rests, well inside the 2.65 m that the nearest chase camera stands off. Chosen. */
+export const ARM: Spring = { omega: [4.5, 7, 5], zeta: [0.35, 0.25, 0.55], most: 1.2 };
 /** The arm for a driver who asks for less motion: damped so that it does not swing past, and as stiff as the arm was
  *  before it was made springier, so that it lags no more than it did (0.39 m at 1 g). */
 export const CALM_ARM: Spring = { omega: [5, 8, 5], zeta: [1, 1, 1], most: ARM.most };
@@ -134,7 +137,17 @@ export function sway(m: Mount, vel: Vec3, axes: readonly [Vec3, Vec3, Vec3], s: 
     if (out > 0) m.v = [m.v[0] - n[0] * out, m.v[1] - n[1] * out, m.v[2] - n[2] * out];
   }
 }
-const WORLD: readonly [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+/** `sway` for a mount kept along the world's axes, on a spring whose axes turn (the chase camera's arm, which turn
+ *  with its heading): the offset and its rate are taken along `axes` for the frame and back, so the mass stays where
+ *  it is in the world as they turn under it, and only the spring's pull goes by them. With the world's axes, or a
+ *  spring that is the same along every axis, it is `sway`. */
+export function swayAlong(m: Mount, vel: Vec3, axes: readonly [Vec3, Vec3, Vec3], s: Spring, dt: number, share = 1): void {
+  const [a, b, c] = axes, into = (w: Vec3): Vec3 => [vdot(w, a), vdot(w, b), vdot(w, c)];
+  const back = (l: Vec3): Vec3 => [a[0] * l[0] + b[0] * l[1] + c[0] * l[2], a[1] * l[0] + b[1] * l[1] + c[1] * l[2], a[2] * l[0] + b[2] * l[1] + c[2] * l[2]];
+  const local: Mount = { x: into(m.x), v: into(m.v), was: m.was };
+  sway(local, vel, axes, s, dt, share);
+  m.x = back(local.x); m.v = back(local.v); m.was = local.was;
+}
 
 /** How strong the shake is, of 1 (`trauma`), the time that the noise is read at (`clock`), s, and what it reads of
  *  the car: its velocity at the last frame, and of the flight it is in, the longest that it has been in the air and
@@ -256,7 +269,9 @@ export function createChaser(): Chaser {
         if (car.speedF > 6) target = hd + clamp(angDiff(Math.atan2(car.vel[0], -car.vel[2]), hd), -0.6, 0.6) * 0.4;
         if (snap || last !== mode) yaw = target;
         yaw += angDiff(target, yaw) * Math.min(1, dt * 7);
-        sway(m, car.vel, WORLD, calm ? CALM_ARM : ARM, dt, share);
+        // the arm's axes: across the camera's heading, up, and along it, back
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        swayAlong(m, car.vel, [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], calm ? CALM_ARM : ARM, dt, share);
         // the look turns the camera around the car, and tilts it: a look down lifts the eye over the car. The arm
         // moves the camera and what it looks at alike: it swings, and does not turn.
         const r = m.x, a = yaw + look.yaw, tilt = clamp(look.pitch, -1.2, 0.3), dx = Math.sin(a), dz = -Math.cos(a);
