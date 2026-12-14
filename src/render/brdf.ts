@@ -50,6 +50,18 @@ export function envShare(f0: number, roughness: number, nv: number): number {
   return f0 * (-1.04 * a004 + r[2]!) + (1.04 * a004 + r[3]!);
 }
 
+/** The rain's water on what faces up, as the world's fragment shader lays it (gl.ts, FS). How wet a surface is goes
+ *  from none where its normal rises 0.3 to all of it at 0.8, as the rain runs off a slope (`wetness`; chosen). Wet, it
+ *  is a third darker (chosen). On a road the water lies as a film, smooth (roughness `road`) and with water's
+ *  reflectance, 2% square on (n = 1.33); the ground drinks the water or holds it in drops on what grows, and so do the
+ *  trees, the rocks and what stands by the road, so their gloss stays rough (`ground`; chosen). The gloss goes with how wet the surface is, as a share of it under water: until
+ *  2026-12-14 a surface barely wet had the whole film's gloss, which mirrored the horizon's sky by 45% at a glance
+ *  (docs/PLAN.md, 5). */
+export const WET = { f0: 0.02, darken: 1 / 3, road: 0.25, ground: 0.6 } as const;
+export const wetness = (ny: number): number => { const t = Math.min(1, Math.max(0, (ny - 0.3) / 0.5)); return t * t * (3 - 2 * t); };
+/** The share of the sky that a wet surface mirrors toward `nv`: `ground` from 0 (a road's layer) to 1 (the ground's). */
+export const wetShare = (wet: number, ground: number, nv: number): number => wet * envShare(WET.f0, WET.road + (WET.ground - WET.road) * ground, nv);
+
 /** The sky as the sky's shader draws it (gl.ts, SKY_FS), without the haze near the sun, the disc and the clouds: from
  *  the horizon's radiance to the zenith's, by the elevation; below the horizon the ground's. */
 export function skyAt(L: Pick<Lighting, 'zenith' | 'horizon' | 'ground'>, d: Vec3): Vec3 {

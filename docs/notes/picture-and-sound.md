@@ -114,7 +114,9 @@ Regulation 48 lets a car's main-beam headlamps give at once (Revision 7, 2013, p
 and 0.6 m to each side (all chosen; with 2.5° and 1° down the road 10 m ahead took four times white), lit per pixel by
 the inverse square and the cosine through the haze (`lampLux`, which the shader does again); no lamp casts a shadow,
 and the light that fog and rain scatter back from the lamps is not drawn. In the rain what faces up is wet: a third
-darker and under water's gloss (2% square on, roughness 0.25: chosen), and the rain falls as streaks around the eye
+darker and with water's gloss (2% square on), smooth as a film on a road (roughness 0.25) and rough on the ground and
+all else (0.6), each as far as the surface is wet (`WET` in `brdf.ts`, all chosen but the 2%; see Wet ground, below),
+and the rain falls as streaks around the eye
 (`src/render/rain.ts`: 2500 drops of 2 mm at 6.5 m/s, Gunn & Kinzer 1949 as quoted from memory (their table was not
 found), each the streak of its speed against the eye in 1/40 s, chosen), as bright as the sky and lit in the lamps'
 beams. The menu has a weather row and an hour row (`?weather=rain&hour=night`), each choice that is not offered shown
@@ -205,6 +207,22 @@ dust. Seen in headless Chrome on 2026-12-12, behind the autopilot in the rain: o
 at 74 km/h, a pale plume behind and around the rear wheels; on ridge-road from the chase camera at 62 km/h, a light
 haze over the car's back, as the camera rides in the trail. Not seen: a whole trail from the side, night. Not done:
 puddles and fords, which would slow the car (a change to the driving).
+
+### Wet ground
+
+The user saw some ground on Earth in rain much brighter and whiter than the rest (COL DESCENT; the playtest of
+2026-12-09, `docs/PLAN.md`, 5). Looked at on 2026-12-14 in headless Chrome from the chase camera, 1.2, 3.4 and 6 km
+into COL DESCENT in rain: the grass beside the road was white-grey, as if under snow, and the spruces' upper faces
+whitish. Two causes, both in the shader's wet (`gl.ts`, FS). Every wet surface had the gloss of a smooth film of water
+(roughness 0.25), and at a glance such a film mirrors about 45% of what it faces: the overcast's bright horizon (Karis's
+fit, `envShare`). On a road that is the shine of wet tarmac; on grass and needles water lies in drops or soaks in,
+and it is not seen. And the gloss did not go with how wet a surface was: from where a normal rose 0.3 the whole film's
+gloss was there, so slopes just wet enough mirrored the horizon as much as level ground, with an edge where the wet
+began. Now the gloss goes with how wet a surface is, and is rough (0.6, which mirrors about 7% at a glance) on all but
+a road's layers (`KIND` in VARY; `wetShare` in `brdf.ts`, which `test/brdf.test.ts` holds: no step where the wet
+begins, more than 0.4 at a glance on a road and under 0.1 on the ground). In the same three pictures the ground 15
+to 40 m from the car went from 129 to 140 of 255 to 104 to 110, a dark wet green, and the road by the car stayed at 98
+to 104. Not looked at: a night or a low sun in rain, and the user's graphics card.
 
 ## Land
 

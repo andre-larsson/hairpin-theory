@@ -84,16 +84,6 @@ What each step must keep:
   obstacle with a mass and a state, which is new physics, and the replay must record where each one went. Only if the
   user wants it once V to Y are seen.
 
-### Left from the playtest of 2026-12-09
-
-What the code says in each was read for the plan on 2026-12-09; on 2026-12-14 its names and numbers were found in
-the code as they were.
-
-- **5.** The wet ground [look]. On Earth in rain some ground is much brighter and whiter than the rest (COL DESCENT).
-  In rain what faces up is a third darker and has water's gloss; at a low angle the gloss mirrors the bright overcast
-  sky, and how wet a surface is depends on its slope. That may give the patches. Not looked at yet. (The road's edge,
-  the other half of this step, was done as L.)
-
 ## Decisions for the user
 
 - Things that give way (Z): wanted or not, once V to Y are seen.
@@ -144,6 +134,10 @@ What was found and measured in each is in the note named.
   co-driver's level, the rest's, and when the calls come). Not heard by the user yet.
 - **4.** The menu [look], 2026-12-11: the build is a screen under the cars, the world's card has a button, and each
   stage's card has a picture that `tools/pictures.mjs` takes (`menu.md`, The rest of the menu around the racing).
+- **5.** The wet ground [look], 2026-12-14: in rain the grass and the trees mirrored the overcast's horizon as a
+  smooth film of water would, and as much where they were barely wet: the gloss now goes with how wet a surface is,
+  and is rough on all but the road (`picture-and-sound.md`, Wet ground). The road's edge, the other half of this
+  step, was done as L.
 - **6.** Damage, measured on 2026-12-14 and not changed: the user's hits on COL DESCENT were hits of 9 to 18 m/s into
   trees, 130 to 270 m from the start, with the damage as it is; the blow-up fixed on 2026-12-10 was not the cause,
   as the same races on the code from before it showed (`driving.md`, Damage by part). Whether it is too harsh is

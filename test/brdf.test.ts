@@ -2,7 +2,7 @@
 // closed forms of the microfacet model, and what it shows on each world.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { F0_GLOSS, PAINT_GLOSS, envShare, fresnel0, ggx, gloss, schlick, skyAt, specular } from '../src/render/brdf.ts';
+import { F0_GLOSS, PAINT_GLOSS, WET, envShare, fresnel0, ggx, gloss, schlick, skyAt, specular, wetShare, wetness } from '../src/render/brdf.ts';
 import { PLACES, lightAt, luminance } from '../src/render/light.ts';
 import type { Vec3 } from '../src/sim/util.ts';
 
@@ -65,4 +65,22 @@ test('the paint mirrors each world\'s sky: none on the Moon; the sun\'s glint bu
   // under a dome the panels spread the light: no beam, so no glint, and the even sky in the mirror
   const L = lightAt(PLACES.moon!, SUN, { dome: true }), g = gloss(L, PAINT_GLOSS.f0, PAINT_GLOSS.roughness, UP, mirror);
   assert.ok(luminance(g) < 0.1 && luminance(g) > 0, 'a dome: ' + g);
+});
+
+test('the rain\'s water: the gloss goes with how wet a surface is, and the ground mirrors little at a glance', () => {
+  // the smoothstep written out again: none at a normal that rises 0.3, all at 0.8, half way at 0.55
+  near(wetness(0.3), 0, 0, 'at 0.3'); near(wetness(0.8), 1, 0, 'at 0.8'); near(wetness(0.55), 0.5, 1e-15, 'half way');
+  near(wetness(0.2), 0, 0, 'steeper'); near(wetness(1), 1, 0, 'level');
+  // a surface barely wet has barely any gloss: no step where the wet begins (until 2026-12-14 it had all of it)
+  for (const nv of [0.02, 0.2, 1]) {
+    near(wetShare(0, 0, nv), 0, 0, `dry, n·v ${nv}`);
+    near(wetShare(1e-3, 0, nv), 1e-3 * envShare(WET.f0, WET.road, nv), 1e-18, `barely wet, n·v ${nv}`);
+  }
+  // water's reflectance square on: ((1.33 − 1) / (1.33 + 1))² = 0.020
+  near(fresnel0(1.33), WET.f0, 1e-4, 'n = 1.33');
+  // at a glance a road's film mirrors near half the sky, as a wet road shines; the ground under a tenth of it
+  assert.ok(wetShare(1, 0, 0.02) > 0.4, `road ${wetShare(1, 0, 0.02)}`);
+  assert.ok(wetShare(1, 1, 0.02) < 0.1, `ground ${wetShare(1, 1, 0.02)}`);
+  // and square on, either sends back about water's 2%
+  near(wetShare(1, 0, 1), WET.f0, 0.01, 'road square on'); near(wetShare(1, 1, 1), WET.f0, 0.03, 'ground square on');
 });

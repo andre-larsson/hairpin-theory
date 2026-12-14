@@ -15,7 +15,8 @@
 //  - at night the car's two lamps (light.ts: lampLux): a Gaussian beam each, by the inverse square of the distance and
 //    the cosine at the surface, through the haze on the way; they cast no shadow, and the light they scatter back from
 //    the fog and the rain is not drawn;
-//  - in the rain what faces up is wet: darker, and with water's gloss over it (Fresnel's 2% square on, for n = 1.33).
+//  - in the rain what faces up is wet: darker, and with water's gloss as far as it is wet (Fresnel's 2% square on, for
+//    n = 1.33), smooth on a road and rough on the ground and on all else (brdf.ts: WET).
 //    How much darker (a third) and the water's roughness (0.25) are chosen;
 //  - the cabin's glass (glass.ts) is drawn over the picture last, in two passes: what it lets through, multiplied,
 //    and what it adds, the cabin it mirrors and the light that the dust on it scatters; and the drops on the screen.
@@ -161,9 +162,16 @@ void main() {
   }
   vec3 t = pow(a.rgb, vec3(2.2)), n = normalize(vN), v = normalize(vV);
   float nl = max(dot(n, uSun), 0.0);
-  // in the rain a surface that faces up is wet: darker, under a film of water with its own gloss
-  float f0 = uF0, rough = uRough, wet = uWet * smoothstep(0.3, 0.8, n.y);
-  if (wet > 0.0 && f0 == 0.0) { t *= 1.0 - wet / 3.0; f0 = 0.02 * wet; rough = 0.25; }
+  // in the rain a surface that faces up is wet (brdf.ts: WET): darker, and with water's gloss as far as it is wet,
+  // smooth where it lies as a film on a road, and rough on the ground and on what grows or stands on it, which drink
+  // it or hold it in drops
+  float f0 = uF0, rough = uRough, wet = uWet * smoothstep(0.3, 0.8, n.y), film = 1.0;
+  if (wet > 0.0 && f0 == 0.0) {
+    t *= 1.0 - wet / 3.0; f0 = 0.02; film = wet; rough = 0.6;
+#ifdef VARY
+    rough = mix(0.25, 0.6, mix(step(1.5, KIND[int(vLayer.x + 0.5)]), step(1.5, KIND[int(vLayer.y + 0.5)]), vBlend));
+#endif
+  }
   highp vec3 lit = uSunCol * (nl * sun);
   if (uLampI > 0.0) lit += lamp(uLampA, n) + lamp(uLampB, n);
   vec4 c = vec4(t * (vColor.rgb + vAlbedo * lit), a.a * vColor.a);
@@ -175,14 +183,14 @@ void main() {
     vec3 r = reflect(-v, n);
     vec3 env = r.y < 0.0 ? uGround : mix(uHorizon, uZenith, pow(clamp(r.y / max(length(r.xz), 1e-4) * 1.6, 0.0, 1.0), 0.6));
     vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
-    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y, share = f0 * (-1.04 * a004 + q.z) + (1.04 * a004 + q.w);
+    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y, share = film * (f0 * (-1.04 * a004 + q.z) + (1.04 * a004 + q.w));
     c.rgb = c.rgb * (1.0 - share) + env * share;
     if (nl > 0.0) {
       highp vec3 h = normalize(uSun + v);
       highp float nh = max(dot(n, h), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
       highp float spec = a2 / (3.14159265 * d * d) * (nl / (nl * (1.0 - k) + k)) * (nv / (nv * (1.0 - k) + k))
         * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) / (4.0 * nl * nv);
-      c.rgb += uSunCol * (3.14159265 * spec * nl * sun);
+      c.rgb += uSunCol * (3.14159265 * spec * nl * sun * film);
     }
   }
   vec3 kept = exp(-uExt * vDist);      // highp, as its terms are
