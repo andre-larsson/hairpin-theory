@@ -78,8 +78,6 @@ were the decisions.
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
   Today the lab is a screen of switches (`testing.md`, The lab) and the test tracks are apart from it (`testing.md`,
   The test tracks).
-- **AN.** Two of the lab's switches renamed [look]: "Air on the body" to "Aerodynamics", on or off; "Turbo lag" to
-  "Simulate boost pressure".
 - **AP.** Anti-lag moved from Assists to Setup [look]: it is a strategy of the engine, not an aid to the driver. Today
   it is one of the page's settings (`prefs.antilag`), on the Assists screen under Turbo, and the driver switches it
   while driving with 4 or the d-pad (`driving.md`, Anti-lag; `menu.md`). It is on when the page starts since
@@ -293,6 +291,9 @@ choice was made without the user and is listed under Decisions for the user.
 - **AT.** "As built" is "Stock" in the car's setup [look], 2026-12-14: the preset, the middle step of each setting,
   the brakes' line and the recommendation's reasons; the code's names and the best times' keys as they were
   (`menu.md`, Stock).
+- **AN.** Two of the lab's switches renamed [look], 2026-12-14: "Aerodynamics" and "Simulate boost pressure", where
+  they were "Air on the body" and "Turbo lag"; the status line says "no aerodynamics" and "boost at once"
+  (`testing.md`, The lab).
 
 ### The second request of 2026-12-14
 

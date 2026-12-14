@@ -304,13 +304,15 @@ and the status line says "for testing: no damage, …".
 - Damage off: the car is whole again after every step (`Options.whole`); it still hits and lands as hard.
 - Heat off: the brakes and the motors never fade (their `hot` and `limit` are infinite), and the tyres' and the
   battery pack's heat is not followed (`withLab` in `vehicle.ts`).
-- Air on the body off: no drag, no downforce, no wing; the engine still breathes the world's air, and the brakes
+- Aerodynamics off ("Air on the body" until 2026-12-14): no drag, no downforce, no wing; the engine still breathes the world's air, and the brakes
   still cool in it.
-- Turbo lag off: the turbo's share of the torque is there at once (`turbo: 0`).
+- Simulate boost pressure off ("Turbo lag" until 2026-12-14): the turbo's share of the torque is there at once (`turbo: 0`).
 - None of them touches the step's arithmetic with everything on: three are another vehicle, and the fourth acts
   after the step. Measured on the tarmac straight: with no air the four-wheel-drive car is at the line more than
   0.3 s sooner, at the same top speed (its gearing's); with no lag, half a second after a lift gives over 0.15 m/s
   more; with damage off the jumps leave the car at 0 where they cost 0.07 (`test/lab.test.ts`).
 - With them, T (or `?debug`) shows the testing mode, and the setup and the build are on the Setup screen.
+- The two names are the user's of 2026-12-14 (`docs/PLAN.md`, AN); the status line says "no aerodynamics" and
+  "boost at once".
 - Not done: switches for the tyres' lag, the soils, the weather's grip or the suspension; a chart of two runs.
 

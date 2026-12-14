@@ -225,7 +225,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(lab.screen, 'lab'); assert.equal(focused(lab).id, 'damage'); assert.equal(focused(lab).value, 'Off'); assert.equal(lab.choice.lab, 'damage');
   assert.deepEqual(screen(lab).rows.map(r => r.id), ['damage', 'heat', 'air', 'lag', 'done']);
   const two = keys(lab, ['down', 'down', 'left', 'back']).s;
-  assert.equal(two.screen, 'hub'); assert.equal(two.choice.lab, 'damage.air'); assert.equal(focused(two).value, 'No damage, no air on the body');
+  assert.equal(two.screen, 'hub'); assert.equal(two.choice.lab, 'damage.air'); assert.equal(focused(two).value, 'No damage, no aerodynamics');
   assert.equal(keys(two, ['enter', 'right']).s.choice.lab, 'air');
   const left = keys(two, ['back']).s;
   assert.equal(left.screen, 'home'); assert.equal(left.choice.lab, 'damage.air', 'practice keeps it');

@@ -11,16 +11,18 @@ import type { Options } from '../sim/physics.ts';
 import type { LabOff } from '../sim/vehicle.ts';
 
 export type LabKey = 'damage' | 'heat' | 'air' | 'lag';
+// the names of the switches as the user chose them on 2026-12-14 (docs/PLAN.md, AN): until then "Air on the body"
+// and "Turbo lag"
 export const LAB_KEYS: readonly LabKey[] = ['damage', 'heat', 'air', 'lag'];
-export const LAB_LABELS: Record<LabKey, string> = { damage: 'Damage', heat: 'Heat', air: 'Air on the body', lag: 'Turbo lag' };
+export const LAB_LABELS: Record<LabKey, string> = { damage: 'Damage', heat: 'Heat', air: 'Aerodynamics', lag: 'Simulate boost pressure' };
 export const LAB_NOTES: Record<LabKey, string> = {
   damage: 'Off: nothing on the car bends, bursts or leaks, whatever it hits.',
   heat: 'Off: the brakes and the motors do not fade, and the tyres and the battery\'s pack grip and give as at their best temperature.',
   air: 'Off: the body has no drag and no downforce, and there is no wing. The engine still breathes the air of the world.',
-  lag: 'Off: the turbo gives its boost at once, at any revs. Only the four-wheel-drive car has a turbo.',
+  lag: 'On: the boost pressure builds up with the revs and the throttle, so the turbo lags. Off: the turbo gives its boost at once, at any revs. Only the four-wheel-drive car has a turbo.',
 };
 /** What is switched off, in the words of the status line: "no damage", "no heat". */
-const LAB_WORDS: Record<LabKey, string> = { damage: 'no damage', heat: 'no heat', air: 'no air on the body', lag: 'no turbo lag' };
+const LAB_WORDS: Record<LabKey, string> = { damage: 'no damage', heat: 'no heat', air: 'no aerodynamics', lag: 'boost at once' };
 
 /** What a choice's `lab` switches off: the keys it names, in LAB_KEYS' order. */
 export const labOf = (lab: string): LabKey[] => { const named = lab.split('.'); return LAB_KEYS.filter(k => named.includes(k)); };
