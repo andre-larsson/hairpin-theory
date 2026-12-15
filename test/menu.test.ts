@@ -8,7 +8,7 @@ import { LESSONS, barOf } from '../src/game/school.ts';
 import { choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pictureOf, pressLive, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, inLab, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
-import { RALLIES } from '../src/game/rally.ts';
+import { PORTAL_TRACKS, RALLIES } from '../src/game/rally.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
 import { CARS, KIT_BUILT, TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
@@ -47,8 +47,8 @@ function to(s: MenuState, id: string, ctx = idle): MenuState {
 
 test('the home: its tiles, what the keys do over them, and that they choose on Enter alone', () => {
   const s = openMenu(FIRST_CHOICE, false), v = screen(s);
-  assert.deepEqual(v.rows.map(r => r.id), ['drive', 'day', 'rally', 'free', 'practice', 'lab', 'school', 'options']);
-  assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile', 'tile', 'tile', 'small']);
+  assert.deepEqual(v.rows.map(r => r.id), ['drive', 'day', 'rally', 'free', 'practice', 'lab', 'school', 'portals', 'options']);
+  assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile', 'tile', 'tile', 'tile', 'small']);
   // the foot says what the tile the keys are on is (the home has no card), and names no stage
   assert.match(v.footer, /^Start driving/); assert.match(screen(keys(s, ['down', 'right']).s).footer, /^Several stages for one time/); assert.equal(screen(tile(s, 'options')).footer, '');
   assert.ok(v.tiles); assert.equal(v.card.title, '', 'no card on the home'); assert.equal(v.rows[v.focus]!.id, 'drive'); assert.equal(v.back, false);
@@ -63,14 +63,14 @@ test('the home: its tiles, what the keys do over them, and that they choose on E
   // the keys over the tiles: the wide one alone, then two by two, then the small ones; at an edge they stay
   const at = (list: MenuKey[]): string => focused(keys(s, list).s).id;
   assert.equal(at(['down']), 'day'); assert.equal(at(['down', 'right']), 'rally'); assert.equal(at(['down', 'right', 'right']), 'rally'); assert.equal(at(['down', 'right', 'down']), 'practice');
-  assert.equal(at(['down', 'down', 'down']), 'lab'); assert.equal(at(['down', 'right', 'down', 'down']), 'school'); assert.equal(at(['down', 'down', 'down', 'down']), 'options');
-  assert.equal(at(['down', 'down', 'down', 'down', 'right']), 'options'); assert.equal(at(['down', 'down', 'down', 'down', 'down']), 'options');
+  assert.equal(at(['down', 'down', 'down']), 'lab'); assert.equal(at(['down', 'right', 'down', 'down']), 'school'); assert.equal(at(['down', 'down', 'down', 'down']), 'portals'); assert.equal(at(['down', 'down', 'down', 'down', 'down']), 'options');
+  assert.equal(at(['down', 'down', 'down', 'down', 'right']), 'portals'); assert.equal(at(['down', 'down', 'down', 'down', 'down', 'down']), 'options');
   assert.equal(at(['down', 'right', 'up']), 'drive'); assert.equal(at(['up']), 'drive'); assert.equal(at(['left']), 'drive'); assert.equal(at(['down', 'left']), 'day');
   // moving chooses nothing, so that the picture behind is not built again for each tile
   for (const list of [['down'], ['down', 'right'], ['down', 'down', 'right', 'down', 'left', 'up', 'up']] as MenuKey[][]) assert.equal(keys(s, list).s.choice, s.choice);
   assert.deepEqual(keys(s, ['back']).acts, [], 'with no run, Esc on the home goes nowhere');
   // each tile opens its screen, and Esc there comes back to the tile with the choice as it was
-  for (const [id, to, title] of [['day', 'hub', 'Stage of the day'], ['rally', 'event', 'Rally'], ['free', 'hub', 'Time trial'], ['practice', 'hub', 'Practice'], ['lab', 'hub', 'Lab'], ['school', 'school', 'Driving school'], ['options', 'options', 'Options']] as const) {
+  for (const [id, to, title] of [['day', 'hub', 'Stage of the day'], ['rally', 'event', 'Rally'], ['free', 'hub', 'Time trial'], ['practice', 'hub', 'Practice'], ['lab', 'hub', 'Lab'], ['school', 'school', 'Driving school'], ['portals', 'hub', 'Portals'], ['options', 'options', 'Options']] as const) {
     const o = tile(s, id);
     assert.equal(o.screen, to, id); assert.equal(screen(o).title, title); assert.ok(screen(o).back);
     const b = pressMenu(o, 'back', idle).state;
@@ -94,6 +94,23 @@ test('the home: its tiles, what the keys do over them, and that they choose on E
   // with a rally chosen, the tile opens on it; the time trial puts the time trial's stage back
   assert.equal(focused(tile(out, 'rally')).id, 'rally:' + RALLIES[1]!.id);
   assert.equal(tile(out, 'free').choice.rally, ''); assert.equal(tile(out, 'free').choice.stage, FIRST_CHOICE.stage);
+});
+
+test('the portal track: a tile of the home to its hub, which asks for the car and not the stage, and a result with a time for each world', () => {
+  const x = PORTAL_TRACKS[0]!, s = tile(openMenu(FIRST_CHOICE, false), 'portals'), v = screen(s);
+  assert.equal(v.id, 'hub'); assert.equal(v.title, 'Portals'); assert.equal(s.choice.rally, x.id); assert.equal(v.card.title, x.name);
+  assert.deepEqual(v.rows.map(r => r.id), ['start', 'stage', 'car', 'setup', 'assists']); assert.equal(v.rows[0]!.label, 'Start');
+  assert.equal(v.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.match(v.rows.length ? screen(to(s, 'car')).card.note : '', /no air/); assert.ok(!v.card.facts.some(f => f.label === 'Rivals'));
+  assert.equal(v.card.table.length, x.loops[0]!.length, 'a row for each world, and no service');
+  assert.deepEqual(keys(s, ['enter']).acts, ['drive']); assert.equal(screen(keys(s, ['back']).s).rows[2]!.value, `${RALLIES.length} rallies`, 'the Rally tile is not of it');
+  // the rallies' list does not have it, and a time trial from it is the stage that was left
+  assert.ok(!screen(tile(s.opened.length ? keys(s, ['back']).s : s, 'rally')).rows.some(r => r.id === 'rally:' + x.id)); assert.equal(tile(keys(s, ['back']).s, 'free').choice.rally, '');
+  // the pause, and the result: the parts of the time, each against the best run's on that world
+  const p = screen(openMenu(s.choice, true), busy); assert.equal(p.rows[1]!.label, 'Restart run');
+  const clock = (t: number): string => t.toFixed(1), worlds = ['A', 'B', 'C'], finish = { time: 60, penalty: 0, splits: [10, 30], was: { time: 63, splits: [12, 31] }, fresh: true, note: '', standings: [], worlds, clock, delta: clock };
+  const r = screen(openMenu(s.choice, false, false, DEFAULT_PREFS, 'result'), { ...idle, finish });
+  assert.deepEqual(r.rows.map(q => q.id), ['retry', 'home'], 'no next stage and no replay'); assert.equal(r.card.title, x.name);
+  assert.deepEqual(r.card.table.map(t => t.cells), [['', 'Time', 'Best'], ['A', '10.0', '-2.0'], ['B', '20.0', '1.0'], ['C', '30.0', '-2.0'], ['Finish', '60.0', '-3.0']]);
 });
 
 test('a first visit: one tile that drives the sprint, and the way to the home, which has nothing under it', () => {
@@ -668,7 +685,7 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
   const R = rng(17), all: MenuKey[] = ['up', 'down', 'left', 'right', 'enter', 'back'];
   let s = openMenu(FIRST_CHOICE, false, true), drives = 0, ctx = idle;
   const seen = new Set<string>();
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 14000; i++) {
     if (i % 400 === 0) ctx = ctx === idle ? busy : idle;
     const v = screenOf(s, ctx);
     assert.ok(v.focus >= 0 && v.focus < v.rows.length, `${i}: ${v.id}`);

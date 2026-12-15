@@ -112,6 +112,9 @@ test('the help names the keys, or the gamepad\'s buttons once a gamepad drives',
   // the result's line with the keys, as the page said it before the HUD
   assert.equal(hintText(doneHelp('keys', false, 'drive it again')), 'Enter: drive it again · V: see it again · Esc: the menu');
   assert.equal(hintText(doneHelp('keys', true, 'the next stage')), 'Enter: the next stage · V: see it again');
+  // a portal track has no replay and no ghost
+  assert.equal(hintText(doneHelp('keys', false, 'drive it again', false)), 'Enter: drive it again · Esc: the menu');
+  assert.ok(!drivingHelp('keys', { manual: false, rally: false, auto: false, portals: true }).some(h => h.key === 'G' || h.key === 'F'));
   assert.equal(hintText(doneHelp('pad', false, 'drive it again')), 'Start: drive it again · X: see it again · B: the menu');
   assert.equal(hintText(pausedHelp('pad', true)), 'Start: go on · B: the menu', 'a rally\'s stage is not started again');
   assert.equal(hintText(pausedHelp('keys', false, true)), 'P: go on · .: one tick · Enter: start again · Esc: the menu', 'for testing, a tick at a time');

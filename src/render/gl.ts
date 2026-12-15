@@ -27,7 +27,7 @@
 // attributes that three.js wants, one type each.
 
 import {
-  AddEquation, Matrix3, BufferAttribute, BufferGeometry, CustomBlending, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
+  AddEquation, Matrix3, BufferAttribute, BufferGeometry, CustomBlending, DataArrayTexture, DataTexture, DepthTexture, DoubleSide, DynamicDrawUsage, FrontSide, GLSL3, type Texture, InstancedBufferAttribute, InstancedBufferGeometry,
   InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter, OneFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Sphere, SrcColorFactor, Vector2,
   Vector3, Vector4, ZeroFactor, type IUniform,
 } from 'three';
@@ -508,6 +508,39 @@ export function trackGeometry(pos: Float32Array, shade: Float32Array): BufferGeo
   p.setUsage(DynamicDrawUsage); s.setUsage(DynamicDrawUsage);
   g.setAttribute('position', p); g.setAttribute('shade', s); g.setIndex(new BufferAttribute(index, 1));
   g.boundingSphere = new Sphere(new Vector3(), Infinity);
+  return g;
+}
+const PORTAL_VS = `
+in vec3 position; in vec2 uv;
+uniform mat4 viewMatrix, projectionMatrix;
+out vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+// The picture's middle half across and its upper part, the sky and the far land (the car is in its lower part), moved
+// a little by slow waves; and toward the edges the light of the portal's rim, the game's lime, in display colours
+const PORTAL_FS = `
+precision highp float;
+uniform sampler2D uPic; uniform float uTime; uniform vec2 uSize; uniform mat3 uAdapt;
+in vec2 vUv; out vec4 o;
+void main() {
+  vec2 m = vUv * uSize;
+  vec2 wave = vec2(sin(m.y * 2.3 + uTime * 1.7) + sin(m.y * 5.1 - uTime * 2.3) * 0.5, sin(m.x * 1.9 - uTime * 1.3)) * 0.006;
+  vec2 p = clamp(vUv + wave, 0.0, 1.0);
+  vec3 c = texture(uPic, vec2(0.25 + 0.5 * p.x, 0.46 + 0.54 * p.y)).rgb;
+  c = pow(clamp(uAdapt * pow(c, vec3(2.2)), 0.0, 1.0), vec3(1.0 / 2.2));
+  float edge = min(min(m.x, uSize.x - m.x), uSize.y - m.y), glow = exp(-edge * 2.6) * (0.85 + 0.15 * sin(uTime * 2.0 + m.y * 1.5 + m.x));
+  o = vec4(mix(c, vec3(0.80, 0.95, 0.30), clamp(glow, 0.0, 1.0)), 1.0);
+}`;
+/** A portal's sheet (portal.ts), seen from its front alone, as bright by night as by day. */
+export function portalMaterial(w: World, picture: Texture, width: number, height: number): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: PORTAL_VS, fragmentShader: PORTAL_FS, side: FrontSide,
+    uniforms: { uPic: { value: picture }, uTime: w.uTime, uSize: { value: new Vector2(width, height) }, uAdapt: w.uAdapt },
+  });
+}
+export function portalGeometry(corners: Float32Array): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(corners, 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]); g.computeBoundingSphere();
   return g;
 }
 /** The dust's puffs and the stones (dust.ts), as quads that face the eye, lit by the world's light and seen through its

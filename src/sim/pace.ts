@@ -40,7 +40,11 @@ export function paceTime(pace: Pace, st: Road, s: number): number {
   return t;
 }
 
-export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
+/** How a car comes onto a stage and leaves it where that is at speed (game/portals.ts): the speed it comes in with at
+ *  the start line, where else it starts from rest, and the most it may cross the finish line with, m/s. */
+export interface Through { entry?: number; exit?: number }
+
+export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through: Through = {}): Pace {
   // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
   // tyres made for another surface than the road's grip it less by a tenth (Vehicle.fitted; physics.ts: tyreOn)
@@ -86,9 +90,11 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
     const i = Math.round(d.s / DS), most = Math.sqrt(DIP_LOAD * g * 2 * d.w * d.w / (d.h * Math.PI * Math.PI));
     for (let j = i - 4; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
   }
+  if (through.exit !== undefined) { const i = Math.round(st.finishS / DS); v[i] = Math.min(v[i]!, through.exit); }
   if (airy) for (let i = n - 2; i >= 0; i--) { const u = v[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (G + kD * u * u) + kX * u * u; v[i] = Math.min(v[i]!, Math.sqrt(u * u + 2 * a * DS)); }
   else for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));
-  v[0] = Math.min(v[0]!, 3 * crest);
+  if (through.entry === undefined) v[0] = Math.min(v[0]!, 3 * crest);
+  else for (let i = 0; i <= Math.round(st.startS / DS); i++) v[i] = Math.min(v[i]!, through.entry);
   if (airy) for (let i = 1; i < n; i++) {
     const u = v[i - 1]!, a = Math.min((f ? mu * f[i - 1]! : mu) * (G + kD * u * u) * vehicle.paceTraction, power > 0 ? power / (vehicle.mass * Math.max(u, 6 * crest)) : 0) - kX * u * u;
     v[i] = Math.min(v[i]!, Math.sqrt(Math.max(0, u * u + 2 * a * DS)));

@@ -624,6 +624,12 @@ Setup "Recommended for the Moon"; Esc: the electric car on the Moon's straight a
 The electric drives on." (The status line's "the air of Moon" is "the air of the Moon" since.) Not seen: at 390×844,
 with a gamepad, by a driver's hand.
 
+## The portal track's tile (2026-12-15)
+
+An eighth tile, Portals, after School and alone on its line, with Options below it. It opens what is driven titled
+Portals: Start, Stages, Car, Setup, Assists. Its pause has Restart run, and its result no Next stage and no Watch replay
+(`portals.md`).
+
 ## Not done
 
 - Safari, a real gamepad and a finger on a real phone were not seen.

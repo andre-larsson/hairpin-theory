@@ -30,6 +30,13 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 #env { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--slate3); font-weight: 600; }
 #env b { margin-right: 0.5em; font-weight: 700; color: var(--lime); text-transform: uppercase; }
 
+/* Through a portal: the picture comes back out of its light, which covers the change of world */
+#flash { position: absolute; inset: 0; background: var(--lime); opacity: 0; }
+#flash.on { animation: through 0.45s ease-out; }
+@keyframes through { from { opacity: 0.85; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #flash.on { animation: through-calm 0.9s linear; } }
+@keyframes through-calm { from { opacity: 0.35; } to { opacity: 0; } }
+
 /* The HUD: no panels. Text stands on the picture with a soft halo of ink; frost for values, lime the one accent, hot
    for a warning, cold for what is too cold to give all it can. The call at the top, the clock top right, the speed
    at the foot, the car's state bottom left, and the stage's progress as a thin strip up the left edge; the middle

@@ -14,7 +14,7 @@ import { totalStandings } from './rivals.ts';
 /** A stage of a rally: a course (of COURSES, or a course on a world's land), the world it is on (as that world is),
  *  its weather, its hour, whether it is driven the other way, and whether its sprint is driven. What is left out is
  *  Earth, clear, by day, forward and whole (legOf): none of it is the choice's. */
-export interface LegDef { course: string; world?: string; weather?: Weather; hour?: Hour; reverse?: boolean; short?: boolean }
+export interface LegDef { course: string; world?: string; weather?: Weather; hour?: Hour; reverse?: boolean; short?: boolean; /** On a portal track: the share of the course that is driven, from its start (stage.ts: sprintOf). */ share?: number }
 /** A stage by its course's id alone is that course as the choice has it. */
 export type Leg = string | LegDef;
 /** A stage as it is driven: with its world, its weather and its hour. What a rally's definition leaves out is Earth, a
@@ -34,6 +34,9 @@ export interface RallyDef {
   /** The service between two loops, min (chosen: 30, as a service in the middle of a rally's day is, quoted from
    *  memory). */
   service: number;
+  /** The stages are driven as one run, through a portal from each to the next (portals.ts): no tyres to choose, no
+   *  service and no rivals. */
+  portals?: boolean;
 }
 
 /** Each rally is driven with the car chosen in the menu, on the worlds and in the weather it names. Its first loop and its second need
@@ -75,6 +78,18 @@ export const RALLIES: readonly RallyDef[] = [
     [{ course: 'ridge-road', hour: 'low' }, { course: 'switchbacks', short: true }], [{ course: 'ridge-road', reverse: true, hour: 'night' }, { course: 'col-descent', hour: 'night' }],
   ] },
 ];
+/** The portal tracks (portals.ts): one run and one clock over stages on different worlds, at speed from each to the
+ *  next. They are chosen where a rally is (Choice.rally, ?rally=world-line) and fix their stages as one does. The courses,
+ *  their order and how much of each is driven are chosen: each world's part takes about a minute and a half to two
+ *  at the electric car's pace there, and the roads differ in their surface. */
+export const PORTAL_TRACKS: readonly RallyDef[] = [
+  { id: 'world-line', name: 'WORLD LINE', about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
+    { course: 'north-cut', world: 'earth', share: 0.35 }, { course: 'crater-rim', world: 'moon', share: 0.2 }, { course: 'frost-line', world: 'mars', share: 0.3 },
+    { course: 'dune-corridor', world: 'titan', share: 0.2 }, { course: 'ridge-road', world: 'lhs1140b', share: 0.45 },
+  ]] },
+];
+/** Everything that a choice's `rally` can name. */
+export const EVENTS: readonly RallyDef[] = [...RALLIES, ...PORTAL_TRACKS];
 /** Every stage of a rally, in the order they are driven. */
 export const legsOf = (x: RallyDef): FixedLeg[] => x.loops.flat().map(legOf);
 /** A course by its id: one of COURSES, or one on a world's land. */

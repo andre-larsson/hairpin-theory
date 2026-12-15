@@ -50,6 +50,16 @@ export const vnorm = (a: Vec3): Vec3 => { const l = Math.hypot(a[0], a[1], a[2])
 
 // ---- quaternions [x, y, z, w] ----
 export function qNorm(q: Quat): Quat { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l; return q; }
+/** The turn `b` and then the turn `a`. */
+export const qMul = (a: Quat, b: Quat): Quat => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+/** A direction turned by `q`. */
+export function qTurn(q: Quat, v: Vec3): Vec3 {
+  const u: Vec3 = [q[0], q[1], q[2]], t = vscale(vcross(u, v), 2);
+  return vadd(v, vadd(vscale(t, q[3]), vcross(u, t)));
+}
 // A car that sits on the ground with the given heading (0 = north, -Z; grows to the right) and ground normal.
 export function qFromHeading(phi: number, n?: Vec3): Quat {
   const up: Vec3 = n ? vnorm(n) : [0, 1, 0];

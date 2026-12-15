@@ -64,6 +64,9 @@ until the user asks for more.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
+- Chosen without the user on 2026-12-15, in the portal track (`docs/notes/portals.md`): its name, WORLD LINE; the courses,
+  their order and how much of each is driven; 10 s for a missed portal; the speed that the co-driver calls; the menu's
+  picture of the next stage in the portal; the lime flash; the tile's place, last on the home.
 - Chosen without the user on 2026-12-15, in BE: the panel is up from the start, in the lab alone; its keys (I K, U O,
   Tab; the d-pad and B); the weather, the hour and the aids are on it, and the track is not.
 - Chosen without the user on 2026-12-14, while building the steps for later; each can be changed:
@@ -156,11 +159,19 @@ until the user asks for more.
   tops out at 166 km/h on the straight, so `?lesson=gearing&auto=1` cannot pass at any setting, and the bend has not
   been driven in the page (AR); the lab driven by hand with a gamepad, the hitch as the run is built again at a change
   on a weak graphics card, and the sound across a change of car or world, which was not heard (AM); the same
-  three for a change on the lab's panel while driving, and whether its keys fall well under the hand (BE).
+  three for a change on the lab's panel while driving, and whether its keys fall well under the hand (BE); the portal
+  track by hand: whether the braking before the Moon is called early enough, the flash, the sound as the air changes, and
+  the change of world on a real graphics card (`portals.md`).
 
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The portal track, asked for on 2026-12-15 [look]
+
+WORLD LINE: five worlds in one run, through portals, at speed (`docs/notes/portals.md`). The user chose, from what was
+proposed: open worlds, so cars that need no air; a best time for the whole, with a time on each world; no ghost or replay
+across portals yet. The reference and the best times stay.
 
 ### The steps for later, built from 2026-12-14
 

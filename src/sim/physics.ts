@@ -6,7 +6,7 @@
 //
 // Car axes: +X right, +Y up, +Z back (the nose points to -Z). Wheels: 0 FL, 1 FR, 2 RL, 3 RR.
 
-import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qNorm, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
+import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qMul, qNorm, qTurn, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
@@ -413,6 +413,42 @@ export function carryCar(from: Car, to: Car, keep: Kept): void {
   }
   if (keep.heat) { to.motorTemp = [...from.motorTemp]; to.packTemp = from.packTemp; }
   to.broken = new Set(from.broken); to.events = [];
+}
+/** A car's place on its road as a frame: the ground under it, its normal, and the turn that a car at rest there along
+ *  the road has. */
+function roadFrame(st: Stage, s: number, d: number): { x: number; z: number; h: number; n: Vec3; q: Quat; i: number } {
+  const p = roadAt(st, s), x = p.x - p.tz * d, z = p.z + p.tx * d, h = groundAt(st, x, z, p.i, _g).h, n = groundNormal(st, x, z, p.i, h);
+  return { x, z, h, n, q: qFromHeading(Math.atan2(p.tx, -p.tz), n), i: p.i };
+}
+/** How near the edge of the road past a portal a car comes out, m: its middle, so that it is on the road and between
+ *  the portal's posts however wide the road before was. */
+export const PORTAL_EDGE = 1;
+/** Carries a moving car through a portal (game/portals.ts): from the line at `out` m along its road into `to`, a car made
+ *  for another stage and another world, at the line at `into` m along that one. As carryCar does, and then everything
+ *  that has a place or a direction is turned from the ground and the road's direction here to those there: it comes out
+ *  as far past the line, as far to the side (but on the road), as high over the ground, at the same speed, slide, lean
+ *  and spin. Its brakes', motors' and pack's heat come through with it, and its tyres' where both worlds' tyres are of one
+ *  material (vehicle.ts: tyreMaterialOf); else it has the new world's tyres, at that world's temperature, worn as the old
+ *  were. What lay under and in front of its tyres stays behind. */
+export function throughPortal(from: Car, to: Car, out: number, into: number): void {
+  carryCar(from, to, { parts: true, heat: false });
+  const sameTyres = tyreMaterialOf(from.env).id === tyreMaterialOf(to.env).id;
+  from.wheel.forEach((w, i) => { to.wheel[i]!.brakeTemp = w.brakeTemp; if (sameTyres) to.wheel[i]!.tyreTemp = w.tyreTemp; });
+  to.motorTemp = [...from.motorTemp]; to.packTemp = from.packTemp;
+  const s = into + (from.s - out), room = Math.max(0, roadAt(to.st, s).hw - PORTAL_EDGE), d = clamp(from.d, -room, room);
+  const a = roadFrame(from.st, from.s, from.d), b = roadFrame(to.st, s, d);
+  // a direction here as the same one there: turned back by the one frame and on by the other
+  const back: Quat = [-a.q[0], -a.q[1], -a.q[2], a.q[3]], turn = qMul(b.q, back), dir = (v: Vec3): Vec3 => qTurn(turn, v);
+  const high = (from.pos[1] - a.h) * a.n[1] + to.rideH - from.rideH, was: Vec3 = [...to.pos];
+  to.pos = [b.x + b.n[0] * high, b.h + b.n[1] * high, b.z + b.n[2] * high];
+  to.q = qNorm(qMul(turn, to.q)); to.vel = dir(to.vel); to.w = dir(to.w); carBasis(to);
+  to.s = s; to.d = d; to.hint = b.i; to.zone = 0; to.hullHint.fill(b.i); to.broken = new Set();
+  for (const w of to.wheel) {
+    [w.nx, w.ny, w.nz] = dir([w.nx, w.ny, w.nz]); [w.rx, w.ry, w.rz] = dir([w.rx, w.ry, w.rz]);
+    const cp = dir([w.cpx - was[0], w.cpy - was[1], w.cpz - was[2]]);
+    w.cpx = to.pos[0] + cp[0]; w.cpy = to.pos[1] + cp[1]; w.cpz = to.pos[2] + cp[2];
+    w.hint = b.i; w.zone = 0; w.heap = 0; w.sink = 0;
+  }
 }
 /** A copy of a car's parts, to keep apart from the car's own. */
 const copyPartsOf = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread] });

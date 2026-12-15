@@ -2,7 +2,7 @@
 // so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Ground, type Stage } from '../sim/stage.ts';
+import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Gate, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
@@ -202,8 +202,9 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
   return { mesh: mb.data(), chunks };
 }
 
-// Start and finish gates: two posts and a banner over the road, plus tape along the verge.
-export function buildGateMesh(st: Stage): MeshData {
+// Start and finish gates: two posts and a banner over the road, plus tape along the verge. Of a portal track's gates
+// that are portals (`portals`: portal.ts), the posts are the same, which a car hits, and a beam is over them, with no banner.
+export function buildGateMesh(st: Stage, portals: readonly Gate['kind'][] = []): MeshData {
   const mb = new MeshB(1024);
   for (const gt of st.gates) {
     const q = gt.q, rx = -q.tz, rz = q.tx, w = gt.w, top = Math.max(gt.yl, gt.yr, q.y) + TOPS.gate;
@@ -211,10 +212,13 @@ export function buildGateMesh(st: Stage): MeshData {
     mb.layer = L.WHITE; mb.col = [0.16, 0.2, 0.24];
     mb.bar(at(-w, gt.yl - 0.3), at(-w, top), 0.2); mb.bar(at(w, gt.yr - 0.3), at(w, top), 0.2);
     // banner: readable from the direction of travel and from behind
+    if (portals.includes(gt.kind)) mb.bar(at(-w, top), at(w, top), 0.2);
     mb.layer = L.SIGNS; mb.col = [1, 1, 1];
     const v0 = gt.kind === 'start' ? 0 : 0.25, v1 = v0 + 0.25, y0 = top - 1.25, y1 = top - 0.05;
-    mb.quad(at(-w, y0, -0.03), at(w, y0, -0.03), at(w, y1, -0.03), at(-w, y1, -0.03), 0, v1, 1, v0);
-    mb.quad(at(w, y0, 0.03), at(-w, y0, 0.03), at(-w, y1, 0.03), at(w, y1, 0.03), 0, v1, 1, v0);
+    if (!portals.includes(gt.kind)) {
+      mb.quad(at(-w, y0, -0.03), at(w, y0, -0.03), at(w, y1, -0.03), at(-w, y1, -0.03), 0, v1, 1, v0);
+      mb.quad(at(w, y0, 0.03), at(-w, y0, 0.03), at(-w, y1, 0.03), at(w, y1, 0.03), 0, v1, 1, v0);
+    }
     // tape on short stakes before and after the gate
     for (const sg of [-1, 1]) for (let k = -3; k < 3; k++) {
       const s0 = gt.s + k * 5, a = roadAt(st, s0), b = roadAt(st, s0 + 5), d = sg * (a.hw + 1.0), d2 = sg * (b.hw + 1.0);

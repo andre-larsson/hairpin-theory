@@ -4,7 +4,7 @@
 // (glass.ts) is drawn over all of it, last.
 
 import {
-  BufferAttribute, BufferGeometry, DepthTexture, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
+  BufferAttribute, BufferGeometry, DepthTexture, InstancedBufferGeometry, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
   OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, type Quaternion,
 } from 'three';
 import type { Environment } from '../sim/environment.ts';
@@ -17,6 +17,7 @@ import { createCarView, createGhostView, type CarView, type GhostView } from './
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
 import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
+import type { Passage } from './portal.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
@@ -79,6 +80,10 @@ export interface View {
    *  replaces the stage that was shown. `box`: a box painted on the road, from and to m past the start line, for the
    *  lesson that stops in it (game/school.ts: BOX). */
   show(st: Stage, vehicle: Vehicle, world: Environment, env: Environment, box?: readonly [from: number, to: number]): void;
+  /** Builds the pictures of a portal track's stages, each with its portals (portal.ts), before they are shown: `show` of
+   *  one of these stages takes it as it is and keeps it when another is shown, so that little is left to do at a portal.
+   *  They replace those that were built before; none frees them. */
+  prepare(stages: readonly { st: Stage; world: Environment; env: Environment; passage: Passage }[]): void;
   /** Another car, or the same one set up otherwise, on the stage and in the world that are shown: the land, the light,
    *  the dust, the wheels' marks and the eye's adaptation stay as they are. */
   swapCar(vehicle: Vehicle): void;
@@ -143,9 +148,36 @@ export function createView(canvas: HTMLCanvasElement): View {
   // would wait while the graphics card compiled them again
   let carLook: { skyShare: number; tyres: ReturnType<typeof tyreMaterialOf>['id'] } = { skyShare: 1, tyres: 'rubber' };
   const replaced: { dispose(): void }[] = [];
+  // the stages built ahead (prepare), which are kept while another is shown
+  const ready = new Map<Stage, StageView>(), isReady = (v: StageView): boolean => [...ready.values()].includes(v);
+  /** LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid. */
+  const seaOn = (planet: Environment): boolean => planet.land.id === 'lhs1140b' && planet.airDensity > 0;
+  /** Draws one triangle of every part of a stage into a target of one pixel, so that the graphics card has all of it before
+   *  it is shown: a part's buffers are sent whole when it is first drawn, which is else at a portal, all at once. */
+  const warm = (v: StageView): void => {
+    const apart = new Scene(), pixel = new WebGLRenderTarget(1, 1), were: (() => void)[] = [];
+    v.group.traverse(o => { 
+      if (!(o instanceof Mesh)) return;
+      const g = o.geometry as BufferGeometry, { visible, frustumCulled } = o, { start, count } = g.drawRange, many = g instanceof InstancedBufferGeometry ? g.instanceCount : 0;
+      o.visible = true; o.frustumCulled = false; g.setDrawRange(start, Math.min(3, count)); if (g instanceof InstancedBufferGeometry) g.instanceCount = Math.min(1, many);
+      were.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; g.setDrawRange(start, count); if (g instanceof InstancedBufferGeometry) g.instanceCount = many; });
+    });
+    apart.add(v.group); renderer.setRenderTarget(pixel); renderer.render(apart, camera); renderer.setRenderTarget(null);
+    for (const back of were) back();
+    apart.remove(v.group); pixel.dispose();
+  };
   const free = (): void => { for (const x of replaced) x.dispose(); replaced.length = 0; };
 
   return {
+    prepare(stages) {
+      for (const v of ready.values()) if (v !== stage) v.dispose();
+      // (the one shown is freed as any stage is, when the next is shown)
+      ready.clear();
+      for (const { st, world: planet, env, passage } of stages) {
+        const v = createStageView(st, world, !(env.airDensity > 0), planet.land, seaOn(planet), undefined, passage);
+        ready.set(st, v); warm(v);
+      }
+    },
     swapCar(vehicle) {
       if (!car || !ghost) return;
       scene.remove(car.group, ghost.group); replaced.push(car, ghost);
@@ -159,7 +191,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks);
       chaser.world(env.gravity);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
-      if (stage) { scene.remove(stage.group); stage.dispose(); }
+      if (stage) { scene.remove(stage.group); if (!isReady(stage)) stage.dispose(); }
       if (car) { scene.remove(car.group); car.dispose(); }
       if (ghost) { scene.remove(ghost.group); ghost.dispose(); }
       const L = lightIn(placeOf(planet), st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
@@ -176,7 +208,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       sky.uRidgeFar.value.fromArray(ridge(RIDGES[0])); sky.uRidgeNear.value.fromArray(ridge(RIDGES[1]));
       // LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid: at the horizon a
       // grazing light, of which water mirrors about half (Fresnel, from memory), shows the sky's horizon
-      const ocean = planet.land.id === 'lhs1140b' && planet.airDensity > 0;
+      const ocean = seaOn(planet);
       sky.uSeaOn.value = ocean ? 1 : 0; sky.uSea.value.set(L.horizon[0] * 0.5, L.horizon[1] * 0.5, L.horizon[2] * 0.5);
       // a sun that is too faint to see a shadow of casts none: Titan's (under a dome too, whose glass is clear)
       sunDir = L.sunDir; shadows = luminance(L.sun) > 0.05; world.uShadowOn.value = 0;
@@ -186,7 +218,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyreMaterialOf(env).id;
+      stage = ready.get(st) ?? createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyreMaterialOf(env).id;
       carLook = { skyShare: L.skyShare, tyres };
       car = createCarView(vehicle, world, L.skyShare, wet, tyres); ghost = createGhostView(vehicle, world, tyres);
       scene.add(stage.group, car.group, ghost.group);

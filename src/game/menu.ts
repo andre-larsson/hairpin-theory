@@ -46,11 +46,12 @@ import { LAB_KEYS, LAB_LABELS, LAB_NOTES, labOf, labToggle, labWords } from './l
 import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from './proving.ts';
 import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
-import { RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
+import { EVENTS, PORTAL_TRACKS, RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
 import { LESSONS, SCHOOL_GROUPS, barOf, comparedWith, figureText, gameFigure, groupOf, lessonAfter, lessonAssists, lessonOf, lessonsIn, type Lesson } from './school.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
+import { legTimes, portalTrack } from './portals.ts';
 
 export type ScreenId = 'home' | 'first' | 'pause' | 'result' | 'options' | 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab' | 'school' | 'lesson';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
@@ -92,6 +93,8 @@ export interface Finish {
   time: number; penalty: number; splits: readonly number[];
   was: { time: number; splits: readonly number[] } | null;
   fresh: boolean; note: string; standings: readonly Standing[];
+  /** On a portal track, the world of each of its stages: the splits are the times at the portals. */
+  worlds?: readonly string[];
   clock(seconds: number): string; delta(seconds: number): string;
 }
 export interface MenuContext {
@@ -214,10 +217,10 @@ const customOf = (c: Choice): Custom => ({ world: c.world, gravity: c.gravity, a
 const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.track, reverse: c.reverse });
 const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing, antilag: c.antilag });
 const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.own, custom: s.custom, trial: s.trial });
-const rallyOf = (c: Choice): RallyDef | undefined => RALLIES.find(x => x.id === c.rally);
+const rallyOf = (c: Choice): RallyDef | undefined => EVENTS.find(x => x.id === c.rally);
 const firstOf = (x: RallyDef): number => firstCourse(x);
-/** The event of a choice: a time trial, a rally by its id, or the stage of the day. */
-const eventOf = (c: Choice): string => c.rally ? 'rally:' + c.rally : c.day && !c.track && !c.test ? 'day' : 'trial';
+/** The event of a choice: a time trial, a rally by its id, a portal track, or the stage of the day. */
+const eventOf = (c: Choice): string => portalTrack(c.rally) ? 'portals' : c.rally ? 'rally:' + c.rally : c.day && !c.track && !c.test ? 'day' : 'trial';
 const stagesIn = (x: RallyDef): number => x.loops.reduce((n, l) => n + l.length, 0);
 /** A course as it is on a land: under a dome, on the dome's floor. */
 const onLand = (def: StageDef, land: Land): StageDef => landStage(def, def.dome ? DOME_FLOOR : land);
@@ -405,7 +408,7 @@ function driveLine(c: Choice): string {
 /** The home's tiles. A tile chooses on Enter and not as the keys pass it. Each opens its screen from the home, so Esc
  *  there comes back to its tile with the choice as it was. */
 function homeLines(s: MenuState, ctx: MenuContext): Line[] {
-  const c = s.choice, r = resolve(c), x = rallyOf(c), events = eventItems(s, ctx);
+  const c = s.choice, r = resolve(c), x = rallyOf(c), tour = x?.portals ? undefined : x, events = eventItems(s, ctx);
   // practice keeps no best time, and its tile says none
   const key = x ? rallyKeyOf(c) : r.key, best = practises(c) ? '' : ctx.best(key);
   /** Opens a screen from this tile, with an event chosen. */
@@ -429,7 +432,7 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
       enter: () => to('day', 'hub', 'start', day), note: EVENT_NOTES.day,
     })] : []),
     line({
-      id: 'rally', size: 'tile', label: 'Rally', value: x ? x.name : `${rallies.length} rallies`, detail: x ? `${stagesIn(x)} stages · ${whereOf(x)}` : `Against ${RIVALS.length} rivals`,
+      id: 'rally', size: 'tile', label: 'Rally', value: tour ? tour.name : `${rallies.length} rallies`, detail: tour ? `${stagesIn(tour)} stages · ${whereOf(tour)}` : `Against ${RIVALS.length} rivals`,
       enter: () => to('rally', 'event', rally?.id ?? '', rally), note: EVENT_NOTES.rally,
     }),
     line({
@@ -449,6 +452,10 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
     line({
       id: 'school', size: 'tile', label: 'School', value: next ? next.name : 'All passed', detail: `${passed} of ${LESSONS.length} passed`,
       enter: () => open({ ...s, focus: 'school' }, 'school', (next ?? LESSONS[0]!).id), note: SCHOOL_NOTE,
+    }),
+    line({
+      id: 'portals', size: 'tile', label: 'Portals', value: PORTAL_TRACKS[0]!.name, detail: `${worldsOf(PORTAL_TRACKS[0]!).length} worlds in one run`,
+      enter: () => to('portals', 'hub', 'start', events.find(e => e.id === 'portals')), note: EVENT_NOTES.portals,
     }),
     line({ id: 'options', size: 'small', label: 'Options', enter: () => open({ ...s, focus: 'options' }, 'options', 'fov'), note: 'Camera, gamepad and sound.' }),
   ];
@@ -497,7 +504,7 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   const r = resolve(s.choice);
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: '' }),
-    ...(ctx.norestart ? [] : [line({ id: 'restart', label: 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: 'From the start line. This run ends.' })]),
+    ...(ctx.norestart ? [] : [line({ id: 'restart', label: portalTrack(s.choice.rally) ? 'Restart run' : 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: portalTrack(s.choice.rally) ? 'From the first world\'s start line. This run ends.' : 'From the start line. This run ends.' })]),
     // in the lab, the car and the world step in place (← →), so that a change is Start, ← →, Start with a gamepad
     ...(ctx.retune && inLab(s.choice) ? driveOnLines(s, r) : []),
     ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Change the setup and drive on from where the car is.' })] : []),
@@ -538,7 +545,8 @@ function resultLines(s: MenuState, ctx: MenuContext): Line[] {
   return [
     line({ id: 'retry', label: 'Retry', action: true, enter: () => ({ state: s, act: 'restart' }), note: '' }),
     ...(next ? [line({ id: 'next', label: 'Next stage', value: next.def.name, enter: () => ({ state: withChoice(s, next.choice), act: 'drive' }), note: 'The same car, on the same world.' })] : []),
-    line({ id: 'replay', label: 'Watch replay', enter: () => ({ state: s, act: 'replay' }), note: '' }),
+    // (a record is of one stage: of a portal track there is none yet)
+    ...(portalTrack(c.rally) ? [] : [line({ id: 'replay', label: 'Watch replay', enter: () => ({ state: s, act: 'replay' }), note: '' })]),
     // one way: with no run in progress the picture follows the home's choice, so this run is not kept behind it
     line({ id: 'home', label: 'Main menu', enter: () => none({ ...s, screen: 'home', focus: 'drive', opened: [] }), note: '' }),
   ];
@@ -551,12 +559,22 @@ function resultWords(f: Finish): string {
 function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
   if (judged) return { ...schoolCard(ctx, line({ id: judged.id, label: judged.name })), lines: [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
-  const r = resolve(s.choice), f = ctx.finish;
-  const base = { title: r.def.name, sub: `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
+  const r = resolve(s.choice), f = ctx.finish, x = rallyOf(s.choice);
+  const base = { title: x ? x.name : r.def.name, sub: x ? `${r.base.name} · ${whereOf(x)}` : `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
   if (!f) return { ...base, facts: [], table: [], note: l.off || l.note };
   // each split against the best run's time there, where that run kept its splits
   const versus = !!f.was && f.was.splits.length > 0;
   // with no splits (a run from along the stage) the time is said once, above
+  // a portal track: the time on each world, against the best run's there, and the whole
+  if (f.worlds && f.splits.length) {
+    const mine = legTimes(f.splits, f.time), theirs = versus ? legTimes(f.was!.splits, f.was!.time) : [], all: [string, number, number | undefined][] = [...f.worlds.map((w, i): [string, number, number | undefined] => [w, mine[i]!, theirs[i]]), ['Finish', f.time, f.was?.time]];
+    return {
+      ...base,
+      facts: [{ label: 'Time', value: f.clock(f.time) }, ...(f.penalty ? [{ label: 'Penalties', value: `${f.penalty} s` }] : []), ...(f.was ? [{ label: f.fresh ? 'Previous best' : 'Best', value: f.clock(f.was.time) }] : [])],
+      table: [...(versus ? [{ cells: ['', 'Time', 'Best'], mark: false, head: true }] : []), ...all.map(([name, t, b]) => ({ cells: versus ? [name, f.clock(t), b === undefined ? '' : f.delta(t - b)] : [name, f.clock(t)], mark: false }))],
+      note: l.off || f.note || l.note,
+    };
+  }
   const splits = f.splits.length ? [...f.splits.map((t, i): [string, number] => [`Split ${i + 1}`, t]), ['Finish', f.time] as [string, number]] : [];
   const beside = (i: number): number | undefined => i < f.splits.length ? f.was?.splits[i] : f.was?.time;
   return {
@@ -581,6 +599,7 @@ const EVENT_NOTES = {
   trial: 'One stage against the clock, on any world, with your best run beside you as a ghost.',
   rally: `Several stages for one time, against ${RIVALS.length} rivals. Choose tyres for each section and repair the car at the service: damage stays with it.`,
   day: 'One stage, new every day and the same for everyone.',
+  portals: 'One run through five worlds, from each to the next through a portal, at speed. Only a car that needs no air runs it.',
   practice: 'One stage with no clock and no rivals. Pause to change the setup, and drive on.',
   lab: 'A test track with no clock. Pause to change the car, the world, the setup or the physics, and drive on at the same speed; what each does is measured side by side.',
 };
@@ -592,12 +611,13 @@ function eventItems(s: MenuState, ctx: MenuContext): EventItem[] {
     { id: 'trial', name: 'Time trial', value: 'One stage', choice: eventOf(c) === 'trial' ? c : { ...c, rally: '', day: '', ...s.trial }, group: '' },
     // (the lab is practice's: a rally and the stage of the day are driven with everything on)
     ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, lab: '', stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
+    { id: 'portals', name: 'Portals', value: PORTAL_TRACKS[0]!.name, choice: { ...c, rally: PORTAL_TRACKS[0]!.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, lab: '', stage: firstOf(PORTAL_TRACKS[0]!) }, group: '' },
     ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false, practice: false, lab: '' }, group: 'Today' }] : []),
   ];
 }
 /** Chooses an event; the stage of the time trial is kept while another is chosen. */
 const chooseEvent = (s: MenuState, e: EventItem): MenuState => withChoice({ ...s, trial: eventOf(s.choice) === 'trial' ? trialOf(s.choice) : s.trial }, e.choice);
-const eventName = (c: Choice): string => { const x = rallyOf(c); return x ? `Rally · ${x.name}` : eventOf(c) === 'day' ? 'Stage of the day' : inLab(c) ? 'Lab' : practises(c) ? 'Practice' : 'Time trial'; };
+const eventName = (c: Choice): string => { const x = rallyOf(c); return x?.portals ? 'Portals' : x ? `Rally · ${x.name}` : eventOf(c) === 'day' ? 'Stage of the day' : inLab(c) ? 'Lab' : practises(c) ? 'Practice' : 'Time trial'; };
 
 /** The stages a time trial can choose: the open stages and this world's landforms, those under a dome, and a stage of
  *  the driver's own. */
@@ -653,7 +673,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const ps = presets(s);
   const world = WORLDS.indexOf(r.home), cars = carsHere(c, r);
   return [
-    line({ id: 'start', label: x ? 'Start rally' : 'Start', action: true, enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'The paused run ends.' : '' }),
+    line({ id: 'start', label: x && !x.portals ? 'Start rally' : 'Start', action: true, enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'The paused run ends.' : '' }),
     ...(x ? [line({ id: 'stage', label: 'Stages', value: `${stagesIn(x)} · ${kmOf(c, x)} km`, enter: () => open(s, 'stage', 'rally:0:0'), note: 'Each stage, with its route.' })] : []),
     ...(x ? [] : [line({
       id: 'world', label: 'World', value: r.home.name + (changed(c) ? ' · custom' : ''), enter: () => open(s, 'map', changed(c) ? CUSTOM : c.world),
@@ -686,7 +706,7 @@ const labLine = (s: MenuState): Line => line({ id: 'lab', label: 'Physics', valu
 /** The cars that run here, as built, as a row steps through them. */
 const carsHere = (c: Choice, r: Run): Choice[] => r.cars.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
 /** Why the other cars do not run here, where only the electric cars do, in a line: for the car's row and the cars' card. */
-const onlyCar = (r: Run, rally: boolean): string => !r.refused.size ? '' : rally ? 'The other cars burn fuel, and this rally has stages with no air for that.' : 'The other cars burn fuel, and the air here has too little oxygen for that. Under a dome they all run.';
+const onlyCar = (r: Run, rally: boolean): string => !r.refused.size ? '' : rally ? portalTrack(r.choice.rally) ? 'The other cars burn fuel, and this track leads through worlds with no air for that.' : 'The other cars burn fuel, and this rally has stages with no air for that.' : 'The other cars burn fuel, and the air here has too little oxygen for that. Under a dome they all run.';
 /** A world as it is: a course on a landform stays chosen only on its own world. */
 const worldChoice = (c: Choice, world: string): Choice => ({ ...c, world, gravity: 0, air: 1, temperature: 0, land: LAND_STAGES.some(d => d.id === c.land && d.world === world) ? c.land : '' });
 
@@ -697,7 +717,7 @@ function rallyCard(s: MenuState, ctx: MenuContext, x: RallyDef): Card {
   let n = 0;
   return {
     title: x.name, sub: x.about, route: null,
-    facts: [{ label: 'Stages', value: `${stagesIn(x)} · ${kmOf(c, x)} km` }, { label: 'Where', value: whereOf(x) }, { label: 'Rivals', value: String(RIVALS.length) }, ...bestFacts(ctx, rallyKeyOf(c), 'No result yet')],
+    facts: [{ label: 'Stages', value: `${stagesIn(x)} · ${kmOf(c, x)} km` }, { label: 'Where', value: whereOf(x) }, ...(x.portals ? [] : [{ label: 'Rivals', value: String(RIVALS.length) }]), ...bestFacts(ctx, rallyKeyOf(c), x.portals ? 'No time yet with this car' : 'No result yet')],
     lines: [],
     table: runs.flatMap((loop, i) => [
       ...(i ? [{ cells: [`Service · ${x.service} min`], mark: false }] : []),
@@ -791,7 +811,7 @@ function stageLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), land = r.world.land, back = () => leave(s, true);
   if (x) {
     return rallyRuns(c, x).flatMap((l, i) => l.map((q, j) =>
-      line({ id: `rally:${i}:${j}`, label: q.onLand.name, value: legLine(q, ' · ').slice(q.onLand.name.length + 3), group: j ? '' : `Section ${i + 1}`, enter: back, note: '' })));
+      line({ id: `rally:${i}:${j}`, label: q.onLand.name, value: legLine(q, ' · ').slice(q.onLand.name.length + 3), group: j || x.portals ? '' : `Section ${i + 1}`, enter: back, note: '' })));
   }
   const now = stageId(c), dome = 'Earth\'s air under glass, in this world\'s gravity. Every car runs.';
   // the stages are tiles, two by two, each with its picture on this world; what it is (a stage, a course under a
@@ -892,7 +912,7 @@ function carCard(s: MenuState, l: Line): Card {
   const kw = (x: Vehicle): number => powerOf(x) / 1000, per = (x: Vehicle): number => kw(x) / (x.mass / 1000), most = (f: (x: Vehicle) => number): number => Math.max(...all.map(f));
   const drive = v.powertrain === 'electric' ? (v.front && v.rear ? 'Four wheels' : v.front ? 'Front wheels' : 'Rear wheels') : v.driveFront >= 1 ? 'Front wheels' : v.driveFront > 0 ? 'Four wheels' : 'Rear wheels';
   const engine = v.powertrain === 'electric' ? (v.front && v.rear ? 'A motor on each axle' : 'One motor') : v.turbo > 0 ? 'Engine with a turbo' : 'Engine, no turbo';
-  const here = made.home ? `Made for ${placeOf(r)}, and driven only here.`
+  const here = made.home && portalTrack(c.rally) ? `Made for ${the(WORLDS.find(w => w.id === made.home) ?? EARTH)}, and set up for each world here.` : made.home ? `Made for ${placeOf(r)}, and driven only here.`
     : c.setUp && v.setupGravity !== VEHICLES[0]!.setupGravity ? `Set up for the gravity here: its power is ${v.setupGravity < VEHICLES[0]!.setupGravity ? 'cut' : 'raised'} to what the tyres can use.` : '';
   return {
     // the drive, where the car's name does not already say it

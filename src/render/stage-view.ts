@@ -1,12 +1,13 @@
 // A stage as three.js objects: the land and the road in chunks, the gates, what stands beside the road, and the
 // scenery as instances.
 
-import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
+import { Group, Mesh, TextureLoader, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
 import { BASE_KINDS, LIFE_KINDS, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
-import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, worldMaterial, type World } from './gl.ts';
+import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, portalGeometry, portalMaterial, worldMaterial, type World } from './gl.ts';
 import { buildBase, buildLife, buildBirch, buildBuilding, buildCamera, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import type { Land } from '../sim/land.ts';
+import { portalSheet, type Passage } from './portal.ts';
 import { buildRoadsideMesh } from './roadside.ts';
 import { buildArchMesh, buildBoxMesh, buildDomeMesh, shoreDrop, shores, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
@@ -30,9 +31,10 @@ export interface StageView {
 }
 
 /** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches.
- *  `outside`: the world's land, which is seen through a dome's glass. `ocean`: the world has a sea round its islands. */
-export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false, box?: readonly [from: number, to: number]): StageView {
-  const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material)[] = [];
+ *  `outside`: the world's land, which is seen through a dome's glass. `ocean`: the world has a sea round its islands.
+ *  `passage`: on a portal track, the portals at its gates, and then no arches stand at thirds of it, where no split is. */
+export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false, box?: readonly [from: number, to: number], passage?: Passage): StageView {
+  const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material | Texture)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   // the land's textures are laid without their repeat (gl.ts: VARY)
   const solid = worldMaterial(world), ground = worldMaterial(world, { varied: true });
@@ -73,11 +75,19 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   }
   // The gates are seen from their front faces only, like the rest: the tape is two sheets in one place, one facing
   // each way, and with both faces drawn the two fight for every pixel.
-  const gates = new Mesh(keep(meshGeometry(buildGateMesh(st))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
+  const gates = new Mesh(keep(meshGeometry(buildGateMesh(st, [...(passage?.from ? ['start'] as const : []), ...(passage?.to ? ['finish'] as const : [])]))), solid); gates.frustumCulled = false; gates.matrixAutoUpdate = false;
   group.add(gates);
   // the splits' arches, or signs where there is no air: a mesh of their own, so that the gates' stays as the reference records it
-  const arches = new Mesh(keep(meshGeometry(buildArchMesh(st, airless))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
-  group.add(arches);
+  if (!passage) {
+    const arches = new Mesh(keep(meshGeometry(buildArchMesh(st, airless))), solid); arches.frustumCulled = false; arches.matrixAutoUpdate = false;
+    group.add(arches);
+  }
+  // the portals' sheets, which give their own light and cast no shadow
+  for (const [kind, url] of [['start', passage?.from], ['finish', passage?.to]] as const) if (url) {
+    const s = portalSheet(st, kind), picture = new TextureLoader().load(url), look = portalMaterial(world, picture, s.w, s.h);
+    const sheet = new Mesh(keep(portalGeometry(s.corners)), look); sheet.matrixAutoUpdate = false; sheet.layers.set(NO_SHADOW_LAYER);
+    owned.push(picture, look); group.add(sheet);
+  }
   // a lesson's box, painted on the road
   if (box) { const marks = new Mesh(keep(meshGeometry(buildBoxMesh(st, box[0], box[1]))), solid); marks.frustumCulled = false; marks.matrixAutoUpdate = false; group.add(marks); }
   // the dome: its footing and frame, lit as the rest is, and its clear glass, which reflects a little of the light

@@ -18,6 +18,9 @@
 //
 //   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
+//   ?rally=world-line  the portal track (src/game/portals.ts): five worlds in one run, through portals. ?at starts it along
+//                   its first stage
+//
 //   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air; 5 the
 //                   mountain stage
 //   ?world=moon     another world: earth, moon, mars, titan or lhs1140b (a super-Earth)
@@ -87,13 +90,14 @@ import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, andList, carInText, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, inLab, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type LiveKey, type LiveRow, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
-  the as theWorld,
+  pictureOf, the as theWorld,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
+import { buildTrack, goThrough, legRace, portalTrack, type Track } from './game/portals.ts';
 import { CALL_TIMING, PENALTY, carryRace, createRace, passSplits, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
-  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, wornOf, startStage, type LegDef, type Rally,
+  LATE_PER_MINUTE, MOST_SPARES, EVENTS, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, wornOf, startStage, type LegDef, type Rally,
 } from './game/rally.ts';
 import { createSound } from './audio/sound.ts';
 // the engine model's AudioWorklet: Vite bundles the module and gives its address
@@ -201,6 +205,9 @@ function boot(query: URLSearchParams): void {
   const frameMeter = createFrameMeter(), meterBox = byId('fps'), meterAlone = query.has('fps');
   let meterShown: FrameStats | null = null;
   let rally: Rally | null = null;
+  // a portal track (game/portals.ts), if one is driven: its stages, all built before the start, and the one that runs
+  let portals: { track: Track; at: number } | null = null;
+  const flash = byId('flash');
   // a lesson of the driving school (game/school.ts), if one is driven, and whether this run of it has its verdict
   // (and the one setting that a lesson of the setup opens, as the driver set it on its screen: none, its start)
   let lesson: Lesson | null = null, judged = false, verdictText = '', lessonSetting: number | undefined;
@@ -225,7 +232,7 @@ function boot(query: URLSearchParams): void {
   const practising = (): boolean => !lesson && practises(run.choice);
   const turbo = (): boolean => run.vehicle.powertrain === 'combustion' && run.vehicle.turbo > 0;
   // one best time whatever the driver's aids (the user's decision of 2026-12-11): the time says which it was set with
-  const keyNow = (): string => run.key;
+  const keyNow = (): string => portals ? rallyKeyOf(run.choice) : run.key;
   /** The aids at the driver's levels, and the anti-lag as the run's setup has it (since 2026-12-14 the setup's: AP of
    *  docs/PLAN.md); a best time says both. */
   const assistsNow = (): Assists => lesson ? lessonAssists(lesson) : ({ ...prefs, antilag: run.choice.antilag ? 1 : 0 });
@@ -234,9 +241,15 @@ function boot(query: URLSearchParams): void {
   const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(assistsNow(), turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
   const ticking = (): boolean => probing || slow < 1;
+  /** On a portal track: stage `k` of it, as it was built, is the one that runs and is shown. */
+  const toLeg = (k: number): void => {
+    if (!portals) return;
+    portals.at = k; run = portals.track.runs[k]!; stage = portals.track.stages[k]!;
+    view.show(stage, run.vehicle, run.world, run.env); stale = true; showEnv(run);
+  };
   const start = (): Race => {
     // the rivals drive the car without the driver's setup, and in a rally without the driver's tyres and spares
-    const r = createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, optionsNow(), run.rivalCar);
+    const r = portals ? legRace(portals.track, portals.at, optionsNow()) : createRace(stage, rally ? rallyVehicle(rally, run.vehicle) : run.vehicle, run.env, optionsNow(), run.rivalCar);
     if (rally?.phase === 'stage') startStage(rally, r);
     if (at) { placeCar(r.car, Math.min(stage.startS + at, stage.finishS - 10), 0); passSplits(r); }
     if (practising()) r.rivals = [];
@@ -259,11 +272,12 @@ function boot(query: URLSearchParams): void {
    *  so that coming back to the page does not start what was stopped. */
   const hush = (): void => sound.pause(document.hidden || paused || !!screen || (!!replay && replayPaused) || (away && race.phase === 'done'));
   const again = (): boolean => {
+    if (portals?.at) { toLeg(0); showStatus(); }
     race = start(); runKey = keyNow(); best = rally || practising() ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
-    ghost = best && !untimed() ? ghosts.get(runKey, best.time) : null;
+    ghost = best && !untimed() && !portals ? ghosts.get(runKey, best.time) : null;
     return true;
   };
   /** Keeps the ghost of the run that has just set the best time: at the line, and again with its run-off. */
@@ -271,6 +285,8 @@ function boot(query: URLSearchParams): void {
   // The replay: the run shown again from its record, once it is over. Nothing of the race moves meanwhile.
   const showReplay = (): boolean => {
     if (race.phase !== 'done' || !rec.ticks) return false;
+    // (the record is of one car on one stage: of this track it has the last alone)
+    if (portals) { say('There is no replay of a run through portals yet', 2.5); return true; }
     replay = createReplay(rec); moment = replay.seek(replay.tick); replayPaused = false; replaySpeed = REPLAY_SPEEDS.indexOf(1); snap = true;
     looks.ahead(); sound.reset(); heard.length = 0;
     return true;
@@ -307,16 +323,26 @@ function boot(query: URLSearchParams): void {
     const runs = run.cars.filter(v => !run.refused.has(v.id));
     const able = andList(runs.map(v => 'the ' + carInText(v))) + (runs.length > 1 ? ' run' : ' runs');
     // (in a rally a car is refused if any stage refuses it: the air that has too little is not this stage's alone)
-    const refused = run.refused.size && run.choice.rally ? `An engine burns its fuel in the oxygen of the air, and on some of this rally's stages the air has too little: only ${able} it. ` : run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + theWorld(run.world) : 'here'} has too little: only ${able} here. Under a dome every car runs. ` : '';
+    const refused = run.refused.size && portalTrack(run.choice.rally) ? `An engine burns its fuel in the oxygen of the air, and on some of this track's worlds the air has too little: only ${able} it. ` : run.refused.size && run.choice.rally ? `An engine burns its fuel in the oxygen of the air, and on some of this rally's stages the air has too little: only ${able} it. ` : run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + theWorld(run.world) : 'here'} has too little: only ${able} here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';
     if (lesson) { byId('status').textContent = `DRIVING SCHOOL · ${lesson.name} · ${lesson.task}` + (skill ? ' · the autopilot is driving' : ''); return; }
-    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + (rally ? legLine(run) : aboutRun(run)) + (skill ? ' · the autopilot is driving' : '')
+    byId('status').textContent = refused + (run.unoffered ? run.unoffered + ' ' : '') + inRally + (portals ? `${portalTrack(run.choice.rally)!.name} · world ${portals.at + 1} of ${portals.track.runs.length} · ${legLine(run)}` : rally ? legLine(run) : aboutRun(run)) + (skill ? ' · the autopilot is driving' : '')
       + (altered.length || run.choice.lab ? ` · for testing: ${[...altered, labWords(run.choice.lab)].filter(Boolean).join(', ')}; no best time is kept` : '');
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
-  const begin = (c: Choice, leg?: LegDef): void => {
+  const begin = (c: Choice, leg?: LegDef, behindMenu = false): void => {
     run = lesson ? resolveLesson(c, lesson, lessonSetting) : resolve(c, leg);
-    stage = generateStage(run.def, run.world.land);
+    // a portal track's stages are all built now, so that nothing is left to build at a portal; behind the menu, only
+    // its first, as any stage
+    const through = lesson || behindMenu ? undefined : portalTrack(c.rally);
+    if (portals && !through) view.prepare([]);
+    portals = null;
+    if (through) {
+      const runs = rallyRuns(c, through).flat(), track = buildTrack(runs), seen = (r: Run | undefined): string | null => r ? STAGE_PICTURES[pictureOf(r.def, r.home.id, r.conditions)] ?? STAGE_PICTURES[pictureOf(r.def, r.home.id)] ?? null : null;
+      view.prepare(runs.map((r, i) => ({ st: track.stages[i]!, world: r.world, env: r.env, passage: { from: seen(runs[i - 1]), to: seen(runs[i + 1]) } })));
+      portals = { track, at: 0 }; run = runs[0]!;
+    }
+    stage = portals ? portals.track.stages[0]! : generateStage(run.def, run.world.land);
     const goal = lesson?.goal;
     view.show(stage, run.vehicle, run.world, run.env, goal?.kind === 'box' ? [goal.from, goal.to] : undefined); stale = true;
     meter.runs(goal?.kind === 'distance' ? [goal.metres] : [RUN]);
@@ -512,7 +538,7 @@ function boot(query: URLSearchParams): void {
     following = window.setTimeout(() => {
       if (screen !== 'menu' || !menuState || behind() || sameChoice(menuState.choice, run.choice)) return;
       // begin leaves the race to go: under the menu it waits, paused, as at the first visit
-      lesson = null; begin(menuState.choice); started = false; pause(true);
+      lesson = null; begin(menuState.choice, undefined, true); started = false; pause(true);
       show();
     }, FOLLOW);
   };
@@ -640,20 +666,20 @@ function boot(query: URLSearchParams): void {
   /** Drives a choice: one stage, or a rally from its start; the address then names it. A run that the address names
    *  keeps its place along the stage (?at); one chosen in the menu starts at the start. */
   const drive = (c: Choice, fromAddress = false): void => {
-    const x = RALLIES.find(y => y.id === c.rally), d = x ? { ...c, stage: firstCourse(x) } : c;
+    const x = EVENTS.find(y => y.id === c.rally), d = x ? { ...c, stage: firstCourse(x) } : c;
     close();
     // what the menu drives is kept as the last drive, which the next visit opens on
     if (!fromAddress) { at = 0; saveLast(storage(), c); }
     const taught = !!lesson; lesson = null;
     started = true; look = AHEAD;
-    if (x) {
+    if (x && !x.portals) {
       // a rally starts with its first loop's tyres: those for the first course on the world's land
       rally = null;
       begin(d);
       rally = createRally(x, landStage(run.def, run.world.land).surface); rallyStepped = false; rallyMixed = false;
       tyres = rally.tyres; spares = 1;
       openRally('tyres');
-    } else if (!rally && !taught && sameChoice(d, run.choice)) again();
+    } else if (!rally && !taught && sameChoice(d, run.choice) && !!portals === !!x) again();
     else { rally = null; begin(d); }
     address(x ? { ...d, stage: 0 } : d);
   };
@@ -718,6 +744,7 @@ function boot(query: URLSearchParams): void {
     if (code === 'KeyP') return pause(!paused);
     if (code === 'KeyC') { camera = (camera + 1) % CAMERAS.length; snap = true; looks.ahead(); return true; }
     if (code === 'KeyV') return showReplay();
+    if (code === 'KeyG' && portals) { say('There is no ghost on a run through portals yet', 1.8); return true; }
     if (code === 'KeyG' && !rally) { ghostOn = !ghostOn; say(!ghostOn ? 'Ghost off' : ghost ? 'Ghost on' : 'Ghost on · there is none until a best time is set here', 1.8); return true; }
     // in a rally a stage is driven once: Enter after it goes on, and does not start it again
     if (code === 'Enter' && race.phase === 'done') return rally ? onInRally() : again();
@@ -774,6 +801,22 @@ function boot(query: URLSearchParams): void {
   else if (named) started = true;
   else { showMenu(!lastDrive, first, null, !lastDrive); follow(); }
 
+  /** Through a portal: the next stage, already built, with the car carried into it at its speed, on the same clock
+   *  (portals.ts: goThrough); the world's name and its gravity, and the time here against the best run's. A flash covers
+   *  the change. The camera goes behind the car as it comes out, and the record starts again. */
+  const throughThe = (e: Extract<RaceEvent, { type: 'portal' }>): void => {
+    if (!portals) return;
+    const was = race, k = portals.at, there = best?.splits[k];
+    toLeg(k + 1);
+    race = legRace(portals.track, k + 1, optionsNow());
+    goThrough(was, race);
+    rec = createRecording(race.car); snap = true; looks.ahead(); last = performance.now();
+    say((e.missed ? `Missed the portal · +${PENALTY['off-road']} s · ` : '') + `${run.home.name} · ${+run.env.gravity.toFixed(1)} m/s² · ${formatTime(e.time)}` + (there === undefined ? '' : ` ${formatDelta(e.time - there)}`), 4);
+    showStatus();
+    // (played again from its start; softer for a driver who asks for less motion: style.css)
+    flash.getAnimations().forEach(a => a.cancel()); flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+  };
+
   // One tick of the fixed step: the same raceStep that the tests run. A gamepad that is touched drives; else the keys do.
   // What drove the last tick, and the gamepad's stick as it is held, for the testing mode.
   let padInput: ReturnType<typeof pad.poll>['input'] = null, padStick: number | null = null, lastInput: Input = { steer: 0, throttle: 0, brake: 0 };
@@ -795,6 +838,7 @@ function boot(query: URLSearchParams): void {
       if (v) judge(v);
     }
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
+    let crossed: Extract<RaceEvent, { type: 'portal' }> | null = null;
     for (const e of race.events) {
       if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${PENALTY[e.why]} s`, e.why === 'spectator' ? 3 : 2.2); snap = true; meter.reset(); }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + (race.rivals.length ? ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}` : ''), 3);
@@ -802,18 +846,20 @@ function boot(query: URLSearchParams): void {
       else if (e.type === 'finish') {
         const fresh = !skill && !untimed() && !rally && bests.offer(runKey, race.result!, aidsNow(mixed)), than = best ? ` · ${formatDelta(e.time - best.time)}` : '';
         say(practising() ? 'Finish · ' + formatTime(e.time) : fresh ? (best ? 'Finish · a new best' + than : 'Finish · a first best time') : 'Finish' + than + (best?.aids && best.aids !== aidsNow(mixed) ? ` · the best was set with ${best.aids}` : ''), 3);
-        if (fresh) { freshBest = true; keepGhost(); }
+        if (fresh && !portals) { freshBest = true; keepGhost(); }
         // practice has no result: after the run-off, Enter drives it again
         if (!rally && !practising()) {
           const why = skill ? 'The autopilot drove: no best time is kept.' : untimed() ? 'A run for testing, or one not from the start: no best time is kept.' : !fresh && best?.aids && best.aids !== aidsNow(mixed) ? `The best was set with ${best.aids}.` : '';
           // a run from along the stage (?at) has no splits and no place among the rivals that mean anything
-          finish = { ...race.result!, ...(at ? { splits: [], standings: [] } : {}), was: best, fresh, note: why, clock: formatTime, delta: formatDelta };
+          finish = { ...race.result!, ...(at ? { splits: [], standings: [] } : portals ? { standings: [], worlds: portals.track.runs.map(r => r.home.name) } : {}), was: best, fresh, note: why, clock: formatTime, delta: formatDelta };
         }
       }
+      else if (e.type === 'portal') crossed = e;
       else if (e.type === 'done') { if (freshBest) keepGhost(); resultDue = !!finish; }
     }
     heard.push(...race.events);
     race.events.length = 0;
+    if (race.out && crossed) throughThe(crossed);
     if (messageFor > 0 && (messageFor -= dt) <= 0) message = '';
     if (aidsFor > 0) aidsFor -= dt;
   };
@@ -889,7 +935,7 @@ function boot(query: URLSearchParams): void {
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
-        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
+        const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage(), !portals)) : warning);
         const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',
           panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]) } : null));
@@ -904,7 +950,7 @@ function boot(query: URLSearchParams): void {
     // asked on 2026-12-11, so that the stage's progress is there from the count on
     const brief = !screen && !replay && paused;
     panel.classList.toggle('brief', brief);
-    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill, lab: labbing() }));
+    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill, lab: labbing(), portals: !!portals }));
     heard.length = 0;
     snap = false;
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick
@@ -934,6 +980,8 @@ function boot(query: URLSearchParams): void {
     memory: () => view.memory(), draws: () => draws,
     // on a test track, what was measured in this run
     measures: () => measured,
+    // the portal track that is driven: the world it is on, from 0, of how many
+    portals: () => portals && { at: portals.at, of: portals.track.runs.length },
     // the lesson of the driving school that is driven, and its verdict once this run has one
     lesson: () => lesson ? { id: lesson.id, judged, verdict: judged ? verdictText : '', ...(lesson.setup ? { setting: lessonSetting ?? lesson.setup.start } : {}) } : null,
     // what the gamepad's motors were last asked for

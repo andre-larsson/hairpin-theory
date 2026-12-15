@@ -97,7 +97,7 @@ try {
   const menu = () => evaluate('JSON.stringify(window.hairpin.menu())').then(JSON.parse);
   const row = (m, id) => m.rows.find(r => r.id === id);
   // the home's tiles, by the keys that go to each from its first
-  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'] };
+  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'], portals: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'] };
   const OPTIONS = ['fov', 'shake', 'rumble'];
   /** Moves the keys to a row, by its id: down the open screen; and where the row is on another screen, there as a
    *  driver goes: from the home by its tiles (the options, or the time trial for what is driven), from the pause to the
@@ -146,7 +146,7 @@ try {
     await snap('first');
     await keysIn('ArrowDown', 'Enter');
     const home = await until('the home from a first visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
-    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,lab,school,options' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^Earth · 6\.4 km of gravel/.test(row(home, 'drive').detail) || !/driv/i.test(home.footer))
+    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,lab,school,portals,options' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^Earth · 6\.4 km of gravel/.test(row(home, 'drive').detail) || !/driv/i.test(home.footer))
       problems.push('the bare address does not open on the home as it should: ' + JSON.stringify(home));
     await snap('home');
     await focusOn('free'); await keysIn('Enter');
@@ -444,6 +444,17 @@ try {
     const table = result.card.table, standings = table.slice(table.findIndex(t => t[0] === 'Standings') + 1);
     if (!/^\d\d:\d\d\.\d · \d+\w\w of 13$/.test(result.card.sub) || standings.length !== 13 || standings.some(t => !/^(\d\d:\d\d\.\d|out)$/.test(t[2]) || !/^[–\d]/.test(t[0]))) problems.push('the rally\'s result is not as it should be: ' + JSON.stringify(result.card));
     console.log(`rally  ${tyres.card.title}, ${tyres.card.sub}, two spares; the service, the menu and back; ${second.card.sub}, tarmac; the result: "${result.card.sub}": ${table.map(t => t.join(' ')).join(' | ')}`);
+  }
+  // a portal track, from 10 m before its first portal: the car comes out on the next world, moving, on the same clock,
+  // and Restart is the first world again
+  if (!query) {
+    await send('Page.navigate', { url: site + '?rally=world-line&auto=0.9&at=99999' });
+    const through = await until('the first portal', () => evaluate('window.hairpin?.portals()?.at === 1 && window.hairpin.hud() && JSON.stringify([window.hairpin.car().env.id, window.hairpin.car().speed, window.hairpin.race().phase, window.hairpin.race().time, window.hairpin.hud().split?.label, window.hairpin.hud().message])'), 400);
+    const [world, speed, phase, time, label] = JSON.parse(through);
+    if (world !== 'moon' || label !== 'Portal 1' || !(speed > 1) || phase !== 'run' || !(time > 0)) problems.push('the car did not come out of the portal as it should: ' + through);
+    await keysIn('Escape'); await until('the pause', async () => (await menu())?.id === 'pause'); await keysIn('ArrowDown', 'Enter');
+    await until('the first world again', () => evaluate('window.hairpin.portals()?.at === 0 && window.hairpin.car().env.id === "earth" && window.hairpin.race().time === 0 || undefined'));
+    console.log(`portal from Earth to the Moon: ${through}; Restart is on Earth again`);
   }
   // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
   // broken on the first stage that the second still has, and that the service repairs in 8 of its 30 minutes

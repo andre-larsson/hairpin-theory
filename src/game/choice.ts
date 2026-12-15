@@ -17,7 +17,7 @@ import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
 import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
 import type { Lesson } from './school.ts';
-import { RALLIES, courseById, legOf, legsOf, worldsOf, type LegDef, type RallyDef } from './rally.ts';
+import { EVENTS, RALLIES, courseById, legOf, legsOf, worldsOf, type LegDef, type RallyDef } from './rally.ts';
 import { recommendedFor, type Recommended } from './recommend.ts';
 
 export interface Choice {
@@ -34,7 +34,7 @@ export interface Choice {
   weather: Weather; hour: Hour;
   /** Whether a car on another world is set up for its gravity; if not, it is as it is on Earth. */
   setUp: boolean;
-  /** The rally's id (rally.ts: RALLIES), or '' for one stage. A rally drives its own courses: `stage` is the one that
+  /** The id of a rally or of a portal track (rally.ts: EVENTS), or '' for one stage. A rally drives its own courses: `stage` is the one that
    *  runs now. */
   rally: string;
   /** The stage of a day (daily.ts), YYYY-MM-DD, in place of `stage`; or ''. */
@@ -98,7 +98,7 @@ export function choiceOf(q: Params): Choice {
     weather: WEATHERS.find(w => w === q.get('weather')) ?? 'clear',
     hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
     setUp: q.get('setup') !== 'earth',
-    rally: RALLIES.find(r => r.id === q.get('rally'))?.id ?? '',
+    rally: EVENTS.find(r => r.id === q.get('rally'))?.id ?? '',
     day: DAY.test(q.get('day') ?? '') ? q.get('day')! : '',
     land: LAND_STAGES.find(d => d.id === q.get('land'))?.id ?? '',
     reverse: q.has('reverse') && q.get('reverse') !== '0',
@@ -201,7 +201,7 @@ export const rallyRuns = (c: Choice, x: RallyDef): Run[][] => { const of = c.ral
 /** Where and in what a stage of a rally is driven, where that is not the plain: its world, in a rally that has more
  *  than one, "under a dome", and a weather and an hour that are not a clear day: ["Mars", "dust storm"]. */
 export function legMore(r: Run): string[] {
-  const x = RALLIES.find(y => y.id === r.choice.rally), c = r.conditions;
+  const x = EVENTS.find(y => y.id === r.choice.rally), c = r.conditions;
   return [x && worldsOf(x).length > 1 ? r.home.name : '', r.def.dome ? 'under a dome' : '', c.weather === 'dust' ? 'dust storm' : c.weather !== 'clear' ? c.weather : '', c.hour === 'low' ? 'low sun' : c.hour === 'night' ? 'night' : ''].filter(Boolean);
 }
 /** What a stage of a rally is, in a line: "NORTH CUT · 6.4 km of gravel", and where and in what: "· Mars · dust storm". */
@@ -223,7 +223,7 @@ export const inLab = (c: Choice): boolean => practises(c) && !!c.test;
  *  that none of it reaches the address or the menu. A car is refused in a rally if any of its stages refuses it, and
  *  offered only if every one of them offers it. */
 export function resolve(choice: Choice, leg?: LegDef): Run {
-  const x = RALLIES.find(y => y.id === choice.rally);
+  const x = EVENTS.find(y => y.id === choice.rally);
   if (!x) return one(choice, undefined);
   const legs = legsOf(x), all = new Map<string, string>();
   let common: readonly Vehicle[] = CARS;
@@ -250,7 +250,8 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const c: Choice = leg ? { ...choice, ...(leg.world ? { world: leg.world, gravity: 0, air: 1, temperature: 0 } : {}), weather: leg.weather ?? choice.weather, hour: leg.hour ?? choice.hour } : choice;
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
   const course = leg ? courseById(leg.course) ?? COURSES[0]! : c.test && !c.rally ? testStage(c.test, c.ground) : c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
-  const sized = (leg ? !!leg.short : sprints(c)) && sprintable(course) ? sprintOf(course) : course;
+  // (a stage of a portal track is the course's first part, under the course's own name)
+  const sized = leg?.share ? { ...sprintOf({ ...course, sprint: leg.share }), id: course.id + '-portal', name: course.name } : (leg ? !!leg.short : sprints(c)) && sprintable(course) ? sprintOf(course) : course;
   const def = (leg ? !!leg.reverse : c.reverse && !c.rally) ? otherWay(sized) : sized;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
   const conditions = offered(world, def.surface, !!def.dome, c);
@@ -259,7 +260,9 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
   const setUp = (v: Vehicle): Vehicle => withLab(withKit(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing), off);
   // a car made for one world is offered on that world as it is, in its open air and under its domes (AL)
-  const cars = onlyThese.filter(v => !v.home || (v.home === home.id && world === home));
+  // (but on a portal track, which leads through every world, on all of them)
+  const everywhere = !!EVENTS.find(y => y.id === c.rally)?.portals;
+  const cars = onlyThese.filter(v => !v.home || everywhere || (v.home === home.id && world === home));
   const refused = new Map([...cars.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, 'Its engine needs more oxygen than the air here has.'] as const), ...(refusedToo ?? [])]);
   const asked = cars.find(v => v.id === c.car) ?? cars[0]!, base = refused.has(asked.id) ? cars.find(v => !refused.has(v.id))! : asked;
   return {
@@ -272,7 +275,7 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
  *  courses offers (a course that does not offer them is driven clear and by day), and the car. The same for each of
  *  its stages, whichever is chosen now. */
 export function rallyKeyOf(c: Choice): string {
-  const x = RALLIES.find(y => y.id === c.rally);
+  const x = EVENTS.find(y => y.id === c.rally);
   if (!x) throw new RangeError('no rally: ' + c.rally);
   const runs = legsOf(x).map(l => resolve(c, l)), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';

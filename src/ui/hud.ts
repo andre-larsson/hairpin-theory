@@ -173,17 +173,19 @@ export function distanceText(share: number, metres: number): string {
 }
 
 /** Each stage's strip, made once: the HUD is made every frame. */
-const strips = new WeakMap<Road, Strip>();
-/** The strip of a stage's road (route.ts: stripOf). */
-function stripFor(road: Road): Strip {
-  let s = strips.get(road);
-  if (!s) { s = stripOf(road); strips.set(road, s); }
+const strips = new WeakMap<Road, Strip>(), bare = new WeakMap<Road, Strip>();
+/** The strip of a stage's road (route.ts: stripOf), with the splits on it or, on a portal track's stage, without. */
+function stripFor(road: Road, splits: boolean): Strip {
+  const kept = splits ? strips : bare;
+  let s = kept.get(road);
+  if (!s) { s = stripOf(road); if (!splits) s = { ...s, splits: [] }; kept.set(road, s); }
   return s;
 }
-/** The strip, where the car is on it and how far it has come, `progress` of the way. */
-const along = (road: Road, progress: number): Pick<Hud, 'progress' | 'ticks' | 'strip' | 'at' | 'distance'> => {
-  const strip = stripFor(road);
-  return { progress, ticks: SPLIT_SHARES, strip, at: stripAt(strip, progress), distance: distanceText(progress, strip.length) };
+/** The strip, where the car is on it and how far it has come, `progress` of the way; a portal track's stage has no
+ *  splits on its way. */
+const along = (road: Road, progress: number, splits = true): Pick<Hud, 'progress' | 'ticks' | 'strip' | 'at' | 'distance'> => {
+  const strip = stripFor(road, splits);
+  return { progress, ticks: splits ? SPLIT_SHARES : [], strip, at: stripAt(strip, progress), distance: distanceText(progress, strip.length) };
 };
 
 /** The share of the way to its wear bars from which the most worn tread is shown (chosen: a gravel tyre has lost a
@@ -224,12 +226,12 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     call: result ? (result.standings.length > 1 ? `${ordinal(result.standings.findIndex(s => s.you) + 1)} of ${result.standings.length}` : '') : first ? callText(first) : '',
     arrow: !result && first ? arrowOf(first) : null, next: !result && next ? callText(next) : '',
     clock: formatTime(clock),
-    split: at === undefined ? null : { label: result ? 'Finish' : `Split ${i}`, time: formatTime(at), delta: than === undefined ? '' : formatDelta(at - than), ahead: than !== undefined && at < than },
+    split: at === undefined ? null : { label: result ? 'Finish' : race.leg ? `Portal ${i}` : `Split ${i}`, time: formatTime(at), delta: than === undefined ? '' : formatDelta(at - than), ahead: than !== undefined && at < than },
     best: best ? formatTime(best.time) : '',
     speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
     // over the line, the whole stage, wherever the run-off takes the car (past the road's end its place along the road
     // can be read off another part of the road)
-    ...along(race.st, result ? 1 : share(raceProgress(race))),
+    ...along(race.st, result ? 1 : share(raceProgress(race)), !race.leg),
     status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '', live,
     revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car),
   };
@@ -261,7 +263,7 @@ export const LIVE_HELP: Record<Device, readonly KeyHint[]> = {
 
 /** The keys or the buttons that drive, for the help before GO and while paused (src/input/keys.ts, src/input/pad.ts,
  *  and the gamepad's buttons in src/main.ts). With the autopilot, only those that do not drive. */
-export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean; /** The lab, with its panel (LIVE_HELP). */ lab?: boolean }): KeyHint[] {
+export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean; /** The lab, with its panel (LIVE_HELP). */ lab?: boolean; /** A portal track, which has no ghost. */ portals?: boolean }): KeyHint[] {
   const h = (key: string, does: string): KeyHint => ({ key, does });
   if (device === 'pad') {
     return [
@@ -274,7 +276,7 @@ export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean
   }
   return [
     ...(o.auto ? [] : [h('↑ ↓ ← →', 'drive, or WASD'), h('Space', 'handbrake'), h('R', 'back on the road')]),
-    ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : [h('G', 'ghost')]),
+    ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : o.portals ? [] : [h('G', 'ghost')]),
     ...(o.auto ? [] : [h('1 2 3', 'anti-lock, traction, steering help')]), ...(o.lab ? LIVE_HELP.keys : []),
     h('C', 'camera'), h('Z X', 'look aside, both behind'), h('P', 'pause'), h('M', 'sound'), h('Esc', 'menu'),
   ];
@@ -288,10 +290,11 @@ export function pausedHelp(device: Device, rally: boolean, tick = false): KeyHin
     { key: pad ? 'B' : 'Esc', does: 'the menu' }];
 }
 
-/** The keys or the buttons after the result: `next` is what Enter does ("drive it again", "the next stage"…). */
-export function doneHelp(device: Device, rally: boolean, next: string): KeyHint[] {
+/** The keys or the buttons after the result: `next` is what Enter does ("drive it again", "the next stage"…), and
+ *  `replay` whether there is one to see. */
+export function doneHelp(device: Device, rally: boolean, next: string, replay = true): KeyHint[] {
   const pad = device === 'pad';
-  return [{ key: pad ? 'Start' : 'Enter', does: next }, { key: pad ? 'X' : 'V', does: 'see it again' }, ...(rally ? [] : [{ key: pad ? 'B' : 'Esc', does: 'the menu' }])];
+  return [{ key: pad ? 'Start' : 'Enter', does: next }, ...(replay ? [{ key: pad ? 'X' : 'V', does: 'see it again' }] : []), ...(rally ? [] : [{ key: pad ? 'B' : 'Esc', does: 'the menu' }])];
 }
 
 /** The keys or the buttons in a replay. The gamepad has no button to drive again from it: B leaves it first. */

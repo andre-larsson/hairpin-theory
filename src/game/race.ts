@@ -5,7 +5,7 @@
 // The page and the tests step the same race: raceStep once per tick of the fixed step.
 
 import type { Environment } from '../sim/environment.ts';
-import { buildPace, type Pace } from '../sim/pace.ts';
+import { buildPace, type Pace, type Through } from '../sim/pace.ts';
 import { autoDrive, carShift, carStep, carryCar, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Kept, type Options } from '../sim/physics.ts';
 import { DS, roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
@@ -35,12 +35,17 @@ export type RaceEvent =
   | { type: 'split'; index: number; time: number }        // index 1 or 2; the time has the penalties in it
   | { type: 'reset'; why: ResetReason }
   | { type: 'finish'; time: number }
+  /** Through a portal (portals.ts): the time there, and whether the car went past it and not through it. */
+  | { type: 'portal'; time: number; missed: boolean }
   | { type: 'done' }                                      // the car has run off and the result can be shown
   | { type: 'bang'; strength: number }                    // anti-lag bangs in the exhaust (bangs.ts), 0.35 to 0.85
   | CarEvent;
 /** A place: a rival who retired has an infinite time, and is last. */
 export interface Standing { name: string; time: number; you: boolean }
 export interface RaceResult { time: number; penalty: number; splits: number[]; standings: Standing[] }
+/** A stage that is one of several driven without a stop (portals.ts): which it is, from 0, of how many, and the speeds at
+ *  its ends (pace.ts: Through). At its finish line there is a portal to the next, but on the last. */
+export interface Leg extends Through { at: number; of: number }
 export interface Race {
   st: Stage; car: Car; pace: Pace; opt: Options;
   phase: RacePhase;
@@ -69,19 +74,24 @@ export interface Race {
   bangs: Bangs;
   /** Set at the finish line. */
   result: RaceResult | null;
+  /** On a portal track, the stage of it that this is; else null. Its splits are the times at the portals. */
+  leg: Leg | null;
+  /** The car has reached the portal, or gone past it, and the run goes on in the next stage's race (portals.ts:
+   *  goThrough); '' until then. */
+  out: '' | 'through' | 'missed';
 }
 
 /** A race on the stage, with the car waiting before the start line and the countdown about to run. There is none for
  *  a car whose engine cannot run in the world's air: see `engineRuns`. The rivals drive `rivalCar`: the driver's
  *  car, or in a rally that car without the tyres and the spare wheels the driver fitted, which do not slow them. */
-export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options, rivalCar: Vehicle = vehicle): Race {
+export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: Options, rivalCar: Vehicle = vehicle, leg: Leg | null = null): Race {
   if (!engineRuns(vehicle, env)) throw new RangeError(`the engine of the ${vehicle.name.toLowerCase()} car cannot run in the air of ${env.id}`);
-  const car = makeCar(st, vehicle, env), pace = buildPace(st, vehicle, env);
+  const car = makeCar(st, vehicle, env), pace = leg ? buildPace(st, vehicle, env, leg) : buildPace(st, vehicle, env);
   placeCar(car, st.startS - START_BACK, 0); car.hold = true;
   return {
-    st, car, pace, opt, notes: callsOf(st.notes, pace), rivals: rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
+    st, car, pace, opt, notes: leg ? portalCalls(callsOf(st.notes, pace), st, pace, leg) : callsOf(st.notes, pace), rivals: leg ? [] : rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
     phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [], callAt: 1,
-    flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], bangs: createBangs(), result: null,
+    flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], bangs: createBangs(), result: null, leg, out: '',
   };
 }
 
@@ -114,14 +124,29 @@ export function callsOf(notes: readonly Note[], pace: Pace): Note[] {
   });
 }
 
+/** Whether a portal stands at the stage's finish line: on every stage of a portal track but the last. */
+export const toPortal = (leg: Leg | null): boolean => !!leg && leg.at + 1 < leg.of;
+/** How far before a portal its call has its place, m: called in time to brake for it, and shown until the car is there. */
+const PORTAL_CALL = 60;
+/** A portal's speed as it is called: the most the road past it allows, to the nearest 10 km/h below it. */
+export const portalSpeed = (exit: number): number => Math.max(10, Math.floor(exit * 3.6 / 10) * 10);
+/** The calls of a stage that ends in a portal: at its line the portal, in place of the finish, and the speed to be down
+ *  to there where the road past it asks for less than the road here would let a car come with. */
+function portalCalls(notes: Note[], st: Stage, pace: Pace, leg: Leg): Note[] {
+  if (!toPortal(leg)) return notes;
+  const held = leg.exit !== undefined && pace.vref[Math.round(st.finishS / DS)]! > leg.exit - 0.01, v = held ? portalSpeed(leg.exit!) : 0;
+  return notes.map(n => n.kind !== 'finish' ? n : { ...n, s: st.finishS - PORTAL_CALL, s1: st.finishS + PORTAL_CALL, text: 'PORTAL', sub: v ? `${v} KM/H` : '', spoken: v ? `portal, ${v}` : 'portal' }).sort((a, b) => a.s - b.s);
+}
+
 /** The clock as the driver sees it: the time driven and the penalties. */
 export const raceTime = (r: Race): number => r.result ? r.result.time : r.time + r.penalty;
 /** How far along the stage the car is, 0 at the start line and 1 at the finish line. */
 export const raceProgress = (r: Race): number => (r.car.s - r.st.startS) / (r.st.finishS - r.st.startS);
 
 /** A run whose car was placed along the stage before GO (`?at`, practice's new setup): the splits behind it are not
- *  crossed in this run, so none is said; their times are NaN. */
+ *  crossed in this run, so none is said; their times are NaN. A portal track's stage has none on its way. */
 export function passSplits(r: Race): void {
+  if (r.leg) return;
   while (r.splits.length < 2 && raceProgress(r) >= (r.splits.length + 1) / 3) r.splits.push(NaN);
 }
 
@@ -196,7 +221,7 @@ function run(r: Race, input: Input, dt: number): void {
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
   // splits
   const len = st.finishS - st.startS, frac = (car.s - st.startS) / len;
-  if (r.splits.length < 2 && frac >= (r.splits.length + 1) / 3) {
+  if (!r.leg && r.splits.length < 2 && frac >= (r.splits.length + 1) / 3) {
     const t = r.time + r.penalty;
     r.splits.push(t); r.events.push({ type: 'split', index: r.splits.length, time: t });
   }
@@ -215,7 +240,7 @@ function run(r: Race, input: Input, dt: number): void {
   if (towardCrowd(st, car, dt)) reset(r, 'spectator');
   else if (rolled || away > OFF_ROAD || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
   r.wrongWay = r.wrongT > WRONG_WAY_AFTER; r.stuck = r.idleT > STUCK_AFTER;
-  if (car.s >= st.finishS) finish(r);
+  if (car.s >= st.finishS) { if (toPortal(r.leg)) portal(r); else finish(r); }
 }
 
 /** Whether the car, where it will be a tick on at the velocity it has, is inside a crowd's ring (world.ts:
@@ -243,6 +268,17 @@ function roam(r: Race, open: number, dt: number): void {
   // past an end of the road, the nearest point of it is that end, and the car is some way along the road from it
   const past = Math.abs((car.pos[0] - q.x) * q.tx + (car.pos[2] - q.z) * q.tz);
   if (rolled || Math.abs(car.d) > open - ROAM_EDGE || past > open - ROAM_EDGE || !(car.pos[1] > q.y - FALLEN)) reset(r, rolled ? 'rolled' : 'off-road');
+}
+
+/** The car is at the portal's line: the time there is a split. Past the portal's posts it has missed it, which costs what
+ *  a car off the road costs: it comes out standing on the road (portals.ts: goThrough). */
+function portal(r: Race): void {
+  if (r.out) return;
+  const missed = Math.abs(r.car.d) > r.st.gates.find(g => g.kind === 'finish')!.w;
+  if (missed) r.penalty += PENALTY['off-road'];
+  const time = r.time + r.penalty;
+  r.splits.push(time); r.out = missed ? 'missed' : 'through';
+  r.events.push({ type: 'portal', time, missed });
 }
 
 function finish(r: Race): void {
