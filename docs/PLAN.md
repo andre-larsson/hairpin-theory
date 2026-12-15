@@ -57,13 +57,15 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. AQ to AU are from the user's messages of
 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what were the
-decisions. Every one that names something to build is done (under Done): AV, AZ, AL, BA, AR and AM on 2026-12-15, the
-last. What is left of them:
-
-- "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
-  for now.
+decisions. Every one of them is done (under Done): AV, AZ, AL, BA, AR and AM on 2026-12-15, the last. Nothing is open
+until the user asks for more; "maybe change track" waits for the user to say what it means (Decisions for the user).
 
 ## Decisions for the user
+
+- "Maybe change track", in the request of 2026-12-14: not built. What to change was not said, and the user chose
+  that day to leave it for later (commit 24cd338). To be built it needs the user to say what it is: for instance a
+  stage chosen on the lab's pause (today its Car and World change there, and the stage on what is driven), a stage
+  changed while it is driven, or a stage of the driver's own edited on the pause.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
