@@ -58,8 +58,8 @@ test('over time the eye adapts as an eye does: a fifth at once, then half of the
   assert.ok(adaptedBy(300) > 0.999 && adaptedBy(300) < 1);
   assert.equal(degreeOf(ADAPT_NONE, 100), 0); assert.equal(degreeOf(ADAPT_PARTIAL, 0), 0.5); assert.equal(degreeOf(ADAPT_FULL, 0), 1);
   about(degreeOf(ADAPT_OVER_TIME, 20), 0.6);
-  // the page's setting: None as the page starts, and a name for each step
-  assert.equal(DEFAULT_PREFS.adapt, ADAPT_NONE);
+  // the page's setting: Over time as the page starts, and a name for each step
+  assert.equal(DEFAULT_PREFS.adapt, ADAPT_OVER_TIME);
   assert.deepEqual(ADAPT_STEPS.map(adaptName), ['None', 'Partial', 'Full', 'Over time']);
 });
 

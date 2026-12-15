@@ -387,7 +387,7 @@ function optionLines(s: MenuState): Line[] {
     // "Field of view" in the label is cut short beside its slider at 1280×720; the note says it in words
     line({ id: 'fov', label: 'Field of view', value: fovName(s.prefs.fov), group: 'Camera', note: FOV_NOTE, ...setting(s, 'fov', FOV_STEPS, true) }),
     line({ id: 'shake', label: 'Camera shake', value: shakeName(s.prefs.shake), note: SHAKE_NOTE, ...setting(s, 'shake', SHAKE_STEPS) }),
-    line({ id: 'adapt', label: 'Colour of the light', value: adaptName(s.prefs.adapt), group: 'Picture', note: ADAPT_NOTE, ...setting(s, 'adapt', ADAPT_STEPS) }),
+    line({ id: 'adapt', label: 'Eye adaptation', value: adaptName(s.prefs.adapt), group: 'Picture', note: ADAPT_NOTE, ...setting(s, 'adapt', ADAPT_STEPS) }),
     line({ id: 'rumble', label: 'Rumble', value: shakeName(s.prefs.rumble), group: 'Gamepad', note: RUMBLE_NOTE, ...setting(s, 'rumble', RUMBLE_STEPS) }),
     line({ id: 'voice', label: 'Co-driver', value: shakeName(s.prefs.voice), group: 'Sound', note: VOICE_NOTE, ...setting(s, 'voice', LEVEL_STEPS) }),
     line({ id: 'sounds', label: 'Engine and effects', value: shakeName(s.prefs.sounds), note: SOUNDS_NOTE, ...setting(s, 'sounds', LEVEL_STEPS) }),

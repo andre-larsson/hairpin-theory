@@ -183,8 +183,8 @@ choice was made without the user and is listed under Decisions for the user.
 - **AY.** Damage as a setting [look], 2026-12-14: Realistic, as before, or Gentle, a hit hurting the car as one at half
   its speed would; one of the page's settings on the Assists screen, one best time whatever it is, which says
   "Damage gentle"; Realistic the same to the last bit (`driving.md` and `game.md`, Damage as a setting).
-- **BD.** Adaptation to the colour of the light, as a setting [look], 2026-12-15: Colour of the light on the Options
-  screen, None (as before), Partial, Full or Over time; von Kries in CAT02's cone space at the last step of each
+- **BD.** Adaptation to the colour of the light, as a setting [look], 2026-12-15: Eye adaptation on the Options
+  screen (first named Colour of the light), None (as before), Partial, Full or Over time (the default); von Kries in CAT02's cone space at the last step of each
   shader, the light's numbers as they were (`picture-and-sound.md`, The colour of the light).
 - **BB.** What the chase camera hears [look], 2026-12-15: a camera outside the car hears as a microphone there would,
   nothing through the car and the air's way by 1 / r from 6 m, so nothing in vacuum; the cockpit and the bonnet hear

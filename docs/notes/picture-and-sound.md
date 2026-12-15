@@ -74,7 +74,7 @@ without the haze near the sun, and does not know what hides the sky from it.
 
 The user asked on 2026-12-07 and chose on 2026-12-14 (`docs/PLAN.md`, BD): the exposure adapts to the light's
 brightness and not to its colour, so Titan's noon is orange and snow under LHS 1140 b's star tan; an eye adapts to
-the colour too. So the page has a setting, Colour of the light, on the Options screen under Picture: None (as the
+the colour too. So the page has a setting, Eye adaptation, on the Options screen under Picture: None (as the
 picture was), Partial, Full and Over time. The light's numbers stay as they are (`light.ts`, which gives `white`: a
 white level surface in full light, in the exposure; at night the lamps', which is white). The adaptation is the last
 step, where the picture is made (`adapt.ts`): von Kries's law, a gain on each of CAT02's cone responses (CIE
@@ -84,6 +84,11 @@ to a grey of its luminance, by a degree D as CIECAM02 mixes its degree of adapta
 multiplies it by that matrix before it encodes it (`gl.ts`: `uAdapt`; the world, the sky, the rain, the dust, the
 glass's added light and the drops); at None it is the identity, so the picture is as before.
 
+- The setting was first named Colour of the light and started as None. The user renamed it on 2026-12-15, as Full of
+  that name took the colour out, and made Over time the default. Every setting is kept when one changes, so a None
+  kept before that is not read (`prefs.ts`: `VERSION` 3); one chosen since is. The film gives no setting and stays at
+  None. `tools/pictures.mjs` takes its pictures with the page's default, so ones taken again come out partly adapted;
+  those in `src/pictures/` are from before.
 - Partial is half the way (D = 0.5, chosen). Titan's noon white is [1.00, 0.40, 0.04] at None, [1.00, 0.60, 0.36]
   at Partial and white at Full; LHS 1140 b's [1.00, 0.56, 0.24] goes to [1.00, 0.73, 0.53]; Mars at noon [1.00,
   0.85, 0.78] to [1.00, 0.92, 0.88]; in Mars's dust storm [1.00, 0.30, 0.14]. Earth's noon, [1.00, 0.97, 0.89] at
