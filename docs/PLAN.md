@@ -55,9 +55,10 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 ### For later (asked for on 2026-12-14)
 
-The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
-messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions. AV, AZ, AL, BA, AR and AM are done since 2026-12-15 (under Done).
+The user asked for these to be put in the plan, to be done later. AQ to AU are from the user's messages of
+2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what were the
+decisions. Every one that names something to build is done (under Done): AV, AZ, AL, BA, AR and AM on 2026-12-15, the
+last. What is left of them:
 
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
@@ -363,8 +364,8 @@ choice was made without the user and is listed under Decisions for the user.
   where there is something to choose (a rally fixes its worlds, weather and hours, and its screen is its briefing;
   nothing is struck); the pointer over a row shows its card and a click chooses, a finger's first tap goes to a row;
   a world's card tells what the world is, and no text tells of how the game was made (`menu.md`, A row for each
-  thing to choose, the pointer and the words; `menu-atlas.md`, What a world's card tells). The lab is a row of
-  Practice until AM.
+  thing to choose, the pointer and the words; `menu-atlas.md`, What a world's card tells). The lab was a row of
+  Practice until AM, which made it a tile of its own again on 2026-12-15.
 - **AK.** The driving school [look], 2026-12-14: a screen with each lesson's instructions before it starts; the first
   lesson a quarter mile (0.40 km) in 14.5 s, the second a stop in a box before the finish within 33 s (`game.md`, A
   screen for each lesson, the quarter mile and the box).
