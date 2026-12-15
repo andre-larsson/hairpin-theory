@@ -614,7 +614,7 @@ function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles
 // a web search's summary of their pages; no road authority's spacing was found). Every post and pole stops a car as
 // a tree does; a fence's rails do not, its posts do. Nothing stands near the start and finish gates, on a bridge or on
 // a side road, nor nearer the road anywhere (another leg of a hairpin) than where it was placed beside it.
-const KM_BESIDE = 2.5, CHEVRON_BESIDE = 2.5, POLE_BESIDE = 4.5, POLE_EVERY = 45, FENCE_BESIDE = FIELD_EDGE, FENCE_EVERY = 2.5, SNOWPOLE_BESIDE = 0.6, SNOWPOLE_EVERY = 25;
+const KM_BESIDE = 2.5, CHEVRON_BESIDE = 2.5, POLE_BESIDE = 4.5, POLE_EVERY = 45, FENCE_BESIDE = FIELD_EDGE, FENCE_EVERY = 2.5, SNOWPOLE_BESIDE = 0.6, SNOWPOLE_EVERY = 25, BEND_POLE_EVERY = 10;
 /** The radius of each as an obstacle, m: a post, a pole, a chevron's post, a kilometre post. */
 export const ROADSIDE_R = { fence: 0.07, pole: 0.14, chevron: 0.06, km: 0.06 } as const;
 /** A fence is a run of at least this many posts, so that none is a stub. */
@@ -753,7 +753,7 @@ function treeIn(cells: Map<number, number[]>, x: number, z: number, c: number, s
 
 function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], town: Pick<Town, 'walls' | 'prints'>, posts: Map<number, RoadsideThing>): RoadsideThing[] {
   const out: RoadsideThing[] = [], def = st.def;
-  if (def.test || st.open !== undefined || def.form || !(land.id === 'earth' || land.id === 'dome')) return out;
+  if ((def.test && !def.test.bend) || st.open !== undefined || def.form || (!def.test && !(land.id === 'earth' || land.id === 'dome'))) return out;
   const R = rng(st.seed * 31 + 557), tmp = {} as Ground, g = { i: -1, t: 0, d: 0, s: 0 } as Projection;
   const grown = land.id === 'earth' && !st.dome;
   // how far a point is from the road's edge, the nearest leg of it
@@ -783,6 +783,18 @@ function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], to
   const ground = (x: number, z: number): number => groundAt(st, x, z, -1, tmp).h;
   const thing = (kind: RoadsideThing['kind'], x: number, y: number, z: number, ax: number, az: number, n = 0): RoadsideThing => ({ kind, x, y, z, ax, az, len: 0, y1: y, n });
   const link = (a: RoadsideThing, b: RoadsideThing): void => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); a.ax = dx / l; a.az = dz / l; a.len = l; a.y1 = b.y; };
+  // a test track's bend (StageDef.test), on every world: poles at the road's edges along it, as on snow, and nothing
+  // else, as a lesson there is judged by the road (school.ts: THE WING), and on Titan the road is hard to tell from
+  // the ground beside it
+  const bend = def.test?.bend;
+  if (bend) {
+    const s0 = st.startS + bend.at, s1 = s0 + bend.ang * Math.PI / 180 * bend.rad;
+    for (let s = s0 - 20; s <= s1 + 20; s += BEND_POLE_EVERY) for (const side of [-1, 1]) {
+      const p = at(s, side * SNOWPOLE_BESIDE), y = ground(p.x, p.z);
+      if (y === y) out.push(thing('snowpole', p.x, y, p.z, p.tx, p.tz));
+    }
+    return out;
+  }
   // a post for each kilometre, on the right, its plate to the driver who comes
   for (let k = 1; st.startS + k * 1000 < st.finishS - 30; k++) {
     const s = st.startS + k * 1000, p = at(s, KM_BESIDE), y = ground(p.x, p.z);

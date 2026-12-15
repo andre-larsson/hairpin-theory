@@ -443,8 +443,8 @@ leaves them to decide).
 - Seen in headless Chrome: the school's list by course, at both sizes, scrolled to the worlds with THE MOON ·
   CORNERS' card and its target; the Moon's box lesson from `?lesson=box-moon`, its task on the screen. Not driven by
   hand: whether the bars suit a person.
-- Steps 2 to 4, the same day: the result's comparison and the course of the setup below; the track that turns was
-  measured for and not built (The setup).
+- Steps 2 to 4, the same day: the result's comparison and the course of the setup below, with the track that turns
+  as one bend, for the wing on Titan (The setup).
 
 ### A lesson's result beside the one it repeats (2026-12-15, AR step 2)
 
@@ -465,8 +465,9 @@ leaves them to decide).
 
 The plan's step 3 asked for a course where the car comes set up badly on purpose, the lesson's screen opens the one
 setting, and only a setting that suits passes; step 4 for a track that turns, with lessons on the brakes' balance,
-the differentials and the wing. Each setting was measured at its five steps first, and a lesson was made only where
-the figures leave a gap between the settings that pass and those that do not.
+the differentials and the wing. Each setting was measured at each of its steps first, on the task a lesson would
+use, and a lesson was made only where the figures leave a gap between the settings that pass and those that do not:
+the gearing on Earth, and the aero kit on Titan.
 
 - **THE GEARING** (`gearing`, the course Setup): the four-wheel-drive car comes with its shortest gearing
   (`Lesson.setup`), and the task is from rest to 200 km/h within 24 s on the 1.2 km straight. Flat out, steered
@@ -480,24 +481,56 @@ the figures leave a gap between the settings that pass and those that do not.
   the lesson's start each time the lesson is opened from the list (`MenuState.setting`); Start gives it to the page
   (`MenuResult.setting`), which keeps it for Retry (`lessonSetting` in `main.ts`); `resolveLesson` builds the car with
   it and the rest of the setup as built. The driver's own setup is not touched. The result has Change the gearing,
-  back to the screen on the setting as it was set. The address keeps only `?lesson=gearing`, so a reload drives it as
+  back to the screen on the setting as it was set (`showResult` in `main.ts` gives the result's menu the run's
+  setting; until it did, the screen opened on the lesson's start while Retry drove the setting set). The address keeps only `?lesson=gearing`, so a reload drives it as
   it comes.
-- **No lesson, and why** (measured in Node, `docs/PLAN.md`, AR):
-  - The ride height and the springs over the jumps, in the four-wheel-drive and electric cars on Earth, the electric
-    car on Mars and on LHS 1140 b, held to 50 to 120 km/h and flat out: at each speed the damage of the five
-    settings differed by less than 0.03 (the bar of the jumps) or in no order, and the times jumped by up to 10 s
-    between neighbouring settings where a landing went wrong. On Earth at 90 km/h the four-wheel-drive car's damage
-    did fall with the height (0.029, 0.017, 0.013, 0.007, 0.003), but at 80 every setting had none and at 100 every
-    one had too much, so a bar between them asks for one speed held to a few km/h.
-  - The brakes' balance, the differentials and the wing on the school's corners, hairpins and snow: with the
-    autopilot at 0.9 and 1.0 of the pace, the brakes' balance changed no time (its braking does not lock a wheel,
-    and the anti-lock evens the rest), the differentials less than 0.4% (the rear-wheel-drive car's tightest 3.7% on
-    the hairpins), the wing from none to High 1.5%; with the driver with keys (each input all or nothing) at 0.85,
-    with no anti-lock, less than 0.5% and 1.6%, and at 0.95 it crashed at settings in no order. A person's two runs
-    differ by more than that. A track that turns was not built: the corners, hairpins and snow are the fast and the
-    slow of it, and no gap showed on them; a circle would hold the car at the limit longer, but the wing's whole
-    range gave 1% of a stage on Titan, whose air is the thickest (`menu-recommend.md`).
+- **THE WING** (`wing`, the course Setup; step 4): the electric car on Titan comes with no aero kit (the kit's Off,
+  `Lesson.setup.key` `wing`; the screen's row steps through the kit's four, Off, Low, Medium and High), and the task
+  is through the school's bend within 50 s with the car's middle on the road all the way (the goal `road`,
+  `judgeRoad`: off the road the lesson is not passed at once, so the bend cannot be cut). The bend (`SCHOOL_BEND` in
+  `proving.ts`, `StageDef.test.bend` in `stage.ts`): 80 m of straight, then 180° to the left at a radius of 100 m
+  (the road's trace eases its curvature in, so 100 to 102.2 m from the centre), and the finish 30 m after it, on
+  gravel, 0.42 km. Driven by a rule that steers at the road 6 m and half a second ahead and holds a speed: with no kit
+  the car keeps to the road at 35.06 km/h at most and finishes in 52.27 s; on the inside line, as a 180° bend at the
+  limit takes a time as the square root of its radius (95 m against 100), about 2.5% less, 51 s, still past the bar.
+  With the kit at Low and Medium it stays on the road flat out, in 48.47 and 48.40 s (the lesson's `par`); at High,
+  whose wing presses the rear more, flat out it runs wide, and held to 40 km/h it finishes in 48.53 s. So the bar
+  leaves about 2.5% each way. The Titan rover, not the lesson's car: 50.58 s with no kit, 46.77 to 47.28 s with it.
+  On Earth every step finishes in 20.95 s. Seen in headless Chrome: not yet (Still to test, `docs/PLAN.md`).
+- **The circle** that found it (measured in Node on 2026-12-15; the scripts were not kept): the highest speed held
+  for 15 s within 3 m of a circle of 60 m and of 40 m on the open ground (`test-open-*`), its centre 80 m from the
+  start, judged from when the car first came onto it at that speed; a bisection to about 0.4 km/h, so most of the
+  differences below are one or two of its steps. On Earth, in the four-wheel-drive, rear-wheel-drive and electric
+  cars on tarmac and gravel, the kit from Off to High moved it 0.7 to 3.2% (Off the slowest every time, and the kit's
+  three steps within 1% of each other), and the differentials 0 to 2.0%. On Titan's gravel the electric car held
+  27.9 km/h on 60 m with no kit and 30.2 to 31.1 with it (22.0 and 23.2 to 23.5 on 40 m); the rover 27.0 and 29.0 to
+  29.6 (22.0 and 22.9 to 23.2). Titan's air is 4.4 times as dense as Earth's, and the downforce at a speed grows with
+  the radius that speed is held on, so the bend has a radius larger than the circle's. An earlier run, the speed
+  ramped up on the circle until the car left it, gave the four-wheel-drive car 88 to 99 km/h on tarmac by the
+  differentials with stock the slowest; held steady, every step held 86.7 km/h, so the ramp's figure is a moment,
+  not a limit.
+- **No lesson, and why** (measured the same way):
+  - The brakes' balance, in a stop from 100 km/h with no anti-lock on the 1.2 km straight, with the pedal held at
+    0.40 to 1.00 in steps of 0.05 and the shortest stop of each balance taken: on tarmac the four-wheel-drive car
+    39.6 m at every step (at 0.65 of the pedal; its axles are coupled, so the balance cannot show), the rear-wheel-
+    drive car 43.9 to 46.3 m (the front's share one step less the shortest, two more the longest) and the electric
+    car 43.2 to 45.0 m; on gravel, where the full pedal was the shortest, all three within 0.5%. Steered to the
+    middle or not, the same. A person's foot on the pedal varies a stop by more than these 2 m, and a pedal eased as
+    the weight moves forward beats any one held, so no bar would be decided by the balance.
+  - The differentials: the circle above.
+  - The ride height and the springs over the jumps: the school's three, in the four-wheel-drive and electric cars on
+    Earth and the electric car on Mars and LHS 1140 b, and the test track's six in the four-wheel-drive car, held to
+    50 to 120 km/h and flat out, one run of each. At each speed the damage and the time of the five settings fell in
+    no order: on the six jumps at 100 km/h stock took 84.4 s with 0.033 of damage and the settings either side 56.9
+    and 70.7 s; flat out from 0.10 to 0.69. Such neighbours, 57 s against 84 s, are one run's chance (a landing that
+    throws the car off the road or not), not the setting. Only on the school's three at 90 km/h did the four-wheel-
+    drive car's damage fall with the height (0.029, 0.017, 0.013, 0.007, 0.003), and at 80 no setting had any and at
+    100 every one too much. The plan's 1.00, 0.16 and 0.05 on the six jumps flat out (2026-12-14) were before the
+    aero kit.
 - Tests: `test/school-courses.test.ts` drives the gearing at each step (the shortest never reaches 200, the other
-  four pass with 5% to spare, nine tenths fails); `test/menu.test.ts` holds the row, its steps and ends, Start's
-  setting, the driver's setup untouched, the reset on opening and the result's way back. With `resolveLesson`
-  ignoring the setting, or Start not giving it, a test failed.
+  four pass with 5% to spare, nine tenths fails) and the wing (with no kit at 30 to 35 km/h past the bar by more than
+  the inside line saves, at 37 km/h and over off the road; with the kit at each step within it with 2.5% to spare;
+  High flat out off the road); `test/proving.test.ts` holds the bend's shape (its radius, the way back, two radii
+  across, level); `test/menu.test.ts` holds the row, its steps and ends, Start's setting, the driver's setup
+  untouched, the reset on opening and the result's way back, for the gearing and the kit. With `resolveLesson`
+  ignoring the setting, Start not giving it, or the finish judged 3 s generously, a test failed.

@@ -6,11 +6,13 @@ import assert from 'node:assert/strict';
 import { FIRST_CHOICE, resolveLesson } from '../src/game/choice.ts';
 import { QUARTER_MILE, createMeter } from '../src/game/measure.ts';
 import { createRace, raceStep, type Race } from '../src/game/race.ts';
-import { judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonOf, lessonsIn, type Lesson, type Verdict } from '../src/game/school.ts';
+import { judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonOf, lessonsIn, type Lesson, type Verdict } from '../src/game/school.ts';
 import { assistOptions } from '../src/game/assists.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { paceTime } from '../src/sim/pace.ts';
 import { generateStage } from '../src/sim/world.ts';
+import { steerLock } from '../src/sim/physics.ts';
+import { roadAt } from '../src/sim/stage.ts';
 import { autopilot, runRace } from './support.ts';
 
 const L = (id: string): Lesson => lessonOf(id)!;
@@ -103,6 +105,36 @@ test('the gearing (the setup): flat out the car comes too short to reach 200 km/
   assert.ok(Math.abs(run(0).figure - l.par!) < 0.01, `the game's figure, ${run(0).figure}`);
   // nine tenths of the throttle tops out short of 200 whatever the gearing
   assert.equal(run(0, 0.9).text, 'Not yet · the car never reached 200 km/h');
+});
+
+test('the wing (the setup) on Titan: with no aero kit no speed both keeps the car on the bend\'s road and comes within the bar; with the kit at each step a driver who holds it does, with 2.5% to spare', () => {
+  const l = L('wing');
+  assert.deepEqual(l.setup, { key: 'wing', start: -1 }); assert.deepEqual(l.goal, { kind: 'road', within: 50 }); assert.equal(l.world, 'titan');
+  // steered at the road 6 m and half a second ahead, as a driver looks, with the throttle holding `kmh` (flat out where
+  // the car does not reach it); judged as the page judges it: off the road at once, else at the finish
+  const run = (setting: number | undefined, kmh: number): Verdict => {
+    const r = resolveLesson(FIRST_CHOICE, l, setting), race = createRace(generateStage(r.def, r.world.land), r.vehicle, r.env, { aids: true, auto: true, ...assistOptions(lessonAssists(l)) }, r.rivalCar);
+    for (let i = 0; i < 120 / STEP; i++) {
+      const c = race.car, v = Math.max(1, c.speedF), q = roadAt(race.st, c.s + 6 + v * 0.5), dx = q.x - c.pos[0], dz = q.z - c.pos[2];
+      const steer = Math.max(-1, Math.min(1, Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz) / steerLock(c, v) * 1.3));
+      raceStep(race, { steer, throttle: race.phase === 'run' ? Math.max(0, Math.min(1, (kmh / 3.6 - c.speed) * 2 + 0.5)) : 0, brake: 0, handbrake: false, analog: true }, STEP);
+      for (const e of race.events) if (e.type === 'finish') return judgeFinish(l, e.time, c.damage, 0);
+      race.events.length = 0;
+      const off = race.phase === 'run' ? judgeRoad(l, c.d, r.def.hw, race.time) : null;
+      if (off) return off;
+    }
+    return judgeFinish(l, Infinity, 0, 0);
+  };
+  // with no kit (as it comes): at 35 km/h and under it keeps to the road, and comes past the bar by more than the
+  // 2.5% that the inside line would save (a bend of 180° at the limit takes a time as the square root of its radius,
+  // and its inside is 95 m from the centre, its middle 100); over it the car leaves the road (measured: 35.06 km/h at most)
+  for (const kmh of [30, 33, 35]) { const v = run(undefined, kmh); assert.ok(!v.passed && v.figure > 50 / Math.sqrt(0.95), `${kmh} km/h: ${v.text}`); }
+  for (const kmh of [37, 40, 50]) assert.match(run(-1, kmh).text, /off the road/, `${kmh} km/h`);
+  // with the kit, on the road all the way and within the bar: at Low and Medium flat out, 48.47 and 48.40 s; at High,
+  // whose wing presses the rear more (vehicle.ts: withKit), flat out runs wide, and held to 40 km/h 48.53 s (measured)
+  for (const [n, kmh] of [[0, 200], [0.5, 200], [1, 40]] as const) { const v = run(n, kmh); assert.ok(v.passed && v.figure < 50 * 0.975, `${n}: ${v.text}`); }
+  assert.match(run(1, 200).text, /off the road/, 'High, flat out');
+  assert.ok(Math.abs(run(0.5, 200).figure - l.par!) < 0.05, `the game's figure, ${run(0.5, 200).figure}`);
 });
 
 test('the stages of the cars and the worlds: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {

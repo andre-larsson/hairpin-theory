@@ -508,7 +508,7 @@ function resultLines(s: MenuState, ctx: MenuContext): Line[] {
     return [
       line({ id: 'retry', label: 'Retry', action: !ctx.verdict!.passed || !after, enter: () => ({ state: s, act: 'restart' }), note: judged.tip }),
       // a lesson of the setup: back to its screen, on its setting
-      ...(judged.setup ? [line({ id: 'setting', label: `Change the ${tuneRowOf(FIRST_CHOICE, judged.setup.key).label}`, enter: () => open(toSchool(s, judged.id).state, 'lesson', 'setting'), note: '' })] : []),
+      ...(judged.setup ? [line({ id: 'setting', label: `Change the ${settingSteps(judged).label.toLowerCase()}`, enter: () => open(toSchool(s, judged.id).state, 'lesson', 'setting'), note: '' })] : []),
       // the next lesson's screen, with what it asks, over the list (since 2026-12-14; until then it drove at once)
       ...(after ? [line({ id: 'next', label: 'Next lesson', value: after.name, action: ctx.verdict!.passed, enter: () => open(toSchool(s, after.id).state, 'lesson', 'start'), note: after.task })] : []),
       line({ id: 'school', label: 'Driving school', enter: () => toSchool(s, judged.id), note: '' }),
@@ -986,22 +986,31 @@ const JUDGED: Record<Lesson['goal']['kind'], string> = {
   box: 'The clock runs from GO until the car stands still with all of it inside the lime box. Past the box, the lesson is not passed.',
   whole: 'The clock runs from GO to the finish, and the car must come through in one piece.',
   pace: 'The clock runs from GO to the finish.',
+  road: "The clock runs from GO to the finish, and the car's middle must stay on the road all the way: off it, the lesson is not passed.",
 };
 /** A lesson's screen: what it asks, how it is judged and a tip, its bar and its best; Start lesson drives it. */
 /** The one setting that a lesson of the setup opens, as it is now: the driver's, or the lesson's start. */
 const settingOf = (s: MenuState, q: Lesson): number | undefined => q.setup ? s.setting ?? q.setup.start : undefined;
-/** The row of the setup that names that setting (choice.ts: tuneRowOf), and the name of its step now. */
+/** The setting that a lesson of the setup opens, as the setup's screen names it, and its steps: the setup's five
+ *  (choice.ts: tuneRowOf), or the aero kit's four (KIT_STEPS). */
+function settingSteps(q: Lesson): { label: string; steps: readonly { at: number; name: string }[] } {
+  const key = q.setup?.key ?? 'gearing';
+  if (key === 'wing') return { label: 'Aero kit', steps: KIT_STEPS.map(([name, at]) => ({ at, name })) };
+  const row = tuneRowOf(FIRST_CHOICE, key);
+  return { label: row.label[0]!.toUpperCase() + row.label.slice(1), steps: row.items.map((x, i) => ({ at: i - TUNE_MOST, name: x.name })) };
+}
+/** The setting's name and the name of its step now. */
 function settingWords(s: MenuState, q: Lesson): { label: string; value: string } | null {
   if (!q.setup) return null;
-  const row = tuneRowOf(FIRST_CHOICE, q.setup.key);
-  return { label: row.label[0]!.toUpperCase() + row.label.slice(1), value: row.items[settingOf(s, q)! + TUNE_MOST]?.name ?? '' };
+  const { label, steps } = settingSteps(q), now = settingOf(s, q);
+  return { label, value: steps.find(x => x.at === now)?.name ?? '' };
 }
 function lessonLines(s: MenuState): Line[] {
   const q = briefOf(s), set = settingOf(s, q), words = settingWords(s, q);
   return [
     // a lesson of the setup: its one setting, ← → to change it (step 3 of AR)
-    ...(q.setup && words ? [line({ id: 'setting', label: words.label, value: words.value, step: dir => { const n = set! + dir; return Math.abs(n) > TUNE_MOST ? null : { ...s, setting: n }; },
-      note: `The car comes with the ${words.label.toLowerCase()} set to ${tuneRowOf(FIRST_CHOICE, q.setup.key).items[q.setup.start + TUNE_MOST]!.name.toLowerCase()}; set it here before you start. The rest of the setup is as built.` })] : []),
+    ...(q.setup && words ? [line({ id: 'setting', label: words.label, value: words.value, step: dir => { const { steps } = settingSteps(q), to = steps[steps.findIndex(x => x.at === set) + dir]; return to ? { ...s, setting: to.at } : null; },
+      note: `The car comes with the ${words.label.toLowerCase()} set to ${(settingSteps(q).steps.find(x => x.at === q.setup!.start)?.name ?? '').toLowerCase()}; set it here before you start. The rest of the setup is as built.` })] : []),
     line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id, ...(set !== undefined ? { setting: set } : {}) }), note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),
   ];

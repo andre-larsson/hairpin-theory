@@ -33,8 +33,10 @@ export interface StageDef {
   short?: StageDef;
   /** A test track (game/proving.ts), in place of a layout of corners: one straight road on flat ground, with no ditch,
    *  bank or hills. `crests`: its jumps, each `at` m past the start line, `h` m high and `w` m to each side. `open`:
-   *  the ground to each side is the road's too, flat and bare for `open` m, to drive where the driver likes. */
-  test?: { crests?: { at: number; h: number; w: number }[]; open?: number };
+   *  the ground to each side is the road's too, flat and bare for `open` m, to drive where the driver likes. `bend`: one
+   *  bend of `ang` degrees at a constant radius `rad` m, from `at` m past the start line, to the left (`dir` −1) or the
+   *  right (1); straight before and after it. */
+  test?: { crests?: { at: number; h: number; w: number }[]; open?: number; bend?: { at: number; rad: number; ang: number; dir: -1 | 1 } };
   /** The share of this stage that its sprint is, in place of SPRINT.share: for a stage whose sprint would end before
    *  what the stage is named for. Read by sprintOf only. */
   sprint?: number;
@@ -625,10 +627,18 @@ const CORNER = [
  *  the finish is DOME_RUN_OFF. */
 const LEAD_IN = 40, RUN_OFF = 170;
 
-/** A test track's layout: one straight, from the lead-in to the end of the run-off. */
+/** A test track's layout: one straight, from the lead-in to the end of the run-off; or, with a bend (StageDef.test),
+ *  the straight, the bend, and the straight on to the end of the run-off. The bend's severity is the corners' table's
+ *  nearest to its radius, for its call. */
 function layoutStraight(def: StageDef): Layout {
-  const startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF;
-  return { segs: [{ type: 's', len: total, s0: 0, s1: total }], total, startS, finishS };
+  const startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF, b = def.test?.bend;
+  if (!b) return { segs: [{ type: 's', len: total, s0: 0, s1: total }], total, startS, finishS };
+  const s0 = startS + b.at, len = b.ang * DEG * b.rad, s1 = s0 + len;
+  const sev = CORNER.reduce((best, c, i) => Math.abs(c.r - b.rad) < Math.abs(CORNER[best]!.r - b.rad) ? i : best, 0);
+  return {
+    segs: [{ type: 's', len: s0, s0: 0, s1: s0 }, { type: 'c', sev, dir: b.dir, ang: b.ang * DEG, rad: b.rad, k0: 1, k1: 1, shape: '', len, s0, s1 }, { type: 's', len: total - s1, s0: s1, s1: total }],
+    total, startS, finishS,
+  };
 }
 
 function layoutStage(def: StageDef, seed: number): Layout {

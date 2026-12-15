@@ -317,7 +317,9 @@ Since 2026-12-14 (`docs/PLAN.md`, V, the user asked for more things beside the s
   posts or more to a run. On snow, marker poles at both edges every 25 m, 0.6 m out, orange with a black tip, 1.6 m
   high. Nothing on the other worlds (the user's choice: they stay barren; Y), nor on Earth with no air, on a test
   track or on a course on a landform. The digits and the chevron are in the signs' texture (`textures.ts`, under the
-  tape).
+  tape). The one exception (2026-12-15): the school's bend (`StageDef.test.bend`, `game.md`, The setup) has the same
+  poles at both edges every 10 m along it, from 20 m before to 20 m after, on every world and nothing else, as THE WING
+  is judged by the road and on Titan the road is hard to tell from the ground; they are no obstacle, as on snow.
 - Every number is chosen. A low-voltage line spans about 40 to 60 m (from memory). Of marker poles, a web search
   found only makers' pages, which sell them from 0.8 to 1.5 m long and more, in yellow, orange or yellow and black,
   with reflective tape; no road authority's spacing was found, so 25 m is chosen.

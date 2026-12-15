@@ -53,6 +53,11 @@ export const SCHOOL_STRIP_KM = 0.3;
  *  0.7 km. Chosen; a car leaves the ground over each at w / π · √(2 g / h): on Earth 19, 14 and 11 m/s. */
 export const SCHOOL_JUMPS: readonly { at: number; h: number; w: number }[] = [{ at: 180, h: 0.8, w: 12 }, { at: 360, h: 1.4, w: 12 }, { at: 540, h: 2.2, w: 12 }];
 const SCHOOL_JUMPS_KM = 0.7;
+/** The school's bend (step 4 of AR: a track that turns): straight for `at` m from the start line, then one bend to the
+ *  left of 180° at a radius of `rad` m, and the finish `after` m past its end. Chosen: a radius that the electric car on
+ *  Titan takes at about 40 km/h with no aero kit, under its top speed there with the kit (school.ts: THE WING). */
+export const SCHOOL_BEND = { at: 80, rad: 100, ang: 180, dir: -1, after: 30 } as const;
+const BEND_KM = (SCHOOL_BEND.at + SCHOOL_BEND.ang * Math.PI / 180 * SCHOOL_BEND.rad + SCHOOL_BEND.after) / 1000;
 
 /** The first part of a stage, as its sprint is with another share (stage.ts: sprintOf), under an id and a name of its
  *  own: `km` is its nominal length, and its finish moves to the nearest straight as a sprint's does. */
@@ -70,6 +75,7 @@ function hairpins(): StageDef {
 export const SCHOOL_TRACKS: readonly StageDef[] = [
   ...(['tarmac', 'gravel'] as const).map(s => ({ ...testStage('strip', s), id: `school-strip-${s}`, km: SCHOOL_STRIP_KM })),
   { ...testStage('jumps', 'gravel'), id: 'school-jumps-gravel', km: SCHOOL_JUMPS_KM, test: { crests: SCHOOL_JUMPS.map(j => ({ ...j })) } },
+  { ...testStage('strip', 'gravel'), id: 'school-bend-gravel', name: 'BEND', km: BEND_KM, test: { bend: { at: SCHOOL_BEND.at, rad: SCHOOL_BEND.rad, ang: SCHOOL_BEND.ang, dir: SCHOOL_BEND.dir } } },
   // NORTH CUT's first 0.96 km and FROST LINE's first 0.75 km, as their finishes stand on a straight
   firstPart('school-corners', 'north-cut', 1), hairpins(), firstPart('school-snow', 'frost-line', 0.8),
 ];

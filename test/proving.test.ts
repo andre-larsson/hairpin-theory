@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST_CHOICE, choiceOf, paramsOf, resolve } from '../src/game/choice.ts';
-import { JUMPS, OPEN_HALF, TEST_GROUNDS, TEST_KINDS, testStage } from '../src/game/proving.ts';
+import { JUMPS, OPEN_HALF, SCHOOL_BEND, SCHOOL_TRACKS, TEST_GROUNDS, TEST_KINDS, testStage } from '../src/game/proving.ts';
 import { ROAM_EDGE, createRace, raceStep } from '../src/game/race.ts';
 import { EARTH, MOON, WORLDS } from '../src/sim/environment.ts';
 import type { Input } from '../src/sim/physics.ts';
-import { DS, ZONE_OFF, ZONE_ROAD, groundAt, liftSpeed, roadAt, type Ground } from '../src/sim/stage.ts';
+import { DS, ZONE_OFF, ZONE_ROAD, groundAt, liftSpeed, projectStage, roadAt, type Ground, type Projection } from '../src/sim/stage.ts';
+import { EARTH_LAND, TITAN_LAND } from '../src/sim/land.ts';
 import { ELECTRIC, RALLY_CAR } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 
@@ -100,4 +101,31 @@ test('a choice names a test track with ?test= and its surface with ?ground=; it 
   assert.equal(resolve({ ...FIRST_CHOICE, test: 'strip', rally: 'forest-hills' }).def.test, undefined);
   // on a world with no snow, the snow strip is on what that world has
   assert.notEqual(resolve({ ...FIRST_CHOICE, test: 'strip', ground: 'snow', world: 'moon', car: 'electric' }).onLand.surface, 'snow');
+});
+
+test('the school\'s bend: straight, then 180° to the left at a radius of 100 m, level, and the finish past its end', () => {
+  const def = SCHOOL_TRACKS.find(d => d.id === 'school-bend-gravel')!, st = generateStage(def), b = SCHOOL_BEND;
+  assert.equal(def.surface, 'gravel'); assert.equal(st.segs.length, 3);
+  const s0 = st.startS + b.at, s1 = s0 + Math.PI * b.rad;
+  assert.ok(Math.abs(st.finishS - (s1 + b.after)) < 1e-9, `${st.finishS}`);
+  // the bend's centre: 100 m to the left of the road where the bend begins (left of the way, by the tangent turned).
+  // The road's trace eases a corner's curvature in and out (stage.ts), so the bend is a little wider at its middle:
+  // 100 to 102.2 m from that centre, measured; held here to within 3% of its radius
+  const q0 = roadAt(st, s0), cx = q0.x + q0.tz * b.rad, cz = q0.z - q0.tx * b.rad;
+  for (let s = s0; s <= s1; s += 5) { const r = Math.hypot(roadAt(st, s).x - cx, roadAt(st, s).z - cz); assert.ok(r > b.rad - 0.5 && r < b.rad * 1.03, `${s - s0} m into the bend: ${r} m from its centre`); }
+  // past it the road goes back the way it came, two radii to the left of where it was
+  const q1 = roadAt(st, s1 + 20), q00 = roadAt(st, s0 - 20);
+  assert.ok(Math.abs(q1.tx + q00.tx) < 5e-3 && Math.abs(q1.tz + q00.tz) < 5e-3, `the way back: ${q1.tx}, ${q1.tz}`);      // (to 0.002, the trace's own error)
+  const across = Math.abs((q1.x - q00.x) * q00.tz - (q1.z - q00.z) * q00.tx);
+  assert.ok(across > 2 * b.rad - 1 && across < 2 * b.rad * 1.03, `two radii across: ${across}`);
+  for (let i = 0; i < st.n; i++) assert.ok(Math.abs(st.py[i]! - st.py[0]!) < 1e-6, `level: ${st.py[i]} at ${i * DS} m`);
+  // poles at each edge of the road along the bend, from 20 m before it to 20 m after, every 10 m, on Earth and on Titan
+  // (where the road is hard to tell from the ground), 0.6 m beside the edge; nothing to hit
+  for (const land of [EARTH_LAND, TITAN_LAND]) {
+    const on = generateStage(def, land), poles = on.roadside.filter(t => t.kind === 'snowpole'), p = { i: -1, t: 0, d: 0, s: 0 } as Projection;
+    assert.equal(poles.length, 2 * (Math.floor((Math.PI * b.rad + 40) / 10) + 1), land.id); assert.equal(on.roadside.length, poles.length, 'nothing else');
+    for (const t of poles) { projectStage(on, t.x, t.z, -1, p); assert.ok(Math.abs(Math.abs(p.d) - (def.hw + 0.6)) < 0.05, `${land.id}: a pole ${p.d} m from the middle`); }
+    assert.equal(poles.filter(t => projectStage(on, t.x, t.z, -1, p).d > 0).length, poles.length / 2, 'as many on each side');
+    assert.equal(on.obst.list.length, 4 * 3, 'two posts at each gate, and nothing more');
+  }
 });

@@ -25,9 +25,9 @@ const raceOf = (l: Lesson): Race => { const r = resolveLesson(FIRST_CHOICE, l); 
 test('the lessons: each on a track that is there, on its world in its car as built, whatever the driver has chosen; by course', () => {
   // the basics, then the cars (a task of the basics in each other car, and the snow in four), then the worlds (the box
   // and the corners on five, the jumps on three: docs/notes/game.md)
-  // and the setup, one lesson (the only setting with a gap: docs/notes/game.md, The setup)
-  assert.deepEqual(SCHOOL_GROUPS.map(g => [g.id, lessonsIn(g.id).length]), [['basics', 7], ['cars', 7], ['worlds', 13], ['setup', 1]]);
-  assert.equal(LESSONS.length, 28); assert.equal(new Set(LESSONS.map(l => l.id)).size, 28); assert.equal(new Set(LESSONS.map(lessonKey)).size, 28);
+  // and the setup, two lessons (the settings with a gap: docs/notes/game.md, The setup)
+  assert.deepEqual(SCHOOL_GROUPS.map(g => [g.id, lessonsIn(g.id).length]), [['basics', 7], ['cars', 7], ['worlds', 13], ['setup', 2]]);
+  assert.equal(LESSONS.length, 29); assert.equal(new Set(LESSONS.map(l => l.id)).size, 29); assert.equal(new Set(LESSONS.map(lessonKey)).size, 29);
   assert.deepEqual(LESSONS.map(groupOf), SCHOOL_GROUPS.flatMap(g => lessonsIn(g.id).map(() => g.id)), 'each course in one piece, in order');
   assert.deepEqual(lessonsIn('worlds').filter(l => l.goal.kind === 'whole').map(l => l.world), ['earth', 'mars', 'lhs1140b']);
   for (const w of WORLDS) assert.deepEqual(lessonsIn('worlds').filter(l => l.world === w.id).map(l => l.goal.kind).filter(k => k !== 'whole'), ['box', 'pace'], w.id);
@@ -38,9 +38,13 @@ test('the lessons: each on a track that is there, on its world in its car as bui
     assert.equal(r.choice, other, l.id); assert.equal(r.home.id, world, l.id); assert.equal(r.env.id, world, l.id); assert.equal(r.base.id, l.car ?? 'rally-car', l.id);
     assert.equal(r.conditions.weather, 'clear', l.id); assert.equal(r.conditions.hour, 'day', l.id);
     // as built, and built for its world's gravity as the first choice is
-    assert.equal(r.vehicle.wing?.cl, KIT_BUILT * WING_KIT.clMax, 'the aero kit as built'); assert.ok(r.vehicle.floor && r.vehicle.cdA > 0, 'no lab');
+    // (THE WING's car comes with no kit: no wing and no floor)
+    if (l.setup?.key === 'wing') assert.ok(!r.vehicle.wing && !r.vehicle.floor, 'no aero kit');
+    else { assert.equal(r.vehicle.wing?.cl, KIT_BUILT * WING_KIT.clMax, 'the aero kit as built'); assert.ok(r.vehicle.floor, 'its floor'); }
+    assert.ok(r.vehicle.cdA > 0, 'no lab');
     // (a lesson of the setup with its one setting as it comes)
-    assert.deepEqual(r.vehicle, withTune(setUpFor(withKit(r.base, KIT_BUILT), r.env.gravity), { ...AS_BUILT, ...(l.setup ? { [l.setup.key]: l.setup.start } : {}) }), l.id);
+    const kit = l.setup?.key === 'wing' ? l.setup.start : KIT_BUILT, tune = l.setup && l.setup.key !== 'wing' ? { [l.setup.key]: l.setup.start } : {};
+    assert.deepEqual(r.vehicle, withTune(setUpFor(withKit(r.base, kit), r.env.gravity), { ...AS_BUILT, ...tune }), l.id);
     assert.equal(!!l.setup, groupOf(l) === 'setup', l.id);
     assert.equal(r.def.id, (l.leg.course) + (l.leg.short ? '-sprint' : ''), l.id); assert.ok(r.def.km < 2.7, `${l.id}: ${r.def.km} km`);
     assert.ok(l.task.length > 15 && l.tip.length > 40 && l.name === l.name.toUpperCase(), l.id);

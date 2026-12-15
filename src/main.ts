@@ -72,7 +72,7 @@ import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { ANTILAG_IN_SETUP, ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist, type Assists } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
-import { ASSISTS_FIXED, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { ASSISTS_FIXED, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
 import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
 import { loadLast, saveLast } from './game/last.ts';
@@ -444,7 +444,8 @@ function boot(query: URLSearchParams): void {
    *  Esc where it was put away. */
   const showResult = (focus = 'retry'): void => {
     from = null;
-    menuState = { ...openMenu(run.choice, false, false, prefs, 'result'), focus };
+    // (a lesson of the setup's result goes back to its screen on the setting that this run had)
+    menuState = { ...openMenu(run.choice, false, false, prefs, 'result'), focus, ...(lesson?.setup && lessonSetting !== undefined ? { setting: lessonSetting } : {}) };
     enter('menu');
   };
   const openRally = (kind: RallyKind, again = false): void => {
@@ -722,6 +723,8 @@ function boot(query: URLSearchParams): void {
       if (v) judge(v); else if (!lesson || !judged) say(measureText(m), 4);
     }
     // the lesson of the box: judged when the car is at rest in it, or past it
+    // the lesson of the bend: judged as soon as the car's middle leaves the road
+    if (lesson?.goal.kind === 'road' && !judged && race.phase === 'run') { const v = judgeRoad(lesson, race.car.d, run.def.hw, raceTime(race)); if (v) judge(v); }
     if (lesson?.goal.kind === 'box' && !judged && race.phase === 'run') {
       const v = judgeBox(lesson, race.car.s - race.st.startS, run.vehicle.bumperStep + run.vehicle.bumperR, race.car.speed, raceTime(race));
       if (v) judge(v);
@@ -865,7 +868,7 @@ function boot(query: URLSearchParams): void {
     // on a test track, what was measured in this run
     measures: () => measured,
     // the lesson of the driving school that is driven, and its verdict once this run has one
-    lesson: () => lesson ? { id: lesson.id, judged, verdict: judged ? verdictText : '' } : null,
+    lesson: () => lesson ? { id: lesson.id, judged, verdict: judged ? verdictText : '', ...(lesson.setup ? { setting: lessonSetting ?? lesson.setup.start } : {}) } : null,
     // what the gamepad's motors were last asked for
     rumble: () => lastRumble, fov: () => view.fov(), car: () => race.car, race: () => race, replay: () => replay && { tick: replay.tick, last: replay.last, stopped: replayPaused }, ghost: () => !!ghost,
     menu: () => screen && drawn ? menuData(drawn) : null,

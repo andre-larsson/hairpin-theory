@@ -853,7 +853,7 @@ test('a lesson\'s result: Next lesson is the next in its course, and after a cou
 test('a lesson of the setup: its screen opens the one setting, as it comes; ← → change it, Start drives it so, and its result goes back to it (step 3 of AR)', () => {
   const list = tile(openMenu(FIRST_CHOICE, false), 'school');
   let s = pressMenu({ ...list, focus: 'gearing' }, 'enter', idle).state, v = screen(s);
-  assert.equal(v.id, 'lesson'); assert.equal(v.sub, 'Setup · lesson 1 of 1');
+  assert.equal(v.id, 'lesson'); assert.equal(v.sub, 'Setup · lesson 1 of 2');
   assert.deepEqual(v.rows.map(r => r.id), ['setting', 'start', 'lessons']); assert.equal(v.rows[v.focus]!.id, 'start');
   assert.equal(v.rows[0]!.label, 'Gearing'); assert.equal(v.rows[0]!.value, 'Shortest'); assert.match(screen({ ...s, focus: 'setting' }).card.note, /comes with the gearing set to shortest/);
   assert.deepEqual(v.card.facts.at(-1), { label: 'Gearing', value: 'Shortest' });
@@ -870,9 +870,26 @@ test('a lesson of the setup: its screen opens the one setting, as it comes; ← 
   assert.deepEqual(screen(plain.state).rows.map(r => r.id), ['start', 'lessons']); assert.equal(pressMenu(plain.state, 'enter', idle).setting, undefined);
   // its result: Change the gearing, back to its screen on the setting, as it was set
   const result = screen({ ...s, screen: 'result', opened: [] }, { ...busy, verdict: { lesson: 'gearing', passed: false, text: 'Not yet', figure: Infinity } });
-  assert.deepEqual(result.rows.map(r => r.id), ['retry', 'setting', 'school', 'home']); assert.equal(result.rows[1]!.label, 'Change the gearing');
+  assert.deepEqual(result.rows.map(r => r.id), ['retry', 'setting', 'next', 'school', 'home']); assert.equal(result.rows[1]!.label, 'Change the gearing');
   const back = pressMenu({ ...s, screen: 'result', opened: [], focus: 'setting' }, 'enter', { ...busy, verdict: { lesson: 'gearing', passed: false, text: 'Not yet', figure: Infinity } }).state;
   assert.equal(back.screen, 'lesson'); assert.equal(back.focus, 'setting'); assert.equal(screen(back).rows[0]!.value, 'Stock');
+});
+
+test('THE WING: its one setting is the aero kit, in its four steps from Off; Start drives it so, and its result goes back to it (step 4 of AR)', () => {
+  const list = tile(openMenu(FIRST_CHOICE, false), 'school');
+  let s = pressMenu({ ...list, focus: 'wing' }, 'enter', idle).state, v = screen(s);
+  assert.equal(v.sub, 'Setup · lesson 2 of 2'); assert.equal(v.rows[0]!.label, 'Aero kit'); assert.equal(v.rows[0]!.value, 'Off');
+  assert.match(screen({ ...s, focus: 'setting' }).card.note, /comes with the aero kit set to off/);
+  assert.match(v.card.lines[1]!, /middle must stay on the road/);
+  s = { ...s, focus: 'setting' };
+  assert.equal(pressMenu(s, 'left', idle).state.setting, undefined, 'nothing before Off');
+  const steps = [1, 2, 3].map(n => keys(s, Array(n).fill('right')).s);
+  assert.deepEqual(steps.map(x => [x.setting, screen(x).rows[0]!.value]), [[0, 'Low'], [0.5, 'Medium'], [1, 'High']]);
+  assert.equal(pressMenu(steps[2]!, 'right', idle).state.setting, 1, 'nothing past High');
+  const go = pressMenu({ ...steps[1]!, focus: 'start' }, 'enter', idle);
+  assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'wing'); assert.equal(go.setting, 0.5);
+  const verdict = { lesson: 'wing', passed: false, text: 'Not yet', figure: Infinity };
+  assert.equal(screen({ ...steps[1]!, screen: 'result', opened: [] }, { ...busy, verdict }).rows[1]!.label, 'Change the aero kit');
 });
 
 test('a lesson\'s result beside the lesson it repeats: the driver\'s best there, or the game\'s own; the snow in five cars side by side (step 2 of AR)', () => {

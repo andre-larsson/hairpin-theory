@@ -30,7 +30,9 @@ export type Goal =
   /** To the finish within so many seconds, with no more damage than this. */
   | { kind: 'whole'; within: number; damage: number }
   /** To the finish within the time of the car's pace over the stage (pace.ts) divided by this share. */
-  | { kind: 'pace'; share: number };
+  | { kind: 'pace'; share: number }
+  /** To the finish within so many seconds, with the car's middle on the road all the way: a bend is not to be cut. */
+  | { kind: 'road'; within: number };
 
 /** The school's courses: the lessons go by course on its screen, and a lesson's Next lesson stays within its own. */
 export type SchoolGroup = 'basics' | 'cars' | 'worlds' | 'setup';
@@ -52,8 +54,9 @@ export interface Lesson {
   /** The world it is driven on, by id (environment.ts: WORLDS), where it is not Earth; in clear weather by day. */
   world?: string;
   /** A setting of the setup that the car comes with set badly on purpose, and that the lesson's screen opens for the
-   *  driver to change (`start`, in the setup's steps: vehicle.ts, TUNE_STEP); the rest is as built. */
-  setup?: { key: keyof Tune; start: number };
+   *  driver to change (`start`, in the setup's steps: vehicle.ts, TUNE_STEP; for the wing, the aero kit's setting as
+   *  the choice has it: −1 for none, 0 to 1 its wing, choice.ts: KIT_STEPS); the rest is as built. */
+  setup?: { key: keyof Tune | 'wing'; start: number };
   /** The assists it is driven with, where they are not the three at Standard and no anti-lag (lessonAssists). */
   assists?: Partial<Assists>;
   /** The lesson it repeats with one thing changed, whose figure its result shows beside its own (comparedWith). */
@@ -131,14 +134,23 @@ const WORLD_LESSONS: readonly Lesson[] = ([
 // The setup (2026-12-15, step 3 of AR): the car comes with one setting set badly, which the lesson's screen opens, and
 // the bar is passed only with a setting that suits. The gearing is the one setting of the plan's with a gap: in the
 // four-wheel-drive car flat out on the 1.2 km straight the shortest gearing tops out at 193 km/h in top gear, and every
-// longer one reaches 200 km/h, in 21.9 to 22.4 s. The ride height and the springs over the jumps made no gap (on Earth,
-// Mars and LHS 1140 b, held to each speed, the damage and the time of the five settings differed by little and in no
-// order), nor did the brakes' balance, the differentials and the wing on the school's corners, hairpins and snow
-// (docs/notes/game.md, The setup).
+// longer one reaches 200 km/h, in 21.9 to 22.4 s. Of the other settings only the aero kit made a gap, on Titan (THE WING,
+// below), measured on the task a lesson would use: the ride height and the springs over the jumps (the damage and the
+// time of the five settings in no order), the brakes' balance in a stop with no anti-lock at the best pedal (39.6 m at
+// every step in the four-wheel-drive car, 43.2 to 46.3 m in the others), and the differentials at the limit on a circle
+// on the open ground (0 to 2%) (docs/notes/game.md, The setup).
 const SETUP_LESSONS: readonly Lesson[] = [
   { id: 'gearing', group: 'setup', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 21.92,
     task: 'The car comes with its shortest gearing. Set the gearing here, then from rest to 200 km/h within 24 seconds.',
     tip: 'Short gears pull hard and run out of revs: in the shortest, top gear ends at 193 km/h. A longer gearing gives up a little pull for the speed.' },
+  // The wing (2026-12-15, step 4 of AR): Titan's air, four times as dense as Earth's, is where the aero kit makes a gap.
+  // The electric car on the school's bend (proving.ts: SCHOOL_BEND), its middle on the road (a bend cut is not taken):
+  // with no kit it must slow to about 35 km/h to stay on the road and finishes in 52.3 s at best, where on the inside
+  // line, as a 180° bend at the limit takes a time as the square root of its radius, about 2.5% less, 51 s; with the kit
+  // at any step it stays on the road flat out, in 48.4 to 48.5 s. The bar between them (docs/notes/game.md, The setup).
+  { id: 'wing', group: 'setup', name: 'THE WING', car: 'electric', world: 'titan', setup: { key: 'wing', start: -1 }, leg: { course: 'school-bend-gravel' }, goal: { kind: 'road', within: 50 }, par: 48.4,
+    task: 'On Titan the car comes with no aero kit. Set the wing here, then through the bend within 50 seconds, on the road all the way.',
+    tip: "Titan's air is four times as dense as Earth's: the wing presses the car onto its tyres as it goes faster. With no kit the car must slow to about 35 km/h to stay on the road through the bend." },
 ];
 
 // Until 2026-12-14 the first two were THE START, 0 to 100 km/h in 6 s, and BRAKING, from 100 km/h to rest in 42 m;
@@ -194,7 +206,7 @@ export const barOf = (l: Lesson, pace: number): number => l.goal.kind === 'pace'
 /** A figure of a lesson, written: "5.2 s", "38.9 m", "1:52.4". */
 export function figureText(l: Lesson, x: number): string {
   if (l.goal.kind === 'stop') return x.toFixed(1) + ' m';
-  if (l.goal.kind === 'sprint' || l.goal.kind === 'distance' || l.goal.kind === 'box') return x.toFixed(1) + ' s';
+  if (l.goal.kind === 'sprint' || l.goal.kind === 'distance' || l.goal.kind === 'box' || l.goal.kind === 'road') return x.toFixed(1) + ' s';
   const m = Math.floor(x / 60), s = x - m * 60;
   return `${m}:${s < 9.95 ? '0' : ''}${s.toFixed(1)}`;
 }
@@ -222,12 +234,19 @@ export function judgeBox(l: Lesson, s: number, half: number, speed: number, time
   return null;
 }
 
+/** A lesson that keeps to the road, a tick: the verdict once the car's middle is more than the road's half-width `hw`
+ *  from the road's middle (`d`, m); none while it is on the road. */
+export function judgeRoad(l: Lesson, d: number, hw: number, time: number): Verdict | null {
+  const g = l.goal;
+  return g.kind === 'road' && Math.abs(d) > hw ? verdict(l, time, g.within, false, 'off the road: keep the car on it through the bend') : null;
+}
+
 /** The run's finish: the verdict, if the lesson is judged there. `time` with its penalties, `damage` the car's, `pace`
  *  the time of the car's pace over the stage. A lesson that is judged by a figure and reached the finish without it
  *  has not been passed. */
 export function judgeFinish(l: Lesson, time: number, damage: number, pace: number): Verdict {
   const g = l.goal, bar = barOf(l, pace);
   if (g.kind === 'whole') return damage > g.damage ? verdict(l, time, bar, false, 'the car is too bent: land more gently') : verdict(l, time, bar, time <= bar);
-  if (g.kind === 'pace') return verdict(l, time, bar, time <= bar);
+  if (g.kind === 'pace' || g.kind === 'road') return verdict(l, time, bar, time <= bar);
   return { passed: false, figure: Infinity, text: g.kind === 'stop' ? 'Not yet · stop from 100 km/h before the finish' : g.kind === 'box' ? 'Not yet · stop in the box, before the finish' : g.kind === 'sprint' ? `Not yet · the car never reached ${g.to} km/h` : 'Not yet · start from rest, flat out' };
 }

@@ -128,8 +128,9 @@ were the decisions. AV, AZ, AL, BA and AR are done since 2026-12-15 (under Done)
   feedback on it of 2026-12-14 is AQ, and the school's extension AR. Chosen without the user in AR (2026-12-15): the
   courses' names, the lessons' names, words and order; the rear-wheel-drive start on tarmac (flat out is quickest on
   gravel); the worlds' box on gravel; no jumps on the Moon and Titan; the comparison's rows ("the game's" figure, the
-  pace); one lesson in Setup, the gearing in the four-wheel-drive car, as it is the only setting with a gap; and no
-  track that turns.
+  pace); two lessons in Setup, as the only settings with a gap: the gearing in the four-wheel-drive car, and the aero
+  kit on Titan in the electric car; the track that turns as one bend of 180° at a radius of 100 m, its bar of 50 s
+  about 2.5% each way from the best with no kit and with it, and its rule that the car's middle stays on the road.
 
 ## Still to test
 
@@ -149,7 +150,9 @@ were the decisions. AV, AZ, AL, BA and AR are done since 2026-12-15 (under Done)
   Low, Medium and High in play, and its look (AV); the fan car in play (AZ); the four cars made for one world in
   play, and their look (AL); the spring tyres' look on the Moon and Titan, and a rally driven long enough to see the
   treads' wear on the HUD (BA); the school's new lessons driven by hand, whether their bars suit a person, and the
-  gearing lesson's row with a gamepad (AR).
+  gearing lesson's row with a gamepad (AR); a pass of THE GEARING and a run of THE WING in the page: the autopilot
+  tops out at 166 km/h on the straight, so `?lesson=gearing&auto=1` cannot pass at any setting, and the bend has not
+  been driven in the page (AR).
 
 ## Done
 
@@ -242,11 +245,14 @@ choice was made without the user and is listed under Decisions for the user.
   the electric car: the box and NORTH CUT's first kilometre on each world, and the jumps on Earth, Mars and LHS 1140 b
   (on the Moon and Titan no speed the car reaches over them hurts it, so there was nothing to choose). Setup: THE
   GEARING, the car with its shortest gearing, which never reaches 200 km/h, and a row on the lesson's screen to set
-  it. A lesson names its car and its world; its result has its figure beside the lesson it repeats, the driver's
+  it; THE WING, the electric car on Titan with no aero kit on a bend of 180° (step 4's track that turns), where with no
+  kit it must slow to 35 km/h to stay on the road and misses the bar, and with the kit it passes. A lesson names its
+  car and its world; its result has its figure beside the lesson it repeats, the driver's
   best there or the game's own, and the snow in five cars side by side. Every bar was measured again, as the plan's
-  table of 2026-12-14 predates the kit, the wear and the springs. The ride height, the springs, the brakes' balance,
-  the differentials and the wing made no gap between their settings, so they have no lesson, and the track that turns
-  was not built (`game.md`, Courses: the cars and the worlds; A lesson's result beside the one it repeats; The setup).
+  table of 2026-12-14 predates the kit, the wear and the springs. The ride height, the springs, the brakes' balance
+  and the differentials made no gap between their settings, measured on the tasks a lesson would use (a stop with no
+  anti-lock at every pedal, the jumps, a circle on the open ground), nor the wing on Earth, so they have no lesson
+  (`game.md`, Courses: the cars and the worlds; A lesson's result beside the one it repeats; The setup).
   As the plan had it:
   - **AR.** The driving school extended to the cars, the worlds and the setup [look]: the user asked on 2026-12-14,
     "Could we add more variations in type of vehicles/worlds and setups, to teach the driver the differences?", and
@@ -256,10 +262,12 @@ choice was made without the user and is listed under Decisions for the user.
     car as built (`resolveLesson`). In steps, each a commit; AQ comes first, as its short tracks are what these lessons
     are driven on.
     Done on 2026-12-15 (`game.md`: Courses: the cars and the worlds; A lesson's result beside the one it repeats; The
-    setup): steps 1 to 3, and step 4 measured and not built, for the reason there. Step 3 has one lesson, THE GEARING:
-    the ride height and the springs over the jumps made no gap between the settings, and step 4's brakes' balance,
-    differentials and wing made none on the school's corners, hairpins and snow (under 0.5%, and 1.6% for the wing's
-    whole range).
+    setup): steps 1 to 4. Step 3 has one lesson, THE GEARING: the ride height and the springs over the school's three
+    jumps and the test track's six made no gap between the settings. Step 4 has one, THE WING on Titan, on one bend
+    of 180°: on a circle of 40 and 60 m on the open ground the aero kit moved the speed held 0.7 to 3.2% on Earth and
+    7 to 12% on Titan (none against the kit), the differentials 0 to 2.0%; the brakes' balance in a stop with no
+    anti-lock at the best pedal 39.6 m at every step in the four-wheel-drive car and 43.2 to 46.3 m in the others on
+    tarmac.
     Step 1 as below with these changes: the
     cars are four besides the four-wheel-drive car now that the fan car is one, and the snow is driven in all four; the
     rear-wheel-drive start is on tarmac, where flat out spins and the throttle is the lesson (on gravel flat out was
