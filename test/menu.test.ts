@@ -567,7 +567,8 @@ test('the result of a time trial: the time as its title, each split against the 
 });
 
 test('the result of a lesson: the verdict as its title, and Retry, Next lesson, Driving school and Main menu', () => {
-  const first = LESSONS[0]!, last = LESSONS[LESSONS.length - 1]!;
+  // (the last of the basics: a course's last has no next)
+  const first = LESSONS[0]!, last = LESSONS[6]!;
   const ctx = (lesson: string, passed: boolean): MenuContext => ({ ...idle, verdict: { lesson, passed, text: passed ? 'Passed · 3.9 s (the bar is 4.5 s)' : 'Not yet · 5.1 s, and the bar is 4.5 s' } });
   const s = openMenu(FIRST_CHOICE, false, false, DEFAULT_PREFS, 'result'), won = ctx(first.id, true), v = screen(s, won);
   assert.equal(v.title, 'Passed'); assert.equal(v.sub, '3.9 s (the bar is 4.5 s)'); assert.equal(v.card.title, first.name); assert.deepEqual(v.card.lines, [first.task]);
@@ -835,7 +836,7 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   assert.equal(pressMenu(s, 'back', passed).state.screen, 'home');
   // the courses (AR of docs/PLAN.md): each named over its first lesson; a lesson's card names its track, world and
   // car, and the assists it fixes; its screen counts within its course
-  assert.deepEqual(v.rows.filter(x => x.group).map(x => [x.id, x.group]), [['launch', 'Basics'], ['rear-launch', 'The cars'], ['box-earth', 'Five worlds']]);
+  assert.deepEqual(v.rows.filter(x => x.group).map(x => [x.id, x.group]), [['launch', 'Basics'], ['rear-launch', 'The cars'], ['box-earth', 'Five worlds'], ['gearing', 'Setup']]);
   const at = (id: string) => pressMenu({ ...s, focus: id }, 'enter', passed).state;
   assert.equal(screen(at('box-moon'), passed).card.sub, 'STRAIGHT · Moon · Electric'); assert.equal(screen(at('box-moon'), passed).sub, 'Five worlds · lesson 4 of 13');
   assert.equal(screen(at('rear-launch'), passed).card.sub, 'STRAIGHT · Earth · Rear-wheel drive'); assert.equal(screen(at('rear-launch'), passed).card.facts[2]!.value, 'TC Off');
@@ -847,6 +848,31 @@ test('a lesson\'s result: Next lesson is the next in its course, and after a cou
   const rear = result('rear-launch', true);
   assert.deepEqual(rear.rows.map(r => r.id), ['retry', 'next', 'school', 'home']); assert.equal(rear.rows.find(r => r.id === 'next')!.value, 'FRONT-WHEEL DRIVE');
   for (const last of ['snow', 'snow-fan', 'corners-lhs1140b']) assert.deepEqual(result(last, true).rows.map(r => r.id), ['retry', 'school', 'home'], last);
+});
+
+test('a lesson of the setup: its screen opens the one setting, as it comes; ← → change it, Start drives it so, and its result goes back to it (step 3 of AR)', () => {
+  const list = tile(openMenu(FIRST_CHOICE, false), 'school');
+  let s = pressMenu({ ...list, focus: 'gearing' }, 'enter', idle).state, v = screen(s);
+  assert.equal(v.id, 'lesson'); assert.equal(v.sub, 'Setup · lesson 1 of 1');
+  assert.deepEqual(v.rows.map(r => r.id), ['setting', 'start', 'lessons']); assert.equal(v.rows[v.focus]!.id, 'start');
+  assert.equal(v.rows[0]!.label, 'Gearing'); assert.equal(v.rows[0]!.value, 'Shortest'); assert.match(screen({ ...s, focus: 'setting' }).card.note, /comes with the gearing set to shortest/);
+  assert.deepEqual(v.card.facts.at(-1), { label: 'Gearing', value: 'Shortest' });
+  // nothing shorter than the shortest; two steps longer is stock, as the setup's screen names it
+  s = { ...s, focus: 'setting' };
+  assert.equal(pressMenu(s, 'right', idle).state.setting, undefined, 'no step past the end');
+  s = keys(s, ['left', 'left']).s; v = screen(s);
+  assert.equal(s.setting, 0); assert.equal(v.rows[0]!.value, 'Stock'); assert.deepEqual(v.card.facts.at(-1), { label: 'Gearing', value: 'Stock' });
+  const go = pressMenu({ ...s, focus: 'start' }, 'enter', idle);
+  assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'gearing'); assert.equal(go.setting, 0); assert.equal(go.state.choice.gearing, FIRST_CHOICE.gearing, 'the driver\'s own setup as it was');
+  // another lesson's screen opens with its own setting again; and a lesson with none has no row and gives none
+  assert.equal(screen(pressMenu({ ...list, setting: -1, focus: 'gearing' }, 'enter', idle).state).rows[0]!.value, 'Shortest');
+  const plain = pressMenu({ ...list, focus: 'launch' }, 'enter', idle);
+  assert.deepEqual(screen(plain.state).rows.map(r => r.id), ['start', 'lessons']); assert.equal(pressMenu(plain.state, 'enter', idle).setting, undefined);
+  // its result: Change the gearing, back to its screen on the setting, as it was set
+  const result = screen({ ...s, screen: 'result', opened: [] }, { ...busy, verdict: { lesson: 'gearing', passed: false, text: 'Not yet', figure: Infinity } });
+  assert.deepEqual(result.rows.map(r => r.id), ['retry', 'setting', 'school', 'home']); assert.equal(result.rows[1]!.label, 'Change the gearing');
+  const back = pressMenu({ ...s, screen: 'result', opened: [], focus: 'setting' }, 'enter', { ...busy, verdict: { lesson: 'gearing', passed: false, text: 'Not yet', figure: Infinity } }).state;
+  assert.equal(back.screen, 'lesson'); assert.equal(back.focus, 'setting'); assert.equal(screen(back).rows[0]!.value, 'Stock');
 });
 
 test('a lesson\'s result beside the lesson it repeats: the driver\'s best there, or the game\'s own; the snow in five cars side by side (step 2 of AR)', () => {

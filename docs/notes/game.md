@@ -401,9 +401,9 @@ the basics with one thing changed. The lessons, their names, words and order are
 leaves them to decide).
 
 - **The courses** (`SCHOOL_GROUPS`, `Lesson.group` in `school.ts`): Basics, the seven of before; The cars, seven; Five
-  worlds, thirteen. The school's screen lists them under their names, one list that scrolls (seen at 1280 × 720 and
+  worlds, thirteen (and Setup, one, since step 3). The school's screen lists them under their names, one list that scrolls (seen at 1280 × 720 and
   390 × 844); a lesson's screen says "Five worlds · lesson 4 of 13"; the result's Next lesson is the next in the same
-  course, and after a course's last there is none (`lessonAfter`). The home's tile counts all 27.
+  course, and after a course's last there is none (`lessonAfter`). The home's tile counts them all (27, and 28 with the setup's).
 - **A lesson names its car and its world** (`Lesson.car`, `Lesson.world`): `resolveLesson` drives it there, clear and
   by day, in that car as built and built for the world's gravity, as the first choice is (`setUp`). Its card says
   "STRAIGHT · Moon · Electric". THE QUARTER MILE in the rear-wheel-drive car fixes the traction control at Off
@@ -443,8 +443,8 @@ leaves them to decide).
 - Seen in headless Chrome: the school's list by course, at both sizes, scrolled to the worlds with THE MOON ·
   CORNERS' card and its target; the Moon's box lesson from `?lesson=box-moon`, its task on the screen. Not driven by
   hand: whether the bars suit a person.
-- Not done yet: the result's comparison with the basic lesson (step 2), a course of the setup (step 3) and a track
-  that turns (step 4).
+- Steps 2 to 4, the same day: the result's comparison and the course of the setup below; the track that turns was
+  measured for and not built (The setup).
 
 ### A lesson's result beside the one it repeats (2026-12-15, AR step 2)
 
@@ -460,3 +460,44 @@ leaves them to decide).
   the quarter mile 13.34 s flat out, the boxes by braking where the box's middle is left, the jumps held to a speed).
   The two tests of the bars hold each `par` to its rule's run within 0.01 s. A lesson of the basics has no table.
 - With the game's pace taken as the bar (not the bar × 0.7), or the snow's other cars left out, a test failed.
+
+### The setup (2026-12-15, AR steps 3 and 4)
+
+The plan's step 3 asked for a course where the car comes set up badly on purpose, the lesson's screen opens the one
+setting, and only a setting that suits passes; step 4 for a track that turns, with lessons on the brakes' balance,
+the differentials and the wing. Each setting was measured at its five steps first, and a lesson was made only where
+the figures leave a gap between the settings that pass and those that do not.
+
+- **THE GEARING** (`gearing`, the course Setup): the four-wheel-drive car comes with its shortest gearing
+  (`Lesson.setup`), and the task is from rest to 200 km/h within 24 s on the 1.2 km straight. Flat out, steered
+  gently to the middle: the shortest gearing tops out at 193 km/h in top gear and never reaches 200; one step longer
+  22.06 s (205 km/h at the line), stock 21.92 s, longer 22.07 s, longest 22.36 s. At nine tenths of the throttle no
+  gearing reaches 200 (196 to 200 km/h). Over 0 to 100 km/h the gearing changes 4.98 to 5.05 s, and the quarter
+  mile 13.20 to 13.22 s (2026-12-14), which is why the lesson is the speed and not the start. The rear-wheel-drive and
+  front-wheel-drive cars have the same gap a step sooner (stock and longer reach 200, the two short ones do not).
+- **The lesson's screen** has a row for the setting (`setting`, ← →), named as the setup's screen names it
+  (`tuneRowOf` in `choice.ts`: Shortest, Shorter, Stock, Longer, Longest), and the card a fact for it. It starts at
+  the lesson's start each time the lesson is opened from the list (`MenuState.setting`); Start gives it to the page
+  (`MenuResult.setting`), which keeps it for Retry (`lessonSetting` in `main.ts`); `resolveLesson` builds the car with
+  it and the rest of the setup as built. The driver's own setup is not touched. The result has Change the gearing,
+  back to the screen on the setting as it was set. The address keeps only `?lesson=gearing`, so a reload drives it as
+  it comes.
+- **No lesson, and why** (measured in Node, `docs/PLAN.md`, AR):
+  - The ride height and the springs over the jumps, in the four-wheel-drive and electric cars on Earth, the electric
+    car on Mars and on LHS 1140 b, held to 50 to 120 km/h and flat out: at each speed the damage of the five
+    settings differed by less than 0.03 (the bar of the jumps) or in no order, and the times jumped by up to 10 s
+    between neighbouring settings where a landing went wrong. On Earth at 90 km/h the four-wheel-drive car's damage
+    did fall with the height (0.029, 0.017, 0.013, 0.007, 0.003), but at 80 every setting had none and at 100 every
+    one had too much, so a bar between them asks for one speed held to a few km/h.
+  - The brakes' balance, the differentials and the wing on the school's corners, hairpins and snow: with the
+    autopilot at 0.9 and 1.0 of the pace, the brakes' balance changed no time (its braking does not lock a wheel,
+    and the anti-lock evens the rest), the differentials less than 0.4% (the rear-wheel-drive car's tightest 3.7% on
+    the hairpins), the wing from none to High 1.5%; with the driver with keys (each input all or nothing) at 0.85,
+    with no anti-lock, less than 0.5% and 1.6%, and at 0.95 it crashed at settings in no order. A person's two runs
+    differ by more than that. A track that turns was not built: the corners, hairpins and snow are the fast and the
+    slow of it, and no gap showed on them; a circle would hold the car at the limit longer, but the wing's whole
+    range gave 1% of a stage on Titan, whose air is the thickest (`menu-recommend.md`).
+- Tests: `test/school-courses.test.ts` drives the gearing at each step (the shortest never reaches 200, the other
+  four pass with 5% to spare, nine tenths fails); `test/menu.test.ts` holds the row, its steps and ends, Start's
+  setting, the driver's setup untouched, the reset on opening and the result's way back. With `resolveLesson`
+  ignoring the setting, or Start not giving it, a test failed.

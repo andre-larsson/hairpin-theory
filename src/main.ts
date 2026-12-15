@@ -196,7 +196,8 @@ function boot(query: URLSearchParams): void {
   let meterShown: FrameStats | null = null;
   let rally: Rally | null = null;
   // a lesson of the driving school (game/school.ts), if one is driven, and whether this run of it has its verdict
-  let lesson: Lesson | null = null, judged = false, verdictText = '';
+  // (and the one setting that a lesson of the setup opens, as the driver set it on its screen: none, its start)
+  let lesson: Lesson | null = null, judged = false, verdictText = '', lessonSetting: number | undefined;
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
   let rec: Recording, ghost: Ghost | null = null, ghostOn = true, freshBest = false;
@@ -309,7 +310,7 @@ function boot(query: URLSearchParams): void {
   };
   /** Builds the run of a choice: its stage, the picture of it, what the panel says, and a race waiting to start. */
   const begin = (c: Choice, leg?: LegDef): void => {
-    run = lesson ? resolveLesson(c, lesson) : resolve(c, leg);
+    run = lesson ? resolveLesson(c, lesson, lessonSetting) : resolve(c, leg);
     stage = generateStage(run.def, run.world.land);
     const goal = lesson?.goal;
     view.show(stage, run.vehicle, run.world, run.env, goal?.kind === 'box' ? [goal.from, goal.to] : undefined); stale = true;
@@ -516,7 +517,7 @@ function boot(query: URLSearchParams): void {
     else if (code === 'AidLess' || code === 'AidMore') setPrefs(stepAssist(prefs, key, code === 'AidLess' ? -1 : 1));
     return shown();
   };
-  const after = ({ state, act, lesson: asked }: MenuResult): void => {
+  const after = ({ state, act, lesson: asked, setting }: MenuResult): void => {
     menuState = state;
     if (state.prefs !== prefs) setPrefs(state.prefs);
     // practice: a setup changed from the pause is taken as the run goes on, where the car is, or as it starts again
@@ -524,7 +525,7 @@ function boot(query: URLSearchParams): void {
     // (after the finish it starts again from the start)
     if (retuned) { retune(state.choice, act === 'restart' || race.phase !== 'run' && race.phase !== 'countdown' ? 0 : race.car.s); if (act === 'back') pause(true); }
     else if (act === 'drive') drive(state.choice);
-    else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l); }
+    else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l, 0, setting); }
     else if (act === 'back' && state.screen === 'result') close();
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
     else if (act === 'restart') { close(); again(); }
@@ -602,8 +603,8 @@ function boot(query: URLSearchParams): void {
   };
   // each stage of a rally as the rally has it (its own world, weather, hour, direction or length): the choice stays the rally's
   /** Drives a lesson of the driving school: the choice behind it stays as it is, and the address names the lesson. */
-  const driveLesson = (c: Choice, l: Lesson, from = 0): void => {
-    close(); at = from; started = true; look = AHEAD; rally = null; lesson = l;
+  const driveLesson = (c: Choice, l: Lesson, from = 0, setting?: number): void => {
+    close(); at = from; started = true; look = AHEAD; rally = null; lesson = l; lessonSetting = setting;
     begin(c);
     const q = new URLSearchParams(location.search); if (!from) q.delete('at'); q.delete('check'); q.set('lesson', l.id);
     history.replaceState(null, '', '?' + q.toString());

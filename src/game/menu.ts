@@ -32,13 +32,13 @@
 import { EARTH, WORLDS, ownWorld, type Conditions, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
-import { KIT_BUILT, TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, limitSpeed, setUpFor, withBuild, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
   buildOf, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Row, type Run,
-  KIT_STEPS, firstCourse, legLine, legMore, rallyRuns, practises, sprints,
+  FIRST_CHOICE, KIT_STEPS, firstCourse, legLine, legMore, rallyRuns, practises, sprints, tuneRowOf,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { DAMAGE_NAMES, DAMAGE_NOTE, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -78,6 +78,9 @@ export interface MenuState extends Kept {
   /** What was kept when each screen on the way here opened, and the screen and the row it was opened from: the first
    *  screen's child first. */
   opened: Opened[];
+  /** The one setting that a lesson of the setup opens, as the driver has set it on the lesson's screen (school.ts:
+   *  Lesson.setup); none, the lesson's start. Not part of the choice: a lesson's car is its own. */
+  setting?: number;
 }
 
 /** What the menu is handed. */
@@ -194,7 +197,7 @@ export interface Screen {
    *  way to keep what is shown; else ''. */
   confirm: string;
 }
-export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson': the lesson of the driving school to drive. */ lesson?: string }
+export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson': the lesson of the driving school to drive, and the one setting it opens. */ lesson?: string; setting?: number }
 
 // ---- what a choice is ----
 
@@ -504,6 +507,8 @@ function resultLines(s: MenuState, ctx: MenuContext): Line[] {
     const after = lessonAfter(judged);
     return [
       line({ id: 'retry', label: 'Retry', action: !ctx.verdict!.passed || !after, enter: () => ({ state: s, act: 'restart' }), note: judged.tip }),
+      // a lesson of the setup: back to its screen, on its setting
+      ...(judged.setup ? [line({ id: 'setting', label: `Change the ${tuneRowOf(FIRST_CHOICE, judged.setup.key).label}`, enter: () => open(toSchool(s, judged.id).state, 'lesson', 'setting'), note: '' })] : []),
       // the next lesson's screen, with what it asks, over the list (since 2026-12-14; until then it drove at once)
       ...(after ? [line({ id: 'next', label: 'Next lesson', value: after.name, action: ctx.verdict!.passed, enter: () => open(toSchool(s, after.id).state, 'lesson', 'start'), note: after.task })] : []),
       line({ id: 'school', label: 'Driving school', enter: () => toSchool(s, judged.id), note: '' }),
@@ -968,7 +973,7 @@ function setupCard(s: MenuState, l: Line): Card {
 function schoolLines(s: MenuState, ctx: MenuContext): Line[] {
   return LESSONS.map(q => {
     const best = ctx.figure?.(q) ?? null, first = lessonsIn(groupOf(q))[0] === q;
-    return line({ id: q.id, label: q.name, value: best === null ? 'Not passed' : 'Passed · ' + figureText(q, best), group: first ? SCHOOL_GROUPS.find(g => g.id === groupOf(q))!.name : '', enter: () => open({ ...s, focus: q.id }, 'lesson', 'start'), note: q.tip });
+    return line({ id: q.id, label: q.name, value: best === null ? 'Not passed' : 'Passed · ' + figureText(q, best), group: first ? SCHOOL_GROUPS.find(g => g.id === groupOf(q))!.name : '', enter: () => open({ ...s, focus: q.id, setting: undefined }, 'lesson', 'start'), note: q.tip });
   });
 }
 /** The lesson that a lesson's screen tells of: the school's row it was opened from. */
@@ -983,16 +988,27 @@ const JUDGED: Record<Lesson['goal']['kind'], string> = {
   pace: 'The clock runs from GO to the finish.',
 };
 /** A lesson's screen: what it asks, how it is judged and a tip, its bar and its best; Start lesson drives it. */
+/** The one setting that a lesson of the setup opens, as it is now: the driver's, or the lesson's start. */
+const settingOf = (s: MenuState, q: Lesson): number | undefined => q.setup ? s.setting ?? q.setup.start : undefined;
+/** The row of the setup that names that setting (choice.ts: tuneRowOf), and the name of its step now. */
+function settingWords(s: MenuState, q: Lesson): { label: string; value: string } | null {
+  if (!q.setup) return null;
+  const row = tuneRowOf(FIRST_CHOICE, q.setup.key);
+  return { label: row.label[0]!.toUpperCase() + row.label.slice(1), value: row.items[settingOf(s, q)! + TUNE_MOST]?.name ?? '' };
+}
 function lessonLines(s: MenuState): Line[] {
-  const q = briefOf(s);
+  const q = briefOf(s), set = settingOf(s, q), words = settingWords(s, q);
   return [
-    line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id }), note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
+    // a lesson of the setup: its one setting, ← → to change it (step 3 of AR)
+    ...(q.setup && words ? [line({ id: 'setting', label: words.label, value: words.value, step: dir => { const n = set! + dir; return Math.abs(n) > TUNE_MOST ? null : { ...s, setting: n }; },
+      note: `The car comes with the ${words.label.toLowerCase()} set to ${tuneRowOf(FIRST_CHOICE, q.setup.key).items[q.setup.start + TUNE_MOST]!.name.toLowerCase()}; set it here before you start. The rest of the setup is as built.` })] : []),
+    line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id, ...(set !== undefined ? { setting: set } : {}) }), note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),
   ];
 }
 function lessonCard(s: MenuState, ctx: MenuContext, l: Line): Card {
-  const q = briefOf(s);
-  return { ...schoolCard(ctx, line({ id: q.id, label: q.name })), lines: [q.task, JUDGED[q.goal.kind], q.tip], note: l.note };
+  const q = briefOf(s), card = schoolCard(ctx, line({ id: q.id, label: q.name })), words = settingWords(s, q);
+  return { ...card, facts: [...card.facts, ...(words ? [{ label: words.label, value: words.value }] : [])], lines: [q.task, JUDGED[q.goal.kind], q.tip], note: l.note };
 }
 /** A lesson's result beside the lessons it is compared with (school.ts: comparedWith; step 2 of AR): this run's figure,
  *  then each other's, the driver's best where it was passed, or else the game's own (its pace, or its rule's). */

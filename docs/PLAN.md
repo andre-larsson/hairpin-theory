@@ -57,74 +57,13 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
 messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
+were the decisions. AV, AZ, AL, BA and AR are done since 2026-12-15 (under Done).
 
 - **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
   setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
   Today the lab is a screen of switches (`testing.md`, The lab) and the test tracks are apart from it (`testing.md`,
   The test tracks).
-- **AR.** The driving school extended to the cars, the worlds and the setup [look]: the user asked on 2026-12-14,
-  "Could we add more variations in type of vehicles/worlds and setups, to teach the driver the differences?", and
-  chose what was suggested. The school becomes courses of lessons. A new lesson repeats a task that the driver knows
-  from the basics with one thing changed, and its result says the figure beside the driver's own from the basic
-  lesson ("Mars 121 m · your stop on Earth 44 m"). Today every lesson is Earth, clear, by day, in the four-wheel-drive
-  car as built (`resolveLesson`). In steps, each a commit; AQ comes first, as its short tracks are what these lessons
-  are driven on.
-  Step 1 is done since 2026-12-15 (`game.md`, Courses: the cars and the worlds), as below with these changes: the
-  cars are four besides the four-wheel-drive car now that the fan car is one, and the snow is driven in all four; the
-  rear-wheel-drive start is on tarmac, where flat out spins and the throttle is the lesson (on gravel flat out was
-  quickest); the worlds' box is on gravel, and the jumps are not on the Moon nor on Titan, where no speed the car
-  reaches hurts it.
-  1. A lesson names its car, its world (with the weather and the hour) and its assists; the school's screen lists the
-     lessons by course; the courses Basics (AQ's seven), Four cars and Five worlds, with each target measured as the
-     basics' are. A target on a stage needs no measuring: the pace knows the car and the world.
-     - Four cars, on Earth: rear-wheel drive, the start (the quarter mile on gravel with the traction control fixed
-       at Off: flat out without it the car never passed 52 km/h, so the lesson is the throttle); front-wheel drive,
-       the hairpins (lift to turn; the handbrake does not take its clutch); electric, the box (the quickest to speed,
-       330 kg heavier, no gears); and one stage's part in each of the four, the four times side by side.
-     - Five worlds, in the electric car, which runs on each: the box, the jumps and a stage's part. A stop from
-       100 km/h cannot be asked on the Moon or Titan, where the car does not reach it on the straight.
-  2. The comparison on the result: the lesson's figure beside the driver's own best in the basic lesson, or beside
-     the game's where the driver has none.
-  3. A course Setup: the car comes set up badly on purpose, the lesson's screen has a row for the one setting that
-     is open, and the bar is passed only with a setting that suits. Ride height and springs over the jumps; the
-     gearing by the speed at the end of the straight (the quarter mile does not show it).
-  4. A track that turns (a circle, one long fast corner, or a slalom on the open ground, which has no marks today),
-     and on it lessons for what no figure on a straight shows: the brakes' balance, the differentials and the wing.
-
-  Measured on 2026-12-14 in Node (before the aero kit, the wear and the springs; step 1 measured again), one run each, flat out with no steering, the assists at Standard unless said, in a
-  script that was not kept:
-
-  | on Earth | 400 m on tarmac | 400 m on snow | stop from 100 km/h, tarmac |
-  | --- | --- | --- | --- |
-  | four-wheel drive | 13.2 s | 14.2 s | 38.9 m |
-  | rear-wheel drive | 14.4 s | 19.4 s | 42.6 m |
-  | front-wheel drive | 15.0 s | 28.7 s | 43.1 m |
-  | electric | 12.2 s | 14.6 s | 42.7 m |
-
-  | electric, gravel | 0 to 100 km/h | stop from 100 km/h | the six jumps flat out |
-  | --- | --- | --- | --- |
-  | Earth | 4.4 s | 45.7 m | wrecked |
-  | the Moon | not reached: 84 km/h in 1.2 km | | no damage, the longest flight 113 m |
-  | Mars | 21.7 s | 121 m | damage 0.03 |
-  | Titan | not reached: 53 km/h | | no damage |
-  | LHS 1140 b | 2.9 s | 30.6 m | wrecked |
-
-  The setup, the four-wheel-drive car on Earth: over the six jumps flat out the damage was 1.00 with the ride two
-  steps low, 0.16 as built and 0.05 two steps high; 0.08 with the springs two steps soft and 0.30 two steps stiff.
-  The gearing two steps long, as built and two steps short: 221, 217 and 193 km/h at the end of the tarmac straight,
-  and the quarter mile in 13.20 to 13.22 s. The brakes' balance: a stop on gravel of 43.6 to 44.1 m at every step.
-  The wing on the electric car: a stop on tarmac of 42.7 m with none and 42.2 m steep. The wing does shorten a stage
-  for a driver who uses its grip, by 0.2% to 0.5% wherever the air is Earth's and about 1% on Titan
-  (`menu-recommend.md`, With drivers that know the air), which is less than a driver's two runs differ by: hence the
-  track of step 4. The differentials were not measured.
-
-  To decide when it starts: the lessons' names and words. Every lesson is open from the start, as now, as the user
-  chose on 2026-12-14.
-
-  Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
-  at Standard and 22.6 s with none. The traction control may hold it back too much there.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
@@ -186,7 +125,11 @@ were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
     they do on Earth, so on Titan no more than on Earth unless it is built for Earth; they run all the time, and stop
     when the battery is empty; they are not heard.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
-  feedback on it of 2026-12-14 is AQ, and the school's extension AR.
+  feedback on it of 2026-12-14 is AQ, and the school's extension AR. Chosen without the user in AR (2026-12-15): the
+  courses' names, the lessons' names, words and order; the rear-wheel-drive start on tarmac (flat out is quickest on
+  gravel); the worlds' box on gravel; no jumps on the Moon and Titan; the comparison's rows ("the game's" figure, the
+  pace); one lesson in Setup, the gearing in the four-wheel-drive car, as it is the only setting with a gap; and no
+  track that turns.
 
 ## Still to test
 
@@ -205,7 +148,8 @@ were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
   (AW), and a fence's post breaking, seen and heard, live and in a replay (Z); the aero kit's grip and its balance at
   Low, Medium and High in play, and its look (AV); the fan car in play (AZ); the four cars made for one world in
   play, and their look (AL); the spring tyres' look on the Moon and Titan, and a rally driven long enough to see the
-  treads' wear on the HUD (BA).
+  treads' wear on the HUD (BA); the school's new lessons driven by hand, whether their bars suit a person, and the
+  gearing lesson's row with a gamepad (AR).
 
 ## Done
 
@@ -278,7 +222,8 @@ choice was made without the user and is listed under Decisions for the user.
   world, against what holds the electric car back there. The Moon rover, light and with less power, as the user
   chose (650 kg, 5 kW, the Roving Vehicle's size, no kit): the autopilot 3.5% slower, the driver with keys as quick
   and off the road once where the electric car was 6 times. The Mars rover (900 kg, no kit): as quick, off the road
-  none of the times where it was 3. The Titan rover (0.57 of the drag, a warm pack, wheels 1 m across, the kit): 2.6%
+  none of the times where it was 3 (since the wear, 27 times on RIDGE ROAD after one hit flattened both front tyres:
+  `cars-and-worlds.md`). The Titan rover (0.57 of the drag, a warm pack, wheels 1 m across, the kit): 2.6%
   and 1.0% quicker, as often off the road. The high-gravity car for LHS 1140 b (discs 1.75 times as heavy, 60 kWh):
   as quick, its brakes at 544 °C on COL DESCENT where the electric car's reach 734 °C, past their fade. `BEST_VERSION`
   v30, as the Moon rover sits lower than it did (`cars-and-worlds.md`, Cars made for each world).
@@ -290,6 +235,85 @@ choice was made without the user and is listed under Decisions for the user.
   Titan woven springs with titanium chevrons, as NASA's superelastic tyre after the Apollo rover's wheel, which grip as
   well cold and wear a tenth as fast, drawn with a tread of their own (`driving.md`, The tyres' wear). `BEST_VERSION`
   v32.
+
+- **AR.** The driving school extended to the cars, the worlds and the setup [look], 2026-12-15: the school in four
+  courses. Basics, the seven lessons. The cars: the rear-wheel-drive car's quarter mile with no traction control,
+  the front-wheel-drive car's hairpins, the electric car's box, and the snow in the four other cars. Five worlds, in
+  the electric car: the box and NORTH CUT's first kilometre on each world, and the jumps on Earth, Mars and LHS 1140 b
+  (on the Moon and Titan no speed the car reaches over them hurts it, so there was nothing to choose). Setup: THE
+  GEARING, the car with its shortest gearing, which never reaches 200 km/h, and a row on the lesson's screen to set
+  it. A lesson names its car and its world; its result has its figure beside the lesson it repeats, the driver's
+  best there or the game's own, and the snow in five cars side by side. Every bar was measured again, as the plan's
+  table of 2026-12-14 predates the kit, the wear and the springs. The ride height, the springs, the brakes' balance,
+  the differentials and the wing made no gap between their settings, so they have no lesson, and the track that turns
+  was not built (`game.md`, Courses: the cars and the worlds; A lesson's result beside the one it repeats; The setup).
+  As the plan had it:
+  - **AR.** The driving school extended to the cars, the worlds and the setup [look]: the user asked on 2026-12-14,
+    "Could we add more variations in type of vehicles/worlds and setups, to teach the driver the differences?", and
+    chose what was suggested. The school becomes courses of lessons. A new lesson repeats a task that the driver knows
+    from the basics with one thing changed, and its result says the figure beside the driver's own from the basic
+    lesson ("Mars 121 m · your stop on Earth 44 m"). Today every lesson is Earth, clear, by day, in the four-wheel-drive
+    car as built (`resolveLesson`). In steps, each a commit; AQ comes first, as its short tracks are what these lessons
+    are driven on.
+    Done on 2026-12-15 (`game.md`: Courses: the cars and the worlds; A lesson's result beside the one it repeats; The
+    setup): steps 1 to 3, and step 4 measured and not built, for the reason there. Step 3 has one lesson, THE GEARING:
+    the ride height and the springs over the jumps made no gap between the settings, and step 4's brakes' balance,
+    differentials and wing made none on the school's corners, hairpins and snow (under 0.5%, and 1.6% for the wing's
+    whole range).
+    Step 1 as below with these changes: the
+    cars are four besides the four-wheel-drive car now that the fan car is one, and the snow is driven in all four; the
+    rear-wheel-drive start is on tarmac, where flat out spins and the throttle is the lesson (on gravel flat out was
+    quickest); the worlds' box is on gravel, and the jumps are not on the Moon nor on Titan, where no speed the car
+    reaches hurts it.
+    1. A lesson names its car, its world (with the weather and the hour) and its assists; the school's screen lists the
+       lessons by course; the courses Basics (AQ's seven), Four cars and Five worlds, with each target measured as the
+       basics' are. A target on a stage needs no measuring: the pace knows the car and the world.
+       - Four cars, on Earth: rear-wheel drive, the start (the quarter mile on gravel with the traction control fixed
+         at Off: flat out without it the car never passed 52 km/h, so the lesson is the throttle); front-wheel drive,
+         the hairpins (lift to turn; the handbrake does not take its clutch); electric, the box (the quickest to speed,
+         330 kg heavier, no gears); and one stage's part in each of the four, the four times side by side.
+       - Five worlds, in the electric car, which runs on each: the box, the jumps and a stage's part. A stop from
+         100 km/h cannot be asked on the Moon or Titan, where the car does not reach it on the straight.
+    2. The comparison on the result: the lesson's figure beside the driver's own best in the basic lesson, or beside
+       the game's where the driver has none.
+    3. A course Setup: the car comes set up badly on purpose, the lesson's screen has a row for the one setting that
+       is open, and the bar is passed only with a setting that suits. Ride height and springs over the jumps; the
+       gearing by the speed at the end of the straight (the quarter mile does not show it).
+    4. A track that turns (a circle, one long fast corner, or a slalom on the open ground, which has no marks today),
+       and on it lessons for what no figure on a straight shows: the brakes' balance, the differentials and the wing.
+
+    Measured on 2026-12-14 in Node (before the aero kit, the wear and the springs; step 1 measured again), one run each, flat out with no steering, the assists at Standard unless said, in a
+    script that was not kept:
+
+    | on Earth | 400 m on tarmac | 400 m on snow | stop from 100 km/h, tarmac |
+    | --- | --- | --- | --- |
+    | four-wheel drive | 13.2 s | 14.2 s | 38.9 m |
+    | rear-wheel drive | 14.4 s | 19.4 s | 42.6 m |
+    | front-wheel drive | 15.0 s | 28.7 s | 43.1 m |
+    | electric | 12.2 s | 14.6 s | 42.7 m |
+
+    | electric, gravel | 0 to 100 km/h | stop from 100 km/h | the six jumps flat out |
+    | --- | --- | --- | --- |
+    | Earth | 4.4 s | 45.7 m | wrecked |
+    | the Moon | not reached: 84 km/h in 1.2 km | | no damage, the longest flight 113 m |
+    | Mars | 21.7 s | 121 m | damage 0.03 |
+    | Titan | not reached: 53 km/h | | no damage |
+    | LHS 1140 b | 2.9 s | 30.6 m | wrecked |
+
+    The setup, the four-wheel-drive car on Earth: over the six jumps flat out the damage was 1.00 with the ride two
+    steps low, 0.16 as built and 0.05 two steps high; 0.08 with the springs two steps soft and 0.30 two steps stiff.
+    The gearing two steps long, as built and two steps short: 221, 217 and 193 km/h at the end of the tarmac straight,
+    and the quarter mile in 13.20 to 13.22 s. The brakes' balance: a stop on gravel of 43.6 to 44.1 m at every step.
+    The wing on the electric car: a stop on tarmac of 42.7 m with none and 42.2 m steep. The wing does shorten a stage
+    for a driver who uses its grip, by 0.2% to 0.5% wherever the air is Earth's and about 1% on Titan
+    (`menu-recommend.md`, With drivers that know the air), which is less than a driver's two runs differ by: hence the
+    track of step 4. The differentials were not measured.
+
+    To decide when it starts: the lessons' names and words. Every lesson is open from the start, as now, as the user
+    chose on 2026-12-14.
+
+    Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
+    at Standard and 22.6 s with none. The traction control may hold it back too much there.
 
 ### The second request of 2026-12-14
 

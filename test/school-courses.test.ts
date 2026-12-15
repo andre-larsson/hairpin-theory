@@ -83,6 +83,28 @@ test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a spe
   }
 });
 
+test('the gearing (the setup): flat out the car comes too short to reach 200 km/h; one step longer or more it does, within the bar, and short of flat out it does not', () => {
+  const l = L('gearing');
+  assert.deepEqual(l.setup, { key: 'gearing', start: 2 }); assert.deepEqual(l.goal, { kind: 'sprint', to: 200, within: 24 });
+  // flat out, steered gently back to the middle of the straight (the car drifts a few metres over 1.2 km)
+  const run = (setting: number | undefined, throttle = 1): Verdict => {
+    const r = resolveLesson(FIRST_CHOICE, l, setting), race = createRace(generateStage(r.def, r.world.land), r.vehicle, r.env, { aids: true, auto: true, ...assistOptions(lessonAssists(l)) }, r.rivalCar), m = createMeter();
+    for (let i = 0; i < 60 / STEP && race.phase !== 'finish'; i++) {
+      raceStep(race, { steer: Math.max(-0.3, Math.min(0.3, -race.car.d * 0.1)), throttle: race.phase === 'run' ? throttle : 0, brake: 0, handbrake: false, analog: true }, STEP); race.events.length = 0;
+      const v = race.phase === 'run' ? m.step(race.car, STEP).map(x => judgeMeasure(l, x)).find(Boolean) : null;
+      if (v) return v;
+    }
+    return judgeFinish(l, race.result?.time ?? Infinity, race.car.damage, 0);
+  };
+  // as it comes (the shortest): top gear ends at 193 km/h (measured), and the run ends with no figure
+  assert.equal(run(undefined).text, 'Not yet · the car never reached 200 km/h'); assert.equal(run(2).text, run(undefined).text);
+  // one step longer, stock and longer: 22.06, 21.92, 22.07 and 22.36 s (measured), within the bar by 5%
+  for (const n of [1, 0, -1, -2]) { const v = run(n); assert.ok(v.passed && v.figure < 24 * 0.95, `${n}: ${v.text}`); }
+  assert.ok(Math.abs(run(0).figure - l.par!) < 0.01, `the game's figure, ${run(0).figure}`);
+  // nine tenths of the throttle tops out short of 200 whatever the gearing
+  assert.equal(run(0, 0.9).text, 'Not yet · the car never reached 200 km/h');
+});
+
 test('the stages of the cars and the worlds: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {
   for (const l of [...lessonsIn('cars'), ...lessonsIn('worlds')].filter(x => x.goal.kind === 'pace')) {
     const at = (share: number) => { const race = raceOf(l); const { resets } = runRace(race, autopilot(share)); return { resets, v: judgeFinish(l, race.result!.time, race.car.damage, paceTime(race.pace, race.st, race.st.finishS ?? 0)) }; };

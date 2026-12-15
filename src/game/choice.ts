@@ -234,10 +234,12 @@ export function resolve(choice: Choice, leg?: LegDef): Run {
 
 /** What a lesson of the driving school runs (school.ts): its track on its world (Earth where it names none) as it is,
  *  clear and by day, in its car (the four-wheel-drive car where it names none) as built, and built for the world's
- *  gravity as the first choice is. The run's `choice` stays the driver's, so that the menu and the address keep what
+ *  gravity as the first choice is; a lesson of the setup with its one setting at `setting`. The run's `choice` stays the driver's, so that the menu and the address keep what
  *  they had. */
-export function resolveLesson(choice: Choice, lesson: Lesson): Run {
-  return { ...one({ ...FIRST_CHOICE, car: lesson.car ?? FIRST_CHOICE.car }, { ...lesson.leg, world: lesson.world ?? EARTH.id, weather: 'clear', hour: 'day' }), choice };
+export function resolveLesson(choice: Choice, lesson: Lesson, setting?: number): Run {
+  // the one setting that a lesson of the setup opens, as its screen has it (its start where none is given)
+  const tuned = lesson.setup ? { [lesson.setup.key]: setting ?? lesson.setup.start } : {};
+  return { ...one({ ...FIRST_CHOICE, car: lesson.car ?? FIRST_CHOICE.car, ...tuned }, { ...lesson.leg, world: lesson.world ?? EARTH.id, weather: 'clear', hour: 'day' }), choice };
 }
 
 function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>, onlyThese: readonly Vehicle[] = CARS): Run {
@@ -349,6 +351,9 @@ export function rowsOf(c: Choice, today = ''): Row[] {
 /** The front's share of the braking of the car that a choice runs, as built. */
 const brakeShare = (c: Choice): number => { const v = resolve({ ...c, ...AS_BUILT }).vehicle; return v.brakeF / (v.brakeF + v.brakeR); };
 
+/** A setting's row of the setup's screen, in the order of TUNE_KEYS: its name ("gearing") and each step's
+ *  ("Shortest", "−4 cm", "Stock"), as a lesson of the setup says them. */
+export const tuneRowOf = (c: Choice, k: keyof Tune): Row => tuneRows(c)[TUNE_KEYS.indexOf(k)]!;
 /** The rows of the setup's screen: each of the driver's settings in its five steps, named by what it does to the car
  *  that runs (the brakes by the front's share of the braking, as built among them). */
 export function tuneRows(c: Choice): Row[] {

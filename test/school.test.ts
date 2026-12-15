@@ -14,7 +14,7 @@ import { projectStage, roadAt, type Projection } from '../src/sim/stage.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { paceTime } from '../src/sim/pace.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { KIT_BUILT, VEHICLES, WING_KIT, setUpFor, withKit } from '../src/sim/vehicle.ts';
+import { AS_BUILT, KIT_BUILT, VEHICLES, WING_KIT, setUpFor, withKit, withTune } from '../src/sim/vehicle.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { autopilot, runRace } from './support.ts';
 
@@ -25,8 +25,9 @@ const raceOf = (l: Lesson): Race => { const r = resolveLesson(FIRST_CHOICE, l); 
 test('the lessons: each on a track that is there, on its world in its car as built, whatever the driver has chosen; by course', () => {
   // the basics, then the cars (a task of the basics in each other car, and the snow in four), then the worlds (the box
   // and the corners on five, the jumps on three: docs/notes/game.md)
-  assert.deepEqual(SCHOOL_GROUPS.map(g => [g.id, lessonsIn(g.id).length]), [['basics', 7], ['cars', 7], ['worlds', 13]]);
-  assert.equal(LESSONS.length, 27); assert.equal(new Set(LESSONS.map(l => l.id)).size, 27); assert.equal(new Set(LESSONS.map(lessonKey)).size, 27);
+  // and the setup, one lesson (the only setting with a gap: docs/notes/game.md, The setup)
+  assert.deepEqual(SCHOOL_GROUPS.map(g => [g.id, lessonsIn(g.id).length]), [['basics', 7], ['cars', 7], ['worlds', 13], ['setup', 1]]);
+  assert.equal(LESSONS.length, 28); assert.equal(new Set(LESSONS.map(l => l.id)).size, 28); assert.equal(new Set(LESSONS.map(lessonKey)).size, 28);
   assert.deepEqual(LESSONS.map(groupOf), SCHOOL_GROUPS.flatMap(g => lessonsIn(g.id).map(() => g.id)), 'each course in one piece, in order');
   assert.deepEqual(lessonsIn('worlds').filter(l => l.goal.kind === 'whole').map(l => l.world), ['earth', 'mars', 'lhs1140b']);
   for (const w of WORLDS) assert.deepEqual(lessonsIn('worlds').filter(l => l.world === w.id).map(l => l.goal.kind).filter(k => k !== 'whole'), ['box', 'pace'], w.id);
@@ -38,7 +39,9 @@ test('the lessons: each on a track that is there, on its world in its car as bui
     assert.equal(r.conditions.weather, 'clear', l.id); assert.equal(r.conditions.hour, 'day', l.id);
     // as built, and built for its world's gravity as the first choice is
     assert.equal(r.vehicle.wing?.cl, KIT_BUILT * WING_KIT.clMax, 'the aero kit as built'); assert.ok(r.vehicle.floor && r.vehicle.cdA > 0, 'no lab');
-    assert.deepEqual(r.vehicle, setUpFor(withKit(r.base, KIT_BUILT), r.env.gravity), l.id);
+    // (a lesson of the setup with its one setting as it comes)
+    assert.deepEqual(r.vehicle, withTune(setUpFor(withKit(r.base, KIT_BUILT), r.env.gravity), { ...AS_BUILT, ...(l.setup ? { [l.setup.key]: l.setup.start } : {}) }), l.id);
+    assert.equal(!!l.setup, groupOf(l) === 'setup', l.id);
     assert.equal(r.def.id, (l.leg.course) + (l.leg.short ? '-sprint' : ''), l.id); assert.ok(r.def.km < 2.7, `${l.id}: ${r.def.km} km`);
     assert.ok(l.task.length > 15 && l.tip.length > 40 && l.name === l.name.toUpperCase(), l.id);
     assert.equal(!!r.def.test, l.goal.kind !== 'pace', 'a figure is measured on a test track; a stage is judged at its finish');
@@ -53,7 +56,7 @@ test('the lessons: each on a track that is there, on its world in its car as bui
   const track = (l: Lesson): string => l.leg.course.replace(/^(test|school)-/, '').replace(/-(tarmac|gravel)$/, '');
   for (const l of LESSONS) {
     const v = l.versus ? lessonOf(l.versus) : undefined;
-    assert.equal(!!v, groupOf(l) !== 'basics', l.id);
+    assert.equal(!!v, groupOf(l) === 'cars' || groupOf(l) === 'worlds', l.id);
     if (v) { assert.ok(LESSONS.indexOf(v) < LESSONS.indexOf(l), l.id); assert.equal(v.goal.kind, l.goal.kind, l.id); assert.equal(track(v), track(l), l.id); }
     assert.equal(l.par !== undefined, l.goal.kind !== 'pace', l.id);
     assert.equal(gameFigure(l, 50), l.goal.kind === 'pace' ? 50 : l.par, l.id);
@@ -75,7 +78,7 @@ test('the lessons: each on a track that is there, on its world in its car as bui
   // the shorter tracks: the school's own, none of them a course of the stages' list, each with an id of its own
   assert.equal(new Set(SCHOOL_TRACKS.map(d => d.id)).size, SCHOOL_TRACKS.length);
   for (const d of SCHOOL_TRACKS) assert.ok(!COURSES.some(c => c.id === d.id || c === d), d.id);
-  for (const l of LESSONS) assert.ok(SCHOOL_TRACKS.some(d => d.id === l.leg.course) || ['launch', 'rear-launch'].includes(l.id) && l.leg.course === 'test-strip-tarmac', l.id);
+  for (const l of LESSONS) assert.ok(SCHOOL_TRACKS.some(d => d.id === l.leg.course) || ['launch', 'rear-launch', 'gearing'].includes(l.id) && l.leg.course === 'test-strip-tarmac', l.id);
 });
 
 test('the school\'s tracks: the straight 0.30 km, three jumps on 0.7 km, NORTH CUT\'s first 0.96 km, four hairpins on 1.0 km of tarmac and FROST LINE\'s first 0.75 km, as the user asked them shorter', () => {

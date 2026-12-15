@@ -16,6 +16,7 @@
 import { STANDARD, type Assists } from './assists.ts';
 import { QUARTER_MILE, REST, type Measure } from './measure.ts';
 import type { LegDef } from './rally.ts';
+import type { Tune } from '../sim/vehicle.ts';
 
 export type Goal =
   /** From rest to `to` km/h within so many seconds. */
@@ -32,9 +33,9 @@ export type Goal =
   | { kind: 'pace'; share: number };
 
 /** The school's courses: the lessons go by course on its screen, and a lesson's Next lesson stays within its own. */
-export type SchoolGroup = 'basics' | 'cars' | 'worlds';
+export type SchoolGroup = 'basics' | 'cars' | 'worlds' | 'setup';
 export const SCHOOL_GROUPS: readonly { id: SchoolGroup; name: string }[] = [
-  { id: 'basics', name: 'Basics' }, { id: 'cars', name: 'The cars' }, { id: 'worlds', name: 'Five worlds' },
+  { id: 'basics', name: 'Basics' }, { id: 'cars', name: 'The cars' }, { id: 'worlds', name: 'Five worlds' }, { id: 'setup', name: 'Setup' },
 ];
 
 export interface Lesson {
@@ -50,6 +51,9 @@ export interface Lesson {
   car?: string;
   /** The world it is driven on, by id (environment.ts: WORLDS), where it is not Earth; in clear weather by day. */
   world?: string;
+  /** A setting of the setup that the car comes with set badly on purpose, and that the lesson's screen opens for the
+   *  driver to change (`start`, in the setup's steps: vehicle.ts, TUNE_STEP); the rest is as built. */
+  setup?: { key: keyof Tune; start: number };
   /** The assists it is driven with, where they are not the three at Standard and no anti-lag (lessonAssists). */
   assists?: Partial<Assists>;
   /** The lesson it repeats with one thing changed, whose figure its result shows beside its own (comparedWith). */
@@ -124,6 +128,19 @@ const WORLD_LESSONS: readonly Lesson[] = ([
       task: `NORTH CUT's first kilometre on ${place}, in the electric car, within the target time.`, tip: cornersTip },
 ]);
 
+// The setup (2026-12-15, step 3 of AR): the car comes with one setting set badly, which the lesson's screen opens, and
+// the bar is passed only with a setting that suits. The gearing is the one setting of the plan's with a gap: in the
+// four-wheel-drive car flat out on the 1.2 km straight the shortest gearing tops out at 193 km/h in top gear, and every
+// longer one reaches 200 km/h, in 21.9 to 22.4 s. The ride height and the springs over the jumps made no gap (on Earth,
+// Mars and LHS 1140 b, held to each speed, the damage and the time of the five settings differed by little and in no
+// order), nor did the brakes' balance, the differentials and the wing on the school's corners, hairpins and snow
+// (docs/notes/game.md, The setup).
+const SETUP_LESSONS: readonly Lesson[] = [
+  { id: 'gearing', group: 'setup', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 21.92,
+    task: 'The car comes with its shortest gearing. Set the gearing here, then from rest to 200 km/h within 24 seconds.',
+    tip: 'Short gears pull hard and run out of revs: in the shortest, top gear ends at 193 km/h. A longer gearing gives up a little pull for the speed.' },
+];
+
 // Until 2026-12-14 the first two were THE START, 0 to 100 km/h in 6 s, and BRAKING, from 100 km/h to rest in 42 m;
 // then the user asked for a quarter mile, in km, and for a time to the finish and a stop in a marked place. They keep
 // their ids, so that an address that names one still drives it; their passes went with the best times of v19. The same
@@ -151,7 +168,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'snow', name: 'SNOW', leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
     task: 'FROST LINE\'s first 0.75 km, six corners on snow, within the target time.',
     tip: 'Everything takes longer on snow. Be early and gentle with the brake and the wheel, and let the car slide a little: the banks will not forgive a late turn.' },
-  ...CAR_LESSONS, ...WORLD_LESSONS,
+  ...CAR_LESSONS, ...WORLD_LESSONS, ...SETUP_LESSONS,
 ];
 export const lessonOf = (id: string): Lesson | undefined => LESSONS.find(l => l.id === id);
 /** A lesson's course, and the lessons of a course in their order. */
@@ -212,5 +229,5 @@ export function judgeFinish(l: Lesson, time: number, damage: number, pace: numbe
   const g = l.goal, bar = barOf(l, pace);
   if (g.kind === 'whole') return damage > g.damage ? verdict(l, time, bar, false, 'the car is too bent: land more gently') : verdict(l, time, bar, time <= bar);
   if (g.kind === 'pace') return verdict(l, time, bar, time <= bar);
-  return { passed: false, figure: Infinity, text: g.kind === 'stop' ? 'Not yet · stop from 100 km/h before the finish' : g.kind === 'box' ? 'Not yet · stop in the box, before the finish' : 'Not yet · start from rest, flat out' };
+  return { passed: false, figure: Infinity, text: g.kind === 'stop' ? 'Not yet · stop from 100 km/h before the finish' : g.kind === 'box' ? 'Not yet · stop in the box, before the finish' : g.kind === 'sprint' ? `Not yet · the car never reached ${g.to} km/h` : 'Not yet · start from rest, flat out' };
 }
