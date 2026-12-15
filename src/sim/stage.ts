@@ -292,7 +292,11 @@ export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: nu
 /** Trees, rocks and posts: circles, three numbers each (x, z, r), in cells of `cell` m. `top`, one for each, is the
  *  height of its top over the sea (absolute y, as the car's), which a car whose lowest point is higher passes over
  *  (physics.ts: collideObstacles); one with none, or past its end, a car meets at any height. */
-export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]>; top?: number[] }
+export interface Obstacles {
+  list: number[]; cell: number; w: number; map: Map<number, number[]>; top?: number[];
+  /** The fences' posts, which give way (physics.ts: breaks): each one's place in `list`, to its place in Stage.roadside. */
+  gives?: Map<number, number>;
+}
 /** Walls (world.ts: walls): segments, five numbers each (x0, z0, x1, z1, and r, how far the wall reaches to either
  *  side of the line), which stop a car as a tree does (physics.ts: collideWalls). In cells of `cell` m, each wall
  *  listed in every cell that holds a point within its r and WALL_REACH of it: so a car's circle, which is smaller,

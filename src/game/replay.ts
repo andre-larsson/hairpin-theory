@@ -116,6 +116,8 @@ export interface Moment {
   events: RaceEvent[];
   /** The car is somewhere else than a moment ago: put back on the road, or the replay jumped. */
   snap: boolean;
+  /** The fences' posts broken by now (their places in Obstacles.list: sim/physics.ts, breaks), as the events say. */
+  broken: Set<number>;
 }
 
 export interface Replay {
@@ -182,16 +184,17 @@ export function createReplay(rec: Recording): Replay {
     });
   };
   const moment = (t: number, events: RaceEvent[], snap: boolean): Moment => {
-    const i = Math.floor(t), clock = clockAt(rec, i), splits: number[] = [];
+    const i = Math.floor(t), clock = clockAt(rec, i), splits: number[] = [], broken = new Set<number>();
     let result: number | null = null;
     for (const e of rec.events) {
       if (e.tick > i) break;
+      if (e.event.type === 'broke') broken.add(e.event.at);
       // a split behind where the car was placed was not crossed (race.ts: passSplits): NaN in its place, so that the
       // next one keeps its number
       if (e.event.type === 'split') { while (splits.length < e.event.index - 1) splits.push(NaN); splits.push(e.event.time); }
       else if (e.event.type === 'finish') result = e.event.time;
     }
-    return { phase: PHASES[flag(rec, i, F_PHASE, 2)]!, count: Math.max(0, -clock), clock: Math.max(0, clock), progress: (car.s - from.st.startS) / len, splits, result, events, snap };
+    return { phase: PHASES[flag(rec, i, F_PHASE, 2)]!, count: Math.max(0, -clock), clock: Math.max(0, clock), progress: (car.s - from.st.startS) / len, splits, result, events, snap, broken };
   };
   const replay: Replay = {
     rec, car, tick: first, last, yaw: 0,

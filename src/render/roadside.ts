@@ -37,13 +37,20 @@ function face(mb: MeshB, c: Vec3, fx: number, fz: number, w: number, h: number, 
   mb.quad(p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), 0, 0, 1, 1);
 }
 
-function drawThing(mb: MeshB, t: RoadsideThing, next: RoadsideThing | undefined): void {
+/** Where a fence's post and its rails to the next post are in the mesh's indices: [post from, post to, rails from,
+ *  rails to], so that a post that breaks can be taken out of the picture with the rails on it (stage-view.ts). */
+export type FenceSpan = [number, number, number, number];
+
+function drawThing(mb: MeshB, t: RoadsideThing, next: RoadsideThing | undefined, spans: Map<RoadsideThing, FenceSpan>): void {
   const { x, y, z } = t;
   mb.layer = L.WHITE;
   switch (t.kind) {
     case 'fence': {
+      const a = mb.ni;
       mb.col = WOOD; mb.bar([x, y - 0.3, z], [x, y + FENCE_TOP, z], 0.1);
+      const b = mb.ni;
       if (t.len > 0) for (const h of FENCE_RAILS) mb.bar([x, y + h, z], [x + t.ax * t.len, t.y1 + h, z + t.az * t.len], 0.06);
+      spans.set(t, [a, b, b, mb.ni]);
       break;
     }
     case 'pole': {
@@ -110,7 +117,7 @@ function drawThing(mb: MeshB, t: RoadsideThing, next: RoadsideThing | undefined)
 }
 
 /** The stage's roadside things as one mesh, in chunks of the land around them; null when there are none. */
-export function buildRoadsideMesh(st: Stage): ChunkedMesh | null {
+export function buildRoadsideMesh(st: Pick<Stage, 'roadside'>): (ChunkedMesh & { spans: Map<RoadsideThing, FenceSpan> }) | null {
   const list = st.roadside;
   if (!list.length) return null;
   // a pole's wires go to the next pole of the list, which placed it after this one
@@ -122,11 +129,11 @@ export function buildRoadsideMesh(st: Stage): ChunkedMesh | null {
     const k = Math.floor(t.x / CELL) + Math.floor(t.z / CELL) * 65536;
     let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(t);
   }
-  const mb = new MeshB(8192), chunks: Chunk[] = [];
+  const mb = new MeshB(8192), chunks: Chunk[] = [], spans = new Map<RoadsideThing, FenceSpan>();
   for (const things of cells.values()) {
     const start = mb.ni;
     let cx = 0, cy = 0, cz = 0;
-    for (const t of things) { drawThing(mb, t, nextPole.get(t)); cx += t.x; cy += t.y; cz += t.z; }
+    for (const t of things) { drawThing(mb, t, nextPole.get(t), spans); cx += t.x; cy += t.y; cz += t.z; }
     cx /= things.length; cy /= things.length; cz /= things.length;
     // round all of it: a wire's far end too, and from a post's foot to a pole's top
     let r = 0;
@@ -136,5 +143,5 @@ export function buildRoadsideMesh(st: Stage): ChunkedMesh | null {
     }
     chunks.push({ x: cx, y: cy, z: cz, r: r + 1, off: start, count: mb.ni - start });
   }
-  return { mesh: mb.data(), chunks };
+  return { mesh: mb.data(), chunks, spans };
 }

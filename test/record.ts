@@ -195,7 +195,7 @@ export function retryOf() {
 
 // ---- the drive and the runs ----
 
-const eventRow = (t: number, e: CarEvent): Row => [t, e.type, e.type === 'hit' ? e.v : null, e.type === 'hit' && e.ground ? 1 : 0];
+const eventRow = (t: number, e: CarEvent): Row => e.type === 'broke' ? [t, e.type, e.v, e.at] : [t, e.type, e.type === 'hit' ? e.v : null, e.type === 'hit' && e.ground ? 1 : 0];
 
 /** The autopilot drives the stage from before the start line to the finish. */
 export function driveOf(st: Stage, pc: Pace): RefDrive {
@@ -262,7 +262,7 @@ const PHASE = { countdown: 0, run: 1, finish: 2, done: 3 };
 /** The numbers of the race, in the order of columns.raceState. */
 const raceState = (r: Race): number[] => [PHASE[r.phase], r.count, r.time, r.penalty, r.noteI, r.splits.length, r.flipT, r.idleT, r.wrongT, r.finishT, ...r.called.map(n => r.notes.indexOf(n))];
 const raceEventRow = (t: number, e: RaceEvent): Row =>
-  e.type === 'count' ? [t, 'count', e.n] : e.type === 'note' ? [t, 'note', e.note.spoken] : e.type === 'hit' ? [t, 'hit', e.v] : e.type === 'reset' ? [t, 'reset', e.why]
+  e.type === 'count' ? [t, 'count', e.n] : e.type === 'note' ? [t, 'note', e.note.spoken] : e.type === 'hit' ? [t, 'hit', e.v] : e.type === 'broke' ? [t, 'broke', e.at, e.v] : e.type === 'reset' ? [t, 'reset', e.why]
     : e.type === 'split' ? [t, 'split', e.index, e.time] : e.type === 'finish' ? [t, 'finish', e.time] : [t, e.type];
 
 /** What a race was, and what it saw on the way: how often it warned, and for how many ticks the car was across

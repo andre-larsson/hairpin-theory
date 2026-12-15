@@ -73,7 +73,8 @@ export interface Hurt {
   radiator: number; gearbox: number; lost: number;
 }
 /** `v` is how loud a hit is heard; `hurt` what it did, on every hit that the step makes. */
-export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean; hurt?: Hurt };
+/** broke: a fence's post that the car broke (`at`: its place in Obstacles.list), struck at `v` m/s. */
+export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean; hurt?: Hurt } | { type: 'broke'; at: number; v: number };
 export interface Car {
   st: Stage; spec: Vehicle; env: Environment;
   /** The setup and the tyre for the stage's surface, and the ground of its three zones. */
@@ -128,6 +129,8 @@ export interface Car {
    *  tyre's grip (`tyre`) has it already; the surface map's damp shade needs it apart. */
   wet: Zoned<number>;
   events: CarEvent[];
+  /** The fences' posts that this car has broken (their places in Obstacles.list): gone for the rest of its run. */
+  broken: Set<number>;
 }
 /** What the picture and the sound read of a car, and no more: a car that drives is one, and so is a car that a replay
  *  shows from its record (game/replay.ts), which must fill every field here. What draws or sounds a car takes this, so
@@ -259,7 +262,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
     tyreWindow: sp.tyreHeat?.window[sp.fitted ?? st.def.surface], tyreBase: env.temperature,
-    events: [],
+    events: [], broken: new Set(),
   };
   for (let i = 0; i < 4; i++) {
     const front = i < 2, cs = front ? builtF : builtR, rest = front ? restF : restR;
@@ -1063,6 +1066,8 @@ function collideObstacles(c: Car, harm: number, dt: number): void {
       for (let m = 0; m < l.length; m++) {
         const o = l[m]!, dx = cx - ob.list[o]!, dz = cz - ob.list[o + 1]!, rr = RC + ob.list[o + 2]!, d2 = dx * dx + dz * dz;
         if (d2 >= rr * rr) continue;
+        const post = ob.gives?.has(o);
+        if (post && c.broken.has(o)) continue;
         const top = tops?.[o / 3];
         if (top !== undefined && top !== Infinity) {
           if (low !== low) low = lowestOver(c, k);
@@ -1072,6 +1077,7 @@ function collideObstacles(c: Car, harm: number, dt: number): void {
         }
         if (d2 < 1e-6) continue;
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = rr - d;
+        if (post && breaks(c, o, ox, oz, nx, nz, harm)) continue;
         meet(c, ox, oz, nx, nz, pen, harm);
       }
     }
@@ -1133,6 +1139,40 @@ function land(c: Car, px: number, py: number, pz: number, pen: number, harm: num
   W[0] += c.right[0] * d1 + c.up[0] * d2 - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2 - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2 - c.fwd[2] * d3;
   const side = vdot([px, py, pz], c.right);
   hitAt(c, -vy, harm, side, -vdot([px, py, pz], c.fwd), side > 0 ? 1 : -1);
+}
+
+// A fence's post that gives way (the plan's Z, 2026-12-15): of the things beside the road the user chose the fences'
+// posts alone. A post struck faster than POST_HOLDS breaks: it is gone for the rest of the car's run (Car.broken), and
+// it takes from the car, along the way out of it, what breaking it and throwing it take, J = POST_WORK / v + POST_MASS v
+// (the work to break it spent over the way the car goes, and the momentum of the post, thrown at the car's speed), and
+// never more than stops the car there. The numbers: an FHWA eligibility letter on a single cedar post, unmodified, as a
+// search's summary of 2026-12-15 gives it, measured an 820 kg car's change of speed at 1.6 and 1.0 m/s (NCHRP 350's
+// tests at 35 and 100 km/h, from memory; which speed gave which, taken as the slower the more), and J = 820 Δv at 9.7
+// and 27.8 m/s gives POST_WORK 11 kJ and POST_MASS 15 kg; a fence's post here is 14 cm across and 1.8 m long with its
+// foot in the ground, 14 kg of wood at 500 kg/m³ (from memory), so its mass is taken as that and the work as the cedar
+// post's. POST_HOLDS and POST_HURT are chosen: a car slower than 3 m/s is stopped by a post as by a tree, and a post
+// that breaks hurts the car as a hit at a quarter of the speed it came at (at 20 m/s as a hit at 5).
+export const POST_HOLDS = 3, POST_WORK = 11000, POST_MASS = 14, POST_HURT = 0.25;
+
+/** A fence's post at `o` in Obstacles.list, met by a car's circle (ox, oz) along (nx, nz) out of it: whether it broke,
+ *  which it does if the car comes at it faster than POST_HOLDS. */
+function breaks(c: Car, o: number, ox: number, oz: number, nx: number, nz: number, harm: number): boolean {
+  const sp = c.spec, V = c.vel, W = c.w, I = sp.I, RC = sp.bumperR;
+  const px = ox - nx * RC, py = sp.bumperY, pz = oz - nz * RC;
+  const vx = V[0] + W[1] * pz - W[2] * py, vz = V[2] + W[0] * py - W[1] * px, vn = vx * nx + vz * nz;
+  if (-vn <= POST_HOLDS) return false;
+  const cxn: Vec3 = [py * nz, pz * nx - px * nz, -py * nx];
+  const b1 = vdot(cxn, c.right), b2 = vdot(cxn, c.up), b3 = -vdot(cxn, c.fwd);
+  const kk = 1 / sp.mass + b1 * b1 / I[0] + b2 * b2 / I[1] + b3 * b3 / I[2];
+  const j = Math.min(-vn / kk, POST_WORK / -vn + POST_MASS * -vn), ix = nx * j, iz = nz * j;
+  V[0] += ix / sp.mass; V[2] += iz / sp.mass;
+  const tq: Vec3 = [py * iz, pz * ix - px * iz, -py * ix];
+  const d1 = vdot(tq, c.right) / I[0], d2 = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
+  W[0] += c.right[0] * d1 + c.up[0] * d2 - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2 - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2 - c.fwd[2] * d3;
+  c.broken.add(o);
+  c.events.push({ type: 'broke', at: o, v: -vn });
+  hitAt(c, -vn * POST_HURT, harm, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+  return true;
 }
 
 /** A car's circle (ox, oz from its centre of mass) against something that does not move, which it is `pen` m into

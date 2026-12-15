@@ -36,6 +36,8 @@ const CABIN_DEPTH = 1.5;
 // from the sun camera's clip space (−1..1) to the map's (0..1)
 const TO_MAP = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
+const NONE_BROKEN: ReadonlySet<number> = new Set();
+
 export interface Frame {
   car: Seen;
   /** Seconds since the last frame, and seconds in all (for the wind and the clouds). */
@@ -63,6 +65,9 @@ export interface Frame {
   /** How the eye adapts to the colour of the light: the driver's setting (game/prefs.ts: ADAPT_STEPS, adapt.ts); none
    *  if not given. Over time it adapts by the frames' seconds since the stage was shown. */
   adapt?: number;
+  /** The fences' posts that the car has broken by this moment (sim/physics.ts: Car.broken; in a replay, as its
+   *  events say: game/replay.ts), which the picture leaves out; none if not given. */
+  broken?: ReadonlySet<number>;
   /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
    *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
    *  that would otherwise move on its own. */
@@ -189,6 +194,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
       world.uEye.value.copy(camera.position); world.uTime.value = f.time; world.uCar.value.set(f.car.pos[0], f.car.pos[1], f.car.pos[2]);
       stage.update(camera.position.x, camera.position.z);
+      stage.breakPosts(f.broken ?? NONE_BROKEN);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
       dustMat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
       ghost.update(f.ghost, f.car);

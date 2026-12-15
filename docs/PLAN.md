@@ -51,13 +51,7 @@ What each step must keep:
 - A clearing for a farm or a village dries the road through it (`shadeOf` counts the spruces and birches within 12 m
   of the road), so the grip there changes.
 
-- **Z.** A fence's post that gives way [driving]: of the things that give way, the user chose on 2026-12-14 the
-  fences' posts alone, and no hay bales, rails, tape or small signs. Since V a fence's post stops a car as a tree does,
-  where a real one would break: on NORTH CUT the driver with keys ran wide onto a field and hit one at 100 km/h. Since
-  X the fields have fences all along, and they are what a wild driver meets most: on MILL RACE the electric car with
-  keys struck 29 posts along the fields, 6 village walls and 34 other things. A post that breaks is an obstacle with a
-  state, whole or broken, which is new physics, and the replay must record which broke. To find when it starts: how
-  much a breaking post slows a car and what it does to it (looked up), and whether the rails go with it.
+Every step of it is done since 2026-12-15, Z the last (Done, below); what is above is kept for what comes next.
 
 ### For later (asked for on 2026-12-14)
 
@@ -192,6 +186,8 @@ were the decisions.
   - AX: where the zones lie on each of the three, forest in each first fifth, for the school's lessons.
   - AW: the car's lowest point by its wheels hanging at full length and its body's points; a car coming down onto a
     top lands on it, struck as a hit with the way out up; a house is never cleared; the heights are the models'.
+  - Z: a post holds below 3 m/s; one that breaks hurts the car as a hit at a quarter of the speed; nothing lies where
+    it stood; the posts broken stay broken over a reset and are whole in a run driven again.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -208,8 +204,8 @@ were the decisions.
 - Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), the colour of the
   light at Partial, Full and Over time on each world (BD), what the chase camera and a replay's cameras hear (BB),
   the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
-  fields, villages and moor of the reference's three driven at speed (AX), and a car over a wall or resting on a top
-  (AW).
+  fields, villages and moor of the reference's three driven at speed (AX), a car over a wall or resting on a top
+  (AW), and a fence's post breaking, seen and heard, live and in a replay (Z).
 
 ## Done
 
@@ -258,6 +254,10 @@ choice was made without the user and is listed under Decisions for the user.
   top as high as it is drawn, which a car whose lowest point is higher passes over; one that comes down onto a top lands
   there; a house's walls have none. The reference held, and every course on five worlds drove the same to the last
   figure; `BEST_VERSION` v27 (`driving.md`, Obstacles with a height).
+- **Z.** A fence's post that gives way [driving], 2026-12-15: struck faster than 3 m/s it breaks, takes from the car the
+  work to break it and its momentum (11 kJ and 14 kg, from a cedar post's crash test), hurts it as a hit at a quarter
+  of the speed, and is gone with its rails for the rest of the run and in its replay; the reference recorded again
+  (the trouble race breaks two posts); `BEST_VERSION` v28 (`driving.md`, Fences' posts that give way).
 
 ### The second request of 2026-12-14
 

@@ -23,6 +23,9 @@ export interface StageView {
   group: Group;
   /** Shows the chunks that are near enough to the eye. three.js leaves out those that are not in the picture. */
   update(eyeX: number, eyeZ: number): void;
+  /** Takes out of the picture the fences' posts that are broken (their places in Obstacles.list: physics.ts, breaks),
+   *  with the rails on each, and puts back any other. */
+  breakPosts(broken: ReadonlySet<number>): void;
   dispose(): void;
 }
 
@@ -91,10 +94,23 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   }
   // what stands beside the road (sim/world.ts: roadside)
   const side = buildRoadsideMesh(st);
+  let sideG: BufferGeometry | null = null;
   if (side) {
-    const sideG = keep(meshGeometry(side.mesh));
+    sideG = keep(meshGeometry(side.mesh));
     for (const c of side.chunks) add(keep(chunkGeometry(sideG, c)), solid, c, false, false, ROADSIDE);
   }
+  // the broken posts that the picture leaves out, and the indices of the roadside's mesh as they were built
+  const hidden = new Set<number>();
+  let indices: Uint32Array | null = null;
+  /** The spans of indices that a broken post at `o` takes out: its post, its rails to the next, and the rails of the
+   *  post before it in its run, which end at it. */
+  const spansOf = (o: number): [number, number][] => {
+    const i = st.obst.gives?.get(o), t = i === undefined ? undefined : st.roadside[i], s = t && side?.spans.get(t);
+    if (!s) return [];
+    const out: [number, number][] = [[s[0], s[1]], [s[2], s[3]]], before = st.roadside[i! - 1], b = before && side!.spans.get(before);
+    if (b && before!.len > 0 && Math.hypot(before!.x + before!.ax * before!.len - t!.x, before!.z + before!.az * before!.len - t!.z) < 0.01) out.push([b[2], b[3]]);
+    return out;
+  };
 
   // scenery: each kind is one model, drawn once for every instance in a chunk of the land
   const models: Record<InstanceKind, BufferGeometry> = {
@@ -157,6 +173,16 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
         const d = Math.hypot(p.chunk.x - eyeX, p.chunk.z - eyeZ);
         p.mesh.visible = d <= Math.min(reach, p.reach ?? reach) + p.chunk.r && (!p.near || d <= NEAR) && (!p.far || d > NEAR);
       }
+    },
+    breakPosts(broken) {
+      if (!sideG?.index || (broken.size === hidden.size && [...broken].every(o => hidden.has(o)))) return;
+      const index = sideG.index, a = index.array as Uint32Array;
+      const built = indices ??= a.slice();
+      for (const o of hidden) for (const [from, to] of spansOf(o)) a.set(built.subarray(from, to), from);
+      hidden.clear();
+      // a span left as triangles of no area, each of the first vertex of the span
+      for (const o of broken) { hidden.add(o); for (const [from, to] of spansOf(o)) a.fill(built[from]!, from, to); }
+      index.needsUpdate = true;
     },
     dispose() { for (const o of owned) o.dispose(); },
   };

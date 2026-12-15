@@ -191,6 +191,60 @@ is ever above a top: the things beside the road stand off it, and a car that lea
 wheels. So the change shows only where a car is thrown high near them, which no driver here does. Not seen in a
 browser: a car over a wall, or one resting on a top.
 
+### Fences' posts that give way (2026-12-15)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, Z), of the things that give way, the fences' posts alone: no hay bales,
+rails, tape or small signs. Until then a post stopped a car as a tree does, where a real one would break, and since
+the fields have fences all along (`stages.md`, Zones and villages), they were what a wild driver met most: on MILL
+RACE the electric car with keys struck 29 posts along the fields. Now a post (`Obstacles.gives` in `stage.ts`: each
+fence's post, to its place among the things beside the road) struck faster than `POST_HOLDS` (3 m/s, chosen) breaks
+(`breaks` in `physics.ts`). It is gone for the rest of the car's run (`Car.broken`), and it takes from the car, along
+the way out of it at the point struck, J = W / v + m v: the work W to break it spent over the way the car goes, and
+the momentum of the post, thrown at the car's speed; never more than stops the car there. It is not pushed out of the
+post, which is gone. Slower, the post stands and the car meets it as before. A post that breaks hurts the car as a
+hit at a quarter of the speed it came at (`POST_HURT`, chosen; harm as the damage setting has it): at 20 m/s as a
+hit at 5, 8.75% of the body; at 12 m/s 1.75%; slower than 10 m/s nothing.
+
+The numbers. An FHWA safety eligibility letter on a single cedar post, unmodified, measured the change of speed of the
+test car at 1.6 and 1.0 m/s, with no stub left above the ground (a search's summary of 2026-12-15); NCHRP Report 350
+allows a breakaway support 5 m/s at most, 3 m/s preferred (the same search). The letter's tests are taken as NCHRP
+350's, an 820 kg car at 35 and 100 km/h (from memory), and the slower as the one that lost more (not read). Then
+820 × 1.6 = W / 9.7 + 9.7 m and 820 × 1.0 = W / 27.8 + 27.8 m give W = 11.3 kJ and m = 15 kg. A fence's post here is
+14 cm across (its radius as an obstacle, 0.07 m) and about 1.8 m long with its foot in the ground: 14 kg of wood at
+500 kg/m³ (from memory). So `POST_WORK` is 11 kJ and `POST_MASS` 14 kg. For the rally car of 1180 kg at 20 m/s a post
+takes 830 N s, 0.70 m/s; at 10 m/s 1240 N s, 1.05 m/s; at 5 m/s 2270 N s, 1.9 m/s.
+
+The rails go with it: the picture leaves out a broken post and the rails on it, those to the next post and those from
+the post before (`breakPosts` in `render/stage-view.ts`, by the spans of the roadside's mesh that `buildRoadsideMesh`
+keeps for each post, its indices set to triangles of no area). The rails are no obstacle, so the physics has nothing
+of them. Nothing lies on the ground where it stood (chosen). The race's events say which broke (`broke`, with its place
+in the obstacles' list and the speed), the record keeps them, and a replay leaves out the posts broken by its moment
+(`cameras-replays-ghosts.md`, The replay). A reset puts the car back with the posts it broke still broken; a run
+driven again has them whole. A ghost and the rivals break nothing: they are recorded places and times.
+
+The reference was recorded again: of its races only NORTH CUT's trouble race changed, whose car, placed 40 m before
+the first split and driven flat out, since AX ran into a fence's post at 16.6 m/s: now it breaks it and one more at
+9.1 m/s, and its splits are again those it had before the fields (55.62 and 60.55 s). `BEST_VERSION` v28.
+
+`tools/drive.ts --hits` on every course on Earth and the Moon, the four cars, the autopilot and the driver with keys,
+before and after: the autopilot the same to the last figure, and the Moon (which has no fences) too. Of the keys
+driver's 36 runs on Earth five changed, each one that left the road by a field: the rally car on MILL RACE had
+struck a post at 17.2 m/s at 4.5 km and was wrecked there (body +48%); now it breaks six posts along that fence at 17
+to 26 m/s (+47% of the body in all, and the radiator), runs on into the field and meets more there (21 hits where it
+had 4, a time of 1.51 of the pace where it had 1.32); the classic and the electric car on NORTH CUT had more resets
+(12 and 13, where they had 7 and 9), and the electric car on MILL RACE one more; the front-wheel-drive car on NORTH
+CUT fewer (8 where it had 12, 1.96 of the pace where it had 2.49). A driver who goes through a fence now ends up in
+the field behind it, where before the post threw the car back onto the road. Each post broken faster than 4 m/s counts as
+a hit. Not seen in a browser: a post breaking, its rails going, or the replay of it.
+
+`test/posts.test.ts`: a car in neutral at 6, 12, 20 and 30 m/s on the pad into a post straight ahead breaks it, the
+speed it is struck at the car's, and loses J / m against a twin with no post, to a millionth of that, and later
+between 0.85 and 1 of it (its wheels, which turned on, give a little back); the damage as a hit at a quarter of the
+speed, at harm 1 and 0.5; a car at 2.5 m/s is stopped by it; every fence's post of every course gives way and
+nothing else does; a post's span of the mesh is its post and its rails' span runs to the next; and a replay of a race
+on NORTH CUT in which a post breaks shows it whole the tick before and broken from that tick. With J without the work,
+or a post that never breaks, a test failed.
+
 ## Grip that changes along the road
 
 A `StageDef` may ask for a surface map (`patches`, a `PatchDef`); the three stages do not, so with no map nothing in

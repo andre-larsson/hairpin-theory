@@ -369,7 +369,9 @@ the car's axes from the quaternion (the driving car's own are those of the start
 off), the forward speed, each wheel's turning speed from its angle over the next tick, and where each wheel meets
 the ground, which is put under the hub by the radius (within 0.3 m of the simulation's point, for the dust).
 `seek` and `play` give a `Moment`: the phase, the clock, the splits and the result so far, the events that the
-replay came to (none after a jump), and whether the car is somewhere else than a moment ago.
+replay came to (none after a jump), whether the car is somewhere else than a moment ago, and since 2026-12-15 the
+fences' posts broken by then, from the events (`broke`, `driving.md`, Fences' posts that give way), which the picture
+leaves out: so a post stands again when the replay goes back before it broke.
 
 On the page: V after the result shows the run again from a second before GO, first from beside the road. Space
 stops it and lets it go on (at its end, from the start), ← and → jump 10 s, ↑ and ↓ change the speed (¼ to 4), C

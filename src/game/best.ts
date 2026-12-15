@@ -70,7 +70,9 @@ export interface BestTimes {
 // where they were forest all along (2026-12-15, AX of docs/PLAN.md, as the user chose).
 // v27: a car thrown over a tree, a rock, a post or a stone wall passes over it, and one coming down onto its top lands
 // there (2026-12-15, AW of docs/PLAN.md, as the user chose).
-export const BEST_VERSION = 'v27';
+// v28: a fence's post struck faster than 3 m/s breaks, and the car goes on through it (2026-12-15, Z of docs/PLAN.md, as
+// the user chose).
+export const BEST_VERSION = 'v28';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

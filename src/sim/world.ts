@@ -365,7 +365,8 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
   const town = villages(st, land, obstacles, inst);
   const placed = tops.length;
   // last, so that every obstacle before them is where it was, in the order it was
-  st.roadside = [...town.stones, ...roadside(st, land, obstacles, tops, town)];
+  const posts = new Map<number, RoadsideThing>();
+  st.roadside = [...town.stones, ...roadside(st, land, obstacles, tops, town, posts)];
   // and the spectators, who are no obstacle: a car is put back on the road before it reaches them (race.ts)
   const people = spectators(st, world, obstacles, town);
   st.crowds = people.crowds;
@@ -386,7 +387,10 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
     let l = omap.get(k); if (!l) omap.set(k, l = []); l.push(i);
   }
   if (tops.length * 3 !== obstacles.length) throw new Error(`${tops.length} tops for ${obstacles.length / 3} obstacles (${placed} before the roadside)`);
-  st.obst = { list: obstacles, cell: oc, w: ow, map: omap, top: tops };
+  // the fences' posts, which give way, each to its place among the things beside the road
+  const order = new Map(st.roadside.map((t, i) => [t, i])), gives = new Map<number, number>();
+  for (const [o, t] of posts) gives.set(o, order.get(t)!);
+  st.obst = { list: obstacles, cell: oc, w: ow, map: omap, top: tops, ...(gives.size ? { gives } : {}) };
   st.walls = wallIndex(town.walls, oc, ow, town.wallTops);
 
   // sort the instances into chunks
@@ -747,7 +751,7 @@ function treeIn(cells: Map<number, number[]>, x: number, z: number, c: number, s
   return false;
 }
 
-function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], town: Pick<Town, 'walls' | 'prints'>): RoadsideThing[] {
+function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], town: Pick<Town, 'walls' | 'prints'>, posts: Map<number, RoadsideThing>): RoadsideThing[] {
   const out: RoadsideThing[] = [], def = st.def;
   if (def.test || st.open !== undefined || def.form || !(land.id === 'earth' || land.id === 'dome')) return out;
   const R = rng(st.seed * 31 + 557), tmp = {} as Ground, g = { i: -1, t: 0, d: 0, s: 0 } as Projection;
@@ -811,7 +815,7 @@ function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], to
     for (const side of [-1, 1]) {
       let run: RoadsideThing[] = [];
       const done = (): void => {
-        if (run.length >= FENCE_LEAST) for (const t of run) { out.push(t); block(t.x, t.z, ROADSIDE_R.fence, t.y + TOPS.fence); }
+        if (run.length >= FENCE_LEAST) for (const t of run) { out.push(t); block(t.x, t.z, ROADSIDE_R.fence, t.y + TOPS.fence); posts.set(obstacles.length - 3, t); }
         else if (run.length) run[run.length - 1]!.len = 0;
         run = [];
       };
