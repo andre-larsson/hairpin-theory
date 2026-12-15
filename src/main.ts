@@ -31,7 +31,8 @@
 //   ?lab=damage.heat  for testing, parts of the physics switched off (src/game/lab.ts): damage, heat, air, lag; no
 //                   best time is kept
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
-//   ?wing=0.6       the car has the rear wing, at that setting: 0 flat, 1 steepest (src/sim/vehicle.ts: withWing)
+//   ?wing=0.6       the car's aero kit at that setting, its wing's: 0 flat, 1 steepest; ?wing=off none; with no ?wing
+//                   as built, 0.5 (src/sim/vehicle.ts: withKit)
 //   ?weather=rain   rain or fog, on Earth's open courses, or dust, a storm of it on the open courses of Mars;
 //                   and ?hour=low or night, on the open courses of every world that turns under its star;
 //                   each hour has its temperature (src/sim/environment.ts: notOffered)

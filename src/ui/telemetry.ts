@@ -162,7 +162,8 @@ export function carLines(car: Seen, yaw: number): Line[] {
 
 /** The forces on a car that drives (step 13): its weight under the world's gravity; its grip, the most its tyres on the
  *  ground could give over the load on them ("×1.08": less grip on Mars is a smaller number); the air's downforce on the
- *  body, and the wing's where it has one, with the share of the weight they add; and the air's drag. */
+ *  body, and the wing's and the aero kit's floor's where it has them, with the share of the weight they add; and the
+ *  air's drag. */
 export function forceLines(car: Car): Line[] {
   const weight = car.spec.mass * car.env.gravity, w = car.wheel.filter(x => x.contact && x.load > 0);
   const load = w.reduce((t, x) => t + x.load, 0), grip = w.reduce((t, x) => t + x.fMax, 0), share = (n: number): string => weight > 0 ? ` (${(100 * n / weight).toFixed(n < 0.1 * weight ? 1 : 0)}%)` : '';
@@ -171,6 +172,7 @@ export function forceLines(car: Car): Line[] {
     { label: 'Grip', value: load > 0 ? '×' + (grip / load).toFixed(2) : '–' },
     { label: 'Down', value: kN(car.airDown) + share(car.airDown) },
     ...(car.spec.wing ? [{ label: 'Wing', value: kN(car.wingDown) + share(car.wingDown) }] : []),
+    ...(car.spec.floor ? [{ label: 'Floor', value: kN(car.floorDown) + share(car.floorDown) }] : []),
     { label: 'Drag', value: kN(car.airDrag) },
   ];
 }

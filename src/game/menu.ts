@@ -32,13 +32,13 @@
 import { EARTH, WORLDS, ownWorld, type Conditions, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
-import { TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { KIT_BUILT, TUNE_KEYS, VEHICLES, limitSpeed, setUpFor, withBuild, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
   buildOf, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Row, type Run,
-  firstCourse, legLine, legMore, rallyRuns, practises, sprints,
+  KIT_STEPS, firstCourse, legLine, legMore, rallyRuns, practises, sprints,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { DAMAGE_NAMES, DAMAGE_NOTE, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -256,11 +256,11 @@ const kmOf = (c: Choice, x: RallyDef): number => Math.round(rallyRuns(c, x).flat
 function powerOf(v: Vehicle): number {
   return v.powertrain === 'electric' ? (v.front?.power ?? 0) + (v.rear?.power ?? 0) : Math.max(...v.torque.map(([rpm, nm]) => nm * rpm * Math.PI / 30));
 }
-/** A car as it runs in a choice's world: in the driver's build, and set up for the gravity if the choice says so; no
- *  wing, as built. */
+/** A car as it runs in a choice's world: in the driver's build, and set up for the gravity if the choice says so; its
+ *  aero kit as built. */
 function carHere(c: Choice, r: Run, v: Vehicle): Vehicle {
   const built = withBuild(v, { mass: c.mass, power: c.power, grip: c.grip });
-  return c.setUp ? setUpFor(built, r.env.gravity) : built;
+  return withKit(c.setUp ? setUpFor(built, r.env.gravity) : built, KIT_BUILT);
 }
 
 /** One line for each world, of what driving there is like, from what environment.ts says of it. */
@@ -331,7 +331,7 @@ const withChoice = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice
 const ownSetup = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice: c, preset: 'own', own: ownOf(c) });
 function withPreset(s: MenuState, p: Preset): MenuState {
   if (p === 'recommended') return settle({ ...s, preset: p });
-  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true } });
+  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true } });
   return settle({ ...s, preset: p, choice: { ...s.choice, ...(s.own ?? ownOf(s.choice)) } });
 }
 
@@ -594,7 +594,7 @@ const presetName = (p: Preset, r: Run, rally = false): string => p === 'recommen
 function presets(s: MenuState): Preset[] {
   const rec = recommendedChoice(s.choice), own = s.preset === 'own' ? ownOf(s.choice) : s.own;
   const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]) && a.antilag === b.antilag;
-  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: -1, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true });
+  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true });
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
@@ -611,9 +611,9 @@ const DUCK_NOTE = 'How far the other sounds drop while the co-driver speaks.';
 const CALLS_NOTE = 'How long before a corner it is called: about three seconds at Normal.';
 
 const PRESET_NOTES: Record<Preset, string> = {
-  recommended: 'The wing and the setup that suit this car, this world and this ground. They change with them.',
-  built: 'No wing, every setting in the middle, and the anti-lag on where the engine has a turbo.',
-  own: 'The wing and the setup as you set them.',
+  recommended: 'The aero kit and the setup that suit this car, this world and this ground. They change with them.',
+  built: 'The aero kit at Medium, every setting in the middle, and the anti-lag on where the engine has a turbo.',
+  own: 'The aero kit and the setup as you set them.',
 };
 
 /** What is driven, before it is: START and a row for each thing that can be set here. A row is there only where there
@@ -872,8 +872,8 @@ function carCard(s: MenuState, l: Line): Card {
 
 // Setup.
 
-const WING_NAMES: readonly [string, number][] = [['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]];
-const WING_WHY = 'More grip in fast corners, more drag on the straights. The thicker the air, the more of both.';
+const WING_NAMES = KIT_STEPS;
+const WING_WHY = 'A splitter, a floor and a wing: more grip the faster you go, more drag on the straights. The thicker the air, the more of both. High puts more of it on the rear, Low on the front.';
 /** Why the anti-lag is recommended (recommend.ts: Recommended.antilag, on everywhere). */
 const ANTILAG_WHY = 'Anti-lag on: the boost is there at once out of every corner.';
 const TUNE_LABELS: Record<keyof Tune, string> = { ride: 'Ride height', springs: 'Springs', brakes: 'Front brakes', diff: 'Differentials', gearing: 'Gearing' };
@@ -892,8 +892,8 @@ function setupLines(s: MenuState): Line[] {
       note: `Set up for ${placeOf(r)}, the springs, the brakes, the gears and the power suit its gravity. As on Earth, the car is the one you drive there.`,
     })]),
     line({
-      id: 'wing', label: 'Rear wing', value: wingAt >= 0 ? WING_NAMES[wingAt]![0] : `${Math.round(c.wing * 100)}%`, group: 'Aero',
-      gauge: { steps: WING_NAMES.length, at: wingAt, built: 0 }, enter: done, note: WING_WHY,
+      id: 'wing', label: 'Aero kit', value: wingAt >= 0 ? WING_NAMES[wingAt]![0] : `${Math.round(c.wing * 100)}%`, group: 'Aero',
+      gauge: { steps: WING_NAMES.length, at: wingAt, built: WING_NAMES.findIndex(([, x]) => x === KIT_BUILT) }, enter: done, note: WING_WHY,
       // from a setting between the steps (an address's ?wing=0.6), to the step past it that way
       step: d => {
         const i = wingAt >= 0 ? wingAt + d : d > 0 ? WING_NAMES.findIndex(([, x]) => x > c.wing) : WING_NAMES.findLastIndex(([, x]) => x < c.wing);

@@ -1,11 +1,13 @@
 # The recommended setup
 
-What the menu offers as the recommended setup for a car on a world: the rear wing and the driver's five settings
+What the menu offers as the recommended setup for a car on a world: the aero kit and the driver's five settings
 (`src/game/recommend.ts`: `recommendedFor(vehicle, environment, surface)`, with one line of why for each). Measured on
 2026-12-08. The answer is the driver's settings as built on every world, under every dome and on worlds of the
-driver's own; and the rear wing at half on a sealed road where there is air enough and its load on the rear wheels is
-moderate, for a driver who uses its grip, with none elsewhere ("The wing that is recommended", at the end). Each why
-says the number that decides it.
+driver's own. Since 2026-12-15 the rear wing is part of the aero kit that every car is built with, and the kit is
+recommended as built, at Medium, everywhere ("The aero kit that is recommended", at the end); until then the rear wing
+was recommended at half on a sealed road where there was air enough and its load on the rear wheels was moderate
+("The wing that is recommended", the sections on the wing, kept as they were measured). Each why says what the
+setting does there.
 
 ## How it was measured
 
@@ -317,3 +319,33 @@ rule leaves it out with the rest of the loose ground.
 Since the recommendation now differs from the car as built on sealed roads, the menu's preset names them apart, a
 choice on the recommendation takes the wing on and off as the stage's ground changes, and a best time with the wing
 is kept under its own key (`+wing50`).
+
+## The aero kit that is recommended (2026-12-15)
+
+The kit (`driving.md`, The aero kit) is on as every car is built, at Medium, and the page's reference speeds know its
+air, so the autopilot and the rivals use its grip as a driver does. Measured with `tools/drive.ts --wing off|0|0.5|1`
+on Earth, Mars, Titan and LHS 1140 b, every course and dome there, the four cars (the electric car alone where an
+engine cannot run), the autopilot at 0.9 and the keys driver at 0.85, one run a race at each setting: the median
+race's time against the kit off, and the keys driver's resets in all (off, Low, Medium, High).
+
+| world | autopilot: Low, Medium, High | keys: Low, Medium, High | keys' resets |
+| --- | --- | --- | --- |
+| Earth (32 races each) | −0.9%, −1.2%, −1.5% | −0.8%, −1.1%, −1.3% | 50, 63, 65, 89 |
+| Mars (14) | −0.7%, −1.0%, −1.1% | −0.1%, −0.5%, −0.9% | 3, 12, 4, 10 |
+| Titan (15) | −1.0%, −1.3%, −1.5% | −2.9%, −1.3%, −1.9% | 3, 4, 6, 8 |
+| LHS 1140 b (14) | −0.9%, −1.1%, −1.3% | −0.7%, −0.9%, −1.4% | 2, 2, 4, 1 |
+
+The autopilot had no more than two resets at any setting on any world. Mars's gain is its domes', whose air is
+Earth's; in its own air the kit presses down with a sixtieth of Earth's share. With the keys driver on Earth's
+col-descent, switchbacks, crater-ring and basalt-yard each setting was quicker than the one below it, for every car;
+on ridge-road too but for two runs that went off (the front-wheel-drive car at Low, the electric car at High). The
+other resets come from north-cut, mill-race and frost-line, where that driver goes off in most runs with the kit or
+without, and one run had 42 (the front-wheel-drive car on mill-race at High). High
+was a few tenths of a percent quicker than Medium for the autopilot, and for the keys driver not beyond what one run
+differs from the next; it puts the kit's centre of pressure 0.24 m behind the centre of mass, and the electric car on
+Earth's ridge-road went off with it (395.9 s and a reset, where Medium took 357.1 s with none; held in
+`test/recommend.test.ts`). So the recommendation is the kit as built everywhere, and its why says what it does there:
+with no air, nothing; where at the car's top speed it presses down with less than a hundredth of the weight (Mars's
+own air), that the air is too thin; elsewhere the share of the weight it presses down with flat out (`basisOf`: the
+speed at which the drag of the body and the kit takes all the power, or the top speed). One run a race was taken, not
+the nine of 2026-12-08: the question was whether another setting stands out, and none did.

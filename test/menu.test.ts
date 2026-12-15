@@ -11,7 +11,7 @@ import { FIRST_CHOICE, choiceOf, paramsOf, practises, presetOf, recommendationOf
 import { RALLIES } from '../src/game/rally.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
-import { TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
+import { KIT_BUILT, TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
 import { rng } from '../src/sim/util.ts';
 
 const idle: MenuContext = { today: '2026-12-08', running: false, best: () => '', route: () => null };
@@ -360,8 +360,8 @@ test('the setup: a new visit\'s choice is the recommendation, which follows the 
   // an address means what it names: the menu opens on it as it is, and says what it is
   const named = choiceOf(new URLSearchParams('springs=2&wing=0.6'));
   assert.ok(sameChoice(openMenu(named, false).choice, named)); assert.equal(openMenu(named, false).preset, presetOf(named));
-  // the setup's screen: a steep wing makes it your own, and it stays so on another world: on the Moon, where with no
-  // air a wing does nothing and cannot be the recommendation
+  // the setup's screen: the aero kit at High makes it your own, and it stays so on another world: on the Moon, where
+  // with no air the kit does nothing and the recommendation is as built
   let u = keys(to(openMenu(FIRST_CHOICE, false, true), 'setup'), ['enter']).s;
   assert.deepEqual(screen(u).rows.filter(r => r.group).map(r => r.group), ['Aero', 'Setup', 'Engine'], 'on Earth there is no other gravity to set the car up for, and no row; the turbo\'s anti-lag');
   u = keys(u, ['down', 'right', 'right', 'right', 'right']).s;
@@ -375,11 +375,11 @@ test('the setup: a new visit\'s choice is the recommendation, which follows the 
   const all = [u, ...[1, 2, 3].map(n => keys(u, Array<MenuKey>(n).fill('right')).s)];
   assert.deepEqual(all.map(x => x.preset), ['own', 'recommended', 'built', 'own']);
   assert.deepEqual(set(all[1]!.choice), rec(all[1]!.choice));
-  assert.deepEqual(set(all[2]!.choice), [-1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(set(all[2]!.choice), [KIT_BUILT, 0, 0, 0, 0, 0]);
   assert.equal(all[3]!.choice.wing, 1);
-  // the wing's gauge: four steps, None as built, from a setting between steps to the next step that way
+  // the aero kit's gauge: four steps, Medium as built, from a setting between steps to the next step that way
   const w = keys(to(openMenu(named, false), 'setup'), ['enter', 'down']).s;
-  assert.equal(focused(w).id, 'wing'); assert.deepEqual(focused(w).gauge, { steps: 4, at: -1, built: 0 });
+  assert.equal(focused(w).id, 'wing'); assert.deepEqual(focused(w).gauge, { steps: 4, at: -1, built: 2 });
   assert.equal(pressMenu(w, 'right', idle).state.choice.wing, 1); assert.equal(pressMenu(w, 'left', idle).state.choice.wing, 0.5);
   // a click on a setting's row steps it, and the setup screen stays open
   const c = clickMenu(w, screen(w).rows.findIndex(r => r.id === 'tune:ride'), 0, idle).state;
@@ -392,7 +392,7 @@ test('the setup\'s cards: what being set up for the gravity changes on the car, 
   const preset = screen(s).card, rec = recommendationOf(s.choice);
   assert.equal(preset.title, 'Recommended for the Moon');
   assert.deepEqual(preset.lines, [rec.why.wing, ...TUNE_KEYS.map(k => rec.why[k])]);
-  ['rear wing', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(new RegExp('^(no |stock )?(front )?' + name).test(preset.lines[i]!.toLowerCase()), preset.lines[i]));
+  ['aero kit', 'ride height', 'springs', 'brakes', 'differentials', 'gearing'].forEach((name, i) => assert.ok(new RegExp('^(no |stock )?(front )?' + name).test(preset.lines[i]!.toLowerCase()), preset.lines[i]));
   // the set up row: as on Earth and for the Moon, by the gravity's share and its square root (vehicle.ts: setUpFor)
   const g = keys(s, ['down']).s, card = screen(g).card, r = 1.62 / 9.81, num = (cell: string): number => +cell.replace(/[^\d.]/g, '');
   assert.equal(focused(g).id, 'gravity'); assert.deepEqual(card.table[0]!.cells, ['', 'As on Earth', 'For the Moon']);

@@ -9,9 +9,12 @@ import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome } f
 import { engineRuns } from '../src/sim/physics.ts';
 import { COURSES, LAND_STAGES } from '../src/sim/stage.ts';
 import { clamp } from '../src/sim/util.ts';
-import { VEHICLES, setUpFor, withWing, type Vehicle } from '../src/sim/vehicle.ts';
+import { KIT_BUILT, VEHICLES, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
 
-/** How the page read an address before the menu (src/main.ts at 31f5ccb), word for word. */
+/** How the page read an address before the menu (src/main.ts at 31f5ccb), word for word but for the aero kit, which
+ *  took the rear wing's place on 2026-12-15 (src/sim/vehicle.ts: withKit): with no ?wing the kit is as built, with
+ *  ?wing=off there is none, and a setting is the kit's; its key is "+kitoff" or "+kit" and the setting where it is not
+ *  as built. */
 function before(query: URLSearchParams) {
   const world = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
   const def = COURSES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, COURSES.length - 1)]!;
@@ -19,11 +22,11 @@ function before(query: URLSearchParams) {
   const unoffered = notOffered(world, def.surface, !!def.dome, askedWeather, askedHour);
   const conditions = unoffered ? { weather: 'clear', hour: 'day' } as const : { weather: askedWeather, hour: askedHour };
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
-  const wing = query.has('wing') ? clamp(+(query.get('wing') || 1) || 0, 0, 1) : -1;
-  const setUp = (v: Vehicle): Vehicle => withWing(query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity), wing);
+  const wing = !query.has('wing') ? KIT_BUILT : query.get('wing') === 'off' ? -1 : clamp(+(query.get('wing') || 1) || 0, 0, 1);
+  const setUp = (v: Vehicle): Vehicle => withKit(query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity), wing);
   const runs = (v: Vehicle): boolean => engineRuns(setUp(v), env);
   const asked = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!, base = runs(asked) ? asked : VEHICLES.find(runs)!;
-  const key = bestKey(def.id, env.id, base.id + (wing < 0 ? '' : `+wing${Math.round(wing * 100)}`), query.get('setup') !== 'earth');
+  const key = bestKey(def.id, env.id, base.id + (wing === KIT_BUILT ? '' : wing < 0 ? '+kitoff' : `+kit${Math.round(wing * 100)}`), query.get('setup') !== 'earth');
   return { def, world, env, conditions, unoffered, base, vehicle: setUp(base), key, refused: VEHICLES.filter(v => !runs(v)).map(v => v.id) };
 }
 
@@ -32,7 +35,7 @@ const ADDRESSES = [
   '', 'setup=earth', 'world=lhs1140b', 'wing=0.5', 'weather=rain&hour=night', 'stage=5', 'stage=3', 'stage=1&world=moon&car=electric',
   'camera=bonnet', 'at=1200', 'world=moon', 'world=moon&stage=3&car=classic', 'world=mars&car=front&setup=earth', 'world=titan&wing=1',
   'stage=1&weather=rain', 'stage=2&weather=fog&hour=low', 'world=moon&weather=rain', 'world=mars&weather=dust', 'world=titan&weather=dust', 'world=mars&weather=dust&hour=low', 'weather=dust', 'world=moon&weather=dust', 'stage=4&hour=night', 'stage=7&world=lhs1140b',
-  'stage=99', 'stage=-3', 'stage=x', 'stage=2.6', 'world=pluto', 'car=bus', 'wing', 'wing=', 'wing=x', 'wing=7', 'wing=0', 'weather=snow', 'hour=dusk',
+  'stage=99', 'stage=-3', 'stage=x', 'stage=2.6', 'world=pluto', 'car=bus', 'wing', 'wing=', 'wing=x', 'wing=7', 'wing=0', 'wing=off', 'world=titan&wing=off', 'weather=snow', 'hour=dusk',
 ];
 
 test('every address resolves as the page resolved it before the menu', () => {

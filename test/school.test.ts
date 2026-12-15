@@ -14,6 +14,7 @@ import { projectStage, roadAt, type Projection } from '../src/sim/stage.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { paceTime } from '../src/sim/pace.ts';
 import { generateStage } from '../src/sim/world.ts';
+import { KIT_BUILT, WING_KIT } from '../src/sim/vehicle.ts';
 import { autopilot, runRace } from './support.ts';
 
 const L = (id: string): Lesson => lessonOf(id)!;
@@ -26,7 +27,7 @@ test('the lessons: each on a track that is there, on Earth in the first car as b
   for (const l of LESSONS) {
     const r = resolveLesson(other, l);
     assert.equal(r.choice, other, l.id); assert.equal(r.home.id, 'earth'); assert.equal(r.env.id, 'earth'); assert.equal(r.base.id, 'rally-car');
-    assert.equal(r.vehicle.wing, undefined); assert.ok(r.vehicle.cdA > 0, 'no lab');
+    assert.equal(r.vehicle.wing?.cl, KIT_BUILT * WING_KIT.clMax, 'the aero kit as built'); assert.ok(r.vehicle.floor && r.vehicle.cdA > 0, 'no lab');
     assert.equal(r.def.id, (l.leg.course) + (l.leg.short ? '-sprint' : ''), l.id); assert.ok(r.def.km < 2.7, `${l.id}: ${r.def.km} km`);
     assert.ok(l.task.length > 15 && l.tip.length > 40 && l.name === l.name.toUpperCase());
     assert.equal(!!r.def.test, l.goal.kind !== 'pace', 'a figure is measured on a test track; a stage is judged at its finish');
@@ -138,13 +139,16 @@ test('the bars of the box, on tarmac and on gravel: flat out, then the brake hel
   }
 });
 
-test('the bar of the jumps: held to 97 km/h the car passes, and held to 80; flat out it is too bent, and at a crawl too slow', () => {
+// (held to 97 km/h the car passed until it was built with the aero kit on 2026-12-15, whose wing, with the floor off the
+// ground, lifts its nose in the air: at 97 it came down with 0.057 of damage, at 93 with 0.53, and at 90 with 0.013;
+// the crawl went from 50 to 40 km/h then, as at 50, steered straight ahead, it went off the road and struck a tree)
+test('the bar of the jumps: held to 90 km/h the car passes, and held to 80; flat out it is too bent, and at a crawl too slow', () => {
   const run = (kmh: number) => {
     const race = raceOf(L('jumps'));
     for (let i = 0; i < 60 * 300 && race.phase !== 'finish'; i++) { raceStep(race, { steer: 0, throttle: race.phase === 'run' && race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0, handbrake: false, analog: true }, STEP); race.events.length = 0; }
     return judgeFinish(L('jumps'), race.result!.time, race.car.damage, 0);
   };
-  assert.ok(run(97).passed, run(97).text); assert.ok(run(80).passed, run(80).text); assert.match(run(216).text, /too bent/); assert.match(run(50).text, /the bar is 0:35.0/);
+  assert.ok(run(90).passed, run(90).text); assert.ok(run(80).passed, run(80).text); assert.match(run(216).text, /too bent/); assert.match(run(40).text, /the bar is 0:35.0/);
 });
 
 test('the bars of the stages: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {

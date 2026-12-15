@@ -119,6 +119,14 @@ export function buildCarBody(car: Vehicle): MeshData {
     quadF(mb, lead(-span / 2), lead(span / 2), vadd(lead(span / 2), th), vadd(lead(-span / 2), th), FR, 0, 0, 1, 1);
     quadF(mb, trail(span / 2), trail(-span / 2), vadd(trail(-span / 2), th), vadd(trail(span / 2), th), BK, 0, 0, 1, 1);
   }
+  if (car.floor) {
+    // the aero kit's floor (vehicle.ts: Floor): a splitter that stands out under the front bumper, a dive plane at each
+    // of its corners, and the diffuser's strakes under the rear bumper; in carbon
+    flat(0.06);
+    mb.box(-0.86, 0.205, -2.08, 0.86, 0.225, -1.8, 0);                                                 // splitter
+    for (const side of [-1, 1]) mb.box(side * 0.7, 0.34, -2.0, side * 0.86, 0.352, -1.9, 0);            // dive planes
+    for (const x of [-0.5, -0.17, 0.17, 0.5]) mb.box(x - 0.012, 0.2, 1.7, x + 0.012, 0.3, 1.99, 0);      // strakes
+  }
   flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0);                                    // exhaust
   return shiftMesh(mb, 0, -CG, 0).data();                                                              // the wiper moves: buildWiper
 }

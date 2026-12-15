@@ -11,7 +11,7 @@ import { labOf, labParts, labText } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, testStage, type TestKind } from './proving.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, sprintOf, sprintable, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, setUpFor, withBuild, withLab, withTune, withWing, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, setUpFor, withBuild, withKit, withLab, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
@@ -27,7 +27,8 @@ export interface Choice {
   world: string;
   /** The car's id, as asked: a car that cannot run in the world's air gives way to the first that can (resolve). */
   car: string;
-  /** The rear wing's setting, 0 flat to 1 steepest, or −1 for no wing. */
+  /** The aero kit's setting, which is its wing's, 0 flat to 1 steepest, or −1 for no kit (vehicle.ts: withKit); as
+   *  built KIT_BUILT. Named for the wing that the kit took the place of on 2026-12-15, as the address is. */
   wing: number;
   /** As asked: where they are not offered, the run is clear and by day (resolve). */
   weather: Weather; hour: Hour;
@@ -72,7 +73,7 @@ export interface Choice {
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: -1, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: KIT_BUILT, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
@@ -91,8 +92,9 @@ export function choiceOf(q: Params): Choice {
     stage: clamp(Math.round(+(q.get('stage') ?? 0)) || 0, 0, COURSES.length - 1),
     world: (WORLDS.find(w => w.id === q.get('world')) ?? EARTH).id,
     car: (VEHICLES.find(v => v.id === q.get('car')) ?? VEHICLES[0]!).id,
-    // ?wing alone is the steepest
-    wing: q.has('wing') ? clamp(+(q.get('wing') || 1) || 0, 0, 1) : -1,
+    // the aero kit: ?wing alone is the steepest, ?wing=off none, and with no ?wing the kit is as built (an address of
+    // before 2026-12-15 that named no wing had none; one that named a setting now has the kit at that setting)
+    wing: !q.has('wing') ? KIT_BUILT : q.get('wing') === 'off' ? -1 : clamp(+(q.get('wing') || 1) || 0, 0, 1),
     weather: WEATHERS.find(w => w === q.get('weather')) ?? 'clear',
     hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
     setUp: q.get('setup') !== 'earth',
@@ -123,9 +125,9 @@ const standard = (c: Build): boolean => BUILD_KEYS.every(k => c[k] === 1);
 /** The driver's setup of a choice. */
 export const tuneOf = (c: Tune): Tune => ({ ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
 const asBuilt = (c: Tune): boolean => TUNE_KEYS.every(k => !c[k]);
-/** What a car's name gets in a best time's key: its wing, at its setting, its setup and its build, where they are not
- *  as built ("+mass120": 1.2 times the mass). */
-const carKey = (id: string, c: Choice): string => id + (c.wing < 0 ? '' : `+wing${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('')
+/** What a car's name gets in a best time's key: its aero kit, at its setting or off, its setup and its build, where
+ *  they are not as built ("+mass120": 1.2 times the mass). */
+const carKey = (id: string, c: Choice): string => id + (c.wing === KIT_BUILT ? '' : c.wing < 0 ? '+kitoff' : `+kit${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('')
   + BUILD_KEYS.filter(k => c[k] !== 1).map(k => `+${k}${Math.round(c[k] * 100)}`).join('');
 
 /** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
@@ -135,7 +137,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.stage) p.push(['stage', String(c.stage)]);
   if (c.world !== FIRST_CHOICE.world) p.push(['world', c.world]);
   if (c.car !== FIRST_CHOICE.car) p.push(['car', c.car]);
-  if (c.wing >= 0) p.push(['wing', String(c.wing)]);
+  if (c.wing !== KIT_BUILT) p.push(['wing', c.wing < 0 ? 'off' : String(c.wing)]);
   if (c.weather !== 'clear') p.push(['weather', c.weather]);
   if (c.hour !== 'day') p.push(['hour', c.hour]);
   if (!c.setUp) p.push(['setup', 'earth']);
@@ -241,7 +243,7 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
   const build = buildOf(c), off = labParts(c.lab).off, built = (v: Vehicle): Vehicle => withBuild(v, build);
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
-  const setUp = (v: Vehicle): Vehicle => withLab(withWing(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing), off);
+  const setUp = (v: Vehicle): Vehicle => withLab(withKit(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing), off);
   const refused = new Map([...VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, 'Its engine needs more oxygen than the air here has.'] as const), ...(refusedToo ?? [])]);
   const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
   return {
@@ -279,7 +281,7 @@ export type Preset = 'recommended' | 'built' | 'own';
 export function presetOf(c: Choice): Preset {
   const r = recommendationOf(c);
   if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k]) && c.antilag === r.antilag) return 'recommended';
-  return c.wing < 0 && asBuilt(c) && c.antilag ? 'built' : 'own';
+  return c.wing === KIT_BUILT && asBuilt(c) && c.antilag ? 'built' : 'own';
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */
@@ -290,7 +292,8 @@ export const aboutRun = (r: Run): string => `${r.def.name} · ${r.def.km} km of 
 export interface Item { name: string; choice: Choice; current: boolean; off: string }
 export interface Row { label: string; items: Item[] }
 
-const WINGS = [['None', -1], ['Flat', 0], ['Half', 0.5], ['Steep', 1]] as const;
+/** The aero kit's steps: off, and its wing flat, at half (as built) and steepest. */
+export const KIT_STEPS: readonly (readonly [string, number])[] = [['Off', -1], ['Low', 0], ['Medium', KIT_BUILT], ['High', 1]];
 const WEATHER_NAMES: readonly [string, Weather][] = [['Clear', 'clear'], ['Rain', 'rain'], ['Fog', 'fog'], ['Dust', 'dust']];
 const HOUR_NAMES: readonly [string, Hour][] = [['Day', 'day'], ['Low sun', 'low'], ['Night', 'night']];
 
@@ -323,7 +326,7 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     // the car in a build of the driver's own (buildRows)
     { label: 'build', items: [{ name: 'Standard', choice: { ...c, ...STANDARD }, current: standard(c), off: '' }, { name: standard(c) ? 'Change' : 'Own', choice: c, current: !standard(c), off: '' }] },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
-    { label: 'wing', items: WINGS.map(([name, x]) => ({ name, choice: { ...c, wing: x }, current: x === c.wing, off: '' })) },
+    { label: 'wing', items: KIT_STEPS.map(([name, x]) => ({ name, choice: { ...c, wing: x }, current: x === c.wing, off: '' })) },
     // the weather on a world's open courses: Earth's rain and fog, with no rain on snow, and the dust of Mars; the hour on every open course of a world that turns
     { label: 'weather', items: WEATHER_NAMES.map(([name, x]) => ({ name, choice: { ...c, weather: x }, current: x === w.weather, off: notOffered(r.world, surface, dome, x, w.hour) })) },
     { label: 'hour', items: HOUR_NAMES.map(([name, x]) => ({ name, choice: { ...c, hour: x }, current: x === w.hour, off: notOffered(r.world, surface, dome, w.weather, x) })) },

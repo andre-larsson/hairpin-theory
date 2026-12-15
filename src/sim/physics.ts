@@ -97,6 +97,8 @@ export interface Car {
   /** The air in the last substep, for the testing mode: the body's downforce, the wing's, and the drag of both, N. The
    *  step does not read them. */
   airDown: number; wingDown: number; airDrag: number;
+  /** The aero kit's floor's downforce, N (vehicle.ts: Floor). */
+  floorDown: number;
   /** For the HUD's lamps: whether in the last step the anti-lock brakes let go of a wheel that was locking, and the
    *  traction control held the drive back. The step does not read them. */
   absOn: boolean; tcOn: boolean;
@@ -254,7 +256,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
-    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, airDrag: 0, absOn: false, tcOn: false,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, airDrag: 0, absOn: false, tcOn: false,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
@@ -903,8 +905,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   // ---- air ----
   const kd = 0.5 * env.airDensity * sp.cdA * (1 + BODY_DRAG * c.damage) * speed;      // dents and loose panels drag
   const down = 0.5 * env.airDensity * sp.clA * speed * speed;
-  c.airDown = down; c.wingDown = 0; c.airDrag = kd * speed;
-  if (!sp.aero && !sp.wing) {      // at the centre of mass
+  c.airDown = down; c.wingDown = 0; c.floorDown = 0; c.airDrag = kd * speed;
+  if (!sp.aero && !sp.wing && !sp.floor) {      // at the centre of mass
     Fx -= kd * V[0]; Fy -= kd * V[1]; Fz -= kd * V[2];
     Fx -= ux * down; Fy -= uy * down; Fz -= uz * down;
   } else {
@@ -920,6 +922,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + wg.cl * wg.cl / (Math.PI * WING_E * wg.aspect)) * speed;
       addForce(ux * wg.y - fx * wg.z, uy * wg.y - fy * wg.z, uz * wg.y - fz * wg.z, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
       c.wingDown = lift; c.airDrag += kw * speed;
+    }
+    const fl = sp.floor;
+    if (fl) {
+      // the kit's floor presses down by the air that comes at it from in front, by the share of the wheels on the
+      // ground (vehicle.ts: Floor), at z behind the centre of mass; it drags at the centre of mass
+      const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), press = 0.5 * env.airDensity * fl.clA * vf * vf * c.onGround / 4;
+      const kf = 0.5 * env.airDensity * fl.cdA * speed;
+      addForce(-fx * fl.z, -fy * fl.z, -fz * fl.z, -kf * V[0] - ux * press, -kf * V[1] - uy * press, -kf * V[2] - uz * press);
+      c.floorDown = press; c.airDrag += kf * speed;
     }
   }
 

@@ -232,9 +232,9 @@ const AROUND: Record<string, string> = {
  *  2026-12-14 for no talk of the game's workings here: it said what cools the brakes). */
 const DRIVING: Record<string, string> = {
   earth: 'the grip and the jumps the cars were built for, and the only rain and fog',
-  moon: 'crests throw the car far and it comes down slowly; with no air a wing does nothing',
-  mars: 'the air is too thin for a wing, and dust storms hide the road',
-  titan: 'thick air drags on every straight and presses on a wing; the light is dim and orange',
+  moon: 'crests throw the car far and it comes down slowly; with no air the aero kit does nothing',
+  mars: 'the air is too thin for the aero kit, and dust storms hide the road',
+  titan: 'thick air drags on every straight and presses the car down hard; the light is dim and orange',
   lhs1140b: 'short, hard jumps on snow, under a star that never moves',
 };
 
@@ -315,7 +315,7 @@ export function worldFacts(w: Environment): Fact[] {
   // the gravity's share of Earth's (the pace has it so: docs/notes/cars-and-worlds.md, Environment and vehicle)
   const pc = Math.round(Math.sqrt(w.gravity / EARTH.gravity) * 100);
   const corners = pc === 100 ? 'Corners at the speed they take on Earth' : pc < 100 ? `Corners at ${pc}% of the speed they take on Earth` : `Corners ${pc - 100}% faster than on Earth`;
-  const air = w.airDensity <= 0 ? 'with no air a wing does nothing' : w.airDensity < 0.1 ? 'the air is too thin for a wing to matter' : w.airDensity > 2 * EARTH.airDensity ? 'the thick air holds the car back and presses hard on a wing' : 'the air holds a wing down as on Earth';
+  const air = w.airDensity <= 0 ? 'with no air the aero kit does nothing' : w.airDensity < 0.1 ? 'the air is too thin for the aero kit to matter' : w.airDensity > 2 * EARTH.airDensity ? 'the thick air holds the car back and presses it hard to the ground' : 'the air presses the car down as on Earth';
   return [
     { label: 'Body', value: own ? customOf(w) : body?.what ?? '' },
     ...(own ? [] : [{ label: 'Distance', value: far(home.id) }]),

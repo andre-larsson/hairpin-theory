@@ -67,7 +67,66 @@ gravity (each to 0.1% and 2%); the loads on the axles at a steady speed (the wei
 front axle's share, with the tyres' push at the ground against the drag, to 1%); and that the wing's downforce over
 the car's weight on Titan is 4.5 times Earth's at speeds by the square root of the gravity (to 2%), and nothing on the
 Moon. With the autopilot at 1.08 of the pace, over the limit, the electric car finished north-cut and basalt-yard on
-Titan with the wing at 1 and did not without it.
+Titan with the wing at 1 and did not without it. Since 2026-12-15 the wing is part of the aero kit, below, and the
+menu no longer fits it alone.
+
+### The aero kit (2026-12-15)
+
+AV of `docs/PLAN.md`, as the user chose on 2026-12-14: an aero kit "based on real car aero, that improves aero
+throughout" takes the wing's place, and every car is built with it. `withKit(vehicle, setting)` fits the wing above at
+its setting with a floor (`vehicle.floor`: a splitter under the front bumper, a flat floor and a diffuser, drawn as a
+splitter, two dive planes and four strakes); a setting below 0 fits neither. The setup's row is "Aero kit": Off, Low,
+Medium (as built, `KIT_BUILT`, the wing at half) and High (the wing at its steepest). The address keeps its key: with
+no `?wing` the kit is as built, `?wing=off` takes it off, and `?wing=0.6` is the kit with its wing at 0.6 (an address
+of before that named no wing had none, and now has the kit). A best time with the kit at another setting is kept
+apart ("+kitoff", "+kit100").
+
+The numbers (`KIT_FLOOR`, in its comment). The one figure for a whole kit that was found is the Porsche 911 GT3 RS
+(992)'s: 409 kg of downforce at 200 km/h, 2.1 m² of lift area, where the 911 GT3 makes 144 kg, 0.74 m² (Porsche's
+launch release, in a search's summary of 2026-12-15). Its drag: the RS reaches 184 mph on 517 bhp and the GT3 199 mph on
+502 bhp (a dealer's comparison, in a search's summary), so the RS drags (517 / 502)(199 / 184)³ = 1.30 times as much;
+with the GT3's drag area 0.70 m² (its power at the wheels taken as 0.85 of the engine's and its tyres' rolling as 1.2%
+of its 1435 kg, chosen), the RS's kit adds 0.21 m² of drag area for 1.36 m² of lift area: it presses down with 6.5
+times its drag. So the floor has 1.15 m² of lift area, which with the four-wheel-drive car's body (0.3 m²) and the wing
+at its steepest (0.65 m²) makes the GT3 RS's 2.1 m², and 0.19 m² of drag area, which with the wing's 0.09 m² at its
+steepest gives the kit 6.4 times its drag. No rally car's figure was found in two searches (a reader's guess in a
+comment was not taken). The kit's mass, some 10 to 15 kg of carbon (chosen), is left out, as the wing's was.
+
+Where it presses. The floor's centre of pressure is put, car by car, where with the wing at half the downforce of the
+body, the wing and the floor together is shared between the axles as the weight is (Σ clA z = 0 about the centre of
+mass): so as built the car keeps its balance as the air presses harder, which the wing alone did not (it put all of
+its downforce behind the rear axle and lifted the front, and the car ran wide: `menu-recommend.md`). For the
+four-wheel-drive car the floor presses 0.44 m ahead of the centre of mass. With the wing at High the kit's centre
+moves 0.24 m behind the centre of mass, and at Low 0.34 m ahead of it: more on the rear, or on the front, as on a real
+car. The floor presses only while the car is on its wheels, by the share of them on the ground: a floor presses down by
+the air it speeds up between itself and the ground, so in the air it does nothing, while the wing still presses. Its
+drag acts at the centre of mass. A floor presses more the nearer it runs to the ground, which the ride height does
+not change here (a limit).
+
+What it gives, as built at Medium: 0.5 × 1.2 × 1.775 m² = 1.07 v² N on the four-wheel-drive car (1180 kg) in Earth's
+air, 8% of its weight at 30 m/s and 15% at 40 (the body alone: 1.4% and 2.5%). At speeds that go by the square root of
+the gravity, as the pace's do, the share goes as the air's density: on Titan 4.5 times Earth's, 37% and 66%; on Mars a
+sixtieth of it; on the Moon nothing.
+
+The pace knows the kit (`kitAir` in `pace.ts`): its downforce adds to the weight the tyres grip with in a corner
+(v² κ = μ 0.86 (g + kD v²)), under the brakes, and under power, and its drag slows the car and takes from the push; with
+no kit, or no air, the loops are the old ones, to the last bit, so the reference holds. Only the kit's air is in it,
+not the body's own, with which the pace's shares of the grip were set. So the autopilot and the rivals use the grip
+that the kit gives, as a driver does.
+
+Off, the kit leaves the car as it was: `tools/drive.ts --wing off` on Earth and Titan, every car, the autopilot and the
+keys driver, came out the same as before the kit to the last figure; and `npm run record -- --check` unchanged (the
+reference's `RALLY_CAR` has no kit). `test/kit.test.ts` holds: the lift area at the steepest to the GT3 RS's and the
+kit's lift over its drag to the RS kit's, each to 2%; Σ clA z = 0 as built for every car, behind with High and ahead
+with Low; at a steady speed on the pad the floor's downforce to ½ ρ v² clA, the weight with the downforce, and the
+front axle's share with the floor's moment, to 1%, on Earth and Titan; thrown in the air, no floor's downforce, the
+wing's, the deceleration with all three drags and the pitch with the wing's moment; and the pace through a long corner
+to √(μ 0.86 g / (κ − μ 0.86 kD)), and the Moon's pace the same with the kit. With the floor pressing in the air, or
+the pace without the floor's downforce, a test failed.
+
+The driving school's jumps were measured without the kit: held to 97 km/h the car passed with 0.022 of damage; with
+the kit as built it lands with 0.057 (and at 93 km/h with 0.53, at 90 with 0.013): in the air the floor no longer
+balances the wing, whose downforce behind the rear axle lifts the nose. `test/school.test.ts` holds it to 90 km/h now.
 
 ## Damage by part
 

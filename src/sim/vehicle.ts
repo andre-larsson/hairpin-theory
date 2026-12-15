@@ -70,6 +70,13 @@ export interface Wing { area: number; aspect: number; cd0: number; clMax: number
 /** The span efficiency of a short wing with end plates. */
 export const WING_E = 0.85;
 
+/** The floor of an aero kit: a splitter under the front bumper, a flat floor and a diffuser behind the rear axle. It
+ *  presses the car down with ½ ρ v² `clA`, from the air that comes at it from in front, only while the car is on its
+ *  wheels, by the share of them on the ground: a floor presses down by the air it speeds up between itself and the
+ *  ground, so off the ground it does nothing. It acts at `z` behind the centre of mass, and drags with ½ ρ v² `cdA`
+ *  at the centre of mass. */
+export interface Floor { clA: number; cdA: number; z: number }
+
 /** What every vehicle has, whatever turns its wheels: the body, the wheels and their differentials, the brakes, the
  *  steering, the air, the suspension and the tyres, and the numbers of the reference speeds. */
 interface Body {
@@ -111,8 +118,10 @@ interface Body {
   cdA: number; clA: number;
   /** Where the air pushes on the body. With none, the drag and the downforce act at the centre of mass. */
   aero?: Aero;
-  /** A rear wing, if one is fitted (withWing). */
+  /** A rear wing, if one is fitted (withWing): alone, or as part of the aero kit (withKit). */
   wing?: Wing;
+  /** The floor of the aero kit, if it is fitted (withKit). */
+  floor?: Floor;
   /** Brake torque per wheel at full pedal, N m. The handbrake adds to the rear. */
   brakeF: number; brakeR: number; handbrake: number;
   /** Each front brake and each rear brake as a part that heat goes into. */
@@ -460,6 +469,37 @@ export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, EL
  *  gives, with about a quarter of the weight; on the Moon, with nothing. */
 export const WING_KIT: Wing = { area: 0.5, aspect: 4.5, cd0: 0.04, clMax: 1.3, cl: 0, y: 0.85, z: 1.55 };
 
+/** The aero kit (AV of docs/PLAN.md, as the user chose on 2026-12-14): the rear wing above with a floor (Floor), which
+ *  every car is built with, the wing at half (KIT_BUILT). The numbers. The one figure looked up for a whole kit is the
+ *  Porsche 911 GT3 RS (992)'s, which Porsche gives as 409 kg of downforce at 200 km/h (its launch release, as a search's
+ *  summary of 2026-12-15 quotes it), a lift area of 2.1 m² in air of 1.225 kg/m³; the 911 GT3 beside it makes 144 kg,
+ *  0.74 m². The GT3 RS, with 517 bhp, reaches 184 mph and the GT3, with 502 bhp, 199 mph (a dealer's comparison, as a
+ *  search's summary gives it): a drag area greater by (517 / 502)(199 / 184)³ = 1.30 times, about 0.21 m² more on a GT3
+ *  of 0.70 m² (its power at the wheels taken as 0.85 of the engine's, and its tyres rolling with 1.2% of its weight,
+ *  chosen), for 1.36 m² more lift area: the kit presses down with about 6.5 times its drag. So the floor's lift area
+ *  is what the four-wheel-drive car's body (0.3 m²) and the wing at its steepest (0.65 m²) need to make the GT3 RS's
+ *  2.1 m², and its drag area what the floor and the wing at their steepest need to press down with 6.5 times their
+ *  drag (the wing's own then 0.09 m²). No rally car's figure was found (two searches). The kit's mass, some 10 to 15
+ *  kg of carbon (chosen, not looked up), about 1% of the car, is left out, as the wing's is. A floor presses down more
+ *  the nearer it runs to the ground, which the ride height does not change here: a limit. */
+export const KIT_FLOOR: Omit<Floor, 'z'> = { clA: 1.15, cdA: 0.19 };
+/** The kit's setting as the cars are built: the wing at half. */
+export const KIT_BUILT = 0.5;
+
+/** The vehicle with the aero kit fitted at a setting from 0 to 1, the setting of its wing (withWing), or with none (a
+ *  setting below 0). The floor's centre of pressure is put where, with the wing as built, the downforce of the body,
+ *  the wing and the floor together is shared between the axles as the car's weight is: Σ clA z = 0 about the centre
+ *  of mass, the body's at aero's share (at the centre of mass with none). So as built the car keeps its balance as the
+ *  air presses harder; the wing steeper puts more of it on the rear, flatter more on the front, as on a real car.
+ *  Chosen: a car with all of its downforce on the rear ran wide in fast corners (docs/notes/menu-recommend.md). */
+export function withKit<V extends Vehicle>(vehicle: V, setting: number): V {
+  const winged = withWing(vehicle, setting);
+  if (setting < 0) { const { floor: _, ...rest } = winged; return rest as V; }
+  const body = vehicle.aero ? vehicle.clA * (vehicle.b - vehicle.aero.downFront * (vehicle.a + vehicle.b)) : 0;
+  const z = -(body + WING_KIT.area * KIT_BUILT * WING_KIT.clMax * WING_KIT.z) / KIT_FLOOR.clA;
+  return { ...winged, floor: { ...KIT_FLOOR, z } };
+}
+
 /** The vehicle with the wing kit fitted at a setting from 0 (flat) to 1 (steepest): its lift coefficient is that
  *  share of its greatest. A setting below 0 takes the wing off. */
 /** A spare wheel with its tyre, kg (chosen: a 15-inch gravel wheel and tyre weigh about 20 kg, quoted from memory),
@@ -576,7 +616,7 @@ export function withLab<V extends Vehicle>(vehicle: V, off: LabOff): V {
       v = { ...v, front: v.front && { ...v.front, heat: cool(v.front.heat) }, rear: v.rear && { ...v.rear, heat: cool(v.rear.heat) }, ...(battery ? { battery } : {}) };
     }
   }
-  if (off.air) { const { wing: _w, aero: _a, ...rest } = v; v = { ...rest, cdA: 0, clA: 0 } as Vehicle; }
+  if (off.air) { const { wing: _w, aero: _a, floor: _f, ...rest } = v; v = { ...rest, cdA: 0, clA: 0 } as Vehicle; }
   if (off.lag && v.powertrain === 'combustion') v = { ...v, turbo: 0 };
   return v as V;
 }

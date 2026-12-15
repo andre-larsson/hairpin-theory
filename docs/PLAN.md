@@ -57,7 +57,7 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
 messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions.
+were the decisions. AV is done since 2026-12-15 (under Done).
 
 - **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
   special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
@@ -128,25 +128,6 @@ were the decisions.
 
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
-- **AV.** An aero kit in place of the wing alone [driving]: the user's idea of 2026-12-14, "instead of only having a
-  wing, we have an 'aero kit' based on real car aero, that improves aero throughout", so that the air does more;
-  the user chose on 2026-12-14 to do it. The user's choices of 2026-12-14: the kit replaces the wing (the setup's Wing
-  row becomes the kit's, with Off among its steps), and it is on as the car is built, so Stock (AT) has it on and
-  `BEST_VERSION` goes up. Today the kit is one
-  rear wing 1.55 m behind the centre of mass, behind the rear axle (`WING_KIT`): steepest, its lift area is 0.65 m²
-  beside the body's own 0.3 m², about 620 N at 40 m/s on Earth, 5% of the car's weight. It loads the rear tyres and
-  lifts the front a little (at half and 47 m/s the rear axle carries 8.8% more and the front 0.6% less), so the car
-  runs wide in fast corners; with the same downforce on both axles alike the keys driver had 1 reset in 108 runs with
-  it steep, against 115 (`menu-recommend.md`, With drivers that know the air). A kit of a splitter, a floor with a
-  diffuser and the wing, with its centre of pressure near the car's centre of mass, is possible: `vehicle.aero`
-  already says how the body's downforce is shared between the axles. Reasoning, not measured: a lift area of 2 m²
-  would be 1960 N at 40 m/s on Earth, 16% of the weight, and that share times 4.5 on Titan; a rally stage's corners
-  are slow, so the time gained is less than the share. To decide: the kit's numbers, looked up from real cars (none
-  is looked up yet); its drag and mass; its steps in the setup; whether `RALLY_CAR` takes it, which records the
-  reference again, or keeps none as it keeps no tyre heat; what the recommended setup gives each world (none where
-  there is no air); and the pace, which knows no air, so the autopilot and the rivals would not use a grip that now
-  matters (`tools/drive.ts --air-pace` has reference speeds with the air in them). It is what AR's step 4 would
-  teach.
 - **AZ.** A fan car [driving], a car of its own, as the user chose on 2026-12-14: a fan on the car draws the air from
   under its floor and presses the car to the ground (the fan is on the car, not in the domes; the user named a new
   Tesla prototype, not looked up). Fan cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look
@@ -191,6 +172,13 @@ were the decisions.
     from it, which the user may not expect: a driver who goes off by a field now breaks through the fence and ends up
     in the field, where before the first post stopped the car and threw it back; six posts in a row cost the body
     about what one did before. In `tools/drive.ts` four of the keys driver's five runs that changed came out worse.
+  - AV: the kit's numbers are the GT3 RS's, the one whole kit whose figures were found (no rally car's); its mass
+    is left out; the address keeps `?wing` (with none, the kit as built; `?wing=off`, none); `RALLY_CAR`, the
+    reference's car, keeps none, as it keeps no tyre heat; as built its downforce is shared between the axles as the
+    weight is, High moves it to the rear and Low to the front; the floor presses by the share of the wheels on the
+    ground and not by its height over it; the pace knows the kit's air but not the body's own; the recommendation is
+    the kit as built on every world. What follows from it, which the user may not expect: in the air the wing alone
+    presses, so the car lifts its nose over a jump, and the school's jumps passed at 97 km/h before and at 90 now.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -208,7 +196,8 @@ were the decisions.
   light at Partial, Full and Over time on each world (BD), what the chase camera and a replay's cameras hear (BB),
   the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
   fields, villages and moor of the reference's three driven at speed (AX), a car over a wall or resting on a top
-  (AW), and a fence's post breaking, seen and heard, live and in a replay (Z).
+  (AW), and a fence's post breaking, seen and heard, live and in a replay (Z); the aero kit's grip and its balance at
+  Low, Medium and High in play, and its look (AV).
 
 ## Done
 
@@ -261,6 +250,13 @@ choice was made without the user and is listed under Decisions for the user.
   work to break it and its momentum (11 kJ and 14 kg, from a cedar post's crash test), hurts it as a hit at a quarter
   of the speed, and is gone with its rails for the rest of the run and in its replay; the reference recorded again
   (the trouble race breaks two posts); `BEST_VERSION` v28 (`driving.md`, Fences' posts that give way).
+- **AV.** An aero kit in place of the wing alone [driving], 2026-12-15: every car is built with a splitter, a floor
+  with a diffuser and the rear wing at half; the setup's row is "Aero kit", Off, Low, Medium (as built) and High; its
+  numbers from the Porsche 911 GT3 RS's (2.1 m² of lift area at the steepest, 6.5 times its drag); as built its
+  downforce is shared as the weight is; the floor presses only on the wheels; the pace knows the kit's air, so the
+  autopilot and the rivals use it; recommended as built everywhere; the reference held (`RALLY_CAR` has no kit);
+  `BEST_VERSION` v29 (`driving.md`, The aero kit; `menu-recommend.md`, The aero kit that is recommended). The menu's
+  pictures of the cars show none of it until they are taken again (with AL and BA).
 
 ### The second request of 2026-12-14
 

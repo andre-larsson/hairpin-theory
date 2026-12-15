@@ -72,7 +72,10 @@ export interface BestTimes {
 // there (2026-12-15, AW of docs/PLAN.md, as the user chose).
 // v28: a fence's post struck faster than 3 m/s breaks, and the car goes on through it (2026-12-15, Z of docs/PLAN.md, as
 // the user chose).
-export const BEST_VERSION = 'v28';
+// v29: every car is built with the aero kit, a floor and the rear wing at half, and the rivals' and the autopilot's
+// speeds know its air (2026-12-15, AV of docs/PLAN.md, as the user chose on 2026-12-14): every car drives otherwise
+// wherever there is air.
+export const BEST_VERSION = 'v29';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

@@ -19,7 +19,7 @@ const COMMON = ['tick', 'clock', 'phase', 'x', 'y', 'z', 's', 'speed', 'speedF',
 const WHEEL = ['contact', 'comp', 'load', 'slip', 'slipX', 'slipY'];
 /** What only a race that is driven has: the steering before the aid and the aid, the air's forces, and of each wheel
  *  its spin, its tyre's forces and the most it can grip with, and its tyre's and its brake's heat. */
-const LIVE = ['steer', 'aid', 'airDown', 'wingDown', 'airDrag'];
+const LIVE = ['steer', 'aid', 'airDown', 'wingDown', 'floorDown', 'airDrag'];
 const LIVE_WHEEL = ['omega', 'fLong', 'fSide', 'fMax', 'tyreTemp', 'brakeTemp'];
 
 const wheelColumns = (names: readonly string[]): string[] => CORNERS.flatMap(c => names.map(n => `${c}_${n}`));
@@ -44,7 +44,7 @@ const raceClock = (r: Race): number => r.phase === 'countdown' ? -r.count : r.re
 /** A row of a race's trace, as it is after its tick `tick` (from 0). */
 export function traceRow(race: Race, tick: number): string {
   const c: Car = race.car, out = common(tick, raceClock(race), race.phase, c, vdot(c.w, c.up));
-  out.push(...[c.steer, c.aid, c.airDown, c.wingDown, c.airDrag].map(cell));
+  out.push(...[c.steer, c.aid, c.airDown, c.wingDown, c.floorDown, c.airDrag].map(cell));
   for (const w of c.wheel) out.push(...[w.omega, w.fLong, w.fSide, w.fMax, w.tyreTemp, w.brakeTemp].map(cell));
   return out.join(',');
 }

@@ -5,7 +5,7 @@
 //   node tools/drive.ts [--world earth|moon|mars|titan|lhs1140b] [--gravity 19.62] [--air 2.4] [--temperature 250]
 //                       [--setup earth] [--pack none]
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
-//                       [--auto 0.9] [--keys 0.85] [--wing 0.6] [--weather clear|rain|fog|dust] [--hour day|low|night]
+//                       [--auto 0.9] [--keys 0.85] [--wing 0.6|off] [--weather clear|rain|fog|dust] [--hour day|low|night]
 //                       [--reverse] [--ride 1] [--springs -2] [--brakes 2] [--diff -1] [--gearing 1] [--air-pace]
 //                       [--aids 0] [--aid 0.2] [--antilag] [--hits] [--trace out/run.csv]
 //
@@ -16,8 +16,8 @@
 // courses under a dome have Earth's air whatever --air says. The autopilot drives at --auto of the pace, and the
 // driver with keys (test/support.ts: each input all or nothing; it presses R when the car has gone nowhere for four
 // seconds) at --keys; both with aids and the automatic gearbox. --pack none drives the electric car with a pack
-// whose heat is not followed (the car as it was before its pack had one). --wing fits every car with the rear wing at that setting,
-// from 0 (flat) to 1 (steepest). --weather and --hour drive in those conditions where they are offered (rain and fog on Earth's open
+// whose heat is not followed (the car as it was before its pack had one). --wing sets every car's aero kit at that setting,
+// from 0 (its wing flat) to 1 (steepest), or off (src/sim/vehicle.ts: withKit); with none, as built (KIT_BUILT). --weather and --hour drive in those conditions where they are offered (rain and fog on Earth's open
 // stages, rain not on snow; dust on those of Mars, where it changes the light only): elsewhere the course is driven in a clear day, as the page would. --reverse drives each
 // course the other way (a course's id with -reverse, in --stages, drives that one the other way). The courses on the
 // world's landforms are driven with the rest. --ride, --springs, --brakes, --diff and --gearing give every car the
@@ -42,23 +42,25 @@ import { CALIBRATION_GRAVITY, HOURS, WEATHERS, WORLDS, inConditions, offered, ow
 import { CREST_SPEED, JUMP_SPEED, type Pace } from '../src/sim/pace.ts';
 import { packGive } from '../src/sim/physics.ts';
 import { COURSES, DIP_LOAD, DS, GROUND, LAND_STAGES, WET, liftSpeed, lineGrip, otherWay, type Road } from '../src/sim/stage.ts';
-import { AS_BUILT, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_E, breath, packPace, setUpFor, withTune, withWing, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
+import { AS_BUILT, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_E, breath, packPace, setUpFor, withKit, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
 /** The reference speeds of src/sim/pace.ts (buildPace, as it was on 2026-12-08: it does not follow a change there), with
  *  the car's air in them: in a corner the downforce adds to the weight that the tyres grip with (v² κ = μ 0.86 (g + kD
- *  v²), kD = ½ ρ (clA + the wing's area × cl) / m); under the brakes it adds grip and the drag slows the car; under power
- *  it adds traction and the drag takes from the push (kX = ½ ρ (cdA + the wing's drag area) / m). For measuring only:
- *  the page's autopilot and rivals go by buildPace. */
+ *  v²), kD = ½ ρ (clA + the wing's area × cl + the kit's floor's) / m); under the brakes it adds grip and the drag slows
+ *  the car; under power it adds traction and the drag takes from the push (kX = ½ ρ (cdA + the wing's and the floor's
+ *  drag areas) / m). For measuring only: the page's autopilot and rivals go by buildPace, which since 2026-12-15 knows
+ *  the aero kit's air but not the body's. */
 function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   const LATERAL = 0.86, BRAKING = 0.72;      // pace.ts's shares of the grip
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
   const fitted = vehicle.fitted ?? st.def.surface, own = fitted === st.def.surface ? vehicle.tyres[st.def.surface].pace : vehicle.tyres[st.def.surface].pace * OTHER_SURFACE;
   const n = st.n, v = new Float32Array(n), mu = wet === 1 ? own : own * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen) * packPace(vehicle, env.temperature);
   const w = vehicle.wing, rho = env.airDensity, m = vehicle.mass;
-  const kD = 0.5 * rho * (vehicle.clA + (w ? w.area * w.cl : 0)) / m;
-  const kX = 0.5 * rho * (vehicle.cdA + (w ? w.area * (w.cd0 + w.cl * w.cl / (Math.PI * WING_E * w.aspect)) : 0)) / m;
+  const fl = vehicle.floor;
+  const kD = 0.5 * rho * (vehicle.clA + (w ? w.area * w.cl : 0) + (fl ? fl.clA : 0)) / m;
+  const kX = 0.5 * rho * (vehicle.cdA + (w ? w.area * (w.cd0 + w.cl * w.cl / (Math.PI * WING_E * w.aspect)) : 0) + (fl ? fl.cdA : 0)) / m;
   const vmax = vehicle.paceTop, crest = Math.sqrt(g / CALIBRATION_GRAVITY), p = st.patch;
   let f: Float32Array | null = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
   const change = st.parts?.change;
@@ -97,10 +99,10 @@ interface Result { job: Job; hitLines: string[]; crowd: number; crowdLines: stri
 function drive(job: Job): Result {
   const started = performance.now();
   const all = [...COURSES, ...LAND_STAGES], def = all.find(d => d.id === job.stage) ?? otherWay(all.find(d => d.id + '-reverse' === job.stage)!), found = VEHICLES.find(v => v.id === job.car)!,
-    base = withWing(job.pack || found.powertrain !== 'electric' || !found.battery ? found : { ...found, battery: { ...found.battery, heat: undefined } }, job.wing);
+    base = job.pack || found.powertrain !== 'electric' || !found.battery ? found : { ...found, battery: { ...found.battery, heat: undefined } };
   const c = job.conditions, env = def.dome ? underDome(job.world)
     : inConditions(job.world, offered(job.world, def.surface, false, c));
-  const vehicle = withTune(job.setup ? setUpFor(base, job.world.gravity) : base, job.tune);
+  const vehicle = withTune(withKit(job.setup ? setUpFor(base, job.world.gravity) : base, job.wing), job.tune);
   let race;
   try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }), ...(job.antilag ? { antilag: true } : {}) }); }
   catch (e) { return { job, hitLines: [], crowd: 0, crowdLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
@@ -160,12 +162,12 @@ if (!isMainThread) {
   const named = list('--stages', [...COURSES, ...LAND_STAGES].flatMap(d => [d.id, d.id + '-reverse'])), stages = (arg('--stages') ? named : courses.map(d => d.id)).map(id => args.includes('--reverse') && !id.endsWith('-reverse') ? id + '-reverse' : id);
   for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of stages)
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
-      jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: Number(arg('--wing') ?? -1), tune, pack: arg('--pack') !== 'none', airPace: args.includes('--air-pace'),
+      jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: arg('--wing') === 'off' ? -1 : Number(arg('--wing') ?? KIT_BUILT), tune, pack: arg('--pack') !== 'none', airPace: args.includes('--air-pace'),
         aids: arg('--aids') !== '0', ...(args.includes('--antilag') ? { antilag: true } : {}), ...(aid === undefined ? {} : { aid }), ...(trace ? { trace } : {}) });
   if (trace && jobs.length !== 1) throw new Error(`--trace takes one race, not ${jobs.length}: name one car (--cars), one course (--stages) and one driver (--drivers)`);
 
   console.log(`${inConditions(world, conditions).id}: gravity ${world.gravity} m/s², air ${world.airDensity} kg/m³, oxygen ${world.oxygen.toPrecision(3)} kg/m³, ${inConditions(world, conditions).temperature} K; `
-    + `${jobs.length} races on ${Math.min(jobs.length, availableParallelism())} threads; each car set up for ${jobs[0]?.setup ? 'this gravity' : 'Earth'}${jobs[0] && jobs[0].wing >= 0 ? `, with the wing at ${jobs[0].wing}` : ''}`
+    + `${jobs.length} races on ${Math.min(jobs.length, availableParallelism())} threads; each car set up for ${jobs[0]?.setup ? 'this gravity' : 'Earth'}${jobs[0] ? jobs[0].wing < 0 ? ', with no aero kit' : jobs[0].wing !== KIT_BUILT ? `, with the aero kit at ${jobs[0].wing}` : '' : ''}`
     + TUNE_KEYS.filter(k => tune[k]).map(k => `, ${k} ${tune[k] > 0 ? '+' : ''}${tune[k]}`).join('') + (args.includes('--air-pace') ? '; driven to reference speeds that know the air' : '')
     + (arg('--aids') === '0' ? '; with no aids' : aid !== undefined ? `; the steering aid's share ${aid}` : ''));
   const results: Result[] = [], started = performance.now();

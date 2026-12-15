@@ -3,7 +3,7 @@
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import { DIP_LOAD, DS, GROUND, WET, liftSpeed, lineGrip, type Road } from './stage.ts';
-import { OTHER_SURFACE, breath, packPace, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, WING_E, breath, packPace, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
   /** The reference speed at each road sample, m/s. */
@@ -18,6 +18,19 @@ export interface Pace {
 const LATERAL = 0.86, BRAKING = 0.72;
 // The speed over a jump, and the most over a crest, under CALIBRATION_GRAVITY (chosen there).
 export const JUMP_SPEED = 30, CREST_SPEED = 36;
+
+/** The aero kit's air, for the pace (vehicle.ts: withKit): the downforce of its wing and its floor over the car's mass,
+ *  and their drag over it, each per (m/s)²; null for a car with no kit, or in no air, whose pace knows no air. Only the
+ *  kit's: the pace's shares of the grip were set with the body's own air left out. */
+export function kitAir(vehicle: Vehicle, env: Environment): { kD: number; kX: number } | null {
+  const fl = vehicle.floor, w = vehicle.wing, rho = env.airDensity;
+  if (!fl || !(rho > 0)) return null;
+  const q = 0.5 * rho / vehicle.mass;
+  return {
+    kD: q * (fl.clA + (w ? w.area * w.cl : 0)),
+    kX: q * (fl.cdA + (w ? w.area * (w.cd0 + w.cl * w.cl / (Math.PI * WING_E * w.aspect)) : 0)),
+  };
+}
 
 /** The time from the start line to `s` at the pace's speeds: at the finish line, its refTime to the last bit. */
 export function paceTime(pace: Pace, st: Road, s: number): number {
@@ -47,7 +60,12 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
     f ??= new Float32Array(n).fill(1);
     for (let i = Math.ceil(change.s / DS); i < n; i++) f[i] = f[i]! * other;
   }
-  for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
+  // With the aero kit, its downforce adds to the weight the tyres grip with: in a corner v² κ = μ 0.86 (g + kD v²); under
+  // the brakes it adds grip and its drag slows the car; under power it adds traction and its drag takes from the push.
+  // With none, the loops are as they were, to the last bit.
+  const kit = kitAir(vehicle, env), kD = kit ? kit.kD : 0, kX = kit ? kit.kX : 0;
+  if (kit) for (let i = 0; i < n; i++) { const a = mu * LATERAL * (f ? f[i]! : 1), den = Math.max(Math.abs(st.kap[i]!), 1e-4) - a * kD; v[i] = den > 0 ? Math.min(vmax, Math.sqrt(a * g / den)) : vmax; }
+  else for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   // A crest is a jump where the car leaves the ground at the speed the pace takes jumps, as the corner there allows:
   // where v²κ > g at its top (stage.ts: liftSpeed). The pace takes a jump at that speed, and any other crest no faster
   // than the crest speed, nor than the speed at which it would leave the ground: so a crest that is not called a jump
@@ -66,9 +84,14 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
     const i = Math.round(d.s / DS), most = Math.sqrt(DIP_LOAD * g * 2 * d.w * d.w / (d.h * Math.PI * Math.PI));
     for (let j = i - 4; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
   }
-  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));
+  if (kit) for (let i = n - 2; i >= 0; i--) { const u = v[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (g + kD * u * u) + kX * u * u; v[i] = Math.min(v[i]!, Math.sqrt(u * u + 2 * a * DS)); }
+  else for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));
   v[0] = Math.min(v[0]!, 3 * crest);
-  for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
+  if (kit) for (let i = 1; i < n; i++) {
+    const u = v[i - 1]!, a = Math.min((f ? mu * f[i - 1]! : mu) * (g + kD * u * u) * vehicle.paceTraction, power > 0 ? power / (vehicle.mass * Math.max(u, 6 * crest)) : 0) - kX * u * u;
+    v[i] = Math.min(v[i]!, Math.sqrt(Math.max(0, u * u + 2 * a * DS)));
+  }
+  else for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }
   let t = 0;
   for (let i = Math.round(st.startS / DS); i < Math.round(st.finishS / DS); i++) t += DS / Math.max(1, (v[i]! + v[i + 1]!) / 2);
   st.crests.forEach((c, k) => { if (jumps[k] && v[Math.round(c.s / DS)]! <= liftSpeed(c, g)) jumps[k] = false; });

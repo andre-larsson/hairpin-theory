@@ -384,8 +384,11 @@ locked here", and each track shorter ("maybe total time 15s max" for the box).
   on gravel), the car brakes from 136 km/h at 192 m and rests in the box after 12.6 s on tarmac, from 131 km/h and
   13.0 s on gravel; at three quarters of the throttle 14.2 s and 14.4 s, which fail; braking 30 m late is past the
   box. The jumps held to 97 km/h: 28.7 s with 0.02 of damage; held to 80 km/h, 33.7 s with none; flat out 22.7 s with
-  0.10, which fails; at 50 km/h 64.1 s, which fails. The autopilot at 0.8 of the pace passes each stage's part with no
-  reset, and at 0.6 fails it. The box's tip says "from 135 km/h it takes some 70 m", as measured (72 m).
+  0.10, which fails; at 50 km/h 64.1 s, which fails. Since every car is built with the aero kit (2026-12-15,
+  `driving.md`, The aero kit): held to 97 km/h 0.057 of damage, which fails, and to 90 km/h 30.5 s with 0.013; held to
+  80 km/h 33.8 s with none; at 40 km/h 64.1 s, which fails (at 50 km/h, steered straight ahead, the car now goes off
+  the road and strikes a tree). The autopilot at 0.8 of the pace passes each stage's part with no reset, and at 0.6
+  fails it. The box's tip says "from 135 km/h it takes some 70 m", as measured (72 m).
 - With the jumps' bar written as 75 s, the jumps' test failed; with the box's end at 20 m from the finish, its
   paint's test failed.
 - Not seen by a driver's hand: whether 13.7 s and the others suit a person.

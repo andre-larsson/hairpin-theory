@@ -17,7 +17,7 @@ import { buildPace } from '../src/sim/pace.ts';
 import { engineRuns, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { BARE_EARTH_LAND } from '../src/sim/land.ts';
 import { DOME_STAGES, STAGES, buildStage, otherWay } from '../src/sim/stage.ts';
-import { BUILD_KEYS, BUILD_RANGE, CLASSIC, ELECTRIC, RALLY_CAR, STANDARD, VEHICLES, limitSpeed, setUpFor, withBuild, type Build, type Vehicle } from '../src/sim/vehicle.ts';
+import { BUILD_KEYS, BUILD_RANGE, CLASSIC, ELECTRIC, KIT_BUILT, RALLY_CAR, STANDARD, VEHICLES, limitSpeed, setUpFor, withBuild, withKit, type Build, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { makePad, padCar, padVehicle, step } from './pad.ts';
 import { autopilot, runRace } from './support.ts';
@@ -289,9 +289,9 @@ test('the choice: the address names a stage, a world and a build of the driver\'
   // a build: the car's key, and the rivals drive it
   const b = q('car=classic&mass=1.2&power=1.5&grip=0.85'), rb = resolve(b);
   assert.equal(rb.key, 'north-cut/earth/classic+mass120+power150+grip85/own'); assert.deepEqual(paramsOf(b), [['car', 'classic'], ['mass', '1.2'], ['power', '1.5'], ['grip', '0.85']]);
-  assert.deepEqual(rb.vehicle, withBuild(CLASSIC, { mass: 1.2, power: 1.5, grip: 0.85 })); assert.deepEqual(rb.rivalCar, rb.vehicle); assert.equal(rb.base, CLASSIC);
+  assert.deepEqual(rb.vehicle, withKit(withBuild(CLASSIC, { mass: 1.2, power: 1.5, grip: 0.85 }), KIT_BUILT)); assert.deepEqual(rb.rivalCar, rb.vehicle); assert.equal(rb.base, CLASSIC);
   assert.notDeepEqual(resolve({ ...b, springs: 1 }).vehicle, rb.vehicle); assert.deepEqual(resolve({ ...b, springs: 1 }).rivalCar, rb.vehicle);
-  assert.equal(resolve({ ...b, springs: 1, wing: 0.5 }).key, 'north-cut/earth/classic+wing50+springs1+mass120+power150+grip85/own');
+  assert.equal(resolve({ ...b, springs: 1, wing: 0.5 }).key, 'north-cut/earth/classic+springs1+mass120+power150+grip85/own');
   assert.deepEqual([q('mass=9').mass, q('mass=0.1').mass, q('power=x').power, q('grip=0').grip, q('grip=1.234').grip], [BUILD_RANGE.mass[1], BUILD_RANGE.mass[0], 1, BUILD_RANGE.grip[0], 1.23]);
   // every one of them goes to its address and back, in the choice's keys
   for (const c of [t, w, b, q('track=tarmac&gravity=25&air=4&mass=0.6&power=2&grip=1.3&world=titan&car=electric&reverse')]) {
