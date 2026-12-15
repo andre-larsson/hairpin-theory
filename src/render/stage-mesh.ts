@@ -2,7 +2,7 @@
 // so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Gate, type Ground, type Stage } from '../sim/stage.ts';
+import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Gate, type Ground, type Stage, type Surface } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
@@ -22,6 +22,9 @@ export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
 export const sunk = (dm: number): number => smooth(RIB, RIB - 6, dm);
 
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
+
+/** How much of the land's rock shows at (x, z), where the land's normal is `ny` up: on steep ground, in patches. */
+function rockyAt(st: Stage, x: number, z: number, ny: number): number { return smooth(0.86, 0.7, ny) * (0.6 + 0.4 * smooth(-0.3, 0.3, noise2(x / 31, z / 31, st.seed + 43))); }
 
 /** LHS 1140 b's islands (2026-12-14, as the user asked for an ocean world): in the picture its land past SHORE[0] m
  *  from the road falls by up to SHORE_FALL m at SHORE[1], where the land of other stages rises 11 m, so that the sea
@@ -64,7 +67,7 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     const x = ix * GRID, z = iz * GRID;
     let ax = (H(ix - 1, iz, y) - H(ix + 1, iz, y)) / (2 * GRID), az = (H(ix, iz - 1, y) - H(ix, iz + 1, y)) / (2 * GRID);
     const l = Math.hypot(ax, 1, az), ny = 1 / l, t = terrainTint(st, x, z);
-    const rocky = smooth(0.86, 0.7, ny) * (0.6 + 0.4 * smooth(-0.3, 0.3, noise2(x / 31, z / 31, st.seed + 43)));
+    const rocky = rockyAt(st, x, z, ny);
     // a side road (stage.ts: RoadParts) is drawn as the road, fading out over 4 m beyond its edge; the vertices within
     // 10 m of it take the road as their second layer, so that every triangle that touches it does
     const side = st.parts?.side.length ? sideRoadEdge(st.parts, x, z) : Infinity;
@@ -106,39 +109,56 @@ function patchTint(st: Stage, i: number, d: number): number {
   return (1 - 0.06 * p.loose + 0.16 * off) * (1 + 0.45 * p.ice[i]!) * (1 - 0.4 * p.mud[i]!) * (1 - 0.25 * p.damp * p.shade[i]!);
 }
 
-// The road ribbon: road surface, verges and ditches, following every road sample.
-const VERGE_E = [0, 0.5, 1, 1.5, 2.2, 3, 4.3];
+/** How far to each side of the road's edge the road and its verge mix in the picture, m: inward and outward. Loose
+ *  ground frays widely; a sealed road ends in a crumbled edge with the verge's stones on it. Chosen. (Where the road
+ *  ends for the wheels is at its edge, between the two: sim/stage.ts, groundAt.) */
+export const FRAY: Record<Surface, readonly [inward: number, outward: number]> = { gravel: [0.9, 0.9], snow: [0.7, 0.8], tarmac: [0.3, 0.5] };
+/** One tile of a road's texture across the road, m: its lanes keep their place where the road is wider or narrower, as
+ *  the cars' wheels do. */
+export const ROAD_TILE = 6.2;
+/** How much of the land's light and dark patches (terrainTint) the road's surface takes. Chosen. */
+const ROAD_TINT = 0.6;
+// the verge, m beyond the road's edge: past the mix to where it is the land's ground, and from there to the ribbon's edge
+const VERGE_E = [1.1, 1.6, 2.2, 3], BANK_E = [3.7, 4.6];
+/** The columns of the ribbon's right side from the road's edge out, and the strips between which its textures change:
+ *  each strip has vertices of its own, as a layer is flat over a triangle. A strip is a run of columns. */
+const ROAD_COLS = 6;
+
+// The road ribbon: road surface, verges and ditches, following every road sample. Across it lie seven strips: the land's
+// bank, the verge and the road's frayed edge on the left, the road, and the same on the right. A strip's textures are
+// the road's alone on the road, the road's and the verge's at its edge, the verge's and the ground's on the verge, and
+// the ground's and what the land beside it has as its second (moor, rock) on the bank: so that each gives way to the
+// next over a width of its own, and the bank goes on into the land as the land is drawn.
 export function buildRoadMesh(st: Stage): ChunkedMesh {
-  const th = themeOf(st.def, st.land), n = st.n, mb = new MeshB(1 << 16);
+  const th = themeOf(st.def, st.land), n = st.n, mb = new MeshB(1 << 16), soft = softShares(st);
   // past a change of surface, the road is drawn as the other surface's
   const change = st.parts?.change, other = change ? themeOf({ ...st.def, surface: change.surface }, st.land).road : th.road;
-  const NK = 25, pos = new Float32Array(n * NK * 3), dd = new Float32Array(NK);
+  // the columns, from the left: the skirt, RIB, the bank's, the verge's, the edge (out, at, in), the road's, and back
+  const SIDE = 2 + BANK_E.length + VERGE_E.length + 2, NK = 2 * SIDE + ROAD_COLS + 1, IN_L = SIDE, IN_R = SIDE + ROAD_COLS;
+  const pos = new Float32Array(n * NK * 3), off = new Float32Array(n * NK), dd = new Float32Array(NK);
   for (let i = 0; i < n; i++) {
     const hw = st.hw[i]!, cx = st.px[i]!, cz = st.pz[i]!, rx = -st.tz[i]!, rz = st.tx[i]!;
-    for (let k = 0; k < 7; k++) dd[9 + k] = hw * (k / 3 - 1);
-    for (let k = 0; k < 7; k++) { dd[8 - k] = -(hw + VERGE_E[k]!); dd[16 + k] = hw + VERGE_E[k]!; }
-    dd[1] = -RIB; dd[23] = RIB; dd[0] = -RIB - 0.3; dd[24] = RIB + 0.3;
-    for (let k = 0; k < NK; k++) {
-      const d = dd[k]!, x = cx + rx * d, z = cz + rz * d, o = (i * NK + k) * 3;
-      let y: number;
-      if (k === 0 || k === 24) y = pos[(i * NK + (k === 0 ? 1 : 23)) * 3 + 1]! - 1.6;
-      else {
-        const ad = Math.abs(d), e = ad - hw;
-        y = ribbonProfile(d, hw, st.py[i]!, st.bank[i]!, st.dl[i]!, st.dr[i]!);
-        if (e > 2.6) { const gh = gridH(st, x, z); if (gh === gh) y = lerp(y, gh, smooth(2.6, RIB - hw, e)); }
-      }
-      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+    const [inward, outward] = FRAY[change && i * DS >= change.s ? change.surface : st.def.surface], core = hw - inward;
+    for (let k = 0; k <= ROAD_COLS; k++) dd[IN_L + k] = core * (2 * k / ROAD_COLS - 1);
+    [hw, hw + outward, ...VERGE_E.map(e => hw + e), ...BANK_E.map(e => Math.min(hw + e, RIB - 0.1)), RIB, RIB + 0.3].forEach((d, k) => { dd[IN_R + 1 + k] = d; dd[IN_L - 1 - k] = -d; });
+    for (let k = 1; k < NK - 1; k++) {
+      const d = dd[k]!, x = cx + rx * d, z = cz + rz * d, o = (i * NK + k) * 3, e = Math.abs(d) - hw;
+      let y = ribbonProfile(d, hw, st.py[i]!, st.bank[i]!, st.dl[i]!, st.dr[i]!);
+      if (e > 2.6) { const gh = gridH(st, x, z); if (gh === gh) y = lerp(y, gh, smooth(2.6, RIB - hw, e)); }
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; off[i * NK + k] = d;
     }
-    // the left skirt is read before the left edge is written when k runs upward: fix it up
-    pos[i * NK * 3 + 1] = pos[(i * NK + 1) * 3 + 1]! - 1.6;
+    for (const [k, from] of [[0, 1], [NK - 1, NK - 2]] as const) {      // the skirts, down from the ribbon's edges
+      const d = dd[k]!, o = (i * NK + k) * 3;
+      pos[o] = cx + rx * d; pos[o + 1] = pos[(i * NK + from) * 3 + 1]! - 1.6; pos[o + 2] = cz + rz * d; off[i * NK + k] = d;
+    }
   }
-  const P = (i: number, k: number): number => (clamp(i, 0, n - 1) * NK + clamp(k, 1, 23)) * 3;
-  const emit = (i: number, k: number, layerA: number, layerB: number, blend: number, u: number, v: number, tint: number): number => {
+  const P = (i: number, k: number): number => (clamp(i, 0, n - 1) * NK + clamp(k, 1, NK - 2)) * 3;
+  const emit = (i: number, k: number, layerA: number, layerB: number, blend: number, u: number, v: number, tint: number): void => {
     const o = (i * NK + k) * 3, a = P(i, k - 1), b = P(i, k + 1), c = P(i - 1, k), d = P(i + 1, k);
     const ex = pos[b]! - pos[a]!, ey = pos[b + 1]! - pos[a + 1]!, ez = pos[b + 2]! - pos[a + 2]!;      // across, to the right
     const fx = pos[d]! - pos[c]!, fy = pos[d + 1]! - pos[c + 1]!, fz = pos[d + 2]! - pos[c + 2]!;      // along, forward
     let nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx; const l = Math.hypot(nx, ny, nz) || 1;
-    return mb.vert(pos[o]!, pos[o + 1]!, pos[o + 2]!, nx / l, ny / l, nz / l, u, v, tint, tint, tint, 1, layerA, layerB, blend, 0);
+    mb.vert(pos[o]!, pos[o + 1]!, pos[o + 2]!, nx / l, ny / l, nz / l, u, v, tint, tint, tint, 1, layerA, layerB, blend, 0);
   };
   // A side road (stage.ts: RoadParts) crosses a verge on its way out: there the verge is drawn as the road. A layer is
   // flat, and a quad takes it from its corner at (i, k) (the last vertex of both its triangles), so a verge's rows
@@ -146,54 +166,69 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
   // the last, and the rows on either side of those fade from the shoulder to the ground: a quad between two of them
   // then shows the shoulder whichever pair it takes. `sideAt` is the side road's edge at each vertex, and `apart` how
   // many rows each row is from the nearest that a side road comes within 3 m of, for each verge (0 left, 1 right).
-  const parts = st.parts?.side.length ? st.parts : null, sideAt = new Float32Array(parts ? n * NK : 0);
+  const parts = st.parts?.side.length ? st.parts : null, sideAt = new Float32Array(n * NK).fill(Infinity);
   const apart = [new Float32Array(n).fill(Infinity), new Float32Array(n).fill(Infinity)] as const;
   if (parts) {
     for (let i = 0; i < n; i++) for (let k = 0; k < NK; k++) {
-      if (k > 8 && k < 16) continue;
+      if (k > IN_L && k < IN_R) continue;
       const o = i * NK + k, e = sideRoadEdge(parts, pos[o * 3]!, pos[o * 3 + 2]!);
-      sideAt[o] = e; if (e < 3) apart[k < 9 ? 0 : 1][i] = 0;
+      sideAt[o] = e; if (e < 3) apart[k <= IN_L ? 0 : 1][i] = 0;
     }
     for (const a of apart) { for (let i = 1; i < n; i++) a[i] = Math.min(a[i]!, a[i - 1]! + 1); for (let i = n - 2; i >= 0; i--) a[i] = Math.min(a[i]!, a[i + 1]! + 1); }
   }
-  const verge = (i: number, k: number, e: number, t: number, side: 0 | 1): void => {
-    const o = (i * NK + k) * 3, far = apart[side][i]!;
+  const tintOf = (o: number, e: number): number => terrainTint(st, pos[o * 3]!, pos[o * 3 + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e));
+  // the road's own texture: across it by the metre, so that its lanes stay where they are whatever its width
+  const road = (i: number, k: number, layer: number, layerB: number, blend: number): void => {
+    const s = i * DS, o = i * NK + k, d = off[o]!, hw = st.hw[i]!, q = clamp(d / hw, -1, 1), wear = 0.9 + 0.1 * noise1(s / 37, st.seed + 51);
+    const own = wear * (1 - 0.1 * q * q) * lerp(1, terrainTint(st, pos[o * 3]!, pos[o * 3 + 2]!), ROAD_TINT) * (st.patch ? patchTint(st, i, d) : 1);
+    emit(i, k, layer, layerB, blend, 0.5 + d / ROAD_TILE, s / 6.4, lerp(own, tintOf(o, Math.abs(d) - hw), blend));
+  };
+  const verge = (i: number, k: number, side: 0 | 1, bank: boolean): void => {
+    const o = i * NK + k, o3 = o * 3, far = apart[side][i]!, x = pos[o3]!, z = pos[o3 + 2]!, e = Math.min(Math.abs(off[o]!), RIB) - st.hw[i]!, t = tintOf(o, e);
     // the skirt goes 1.6 m down over 0.3 m: its texture is laid as if it went on outward by those 1.6 m, so that where
     // it shows over the land it is not stretched down its face
-    let u = pos[o]! / 4, v = pos[o + 2]! / 4;
-    if (k === 0 || k === NK - 1) { const q = (i * NK + (k === 0 ? 1 : NK - 2)) * 3, out = 1.6 / 0.3; u += (pos[o]! - pos[q]!) * out / 4; v += (pos[o + 2]! - pos[q + 2]!) * out / 4; }
+    let u = x / 4, v = z / 4;
+    if (k === 0 || k === NK - 1) { const q = (i * NK + (k === 0 ? 1 : NK - 2)) * 3, out = 1.6 / 0.3; u += (x - pos[q]!) * out / 4; v += (z - pos[q + 2]!) * out / 4; }
     // beside the road of an open ground there is no verge: it is the road's surface on
     if (st.open !== undefined) { emit(i, k, th.road, th.road, 0, u, v, t); return; }
-    if (far <= 1) emit(i, k, th.shoulder, th.road, 1 - smooth(0, 1.5, sideAt[i * NK + k]!), u, v, t);
-    else emit(i, k, th.shoulder, th.ground, parts ? smooth(0.7, 3, e) * smooth(2, 6, far) : smooth(0.7, 3, e), u, v, t);
+    if (far <= 1) { emit(i, k, th.shoulder, th.road, 1 - smooth(0, 1.5, sideAt[o]!), u, v, t); return; }
+    if (!bank || far < 8) {
+      // the ground comes up to the road here and stays away from it there, by a slow noise; it is all verge where the
+      // frayed edge ends and all ground where the bank begins
+      const from = FRAY[change && i * DS >= change.s ? change.surface : st.def.surface][1], at = e + 0.9 * noise2(x / 6, z / 6, st.seed + 52) * smooth(from, from + 0.5, e) * smooth(3, 2.2, e);
+      emit(i, k, th.shoulder, th.ground, smooth(from, 3, at) * smooth(2, 6, far), u, v, t); return;
+    }
+    if (far < 10) { emit(i, k, th.ground, th.ground, far < 9 ? 1 : 0, u, v, t); return; }      // from one pair of layers to the other
+    // the bank: the ground, and what the land past the ribbon has on it there (buildTerrainMesh)
+    const moor = soft ? soft.moor[i]! : 0;
+    if (moor > 0) { emit(i, k, th.ground, L.MOOR, moor * smooth(3, 5, e), u, v, t); return; }
+    const gx = gridH(st, x - GRID, z) - gridH(st, x + GRID, z), gz = gridH(st, x, z - GRID) - gridH(st, x, z + GRID), ny = 1 / Math.hypot(gx / (2 * GRID), 1, gz / (2 * GRID));
+    emit(i, k, th.ground, th.rock, ny === ny ? rockyAt(st, x, z, ny) * smooth(3, 5.5, e) : 0, u, v, t);
   };
-  const rows: number[] = [];        // per sample: vertex index of each of the 3 strips' first vertex
-  for (let i = 0; i < n; i++) {
-    const s = i * DS, hw = st.hw[i]!, wear = 0.9 + 0.1 * noise1(s / 37, st.seed + 51);
-    const first = mb.n;
-    for (let k = 0; k <= 8; k++) {       // left verge, from the skirt in to the road edge
-      const o = (i * NK + k) * 3, e = (k <= 1 ? RIB : hw + VERGE_E[8 - k]!) - hw;
-      verge(i, k, e, terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e)), 0);
-    }
-    for (let k = 9; k <= 15; k++) {      // road
-      const q = (k - 12) / 3, edge = 1 - 0.1 * q * q;
-      const road = change && s >= change.s ? other : th.road;
-      emit(i, k, road, road, 0, (k - 9) / 6, s / 6.4, wear * edge * (st.patch ? patchTint(st, i, hw * q) : 1));
-    }
-    for (let k = 16; k <= 24; k++) {     // right verge
-      const o = (i * NK + k) * 3, e = (k >= 23 ? RIB : hw + VERGE_E[k - 16]!) - hw;
-      verge(i, k, e, terrainTint(st, pos[o]!, pos[o + 2]!) * (0.9 + 0.1 * smooth(0, 1.5, e)), 1);
-    }
-    rows.push(first);
-  }
+  // each strip: its first and last column, and how it draws one
+  const BANK = 1 + BANK_E.length, V = VERGE_E.length;
+  const edge = (i: number, k: number): void => {
+    const o = i * NK + k, atEdge = k === IN_L - 1 || k === IN_R + 1, out = k < IN_L - 1 || k > IN_R + 1, layer = change && i * DS >= change.s ? other : th.road;
+    if (st.open !== undefined) { road(i, k, layer, layer, 0); return; }
+    // the edge wanders a little to either side of where it is, and a side road goes on out through it
+    const blend = out ? 1 : atEdge ? 0.5 + 0.28 * noise1(i * DS / 5 + (k < IN_L ? 0 : 400), st.seed + 53) : 0;
+    road(i, k, layer, th.shoulder, blend * (parts ? smooth(0, 1.5, sideAt[o]!) : 1));
+  };
+  const strips: [from: number, to: number, draw: (i: number, k: number) => void][] = [
+    [0, BANK + 1, (i, k) => verge(i, k, 0, true)], [BANK + 1, BANK + 1 + V, (i, k) => verge(i, k, 0, false)], [IN_L - 2, IN_L, edge],
+    [IN_L, IN_R, (i, k) => { const layer = change && i * DS >= change.s ? other : th.road; road(i, k, layer, layer, 0); }],
+    [IN_R, IN_R + 2, edge], [IN_R + 2, IN_R + 2 + V, (i, k) => verge(i, k, 1, false)], [IN_R + 2 + V, NK - 1, (i, k) => verge(i, k, 1, true)],
+  ];
+  const rows: number[] = [];        // per sample: the index of its first vertex
+  for (let i = 0; i < n; i++) { rows.push(mb.n); for (const [from, to, draw] of strips) for (let k = from; k <= to; k++) draw(i, k); }
   const chunks: Chunk[] = [], SEG = 24;
   for (let i0 = 0; i0 < n - 1; i0 += SEG) {
     const start = mb.ni, i1 = Math.min(n - 1, i0 + SEG);
     for (let i = i0; i < i1; i++) {
-      const a = rows[i]!, b = rows[i + 1]!;
-      for (let k = 0; k < NK - 1; k++) {
-        if (k === 8 || k === 15) continue;     // strips do not share vertices
-        mb.idx3(a + k, a + k + 1, b + k); mb.idx3(a + k + 1, b + k + 1, b + k);
+      let a = rows[i]!, b = rows[i + 1]!;
+      for (const [from, to] of strips) {
+        for (let k = from; k < to; k++, a++, b++) { mb.idx3(a, a + 1, b); mb.idx3(a + 1, b + 1, b); }
+        a++; b++;      // strips do not share vertices
       }
     }
     const m = Math.min(n - 1, i0 + SEG / 2);

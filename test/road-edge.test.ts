@@ -4,7 +4,8 @@
 // ribbon the land stays under it, so that it does not show through.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTerrainMesh } from '../src/render/stage-mesh.ts';
+import { ROAD_TILE, buildRoadMesh, buildTerrainMesh } from '../src/render/stage-mesh.ts';
+import { L } from '../src/render/theme.ts';
 import { COURSES, RIB, groundAt, gridH, type Ground } from '../src/sim/stage.ts';
 import { GRID, generateStage } from '../src/sim/world.ts';
 
@@ -48,3 +49,36 @@ for (const id of ['north-cut', 'ridge-road']) {
     assert.ok(through < 0.01, `the land over the ribbon by more than 1 cm at ${(through * 100).toFixed(2)}% of its points`);
   });
 }
+
+// Each strip of the ribbon has vertices of its own and two textures of its own, so where two strips meet there are two
+// vertices in one place: the picture has no seam there only if both show the same textures, each by the same share.
+// Mill-race has side roads, switchbacks a change of surface and col-descent moor, where the pairs of textures change.
+for (const id of ['north-cut', 'frost-line', 'mill-race', 'switchbacks', 'col-descent']) {
+  test(`${id}: the road, its edge, its verge and its bank meet with no seam between their textures`, () => {
+    const st = generateStage(COURSES.find(c => c.id === id)!), m = buildRoadMesh(st).mesh;
+    const f = new Float32Array(m.verts.buffer, m.verts.byteOffset, m.nv * 8), u = m.verts;
+    // how much of the picture each layer is at a vertex, in 255ths
+    const shows = (v: number): Map<number, number> => {
+      const [a, b, k] = [u[v * 32 + 28]!, u[v * 32 + 29]!, u[v * 32 + 30]!], out = new Map([[a, 255 - k]]);
+      return out.set(b, (out.get(b) ?? 0) + k);
+    };
+    let meets = 0, worst = 0, where = '';
+    for (let v = 1; v < m.nv; v++) {
+      if ([0, 1, 2].some(c => f[v * 8 + c] !== f[(v - 1) * 8 + c])) continue;
+      meets++;
+      const p = shows(v - 1), q = shows(v);
+      for (const l of new Set([...p.keys(), ...q.keys()])) { const d = Math.abs((p.get(l) ?? 0) - (q.get(l) ?? 0)); if (d > worst) { worst = d; where = `layer ${l} at sample ${Math.floor(v / (m.nv / st.n))}`; } }
+    }
+    assert.equal(meets, 6 * st.n, 'seven strips meet at six places on every row');
+    assert.ok(worst <= 2, `${worst} of 255 apart: ${where}`);
+  });
+}
+
+test('the lanes of a road keep their place, by the metre, where the road is wider or narrower', () => {
+  const st = generateStage(COURSES.find(c => c.id === 'mill-race')!), m = buildRoadMesh(st).mesh, f = new Float32Array(m.verts.buffer, m.verts.byteOffset, m.nv * 8), per = m.nv / st.n;
+  for (let i = 0; i < st.n; i++) for (let v = i * per; v < (i + 1) * per; v++) {
+    if (m.verts[v * 32 + 28] !== L.GRAVEL) continue;
+    const d = (f[v * 8]! - st.px[i]!) * -st.tz[i]! + (f[v * 8 + 2]! - st.pz[i]!) * st.tx[i]!;
+    assert.ok(Math.abs((f[v * 8 + 3]! - 0.5) * ROAD_TILE - d) < 0.01, `sample ${i}: ${d} m from the middle`);
+  }
+});

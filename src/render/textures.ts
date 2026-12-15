@@ -46,17 +46,18 @@ export function makeTextures(): Textures {
   const FONT = '"Chakra Petch", "Arial Narrow", sans-serif';
 
   // ---- ground ----
+  // (a road's texture has no edge of its own: the road frays into its verge, stage-mesh.ts: FRAY, wherever its edge is)
   // u runs across the road. Loose gravel, as the driving has it (since the playtest of 2026-12-11, where the road read
   // as packed and flat): two lanes that the wheels have swept down to the darker, browner bed, with stones still lying
   // in them, and between and beside them the stones they threw out, heaped pale, each stone a block with its shadow
   px(L.GRAVEL, (x, y) => {
     const t = Math.abs(x / S - 0.5), track = Math.exp(-Math.pow((t - 0.2 + (pn(x, y, 4, 2) - 0.5) * 0.05) / 0.07, 2));
-    let c: RGB = mix([172, 168, 158], [122, 112, 96], track * 0.9);
+    let c: RGB = mix([156, 149, 134], [116, 104, 86], track * 0.9);
     c = add(c, (pn(x, y, 8, 2) - 0.5) * 18 + (grain(x >> 1, y >> 1, 1) - 0.5) * (40 - 26 * track));
     // stones: many and bright in the heaps, few in the lanes; and the dark between them
     const g = grain(x >> 1, y >> 1, 3), many = 0.3 - 0.24 * track;
     if (g > 1 - many) c = add(c, 18 + 34 * grain(x >> 1, y >> 1, 4)); else if (g < many * 0.7) c = add(c, -46);
-    return mix(c, [108, 114, 96], smooth(0.42, 0.5, t + (pn(x, y, 16, 5) - 0.5) * 0.09) * 0.8);
+    return c;
   });
   px(L.SHOULDER, (x, y) => {
     let c = add([122, 121, 108], (grain(x >> 1, y >> 1, 6) - 0.5) * 34 + (pn(x, y, 8, 7) - 0.5) * 20);
@@ -88,7 +89,7 @@ export function makeTextures(): Textures {
     let c = mix([222, 228, 236], [172, 181, 192], track * (0.75 + 0.25 * pn(x, y, 8, 20)));
     c = add(c, (grain(x >> 1, y >> 1, 21) - 0.5) * 10);
     if (track > 0.4 && grain(x >> 1, y >> 1, 22) > 0.93) c = [146, 144, 140];
-    return mix(c, [236, 240, 246], smooth(0.38, 0.5, t));
+    return c;
   });
   px(L.SNOW, (x, y) => {
     let c = mix([230, 236, 243], [198, 210, 228], smooth(0.35, 0.8, pn(x, y, 4, 23) * 0.7 + pn(x, y, 16, 24) * 0.3));
@@ -113,7 +114,7 @@ export function makeTextures(): Textures {
     const right = crackAt(x - (S * 0.93 + (pn(13, y, 8, 69) - 0.5) * 6), 0.3) * smooth(0.4, 0.55, pn(9, y, 4, 71));
     const across = crackAt(y - (S * 0.3 + (pn(x, 17, 8, 72) - 0.5) * 8), 0.3) * smooth(0.56, 0.6, u) * smooth(0.8, 0.74, u) * 0.6;
     c = mix(c, [46, 47, 50], Math.max(seam, left, right, across) * 0.75);
-    return mix(c, [124, 122, 112], smooth(0.43, 0.5, t + (grain(x >> 1, y >> 1, 31) - 0.5) * 0.04));
+    return c;
   });
   px(L.SNOWROCK, (x, y) => mix(rock(x, y, 32), [226, 232, 240], smooth(0.42, 0.5, pn(x, y, 4, 36) * 0.7 + pn(x, y, 16, 37) * 0.3)));
   // a field ploughed in the autumn and left over the winter (sim/stage.ts: ZONE_FIELD): ten furrows across a tile of
@@ -228,13 +229,13 @@ export function makeTextures(): Textures {
     return cable < 1.2 ? mix(c, [120, 126, 132], 0.7) : c;
   });
   // ---- the land of other worlds (sim/land.ts), as it reflects light: light.ts lights it ----
-  // a road graded from the ground: two tracks pressed into it, looser stuff in the middle and at its edges
-  const graded = (base: RGB, track: RGB, edge: RGB, seed: number) => (x: number, y: number): RGB => {
+  // a road graded from the ground: two tracks pressed into it, looser stuff between and beside them
+  const graded = (base: RGB, track: RGB, seed: number) => (x: number, y: number): RGB => {
     const t = Math.abs(x / S - 0.5), tr = Math.exp(-Math.pow((t - 0.2) / 0.075, 2));
     let c = mix(base, track, tr);
     c = add(c, (grain(x >> 1, y >> 1, seed) - 0.5) * 26 * (1 - 0.6 * tr) + (pn(x, y, 8, seed + 1) - 0.5) * 16);
     if (grain(x >> 1, y >> 1, seed + 2) > 0.95 - 0.05 * (1 - tr)) c = add(c, grain(x >> 1, y >> 1, seed + 3) > 0.5 ? -30 : 22);
-    return mix(c, edge, smooth(0.4, 0.5, t + (pn(x, y, 16, seed + 4) - 0.5) * 0.09) * 0.8);
+    return c;
   };
   // loose ground: dust and sand, with pale stones and dark pits in it
   const loose = (a: RGB, b: RGB, seed: number, stones: number) => (x: number, y: number): RGB => {
@@ -249,20 +250,20 @@ export function makeTextures(): Textures {
     return add(c, (grain(x >> 1, y >> 1, seed + 3) - 0.5) * 14);
   };
   // The Moon: grey regolith (L.REGOLITH), a road graded from it whose tracks are pressed darker
-  px(L.MOON_ROAD, graded([110, 109, 106], [94, 93, 91], [102, 101, 99], 90));
+  px(L.MOON_ROAD, graded([110, 109, 106], [94, 93, 91], 90));
   px(L.MOON_SHOULDER, loose([94, 94, 94], [116, 115, 112], 95, 0.06));
   // Mars: ochre dust and soil over dark basalt
   px(L.MARS, loose([136, 90, 60], [168, 116, 80], 100, 0.05));
-  px(L.MARS_ROAD, graded([152, 106, 74], [126, 88, 62], [146, 98, 66], 104));
+  px(L.MARS_ROAD, graded([152, 106, 74], [126, 88, 62], 104));
   px(L.MARS_SHOULDER, loose([128, 86, 58], [158, 108, 74], 108, 0.09));
   px(L.MARS_ROCK, stone([78, 64, 58], [124, 96, 78], 112, [52, 42, 38]));
   // Titan: dark sand of organic grains, and cobbles of water ice
   px(L.TITAN, loose([90, 78, 64], [116, 102, 84], 120, 0.04));
-  px(L.TITAN_ROAD, graded([104, 92, 76], [86, 76, 64], [96, 84, 70], 124));
+  px(L.TITAN_ROAD, graded([104, 92, 76], [86, 76, 64], 124));
   px(L.TITAN_SHOULDER, loose([94, 82, 68], [118, 104, 86], 128, 0.1));
   // Earth with no air: its mineral soil with nothing growing in it, and the gravel road and its verge with no moss
   px(L.BARE, loose([104, 94, 80], [134, 122, 104], 136, 0.06));
-  px(L.BARE_ROAD, graded([168, 164, 154], [126, 118, 104], [118, 112, 100], 140));
+  px(L.BARE_ROAD, graded([168, 164, 154], [126, 118, 104], 140));
   px(L.BARE_SHOULDER, loose([112, 108, 96], [140, 134, 120], 144, 0.09));
   // A building's boards, grey to be painted (gl.ts: BUILT): 2 m across, boards of 25 cm with a batten over each seam,
   // the grain running down them

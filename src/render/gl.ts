@@ -147,25 +147,28 @@ out vec4 o;
 const float KIND[${L.COUNT}] = float[${L.COUNT}](${layerKinds().map(k => k.toFixed(1)).join(', ')});      // theme.ts: layerKinds
 const float BAND = 0.22, WARP = 0.45; const vec2 WAVES = vec2(4.3, 9.7);
 highp uint hashCell(highp vec2 c) { highp uvec2 q = uvec2(ivec2(c)) * uvec2(1597334673u, 3812015801u); return (q.x ^ q.y) * 1597334673u; }
-vec4 piece(float layer, bool road, highp vec2 cell, highp vec2 dx, highp vec2 dy) {
+vec4 piece(float layer, bool road, highp vec2 at, highp vec2 cell, highp vec2 dx, highp vec2 dy) {
   highp uint n = hashCell(cell);
-  highp vec2 q = vUV - cell, off = vec2(n & 127u, (n >> 7) & 127u) / 128.0, sgn = vec2((n & 16384u) != 0u ? -1.0 : 1.0, (n & 32768u) != 0u ? -1.0 : 1.0);
-  if (road) { q.x = vUV.x; off.x = 0.0; }
+  highp vec2 q = at - cell, off = vec2(n & 127u, (n >> 7) & 127u) / 128.0, sgn = vec2((n & 16384u) != 0u ? -1.0 : 1.0, (n & 32768u) != 0u ? -1.0 : 1.0);
+  if (road) { q.x = at.x; off.x = 0.0; }
   else if ((n & 65536u) != 0u) { q = q.yx; dx = dx.yx; dy = dy.yx; }
   return textureGrad(uTex, vec3(q * sgn + off, layer), dx, dy);
 }
 vec4 over(vec4 a, vec4 b, float k) { return mix(a, b, smoothstep(0.3, 0.7, k + (b.g - a.g) * 0.8)); }
-vec4 laid(float layer, highp vec2 w, highp vec2 dx, highp vec2 dy) {
+// two waves a way, of lengths that share nothing with the tile's: a noise here cost a third of the pictures where
+// the processor draws them (headless Chrome, the smoke)
+vec4 laid(float layer, highp vec2 at, highp vec2 dx, highp vec2 dy) {
   float kind = KIND[int(layer + 0.5)];
-  if (kind < 0.5) return textureGrad(uTex, vec3(vUV, layer), dx, dy);
+  if (kind < 0.5) return textureGrad(uTex, vec3(at, layer), dx, dy);
   bool road = kind < 1.5;
+  highp vec2 w = at + 0.25 * WARP * (sin(at.yx * WAVES.x + vec2(0.0, 2.0)) + sin((at.xy + at.yx * 0.6) * WAVES.y + vec2(4.0, 1.0)));
   highp vec2 cell = floor(w); vec2 k = smoothstep(1.0 - BAND, 1.0, w - cell);
   if (road) { cell.x = 0.0; k.x = 0.0; }
-  vec4 a = piece(layer, road, cell, dx, dy);
-  if (k.x > 0.0) a = over(a, piece(layer, road, cell + vec2(1.0, 0.0), dx, dy), k.x);
+  vec4 a = piece(layer, road, at, cell, dx, dy);
+  if (k.x > 0.0) a = over(a, piece(layer, road, at, cell + vec2(1.0, 0.0), dx, dy), k.x);
   if (k.y > 0.0) {
-    vec4 b = piece(layer, road, cell + vec2(0.0, 1.0), dx, dy);
-    if (k.x > 0.0) b = over(b, piece(layer, road, cell + vec2(1.0, 1.0), dx, dy), k.x);
+    vec4 b = piece(layer, road, at, cell + vec2(0.0, 1.0), dx, dy);
+    if (k.x > 0.0) b = over(b, piece(layer, road, at, cell + vec2(1.0, 1.0), dx, dy), k.x);
     a = over(a, b, k.y);
   }
   return a;
@@ -182,12 +185,22 @@ highp vec3 lamp(highp vec3 at, highp vec3 n) {
 void main() {
 #ifdef VARY
   highp vec2 dx = dFdx(vUV), dy = dFdy(vUV);
-  // two waves a way, of lengths that share nothing with the tile's: a noise here cost a third of the pictures where
-  // the processor draws them (headless Chrome, the smoke)
-  highp vec2 w = vUV + 0.25 * WARP * (sin(vUV.yx * WAVES.x + vec2(0.0, 2.0)) + sin((vUV.xy + vUV.yx * 0.6) * WAVES.y + vec2(4.0, 1.0)));
-  vec4 a = laid(vLayer.x, w, dx, dy);
+  vec4 a = laid(vLayer.x, vUV, dx, dy);
+  // a road's frayed edge (stage-mesh.ts: FRAY): its texture lies along the road and the verge's by the world, as the verge
+  // past it has it, so that the two meet with no seam; the stones that stand out of the road's lie on over the verge, and
+  // slow waves carry the edge in and out
+  bool fray = KIND[int(vLayer.x + 0.5)] == 1.0 && KIND[int(vLayer.y + 0.5)] == 2.0;
+  highp vec2 ground = vPos.xz * 0.25, gx = dFdx(ground), gy = dFdy(ground);
   if (vBlend > 0.004) {
-    vec4 b = laid(vLayer.y, w, dx, dy);
+    vec4 b = fray ? laid(vLayer.y, ground, gx, gy) : laid(vLayer.y, vUV, dx, dy);
+    if (fray) {
+      highp vec2 p = vPos.xz;
+      float waves = sin(p.x * 2.3 + 1.7 * sin(p.y * 1.1)) * sin(p.y * 2.9 + 1.3 * sin(p.x * 1.7));
+      // how far each texel stands out of its own texture, whose mean is its smallest picture: so that a pale road's edge
+      // is no further out than a dark one's
+      float out1 = a.g - textureLod(uTex, vec3(0.5, 0.5, vLayer.x), 7.0).g, out2 = b.g - textureLod(uTex, vec3(0.5, 0.5, vLayer.y), 7.0).g;
+      a = mix(a, b, smoothstep(0.35, 0.65, vBlend + 4.0 * vBlend * (1.0 - vBlend) * (0.3 * waves - 1.1 * (out1 - out2))));
+    } else
 #else
   vec4 a = texture(uTex, vec3(vUV, vLayer.x));
   if (vBlend > 0.004) {

@@ -323,6 +323,32 @@ changed in its meshes' digests only. Seen in headless Chrome on north-cut at 700
 at it, before and after (1280x720): the wall is gone. Not done: a thin dark line along the road's far edge, in that
 picture before and after, was not looked into.
 
+### The road as part of the land (2026-12-15)
+
+As the user asked ("make the road look more integrated with rest of map"). What set it apart, seen in pictures of seven
+places: its edge was a straight cut between two textures, with a paler band painted along it; its surface was as bright
+everywhere while the land beside it lies in light and dark patches; its lanes spread and closed with its width; and the
+ribbon beside it was grass to its edge (9 m) whatever the land past it was. The picture only; all numbers are chosen.
+
+- The edge frays (`FRAY` in `stage-mesh.ts`): the road's texture and the verge's mix from 0.9 m inside the edge to 0.9 m
+  outside it on gravel, 0.7 and 0.8 on snow, 0.3 and 0.5 on tarmac. For the wheels the road ends where it did. In the
+  shader (`fray` in `gl.ts`) a texel that stands out of its own texture, a stone, lies on over the verge, measured from
+  each texture's mean (from their plain difference, the pale gravel grew half a metre wider), and waves carry the edge in
+  and out; the verge's texture is laid by the world there, as past the edge, so there is no seam. The painted bands are
+  gone from the roads' textures.
+- The road takes 0.6 of the land's light and dark patches (`ROAD_TINT`), and Earth's gravel is a little darker and
+  browner. The verge gives way to the grass nearer the road here and further out there.
+- Across the road its texture is laid by the metre (`ROAD_TILE` 6.2 m), so the lanes stay as far apart as wheels are.
+- From 3 m out the ribbon shows what the land past it has: moor where the zone is moor, rock where it is steep.
+- The ribbon is seven strips with vertices of their own (a layer is flat over a triangle). `test/road-edge.test.ts` holds
+  that where two strips meet both show the same textures by the same shares, on five courses, and the lanes to the metre.
+  The reference changed in its road meshes' digests only.
+
+Seen in headless Chrome at 960x540, before and after from one place each: gravel (two), snow, tarmac (two), moor, Mars
+and the Moon's dome; after only: near a junction, a change of surface, a bridge, the open test ground, night and rain.
+Not seen: on a real graphics card, in motion, Titan and LHS 1140 b. Not measured: what the two extra reads at the edge
+cost.
+
 ## Anti-lag's flame
 
 Since 2026-12-12 (the playtest's O): each bang of anti-lag (`bangs.ts`; `driving.md`, Anti-lag) shows as a flame out

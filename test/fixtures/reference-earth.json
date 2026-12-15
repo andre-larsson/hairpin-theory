@@ -560,11 +560,11 @@
           "chunks": "8ff8e1a02d1271614cc086b071e29c63c6dccfefa3b29133a34cd30f4e6d388a"
         },
         "road": {
-          "vertices": 82650,
-          "indices": 436260,
-          "verts": "5b6f1faaf8ecf8f990e18c213bdb457b1465e7eedcb43ece650e5b15f50f499c",
-          "idx": "c4b55dedc24227fbe05eca0f7cfd085b31577886ad04ee37450029b504d2e0c9",
-          "chunks": "69c8317996edb173f9e8926a7dc615c1f00d023313470a1a104a1318d1c058c3"
+          "vertices": 109098,
+          "indices": 515580,
+          "verts": "ba38ce09c87e1d1640369bb2268ec291e534c008e78ae465bf0e4791f400e0ce",
+          "idx": "58013c2ce97edeffce028aed16f890b3aa65474ad1614eea493f23525cf19f08",
+          "chunks": "31667280ad687a5aa0fd98d0df5c00e506158c263bebd1485ddc10cfc8460ec8"
         },
         "gates": {
           "vertices": 1464,
@@ -1938,11 +1938,11 @@
           "chunks": "7fb967c91aa9ac3b18374a1abf2d807b3ec20d33364a646c486ba2d22704a916"
         },
         "road": {
-          "vertices": 66400,
-          "indices": 350460,
-          "verts": "0bb4fccc1f84f8d0d639a5f6eaa650a558f367dcbe64f576493ac069ac271c39",
-          "idx": "19755a0d3d1e9d5df340516925b794218bf5c7b905bd89a794bc1d1dff3fc7ae",
-          "chunks": "2e0e5ba8634f6c32cfd5e175ed03ac4a7135371b571845427519020370dd7f7d"
+          "vertices": 87648,
+          "indices": 414180,
+          "verts": "6b569f0d92850a72fa876fc1203b8a79e57bea831d4175063d0d6b47a3f71518",
+          "idx": "d741340a7c146bf007b1666088932b5c99dbdd0f8ea0fdf89335dfc4fe761525",
+          "chunks": "080c0a965ff9623c4636b55ca62b80a28a6af1d039ce6cb0979072fdd3382125"
         },
         "gates": {
           "vertices": 1464,
@@ -3178,11 +3178,11 @@
           "chunks": "6458a7fb935bf3548538ca04f4bd1752b72eab736f3dd321a506f182a6f0814e"
         },
         "road": {
-          "vertices": 92650,
-          "indices": 489060,
-          "verts": "c51f4b2939b88c50fb17b4f9dc2d3f6df34093dc86f9d7182b9f790a96e0ccf8",
-          "idx": "2a44684db80fcc2b8786781f3b00c2f885559f94967a4f21656199f4f0ac64de",
-          "chunks": "43baac66d178e07935ba01b5ded9820f5393bd45d306a07f0af9db3d279ca505"
+          "vertices": 122298,
+          "indices": 577980,
+          "verts": "99514d397fcddaf37ff78e7ebe2ad8c6c9326c1054e3e33e13bc45a65a7bac34",
+          "idx": "ccc1494fc22ac68368dcad541159e27645ab35694f4088cec29b8dad920cdea1",
+          "chunks": "e1ebc5de025d3809ed1fab82acfd2547bb9ab8c7f30423698b013f706e8992b2"
         },
         "gates": {
           "vertices": 1464,
