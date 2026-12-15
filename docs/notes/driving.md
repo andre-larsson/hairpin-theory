@@ -830,8 +830,10 @@ its night nor on Titan: one made for those does not exist yet, which the rules a
 What each does: rubber and rubber for the cold grip by their temperature (`TyreWindow`), and a spring tyre does not, so
 it grips as well cold (`car.tyreWindow` is none for it), on the Moon and Titan, where the tyres started each stage cold
 and on Titan never warmed. Its treads of titanium wear a tenth as fast (chosen: no figure was found). Its grip is
-rubber's otherwise: NASA says its tyre grips at least as well as a pneumatic one, without a figure, and none was found
-of a spring tyre on a sealed road, so on every world a tyre grips a surface as much as before (a decision for the
+rubber's otherwise: NASA says its tyre grips at least as well as a pneumatic one, without a figure; the reports on the
+Roving Vehicle's wheel that the search named (Boeing's, the Waterways Experiment Station's of 1971) measure its pull in
+soil, which the soil sets here (`soil.ts`), and were not opened; and no figure of a spring tyre on a sealed road was
+found, so on every world a tyre grips a surface as much as before (a decision for the
 user). Rubber for the cold wears and grips as rubber (chosen). Drawn: a spring tyre's tread is its own texture
 (`L.SPRING`, `textures.ts`), two sets of wires woven on the diagonal and chevrons over them, on the car and its ghost;
 rubber's is the rubber tread. `tools/drive.ts` on the Moon and Titan before and after (2026-12-15, every car

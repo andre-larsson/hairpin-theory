@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, MARS, TITAN, WORLDS, inConditions, ownWorld, underDome, type Environment } from '../src/sim/environment.ts';
-import { makeCar } from '../src/sim/physics.ts';
+import { makeCar, placeCar } from '../src/sim/physics.ts';
 import { COURSES } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, RUBBER_MARGIN, TYRE_MATERIALS, TYRE_WEAR, setUpFor, tyreMaterialOf, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
@@ -11,7 +11,7 @@ import type { MeshData } from '../src/render/mesh.ts';
 import { buildWheel } from '../src/render/models.ts';
 import { L } from '../src/render/theme.ts';
 import { statusOf, WORN_SHOWN } from '../src/ui/hud.ts';
-import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
+import { PAD, launch, makePad, padCar, padVehicle, step } from './pad.ts';
 
 const H = 1 / 240, RAW = { aids: false, auto: false }, IDLE = { steer: 0, throttle: 0, brake: 0, analog: true };
 // no air and no rolling resistance: the car's motion goes into the sliding of its tyres alone
@@ -39,6 +39,10 @@ test('a tread wears by the work of its sliding: a car stopped on locked wheels, 
   assert.ok(c.speed < 0.05, `stopped: ${c.speed}`);
   const worn = c.parts.tread.reduce((a, t) => a + t, 0) * TYRE_WEAR.life, energy = 0.5 * ELECTRIC.mass * v * v;
   assert.ok(Math.abs(worn / energy - 1) < 0.02, `${(worn / 1e3).toFixed(1)} kJ of sliding against ${(energy / 1e3).toFixed(1)} kJ`);
+  // a reset puts the car back with its treads as they were, as it keeps a flat
+  const was = [...c.parts.tread];
+  placeCar(c, 0, PAD / 2);
+  assert.deepEqual(c.parts.tread, was);
   // the four-wheel-drive car that the reference holds does not wear
   const ref = slide(RALLY_CAR, 'tarmac', 0, v).c;
   assert.deepEqual(ref.parts.tread, [0, 0, 0, 0]); assert.equal(ref.wearLost, 0);

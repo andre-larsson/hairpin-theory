@@ -1,0 +1,88 @@
+// The driving school's courses of the cars and the worlds (src/game/school.ts, AR of docs/PLAN.md): each lesson's bar is
+// one that its car passes on its world when driven by a plain rule, with some 5% to spare, and fails by a worse one, as
+// the basics' are (test/school.test.ts). The rules' numbers were measured on 2026-12-15 (docs/notes/game.md).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FIRST_CHOICE, resolveLesson } from '../src/game/choice.ts';
+import { QUARTER_MILE, createMeter } from '../src/game/measure.ts';
+import { createRace, raceStep, type Race } from '../src/game/race.ts';
+import { judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonOf, lessonsIn, type Lesson, type Verdict } from '../src/game/school.ts';
+import { assistOptions } from '../src/game/assists.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { paceTime } from '../src/sim/pace.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { autopilot, runRace } from './support.ts';
+
+const L = (id: string): Lesson => lessonOf(id)!;
+// with the assists that the lesson fixes, as the page gives them (main.ts: assistsNow)
+const raceOf = (l: Lesson): Race => { const r = resolveLesson(FIRST_CHOICE, l); return createRace(generateStage(r.def, r.world.land), r.vehicle, r.env, { aids: true, auto: true, ...assistOptions(lessonAssists(l)) }, r.rivalCar); };
+/** Drives a lesson straight ahead by `rule` (its throttle and brake each tick, or null to stop) for at most 300 s. */
+function drive(l: Lesson, rule: (race: Race) => { throttle: number; brake: number } | null, judge: (race: Race) => Verdict | null): Verdict {
+  const race = raceOf(l);
+  for (let i = 0; i < 300 / STEP && race.phase !== 'finish' && race.phase !== 'done'; i++) {
+    const u = race.phase === 'run' ? rule(race) : { throttle: 0, brake: 0 };
+    if (!u) break;
+    raceStep(race, { steer: 0, throttle: u.throttle, brake: u.brake, handbrake: false, analog: true }, STEP); race.events.length = 0;
+    const v = race.phase === 'run' ? judge(race) : null;
+    if (v) return v;
+  }
+  return judgeFinish(l, race.result?.time ?? Infinity, race.car.damage, 0);
+}
+
+test('the rear-wheel-drive car\'s quarter mile with no traction control: flat out it spins and fails; feeling for the grip passes, and three quarters of the throttle does not', () => {
+  const l = L('rear-launch');
+  assert.deepEqual(l.goal, { kind: 'distance', metres: QUARTER_MILE, within: 15.5 }); assert.equal(lessonAssists(l).tc, 0);
+  const run = (throttle: (race: Race) => number): Verdict => {
+    const m = createMeter(); m.runs([QUARTER_MILE]);
+    return drive(l, race => ({ throttle: throttle(race), brake: 0 }), race => m.step(race.car, STEP).map(x => judgeMeasure(l, x)).find(Boolean) ?? null);
+  };
+  // the rule: the throttle eased as the driven wheels' tread runs more than 2 m/s faster than the car (measured: 14.67 s;
+  // 1 m/s gave 15.08 s and 4 m/s 15.33 s; with the traction control flat out did it in 14.58 s)
+  const feel = run(race => { const slip = Math.max(...race.car.wheel.map(w => w.omega * race.car.spec.R)) - race.car.speed; return Math.max(0, Math.min(1, 2 - slip / 2)); });
+  const flat = run(() => 1), three = run(() => 0.75);
+  assert.ok(feel.passed && feel.figure < 15.5 * 0.95, feel.text);
+  // flat out it never passed 54 km/h (measured), and the run ends with no figure
+  assert.ok(!flat.passed, flat.text); assert.ok(!three.passed && /the bar is/.test(three.text), three.text);
+});
+
+test('the boxes in the electric car, on tarmac and on each world\'s gravel: braking where the car stops in the box\'s middle passes; 30 m later is past it, and three quarters of the throttle too slow', () => {
+  // each car's stop from speed, measured with the brake held from flat out at 150 m (2026-12-15): on Earth's tarmac
+  // 9.56 m/s², on gravel 8.82, on the Moon 1.37, Mars 3.06, Titan 1.39 and LHS 1140 b 13.20; the rule brakes where
+  // v² / 2a is what is left to the box's middle, `late` m later
+  const decel: Record<string, number> = { 'electric-box': 9.56, 'box-earth': 8.82, 'box-moon': 1.37, 'box-mars': 3.06, 'box-titan': 1.39, 'box-lhs1140b': 13.2 };
+  assert.deepEqual(Object.keys(decel).sort(), [L('electric-box'), ...lessonsIn('worlds').filter(l => l.goal.kind === 'box')].map(l => l.id).sort());
+  for (const [id, a] of Object.entries(decel)) {
+    const l = L(id), g = l.goal as Extract<Lesson['goal'], { kind: 'box' }>, middle = (g.from + g.to) / 2, car = resolveLesson(FIRST_CHOICE, l).vehicle, half = car.bumperStep + car.bumperR;
+    const run = (throttle: number, late: number): Verdict => {
+      let braking = false;
+      return drive(l, race => {
+        const s = race.car.s - race.st.startS, v = race.car.speed;
+        if (!braking && middle + late - s <= v * v / (2 * a)) braking = true;
+        return { throttle: braking ? 0 : throttle, brake: braking ? 1 : 0 };
+      }, race => judgeBox(l, race.car.s - race.st.startS, half, race.car.speed, race.time + race.penalty));
+    };
+    const good = run(1, 0), late = run(1, 30), slow = run(0.75, 0);
+    assert.ok(good.passed && good.figure < g.within * 0.95, `${id}: ${good.text}`);
+    assert.match(late.text, /past the box/, id); assert.ok(!slow.passed && /the bar is/.test(slow.text), `${id}: ${slow.text}`);
+  }
+});
+
+test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a speed it passes; flat out it is too bent on Earth and LHS 1140 b and too slow on Mars, and slower still too slow', () => {
+  const held = (l: Lesson, kmh: number): Verdict => drive(l, race => ({ throttle: race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0 }), () => null);
+  // [lesson, a speed that passes, what flat out gives, a speed too slow], measured: on Earth 33.5 s with 0.015 of
+  // damage held to 80, 0.29 flat out, 43.4 s at 60; on Mars 48.8 s held to 60, flat out 53.7 s with 0.022 (longer
+  // flights, and no drive in the air), 66.3 s at 40; on LHS 1140 b 32.9 s held to 80, 0.24 flat out, 43.1 s at 60
+  for (const [id, pass, flat, crawl] of [['jumps-earth', 80, /too bent/, 60], ['jumps-mars', 60, /the bar is 0:51\.5/, 40], ['jumps-lhs1140b', 80, /too bent/, 60]] as const) {
+    const l = L(id), good = held(l, pass);
+    assert.ok(good.passed && good.figure < (l.goal as { within: number }).within * 0.95, `${id}: ${good.text}`);
+    assert.match(held(l, 216).text, flat, id); assert.match(held(l, crawl).text, /the bar is/, id);
+  }
+});
+
+test('the stages of the cars and the worlds: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {
+  for (const l of [...lessonsIn('cars'), ...lessonsIn('worlds')].filter(x => x.goal.kind === 'pace')) {
+    const at = (share: number) => { const race = raceOf(l); const { resets } = runRace(race, autopilot(share)); return { resets, v: judgeFinish(l, race.result!.time, race.car.damage, paceTime(race.pace, race.st, race.st.finishS ?? 0)) }; };
+    const good = at(0.8), slow = at(0.6);
+    assert.ok(good.v.passed && good.resets === 0, `${l.id}: ${good.v.text}`); assert.ok(!slow.v.passed, `${l.id}: ${slow.v.text}`);
+  }
+});

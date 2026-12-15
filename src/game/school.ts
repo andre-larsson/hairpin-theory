@@ -1,13 +1,17 @@
-// The driving school: lessons, each a short drive with one thing to do and a bar to pass. They are driven on the test
-// strip and on the school's own tracks (proving.ts: SCHOOL_TRACKS), on Earth in clear weather by day, in the
-// four-wheel-drive car as built and with the assists that the lesson fixes (the three at Standard and no anti-lag,
-// unless it names others), so that a bar means the same for every driver: the user asked on 2026-12-14 for the assists
-// to be locked in a lesson (AQ of docs/PLAN.md); until then they were the driver's own. A lesson is judged from the
-// figures of the run (measure.ts) or from its finish, and nothing here needs a browser.
+// The driving school: lessons, each a short drive with one thing to do and a bar to pass, in three courses (since
+// 2026-12-15, AR of docs/PLAN.md: the user asked on 2026-12-14 for "more variations in type of vehicles/worlds and
+// setups, to teach the driver the differences"): the basics, in the four-wheel-drive car on Earth; the cars, tasks of
+// the basics in the other four; and the worlds, the electric car on each. They are driven on the test strip and on the
+// school's own tracks (proving.ts: SCHOOL_TRACKS), in clear weather by day, in the lesson's car as built (and built for
+// its world's gravity), with the assists that the lesson fixes (the three at Standard and no anti-lag, unless it names
+// others), so that a bar means the same for every driver: the user asked on 2026-12-14 for the assists to be locked in
+// a lesson (AQ of docs/PLAN.md); until then they were the driver's own. A lesson is judged from the figures of the run
+// (measure.ts) or from its finish, and nothing here needs a browser.
 //
-// The lessons, their order and their bars are chosen (2026-12-11, proposed to the user as a first set; shorter since
-// 2026-12-14, as the user asked). Each bar is set from what the car does when driven by a rule, in Node
-// (docs/notes/game.md, The driving school; test/school.test.ts drives each rule again).
+// The lessons, their order, their words and their bars are chosen (2026-12-11, proposed to the user as a first set;
+// shorter since 2026-12-14, as the user asked; the cars and the worlds since 2026-12-15). Each bar is set from what the
+// car does when driven by a rule, in Node (docs/notes/game.md, The driving school; test/school.test.ts drives each rule
+// again).
 
 import { STANDARD, type Assists } from './assists.ts';
 import { QUARTER_MILE, REST, type Measure } from './measure.ts';
@@ -27,13 +31,25 @@ export type Goal =
   /** To the finish within the time of the car's pace over the stage (pace.ts) divided by this share. */
   | { kind: 'pace'; share: number };
 
+/** The school's courses: the lessons go by course on its screen, and a lesson's Next lesson stays within its own. */
+export type SchoolGroup = 'basics' | 'cars' | 'worlds';
+export const SCHOOL_GROUPS: readonly { id: SchoolGroup; name: string }[] = [
+  { id: 'basics', name: 'Basics' }, { id: 'cars', name: 'The cars' }, { id: 'worlds', name: 'Five worlds' },
+];
+
 export interface Lesson {
   id: string; name: string;
+  /** The course it is in: the basics where none is named. */
+  group?: SchoolGroup;
   /** What to do, and how. */
   task: string; tip: string;
   /** Where: a test track or one of the school's own (proving.ts: SCHOOL_TRACKS). */
   leg: LegDef;
   goal: Goal;
+  /** The car it is driven in, by id (vehicle.ts: CARS), where it is not the four-wheel-drive car. */
+  car?: string;
+  /** The world it is driven on, by id (environment.ts: WORLDS), where it is not Earth; in clear weather by day. */
+  world?: string;
   /** The assists it is driven with, where they are not the three at Standard and no anti-lag (lessonAssists). */
   assists?: Partial<Assists>;
   /** Raised when the lesson becomes another task, so that a pass of the one before is not taken for it (lessonKey). */
@@ -44,7 +60,7 @@ export interface Lesson {
  *  others. The bars were measured so. */
 export const lessonAssists = (l: Lesson): Assists => ({ abs: STANDARD, tc: STANDARD, steer: STANDARD, antilag: 0, damage: 0, ...l.assists });
 /** What the keys that set an aid while driving say in a lesson. */
-export const ASSISTS_FIXED = 'A lesson fixes the assists at Standard.';
+export const ASSISTS_FIXED = 'A lesson fixes the assists.';
 
 /** The share of the pace that the lessons on stages ask for (chosen: the autopilot at 0.8 of the pace passes each by
  *  a tenth). */
@@ -54,6 +70,50 @@ export const PACE_SHARE = 0.7;
  *  300 m (proving.ts: SCHOOL_STRIP_KM); 20 m long, its end 30 m short of the line. Chosen; until 2026-12-14 it was at
  *  1160 to 1180 m of the test strip of 1.2 km. */
 export const BOX: readonly [from: number, to: number] = [250, 270];
+
+// The cars (2026-12-15): a task of the basics in each of the other four cars, and the snow in all four, whose times go
+// beside the four-wheel-drive car's. Each bar is measured as the basics' are (test/school.test.ts).
+const CAR_LESSONS: readonly Lesson[] = [
+  { id: 'rear-launch', group: 'cars', name: 'REAR-WHEEL DRIVE', car: 'classic', assists: { tc: 0 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 15.5 },
+    task: 'The quarter mile again, in the rear-wheel-drive car with no traction control: 0.40 km from rest in 15.5 seconds.',
+    tip: 'Flat out, the rear wheels spin and the tail comes round. Squeeze the throttle and feel for the grip, and give it more as the speed rises.' },
+  { id: 'front-hairpins', group: 'cars', name: 'FRONT-WHEEL DRIVE', car: 'front', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE },
+    task: 'The four hairpins again, in the front-wheel-drive car, within the target time.',
+    tip: 'The front wheels both pull and steer: on the throttle in a hairpin the nose runs wide. Lift to bring it in, and swing the tail with the handbrake.' },
+  { id: 'electric-box', group: 'cars', name: 'ELECTRIC', car: 'electric', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 12.7 },
+    task: 'The box again, in the electric car: stop with the whole car in it before the finish, within 12.7 seconds.',
+    tip: 'No gears and all its pull at once, so it is at speed sooner; but it is 170 kg heavier, and from 135 km/h it needs some 75 m to stop.' },
+  ...([['classic', 'REAR-WHEEL DRIVE', 'rear-wheel-drive car', 'The rear wheels push: too much throttle and the tail steps out. Be gentle with it out of each corner.'],
+    ['front', 'FRONT-WHEEL DRIVE', 'front-wheel-drive car', 'The front wheels pull the car through the corners, and the tail follows. Too much throttle and the nose runs wide.'],
+    ['electric', 'ELECTRIC', 'electric car', 'Heavy, and its battery low in the car: it is steady on snow, and its pull comes at once.'],
+    ['fan', 'FAN CAR', 'fan car', 'Its fans press it down whatever its speed: on snow it grips as no other car can.']] as const).map(([car, name, phrase, tip]): Lesson => ({
+    id: 'snow-' + car, group: 'cars', name: 'SNOW · ' + name, car, leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE },
+    task: `FROST LINE's first 0.75 km again, in the ${phrase}, within the target time.`, tip })),
+];
+
+// The five worlds (2026-12-15), in the electric car, which runs on each: the box on gravel, the jumps and NORTH CUT's
+// first kilometre, each measured as the basics' are. The jumps are not on the Moon nor on Titan: there the car does
+// not reach on the jumps' track a speed that hurts it, and every speed above 70 km/h (the Moon) or 60 (Titan) crossed
+// them in the same time (67.4 s and 73.9 s), so there was nothing to choose (docs/notes/game.md).
+const WORLD_LESSONS: readonly Lesson[] = ([
+  ['earth', 'EARTH', 'Earth', 13.1, 36, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
+    'The electric car is heavier than the four-wheel-drive car and lands harder: flat out the jumps break it.', 'The electric car on Earth, against which the other worlds are measured.'],
+  ['moon', 'THE MOON', 'the Moon', 31.7, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 56 km/h the car needs some 90 m. Brake early, very early.',
+    '', 'A sixth of the grip: the corners are taken at some 0.4 of Earth\'s speed. Brake long before them and turn in gently.'],
+  ['mars', 'MARS', 'Mars', 23.1, 51.5, 'With 0.38 of Earth\'s gravity the car needs some 70 m to stop from 75 km/h. Brake far sooner than on Earth.',
+    'The car flies far here, and its wheels cannot drive it in the air: flat out is slower. Take the crests gently and keep the wheels on the ground.', 'Some 0.38 of Earth\'s grip and air too thin to help: slow down far sooner than you would think.'],
+  ['titan', 'TITAN', 'Titan', 39, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
+    '', 'Less grip than on the Moon, and thick air that slows the car as soon as you lift: brake early and let the air help.'],
+  ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 10.9, 35, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 165 km/h in under 80 m. Brake later than on Earth.',
+    'Nearly twice Earth\'s gravity: the car barely leaves the ground, and lands hard. Flat out the jumps break it.', 'Nearly twice the grip: the corners are taken far faster. Brake later and harder.'],
+] as const).flatMap(([world, name, place, box, jumps, boxTip, jumpsTip, cornersTip]): Lesson[] => [
+    { id: 'box-' + world, group: 'worlds', name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
+      task: `The box ${world === 'earth' ? 'on gravel ' : ''}on ${place}, in the electric car: stop with the whole car in it before the finish, within ${box.toFixed(1)} seconds.`, tip: boxTip },
+    ...(jumps ? [{ id: 'jumps-' + world, group: 'worlds', name: name + ' · JUMPS', car: 'electric', world, leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: jumps, damage: 0.03 },
+      task: `The three jumps on ${place}, in the electric car, to the finish in ${jumps} seconds with the car in one piece.`, tip: jumpsTip } as const] : []),
+    { id: 'corners-' + world, group: 'worlds', name: name + ' · CORNERS', car: 'electric', world, leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE },
+      task: `NORTH CUT's first kilometre on ${place}, in the electric car, within the target time.`, tip: cornersTip },
+]);
 
 // Until 2026-12-14 the first two were THE START, 0 to 100 km/h in 6 s, and BRAKING, from 100 km/h to rest in 42 m;
 // then the user asked for a quarter mile, in km, and for a time to the finish and a stop in a marked place. They keep
@@ -82,8 +142,14 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'snow', name: 'SNOW', leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
     task: 'FROST LINE\'s first 0.75 km, six corners on snow, within the target time.',
     tip: 'Everything takes longer on snow. Be early and gentle with the brake and the wheel, and let the car slide a little: the banks will not forgive a late turn.' },
+  ...CAR_LESSONS, ...WORLD_LESSONS,
 ];
 export const lessonOf = (id: string): Lesson | undefined => LESSONS.find(l => l.id === id);
+/** A lesson's course, and the lessons of a course in their order. */
+export const groupOf = (l: Lesson): SchoolGroup => l.group ?? 'basics';
+export const lessonsIn = (g: SchoolGroup): Lesson[] => LESSONS.filter(l => groupOf(l) === g);
+/** The lesson after this one in its course, if there is one. */
+export const lessonAfter = (l: Lesson): Lesson | undefined => { const all = lessonsIn(groupOf(l)); return all[all.indexOf(l) + 1]; };
 
 /** What a lesson's key in the store of best times is: its best figure is kept there, once it is passed. */
 export const lessonKey = (l: Lesson): string => 'school:' + l.id + (l.edition ? '@' + l.edition : '');

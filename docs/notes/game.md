@@ -392,3 +392,56 @@ locked here", and each track shorter ("maybe total time 15s max" for the box).
 - With the jumps' bar written as 75 s, the jumps' test failed; with the box's end at 20 m from the finish, its
   paint's test failed.
 - Not seen by a driver's hand: whether 13.7 s and the others suit a person.
+
+### Courses: the cars and the worlds (2026-12-15, AR of `docs/PLAN.md`, step 1)
+
+The user asked on 2026-12-14: "Could we add more variations in type of vehicles/worlds and setups, to teach the
+driver the differences?", and chose what was suggested: the school becomes courses of lessons, a new lesson a task of
+the basics with one thing changed. The lessons, their names, words and order are chosen without the user (the plan
+leaves them to decide).
+
+- **The courses** (`SCHOOL_GROUPS`, `Lesson.group` in `school.ts`): Basics, the seven of before; The cars, seven; Five
+  worlds, thirteen. The school's screen lists them under their names, one list that scrolls (seen at 1280 × 720 and
+  390 × 844); a lesson's screen says "Five worlds · lesson 4 of 13"; the result's Next lesson is the next in the same
+  course, and after a course's last there is none (`lessonAfter`). The home's tile counts all 27.
+- **A lesson names its car and its world** (`Lesson.car`, `Lesson.world`): `resolveLesson` drives it there, clear and
+  by day, in that car as built and built for the world's gravity, as the first choice is (`setUp`). Its card says
+  "STRAIGHT · Moon · Electric". THE QUARTER MILE in the rear-wheel-drive car fixes the traction control at Off
+  (`Lesson.assists`), and the card says "TC Off"; the keys that set an aid say "A lesson fixes the assists."
+- **The cars**, on Earth:
+  - REAR-WHEEL DRIVE: the quarter mile on tarmac with no traction control, 15.5 s. Flat out the rear wheels spin and
+    the car never passes 54 km/h; easing the throttle as the driven wheels run 2 m/s faster than the car does it in
+    14.67 s (1 m/s: 15.08 s, 4 m/s: 15.33 s); three quarters of the throttle 15.97 s, which fails. With the traction
+    control, flat out did it in 14.58 s. On gravel with none, flat out was quickest (16.07 s), so it is no lesson
+    of the throttle there; on snow neither flat out nor three quarters finished.
+  - FRONT-WHEEL DRIVE: the hairpins, within the pace's time / 0.7.
+  - ELECTRIC: the box on tarmac, 12.7 s: braking at 9.56 m/s² where the box's middle is left, it rests there in
+    12.00 s; three quarters of the throttle 13.22 s.
+  - SNOW in the rear-wheel-drive, front-wheel-drive, electric and fan cars, within each one's pace / 0.7: the
+    autopilot at 0.8 of the pace took 45.1, 44.6, 41.0 and 30.3 s, where the four-wheel-drive car took 41.1 s.
+- **Five worlds**, in the electric car, which runs on each: the box on gravel, the jumps and NORTH CUT's first
+  kilometre (the pace's time / 0.7). Measured with the same rules as the basics:
+
+  | world | stop, brake held | the box by the rule, bar | jumps | corners' target |
+  | --- | --- | --- | --- | --- |
+  | Earth | 8.82 m/s² (from 135 km/h in 80 m) | 12.40 s, 13.1 s | held to 80 km/h 33.5 s, 0.015 of damage; flat out 0.29; bar 36 s | 0:55.0 |
+  | the Moon | 1.37 m/s² (from 56 km/h in 89 m) | 30.08 s, 31.7 s | none | 2:17.2 |
+  | Mars | 3.06 m/s² (from 74 km/h in 70 m) | 21.87 s, 23.1 s | held to 60 48.8 s; flat out 53.7 s with 0.022; bar 51.5 s | 1:31.1 |
+  | Titan | 1.39 m/s² (from 40 km/h in 45 m) | 36.97 s, 39.0 s | none | 2:24.6 |
+  | LHS 1140 b | 13.20 m/s² (from 164 km/h in 79 m) | 10.32 s, 10.9 s | held to 80 32.9 s; flat out 0.24; bar 35 s | 0:46.5 |
+
+  Three quarters of the throttle fails each box (13.48, 32.50, 24.03, 41.08, 11.13 s), and braking 30 m late is past
+  it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air. The jumps are
+  not on the Moon nor on Titan: the car does not reach on 0.7 km a speed that hurts it, and every speed held above
+  70 km/h (the Moon) or 60 (Titan) crossed them in the same time, 67.4 s and 73.9 s, so there was nothing to choose.
+  The plan's table of 2026-12-14 (a stop from 100 km/h on the 1.2 km strip) was measured before the aero kit, the
+  wear and the springs, and none of its figures is a bar here.
+- **The bars** are set so that the rule passes with some 5% to spare: `test/school-courses.test.ts` drives each rule
+  again (the quarter mile by the throttle eased, each box by its car's stop on its world, the jumps held to a speed,
+  the stages by the autopilot at 0.8 and 0.6 of the pace). With the rear-wheel-drive start given its traction control,
+  or Mars's jumps a bar of 55 s, a test failed.
+- Seen in headless Chrome: the school's list by course, at both sizes, scrolled to the worlds with THE MOON ·
+  CORNERS' card and its target; the Moon's box lesson from `?lesson=box-moon`, its task on the screen. Not driven by
+  hand: whether the bars suit a person.
+- Not done yet: the result's comparison with the basic lesson (step 2), a course of the setup (step 3) and a track
+  that turns (step 4).

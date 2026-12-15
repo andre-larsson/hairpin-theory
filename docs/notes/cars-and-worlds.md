@@ -277,7 +277,13 @@ where the electric car was 3, hurt 1.39 where it was 1.18. A pack kept warm, whi
 electric car's starts at −10 °C and gives 0.67 of its current, made the autopilot no quicker, as the grip and not the
 power sets its pace there, and the driver with keys left the road more often with it: in the rover twice where it
 left it none, and with the electric car's size and wheels 8 times where it left it 4. The Mars rover has the electric
-car's pack. Without the 10 cm more travel it left the road once.
+car's pack. Without the 10 cm more travel it left the road once. Since the tyres' wear (BA), whose last bits moved the
+runs, the driver with keys left RIDGE ROAD 27 times in it, after a hit that flattened both front tyres (`driving.md`,
+The tyres' wear), and its other stages as before.
+
+The counts of the driver with keys behind these choices (the warm packs, the power, the height) are one run of each
+stage, and one run can turn on a single hit: one such cascade is 27 resets. The choices rest on the sums over eight or
+nine stages, and where those differ by a few they say little.
 
 The Titan rover (`TITAN_ROVER`): made against Titan's air, 4.5 times as dense as Earth's, and its cold (94 K), which
 starts the electric car's pack at −10 °C. Chosen: 0.57 of the electric car's drag area (0.4 m², a low closed body), a

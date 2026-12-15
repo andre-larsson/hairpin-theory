@@ -71,6 +71,11 @@ were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
   lesson ("Mars 121 m · your stop on Earth 44 m"). Today every lesson is Earth, clear, by day, in the four-wheel-drive
   car as built (`resolveLesson`). In steps, each a commit; AQ comes first, as its short tracks are what these lessons
   are driven on.
+  Step 1 is done since 2026-12-15 (`game.md`, Courses: the cars and the worlds), as below with these changes: the
+  cars are four besides the four-wheel-drive car now that the fan car is one, and the snow is driven in all four; the
+  rear-wheel-drive start is on tarmac, where flat out spins and the throttle is the lesson (on gravel flat out was
+  quickest); the worlds' box is on gravel, and the jumps are not on the Moon nor on Titan, where no speed the car
+  reaches hurts it.
   1. A lesson names its car, its world (with the weather and the hour) and its assists; the school's screen lists the
      lessons by course; the courses Basics (AQ's seven), Four cars and Five worlds, with each target measured as the
      basics' are. A target on a stage needs no measuring: the pace knows the car and the world.
@@ -88,7 +93,7 @@ were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
   4. A track that turns (a circle, one long fast corner, or a slalom on the open ground, which has no marks today),
      and on it lessons for what no figure on a straight shows: the brakes' balance, the differentials and the wing.
 
-  Measured on 2026-12-14 in Node, one run each, flat out with no steering, the assists at Standard unless said, in a
+  Measured on 2026-12-14 in Node (before the aero kit, the wear and the springs; step 1 measured again), one run each, flat out with no steering, the assists at Standard unless said, in a
   script that was not kept:
 
   | on Earth | 400 m on tarmac | 400 m on snow | stop from 100 km/h, tarmac |
@@ -164,7 +169,8 @@ were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
     rover is 900 kg with the electric car's pack (one kept warm did not make it quicker there, and the driver with
     keys left the road more often) and no kit; the Titan rover has 0.57 of the drag, a warm pack, wheels 1 m across
     and the kit, 1350 kg (lighter or with more power it left the road two to five times as often); the high-gravity
-    car for LHS 1140 b has heavier discs and 60 kWh. Each one's look is the electric car's body in its colour.
+    car for LHS 1140 b has heavier discs and 60 kWh. Each one's look is the electric car's body in its colour. The
+    counts of resets behind these choices are one run of each stage, and one run can turn on a single hit.
   - BA: a tread wears by the work of its sliding (the energy law of rubber's abrasion) and loses grip as the square of
     its wear (a gravel tyre 15% at its bars, snow 25%, tarmac 5%, chosen); a set lasts about 110 km of stages driven
     hard on gravel, so a stage takes up to a tenth of a tread and a rally's loop little; the four-wheel-drive car does

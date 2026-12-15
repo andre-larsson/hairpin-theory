@@ -232,10 +232,12 @@ export function resolve(choice: Choice, leg?: LegDef): Run {
   return one(choice, leg ?? legs[0]!, all, common);
 }
 
-/** What a lesson of the driving school runs (school.ts): its track on Earth as it is, clear and by day, in the first
- *  car as built. The run's `choice` stays the driver's, so that the menu and the address keep what they had. */
+/** What a lesson of the driving school runs (school.ts): its track on its world (Earth where it names none) as it is,
+ *  clear and by day, in its car (the four-wheel-drive car where it names none) as built, and built for the world's
+ *  gravity as the first choice is. The run's `choice` stays the driver's, so that the menu and the address keep what
+ *  they had. */
 export function resolveLesson(choice: Choice, lesson: Lesson): Run {
-  return { ...one({ ...FIRST_CHOICE }, { ...lesson.leg, world: EARTH.id, weather: 'clear', hour: 'day' }), choice };
+  return { ...one({ ...FIRST_CHOICE, car: lesson.car ?? FIRST_CHOICE.car }, { ...lesson.leg, world: lesson.world ?? EARTH.id, weather: 'clear', hour: 'day' }), choice };
 }
 
 function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>, onlyThese: readonly Vehicle[] = CARS): Run {

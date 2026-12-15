@@ -72,7 +72,7 @@ import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { ANTILAG_IN_SETUP, ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist, type Assists } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
-import { ASSISTS_FIXED, LESSONS, barOf, judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { ASSISTS_FIXED, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
 import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
 import { loadLast, saveLast } from './game/last.ts';
@@ -810,7 +810,7 @@ function boot(query: URLSearchParams): void {
       // slow motion (?slow): the simulation's clock goes slower than the page's, in ticks of the same length
       ticks = still ? 0 : stepper.advance(frameSeconds * slow, dt => { seconds += dt; tick(dt); });
       if (resultAt && seconds >= resultAt) { resultAt = 0; resultDue = true; }
-      if (resultDue) { resultDue = false; if (!screen) showResult(verdict?.passed && lessonOf(verdict.lesson) !== LESSONS[LESSONS.length - 1] ? 'next' : 'retry'); }
+      if (resultDue) { resultDue = false; if (!screen) showResult(verdict?.passed && lessonOf(verdict.lesson) && lessonAfter(lessonOf(verdict.lesson)!) ? 'next' : 'retry'); }
       const car = race.car;
       sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard, heardFrom(round ? 'chase' : CAMERAS[camera]!, car));
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);

@@ -47,7 +47,7 @@ import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from '
 import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
-import { LESSONS, barOf, figureText, lessonAssists, lessonOf, type Lesson } from './school.ts';
+import { LESSONS, SCHOOL_GROUPS, barOf, figureText, groupOf, lessonAfter, lessonAssists, lessonOf, lessonsIn, type Lesson } from './school.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
@@ -501,7 +501,7 @@ function resultLines(s: MenuState, ctx: MenuContext): Line[] {
   const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
   if (judged) {
     // a lesson of the school: again, the lesson after it, or the list
-    const after = LESSONS[LESSONS.indexOf(judged) + 1];
+    const after = lessonAfter(judged);
     return [
       line({ id: 'retry', label: 'Retry', action: !ctx.verdict!.passed || !after, enter: () => ({ state: s, act: 'restart' }), note: judged.tip }),
       // the next lesson's screen, with what it asks, over the list (since 2026-12-14; until then it drove at once)
@@ -602,7 +602,7 @@ const FOV_NOTE = `How wide the chase camera sees, from top to bottom: ${fovName(
 const ADAPT_NOTE = 'How far the picture takes out the colour of a world\'s light, as an eye adapts to it. None: as a camera set for sunlight shows it (Titan\'s noon orange, snow under LHS 1140 b\'s star tan). Full: a white surface in full light is white. Partial: half the way. Over time: as an eye does, from the start of a stage, most of the way in a minute.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture. Off while your system asks for less motion.';
 const ASSISTS_NOTE = 'Anti-lock brakes, traction control and steering help, each at its own level. A best time says which it was set with.';
-const SCHOOL_NOTE = 'Seven short lessons, each with one thing to do and a target to beat, in the four-wheel-drive car on Earth.';
+const SCHOOL_NOTE = 'Short lessons, each with one thing to do and a target to beat: the basics, then the other cars, then the five worlds.';
 const LAB_NOTE = 'Switch off damage, heat, the aerodynamics or the boost pressure\'s build-up, to feel what each does to the car.';
 const RUMBLE_NOTE = 'How hard a gamepad shakes: a kick for a hit or a landing, a buzz for rough ground and for tyres that slide or spin.';
 const VOICE_NOTE = 'How loud the co-driver calls the corners. Off: nothing is said, and the notes still show.';
@@ -966,9 +966,9 @@ function setupCard(s: MenuState, l: Line): Card {
  *  screen (since 2026-12-14, as the user asked: "before starting any section, show popup/screen with the
  *  instructions"; until then it drove the lesson at once). */
 function schoolLines(s: MenuState, ctx: MenuContext): Line[] {
-  return LESSONS.map((q, i) => {
-    const best = ctx.figure?.(q) ?? null;
-    return line({ id: q.id, label: q.name, value: best === null ? 'Not passed' : 'Passed · ' + figureText(q, best), group: i ? '' : 'Lessons', enter: () => open({ ...s, focus: q.id }, 'lesson', 'start'), note: q.tip });
+  return LESSONS.map(q => {
+    const best = ctx.figure?.(q) ?? null, first = lessonsIn(groupOf(q))[0] === q;
+    return line({ id: q.id, label: q.name, value: best === null ? 'Not passed' : 'Passed · ' + figureText(q, best), group: first ? SCHOOL_GROUPS.find(g => g.id === groupOf(q))!.name : '', enter: () => open({ ...s, focus: q.id }, 'lesson', 'start'), note: q.tip });
   });
 }
 /** The lesson that a lesson's screen tells of: the school's row it was opened from. */
@@ -986,7 +986,7 @@ const JUDGED: Record<Lesson['goal']['kind'], string> = {
 function lessonLines(s: MenuState): Line[] {
   const q = briefOf(s);
   return [
-    line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id }), note: 'With the assists at Standard, whatever you have set: the target is the same for every driver.' }),
+    line({ id: 'start', label: 'Start lesson', action: true, enter: () => ({ state: s, act: 'lesson', lesson: q.id }), note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),
   ];
 }
@@ -997,7 +997,7 @@ function lessonCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 function schoolCard(ctx: MenuContext, l: Line): Card {
   const q = lessonOf(l.id) ?? LESSONS[0]!, d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);
   return {
-    title: q.name, sub: `${d?.name ?? ''}${q.leg.short ? ' SPRINT' : ''} · Earth · four-wheel drive`, route: null,
+    title: q.name, sub: `${d?.name ?? ''}${q.leg.short ? ' SPRINT' : ''} · ${(WORLDS.find(w => w.id === q.world) ?? EARTH).name} · ${(VEHICLES.find(v => v.id === q.car) ?? VEHICLES[0]!).name}`, route: null,
     facts: [{ label: 'Target', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best === null ? 'Not passed yet' : figureText(q, best) },
       // fixed by the lesson (school.ts: lessonAssists); the anti-lag is the setup's, and is not said
       { label: 'Assists', value: assistText({ ...lessonAssists(q), antilag: undefined }) }],
@@ -1132,7 +1132,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   const brief = s.screen === 'lesson' ? briefOf(s) : null;
   const title = judged ? (judged.passed ? 'Passed' : 'Not yet') : f ? f.clock(f.time) : s.screen === 'hub' ? eventName(s.choice).split(' · ')[0]! : brief ? brief.name : TITLES[s.screen];
   return {
-    id: s.screen, title, sub: s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `Driving school · lesson ${LESSONS.indexOf(brief) + 1} of ${LESSONS.length}` : '', rows, focus, tiles: tiled(s), card,
+    id: s.screen, title, sub: s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `${SCHOOL_GROUPS.find(g => g.id === groupOf(brief))!.name} · lesson ${lessonsIn(groupOf(brief)).indexOf(brief) + 1} of ${lessonsIn(groupOf(brief)).length}` : '', rows, focus, tiles: tiled(s), card,
     chart: s.screen === 'map' ? { focus: l.id, chosen: changed(s.choice) ? CUSTOM : s.choice.world, custom: customText(s.custom) } : null,
     footer: s.screen === 'home' ? l.note : FOOTED.includes(s.screen) ? choiceLine(s.choice) : '', keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running && (s.screen === 'home' || s.screen === 'pause') || s.screen === 'result',
     // a rally's path, on the pause, as the rally under way has it (what is driven has its stages on its card)
