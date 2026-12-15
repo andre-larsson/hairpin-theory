@@ -235,7 +235,10 @@ had 4, a time of 1.51 of the pace where it had 1.32); the classic and the electr
 (12 and 13, where they had 7 and 9), and the electric car on MILL RACE one more; the front-wheel-drive car on NORTH
 CUT fewer (8 where it had 12, 1.96 of the pace where it had 2.49). A driver who goes through a fence now ends up in
 the field behind it, where before the post threw the car back onto the road. Each post broken faster than 4 m/s counts as
-a hit. Not seen in a browser: a post breaking, its rails going, or the replay of it.
+a hit. Seen in headless Chrome on 2026-12-15 at NORTH CUT's field at 2.3 km, with the posts 8 to 30 m ahead put into
+the car's broken set from the page (17 of them): they and their rails are gone from the picture, the post before them
+stands with its rails ending at it, and the fence goes on past them. Not seen: a post breaking under a car, at speed,
+or the replay of it.
 
 `test/posts.test.ts`: a car in neutral at 6, 12, 20 and 30 m/s on the pad into a post straight ahead breaks it, the
 speed it is struck at the car's, and loses J / m against a twin with no post, to a millionth of that, and later
