@@ -235,6 +235,9 @@ function finish(r: Race): void {
 function runOff(r: Race, dt: number): void {
   const car = r.car, a = autoDrive(car, r.pace, 0.5);
   a.throttle = 0; a.brake = car.speedF > 1 ? 0.55 : 1;
+  // stopped within the run-off (crossing the line slowly, or on strong brakes), it is held as when parked, or the
+  // brake held at a standstill would put the automatic gearbox into reverse and back it off up the road
+  if (car.speedF < 1.2 && car.speed < 1.5) car.hold = true;
   carStep(car, a, dt, r.opt); carEvents(r, dt);
   if ((r.finishT += dt) > RUN_OFF) { r.phase = 'done'; r.events.push({ type: 'done' }); }
 }

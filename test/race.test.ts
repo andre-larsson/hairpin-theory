@@ -127,3 +127,19 @@ test('the calls come as early as the driver asks: each note within the lead time
   }
   assert.equal(CALL_TIMING[0], 1, 'normal is the lead as it was, which the reference holds');
 });
+
+test('a car that stops within the run-off is held there, as when parked, and does not back off up the road', () => {
+  // it crosses the line at a walk, so the run-off's brake stops it well within RUN_OFF; a brake held at a standstill
+  // would put the automatic gearbox into reverse, and the run-off's brake would drive it backwards
+  const st = stage('north-cut'), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true });
+  const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
+  while (race.phase === 'countdown') raceStep(race, idle, STEP);
+  placeCar(race.car, st.finishS - 4, 0);
+  for (let t = 0; race.phase === 'run' && t < 2000; t++) raceStep(race, { ...autoDrive(race.car, race.pace, 0.5), throttle: race.car.speed < 3 ? 0.4 : 0, brake: 0 }, STEP);
+  assert.equal(race.phase, 'finish');
+  let most = race.car.s; const gears = new Set<number>();
+  for (let t = 0; t < 10 / STEP; t++) { raceStep(race, idle, STEP); race.events.length = 0; most = Math.max(most, race.car.s); gears.add(race.car.gear); }
+  assert.equal(race.phase, 'done');
+  assert.ok(!gears.has(-1), 'never in reverse');
+  assert.ok(race.car.hold && race.car.s > st.finishS && most - race.car.s < 0.05, `held ${(race.car.s - st.finishS).toFixed(2)} m past the line, ${(most - race.car.s).toFixed(3)} m back from the furthest`);
+});
