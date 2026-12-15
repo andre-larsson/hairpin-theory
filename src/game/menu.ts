@@ -485,21 +485,11 @@ function firstLines(s: MenuState): Line[] {
   ];
 }
 
-/** The stages that the Stage row steps through: in the lab the test tracks, in practice the stages, against the clock
- *  both. */
-const stagesToStep = (c: Choice, r: Run): StageItem[] => stageItems(c, r).filter(i => !practises(c) || i.id.startsWith('test:') === inLab(c));
-
 function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   const r = resolve(s.choice);
-  // in practice and in the lab, another stage from the pause ("maybe change track", the request of 2026-12-14, as
-  // chosen without the user on 2026-12-15): the run starts again on it, from its start, as the car cannot be carried
-  // to a place on another road
-  const stages = ctx.retune ? stagesToStep(s.choice, r) : [], st = stages.findIndex(i => i.id === stageId(s.choice));
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: '' }),
     ...(ctx.norestart ? [] : [line({ id: 'restart', label: 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: 'From the start line. This run ends.' })]),
-    ...(stages.length > 1 ? [line({ id: 'stage', label: 'Stage', value: s.choice.track ? 'Own stage' : r.def.name, note: 'Another stage: the run starts again from its start, in this car with this setup.',
-      step: (d: 1 | -1) => withChoice(s, cycle(stages, st, d).choice) })] : []),
     // in the lab, the car and the world step in place (← →), so that a change is Start, ← →, Start with a gamepad
     ...(ctx.retune && inLab(s.choice) ? [line({ id: 'car', label: 'Car', value: r.base.name, note: 'Drive on in another car, at the same speed. A car that does not run on this world is not offered.',
       step: d => { const cars = carsHere(s.choice, r); return cars.length > 1 ? withChoice(s, cycle(cars, cars.findIndex(q => q.car === r.base.id), d)) : null; } }),
@@ -654,7 +644,7 @@ const PRESET_NOTES: Record<Preset, string> = {
 function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today), row = (label: string) => rows.find(q => q.label === label)!;
   // (the lab steps through the test tracks, and practice through the stages)
-  const day = eventOf(c) === 'day', stages = x || day ? [] : stagesToStep(c, r), st = stages.findIndex(i => i.id === stageId(c));
+  const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r).filter(i => !practises(c) || i.id.startsWith('test:') === inLab(c)), st = stages.findIndex(i => i.id === stageId(c));
   const ps = presets(s), weather = row('weather'), hour = row('hour');
   const world = WORLDS.indexOf(r.home), cars = carsHere(c, r);
   /** A row of the weather or the hour, where the stage has more than one. */

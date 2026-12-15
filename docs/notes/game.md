@@ -287,17 +287,7 @@ is taken at speed: the run built for it takes over the car where it is, as it mo
 countdown (`retune` in `main.ts`, `carryRace` in `race.ts`); `practiceAt` is gone. Esc from the pause with a change
 leaves the new run paused. Seen in headless Chrome at 640×360 (`tools/shot.mjs`, the autopilot on North Cut): paused
 at 00:03.1 and 68 km/h, Setup, the springs two steps stiffer, Esc, Esc: the run went on at 00:03.2 and 71 km/h with no
-countdown, the address with `springs=2`, the car in second gear among the trees with the next call shown.
-
-The pause in practice (and in the lab) has a Stage row since 2026-12-15 ("maybe change track", the request of
-2026-12-14, read without the user: `docs/PLAN.md`, Decisions for the user): ← → step through the stages that the
-Stage row of what is driven has (`stagesToStep` in `menu.ts`: the stages in practice, the test tracks in the lab),
-on the pause. Resume, Esc or Restart stage with another stage starts the run again on it from its start, with a
-countdown, in the same car with the same setup: the car is not carried, as it cannot be put down at a place on another
-road (`sameRoad` in `main.ts`; a test track is the same road on every world, so the lab's World row still carries).
-Seen in headless Chrome at 640×360: the lab on the straight with the springs a step stiffer, paused at speed, Stage →,
-Esc: "JUMPS · 1.5 km", READY, the rear-wheel-drive car at the start, the address with `test=jumps&springs=1`. Tests:
-`test/menu.test.ts` (the rows, the stages stepped, the setup kept; with the list not filtered, two failed). Practice's stage row has no test track since (they are the lab's; a time trial's row
+countdown, the address with `springs=2`, the car in second gear among the trees with the next call shown. Practice's stage row has no test track since (they are the lab's; a time trial's row
 still has both, and keeps best times on them), and its tile clears the physics' switches.
 
 ## The driving school

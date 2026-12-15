@@ -68,7 +68,7 @@ This file is the guide: the goal, the rules and where things are. Keep it under 
 
 ## To do
 
-- The plan: `docs/PLAN.md`, with what each step touches. Open: no step (since 2026-12-15); what is left for the user to decide, what is still to test, and what is done. Start a step when the user says so.
+- The plan: `docs/PLAN.md`, with what each step touches. Open: no step (since 2026-12-15) but "maybe change track", which waits for the user to say what it is; what is left for the user to decide, what is still to test, and what is done. Start a step when the user says so.
 - What each note lists under "not done" or "limits".
 
 ## Notes
