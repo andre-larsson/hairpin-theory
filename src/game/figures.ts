@@ -21,6 +21,8 @@ export function configOf(c: Choice): string {
   const setup = [
     ...TUNE_KEYS.flatMap((k, i) => c[k] ? [`${rows[i]!.label} ${rows[i]!.items[c[k] + 2]?.name.toLowerCase() ?? c[k]}`] : []),
     ...(c.wing === KIT_BUILT ? [] : [`aero kit ${(KIT_STEPS.find(([, x]) => x === c.wing)?.[0] ?? `${Math.round(c.wing * 100)}%`).toLowerCase()}`]),
+    // a fan car's fans' force, as the run's air holds it
+    ...(r.vehicle.fan && r.vehicle.fan.force !== resolve({ ...c, fans: 1 }).vehicle.fan?.force ? [`fan force ${Math.round(r.vehicle.fan.force / resolve({ ...c, fans: 1 }).vehicle.fan!.force * 100)}%`] : []),
   ];
   return [r.base.name, r.home.name, setup.join(', '), labWords(c.lab)].filter(Boolean).join(' · ');
 }

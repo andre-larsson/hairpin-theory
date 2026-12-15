@@ -11,6 +11,7 @@ import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_LEVELS, FAN_SPOOL, fanPower, fa
 import { generateStage } from '../src/sim/world.ts';
 import { FIRST_CHOICE, choiceOf, fansIn, fansMost, paramsOf, resolve } from '../src/game/choice.ts';
 import { createRace, raceFans, raceStep } from '../src/game/race.ts';
+import { configOf } from '../src/game/figures.ts';
 import { createRecording, createReplay, record } from '../src/game/replay.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { airOf } from '../src/audio/air.ts';
@@ -204,6 +205,8 @@ test('a choice\'s fan force is held to what the fans can press with in the air o
   within(r.rivalCar.fan!.force, 2 * stock.vehicle.fan!.force, 1e-12, 'the rivals\' car, as the aero kit is theirs too');
   assert.notEqual(r.key, stock.key, 'a best time of its own');
   assert.equal(resolve({ ...c, world: 'earth', fans: 3 }).vehicle.fan!.force, resolve({ ...c, world: 'earth', fans: 1 }).vehicle.fan!.force, 'on Earth, held to all they can');
+  assert.equal(resolve({ ...c, world: 'earth', fans: 3 }).key, resolve({ ...c, world: 'earth', fans: 1 }).key, 'and its best time is the stock car\'s');
+  assert.match(configOf(c), /fan force 200%/); assert.doesNotMatch(configOf({ ...c, fans: 1 }), /fan force/);
   assert.deepEqual(paramsOf(c).find(([k]) => k === 'fans'), ['fans', '2']);
   assert.equal(choiceOf(new URLSearchParams(paramsOf(c))).fans, 2);
   assert.equal(choiceOf(new URLSearchParams('fans=9')).fans, 4); assert.equal(choiceOf(new URLSearchParams('')).fans, 1);

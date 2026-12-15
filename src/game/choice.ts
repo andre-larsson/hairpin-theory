@@ -274,8 +274,9 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
   const build = buildOf(c), off = labParts(c.lab).off, built = (v: Vehicle): Vehicle => withBuild(v, build);
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
-  // (a fan car's fans' force comes after the gravity's, as its own share of the force set up for it)
-  const setUp = (v: Vehicle): Vehicle => { const g = c.setUp ? setUpFor(built(v), env.gravity) : built(v); return withLab(withKit(withFans(g, fansIn(c.fans, g, env.airDensity)), c.wing), off); };
+  // (a fan car's fans' force comes after the gravity's, as its own share of the force set up for it, held to the air)
+  const upOf = (v: Vehicle): Vehicle => c.setUp ? setUpFor(built(v), env.gravity) : built(v), fansOf = (v: Vehicle): number => fansIn(c.fans, upOf(v), env.airDensity);
+  const setUp = (v: Vehicle): Vehicle => withLab(withKit(withFans(upOf(v), fansOf(v)), c.wing), off);
   // a car made for one world is offered on that world as it is, in its open air and under its domes (AL)
   // (but on a portal track, which leads through every world, on all of them)
   const everywhere = !!EVENTS.find(y => y.id === c.rally)?.portals;
@@ -284,7 +285,8 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const asked = cars.find(v => v.id === c.car) ?? cars[0]!, base = refused.has(asked.id) ? cars.find(v => !refused.has(v.id))! : asked;
   return {
     choice, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, cars, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
-    key: bestKey(def.id, env.id, carKey(base, c), c.setUp || !!base.home),      // a car made for its world is built for it either way
+    // (the fans' force as the air holds it: 400% asked on Earth is the stock car, and its best time)
+    key: bestKey(def.id, env.id, carKey(base, { ...c, fans: fansOf(base) }), c.setUp || !!base.home),      // a car made for its world is built for it either way
   };
 }
 
