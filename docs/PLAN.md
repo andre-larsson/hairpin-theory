@@ -57,7 +57,7 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
 messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
+were the decisions. AV, AZ, AL and BA are done since 2026-12-15 (under Done).
 
 - **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
   setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
@@ -120,15 +120,6 @@ were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
 
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
-- **BA.** Tyres made for each world [driving], as the user chose on 2026-12-14: a grip of their own on each world, wear,
-  and a look that changes with their material, so that a tyre made for a world looks made of what it is. Begun on
-  2026-12-15: the treads wear, and a rally carries the wear through a loop (`driving.md`, The tyres' wear); each world's
-  tyre, its material and its look, is to come. The
-  temperature is done: the compound is made for the world's air (`car.tyreBase`), and `setUpFor` scales its window and
-  the load it is rated for by the gravity (`driving.md`, Tyres and energy). Not done: a tyre grips a surface as much on
-  every world (`vehicle.tyres`), and no tyre wears, on any world. The Apollo rover had wire-mesh wheels (from memory:
-  look it up before it goes into the code). To find when it starts: each world's tyre or wheel and its grip, looked
-  up where a rover has one; how fast a tread wears; and what a rally's service does with worn tyres.
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
@@ -178,7 +169,11 @@ were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
     its wear (a gravel tyre 15% at its bars, snow 25%, tarmac 5%, chosen); a set lasts about 110 km of stages driven
     hard on gravel, so a stage takes up to a tenth of a tread and a rally's loop little; the four-wheel-drive car does
     not wear, as it does not heat its tyres, so that the reference holds (the car could wear on the page alone, as it
-    has its kit there); the pace counts on new tyres; a new set at each loop, and a new spare.
+    has its kit there); the pace counts on new tyres; a new set at each loop, and a new spare. A world's tyres are made
+    for its coldest hour: rubber, rubber for the cold (Mars) and, below every rubber's glass transition, woven springs
+    of an alloy (the Moon and Titan), which grip as well cold and wear a tenth as fast; under a dome rubber. To decide:
+    a tyre grips a surface as much on every world, as NASA says its spring tyre grips at least as well as a pneumatic
+    one and no figure was found; a spring tyre on a sealed road could grip less.
   - AZ: the fan car is the electric car with fans, not one of AL's cars; it keeps the electric car's power and mass
     (the fans' 30 kg left out); its fans' force is the Spéirling's, their power estimated from the air leaking under
     the skirts (25 kW); they press at the centre of mass; set up for a world, they press with the share of the weight
@@ -203,7 +198,8 @@ were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
   fields, villages and moor of the reference's three driven at speed (AX), a car over a wall or resting on a top
   (AW), and a fence's post breaking, seen and heard, live and in a replay (Z); the aero kit's grip and its balance at
   Low, Medium and High in play, and its look (AV); the fan car in play (AZ); the four cars made for one world in
-  play, and their look (AL).
+  play, and their look (AL); the spring tyres' look on the Moon and Titan, and a rally driven long enough to see the
+  treads' wear on the HUD (BA).
 
 ## Done
 
@@ -280,6 +276,14 @@ choice was made without the user and is listed under Decisions for the user.
   and 1.0% quicker, as often off the road. The high-gravity car for LHS 1140 b (discs 1.75 times as heavy, 60 kWh):
   as quick, its brakes at 544 °C on COL DESCENT where the electric car's reach 734 °C, past their fade. `BEST_VERSION`
   v30, as the Moon rover sits lower than it did (`cars-and-worlds.md`, Cars made for each world).
+
+- **BA.** Tyres made for each world [driving], 2026-12-15: the treads wear by the work of their sliding, and grip less
+  as the square of their wear; a set lasts about 110 km of gravel stages, so a stage takes up to a tenth of a tread; a
+  rally carries the wear through a loop, and a new set and a spare are new; the HUD shows the most worn tread from a
+  quarter worn. A world's tyres are made for its coldest hour: rubber, rubber for the cold on Mars, and on the Moon and
+  Titan woven springs with titanium chevrons, as NASA's superelastic tyre after the Apollo rover's wheel, which grip as
+  well cold and wear a tenth as fast, drawn with a tread of their own (`driving.md`, The tyres' wear). `BEST_VERSION`
+  v32.
 
 ### The second request of 2026-12-14
 

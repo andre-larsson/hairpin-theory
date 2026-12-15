@@ -11,7 +11,7 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quat, Vec3 } from '../sim/util.ts';
-import type { Vehicle } from '../sim/vehicle.ts';
+import { tyreMaterialOf, type Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
@@ -171,7 +171,8 @@ export function createView(canvas: HTMLCanvasElement): View {
       lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
-      stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); car = createCarView(vehicle, world, L.skyShare, wet); ghost = createGhostView(vehicle, world);
+      stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyreMaterialOf(env).id;
+      car = createCarView(vehicle, world, L.skyShare, wet, tyres); ghost = createGhostView(vehicle, world, tyres);
       scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {

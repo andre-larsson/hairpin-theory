@@ -175,7 +175,9 @@ export const DOME_TEMPERATURE = 293;
  *  an Earth with a temperature of the driver's own, the dome keeps its 20 °C as on any world). */
 export function underDome(world: Environment): Environment {
   if (world.airDensity === EARTH.airDensity && world.oxygen === EARTH.oxygen && world.temperature === EARTH.temperature) return world;
-  return Object.freeze({ ...world, id: world.id + '-dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen, temperature: DOME_TEMPERATURE });
+  // the dome keeps its air at one temperature at every hour: it has no hours of its own
+  const { hours: _, ...rest } = world;
+  return Object.freeze({ ...rest, id: world.id + '-dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen, temperature: DOME_TEMPERATURE });
 }
 
 /** The gravity under which Loose Gravel's numbers for the driver were chosen: how far the steering turns, and how

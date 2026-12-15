@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { OTHER_SURFACE, WING_E, breath, fanPower, fanPress, packGives, packStart, packTakes, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, WING_E, breath, fanPower, fanPress, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -129,8 +129,9 @@ export interface Car {
    *  it is made for, K: the world's (under a dome the dome's), as a team fits tyres for the world's cold or heat as it
    *  sets the car up for its gravity. None where the vehicle's tyres have no tyreHeat. */
   tyreWindow: TyreWindow | undefined; tyreBase: number;
-  /** Of the fitted tyres' grip, the share that a tread worn to its bars has lost; 0 where they do not wear. */
-  wearLost: number;
+  /** Of the fitted tyres' grip, the share that a tread worn to its bars has lost; 0 where they do not wear; and the
+   *  work of sliding that wears a tread to its bars, J: the vehicle's, times its tyres' material's share. */
+  wearLost: number; wearLife: number;
   /** Of each zone's dry grip, the share that the weather leaves (wetShares in stage.ts): exactly 1 where it is dry. The
    *  tyre's grip (`tyre`) has it already; the surface map's damp shade needs it apart. */
   wet: Zoned<number>;
@@ -274,7 +275,8 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     motorTemp: [env.temperature, env.temperature],
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
-    tyreWindow: sp.tyreHeat?.window[sp.fitted ?? st.def.surface], tyreBase: env.temperature, wearLost: sp.wear ? sp.wear.lost[sp.fitted ?? st.def.surface] : 0,
+    tyreWindow: tyreMaterialOf(env).warms ? sp.tyreHeat?.window[sp.fitted ?? st.def.surface] : undefined, tyreBase: env.temperature,
+    wearLost: sp.wear ? sp.wear.lost[sp.fitted ?? st.def.surface] : 0, wearLife: sp.wear ? sp.wear.life * tyreMaterialOf(env).life : Infinity,
     events: [], broken: new Set(),
   };
   for (let i = 0; i < 4; i++) {
@@ -822,7 +824,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // share; and all of the work of its rolling resistance. On soft ground the sliding is the ground's shearing.
     if (sp.tyreHeat) _tyreHeat[i] = dt * ((soil ? 0 : sp.tyreHeat.slide * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat))) + (rr + FLAT_RR * flat) * Fn * Math.abs(clamp(vlong, -1, 1) * vlong));
     // the tread's wear: the work of its sliding, as its heat's, over the work that wears it to its bars
-    if (sp.wear && !soil) c.parts.tread[i] = Math.min(1, c.parts.tread[i]! + dt * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat)) / sp.wear.life);
+    if (sp.wear && !soil) c.parts.tread[i] = Math.min(1, c.parts.tread[i]! + dt * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat)) / c.wearLife);
     {
       const push = Math.max(0, (vlong - om * sp.R) * way), u = Math.hypot(push, vlat);
       if (heapF && u > 1e-9) { const g = heapF * Math.min(1, u / HEAP_SLIP) / u; Fl -= way * g * push; Fs -= g * vlat; }

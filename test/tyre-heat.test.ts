@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
+import { EARTH, MARS, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
 import { batteryGive, batteryTake, makeCar, placeCar, tyreShare, type Car } from '../src/sim/physics.ts';
 import { MOUNTAIN_STAGES, STAGES } from '../src/sim/stage.ts';
 import { CLASSIC, ELECTRIC, RALLY_CAR, setUpFor, type ElectricVehicle, type Vehicle } from '../src/sim/vehicle.ts';
@@ -73,10 +73,13 @@ test('a compound grips by its temperature above the air it is made for, and is m
   assert.equal(tyreShare(base + 20, base, w), 1); assert.equal(tyreShare(base + 100, base, w), 1);
   assert.ok(Math.abs(tyreShare(base + 125, base, w) - 0.9) < 1e-12); assert.equal(tyreShare(base + 200, base, w), 0.8);
   const st = generateStage(STAGES[2]!);
-  for (const env of [EARTH, MOON, TITAN, underDome(TITAN)]) {
+  for (const env of [EARTH, MARS, underDome(MOON), underDome(TITAN)]) {
     const c = makeCar(st, CLASSIC, env);
     assert.equal(c.tyreBase, env.temperature); assert.equal(c.tyreWindow, CLASSIC.tyreHeat!.window.tarmac);
   }
+  // on the Moon and Titan, too cold at their coldest hour for any rubber, the tyres are springs, whose grip does not go
+  // by their temperature (sim/vehicle.ts: tyreMaterialOf)
+  for (const env of [MOON, TITAN]) assert.equal(makeCar(st, CLASSIC, env).tyreWindow, undefined, env.id);
   assert.equal(makeCar(st, RALLY_CAR, EARTH).tyreWindow, undefined, 'the reference\'s car has none');
   // cold tyres: a car that starts a tarmac stage with them grips less until they warm
   const c = makeCar(st, CLASSIC, EARTH);
@@ -89,8 +92,9 @@ test('a compound for another world is made for the heat its gravity puts into th
     assert.deepEqual(moon[k], { ...earth[k], warm: earth[k].warm * r, hot: earth[k].hot * r, limit: earth[k].limit * r }, k);
   }
   assert.equal(setUpFor(ELECTRIC, EARTH.gravity), ELECTRIC, 'on Earth the car is itself');
-  // on Titan, from cold, on the world's land, the driver with keys has at most one reset (with Earth's compound, 2)
-  const st = generateStage(STAGES[0]!, TITAN.land), race = createRace(st, setUpFor(ELECTRIC, TITAN.gravity), TITAN, { aids: true, auto: true });
+  // on Mars, from cold, on the world's land, the driver with keys has at most one reset (until 2026-12-15 this was
+  // Titan, with at most one where Earth's compound had 2; Titan's tyres are springs now, which have no window)
+  const st = generateStage(STAGES[0]!, MARS.land), race = createRace(st, setUpFor(ELECTRIC, MARS.gravity), MARS, { aids: true, auto: true });
   const { resets } = runRace(race, keysDriver(0.85));
   assert.ok(race.result && resets <= 1, `it finishes with ${resets} resets`);
 });

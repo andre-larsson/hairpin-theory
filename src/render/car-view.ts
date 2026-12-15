@@ -9,7 +9,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Matrix4, Mesh
 import { FLAT_DROP, type Seen } from '../sim/physics.ts';
 import { groundAt, type Ground } from '../sim/stage.ts';
 import { clamp, type Quat, type Vec3 } from '../sim/util.ts';
-import type { Vehicle } from '../sim/vehicle.ts';
+import type { TyreMaterial, Vehicle } from '../sim/vehicle.ts';
 import { NO_SHADOW_LAYER, dropGeometry, dropMaterial, glassMaterial, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { PAINT_GLOSS } from './brdf.ts';
 import { OUTER, SCREEN, WIPER, dropQuads, onScreen, wiperAngle } from './glass.ts';
@@ -68,7 +68,7 @@ function wiperHolder(wiper: Object3D): Group {
 
 /** `skyShare`: the share of the light on level ground that comes from the sky, not the sun's beam. `rain`: it rains
  *  on the car, so the wiper sweeps and drops stand on the screen. */
-export function createCarView(vehicle: Vehicle, world: World, skyShare: number, rain: boolean): CarView {
+export function createCarView(vehicle: Vehicle, world: World, skyShare: number, rain: boolean, tyres: TyreMaterial['id'] = 'rubber'): CarView {
   const group = new Group(), body = new Group(), owned: (BufferGeometry | Material)[] = [];
   const keep = <T extends BufferGeometry | Material>(o: T): T => { owned.push(o); return o; };
   body.add(new Mesh(keep(meshGeometry(buildCarBody(vehicle))), keep(worldMaterial(world, { gloss: PAINT_GLOSS }))));
@@ -79,7 +79,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   const flame = new Mesh(keep(meshGeometry(buildFlame())), keep(worldMaterial(world, { amb: new Vector3(2.5, 2.5, 2.5), sunCol: new Vector3(0, 0, 0), blend: true })));
   flame.layers.set(NO_SHADOW_LAYER); flame.position.set(EXHAUST[0], EXHAUST[1] - CG, EXHAUST[2]); flame.visible = false; body.add(flame);
   let bangAt = -1e9, bangPower = 0;
-  const wheelG = keep(meshGeometry(buildWheel(vehicle))), wheelM = keep(worldMaterial(world));      // one of each, for the four wheels
+  const wheelG = keep(meshGeometry(buildWheel(vehicle, tyres))), wheelM = keep(worldMaterial(world));      // one of each, for the four wheels
   const wheels = [0, 1, 2, 3].map(() => { const w = new Mesh(wheelG, wheelM); w.rotation.order = 'YXZ'; body.add(w); return w; });
   const wiper = new Mesh(keep(meshGeometry(buildWiper())), wheelM);
   wiper.rotation.z = WIPER.park; body.add(wiperHolder(wiper));
@@ -181,7 +181,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
 }
 
 /** The best run's car, seen through: its body and its wheels as they hang at rest, with no shadow. */
-export function createGhostView(vehicle: Vehicle, world: World): GhostView {
+export function createGhostView(vehicle: Vehicle, world: World, tyres: TyreMaterial['id'] = 'rubber'): GhostView {
   const group = new Group(), owned: (BufferGeometry | Material)[] = [];
   const keep = <T extends BufferGeometry | Material>(o: T): T => { owned.push(o); return o; };
   const through = keep(worldMaterial(world, { blend: true }));
@@ -189,7 +189,7 @@ export function createGhostView(vehicle: Vehicle, world: World): GhostView {
   part(buildCarBody(vehicle));
   const wiper = part(buildWiper());
   wiper.rotation.z = WIPER.park; group.add(wiperHolder(wiper));
-  const wheel = buildWheel(vehicle), wheels = [0, 1, 2, 3].map(() => part(wheel));
+  const wheel = buildWheel(vehicle, tyres), wheels = [0, 1, 2, 3].map(() => part(wheel));
   group.visible = false;
   return {
     group,

@@ -21,7 +21,9 @@ export const L = {
   SEA: 47,
   // Earth's ground off the road in a ploughed field and on moor (sim/stage.ts: ZONE_FIELD, ZONE_MOOR; stage-mesh.ts)
   FIELD: 48, MOOR: 49,
-  COUNT: 50,
+  // the tread of a spring tyre, made for a world too cold for rubber (sim/vehicle.ts: tyreMaterialOf)
+  SPRING: 50,
+  COUNT: 51,
 };
 /** How a surface looks: its textures, and the colour of its dust. The light is not here: light.ts makes it from the
  *  world's sun and air. (How thick its ferns grow is part of the stage: FERNS in sim/world.ts.) */

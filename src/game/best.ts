@@ -81,7 +81,9 @@ export interface BestTimes {
 // so it drives otherwise; the Mars rover, the Titan rover and the high-gravity car are new and have no times kept.
 // v31: the tyres wear (2026-12-15, BA of docs/PLAN.md): every car but the four-wheel-drive car grips a little less
 // as its treads wear through a stage.
-export const BEST_VERSION = 'v31';
+// v32: on the Moon and Titan the tyres are woven springs (2026-12-15, BA of docs/PLAN.md), which grip as well cold
+// and wear a tenth as fast.
+export const BEST_VERSION = 'v32';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

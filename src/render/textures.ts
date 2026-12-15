@@ -287,6 +287,12 @@ export function makeTextures(): Textures {
     if (Math.abs(u - 10) < 2 && Math.abs(y - 70) < 5) return [250, 248, 240];
     return add([214, 214, 214], (u % 11 === 0 ? -50 : 0) + (grain(u, y >> 3, 97) - 0.5) * 14);
   });
+  // a spring tyre's tread: two sets of wires woven on the diagonal, and riveted over them titanium treads in
+  // chevrons, as on the Apollo Lunar Roving Vehicle's wheel (its proportions chosen)
+  px(L.SPRING, (x, y) => {
+    const chevron = (y + (Math.abs(x - 64) >> 1)) % 32 < 7, wire = (x + y) % 8 < 2 || (x - y + 1024) % 8 < 2;
+    return add(chevron ? [192, 190, 184] : wire ? [148, 150, 156] : [30, 30, 34], (grain(x >> 1, y >> 1, 71) - 0.5) * 12);
+  });
   px(L.ICE, stone([164, 162, 156], [204, 202, 196], 132, [140, 138, 134]));
   px(L.TREAD, (x, y) => {
     const groove = (y % 16 < 3) || ((x + (y >> 4) * 11) % 22 < 3);

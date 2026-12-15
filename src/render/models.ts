@@ -3,7 +3,7 @@
 
 import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
 import type { BaseKind, BuildingKind, LifeKind } from '../sim/stage.ts';
-import type { Vehicle } from '../sim/vehicle.ts';
+import type { TyreMaterial, Vehicle } from '../sim/vehicle.ts';
 import { BASE_SPREAD, BUILDING, FOUNDATION } from '../sim/world.ts';
 import { GREENHOUSE, OPENINGS, OUTER, PANELS, PANES, WIPER, panelAt } from './glass.ts';
 import { MeshB, type MeshData } from './mesh.ts';
@@ -189,15 +189,29 @@ export function buildBrakeGlow(): MeshData {
   return shiftMesh(mb, 0, -CG, 0).data();
 }
 
-// Axis along X, centred. The rim texture is on both faces.
-export function buildWheel(car: Vehicle): MeshData {
+/** Of the wheel's radius, the share that its rim fills on the wheel's texture (textures.ts: L.WHEEL, 41 of 64). */
+const RIM = 41 / 64;
+// Axis along X, centred. The rim texture is on both faces. The tread is rubber's, or a spring tyre's (TyreMaterial),
+// whose sidewall is its springs too.
+export function buildWheel(car: Vehicle, material: TyreMaterial['id'] = 'rubber'): MeshData {
   const mb = new MeshB(256), R = car.R, w = 0.1, n = 12;
   for (let j = 0; j < n; j++) {
     const a0 = j / n * TAU, a1 = (j + 1) / n * TAU, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), am = (a0 + a1) / 2;
-    mb.layer = L.TREAD; mb.col = [1, 1, 1];
+    mb.layer = material === 'spring' ? L.SPRING : L.TREAD; mb.col = [1, 1, 1];
     quadF(mb, [-w, R * c0, R * s0], [w, R * c0, R * s0], [w, R * c1, R * s1], [-w, R * c1, R * s1], [0, Math.cos(am), Math.sin(am)], 0, j / 3, 1, (j + 1) / 3);
     mb.layer = L.WHEEL;
-    for (const s of [-1, 1]) triF(mb, [s * w, 0, 0], [s * w, R * c0, R * s0], [s * w, R * c1, R * s1], [s, 0, 0], [0.5, 0.5], [0.5 + 0.5 * s0 * s, 0.5 - 0.5 * c0], [0.5 + 0.5 * s1 * s, 0.5 - 0.5 * c1]);
+    if (material !== 'spring') {
+      for (const s of [-1, 1]) triF(mb, [s * w, 0, 0], [s * w, R * c0, R * s0], [s * w, R * c1, R * s1], [s, 0, 0], [0.5, 0.5], [0.5 + 0.5 * s0 * s, 0.5 - 0.5 * c0], [0.5 + 0.5 * s1 * s, 0.5 - 0.5 * c1]);
+      continue;
+    }
+    // a spring tyre: the rim as rubber's wheel has it, and round it, where rubber's sidewall is, the woven springs
+    const r = RIM * R, k = 0.5 * RIM;
+    for (const s of [-1, 1]) {
+      mb.layer = L.WHEEL;
+      triF(mb, [s * w, 0, 0], [s * w, r * c0, r * s0], [s * w, r * c1, r * s1], [s, 0, 0], [0.5, 0.5], [0.5 + k * s0 * s, 0.5 - k * c0], [0.5 + k * s1 * s, 0.5 - k * c1]);
+      mb.layer = L.SPRING;
+      quadF(mb, [s * w, r * c0, r * s0], [s * w, R * c0, R * s0], [s * w, R * c1, R * s1], [s * w, r * c1, r * s1], [s, 0, 0], 0, j / 3, 0.4, (j + 1) / 3);
+    }
   }
   return mb.data();
 }

@@ -294,6 +294,35 @@ const WINDINGS = { hot: 423, limit: 453, least: 0 };
  *  stages of up to 50 km (evo and Pirelli, through a search summary). lost: a gravel tyre's blocks and a snow tyre's
  *  sipes and studs bite less as they wear down, and a dry tarmac tyre loses little (each chosen). */
 const WEAR_LIFE = 3.3e7;
+
+/** What a world's tyres are made of: a tyre is made for the coldest hour of the world it is driven on, as its
+ *  compound is made for the air (physics.ts: tyreBase), and under a dome for the dome's air. Rubber is elastic only
+ *  above its glass transition, natural rubber's at about −65 °C (208 K) and polybutadiene's, the coldest of a tyre's
+ *  rubbers, at about −105 °C (168 K): patents for tread compounds, read through a search summary. Below that a tyre
+ *  is a spring tyre: woven springs of a superelastic alloy, as NASA Glenn's (its descent is the Apollo Lunar Roving
+ *  Vehicle's wheel of woven wire with titanium treads in chevrons: the Smithsonian's page of that wheel, and NASA's of
+ *  its superelastic tyre, both through a search summary). NASA's alloy, nickel and titanium, is superelastic at the
+ *  Moon's day but not at its night nor on Titan: one made for those does not exist yet, as the rules allow.
+ *  id, name: what it is.  warms: whether its grip goes by its temperature, as a rubber's does (TyreWindow); a
+ *  spring's does not, so it grips as well cold.  life: its tread's life, as a share of rubber's (Vehicle.wear). */
+export interface TyreMaterial { id: 'rubber' | 'cold-rubber' | 'spring'; name: string; warms: boolean; life: number }
+/** A rubber stays a tyre's down to this many kelvin above its glass transition (chosen: a winter tyre works at
+ *  −30 °C with a tread whose rubber's transition is some 30 K below that, as quoted from memory). */
+export const RUBBER_MARGIN = 30;
+export const TYRE_MATERIALS: Record<TyreMaterial['id'], TyreMaterial> = {
+  rubber: { id: 'rubber', name: 'Rubber', warms: true, life: 1 },
+  // mostly polybutadiene, elastic down to 168 K + the margin; it wears as rubber does (chosen)
+  'cold-rubber': { id: 'cold-rubber', name: 'Rubber for the cold', warms: true, life: 1 },
+  // its treads are titanium, which wears far less than rubber (chosen: ten times the life, no figure found)
+  spring: { id: 'spring', name: 'Woven springs', warms: false, life: 10 },
+};
+/** The tyres made for a world (or a dome's air): by its coldest hour, rubber down to natural rubber's glass transition
+ *  and the margin, rubber for the cold down to polybutadiene's, and below that springs. On Earth and LHS 1140 b rubber,
+ *  on Mars (203 K at night) rubber for the cold, on the Moon (80 K at night) and Titan (94 K) springs. */
+export function tyreMaterialOf(env: { temperature: number; hours?: { low: number; night: number } }): TyreMaterial {
+  const coldest = Math.min(env.temperature, env.hours?.low ?? Infinity, env.hours?.night ?? Infinity);
+  return coldest >= 208 + RUBBER_MARGIN ? TYRE_MATERIALS.rubber : coldest >= 168 + RUBBER_MARGIN ? TYRE_MATERIALS['cold-rubber'] : TYRE_MATERIALS.spring;
+}
 export const TYRE_WEAR: TyreWear = { life: WEAR_LIFE, lost: { tarmac: 0.05, gravel: 0.15, snow: 0.25 } };
 
 /** The tyres' treads: about 4 kg of rubber that the heat of the tread reaches in a stage, at 1.9 kJ/(kg K) (rubber's

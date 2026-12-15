@@ -746,7 +746,8 @@ load puts into its tyres there) gives a cold start on the Moon and Titan at most
 0.85, from cold, on each world's land, on north-cut, frost-line and ridge-road: on the Moon 1, 1 and 0 resets (with
 Earth's compound 2, 0 and 1; the tyres never reached its window), on Titan 0, 0 and 1 (2, 1 and 0; in Titan's cold
 thick air they reach neither window). `test/worlds.test.ts`'s run on the Moon now starts cold, and
-`test/tyre-heat.test.ts` holds the scaling and a cold start on Titan's north-cut. Earth is unchanged (the reference
+`test/tyre-heat.test.ts` holds the scaling and a cold start on Mars's north-cut (on Titan's until 2026-12-15, when
+Titan's tyres became springs, which have no window: The tyres' wear, A tyre made for each world). Earth is unchanged (the reference
 is). Over all courses on the four other worlds the autopilot's races are within 0.01 of the pace but for mill-race on
 Mars and Titan, where it now stops off the road once and is put back (1.17 and 1.16 of the pace): the autopilot
 already left mill-race there with Earth's compound (by 4.2 m beyond the edge on Mars and 3.2 m on the Moon, at s 255,
@@ -809,8 +810,37 @@ bars slows a car on locked wheels by its surface's `lost` less and a half worn o
 four-wheel-drive car does not wear, and when the HUD shows it; `test/rally.test.ts`, that a loop carries the treads
 from its first stage to its second, that a new set has new treads and that the spare is new. With a tread that wears
 by half its sliding work, a grip lost in a straight line and not as the square, or a new set that keeps the old
-treads, a test failed. Not done: a tyre made for each world (its material, its grip and its look: BA); a worn tread in
-the rain, where its depth matters most; a tread that wears on soft ground.
+treads, a test failed. Not done: a worn tread in the rain, where its depth matters most; a tread that wears on soft ground.
+
+### A tyre made for each world
+
+As the user chose on 2026-12-14 (BA): a tyre of its own on each world, which looks made of what it is. A world's tyres
+are made for its coldest hour, as their compound is made for its air (`tyreBase`), and under a dome for the dome's air,
+which has no hours of its own (`underDome` leaves them out now). `tyreMaterialOf(env)` in `vehicle.ts`: rubber where
+the coldest hour is 30 K or more above natural rubber's glass transition, about −65 °C (208 K); rubber for the cold,
+mostly polybutadiene, 30 K above its transition, about −105 °C (168 K); and below that a spring tyre (both
+transitions from patents for tread compounds, read through a search summary; the 30 K chosen, as a winter tyre works
+some 30 K above its tread's transition, from memory). So rubber on Earth and LHS 1140 b (267 K) and under every dome,
+rubber for the cold on Mars (203 K at night), and springs on the Moon (80 K at night) and Titan (94 K). A spring tyre
+is woven springs of a superelastic alloy, as NASA Glenn's, which came from the Apollo Lunar Roving Vehicle's wheel of
+woven wire with treads of titanium in chevrons (the Smithsonian's page of that wheel and NASA's of its superelastic
+tyre, both through a search summary). NASA's alloy, nickel and titanium, is superelastic by the Moon's day and not at
+its night nor on Titan: one made for those does not exist yet, which the rules allow.
+
+What each does: rubber and rubber for the cold grip by their temperature (`TyreWindow`), and a spring tyre does not, so
+it grips as well cold (`car.tyreWindow` is none for it), on the Moon and Titan, where the tyres started each stage cold
+and on Titan never warmed. Its treads of titanium wear a tenth as fast (chosen: no figure was found). Its grip is
+rubber's otherwise: NASA says its tyre grips at least as well as a pneumatic one, without a figure, and none was found
+of a spring tyre on a sealed road, so on every world a tyre grips a surface as much as before (a decision for the
+user). Rubber for the cold wears and grips as rubber (chosen). Drawn: a spring tyre's tread is its own texture
+(`L.SPRING`, `textures.ts`), two sets of wires woven on the diagonal and chevrons over them, on the car and its ghost;
+rubber's is the rubber tread. `tools/drive.ts` on the Moon and Titan before and after (2026-12-15, every car
+offered, both drivers): the cars in the open, on springs, 0.03 to 0.3% quicker (the time's median, car by car), as
+their tyres no longer start cold; the driver with keys left the road on Titan twice in the electric car where it left
+it 7 times, and 4 times in the Titan rover where 7, and on the Moon 6, 4 and 2 times in the electric car, the fan car
+and the Moon rover where 5, 4 and 1; the cars under the domes, on rubber, as before. `test/wear.test.ts` holds the law of the materials, written again, on
+every world and hour, under the domes and on a world of the driver's own at 50 K; that a spring tyre has no window and
+its treads wear a tenth as fast, by a stop's energy; and that the wheel is drawn with the spring's layer.
 
 ## Heat of the brakes and the motors
 
