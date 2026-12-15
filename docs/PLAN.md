@@ -57,18 +57,8 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
 messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions. AV and AZ are done since 2026-12-15 (under Done).
+were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
 
-- **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
-  special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
-  (1.87 g) was meant; Titan's gravity is 1.35 m/s², less than the Moon's. Titan's thick air is its own case, and the
-  user chose on 2026-12-14 that it gets a rover. The Moon's rover is also the user's idea of 2026-12-09, a car light
-  and with less power, as the user chose that day. With no air, neither a wing nor a fan gives it downforce. A lighter
-  car does not corner faster: the most a tyre can turn a car is its grip times the gravity, whatever the mass. Less
-  power makes a car easier to hold, not quicker in a corner. Reasoning, not measured. Each car is a `Vehicle` of its
-  own (`cars-and-worlds.md`), with numbers looked up where a real rover or car has them. The fan car is AZ.
-  Begun on 2026-12-15: the cars made for one world are a list of their own, offered there alone, and the Moon rover
-  is the first (`cars-and-worlds.md`, Cars made for each world); Mars's, Titan's and LHS 1140 b's are to come.
 - **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
   setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
@@ -174,8 +164,14 @@ were the decisions. AV and AZ are done since 2026-12-15 (under Done).
     presses, so the car lifts its nose over a jump, and the school's jumps passed at 97 km/h before and at 90 now.
   - AL: a car made for one world is offered there alone, in its open air and under its domes, and not on a world of
     the driver's own nor in a rally with a stage elsewhere; each is the electric car made for its mass and its world,
-    with its own size and power; the Moon rover is 650 kg (the Roving Vehicle full) with 0.7 of the power per tonne
-    (with all of it the driver with keys left the road three times as often), carries no aero kit and has no exhaust.
+    with its own size and power, its centre of mass as low as the electric car's (raised for the rovers' clearance,
+    they left the road more often). The Moon rover is 650 kg (the Roving Vehicle full) with 0.7 of the power per
+    tonne, carries no aero kit and has no exhaust. To decide: with all the power per tonne it was 1.2% slower than the
+    electric car, not 3.5%, and no harder to hold; less power is kept, as the user chose it on 2026-12-09. The Mars
+    rover is 900 kg with the electric car's pack (one kept warm did not make it quicker there, and the driver with
+    keys left the road more often) and no kit; the Titan rover has 0.57 of the drag, a warm pack, wheels 1 m across
+    and the kit, 1350 kg (lighter or with more power it left the road two to five times as often); the high-gravity
+    car for LHS 1140 b has heavier discs and 60 kWh. Each one's look is the electric car's body in its colour.
   - AZ: the fan car is the electric car with fans, not one of AL's cars; it keeps the electric car's power and mass
     (the fans' 30 kg left out); its fans' force is the Spéirling's, their power estimated from the air leaking under
     the skirts (25 kW); they press at the centre of mass; set up for a world, they press with the share of the weight
@@ -199,8 +195,8 @@ were the decisions. AV and AZ are done since 2026-12-15 (under Done).
   the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
   fields, villages and moor of the reference's three driven at speed (AX), a car over a wall or resting on a top
   (AW), and a fence's post breaking, seen and heard, live and in a replay (Z); the aero kit's grip and its balance at
-  Low, Medium and High in play, and its look (AV); the fan car in play (AZ); the Moon rover in play, and its look
-  (AL).
+  Low, Medium and High in play, and its look (AV); the fan car in play (AZ); the four cars made for one world in
+  play, and their look (AL).
 
 ## Done
 
@@ -259,7 +255,7 @@ choice was made without the user and is listed under Decisions for the user.
   downforce is shared as the weight is; the floor presses only on the wheels; the pace knows the kit's air, so the
   autopilot and the rivals use it; recommended as built everywhere; the reference held (`RALLY_CAR` has no kit);
   `BEST_VERSION` v29 (`driving.md`, The aero kit; `menu-recommend.md`, The aero kit that is recommended). The menu's
-  pictures of the cars show none of it until they are taken again (with AL and BA).
+  pictures of the cars, taken again with AL, show it.
 - **AZ.** A fan car [driving], 2026-12-15: the fifth car, the electric car with two fans and skirts that press it down
   with the McMurtry Spéirling's 2,000 kg whatever its speed, by the share of its wheels on the ground; in other air as
   a fan's laws say (as the density in thinner air, held to its power in thicker), drawing 25 kW from the battery on
@@ -268,6 +264,15 @@ choice was made without the user and is listed under Decisions for the user.
   (`driving.md`, The fan car). `BEST_VERSION` stays v29: no other car drives otherwise. Its brakes stopped it within
   the run-off after the finish, where a stopped car went into reverse and backed up the road: a car stopped there is
   held now (a commit of its own, which recorded the reference again: `reference.md`).
+- **AL.** Rally cars made for each world [driving], 2026-12-15: a list of cars of their own (`WORLD_CARS`), each
+  offered on its world alone, in its open air and under its domes; each the electric car made for its mass and its
+  world, against what holds the electric car back there. The Moon rover, light and with less power, as the user
+  chose (650 kg, 5 kW, the Roving Vehicle's size, no kit): the autopilot 3.5% slower, the driver with keys as quick
+  and off the road once where the electric car was 6 times. The Mars rover (900 kg, no kit): as quick, off the road
+  none of the times where it was 3. The Titan rover (0.57 of the drag, a warm pack, wheels 1 m across, the kit): 2.6%
+  and 1.0% quicker, as often off the road. The high-gravity car for LHS 1140 b (discs 1.75 times as heavy, 60 kWh):
+  as quick, its brakes at 544 °C on COL DESCENT where the electric car's reach 734 °C, past their fade. `BEST_VERSION`
+  v30, as the Moon rover sits lower than it did (`cars-and-worlds.md`, Cars made for each world).
 
 ### The second request of 2026-12-14
 

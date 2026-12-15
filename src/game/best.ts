@@ -77,7 +77,9 @@ export interface BestTimes {
 // wherever there is air.
 // The fan car (2026-12-15, AZ of docs/PLAN.md) came under v29: it is a new car with no times kept, and no other car
 // drives otherwise (what makeCar does for its fans leaves every other car's numbers as they were, the reference too).
-export const BEST_VERSION = 'v29';
+// v30: the Moon rover's centre of mass is 11 cm lower, as low as the electric car's (2026-12-15, AL of docs/PLAN.md),
+// so it drives otherwise; the Mars rover, the Titan rover and the high-gravity car are new and have no times kept.
+export const BEST_VERSION = 'v30';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

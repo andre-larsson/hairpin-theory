@@ -248,22 +248,64 @@ card ("Made for the Moon, and driven only here.") and the chart's "Cars" fact na
 Each is made against what limits the electric car on its world (`tools/drive.ts`, 2026-12-15, the electric car set up
 for the world, both drivers): on the Moon the grip, 15 m/s at most and the driver with keys off the road 6 times in
 nine stages; on Mars the cold pack, which gives 0.67 at the start; on Titan the air, 13 m/s at most; on LHS 1140 b the
-brakes, 627 to 734 °C on the long descents, past their fade at 650 °C, and up to 12 kWh of the 40.
+brakes, 627 to 734 °C on the long descents, past their fade at 650 °C, and up to 12 kWh of the 40. The figures below
+are each car against the electric car set up for its world, on that world's courses (nine on Titan, eight elsewhere),
+the time's median and its range over the stages.
+
+The rovers' size is the Apollo Lunar Roving Vehicle's (its page on Wikipedia, read on 2026-12-15 through a summary: a
+wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the ground, 210 kg that carried 440 kg, four motors of 0.19 kW,
+13 km/h; its track of 1.83 m from memory): wheels out beside the body, on arms and under fenders, and 10 cm more travel
+to the springs' stops (chosen). Their centre of mass is as low as the electric car's. 11 cm higher, for the clearance,
+the driver with keys left the road 3 times on the Moon where it now leaves it once, and 13 times on Mars where it now
+leaves it none.
 
 The Moon rover (`MOON_ROVER`): light and with less power, as the user chose on 2026-12-09 ("Less power makes a car
-easier to hold, not quicker in a corner": the plan). Its size and wheels are the Apollo Lunar Roving Vehicle's (its
-page on Wikipedia, read on 2026-12-15 through a summary: a wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the
-ground, 210 kg that carried 440 kg, four motors of 0.19 kW, 13 km/h; its track of 1.83 m from memory), and it is as
-heavy as that rover full, 650 kg. Chosen: its power per tonne 0.7 of the electric car's set up for the Moon (5.0 kW;
-the Roving Vehicle's 0.76 kW is no rally car's), its centre of mass 11 cm higher for its clearance, 10 cm more travel
-to its springs' stops, its wheels' inertia 1.1 kg m², foil gold, with an arm out to each wheel and a fender over it,
-and no exhaust. Measured on the Moon's nine courses against the electric car: the autopilot 3.6% slower (median; 2.4 to
-5.6%; its top speed 12.9 m/s against 15.8), the driver with keys 2.7% slower, off the road 3 times where the electric
-car was 6, and hurt 0.28 where it was 0.63. With the electric car's power per tonne it was 1.2% slower for the
-autopilot, and the driver with keys left the road 18 times and was hurt 1.25: the light car with the power is harder
-to hold. `test/worldcars.test.ts` holds where it is offered, its numbers, its rest at its ride height on each surface,
-and a course driven on the Moon with no reset; with the rover offered on every Moon, or the kit fitted to it, a test
-failed. Not done: the Roving Vehicle steered its rear wheels too (from memory), and its wheels were of wire mesh (BA).
+easier to hold, not quicker in a corner": the plan). As heavy as the Roving Vehicle full, 650 kg. Chosen: its power
+per tonne 0.7 of the electric car's set up for the Moon (5.0 kW; the Roving Vehicle's 0.76 kW is no rally car's), its
+wheels' inertia 1.1 kg m², foil gold, no aero kit and no exhaust. On the Moon: the autopilot 3.5% slower (2.4 to 5.7%;
+13 m/s at most against 13 to 19), the driver with keys as quick (−4.6 to +4.9%), off the road once where the electric
+car was 6 times, hurt 0.41 where it was 0.63. With the electric car's power per tonne it was 1.2% slower for the autopilot, the
+driver with keys 0.7% quicker, off the road once too and hurt 0.22: with its centre of mass as low as the electric
+car's, less power did not make it easier to hold. Raised 11 cm, the driver with keys left the road 18 times with all
+the power and 3 times with 0.7 of it. Less power is the user's choice of 2026-12-09, and it stands (Decisions for the
+user in `docs/PLAN.md`).
+
+The Mars rover (`MARS_ROVER`): Mars's grip is low too, and its air too thin for an aero kit (`menu-recommend.md`), so
+it is a rover: 900 kg, the electric car's power per tonne made for Mars, white, no kit (all chosen). On Mars: the
+autopilot as quick (0 to 1.8% slower), the driver with keys 0.5% slower (−7.8 to +1.6%), off the road none of the times
+where the electric car was 3, hurt 1.39 where it was 1.18. A pack kept warm, which starts a stage at 15 °C where the
+electric car's starts at −10 °C and gives 0.67 of its current, made the autopilot no quicker, as the grip and not the
+power sets its pace there, and the driver with keys, with the electric car's size and wheels, left the road 8 times
+with it and 4 without: the Mars rover has the electric car's pack. Without the 10 cm more travel it left the road once.
+
+The Titan rover (`TITAN_ROVER`): made against Titan's air, 4.5 times as dense as Earth's, and its cold (94 K), which
+starts the electric car's pack at −10 °C. Chosen: 0.57 of the electric car's drag area (0.4 m², a low closed body), a
+pack kept at 15 °C or more while it stands in a case that lets out a third of the heat (`warmPack`: it starts a stage
+giving all its current), wheels 1 m across for the sand of the dunes, which sinks them less (`soil.ts`), the rovers'
+size, the electric car's mass (1350 kg) and power per tonne made for Titan, the aero kit, ice blue. On Titan: the
+autopilot 2.6% quicker (0.3 to 3.3%; up to 16 m/s where the electric car reached 13 to 16), the driver with keys 1.0%
+quicker (−4.7 to +4.0%), off the road 6 times as the electric car, hurt 0.90 where it was 0.14. Lighter or with more
+power the driver with keys left the road more often: at 1000 kg with twice the power per tonne 29 times (the
+autopilot 5.4% quicker), at 1000 kg with 1.4 times 20, at 1350 kg with 1.4 times 14. Each part alone was tried at
+1000 kg with 1.4 times: with the electric car's wheels 40 times, with its drag 33, with its pack 47.
+
+The high-gravity car (`HIGH_G`): the user's "special rally car for high gravity", for LHS 1140 b at 1.87 g, made
+against the electric car's brakes and battery there. Chosen: discs 1.75 times as heavy with 1.4 times the area in
+front and 1.8 and 1.7 behind, a battery of 60 kWh (150 kg more, so 1500 kg), its track 8 cm wider, the electric car's
+power per tonne made for that gravity, the aero kit, deep green. On LHS 1140 b: as quick for both drivers (the autopilot
+0 to 1.3% slower, the driver with keys 0.1% quicker), off the road once where the electric car was 3 times, not hurt;
+its hottest disc 544 °C on COL DESCENT where the electric car's reaches 734 °C, and 427 °C against 627 on RIDGE ROAD,
+under their fade on every course; 13.7 kWh of its 60 on COL DESCENT, where the electric car takes 12.4 of 40. With its
+centre of mass 5 cm lower, and no more travel, it struck the ground on landing. At 1.87 g a landing at 1 km into NORTH
+CUT scrapes the floor of either car (the electric car's damage 0.0037).
+
+`test/worldcars.test.ts` holds where each is offered, the rovers' numbers, the Titan rover's pack, drag and kit, each
+car's rest at its ride height on each surface of its world, a sprint driven on each one's world with no reset, and the
+high-gravity car's brakes under their fade on COL DESCENT where the electric car's pass it. With a rover offered on
+every Moon, the kit fitted to the Moon rover, the high-gravity car's discs the electric car's or the Titan rover's
+pack the electric car's, a test failed. The cars' look is the electric car's body (`models.ts`); the Titan rover is not
+drawn lower for its drag. Not done: the Roving Vehicle steered its rear wheels too (from memory), and its wheels were
+of wire mesh (BA).
 
 ## A stage, a world and a car of the driver's own
 

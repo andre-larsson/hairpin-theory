@@ -32,7 +32,7 @@ for (const [id, query] of Object.entries(SHOTS)) for (const weather of ['clear',
 // the five cars, each from its front quarter on NORTH CUT on Earth, standing at the same place; a car made for one world
 // on NORTH CUT there (AL: vehicle.ts, WORLD_CARS)
 for (const id of ['rally-car', 'classic', 'front', 'electric', 'fan']) SHOTS['car.' + id] = `stage=0&car=${id}&at=1200&look=150`;
-for (const [id, world] of [['moon-rover', 'moon']]) SHOTS['car.' + id] = `stage=0&world=${world}&car=${id}&at=1200&look=150`;
+for (const [id, world] of [['moon-rover', 'moon'], ['mars-rover', 'mars'], ['titan-rover', 'titan'], ['high-g', 'lhs1140b']]) SHOTS['car.' + id] = `stage=0&world=${world}&car=${id}&at=1200&look=150`;
 const asked = process.argv.slice(2), ids = asked[0] === '--conditions' ? Object.keys(SHOTS).filter(id => id.split('.').length === 4) : asked.length ? asked : Object.keys(SHOTS);
 mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true });
 for (const id of ids) {

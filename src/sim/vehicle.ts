@@ -2,7 +2,7 @@
 // input, next to the environment. Axes: +X right, +Y up, +Z back. Lengths in metres from the centre of mass.
 
 import { DEG, type Vec3 } from './util.ts';
-import { EARTH, MOON } from './environment.ts';
+import { EARTH, LHS_1140_B, MARS, MOON, TITAN } from './environment.ts';
 import type { Surface, Zoned } from './stage.ts';
 
 /** How one tyre grips one kind of ground.
@@ -744,23 +744,76 @@ function madeFor(home: { id: string; gravity: number }, mass: number, power: num
   return { ...built, home: home.id, R, front: motor(built.front), rear: motor(built.rear) };
 }
 
+/** Setups with the centre of mass `up` higher and `travel` more to the springs' stops than the car they are made
+ *  from. */
+const setupsUp = (v: Vehicle, up: number, travel: number): Record<Surface, Setup> =>
+  Object.fromEntries(Object.entries(v.setups).map(([surface, su]) => [surface, { ...su, cgH: su.cgH + up, bump: su.bump + travel }])) as Record<Surface, Setup>;
+/** A pack kept warmer while the car stands, from `coldest` K, in a case that lets out `share` of the heat that the
+ *  electric car's does (both chosen): a pack made for a cold world starts a stage giving all its current. */
+const warmPack = (v: ElectricVehicle, coldest: number, share: number): Battery => {
+  const b = v.battery!, h = b.heat!;
+  return { ...b, heat: { ...h, hold: [coldest, h.hold[1]], hA: h.hA * share, still: h.still * share, eA: h.eA * share } };
+};
+/** A rover's size, as the Apollo Lunar Roving Vehicle's (its page on Wikipedia, read on 2026-12-15 through a summary:
+ *  a wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the ground, 210 kg that carried 440 kg; its track of 1.83 m
+ *  from memory): its wheels stand out beside the body, and its springs have 10 cm more travel to their stops (chosen).
+ *  Its centre of mass is as low as the electric car's: 11 cm higher, for its clearance, the driver with keys left the
+ *  road on the Moon three times as often, and on Mars thirteen times where it left it none (tools/drive.ts). */
+const ROVER = { a: 1.15, b: 1.15, track: 0.915, R: 0.405, travel: 0.1 } as const;
+
 /** The Moon rover (AL of docs/PLAN.md, as the user chose on 2026-12-09 and 2026-12-14): a rally car made for the Moon,
- *  light and with less power. Its size and wheels are the Apollo Lunar Roving Vehicle's (its page on Wikipedia, read on
- *  2026-12-15 through a summary: a wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the ground, 210 kg that carried
- *  440 kg; its track of 1.83 m from memory), and it is as heavy as that rover full, 650 kg. The rest is the electric
- *  car made for that mass and for the Moon's gravity (madeFor), with its power per tonne 0.7 of what that gives
- *  (chosen: the Roving Vehicle's 0.76 kW, for 13 km/h, is no rally car's), its centre of mass 11 cm higher for its
- *  clearance, its springs with 10 cm more travel to their stops (both chosen), its wheels lighter for their size
- *  (chosen), and no aero kit, as there is no air for one. */
-const ROVER_UP = 0.11, ROVER_TRAVEL = 0.1;
-const MOON_BUILT = madeFor(MOON, 650, 0.7, 0.405);
+ *  light and with less power, as the user thought it easier to hold there, where nothing makes it quicker in a corner. The
+ *  rovers' size, as heavy as the Roving Vehicle full (650 kg), and the electric car made for that mass and for the
+ *  Moon's gravity (madeFor) with 0.7 of its power per tonne (chosen: the Roving Vehicle's 0.76 kW, for 13 km/h, is no
+ *  rally car's; with all of it the autopilot was 2.3% quicker and the driver with keys as often off the road, so less
+ *  power is the user's choice and not a measured gain); its wheels lighter for their size (chosen), and no aero kit,
+ *  as there is no air for one. */
+const MOON_BUILT = madeFor(MOON, 650, 0.7, ROVER.R);
 export const MOON_ROVER: ElectricVehicle = {
   ...MOON_BUILT, id: 'moon-rover', name: 'Moon rover', bare: true,
-  a: 1.15, b: 1.15, track: 0.915, wheelI: 1.1,
-  setups: Object.fromEntries(Object.entries(MOON_BUILT.setups).map(([surface, su]) => [surface, { ...su, cgH: su.cgH + ROVER_UP, bump: su.bump + ROVER_TRAVEL }])) as Record<Surface, Setup>,
+  a: ROVER.a, b: ROVER.b, track: ROVER.track, wheelI: 1.1, setups: setupsUp(MOON_BUILT, 0, ROVER.travel),
+};
+
+/** The Mars rover (AL of docs/PLAN.md): Mars's grip is low, as the Moon's is, and its air too thin for an aero kit
+ *  (menu-recommend.md), so it is a rover too, of the rovers' size, 900 kg, with the electric car's power per tonne made
+ *  for Mars (all chosen); white. A pack kept warm (which starts at 15 °C, where the electric car's starts at −10 °C and
+ *  gives 0.67 of its current) made the autopilot no quicker there, as the grip and not the power sets its pace, and
+ *  the driver with keys left the road more often: it has the electric car's. */
+const MARS_BUILT = madeFor(MARS, 900, 1, ROVER.R);
+export const MARS_ROVER: ElectricVehicle = {
+  ...MARS_BUILT, id: 'mars-rover', name: 'Mars rover', bare: true,
+  a: ROVER.a, b: ROVER.b, track: ROVER.track, wheelI: 1.3, setups: setupsUp(MARS_BUILT, 0, ROVER.travel),
+};
+
+/** The Titan rover (AL of docs/PLAN.md, as the user chose on 2026-12-14): made against what holds the electric car
+ *  back on Titan, its air, 4.5 times as dense as Earth's, in which it reaches 13 m/s at most, and its pack, which the
+ *  cold (94 K) starts at −10 °C. It has 0.57 of the electric car's drag area (0.4 m², a low closed body), a pack kept
+ *  at 15 °C or more in a case that lets out a third of the heat, wheels 1 m across for the sand of the dunes, which
+ *  sinks them less (soil.ts), the rovers' size, the electric car's mass and power per tonne made for Titan, and the
+ *  aero kit, which that air makes strong (all chosen); ice blue. Lighter (1000 kg) or with more power (1.4 or 2 times
+ *  per tonne), the kit pressed it with a greater share of its weight and the driver with keys left the road three to
+ *  eight times as often as in the electric car. */
+const TITAN_BUILT = madeFor(TITAN, 1350, 1, 0.5);
+export const TITAN_ROVER: ElectricVehicle = {
+  ...TITAN_BUILT, id: 'titan-rover', name: 'Titan rover', cdA: 0.4,
+  a: ROVER.a, b: ROVER.b, track: ROVER.track, wheelI: 1.6, setups: setupsUp(TITAN_BUILT, 0, ROVER.travel),
+  battery: warmPack(TITAN_BUILT, 288, 1 / 3),
+};
+
+/** The high-gravity car (AL of docs/PLAN.md: the user's "special rally car for high gravity", for LHS 1140 b at 1.87
+ *  g): made against what holds the electric car back there, its brakes, whose discs reach 630 to 730 °C on the long
+ *  descents, past their fade at 650 °C, and its battery, of which a stage takes up to 12 kWh of 40. Its discs are
+ *  1.75 times as heavy with 1.4 times the area in front and 1.8 and 1.7 behind, its battery 60 kWh (150 kg more),
+ *  and its track 8 cm wider for the load (all chosen); 1500 kg, the electric car's power per tonne made for the
+ *  gravity there, the aero kit; deep green. With its centre of mass 5 cm lower too, it struck the ground on landing. */
+const HIGH_BUILT = madeFor(LHS_1140_B, 1500, 1, ELECTRIC.R);
+export const HIGH_G: ElectricVehicle = {
+  ...HIGH_BUILT, id: 'high-g', name: 'High-gravity car', track: ELECTRIC.track + 0.04,
+  brakeHeatF: disc(14, 0.31, true), brakeHeatR: disc(8, 0.2, true),
+  battery: { ...HIGH_BUILT.battery!, capacity: 60 * 3.6e6 },
 };
 
 /** The cars made for one world each (AL of docs/PLAN.md), offered only there. */
-export const WORLD_CARS: readonly Vehicle[] = [MOON_ROVER];
+export const WORLD_CARS: readonly Vehicle[] = [MOON_ROVER, MARS_ROVER, TITAN_ROVER, HIGH_G];
 /** Every car, in the page's order: the five offered everywhere, then those made for one world. */
 export const CARS: readonly Vehicle[] = [...VEHICLES, ...WORLD_CARS];

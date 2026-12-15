@@ -10,7 +10,7 @@ import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
 // The paint of each vehicle, by its id. One that is not here is lime.
-const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88], fan: [0.82, 0.16, 0.22], 'moon-rover': [0.86, 0.7, 0.32] };      // lime, an old white, rust orange, sky blue, red and foil gold
+const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88], fan: [0.82, 0.16, 0.22], 'moon-rover': [0.86, 0.7, 0.32], 'mars-rover': [0.92, 0.92, 0.9], 'titan-rover': [0.6, 0.82, 0.9], 'high-g': [0.16, 0.42, 0.3] };      // lime, an old white, rust orange, sky blue, red, foil gold, white, ice blue and deep green
 /** Model heights are from the ground; the car's origin is its centre of mass. */
 export const CG = 0.5;
 type UV = [u: number, v: number];

@@ -196,8 +196,10 @@ test('a world\'s card says how far it is, its numbers, and the cars that the res
   assert.equal(fact(TITAN, 'By day'), '−179 °C');
   assert.equal(fact(ownWorld(EARTH, EARTH.gravity, EARTH.airDensity, 50), 'By day'), '−223 °C');
   assert.equal(fact(EARTH, 'Cars'), 'Every car');
-  assert.equal(fact(MARS, 'Cars'), 'Electric and fan car only');
-  // the Moon's own car is listed on the Moon, and on no Moon of the driver's own
+  // each world's own car is listed on its world, and on no world of the driver's own
+  assert.equal(fact(MARS, 'Cars'), 'Electric, fan car and Mars rover only');
+  assert.equal(fact(TITAN, 'Cars'), 'Electric, fan car and Titan rover only');
+  assert.equal(fact(LHS_1140_B, 'Cars'), 'Electric, fan car and high-gravity car only');
   assert.equal(fact(MOON, 'Cars'), 'Electric, fan car and Moon rover only');
   assert.equal(fact(ownWorld(MOON, 3, 0), 'Cars'), 'Electric and fan car only');
 });
