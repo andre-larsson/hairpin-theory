@@ -4,7 +4,7 @@
 
 import { CRATER_MIN, EARTH_LAND, EQUILIBRIUM, domeFloor, type Land } from './land.ts';
 import { TAU, fbm2, hash2, lerp, noise2, rng, smooth } from './util.ts';
-import { BASE_KINDS, DOME_WALL, LIFE_KINDS, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type LifeKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, FIELD_EDGE, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
+import { BASE_KINDS, DOME_WALL, TOPS, LIFE_KINDS, DS, buildStage, formHeight, groundAt, onSideRoad, projectStage, roadAt, valleyWall, type Gate, type Grid, type Ground, type BaseKind, type BuildingKind, type LifeKind, type Crowd, type InstanceKind, type Instances, type Projection, type RoadsideThing, type Stage, type StageDef, type Surface, type Walls, type ZoneKind, type LandZoneKind, type Road, FIELD_EDGE, LAND_ZONE_KINDS, WALL_REACH, ZONE_KINDS } from './stage.ts';
 
 export const GRID = 5;     // metres per terrain cell
 const REACH = 170;         // terrain is built this far from the road, and under the whole of a dome
@@ -192,7 +192,13 @@ function gridH(st: Stage, x: number, z: number): number {
 
 /** The scenery of land where nothing grows: boulders strewn over it (a boulder of half a metre or more within 45 m of
  *  the road stops a car), and stones too small to, near the road (`fern`: what lies on the ground there). */
-function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceKind, number[]>, obstacles: number[],
+/** The top of the instance last put in `list` (x, y, z, scale, turn, tint, height's scale: stage.ts, Instances), of a
+ *  model `top` m high at a scale of 1. */
+const topOf = (list: readonly number[], top: number): number => { const n = list.length; return list[n - 6]! + list[n - 4]! * list[n - 1]! * top; };
+const rockTop = (list: readonly number[]): number => topOf(list, TOPS.rock);
+const treeTop = topOf;
+
+function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceKind, number[]>, obstacles: number[], tops: number[],
   put: (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => void): void {
   const def = st.def, g = st.grid, nx = g.nx, dm = g.dm, tmp = {} as Ground;
   const near = (): number => tmp.i >= 0 ? Math.abs(tmp.d) - st.hw[tmp.i]! : 99;
@@ -207,7 +213,7 @@ function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceK
     groundAt(st, x, z, -1, tmp);
     if (near() > 1.9 + r && tmp.h === tmp.h) {
       inst.rock.push(x, tmp.h - r * 0.35, z, r, turn, tint, sy);
-      if (r >= 0.5 && dc < 45) obstacles.push(x, z, r * 0.85);
+      if (r >= 0.5 && dc < 45) { obstacles.push(x, z, r * 0.85); tops.push(rockTop(inst.rock)); }
     }
   };
   for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
@@ -220,7 +226,7 @@ function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceK
       groundAt(st, x, z, -1, tmp);
       if (near() > 1.9 + r && tmp.h === tmp.h) {
         put(k ? inst.rock : gone, x, tmp.h - r * 0.35, z, r, 0.8 + R() * 0.2, (0.7 + R() * 0.4) * (0.5 + 0.5 * land.flat));
-        if (k && r >= 0.5 && dc < 45) obstacles.push(x, z, r * 0.85);
+        if (k && r >= 0.5 && dc < 45) { obstacles.push(x, z, r * 0.85); tops.push(rockTop(inst.rock)); }
       }
     }
     // stones and cobbles near the road
@@ -259,7 +265,7 @@ function bareLand(st: Stage, land: Land, R: () => number, inst: Record<InstanceK
 function buildScenery(st: Stage, land: Land, world: Land = land): void {
   const R = rng(st.seed + 77), def = st.def, g = st.grid, nx = g.nx, dm = g.dm, ferns = FERNS[def.surface];
   const inst: Record<InstanceKind, number[]> = { spruce: [], birch: [], rock: [], fern: [], tuft: [] };      // x, y, z, scale, rot, tint, sy
-  const obstacles: number[] = [];                                                    // x, z, r
+  const obstacles: number[] = [], tops: number[] = [];                              // x, z, r; and each one's top
   const tmp = {} as Ground;
   const put = (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => list.push(x, y, z, scale, R() * TAU, tint, sy == null ? 1 : sy);
   // On a stage with zones, the trees of a cell are kept by the share its zone keeps (treesKept), by a number of the
@@ -269,7 +275,7 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
   const keep = (o: number, ix: number, iz: number, salt: number): boolean => !kept || g.near![o]! < 0 || hash2(ix, iz, st.seed * 7 + salt) < kept[g.near![o]!]!;
   // (a test track has nothing to hit but its gates: no tree, rock or boulder, on any world)
   if (def.test) { /* bare */ }
-  else if (!land.plants) bareLand(st, land, R, inst, obstacles, put);
+  else if (!land.plants) bareLand(st, land, R, inst, obstacles, tops, put);
   else for (let iz = 0; iz < g.nz - 1; iz++) for (let ix = 0; ix < nx - 1; ix++) {
     const o = ix + iz * nx, d0 = dm[o]!, d1 = dm[o + 1]!, d2 = dm[o + nx]!, d3 = dm[o + nx + 1]!;
     if (d0 > 1e5 || d1 > 1e5 || d2 > 1e5 || d3 > 1e5) continue;
@@ -284,10 +290,10 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
       if (near > 3 && tmp.h === tmp.h) {
         if (R() < (dc < 18 ? def.birch * 1.3 : def.birch * 0.4)) {
           const sc = 0.75 + R() * 0.6; put(k ? inst.birch : gone, x, tmp.h - 0.15, z, sc, 0.82 + R() * 0.18);
-          if (dc < 45 && k) obstacles.push(x, z, 0.11 * sc + 0.04);
+          if (dc < 45 && k) { obstacles.push(x, z, 0.11 * sc + 0.04); tops.push(treeTop(inst.birch, TOPS.birch)); }
         } else {
           const sc = (dc > 60 ? 0.85 : 0.68) + R() * 0.85; put(k ? inst.spruce : gone, x, tmp.h - 0.2, z, sc, 0.74 + R() * 0.26, 0.9 + R() * 0.25);
-          if (dc < 45 && k) obstacles.push(x, z, 0.2 * sc + 0.05);
+          if (dc < 45 && k) { obstacles.push(x, z, 0.2 * sc + 0.05); tops.push(treeTop(inst.spruce, TOPS.spruce)); }
         }
       }
     }
@@ -303,7 +309,7 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
       const x = x0 + R() * GRID, z = z0 + R() * GRID, r = 0.35 + R() * R() * 1.1;
       groundAt(st, x, z, -1, tmp);
       const near = tmp.i >= 0 ? Math.abs(tmp.d) - st.hw[tmp.i]! : 99;
-      if (near > 1.9 + r && tmp.h === tmp.h) { put(inst.rock, x, tmp.h - r * 0.35, z, r, 0.8 + R() * 0.2, 0.7 + R() * 0.4); if (r >= 0.5) obstacles.push(x, z, r * 0.85); }
+      if (near > 1.9 + r && tmp.h === tmp.h) { put(inst.rock, x, tmp.h - r * 0.35, z, r, 0.8 + R() * 0.2, 0.7 + R() * 0.4); if (r >= 0.5) { obstacles.push(x, z, r * 0.85); tops.push(rockTop(inst.rock)); } }
     }
     // ferns and brush
     if (dc < 30) {
@@ -323,10 +329,10 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
       const q = roadAt(st, s), r = 1.1 + R() * 1.3, d = c.dir * (q.hw + 2.7 + r * 0.9 + R() * 0.8);
       const x = q.x - q.tz * d, z = q.z + q.tx * d;
       groundAt(st, x, z, -1, tmp); if (tmp.h !== tmp.h) continue;
-      put(inst.rock, x, tmp.h - r * 0.4, z, r, 0.82 + R() * 0.18, 0.75 + R() * 0.35); obstacles.push(x, z, r * 0.85);
+      put(inst.rock, x, tmp.h - r * 0.4, z, r, 0.82 + R() * 0.18, 0.75 + R() * 0.35); obstacles.push(x, z, r * 0.85); tops.push(rockTop(inst.rock));
       if (R() < 0.55) {
         const r2 = r * (1 + R() * 0.5), d2 = d + c.dir * (r + r2 * 0.6), x2 = q.x - q.tz * d2, z2 = q.z + q.tx * d2;
-        groundAt(st, x2, z2, -1, tmp); if (tmp.h === tmp.h) { put(inst.rock, x2, tmp.h - r2 * 0.2, z2, r2, 0.8 + R() * 0.2, 0.8 + R() * 0.4); obstacles.push(x2, z2, r2 * 0.85); }
+        groundAt(st, x2, z2, -1, tmp); if (tmp.h === tmp.h) { put(inst.rock, x2, tmp.h - r2 * 0.2, z2, r2, 0.8 + R() * 0.2, 0.8 + R() * 0.4); obstacles.push(x2, z2, r2 * 0.85); tops.push(rockTop(inst.rock)); }
       }
     }
   }
@@ -350,13 +356,16 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
   for (const gt of st.gates) {
     const q = roadAt(st, gt.s); gt.q = q; gt.w = q.hw + 1.0;
     for (const sg of [-1, 1]) { const x = q.x - q.tz * sg * gt.w, z = q.z + q.tx * sg * gt.w; groundAt(st, x, z, q.i, tmp); gt[sg < 0 ? 'yl' : 'yr'] = tmp.h; obstacles.push(x, z, 0.14); }
+    // (the banner hangs between the posts, so a car that clears one clears the gate: render/stage-mesh.ts)
+    const top = Math.max(gt.yl, gt.yr, q.y) + TOPS.gate; tops.push(top, top);
   }
 
-  if (st.parts) partsScenery(st, inst, obstacles, put);
+  if (st.parts) partsScenery(st, inst, obstacles, tops, put);
   // the villages, where a stage has them: houses and stone walls, which are walls
   const town = villages(st, land, obstacles, inst);
+  const placed = tops.length;
   // last, so that every obstacle before them is where it was, in the order it was
-  st.roadside = [...town.stones, ...roadside(st, land, obstacles, town)];
+  st.roadside = [...town.stones, ...roadside(st, land, obstacles, tops, town)];
   // and the spectators, who are no obstacle: a car is put back on the road before it reaches them (race.ts)
   const people = spectators(st, world, obstacles, town);
   st.crowds = people.crowds;
@@ -376,8 +385,9 @@ function buildScenery(st: Stage, land: Land, world: Land = land): void {
     const k = Math.floor(obstacles[i]! / oc) + Math.floor(obstacles[i + 1]! / oc) * ow;
     let l = omap.get(k); if (!l) omap.set(k, l = []); l.push(i);
   }
-  st.obst = { list: obstacles, cell: oc, w: ow, map: omap };
-  st.walls = wallIndex(town.walls, oc, ow);
+  if (tops.length * 3 !== obstacles.length) throw new Error(`${tops.length} tops for ${obstacles.length / 3} obstacles (${placed} before the roadside)`);
+  st.obst = { list: obstacles, cell: oc, w: ow, map: omap, top: tops };
+  st.walls = wallIndex(town.walls, oc, ow, town.wallTops);
 
   // sort the instances into chunks
   const cs = GRID * CHUNK, cwid = Math.ceil(st.sizeX / cs) + 1;
@@ -534,7 +544,7 @@ function treesKept(st: Stage): Float32Array {
 
 /** Walls (five numbers each: stage.ts, Walls) listed in cells of `cell` m, `w` to a row: each in every cell that holds
  *  a point within its r and WALL_REACH of its line (the box round it, so a little more). */
-export function wallIndex(list: number[], cell: number, w: number): Walls {
+export function wallIndex(list: number[], cell: number, w: number, top?: number[]): Walls {
   const map = new Map<number, number[]>();
   for (let i = 0; i < list.length; i += 5) {
     const m = list[i + 4]! + WALL_REACH, x0 = Math.min(list[i]!, list[i + 2]!) - m, x1 = Math.max(list[i]!, list[i + 2]!) + m;
@@ -543,7 +553,7 @@ export function wallIndex(list: number[], cell: number, w: number): Walls {
       const k = gx + gz * w; let l = map.get(k); if (!l) map.set(k, l = []); l.push(i);
     }
   }
-  return { list, cell, w, map };
+  return top ? { list, cell, w, map, top } : { list, cell, w, map };
 }
 
 function chunked(a: number[], cs: number, cwid: number): Instances {
@@ -563,7 +573,7 @@ function chunked(a: number[], cs: number, cwid: number): Instances {
 
 /** The scenery of the parts of a road: nothing stands on a side road; a bridge has parapets of stones 0.34 m across,
  *  one every metre along each edge, that stop a car; a corner called "don't cut" has its rock at the apex. */
-function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles: number[],
+function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles: number[], tops: number[],
   put: (list: number[], x: number, y: number, z: number, scale: number, tint: number, sy?: number) => void): void {
   const p = st.parts!, tmp = {} as Ground, R = rng(st.seed * 23 + 103);
   if (p.side.length) {
@@ -573,18 +583,19 @@ function partsScenery(st: Stage, inst: Record<InstanceKind, number[]>, obstacles
       inst[kind as InstanceKind] = kept;
     }
     const kept: number[] = [];
-    for (let i = 0; i < obstacles.length; i += 3) if (onSideRoad(p, obstacles[i]!, obstacles[i + 1]!, 1.5) < 0) kept.push(obstacles[i]!, obstacles[i + 1]!, obstacles[i + 2]!);
-    obstacles.length = 0; obstacles.push(...kept);
+    const keptTops: number[] = [];
+    for (let i = 0; i < obstacles.length; i += 3) if (onSideRoad(p, obstacles[i]!, obstacles[i + 1]!, 1.5) < 0) { kept.push(obstacles[i]!, obstacles[i + 1]!, obstacles[i + 2]!); keptTops.push(tops[i / 3]!); }
+    obstacles.length = 0; obstacles.push(...kept); tops.length = 0; tops.push(...keptTops);
   }
   for (const b of p.bridges) for (let s = b.s0 - 2; s <= b.s1 + 2; s += 1) for (const sg of [-1, 1]) {
     const q = roadAt(st, s), d = sg * (q.hw + 0.45), x = q.x - q.tz * d, z = q.z + q.tx * d;
     groundAt(st, x, z, q.i, tmp);
-    put(inst.rock, x, tmp.h - 0.08, z, 0.34, 0.85 + 0.15 * R(), 1.1); obstacles.push(x, z, 0.3);
+    put(inst.rock, x, tmp.h - 0.08, z, 0.34, 0.85 + 0.15 * R(), 1.1); obstacles.push(x, z, 0.3); tops.push(rockTop(inst.rock));
   }
   for (let k = 0; k < p.apex.length; k += 3) {
     const x = p.apex[k]!, z = p.apex[k + 1]!, r = p.apex[k + 2]!;
     groundAt(st, x, z, -1, tmp);
-    put(inst.rock, x, tmp.h - r * 0.3, z, r, 0.8 + 0.2 * R(), 0.9); obstacles.push(x, z, r * 0.85);
+    put(inst.rock, x, tmp.h - r * 0.3, z, r, 0.8 + 0.2 * R(), 0.9); obstacles.push(x, z, r * 0.85); tops.push(rockTop(inst.rock));
   }
 }
 
@@ -627,7 +638,8 @@ export function wallGap(walls: readonly number[], x: number, z: number): number 
 // farms' shape at 0.8 to 1 of its size, one every 14 to 24 m along each side; stone walls 0.9 m high and 0.6 m thick.
 export const HOUSE_BESIDE = 7, STONE_BESIDE = 3.5, STONE_EVERY = 2.5, STONE_R = 0.3, HOUSE_WALL_R = 0.25, SQUARE = 15;
 
-interface Town { houses: number[]; walls: number[]; stones: RoadsideThing[]; squares: { s: number; side: number }[]; prints: number[][] }
+/** walls: five numbers each (stage.ts: Walls); wallTops: two for each, its top at either end (absolute y). */
+interface Town { houses: number[]; walls: number[]; wallTops: number[]; stones: RoadsideThing[]; squares: { s: number; side: number }[]; prints: number[][] }
 /** How far (x, z) is from a footprint (x, z, the turn's cosine and sine, half the width and the depth): 0 inside it. */
 function fromPrint(p: readonly number[], x: number, z: number): number {
   const dx = x - p[0]!, dz = z - p[1]!, lx = dx * p[2]! - dz * p[3]!, lz = dx * p[3]! + dz * p[2]!;
@@ -639,8 +651,8 @@ function walledIn(town: Pick<Town, 'walls' | 'prints'>, x: number, z: number, ga
 }
 
 function villages(st: Stage, land: Land, obstacles: number[], inst: Record<InstanceKind, number[]>): Town {
-  const houses: number[] = [], walls: number[] = [], stones: RoadsideThing[] = [], squares: { s: number; side: number }[] = [], prints: number[][] = [];
-  if (!st.zone || !land.plants || st.dome || st.def.test || st.open !== undefined || st.def.form) return { houses, walls, stones, squares, prints };
+  const houses: number[] = [], walls: number[] = [], wallTops: number[] = [], stones: RoadsideThing[] = [], squares: { s: number; side: number }[] = [], prints: number[][] = [];
+  if (!st.zone || !land.plants || st.dome || st.def.test || st.open !== undefined || st.def.form) return { houses, walls, wallTops, stones, squares, prints };
   const R = rng(st.seed * 59 + 3001), tmp = {} as Ground, g = { i: -1, t: 0, d: 0, s: 0 } as Projection, VILLAGE = ZONE_KINDS.indexOf('village');
   const trees = treeCells(inst), snow = st.def.surface === 'snow';
   // the stretches of village within the stage, in samples
@@ -680,7 +692,7 @@ function villages(st: Stage, land: Land, obstacles: number[], inst: Record<Insta
       houses.push(x, hi, z, sc, t, paintOf, 1); prints.push(print);
       // its four sides, set in by their thickness
       const hx = w / 2 - HOUSE_WALL_R, hz = d / 2 - HOUSE_WALL_R, P = (u: number, v: number): [number, number] => [x + u * hx * c + v * hz * sn, z + v * hz * c - u * hx * sn];
-      for (const [a, b] of [[P(-1, -1), P(1, -1)], [P(1, -1), P(1, 1)], [P(1, 1), P(-1, 1)], [P(-1, 1), P(-1, -1)]] as const) walls.push(a[0], a[1], b[0], b[1], HOUSE_WALL_R);
+      for (const [a, b] of [[P(-1, -1), P(1, -1)], [P(1, -1), P(1, 1)], [P(1, 1), P(-1, 1)], [P(-1, 1), P(-1, -1)]] as const) { walls.push(a[0], a[1], b[0], b[1], HOUSE_WALL_R); wallTops.push(Infinity, Infinity); }
     }
     // the stone walls, in runs of four stones or more, broken for a gate
     for (const side of [-1, 1]) {
@@ -688,7 +700,7 @@ function villages(st: Stage, land: Land, obstacles: number[], inst: Record<Insta
       const done = (): void => {
         if (run.length >= 4) {
           run[run.length - 1]!.len = 0;
-          for (let k = 0; k + 1 < run.length; k++) walls.push(run[k]!.x, run[k]!.z, run[k + 1]!.x, run[k + 1]!.z, STONE_R);
+          for (let k = 0; k + 1 < run.length; k++) { walls.push(run[k]!.x, run[k]!.z, run[k + 1]!.x, run[k + 1]!.z, STONE_R); wallTops.push(run[k]!.y + TOPS.stone, run[k + 1]!.y + TOPS.stone); }
           stones.push(...run);
         }
         run = [];
@@ -707,7 +719,7 @@ function villages(st: Stage, land: Land, obstacles: number[], inst: Record<Insta
       done();
     }
   }
-  return { houses, walls, stones, squares, prints };
+  return { houses, walls, wallTops, stones, squares, prints };
 }
 
 /** The trees and rocks of the scenery, in cells of 10 m (x, z each). */
@@ -735,7 +747,7 @@ function treeIn(cells: Map<number, number[]>, x: number, z: number, c: number, s
   return false;
 }
 
-function roadside(st: Stage, land: Land, obstacles: number[], town: Pick<Town, 'walls' | 'prints'>): RoadsideThing[] {
+function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], town: Pick<Town, 'walls' | 'prints'>): RoadsideThing[] {
   const out: RoadsideThing[] = [], def = st.def;
   if (def.test || st.open !== undefined || def.form || !(land.id === 'earth' || land.id === 'dome')) return out;
   const R = rng(st.seed * 31 + 557), tmp = {} as Ground, g = { i: -1, t: 0, d: 0, s: 0 } as Projection;
@@ -746,8 +758,8 @@ function roadside(st: Stage, land: Land, obstacles: number[], town: Pick<Town, '
   const cell = 4, near = new Map<number, number[]>(), key = (x: number, z: number): number => Math.floor(x / cell) + Math.floor(z / cell) * 65536;
   for (let i = 0; i < obstacles.length; i += 3) { const k = key(obstacles[i]!, obstacles[i + 1]!); let l = near.get(k); if (!l) near.set(k, l = []); l.push(i); }
   // an obstacle of its own, which what is placed after it keeps clear of
-  const block = (x: number, z: number, r: number): void => {
-    obstacles.push(x, z, r);
+  const block = (x: number, z: number, r: number, top: number): void => {
+    obstacles.push(x, z, r); tops.push(top);
     const k = key(x, z); let l = near.get(k); if (!l) near.set(k, l = []); l.push(obstacles.length - 3);
   };
   const crowded = (x: number, z: number, gap: number): boolean => {
@@ -771,7 +783,7 @@ function roadside(st: Stage, land: Land, obstacles: number[], town: Pick<Town, '
   for (let k = 1; st.startS + k * 1000 < st.finishS - 30; k++) {
     const s = st.startS + k * 1000, p = at(s, KM_BESIDE), y = ground(p.x, p.z);
     if (blocked(s, p.x, p.z) || edge(p.x, p.z) < KM_BESIDE - 0.3 || y !== y) continue;
-    out.push(thing('km', p.x, y, p.z, -p.tx, -p.tz, k)); block(p.x, p.z, ROADSIDE_R.km);
+    out.push(thing('km', p.x, y, p.z, -p.tx, -p.tz, k)); block(p.x, p.z, ROADSIDE_R.km, y + TOPS.km);
   }
   // chevrons on the outside of a tight corner, from its first sixth to its last tenth, facing back along the road and in
   for (const c of st.segs) {
@@ -781,7 +793,7 @@ function roadside(st: Stage, land: Land, obstacles: number[], town: Pick<Town, '
       const s = c.s0 + len * (0.15 + 0.75 * k / (count - 1)), p = at(s, -c.dir * CHEVRON_BESIDE), y = ground(p.x, p.z);
       if (blocked(s, p.x, p.z) || edge(p.x, p.z) < CHEVRON_BESIDE - 0.3 || y !== y || crowded(p.x, p.z, 1)) continue;
       const fx = -p.tx - c.dir * p.tz * 0.6, fz = -p.tz + c.dir * p.tx * 0.6, l = Math.hypot(fx, fz);
-      out.push(thing('chevron', p.x, y, p.z, fx / l, fz / l, c.dir)); block(p.x, p.z, ROADSIDE_R.chevron);
+      out.push(thing('chevron', p.x, y, p.z, fx / l, fz / l, c.dir)); block(p.x, p.z, ROADSIDE_R.chevron, y + TOPS.chevron);
     }
   }
   if (grown) {
@@ -793,13 +805,13 @@ function roadside(st: Stage, land: Land, obstacles: number[], town: Pick<Town, '
       if (blocked(s, p.x, p.z) || edge(p.x, p.z) < POLE_BESIDE - 1 || y !== y || crowded(p.x, p.z, 1)) { prev = null; continue; }
       const t = thing('pole', p.x, y, p.z, p.tx, p.tz);
       if (prev && Math.hypot(t.x - prev.x, t.z - prev.z) < 75) link(prev, t);
-      out.push(t); block(p.x, p.z, ROADSIDE_R.pole); prev = t;
+      out.push(t); block(p.x, p.z, ROADSIDE_R.pole, t.y + TOPS.pole); prev = t;
     }
     // fences where the forest opens into a field (where the trees thin out: buildScenery's clearing), a run of posts
     for (const side of [-1, 1]) {
       let run: RoadsideThing[] = [];
       const done = (): void => {
-        if (run.length >= FENCE_LEAST) for (const t of run) { out.push(t); block(t.x, t.z, ROADSIDE_R.fence); }
+        if (run.length >= FENCE_LEAST) for (const t of run) { out.push(t); block(t.x, t.z, ROADSIDE_R.fence, t.y + TOPS.fence); }
         else if (run.length) run[run.length - 1]!.len = 0;
         run = [];
       };

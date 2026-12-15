@@ -6,17 +6,17 @@
 // marker pole of plastic 1.6 m high, orange with a black tip; in a village a wall of stones 0.9 m high and 0.6 m thick
 // at its foot, narrower at its top (sim/world.ts: villages, which makes it a wall that stops a car).
 
-import type { RoadsideThing, Stage } from '../sim/stage.ts';
+import { TOPS, type RoadsideThing, type Stage } from '../sim/stage.ts';
 import type { Vec3 } from '../sim/util.ts';
 import { MeshB } from './mesh.ts';
 import type { Chunk, ChunkedMesh } from './stage-mesh.ts';
 import { L } from './theme.ts';
 
 const CELL = 120;
-export const FENCE_TOP = 1.2, FENCE_RAILS = [0.5, 1.05] as const, POLE_TOP = 8, ARM_Y = 7.6, ARM = 0.75, SAG = 0.02, SPANS = 8;
+export const FENCE_TOP = TOPS.fence, FENCE_RAILS = [0.5, 1.05] as const, POLE_TOP = TOPS.pole, ARM_Y = 7.6, ARM = 0.75, SAG = 0.02, SPANS = 8;
 const WOOD: Vec3 = [0.46, 0.39, 0.31], POLE_WOOD: Vec3 = [0.3, 0.23, 0.17], METAL: Vec3 = [0.55, 0.57, 0.58], WIRE: Vec3 = [0.12, 0.12, 0.13];
 const ORANGE: Vec3 = [0.95, 0.42, 0.06], BLACK: Vec3 = [0.08, 0.08, 0.09], STONE: Vec3 = [0.62, 0.61, 0.58];
-export const STONE_TOP = 0.9;
+export const STONE_TOP = TOPS.stone;
 // where the signs' texture (textures.ts: L.SIGNS) has a chevron that points right, and its digits
 export const CHEVRON_UV = { u0: 0, u1: 48 / 128, v0: 72 / 128, v1: 1 } as const;
 export const digitUV = (d: number): { u0: number; u1: number; v0: number; v1: number } => {
@@ -72,7 +72,7 @@ function drawThing(mb: MeshB, t: RoadsideThing, next: RoadsideThing | undefined)
       break;
     }
     case 'km': {
-      mb.col = [0.85, 0.87, 0.88]; mb.bar([x, y - 0.3, z], [x, y + 1.0, z], 0.08);
+      mb.col = [0.85, 0.87, 0.88]; mb.bar([x, y - 0.3, z], [x, y + TOPS.km, z], 0.08);
       const digits = String(t.n), w = 0.16;
       for (let i = 0; i < digits.length; i++) {
         const o = (i - (digits.length - 1) / 2) * w, rx = t.az * o, rz = -t.ax * o;

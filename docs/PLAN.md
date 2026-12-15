@@ -153,10 +153,6 @@ were the decisions.
   there is no air); and the pace, which knows no air, so the autopilot and the rivals would not use a grip that now
   matters (`tools/drive.ts --air-pace` has reference speeds with the air in them). It is what AR's step 4 would
   teach.
-- **AW.** Obstacles with a height [driving], as the user chose on 2026-12-14: each tree, post and wall gets a top, so
-  that a car thrown high enough clears a fence's post and jumps a stone wall 0.9 m high, where today each stops a car
-  at any height (`driving.md`, Walls). To find when it starts: each kind's height (a wall's is 0.9 m), and what a car
-  meets that strikes a top with its underside.
 - **AZ.** A fan car [driving], a car of its own, as the user chose on 2026-12-14: a fan on the car draws the air from
   under its floor and presses the car to the ground (the fan is on the car, not in the domes; the user named a new
   Tesla prototype, not looked up). Fan cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look
@@ -194,6 +190,8 @@ were the decisions.
     hears the driver; the air's way at the chase camera is as loud as the driver hears it.
   - AU: the page says nothing of the cameras; a camera stands at a group's middle, and none where a tree or rock is.
   - AX: where the zones lie on each of the three, forest in each first fifth, for the school's lessons.
+  - AW: the car's lowest point by its wheels hanging at full length and its body's points; a car coming down onto a
+    top lands on it, struck as a hit with the way out up; a house is never cleared; the heights are the models'.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -210,7 +208,8 @@ were the decisions.
 - Built on 2026-12-14 and 2026-12-15 without the user's eye or ear: Gentle damage in play (AY), the colour of the
   light at Partial, Full and Over time on each world (BD), what the chase camera and a replay's cameras hear (BB),
   the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
-  fields, villages and moor of the reference's three driven at speed (AX).
+  fields, villages and moor of the reference's three driven at speed (AX), and a car over a wall or resting on a top
+  (AW).
 
 ## Done
 
@@ -255,6 +254,10 @@ choice was made without the user and is listed under Decisions for the user.
 - **AX.** Zones on the three of `STAGES` [driving], 2026-12-15: fields, villages and moor on NORTH CUT, FROST LINE and
   RIDGE ROAD, each forest in its first fifth; the reference recorded again (the autopilot the same to the last bit;
   the trouble race meets a fence's post); `BEST_VERSION` v26 (`stages.md`, Zones on the reference's three).
+- **AW.** Obstacles with a height [driving], 2026-12-15: each tree, rock, post, pole, sign, gate and stone wall has a
+  top as high as it is drawn, which a car whose lowest point is higher passes over; one that comes down onto a top lands
+  there; a house's walls have none. The reference held, and every course on five worlds drove the same to the last
+  figure; `BEST_VERSION` v27 (`driving.md`, Obstacles with a height).
 
 ### The second request of 2026-12-14
 

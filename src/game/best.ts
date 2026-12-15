@@ -68,7 +68,9 @@ export interface BestTimes {
 // coming at a group (2026-12-15, AU of docs/PLAN.md, as the user asked).
 // v26: NORTH CUT, FROST LINE and RIDGE ROAD have fields, villages and moor, with their fences, walls and soft ground,
 // where they were forest all along (2026-12-15, AX of docs/PLAN.md, as the user chose).
-export const BEST_VERSION = 'v26';
+// v27: a car thrown over a tree, a rock, a post or a stone wall passes over it, and one coming down onto its top lands
+// there (2026-12-15, AW of docs/PLAN.md, as the user chose).
+export const BEST_VERSION = 'v27';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

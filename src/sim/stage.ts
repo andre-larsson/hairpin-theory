@@ -289,12 +289,20 @@ export interface Grid {
   near?: Int32Array;
 }
 export interface Gate { s: number; kind: 'start' | 'finish'; q: RoadPoint; w: number; yl: number; yr: number }
-export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]> }
+/** Trees, rocks and posts: circles, three numbers each (x, z, r), in cells of `cell` m. `top`, one for each, is the
+ *  height of its top over the sea (absolute y, as the car's), which a car whose lowest point is higher passes over
+ *  (physics.ts: collideObstacles); one with none, or past its end, a car meets at any height. */
+export interface Obstacles { list: number[]; cell: number; w: number; map: Map<number, number[]>; top?: number[] }
 /** Walls (world.ts: walls): segments, five numbers each (x0, z0, x1, z1, and r, how far the wall reaches to either
  *  side of the line), which stop a car as a tree does (physics.ts: collideWalls). In cells of `cell` m, each wall
  *  listed in every cell that holds a point within its r and WALL_REACH of it: so a car's circle, which is smaller,
  *  meets every wall it touches in the one cell its middle is in. */
-export interface Walls { list: number[]; cell: number; w: number; map: Map<number, number[]> }
+export interface Walls { list: number[]; cell: number; w: number; map: Map<number, number[]>; top?: number[] }
+/** How high each thing that stops a car stands, m, from its foot to its top: as render draws them (render/models.ts,
+ *  roadside.ts, stage-mesh.ts), which the tests hold it to. A rock's, a spruce's and a birch's are those of the model
+ *  at a scale of 1 (an instance's scale and its height's scale multiply it); a house's wall a car never passes over,
+ *  since inside it nothing stops the car. Chosen with the models (roadside.ts has the sizes, from memory). */
+export const TOPS = { fence: 1.2, pole: 8, chevron: 1.7, km: 1.0, stone: 0.9, gate: 5.1, rock: 0.944, spruce: 12, birch: 11.3 } as const;
 /** Beyond a car's circle (its bumperR), and more: how far a wall is listed in the cells around it. */
 export const WALL_REACH = 1.5;
 export type InstanceKind = 'spruce' | 'birch' | 'rock' | 'fern' | 'tuft';

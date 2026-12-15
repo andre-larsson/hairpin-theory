@@ -984,8 +984,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
   } else { w1 += a1 * dt; w2 += a2 * dt; w3 += a3 * dt; }
   W[0] = rx * w1 + ux * w2 - fx * w3; W[1] = ry * w1 + uy * w2 - fy * w3; W[2] = rz * w1 + uz * w2 - fz * w3;
 
-  collideObstacles(c, opt.harm ?? 1);
-  collideWalls(c, opt.harm ?? 1);
+  collideObstacles(c, opt.harm ?? 1, dt);
+  collideWalls(c, opt.harm ?? 1, dt);
 
   P[0] += V[0] * dt; P[1] += V[1] * dt; P[2] += V[2] * dt;
   const q = c.q, hx = W[0] * dt * 0.5, hy = W[1] * dt * 0.5, hz = W[2] * dt * 0.5;
@@ -1052,21 +1052,87 @@ function landed(c: Car, hard: number, front: boolean): void {
 }
 
 // Trees, rocks and posts: the car is three circles seen from above, an obstacle is one.
-function collideObstacles(c: Car, harm: number): void {
-  const sp = c.spec, ob = c.st.obst, P = c.pos, RC = sp.bumperR;
+function collideObstacles(c: Car, harm: number, dt: number): void {
+  const sp = c.spec, ob = c.st.obst, P = c.pos, RC = sp.bumperR, tops = ob.top;
   for (let k = -1; k <= 1; k++) {
     const ox = c.fwd[0] * k * sp.bumperStep, oz = c.fwd[2] * k * sp.bumperStep, cx = P[0] + ox, cz = P[2] + oz;
     const ax = Math.floor((cx - 2.6) / ob.cell), bx = Math.floor((cx + 2.6) / ob.cell), az = Math.floor((cz - 2.6) / ob.cell), bz = Math.floor((cz + 2.6) / ob.cell);
+    let low = NaN;
     for (let gz = az; gz <= bz; gz++) for (let gx = ax; gx <= bx; gx++) {
       const l = ob.map.get(gx + gz * ob.w); if (!l) continue;
       for (let m = 0; m < l.length; m++) {
         const o = l[m]!, dx = cx - ob.list[o]!, dz = cz - ob.list[o + 1]!, rr = RC + ob.list[o + 2]!, d2 = dx * dx + dz * dz;
-        if (d2 >= rr * rr || d2 < 1e-6) continue;
+        if (d2 >= rr * rr) continue;
+        const top = tops?.[o / 3];
+        if (top !== undefined && top !== Infinity) {
+          if (low !== low) low = lowestOver(c, k);
+          const was = over(c, low, top, ox, oz, harm, dt);
+          if (was === OVER) continue;
+          if (was === LANDED) { low = top; continue; }
+        }
+        if (d2 < 1e-6) continue;
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = rr - d;
         meet(c, ox, oz, nx, nz, pen, harm);
       }
     }
   }
+}
+
+// Obstacles with a height (the plan's AW, 2026-12-15): a car's circle meets a thing only where the car's lowest point
+// over that circle is below the thing's top (stage.ts: Obstacles.top, Walls.top). That lowest point is of the line
+// through the wheels' lowest points, each wheel hanging at its spring's full length (so a car on its wheels is never
+// over anything that stands on the ground: a wheel on the ground is below its full length), taken at the circle's two
+// ends along the car, and of the body's points (Vehicle.hull) over the circle. A circle that was over the top at the
+// last step, within FROM_ABOVE, and has come down below it lands on it, as on ground that does not give; one that was
+// below it meets its side, as before. Chosen: the contact at the circle's middle, at its lowest point.
+const OVER = 1, LANDED = 2, BESIDE = 0;
+/** How far below a top a circle's lowest point, taken back by the speed it came down at over the last step, may be
+ *  and still have come from above (m): the car turns in that step, which that leaves out. Chosen. */
+const FROM_ABOVE = 0.05;
+
+/** The lowest point of the car over its circle k (−1 behind, 0, 1 ahead: collideObstacles), absolute y. */
+function lowestOver(c: Car, k: number): number {
+  const sp = c.spec, R = c.right, U = c.up, F = c.fwd, P = c.pos, a = k * sp.bumperStep, RC = sp.bumperR;
+  let yF = Infinity, yR = Infinity, aF = 1, aR = -1;
+  for (let i = 0; i < 4; i++) {
+    const w = c.wheel[i]!, reach = w.free + sp.R - FLAT_DROP * c.parts.flat[i]!;
+    const y = P[1] + R[1] * w.lx + U[1] * (sp.top - reach) - F[1] * w.lz;
+    if (w.front) { yF = Math.min(yF, y); aF = -w.lz; } else { yR = Math.min(yR, y); aR = -w.lz; }
+  }
+  const at = (s: number): number => yR + (yF - yR) * (s - aR) / (aF - aR);
+  let low = Math.min(at(a - RC), at(a + RC));
+  for (const p of sp.hull) if (Math.abs(-p[2] - a) <= RC) low = Math.min(low, P[1] + R[1] * p[0] + U[1] * p[1] - F[1] * p[2]);
+  return low;
+}
+
+/** Whether a circle whose lowest point is at `low` is over a top at `top` (OVER), comes down onto it (LANDED: it is
+ *  landed there) or is beside it (BESIDE: it meets the thing's side). */
+function over(c: Car, low: number, top: number, ox: number, oz: number, harm: number, dt: number): number {
+  if (low >= top) return OVER;
+  if (low - c.vel[1] * dt < top - FROM_ABOVE) return BESIDE;
+  land(c, ox, low - c.pos[1], oz, top - low, harm);
+  return LANDED;
+}
+
+/** A car come down at (px, py, pz) from its centre of mass onto a top that does not move, `pen` m into it: pushed up
+ *  out of it, and if it was coming down, struck as meet strikes it, the way out being up. */
+function land(c: Car, px: number, py: number, pz: number, pen: number, harm: number): void {
+  const sp = c.spec, P = c.pos, V = c.vel, W = c.w, I = sp.I;
+  const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
+  P[1] += pen;
+  if (vy >= 0) return;
+  // r x n, n up, in car axes, for the effective mass
+  const cxn: Vec3 = [-pz, 0, px];
+  const b1 = vdot(cxn, c.right), b2 = vdot(cxn, c.up), b3 = -vdot(cxn, c.fwd);
+  const kk = 1 / sp.mass + b1 * b1 / I[0] + b2 * b2 / I[1] + b3 * b3 / I[2], j = -(1.15) * vy / kk;
+  const tl = Math.hypot(vx, vz), jt = tl > 1e-3 ? Math.min(0.35 * j, tl / kk) / tl : 0;
+  const ix = -vx * jt, iy = j, iz = -vz * jt;
+  V[0] += ix / sp.mass; V[1] += iy / sp.mass; V[2] += iz / sp.mass;
+  const tq: Vec3 = [py * iz - pz * iy, pz * ix - px * iz, px * iy - py * ix];
+  const d1 = vdot(tq, c.right) / I[0], d2 = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
+  W[0] += c.right[0] * d1 + c.up[0] * d2 - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2 - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2 - c.fwd[2] * d3;
+  const side = vdot([px, py, pz], c.right);
+  hitAt(c, -vy, harm, side, -vdot([px, py, pz], c.fwd), side > 0 ? 1 : -1);
 }
 
 /** A car's circle (ox, oz from its centre of mass) against something that does not move, which it is `pen` m into
@@ -1089,12 +1155,18 @@ function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: numbe
   const tq: Vec3 = [py * iz, pz * ix - px * iz, -py * ix];
   const d1 = vdot(tq, c.right) / I[0], d2b = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
   W[0] += c.right[0] * d1 + c.up[0] * d2b - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2b - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2b - c.fwd[2] * d3;
-  const hit = -vn, hurt = hit > 1 ? partsNow(c, hit) : null;
+  hitAt(c, -vn, harm, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+}
+
+/** A hit at `hit` m/s, at x to the right of and z behind the centre of mass, turning the car the way `turn` says: an
+ *  event, and `harm` of it (Options.harm) hurts the car. */
+function hitAt(c: Car, hit: number, harm: number, x: number, z: number, turn: number): void {
+  const hurt = hit > 1 ? partsNow(c, hit) : null;
   if (hurt) c.events.push({ type: 'hit', v: hit, hurt });
   const hurts = hit * harm;
   if (hurts > 2.5) {
     c.damage = Math.min(1, c.damage + clamp((hurts - 2.5) * 0.035, 0, 0.5));
-    struck(c, hurts, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+    struck(c, hurts, x, z, turn);
   }
   if (hurt) hurtSince(c, hurt);
 }
@@ -1102,18 +1174,29 @@ function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: numbe
 /** A car's three circles (as collideObstacles has them) against the walls (stage.ts: Walls): each wall is met as a
  *  circle of its r at the point of its line nearest the circle's middle, so its ends are round. Only the cell that
  *  the circle's middle is in is read: a wall is listed in every cell within its r and WALL_REACH of it. */
-function collideWalls(c: Car, harm: number): void {
-  const wl = c.st.walls, L = wl.list;
+function collideWalls(c: Car, harm: number, dt: number): void {
+  const wl = c.st.walls, L = wl.list, tops = wl.top;
   if (!L.length) return;
   const sp = c.spec, P = c.pos, RC = sp.bumperR;
   for (let k = -1; k <= 1; k++) {
     const ox = c.fwd[0] * k * sp.bumperStep, oz = c.fwd[2] * k * sp.bumperStep, cx = P[0] + ox, cz = P[2] + oz;
     const l = wl.map.get(Math.floor(cx / wl.cell) + Math.floor(cz / wl.cell) * wl.w); if (!l) continue;
+    let low = NaN;
     for (let m = 0; m < l.length; m++) {
       const o = l[m]!, ax = L[o]!, az = L[o + 1]!, ex = L[o + 2]! - ax, ez = L[o + 3]! - az, e2 = ex * ex + ez * ez;
       const t = e2 > 0 ? clamp(((cx - ax) * ex + (cz - az) * ez) / e2, 0, 1) : 0;
       const dx = cx - (ax + ex * t), dz = cz - (az + ez * t), rr = RC + L[o + 4]!, d2 = dx * dx + dz * dz;
-      if (d2 >= rr * rr || d2 < 1e-6) continue;
+      if (d2 >= rr * rr) continue;
+      // the wall's top at the point of its line nearest the circle: between its two ends' (a house's has none)
+      const t0 = tops?.[o / 5 * 2], t1 = tops?.[o / 5 * 2 + 1];
+      if (t0 !== undefined && t1 !== undefined && t0 !== Infinity && t1 !== Infinity) {
+        const top = t0 + (t1 - t0) * t;
+        if (low !== low) low = lowestOver(c, k);
+        const was = over(c, low, top, ox, oz, harm, dt);
+        if (was === OVER) continue;
+        if (was === LANDED) { low = top; continue; }
+      }
+      if (d2 < 1e-6) continue;
       const d = Math.sqrt(d2);
       meet(c, ox, oz, dx / d, dz / d, rr - d, harm);
     }

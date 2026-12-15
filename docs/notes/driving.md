@@ -136,9 +136,9 @@ crossed in a tick by a car fast enough to go further than its circle and the wal
 m/s a car goes 1 m in a tick, so a wall 0.25 m thick, met from 1.05 m, holds. The houses and the stone walls of a
 village are such walls (`stages.md`, Zones and villages).
 
-A limit: neither a wall nor an obstacle has a height. A car meets a tree, a post or a wall at any height, so one
-thrown 15 m over a fence's post is stopped by it, and none can be jumped over a stone wall 0.9 m high. It was so for
-the trees before; the fences in the fields made it show: the car on its side over COL DESCENT's mountainside at 9.2 km
+Until 2026-12-15 neither a wall nor an obstacle had a height: a car met a tree, a post or a wall at any height, so one
+thrown 15 m over a fence's post was stopped by it, and none could be jumped over a stone wall 0.9 m high (below,
+Obstacles with a height). It was so for the trees before; the fences in the fields made it show: the car on its side over COL DESCENT's mountainside at 9.2 km
 (`test/wheel-ground.test.ts`) was over a fence there, and the test now keeps the forest it was taken in.
 
 `test/walls.test.ts`: every car's circle within `WALL_REACH`; the index against a brute force over 200 walls and
@@ -147,6 +147,49 @@ millionth of the damage and a millimetre a second) as by a post of the wall's th
 sent at a wall at 90° and 30 m/s, 45° and 40, 20° and 46, 5° and 46 never comes through it (no circle more than 0.15 m
 into it). It fails with the walls taken out of the step, with each met at its middle, or with each listed only in the
 cell of its middle.
+
+### Obstacles with a height (2026-12-15)
+
+The user chose on 2026-12-14 (`docs/PLAN.md`, AW): each tree, post and wall gets a top, so that a car thrown high
+enough clears a fence's post and jumps a stone wall. Every obstacle has a top (`Obstacles.top` in `stage.ts`, one for
+each, absolute y), and every wall one at each end (`Walls.top`, two for each), between which its top runs. The heights
+are as the things are drawn (`TOPS` in `stage.ts`, which `render/roadside.ts` and `render/stage-mesh.ts` now read): a
+fence's post 1.2 m, a pole 8 m, a chevron 1.7 m (its board's top), a kilometre post 1.0 m, a stone wall 0.9 m, a
+gate's posts 5.1 m (the banner's top: a car that clears a post clears the gate), and a rock, a spruce and a birch
+the model's highest point at a scale of 1 (0.944, 12 and 11.3 m), times the instance's scale and its height's scale, from
+the foot it was put at. A house's walls have no top: inside a house nothing stops a car, so one over it would fall
+into it. Each top is read from what world.ts put, after it put it, so no number of the stream moves: every stage is
+built as before to the last number (`npm run record -- --check`: unchanged).
+
+What a car meets (`lowestOver`, `over` and `land` in `physics.ts`): each of its three circles meets a thing only
+where the car's lowest point over that circle is below the thing's top. That point is the lowest of the line through
+the wheels' lowest points, each wheel hanging at its spring's full length, taken at the circle's two ends along the
+car, and of the body's points (`Vehicle.hull`) over the circle: so a car on its wheels is never over anything that
+stands on the ground, since a wheel on the ground is higher than at its full length, and a car on its roof is as low as
+its roof. A circle over the top passes; one that was over it at the last step (taken back by the speed it comes
+down at, within `FROM_ABOVE`, 5 cm, chosen, for the turn of the car in a step) and has come below it lands on it, as on
+ground that does not give: pushed up out of it, and struck as a hit is, with the way out up, at the circle's middle
+at its lowest point (chosen); one that was below it meets its side as before, to the last bit. A car can rest on a
+wall's top or a rock's, and comes off where the top ends. Reasoning, not measured: on Earth a car leaves the ground
+on the stages' crests by a metre or two at most, so it is on the Moon, Mars and Titan, and under a dome on them, that
+a car clears much.
+
+`test/tops.test.ts`: each thing's top against the model's highest point, drawn alone (the rock, the spruce near and
+far, the birch, each roadside kind, a stone wall's stretch, the gates); every obstacle and wall of every course on
+Earth and the Moon has its top, over the ground at its foot, each roadside thing's exactly its foot and its height,
+a village's stone walls 0.9 m over their ends' ground and its houses' with none; a car in no air thrown so that its
+lowest point is 6 cm and twice the axles' spread (2.4 mm) over a wall 0.9 m high at either end of the crossing (the throw a
+parabola, its least at an end) passes at 15 m/s untouched, and one thrown 6 cm under it at the front circle's reach
+strikes it and does not come through, level and across a slope (the wall's top from 0.5 to 1.3 m, 0.9 at the car's
+line); a car on its wheels at 12 m/s meets a rock 0.25 m high; and a car let go 0.3 m over a broad rock 1 m high
+rests on it, within 2 cm of its top and 5 cm of where it was let go, moving by less than a centimetre over its last
+half second. With a circle never over a top, the throw and the landing fail; with no landing, the landing fails.
+
+`tools/drive.ts --hits` on every course on Earth, the Moon, Mars, Titan and LHS 1140 b, the four cars, the autopilot
+and the driver with keys, before and after: the same to the last figure on every world. No car that drives a stage
+is ever above a top: the things beside the road stand off it, and a car that leaves the road low meets them on its
+wheels. So the change shows only where a car is thrown high near them, which no driver here does. Not seen in a
+browser: a car over a wall, or one resting on a top.
 
 ## Grip that changes along the road
 

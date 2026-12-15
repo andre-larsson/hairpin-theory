@@ -2,7 +2,7 @@
 // so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, type Ground, type Stage } from '../sim/stage.ts';
+import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Ground, type Stage } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
@@ -206,7 +206,7 @@ export function buildRoadMesh(st: Stage): ChunkedMesh {
 export function buildGateMesh(st: Stage): MeshData {
   const mb = new MeshB(1024);
   for (const gt of st.gates) {
-    const q = gt.q, rx = -q.tz, rz = q.tx, w = gt.w, top = Math.max(gt.yl, gt.yr, q.y) + 5.1;
+    const q = gt.q, rx = -q.tz, rz = q.tx, w = gt.w, top = Math.max(gt.yl, gt.yr, q.y) + TOPS.gate;
     const at = (d: number, y: number, f?: number): Vec3 => [q.x + rx * d + q.tx * (f || 0), y, q.z + rz * d + q.tz * (f || 0)];
     mb.layer = L.WHITE; mb.col = [0.16, 0.2, 0.24];
     mb.bar(at(-w, gt.yl - 0.3), at(-w, top), 0.2); mb.bar(at(w, gt.yr - 0.3), at(w, top), 0.2);
