@@ -316,3 +316,49 @@ and the status line says "for testing: no damage, …".
   "boost at once".
 - Not done: switches for the tyres' lag, the soils, the weather's grip or the suspension; a chart of two runs.
 
+
+## The lab as a game mode (2026-12-15, AM of `docs/PLAN.md`)
+
+The home's tile Lab: practice on a test track (`inLab` in `choice.ts`: `?practice=1&test=strip`, so no key of the
+address is new), where the car, the world, the setup and the switches above change at speed, and what each does is
+measured side by side.
+
+- **What is driven.** Its screen is practice's: Start, the world, the stage (the three test tracks alone; practice's
+  stage row has no test track since), the car, the setup, the assists, the weather and the hour where there are two,
+  and Physics, the switches above (until AM a row of practice's; practice's tile now clears them, as a time trial's
+  does). The address's `?lab=` is still the switches, in any mode, for testing.
+- **The pause.** Car and World step in place with ← → (a change is Start, ← →, Start with a gamepad, whose buttons are
+  all taken while driving), then Setup and Physics, which open their screens and are kept, as practice's setup is
+  (`leave` in `menu.ts`). Resume takes the change at speed; Restart, or a run that had not begun or is over, from the
+  start.
+- **At speed.** The page builds the run for the new choice and carries the race into it (`retune` in `main.ts`;
+  `carryRace` in `race.ts`, `carryCar` in `physics.ts`): the place and attitude, the velocities, the wheels turning at
+  the same speed over the ground, each spring as far from where it rests, the tyres' slip and lag, the phase, the
+  clock and the calls. The centre of mass rides at the new car's height. An engine keeps its gear and revs where the
+  gearbox and the wheels are the same, else it is in the gear its automatic gearbox's rule gives at that speed
+  (the lowest whose revs are under its shift up), at the revs the wheels give it. The same car keeps its damage, its
+  broken parts, its treads and its charge; its heat too on the same world, and on another the heat starts as that
+  world's. Another car comes new. A world changes the land and the light, not the road: each test track's road and
+  its gates are the same on every world (`test/carry.test.ts`). The camera, the look and the sound go on; the
+  meter and the record start again, so a figure measured across a change is not kept, and a replay shows the run
+  since the last change. Practice's setup changed from the pause is taken the same way since (until AM the run
+  started again where the car was, from rest, with a countdown).
+- **A car that does not run there**: the choice puts the car that does in its place (`resolve`), and the message says
+  so: "Rear-wheel drive does not run here. Its engine needs more oxygen than the air here has. The electric drives
+  on." The Car row steps only through the cars that run on the world.
+- **The figures** (`src/game/figures.ts`): for each way the car was, in words (the car, the world, what of the setup
+  is not stock, what of the physics is off: "Rear-wheel drive · Earth · gearing longer, aero kit high"), the best of
+  0 to 100 km/h, the 400 m, the stop from 100 km/h and the longest jump measured while it was so; the last five, the
+  way driven now first and marked. The pause's card shows them as a table. They are the page's: a reload forgets
+  them.
+- **Tests.** `test/carry.test.ts`: a race carried into one of its own car and world is the same race, every field of
+  the car, and 10 s later still, mid-shift and mid-corner on NORTH CUT with the keys driver, in the rear-wheel-drive
+  and the electric car (a wheel's tyre lag left out, it failed); the test tracks' roads the same on every world; and
+  every car carried at speed on the gravel straight into each other car on its world and into each other world it
+  runs on, 90 or so carries: no hit, no jump in speed over a tick, no more than 1 m/s up or down, and an engine in the
+  gear its rule gives, worked out in the test from the gears, under its redline (with the rule's shift up taken 30%
+  higher, it failed). `test/figures.test.ts`: the words, the bests, the order and the table. `test/menu.test.ts`: the
+  tile, the stage row, the pause's rows, the steps in place, the physics kept, and the card. The smoke drives the
+  rear-wheel-drive car on the straight to over 60 km/h, steps the car and the world on the pause and goes on.
+- Not done: keys for the car and the world while driving (the pause takes them, as every button of a gamepad is
+  taken); the figures kept between visits; a chart of the figures.

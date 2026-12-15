@@ -57,13 +57,8 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
 messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions. AV, AZ, AL, BA and AR are done since 2026-12-15 (under Done).
+were the decisions. AV, AZ, AL, BA, AR and AM are done since 2026-12-15 (under Done).
 
-- **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
-  setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
-  what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
-  Today the lab is a screen of switches (`testing.md`, The lab) and the test tracks are apart from it (`testing.md`,
-  The test tracks).
 - "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose to leave it
   for now.
 
@@ -119,6 +114,13 @@ were the decisions. AV, AZ, AL, BA and AR are done since 2026-12-15 (under Done)
     of an alloy (the Moon and Titan), which grip as well cold and wear a tenth as fast; under a dome rubber. To decide:
     a tyre grips a surface as much on every world, as NASA says its spring tyre grips at least as well as a pneumatic
     one and no figure was found; a spring tyre on a sealed road could grip less.
+  - AM (2026-12-15): the lab is practice on a test track, a tile of the home's, with no key of the address of its own;
+    the car and the world change on the pause (← → in place) and not by keys while driving, as every gamepad button
+    is taken; a change goes on at speed on Resume and stays paused on Esc; the same car keeps its damage, parts,
+    treads and charge, and on another world its heat starts as that world's; another car comes new; a car that does
+    not run there is replaced by one that does, with a message; the figures are 0 to 100 km/h, 400 m, a stop from
+    100 km/h and the longest jump, the last five ways, kept for the page only; practice's setup is taken at speed
+    too (it started again from rest with a countdown), and practice has no test tracks and no switches since.
   - AZ: the fan car is the electric car with fans, not one of AL's cars; it keeps the electric car's power and mass
     (the fans' 30 kg left out); its fans' force is the Spéirling's, their power estimated from the air leaking under
     the skirts (25 kW); they press at the centre of mass; set up for a world, they press with the share of the weight
@@ -152,7 +154,8 @@ were the decisions. AV, AZ, AL, BA and AR are done since 2026-12-15 (under Done)
   treads' wear on the HUD (BA); the school's new lessons driven by hand, whether their bars suit a person, and the
   gearing lesson's row with a gamepad (AR); a pass of THE GEARING and a run of THE WING in the page: the autopilot
   tops out at 166 km/h on the straight, so `?lesson=gearing&auto=1` cannot pass at any setting, and the bend has not
-  been driven in the page (AR).
+  been driven in the page (AR); the lab driven by hand with a gamepad, the hitch as the run is built again at a change
+  on a weak graphics card, and its pause's card with the figures seen by eye (AM).
 
 ## Done
 
@@ -239,6 +242,16 @@ choice was made without the user and is listed under Decisions for the user.
   well cold and wear a tenth as fast, drawn with a tread of their own (`driving.md`, The tyres' wear). `BEST_VERSION`
   v32.
 
+- **AM.** The lab as a game mode of its own [tool], 2026-12-15: the home's tile Lab, practice on a test track (no new
+  key of the address), where the pause's Car and World step in place, Setup and Physics open their screens, and
+  Resume goes on at speed in the run built for the change (`carryRace` and `carryCar`, held bit for bit to the car not
+  carried, and across every pair of cars and worlds to no hit and no jump); a car that does not run there is replaced
+  by one that does, and the message says so; the pause's card has the figures of each way the car was (0 to 100 km/h,
+  400 m, a stop from 100 km/h, the longest jump), side by side. Practice's setup is taken at speed too since. The
+  test tracks are the lab's, and the switches its row (`testing.md`, The lab as a game mode; `menu.md`, The lab's
+  tile). As the plan had it: "a track or a scenario where the driver drives and changes every setting while driving
+  (the car, the world, the setup and the parts of the physics that the lab switches), and sees what each does at
+  once; with tests such as 0 to 100 km/h and braking."
 - **AR.** The driving school extended to the cars, the worlds and the setup [look], 2026-12-15: the school in four
   courses. Basics, the seven lessons. The cars: the rear-wheel-drive car's quarter mile with no traction control,
   the front-wheel-drive car's hairpins, the electric car's box, and the snow in the four other cars. Five worlds, in

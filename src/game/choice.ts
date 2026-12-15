@@ -214,6 +214,9 @@ export function legLine(r: Run, sep = ' of '): string {
 export const sprints = (c: Choice): boolean => c.short && !c.rally && !c.day && !c.track && !c.test;
 /** Whether a choice is driven as practice: not a rally's or the stage of the day's. */
 export const practises = (c: Choice): boolean => c.practice && !c.rally && !c.day;
+/** Whether a choice is driven in the lab: practice on a test track, whose car, world, setup and switches change at
+ *  speed from the pause (AM of docs/PLAN.md; figures.ts). */
+export const inLab = (c: Choice): boolean => practises(c) && !!c.test;
 
 /** What a choice runs. A rally's choice runs its first stage; with `leg`, that stage of it. A stage of a rally may fix
  *  its own world, weather, hour, direction and length (rally.ts: LegDef); the run's `choice` stays the rally's, so

@@ -526,8 +526,8 @@ it.
   the air here has too little oxygen for that. Under a dome they all run."; in a rally, that it has stages with no
   air for that). The Car row of what is driven stays where one car runs, with no ◂ ▸, and Enter shows that.
 - The lab is a row of Practice (`hubLines`), no tile of the home's: a time trial, a rally and the stage of the day
-  take `lab` out of the choice. An address's `?lab` still means what it names. The plan's AM (the lab as a mode of
-  its own) is not started.
+  take `lab` out of the choice. An address's `?lab` still means what it names. Since 2026-12-15 (AM) the lab is a tile
+  of its own again, as below.
 - The stages' tiles: Direction and Length over them; the test tracks last, under "Test tracks on" (their ground),
   which was over the stages, far from what it sets. A stage's tile has no label over its name; the others say what
   they are (Only on the Moon, Under a dome, Your own, Test track).
@@ -608,6 +608,21 @@ user). So no key leaves the menu for a run that is still paused.
 time, from the pause's Main menu back to the pause on that row, and from a home reached one way to the pause on the
 run's choice; the long walk from the pause never leaves the menu for a paused run. With the pause's Back put back as it
 was, three tests failed. The smoke's Esc from the hub goes through the home and the pause and resumes the run.
+
+## The lab's tile (2026-12-15, AM)
+
+The home has a seventh tile, Lab ("Test tracks · Change the car or the world at speed"), after Practice, so School
+shares its line with it and Options stands alone below. It opens what is driven titled Lab, on a test track as
+practice; its stage row steps through the three test tracks, and its last row is Physics (the switches, the lab's
+screen now titled Physics). Its pause has Car and World, which step in place, and Physics, and its card the figures of
+each way the car was (`testing.md`, The lab as a game mode). Seen in headless Chrome at 1280×720 (`tools/shot.mjs`
+with the autopilot on the straight): the pause with Car Rear-wheel drive, World Earth, Setup, Physics; its card with
+the figures' heads and "REAR-WHEEL DRIVE · EARTH" over "6.7 s, 14.9 s, —, —" once the car had passed 100 km/h and
+400 m; at 86 km/h, → on Car and → on World: "Electric" (the front-wheel-drive car does not run on the Moon) and "Moon",
+Setup "Recommended for the Moon"; Esc: the electric car on the Moon's straight at 88 km/h, the clock going on from
+00:06.0, and the message "Front-wheel drive does not run here. Its engine needs more oxygen than the air here has.
+The electric drives on." (The status line's "the air of Moon" is "the air of the Moon" since.) Not seen: at 390×844,
+with a gamepad, by a driver's hand.
 
 ## Not done
 

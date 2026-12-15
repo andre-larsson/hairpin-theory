@@ -6,7 +6,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import { buildPace, type Pace } from '../sim/pace.ts';
-import { autoDrive, carShift, carStep, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Options } from '../sim/physics.ts';
+import { autoDrive, carShift, carStep, carryCar, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Kept, type Options } from '../sim/physics.ts';
 import { DS, roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
@@ -83,6 +83,26 @@ export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: O
     phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [], callAt: 1,
     flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], bangs: createBangs(), result: null,
   };
+}
+
+/** Carries a race into `to`, one made for another car, setup or world on the same road (the lab as a game mode, AM of
+ *  docs/PLAN.md): its car, keeping `keep` (physics.ts: carryCar), its phase and countdown, its clock, penalties, splits
+ *  and result, the next note to call and those called and not yet passed, its rivals, its anti-lag's bangs, and how
+ *  long its car has been upside down, standing or going the wrong way. `to` keeps its own pace, calls and options, as
+ *  they are its car's. A race carried into one of its own car and world, keeping all, steps on as it would have, to the
+ *  last bit (test/carry.test.ts). */
+export function carryRace(from: Race, to: Race, keep: Kept): void {
+  carryCar(from.car, to.car, keep);
+  to.phase = from.phase; to.count = from.count; to.time = from.time; to.penalty = from.penalty; to.splits = [...from.splits]; to.result = from.result;
+  to.flipT = from.flipT; to.idleT = from.idleT; to.wrongT = from.wrongT; to.wrongWay = from.wrongWay; to.stuck = from.stuck; to.finishT = from.finishT;
+  to.callAt = from.callAt; to.rivals = from.rivals; to.bangs = from.bangs; to.events = [];
+  // the calls: where they are the same notes, the same places in them; else the next is the first of the new calls not
+  // before the old next one, and those called are the new calls at the places of the old
+  const same = to.notes.length === from.notes.length && to.notes.every((n, i) => n.s === from.notes[i]!.s && n.kind === from.notes[i]!.kind && n.text === from.notes[i]!.text);
+  if (same) { to.noteI = from.noteI; to.called = from.called.map(n => to.notes[from.notes.indexOf(n)] ?? n); return; }
+  const next = from.notes[from.noteI], at = next ? to.notes.findIndex(n => n.s >= next.s) : -1;
+  to.noteI = at < 0 ? to.notes.length : at;
+  to.called = from.called.map(n => to.notes.find(m => m.s === n.s && m.kind === n.kind) ?? n);
 }
 
 /** The stage's pacenotes as the co-driver calls them for a car at its pace: a crest that throws it at that pace is a

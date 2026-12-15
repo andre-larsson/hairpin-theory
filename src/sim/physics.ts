@@ -367,6 +367,55 @@ export function placeCar(c: Car, s: number, d: number): void {
   carBasis(c);
   mend(c, makeCar(st, c.spec, c.env));
 }
+/** What a car carried into another (carryCar) keeps of what has happened to it. `parts`: its damage and its broken
+ *  parts, its treads' wear and its battery's charge, as the same car does when it is set up again or taken to another
+ *  world. `heat`: its brakes', tyres', motors' and pack's heat, as the same car does on the same world. What is not
+ *  kept is as `makeCar` made it. */
+export interface Kept { parts: boolean; heat: boolean }
+/** Carries a moving car into `to`, a car that another vehicle, setup or world was built for on the same road (the lab
+ *  as a game mode, AM of docs/PLAN.md): its place and attitude, its velocities, where it is along the road, what the
+ *  driver does, the boost and the anti-lag's state between engines, and each wheel turning at the same speed over the ground, its
+ *  spring as far from where it rests and its tyre as it slips. Its centre of mass rides at the new car's height: the
+ *  car moves along its up by the difference. An engine keeps its gear and revs where the gearbox and the wheels are the
+ *  same; else it is in the gear the automatic gearbox would choose at that speed (the lowest whose revs are under its
+ *  shift up), at the revs the wheels give it. The fences' posts broken on the road stay broken. A car carried into a
+ *  car of its own vehicle and world, keeping all, is the same car to the last bit (test/carry.test.ts). */
+export function carryCar(from: Car, to: Car, keep: Kept): void {
+  const dh = to.rideH - from.rideH, u = from.up, a = from.spec, b = to.spec;
+  to.pos = dh === 0 ? [...from.pos] : [from.pos[0] + u[0] * dh, from.pos[1] + u[1] * dh, from.pos[2] + u[2] * dh];
+  to.q = [...from.q]; to.vel = [...from.vel]; to.w = [...from.w]; to.right = [...from.right]; to.up = [...from.up]; to.fwd = [...from.fwd];
+  if (b.hull.length === a.hull.length) to.hullHint = [...from.hullHint];
+  to.steer = from.steer; to.steerAngle = from.steerAngle; to.throttle = from.throttle; to.brake = from.brake; to.handbrake = from.handbrake; to.aid = from.aid;
+  to.airDown = from.airDown; to.wingDown = from.wingDown; to.floorDown = from.floorDown; to.fanDown = from.fanDown; to.airDrag = from.airDrag; to.absOn = from.absOn; to.tcOn = from.tcOn;
+  to.s = from.s; to.d = from.d; to.hint = from.hint; to.zone = from.zone; to.speed = from.speed; to.speedF = from.speedF; to.slide = from.slide; to.spin = from.spin;
+  to.air = from.air; to.onGround = from.onGround; to.bodyOnGround = from.bodyOnGround; to.bodyInSnow = from.bodyInSnow;
+  to.hold = from.hold; to.lagT = from.lagT; to.boost = a.powertrain === 'combustion' && b.powertrain === 'combustion' ? from.boost : 0;
+  const sameBox = a.powertrain === 'combustion' && b.powertrain === 'combustion' && a.R === b.R && a.final === b.final && a.idle === b.idle && a.redline === b.redline
+    && a.gears.length === b.gears.length && a.gears.every((x, i) => x === b.gears[i]);
+  if (sameBox || (a.powertrain === 'electric' && b.powertrain === 'electric')) { to.gear = from.gear; to.rpm = from.rpm; to.shiftT = from.shiftT; }
+  else if (b.powertrain === 'combustion') {
+    let g = 1;
+    if (from.gear > 0) while (g < b.gears.length && groundRpm(to, b, g) > b.shiftUp) g++;
+    to.gear = from.gear > 0 ? g : from.gear; to.rpm = from.gear > 0 ? clamp(groundRpm(to, b, g), b.idle, b.redline) : b.idle; to.shiftT = 0;
+  } else { to.gear = clamp(from.gear, -1, 1); to.rpm = 0; to.shiftT = 0; }
+  for (let i = 0; i < 4; i++) {
+    const w = from.wheel[i]!, x = to.wheel[i]!;
+    x.omega = a.R === b.R ? w.omega : w.omega * (a.R / b.R);
+    x.comp = w.rest === x.rest ? w.comp : clamp(x.rest + (w.comp - w.rest), 0, x.cmax);
+    x.angle = w.angle; x.load = w.load; x.contact = w.contact; x.hint = w.hint; x.zone = w.zone; x.slip = w.slip; x.slipX = w.slipX; x.slipY = w.slipY;
+    x.lagY = w.lagY; x.heap = w.heap; x.sink = w.sink; x.nx = w.nx; x.ny = w.ny; x.nz = w.nz; x.rx = w.rx; x.ry = w.ry; x.rz = w.rz; x.fz = w.fz;
+    x.cpx = w.cpx; x.cpy = w.cpy; x.cpz = w.cpz; x.fLong = w.fLong; x.fSide = w.fSide; x.fMax = w.fMax;
+    if (keep.heat) { x.brakeTemp = w.brakeTemp; x.tyreTemp = w.tyreTemp; }
+  }
+  if (keep.parts) {
+    to.damage = from.damage; to.pull = from.pull; to.parts = copyPartsOf(from.parts);
+    to.charge = b.powertrain === 'electric' && b.battery ? Math.min(from.charge, b.battery.capacity) : 0;
+  }
+  if (keep.heat) { to.motorTemp = [...from.motorTemp]; to.packTemp = from.packTemp; }
+  to.broken = new Set(from.broken); to.events = [];
+}
+/** A copy of a car's parts, to keep apart from the car's own. */
+const copyPartsOf = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread] });
 /** Puts back, from `made`, every number of `o` that is not finite, and in the arrays and objects of `o` the same; those
  *  that `made` shares with it (the stage, the vehicle, the world) are not the car's own, and are left. */
 function mend(o: object, made: object): void {

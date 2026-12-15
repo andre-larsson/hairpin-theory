@@ -97,7 +97,7 @@ try {
   const menu = () => evaluate('JSON.stringify(window.hairpin.menu())').then(JSON.parse);
   const row = (m, id) => m.rows.find(r => r.id === id);
   // the home's tiles, by the keys that go to each from its first
-  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'] };
+  const TILES = { drive: [], day: ['ArrowDown'], rally: ['ArrowDown', 'ArrowRight'], free: ['ArrowDown', 'ArrowDown'], practice: ['ArrowDown', 'ArrowDown', 'ArrowRight'], lab: ['ArrowDown', 'ArrowDown', 'ArrowDown'], school: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight'], options: ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'] };
   const OPTIONS = ['fov', 'shake', 'rumble'];
   /** Moves the keys to a row, by its id: down the open screen; and where the row is on another screen, there as a
    *  driver goes: from the home by its tiles (the options, or the time trial for what is driven), from the pause to the
@@ -146,7 +146,7 @@ try {
     await snap('first');
     await keysIn('ArrowDown', 'Enter');
     const home = await until('the home from a first visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 20);
-    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,school,options' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^Earth · 6\.4 km of gravel/.test(row(home, 'drive').detail) || !/driv/i.test(home.footer))
+    if (home?.id !== 'home' || home.rows.map(r => r.id).join() !== 'drive,day,rally,free,practice,lab,school,options' || home.focus !== 'drive' || home.running || row(home, 'drive').value !== 'NORTH CUT' || !/^Earth · 6\.4 km of gravel/.test(row(home, 'drive').detail) || !/driv/i.test(home.footer))
       problems.push('the bare address does not open on the home as it should: ' + JSON.stringify(home));
     await snap('home');
     await focusOn('free'); await keysIn('Enter');
@@ -511,6 +511,21 @@ try {
     const way = await until('the stage screen', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
     if (row(way, 'direction')?.value !== 'Reverse' || !/NORTH CUT REVERSE/.test(way.footer)) problems.push('the way is not in the menu: ' + JSON.stringify(way));
     console.log(`way    "${way.footer}"`);
+    // the lab (AM of docs/PLAN.md): practice on a test track; paused over 40 km/h, the car and the world step in place, and
+    // the run goes on at the speed it had, in the car that runs there
+    await send('Page.navigate', { url: site + '?practice=1&test=strip&car=classic&auto=0.9' });
+    await until('the lab at speed', async () => +((await hud())?.speed ?? 0) > 40, 600);
+    await keysIn('Escape');
+    const labPause = await until('the lab\'s pause', async () => { const m = await menu(); return m?.id === 'pause' && m; }, 20);
+    const before = +(await hud()).speed;
+    await focusOn('car'); await keysIn('ArrowRight');
+    await focusOn('world'); await keysIn('ArrowRight');
+    const stepped = await menu(), into = `${row(stepped, 'car').value} on ${row(stepped, 'world').value}`;
+    await keysIn('Escape');
+    await until('the lab going on', async () => !(await menu()), 20);
+    const after = +(await hud()).speed, labStatus = await text('status');
+    if (row(labPause, 'car')?.value !== 'Rear-wheel drive' || !row(labPause, 'lab') || Math.abs(after - before) > 12 || !/ELECTRIC|Electric/.test(labStatus) || !/Moon|MOON/.test(labStatus)) problems.push(`the lab did not drive on: ${before} then ${after} km/h; "${labStatus}"; ${JSON.stringify(labPause.rows.map(r => r.id))}`);
+    console.log(`lab    ${labPause.rows.map(r => r.label).join(', ')}; at ${before} km/h, the next car and the next world (${into}): ${after} km/h; "${labStatus.slice(0, 90)}"`);
     // the stage of a day, from the address: the menu's home and its event row are on it
     await send('Page.navigate', { url: site + '?day=2026-12-08&auto=0.9' });
     const daily = await until('the stage of the day', async () => { const t = await text('status'); return / · the stage of 2026-12-08 · /.test(t) && t; }, 100);

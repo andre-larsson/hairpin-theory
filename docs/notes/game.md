@@ -280,7 +280,13 @@ offering Enter to drive again; Esc there opens the home, its Drive tile "Practic
 from the pause with the springs changed: a new car where the old stood (82.4 m), paused; Restart stage with them
 changed again: a new car at the start (35.5 m), the address with `springs=2`. `?at=2500` on a time trial: no split on
 the HUD for the one behind the car. Not seen: by a driver's hand, with a gamepad, at 390×844 over a run. Not done: a lap of a stage (the car goes back to the start by Enter after the finish), a
-place chosen along the stage from the menu (`?at` does it for testing), the car changed from the pause.
+place chosen along the stage from the menu (`?at` does it for testing).
+
+Since 2026-12-15 (AM, the lab as a game mode: `testing.md`, The lab as a game mode) the setup changed from the pause
+is taken at speed: the run built for it takes over the car where it is, as it moves, on the same clock and with no
+countdown (`retune` in `main.ts`, `carryRace` in `race.ts`); `practiceAt` is gone. Esc from the pause with a change
+leaves the new run paused. The test tracks are the lab's since: practice's stage row has none, and its tile clears the
+physics' switches.
 
 ## The driving school
 

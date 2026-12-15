@@ -38,7 +38,7 @@ import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
   buildOf, celsius, planetRows, planetWhy, presetOf, rallyKeyOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Row, type Run,
-  FIRST_CHOICE, KIT_STEPS, firstCourse, legLine, legMore, rallyRuns, practises, sprints, tuneRowOf,
+  FIRST_CHOICE, KIT_STEPS, firstCourse, inLab, legLine, legMore, rallyRuns, practises, sprints, tuneRowOf,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { DAMAGE_NAMES, DAMAGE_NOTE, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -117,6 +117,9 @@ export interface MenuContext {
   /** The run behind the menu is practice (choice.ts: practises; not a lesson's, whose choice is the driver's as it
    *  was): the pause has its setup, which the run takes as it goes on. */
   retune?: boolean;
+  /** In the lab (choice.ts: inLab), what was measured of each way the car was, as the pause's card shows it
+   *  (figures.ts: labTable). */
+  figures?: Card['table'];
   /** The best time kept under a key (best.ts), written as the page writes times, or ''. */
   best(key: string): string;
   /** The assists that the best time under a key was set with ("Standard", "TC Off · Anti-lag"), or '' where that
@@ -202,7 +205,7 @@ export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson':
 // ---- what a choice is ----
 
 /** "the Moon", "Mars". */
-const the = (w: Environment): string => w.id === 'moon' ? 'the Moon' : w.name;
+export const the = (w: Environment): string => w.id === 'moon' ? 'the Moon' : w.name;
 /** The world a choice runs on, in a sentence: "the Moon", or "this world" for a world of the driver's own. */
 const placeOf = (r: Run): string => r.world === r.home ? the(r.home) : 'this world';
 /** Whether a custom world is another than the world it is based on: more or less air on a world with none is not. */
@@ -353,8 +356,8 @@ function leave(s: MenuState, keep: boolean): MenuResult {
   const was = s.opened[s.opened.length - 1], opened = s.opened.slice(0, -1);
   if (!was) return none(s);
   // the pause is the run's: back on it, the choice is the run's again, whatever was set on the way; but in practice the
-  // setup set from it is kept, which the run takes when it goes on
-  const kept = keep && (was.screen !== 'pause' || s.screen === 'setup' && practises(was.choice));
+  // setup set from it is kept, which the run takes when it goes on, and in the lab the physics' switches too
+  const kept = keep && (was.screen !== 'pause' || practises(was.choice) && (s.screen === 'setup' || s.screen === 'lab' && inLab(was.choice)));
   return none({ ...s, ...(kept ? {} : keptOf(was)), screen: was.screen, focus: was.focus, opened });
 }
 
@@ -436,7 +439,12 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
     }),
     line({
       id: 'practice', size: 'tile', label: 'Practice', value: 'No clock', detail: 'Any stage · any setup',
-      enter: () => to('practice', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: true } }), note: EVENT_NOTES.practice,
+      enter: () => to('practice', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: true, test: '', lab: '' } }), note: EVENT_NOTES.practice,
+    }),
+    line({
+      // the lab as a game mode (AM of docs/PLAN.md, 2026-12-15): practice on a test track (choice.ts: inLab)
+      id: 'lab', size: 'tile', label: 'Lab', value: 'Test tracks', detail: 'Change the car or the world at speed',
+      enter: () => to('lab', 'hub', 'start', trial && { ...trial, choice: { ...trial.choice, practice: true, test: trial.choice.test || 'strip', lab: inLab(c) ? c.lab : '' } }), note: EVENT_NOTES.lab,
     }),
     line({
       id: 'school', size: 'tile', label: 'School', value: next ? next.name : 'All passed', detail: `${passed} of ${LESSONS.length} passed`,
@@ -482,7 +490,13 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: '' }),
     ...(ctx.norestart ? [] : [line({ id: 'restart', label: 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: 'From the start line. This run ends.' })]),
+    // in the lab, the car and the world step in place (← →), so that a change is Start, ← →, Start with a gamepad
+    ...(ctx.retune && inLab(s.choice) ? [line({ id: 'car', label: 'Car', value: r.base.name, note: 'Drive on in another car, at the same speed. A car that does not run on this world is not offered.',
+      step: d => { const cars = carsHere(s.choice, r); return cars.length > 1 ? withChoice(s, cycle(cars, cars.findIndex(q => q.car === r.base.id), d)) : null; } }),
+    line({ id: 'world', label: 'World', value: r.home.name, note: 'Drive on, at the same speed, on the same track on another world. Where the car does not run, the electric car drives on.',
+      step: d => withChoice(s, worldChoice(s.choice, cycle(WORLDS, WORLDS.indexOf(r.home), d).id)) })] : []),
     ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Change the setup and drive on from where the car is.' })] : []),
+    ...(ctx.retune && inLab(s.choice) ? [labLine(s)] : []),
     ...(ctx.taught ? [] : [line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE })]),
     line({ id: 'options', label: 'Options', enter: () => open(s, 'options', 'fov'), note: 'Camera, gamepad and sound.' }),
     line({ id: 'home', label: 'Main menu', enter: () => open(s, 'home', 'drive'), note: 'This run stays paused until you start another.' }),
@@ -563,6 +577,7 @@ const EVENT_NOTES = {
   rally: `Several stages for one time, against ${RIVALS.length} rivals. Choose tyres for each section and repair the car at the service: damage stays with it.`,
   day: 'One stage, new every day and the same for everyone.',
   practice: 'One stage with no clock and no rivals. Pause to change the setup, and drive on.',
+  lab: 'A test track with no clock. Pause to change the car, the world, the setup or the physics, and drive on at the same speed; what each does is measured side by side.',
 };
 
 interface EventItem { id: string; name: string; value: string; choice: Choice; group: string }
@@ -577,7 +592,7 @@ function eventItems(s: MenuState, ctx: MenuContext): EventItem[] {
 }
 /** Chooses an event; the stage of the time trial is kept while another is chosen. */
 const chooseEvent = (s: MenuState, e: EventItem): MenuState => withChoice({ ...s, trial: eventOf(s.choice) === 'trial' ? trialOf(s.choice) : s.trial }, e.choice);
-const eventName = (c: Choice): string => { const x = rallyOf(c); return x ? `Rally · ${x.name}` : eventOf(c) === 'day' ? 'Stage of the day' : practises(c) ? 'Practice' : 'Time trial'; };
+const eventName = (c: Choice): string => { const x = rallyOf(c); return x ? `Rally · ${x.name}` : eventOf(c) === 'day' ? 'Stage of the day' : inLab(c) ? 'Lab' : practises(c) ? 'Practice' : 'Time trial'; };
 
 /** The stages a time trial can choose: the open stages and this world's landforms, those under a dome, and a stage of
  *  the driver's own. */
@@ -628,9 +643,10 @@ const PRESET_NOTES: Record<Preset, string> = {
  *  practice or the clock) is not asked again. The car stays a row where the electric cars alone run, and its card says why the others do not. */
 function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today), row = (label: string) => rows.find(q => q.label === label)!;
-  const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r), st = stages.findIndex(i => i.id === stageId(c));
+  // (the lab steps through the test tracks, and practice through the stages)
+  const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r).filter(i => !practises(c) || i.id.startsWith('test:') === inLab(c)), st = stages.findIndex(i => i.id === stageId(c));
   const ps = presets(s), weather = row('weather'), hour = row('hour');
-  const world = WORLDS.indexOf(r.home), cars: Choice[] = r.cars.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
+  const world = WORLDS.indexOf(r.home), cars = carsHere(c, r);
   /** A row of the weather or the hour, where the stage has more than one. */
   const conditions = (id: string, label: string, q: Row): Line[] => q.items.filter(i => !i.off).length < 2 ? [] : [line({ id, label, value: q.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(q.items, d); return n && withChoice(s, n); } })];
   return [
@@ -652,10 +668,15 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r, !!x), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
     ...(x ? [] : [...conditions('weather', 'Weather', weather), ...conditions('hour', 'Time of day', hour)]),
-    // the lab is practice's (until 2026-12-14 a tile of the home's): parts of the car's physics on a switch
-    ...(practises(c) ? [line({ id: 'lab', label: 'Lab', value: c.lab ? sentence(labWords(c.lab)) : 'Everything on', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE })] : []),
+    // parts of the car's physics on a switch: the lab's (a tile of the home's until 2026-12-14, then a row of practice's
+    // until the lab became a game mode, AM of docs/PLAN.md)
+    ...(inLab(c) ? [labLine(s)] : []),
   ];
 }
+/** The row of the physics' switches (lab.ts), on the lab's screen of what is driven and on its pause. */
+const labLine = (s: MenuState): Line => line({ id: 'lab', label: 'Physics', value: s.choice.lab ? sentence(labWords(s.choice.lab)) : 'Everything on', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE });
+/** The cars that run here, as built, as a row steps through them. */
+const carsHere = (c: Choice, r: Run): Choice[] => r.cars.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
 /** Why the other cars do not run here, where only the electric cars do, in a line: for the car's row and the cars' card. */
 const onlyCar = (r: Run, rally: boolean): string => !r.refused.size ? '' : rally ? 'The other cars burn fuel, and this rally has stages with no air for that.' : 'The other cars burn fuel, and the air here has too little oxygen for that. Under a dome they all run.';
 /** A world as it is: a course on a landform stays chosen only on its own world. */
@@ -1119,7 +1140,7 @@ function focusIn(lines: readonly Line[], id: string): number {
   return Math.max(0, lines.findIndex(l => l.id === id));
 }
 
-const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', first: 'Hairpin Theory', pause: 'Paused', result: 'Finish', options: 'Options', hub: 'Time trial', event: 'Rally', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Lab', school: 'Driving school', lesson: 'Lesson' };
+const TITLES: Record<ScreenId, string> = { home: 'Hairpin Theory', first: 'Hairpin Theory', pause: 'Paused', result: 'Finish', options: 'Options', hub: 'Time trial', event: 'Rally', map: 'World', custom: 'Custom world', stage: 'Stage', own: 'Own stage', car: 'Car', setup: 'Setup', assists: 'Assists', lab: 'Physics', school: 'Driving school', lesson: 'Lesson' };
 const MOVE: KeyHint = { key: '↑ ↓', does: 'move' }, CHANGE: KeyHint = { key: '← →', does: 'change' };
 function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   // Esc goes one level up (pressMenu): on the pause it is Resume; on the home with no run behind and nothing over it, none
@@ -1150,7 +1171,10 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   let card: Card;
   switch (s.screen) {
     case 'home': case 'first': card = { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '' }; break;
-    case 'pause': case 'hub': card = hubCard(s, ctx); card.note = l.off || l.note || card.note; break;
+    case 'pause': case 'hub': card = hubCard(s, ctx); card.note = l.off || l.note || card.note;
+      // the lab's pause: what was measured of each way the car was (figures.ts)
+      if (s.screen === 'pause' && inLab(s.choice) && ctx.figures?.length) card.table = ctx.figures;
+      break;
     case 'result': card = resultCard(s, ctx, l); break;
     case 'options': card = { title: 'Options', sub: '', route: null, facts: [], lines: ['Saved on this device.'], table: [], note: l.note }; break;
     case 'event': card = eventCard(s, ctx); break;
