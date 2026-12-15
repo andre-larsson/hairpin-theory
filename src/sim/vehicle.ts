@@ -51,6 +51,13 @@ export interface TyreHeat { cap: number; hA: number; still: number; eA: number; 
  *  `hot`; below `warm` less, in a straight line to `cold` of it at the air's temperature; above `hot` less, in a
  *  straight line to `least` of it at `limit`. */
 export interface TyreWindow { warm: number; cold: number; hot: number; limit: number; least: number }
+/** How a tyre's tread wears: by the work of its sliding over the ground, as rubber wears by the energy that its
+ *  friction gives up (Schallamach's and Grosch's law of abrasion; arXiv 2503.19494, a review, through a search
+ *  summary), and not on soft ground, where the ground shears and not the tread (as its heat: physics.ts).
+ *  life: the work of sliding, J, that wears a tread from new to its wear bars.
+ *  lost: for the surface the tyre is made for, the share of its grip that a tread worn to its bars has lost. A tread
+ *    worn the share t of the way has lost lost · t² of it: little until the tread is low (chosen). */
+export interface TyreWear { life: number; lost: Record<Surface, number> }
 
 /** Where the air pushes on the body, when that is not at the centre of mass. */
 export interface Aero {
@@ -144,6 +151,8 @@ interface Body {
   /** The tyres' treads as parts that heat goes into, and how each compound grips by its temperature; with none, the
    *  tyres' temperature is not followed (RALLY_CAR, which the reference holds). */
   tyreHeat?: TyreHeat;
+  /** How the tyres' treads wear; with none they do not (RALLY_CAR, which the reference holds). */
+  wear?: TyreWear;
   /** The tyres fitted, by the surface they are made for: with none, the stage's own (the reference's). On another
    *  surface's road they grip as that surface's own tyre does, less a tenth (OTHER_SURFACE), and their compound
    *  grips by its own heat window (physics.ts: tyreOn). A rally fits one set for each loop (src/game/rally.ts). */
@@ -279,6 +288,14 @@ const disc = (kg: number, area: number, vented: boolean): Thermal => ({
  *  gives none. Its temperature here is that of the motor and its coolant as one; the windings are hotter at full
  *  power, which this does not show. */
 const WINDINGS = { hot: 423, limit: 453, least: 0 };
+/** The tyres' wear (TyreWear). life: chosen so that the driver with keys at 0.85 on Earth's gravel stages, in the
+ *  electric car, wears its most worn tread to its bars in about 110 km of stages: Michelin's engineer at Rally GB
+ *  told of 68 stage miles in a day without a change of tyres, and Pirelli has its gravel tyres keep their grip through
+ *  stages of up to 50 km (evo and Pirelli, through a search summary). lost: a gravel tyre's blocks and a snow tyre's
+ *  sipes and studs bite less as they wear down, and a dry tarmac tyre loses little (each chosen). */
+const WEAR_LIFE = 3.3e7;
+export const TYRE_WEAR: TyreWear = { life: WEAR_LIFE, lost: { tarmac: 0.05, gravel: 0.15, snow: 0.25 } };
+
 /** The tyres' treads: about 4 kg of rubber that the heat of the tread reaches in a stage, at 1.9 kJ/(kg K) (rubber's
  *  heat capacity; the mass is chosen); about 0.85 m² of tread and sidewall, cooled by the air at about 70 W/(m² K)
  *  turning at 30 m/s and 5 W/(m² K) still (chosen), and radiating as rubber does (emissivity 0.95). Half of the heat of
@@ -385,7 +402,7 @@ export const CLASSIC: CombustionVehicle = {
     snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 2600, pace: 0.56 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
   },
-  tyreHeat: TYRE_HEAT,
+  tyreHeat: TYRE_HEAT, wear: TYRE_WEAR,
   pacePower: 150000, paceTop: 45, paceTraction: 0.36,
 };
 /** A front-wheel-drive rally car: light, nose-heavy, with a high-revving engine with no turbo, a limited-slip
@@ -419,7 +436,7 @@ export const FRONT_DRIVE: CombustionVehicle = {
     snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 2600, pace: 0.56 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 2600, pace: 1.02 },
   },
-  tyreHeat: TYRE_HEAT,
+  tyreHeat: TYRE_HEAT, wear: TYRE_WEAR,
   pacePower: 155000, paceTop: 44, paceTraction: 0.42,
 };
 
@@ -461,7 +478,7 @@ export const ELECTRIC: ElectricVehicle = {
     snow: { grip: [grip(0.60, 11, 0.18, 0.86, 0.03), grip(0.42, 12, 0.2, 0.88, 0.017), grip(0.32, 14, 0.25, 0.9, 0.017)], load: 3300, pace: 0.58 },
     tarmac: { grip: [grip(1.05, 7.5, 0.11, 0.80, 0.013), grip(0.70, 13, 0.2, 0.88, 0.035), grip(0.55, 15, 0.25, 0.92, 0.07)], load: 3300, pace: 1.05 },
   },
-  tyreHeat: TYRE_HEAT,
+  tyreHeat: TYRE_HEAT, wear: TYRE_WEAR,
   battery: { capacity: 40 * 3.6e6, low: 0.1, high: 0.95, start: 0.9, heat: PACK },      // 40 kWh, chosen: about a small electric car's
   reverseTop: 24 / 3.6,
   pacePower: 220000, paceTop: 52, paceTraction: 0.62,
@@ -758,7 +775,8 @@ const warmPack = (v: ElectricVehicle, coldest: number, share: number): Battery =
  *  a wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the ground, 210 kg that carried 440 kg; its track of 1.83 m
  *  from memory): its wheels stand out beside the body, and its springs have 10 cm more travel to their stops (chosen).
  *  Its centre of mass is as low as the electric car's: 11 cm higher, for its clearance, the driver with keys left the
- *  road on the Moon three times as often, and on Mars thirteen times where it left it none (tools/drive.ts). */
+ *  road on the Moon three times as often, and on Mars, with a pack kept warm too, 13 times where it left it twice
+ *  (tools/drive.ts). */
 const ROVER = { a: 1.15, b: 1.15, track: 0.915, R: 0.405, travel: 0.1 } as const;
 
 /** The Moon rover (AL of docs/PLAN.md, as the user chose on 2026-12-09 and 2026-12-14): a rally car made for the Moon,
@@ -778,7 +796,7 @@ export const MOON_ROVER: ElectricVehicle = {
  *  (menu-recommend.md), so it is a rover too, of the rovers' size, 900 kg, with the electric car's power per tonne made
  *  for Mars (all chosen); white. A pack kept warm (which starts at 15 °C, where the electric car's starts at −10 °C and
  *  gives 0.67 of its current) made the autopilot no quicker there, as the grip and not the power sets its pace, and
- *  the driver with keys left the road more often: it has the electric car's. */
+ *  the driver with keys left the road twice where it left it none: it has the electric car's. */
 const MARS_BUILT = madeFor(MARS, 900, 1, ROVER.R);
 export const MARS_ROVER: ElectricVehicle = {
   ...MARS_BUILT, id: 'mars-rover', name: 'Mars rover', bare: true,
@@ -791,8 +809,8 @@ export const MARS_ROVER: ElectricVehicle = {
  *  at 15 °C or more in a case that lets out a third of the heat, wheels 1 m across for the sand of the dunes, which
  *  sinks them less (soil.ts), the rovers' size, the electric car's mass and power per tonne made for Titan, and the
  *  aero kit, which that air makes strong (all chosen); ice blue. Lighter (1000 kg) or with more power (1.4 or 2 times
- *  per tonne), the kit pressed it with a greater share of its weight and the driver with keys left the road three to
- *  eight times as often as in the electric car. */
+ *  per tonne), the driver with keys left the road 14 to 29 times in nine stages, where in the electric car it left it
+ *  6 times. */
 const TITAN_BUILT = madeFor(TITAN, 1350, 1, 0.5);
 export const TITAN_ROVER: ElectricVehicle = {
   ...TITAN_BUILT, id: 'titan-rover', name: 'Titan rover', cdA: 0.4,

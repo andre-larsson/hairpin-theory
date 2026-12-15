@@ -769,6 +769,49 @@ close (to 1e-9, driving and braking), the battery's shares, that an empty batter
 back nothing, and the mountain stage from a low charge. The pad (`test/pad.ts`) keeps every car's tyres at their law,
 as warm tyres.
 
+## The tyres' wear (BA, 2026-12-15)
+
+A tread wears by the work of its sliding over the ground, as rubber wears by the energy that its friction gives up
+(Schallamach's and Grosch's energy law of abrasion, which a review of 2025, arXiv 2503.19494, discusses; read through a
+search summary, not in full: it doubts that the law holds in general, as Grosch saw the rate grow faster than the energy
+where the rubber heats). `Vehicle.wear` (`TyreWear`): `life`, the work that wears a tread from new to its wear bars,
+and `lost`, the share of its grip that a tread so worn has lost on the surface that the tyre is made for: a tread worn
+the share t of the way has lost `lost · t²` of it (chosen: little until the tread is low; tarmac 0.05, gravel 0.15,
+snow 0.25, as a dry tarmac tyre loses little and a gravel tyre's blocks and a snow tyre's sipes and studs bite less as
+they wear; all chosen). The work is the one that heats the tread (`physics.ts`: the tyre's force against the patch's
+slip), all of it, and none on soft ground, where the ground shears and not the tread. `Parts.tread` holds each
+tread's wear, so a reset keeps it, as it keeps a flat, and a rally carries it from stage to stage; a new set at each
+loop's tyres has new treads, and the spare that goes on in place of a flat is new.
+
+`life` is 33 MJ (`WEAR_LIFE`): with it the driver with keys at 0.85 on Earth's three gravel courses (14.2 km), in the
+electric car, wears its most worn tread 0.43 × 10⁹ / 3.3 × 10⁷ = 13% of the way, so to its bars in about 110 km of
+stages. That is chosen against what tyre makers say: Michelin's engineer at Rally GB told of 68 stage miles (109 km) in
+a day without a change of tyres (evo), and Pirelli has its gravel tyres keep their grip through stages of up to 50 km
+(both through a search summary; no figure of the kilometres a set lasts, nor of a tread's depth, was found). It is
+about 0.08 mm³ of rubber for each joule, if a tread is 3 kg of rubber at 1.15 g/cm³ (both chosen), which is within
+what is told of the abradability of tread rubber on rough ground. Under less gravity the load and so the work are
+less, and a tread wears less for each kilometre; `setUpFor` leaves `life` as it is.
+
+The four-wheel-drive car does not wear, as it does not heat its tyres: `RALLY_CAR` has no `wear`, so that the
+reference holds. Within one stage the wear takes little. `tools/drive.ts` on every world before and after (2026-12-15,
+every car offered, both drivers): the most worn tread after a stage is up to 6.3% of the way on Earth, 9.7% on LHS 1140
+b (the fan car, at 1.87 g), 1.4% on Mars, 0.7% on Titan and 0.6% on the Moon; the time's median, car by car, within
+0.1% of what it was. At 13% worn a gravel tyre has lost 0.3% of its grip. The driver with keys changed by more on some
+stages, and in the Mars rover it left RIDGE ROAD 27 times where it had left it none: a hit at 1908 m flattened both
+front tyres, and the car, damaged to the full, left the road again and again. Such a run was there before the wear too
+(the electric car on Earth's NORTH CUT, 12 times with 76 hits), and which stage has one moves with the last bits. Over a rally's loop, a few stages, it is a few hundredths of the grip at
+most; a set of tyres lasts a loop, as on Earth. The pace counts on new tyres. The HUD shows the most worn tread once it
+is a quarter worn (`WORN_SHOWN`, chosen: a gravel tyre has lost a hundredth of its grip there), red from three
+quarters; the rally's tyres screen says how worn the last set's most worn tread was. `tools/drive.ts` prints the most
+worn tread and the stage's length. `test/wear.test.ts` holds that a car stopped on locked wheels, with no air and no
+rolling resistance, wears its four treads by its motion's energy over their life (within 2%), that a tread worn to its
+bars slows a car on locked wheels by its surface's `lost` less and a half worn one by a quarter of it, that the
+four-wheel-drive car does not wear, and when the HUD shows it; `test/rally.test.ts`, that a loop carries the treads
+from its first stage to its second, that a new set has new treads and that the spare is new. With a tread that wears
+by half its sliding work, a grip lost in a straight line and not as the square, or a new set that keeps the old
+treads, a test failed. Not done: a tyre made for each world (its material, its grip and its look: BA); a worn tread in
+the rain, where its depth matters most; a tread that wears on soft ground.
+
 ## Heat of the brakes and the motors
 
 Heat, as the user asked on 2026-12-07. `Environment.temperature` (K) is the air's, or with no air that of what a

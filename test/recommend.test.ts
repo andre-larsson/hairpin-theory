@@ -129,7 +129,8 @@ test('measured: no step of the setup made both drivers quicker, and the wing at 
 
 test('measured: the keys driver is slower and goes off with the kit at High, which the recommendation leaves as built (the electric car on Earth\'s ridge-road)', () => {
   // Measured with tools/drive.ts on 2026-12-15: off 361.5 s, Low 358.2 s, Medium 357.1 s, all with no reset; High
-  // 395.9 s with one. The rear wing alone, before the kit, steep: 365.6 s and 5.3 m off the road.
+  // 395.9 s with one. The rear wing alone, before the kit, steep: 365.6 s and 5.3 m off the road. With the tyres' wear
+  // (BA), High 378.5 s and 2.4 m off the road.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, EARTH.land), r = recommendedFor(ELECTRIC, EARTH, 'tarmac');
   const run = (v: Vehicle): { time: number; off: number } => {
     const race = createRace(st, v, EARTH, { aids: true, auto: true }), driver = keysDriver(0.85);
@@ -144,7 +145,7 @@ test('measured: the keys driver is slower and goes off with the kit at High, whi
   };
   const got = run(withTune(withKit(ELECTRIC, r.wing), r.tune)), high = run(withKit(ELECTRIC, 1));
   assert.ok(Math.abs(got.time - 357.1) < 0.5 && got.off < 1, `as built: ${got.time} s, ${got.off} m off`);
-  assert.ok(high.time > got.time + 10 && high.off > 3, `High: ${high.time} s, ${high.off} m off`);
+  assert.ok(high.time > got.time + 10 && high.off > 2, `High: ${high.time} s, ${high.off} m off`);
 });
 
 test('the fan car\'s card says with what share of its weight its fans press it, which the kit\'s setting does not change', () => {

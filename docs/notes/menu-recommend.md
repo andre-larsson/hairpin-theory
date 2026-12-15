@@ -343,7 +343,8 @@ other resets come from north-cut, mill-race and frost-line, where that driver go
 without, and one run had 42 (the front-wheel-drive car on mill-race at High). High
 was a few tenths of a percent quicker than Medium for the autopilot, and for the keys driver not beyond what one run
 differs from the next; it puts the kit's centre of pressure 0.24 m behind the centre of mass, and the electric car on
-Earth's ridge-road went off with it (395.9 s and a reset, where Medium took 357.1 s with none; held in
+Earth's ridge-road went off with it (395.9 s and a reset, where Medium took 357.1 s with none; with the tyres' wear,
+which moves the last bits, 378.5 s and 2.4 m off the road; held in
 `test/recommend.test.ts`). So the recommendation is the kit as built everywhere, and its why says what it does there:
 with no air, nothing; where at the car's top speed it presses down with less than a hundredth of the weight (Mars's
 own air), that the air is too thin; elsewhere the share of the weight it presses down with flat out (`basisOf`: the

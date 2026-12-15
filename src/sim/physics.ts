@@ -53,9 +53,11 @@ export interface Parts {
   gearbox: number;
   /** The gears that are gone: bit g - 1 for gear g. A gearbox keeps one gear forward, however it is hurt. */
   lost: number;
+  /** How far each tyre's tread is worn, from 0, new, to 1, at its wear bars (Vehicle.wear). */
+  tread: [number, number, number, number];
 }
 /** A car with nothing broken. */
-export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0 });
+export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0, tread: [0, 0, 0, 0] });
 
 /** What a hit did, for the testing mode's list of hits (src/ui/telemetry.ts): where it was, how fast, and what each
  *  part took from it. The step writes it beside the damage and reads nothing of it. */
@@ -127,6 +129,8 @@ export interface Car {
    *  it is made for, K: the world's (under a dome the dome's), as a team fits tyres for the world's cold or heat as it
    *  sets the car up for its gravity. None where the vehicle's tyres have no tyreHeat. */
   tyreWindow: TyreWindow | undefined; tyreBase: number;
+  /** Of the fitted tyres' grip, the share that a tread worn to its bars has lost; 0 where they do not wear. */
+  wearLost: number;
   /** Of each zone's dry grip, the share that the weather leaves (wetShares in stage.ts): exactly 1 where it is dry. The
    *  tyre's grip (`tyre`) has it already; the surface map's damp shade needs it apart. */
   wet: Zoned<number>;
@@ -270,7 +274,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     motorTemp: [env.temperature, env.temperature],
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
-    tyreWindow: sp.tyreHeat?.window[sp.fitted ?? st.def.surface], tyreBase: env.temperature,
+    tyreWindow: sp.tyreHeat?.window[sp.fitted ?? st.def.surface], tyreBase: env.temperature, wearLost: sp.wear ? sp.wear.lost[sp.fitted ?? st.def.surface] : 0,
     events: [], broken: new Set(),
   };
   for (let i = 0; i < 4; i++) {
@@ -779,7 +783,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // a little less grip in front: at the limit the nose runs wide before the tail comes round. On soft ground the
     // ground sets the grip, as it shears (soil.ts); the tyre's own law gives the shape of the slip curve.
     const fmax = soil ? (w.front ? FRONT_GRIP : 1) * shear(soil, Fn, w.sink, 2 * sp.R, TREAD) * (1 - FLAT_GRIP * flat)
-      : S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat) * ct.grip * (c.tyreWindow ? tyreShare(w.tyreTemp, c.tyreBase, c.tyreWindow) : 1);
+      : S.mu * (w.front ? FRONT_GRIP : 1) * clamp(1.08 - 0.08 * Fn / c.tyre.load, 0.85, 1.1) * Fn * (1 - FLAT_GRIP * flat) * ct.grip * (c.tyreWindow ? tyreShare(w.tyreTemp, c.tyreBase, c.tyreWindow) : 1) * (c.wearLost ? 1 - c.wearLost * c.parts.tread[i]! * c.parts.tread[i]! : 1);
     // relaxation: the sideways slip that the tread has built, which follows the slip of the ground under it
     const rolled = dt * Math.max(Math.hypot(vlong, vlat), RELAX_FLOOR * c.speedScale) / sp.R;
     w.lagY += (vlat / vden / S.tanAp - w.lagY) * Math.min(1, rolled / (1 + rolled / 2));
@@ -817,6 +821,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // the tyre's heat: of the work of its sliding over the ground (the tyre's force against the patch's slip), its
     // share; and all of the work of its rolling resistance. On soft ground the sliding is the ground's shearing.
     if (sp.tyreHeat) _tyreHeat[i] = dt * ((soil ? 0 : sp.tyreHeat.slide * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat))) + (rr + FLAT_RR * flat) * Fn * Math.abs(clamp(vlong, -1, 1) * vlong));
+    // the tread's wear: the work of its sliding, as its heat's, over the work that wears it to its bars
+    if (sp.wear && !soil) c.parts.tread[i] = Math.min(1, c.parts.tread[i]! + dt * Math.max(0, -(Fl * (vlong - om * sp.R) + Fs * vlat)) / sp.wear.life);
     {
       const push = Math.max(0, (vlong - om * sp.R) * way), u = Math.hypot(push, vlat);
       if (heapF && u > 1e-9) { const g = heapF * Math.min(1, u / HEAP_SLIP) / u; Fl -= way * g * push; Fs -= g * vlat; }

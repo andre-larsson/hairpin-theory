@@ -79,7 +79,9 @@ export interface BestTimes {
 // drives otherwise (what makeCar does for its fans leaves every other car's numbers as they were, the reference too).
 // v30: the Moon rover's centre of mass is 11 cm lower, as low as the electric car's (2026-12-15, AL of docs/PLAN.md),
 // so it drives otherwise; the Mars rover, the Titan rover and the high-gravity car are new and have no times kept.
-export const BEST_VERSION = 'v30';
+// v31: the tyres wear (2026-12-15, BA of docs/PLAN.md): every car but the four-wheel-drive car grips a little less
+// as its treads wear through a stage.
+export const BEST_VERSION = 'v31';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

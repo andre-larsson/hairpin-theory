@@ -256,8 +256,8 @@ The rovers' size is the Apollo Lunar Roving Vehicle's (its page on Wikipedia, re
 wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the ground, 210 kg that carried 440 kg, four motors of 0.19 kW,
 13 km/h; its track of 1.83 m from memory): wheels out beside the body, on arms and under fenders, and 10 cm more travel
 to the springs' stops (chosen). Their centre of mass is as low as the electric car's. 11 cm higher, for the clearance,
-the driver with keys left the road 3 times on the Moon where it now leaves it once, and 13 times on Mars where it now
-leaves it none.
+the driver with keys left the road 3 times on the Moon where it now leaves it once, and on Mars, with a pack kept warm
+too, 13 times where with the warm pack alone it left it twice.
 
 The Moon rover (`MOON_ROVER`): light and with less power, as the user chose on 2026-12-09 ("Less power makes a car
 easier to hold, not quicker in a corner": the plan). As heavy as the Roving Vehicle full, 650 kg. Chosen: its power
@@ -275,8 +275,9 @@ it is a rover: 900 kg, the electric car's power per tonne made for Mars, white, 
 autopilot as quick (0 to 1.8% slower), the driver with keys 0.5% slower (−7.8 to +1.6%), off the road none of the times
 where the electric car was 3, hurt 1.39 where it was 1.18. A pack kept warm, which starts a stage at 15 °C where the
 electric car's starts at −10 °C and gives 0.67 of its current, made the autopilot no quicker, as the grip and not the
-power sets its pace there, and the driver with keys, with the electric car's size and wheels, left the road 8 times
-with it and 4 without: the Mars rover has the electric car's pack. Without the 10 cm more travel it left the road once.
+power sets its pace there, and the driver with keys left the road more often with it: in the rover twice where it
+left it none, and with the electric car's size and wheels 8 times where it left it 4. The Mars rover has the electric
+car's pack. Without the 10 cm more travel it left the road once.
 
 The Titan rover (`TITAN_ROVER`): made against Titan's air, 4.5 times as dense as Earth's, and its cold (94 K), which
 starts the electric car's pack at −10 °C. Chosen: 0.57 of the electric car's drag area (0.4 m², a low closed body), a
@@ -286,7 +287,7 @@ size, the electric car's mass (1350 kg) and power per tonne made for Titan, the 
 autopilot 2.6% quicker (0.3 to 3.3%; up to 16 m/s where the electric car reached 13 to 16), the driver with keys 1.0%
 quicker (−4.7 to +4.0%), off the road 6 times as the electric car, hurt 0.90 where it was 0.14. Lighter or with more
 power the driver with keys left the road more often: at 1000 kg with twice the power per tonne 29 times (the
-autopilot 5.4% quicker), at 1000 kg with 1.4 times 20, at 1350 kg with 1.4 times 14. Each part alone was tried at
+autopilot 6.2% quicker), at 1000 kg with 1.4 times 20, at 1350 kg with 1.4 times 14. Each part alone was tried at
 1000 kg with 1.4 times: with the electric car's wheels 40 times, with its drag 33, with its pack 47.
 
 The high-gravity car (`HIGH_G`): the user's "special rally car for high gravity", for LHS 1140 b at 1.87 g, made

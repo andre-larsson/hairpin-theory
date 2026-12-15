@@ -93,7 +93,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
 }
 
 interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; antilag?: boolean; aid?: number; trace?: string }
-interface Result { job: Job; hitLines: string[]; crowd: number; crowdLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number }
+interface Result { job: Job; hitLines: string[]; crowd: number; crowdLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number; tread: number; km: number }
 
 
 function drive(job: Job): Result {
@@ -105,7 +105,7 @@ function drive(job: Job): Result {
   const vehicle = withTune(withKit(job.setup ? setUpFor(base, job.world.gravity) : base, job.wing), job.tune);
   let race;
   try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }), ...(job.antilag ? { antilag: true } : {}) }); }
-  catch (e) { return { job, hitLines: [], crowd: 0, crowdLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, seconds: 0 }; }
+  catch (e) { return { job, hitLines: [], crowd: 0, crowdLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, tread: 0, km: 0, seconds: 0 }; }
   if (job.airPace) race.pace = airPace(race.st, vehicle, env);
   const driver = job.driver === 'auto' ? autopilot(job.skill) : keysDriver(job.skill);
   const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
@@ -129,7 +129,7 @@ function drive(job: Job): Result {
     motor = Math.max(motor, c.motorTemp[0], c.motorTemp[1]); top = Math.max(top, c.speed); give = Math.min(give, packGive(c));
   }
   if (trace && job.trace) writeFileSync(job.trace, trace.join('\n') + '\n');
-  return { job, hitLines, crowd, crowdLines, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
+  return { job, hitLines, crowd, crowdLines, pace: race.pace.refTime, time: race.result?.time ?? null, resets, hits, damage: race.car.damage, brake, motor, top, tyre, tread: Math.max(...race.car.parts.tread), km: (race.st.finishS - race.st.startS) / 1000, used: (charge - race.car.charge) / 3.6e6, pack: [pack0, race.car.packTemp], give, seconds: (performance.now() - started) / 1000 };
 }
 
 if (!isMainThread) {
@@ -183,13 +183,13 @@ if (!isMainThread) {
   })));
   const C = (k: number): string => (k - 273.15).toFixed(0).padStart(4) + ' °C';
   results.sort((a, b) => jobs.indexOf(jobs.find(j => j.car === a.job.car && j.stage === a.job.stage && j.driver === a.job.driver)!) - jobs.indexOf(jobs.find(j => j.car === b.job.car && j.stage === b.job.stage && j.driver === b.job.driver)!));
-  console.log('car        course       driver      time / pace  resets  hits  damage  hottest brake  motor  top speed  hottest tyre  battery used     time  the pack, start to end  gives least');
+  console.log('car        course       driver      time / pace  resets  hits  damage  hottest brake  motor  top speed  hottest tyre  battery used     time  the pack, start to end  gives least  most worn tread     km');
   for (const r of results) {
     if (r.refused) { console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), 'does not run here'].join('  ')); continue; }
     console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), (r.time === null ? 'no finish' : (r.time / r.pace).toFixed(3)).padStart(11),
       (r.crowd ? `${r.resets}, ${r.crowd} by the crowd` : String(r.resets)).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10), C(r.tyre).padStart(12),
       (r.used > 0 ? r.used.toFixed(2) + ' kWh' : '–').padStart(12), (r.time === null ? '–' : r.time.toFixed(1) + ' s').padStart(7),
-      (r.used > 0 && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.used > 0 && r.job.pack ? r.give.toFixed(2) : '–').padStart(11)].join('  '));
+      (r.used > 0 && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.used > 0 && r.job.pack ? r.give.toFixed(2) : '–').padStart(11), (r.tread * 100).toFixed(2).padStart(13) + ' %', r.km.toFixed(2).padStart(6)].join('  '));
     for (const l of r.crowdLines) console.log('    ' + l);
     if (args.includes('--hits')) for (const l of r.hitLines) console.log('    ' + l);
   }

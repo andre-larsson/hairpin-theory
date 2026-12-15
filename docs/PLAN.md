@@ -121,7 +121,9 @@ were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
 - **BA.** Tyres made for each world [driving], as the user chose on 2026-12-14: a grip of their own on each world, wear,
-  and a look that changes with their material, so that a tyre made for a world looks made of what it is. The
+  and a look that changes with their material, so that a tyre made for a world looks made of what it is. Begun on
+  2026-12-15: the treads wear, and a rally carries the wear through a loop (`driving.md`, The tyres' wear); each world's
+  tyre, its material and its look, is to come. The
   temperature is done: the compound is made for the world's air (`car.tyreBase`), and `setUpFor` scales its window and
   the load it is rated for by the gravity (`driving.md`, Tyres and energy). Not done: a tyre grips a surface as much on
   every world (`vehicle.tyres`), and no tyre wears, on any world. The Apollo rover had wire-mesh wheels (from memory:
@@ -172,6 +174,11 @@ were the decisions. AV, AZ and AL are done since 2026-12-15 (under Done).
     keys left the road more often) and no kit; the Titan rover has 0.57 of the drag, a warm pack, wheels 1 m across
     and the kit, 1350 kg (lighter or with more power it left the road two to five times as often); the high-gravity
     car for LHS 1140 b has heavier discs and 60 kWh. Each one's look is the electric car's body in its colour.
+  - BA: a tread wears by the work of its sliding (the energy law of rubber's abrasion) and loses grip as the square of
+    its wear (a gravel tyre 15% at its bars, snow 25%, tarmac 5%, chosen); a set lasts about 110 km of stages driven
+    hard on gravel, so a stage takes up to a tenth of a tread and a rally's loop little; the four-wheel-drive car does
+    not wear, as it does not heat its tyres, so that the reference holds (the car could wear on the page alone, as it
+    has its kit there); the pace counts on new tyres; a new set at each loop, and a new spare.
   - AZ: the fan car is the electric car with fans, not one of AL's cars; it keeps the electric car's power and mass
     (the fans' 30 kg left out); its fans' force is the Spéirling's, their power estimated from the air leaking under
     the skirts (25 kW); they press at the centre of mass; set up for a world, they press with the share of the weight

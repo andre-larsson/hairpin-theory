@@ -99,7 +99,7 @@ test('a loop driven by the autopilot: what the first stage leaves on the car sta
   const r = createRally(RALLIES[0]!, 'gravel');
   startLoop(r, 'gravel', 1);
   assert.equal(r.phase, 'stage');
-  let firstCar = null;
+  let firstCar = null, treads: number[] = [];
   for (let leg = 0; leg < 2; leg++) {
     const def = courseOf(r), v = rallyVehicle(r, CLASSIC), race = createRace(generateStage(def), v, EARTH, { aids: true, auto: true });
     assert.equal(race.car.spec.fitted, 'gravel'); assert.equal(race.car.spec.mass, CLASSIC.mass + SPARE_MASS);
@@ -112,10 +112,13 @@ test('a loop driven by the autopilot: what the first stage leaves on the car sta
       assert.notEqual(race.car, firstCar);
       assert.equal(race.car.parts.damper[0], 0.6); assert.equal(race.car.parts.rearToe[1], 0.01); assert.equal(race.car.damage >= 0.2, true);
       assert.ok(race.car.parts.coolant < 1, 'the coolant it lost is still lost');
+      assert.deepEqual(race.car.parts.tread, treads, 'the treads as the first stage wore them');
     }
     const { resets } = runRace(race, autopilot(0.9));
     assert.ok(race.result, `${def.id}: it finishes, with ${resets} resets`);
     endStage(r, race);
+    treads = [...r.carried!.parts.tread];
+    assert.ok(treads.every(t => t > 0), `the stage wears every tread: ${treads}`);
   }
   assert.equal(r.phase, 'service'); assert.equal(r.loop, 1); assert.equal(r.times.length, 2);
   assert.equal(rallyTime(r), r.times[0]!.time + r.times[1]!.time);
@@ -130,6 +133,7 @@ test('a loop driven by the autopilot: what the first stage leaves on the car sta
   r.carried!.parts.flat[2] = 1;
   startLoop(r, 'tarmac', 0);
   assert.equal(r.carried!.parts.flat[2], 0, 'a new set has no flat');
+  assert.deepEqual(r.carried!.parts.tread, [0, 0, 0, 0], 'and new treads');
   assert.equal(courseOf(r).id, 'ridge-road');
   assert.equal(rallyVehicle(r, CLASSIC).mass, CLASSIC.mass);
 });
@@ -161,10 +165,10 @@ test('a spare: fitted only with the car standing and a flat, in the place of the
   assert.ok(race.time >= SPARE_TIME, 'GO keeps it');
   r.spares = 2;
   assert.equal(fitSpare(r, race), false, 'no flat');
-  race.car.parts.flat[3] = 1;
+  race.car.parts.flat[3] = 1; race.car.parts.tread[3] = 0.5;
   const t = race.time;
   assert.equal(fitSpare(r, race), true);
-  assert.equal(race.car.parts.flat[3], 0); assert.equal(r.spares, 1); assert.equal(race.time, t + SPARE_TIME);
+  assert.equal(race.car.parts.flat[3], 0); assert.equal(race.car.parts.tread[3], 0, 'the spare is new'); assert.equal(r.spares, 1); assert.equal(race.time, t + SPARE_TIME);
   race.car.parts.flat[0] = 1; race.car.vel = [10, 0, 0]; race.car.speed = 10;
   assert.equal(fitSpare(r, race), false, 'moving');
   // two spares weigh 40 kg and sit behind the centre of mass

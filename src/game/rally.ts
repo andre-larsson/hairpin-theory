@@ -99,7 +99,7 @@ export const CHARGER = 50e3;
  *  is held at while the car stands). The brakes and the tyres cool on the road between stages, to the air's temperature. */
 export interface Carried { damage: number; pull: number; parts: Parts; charge: number; pack: number }
 
-const copyParts = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe] });
+const copyParts = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread] });
 export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull, parts: copyParts(c.parts), charge: c.charge, pack: c.packTemp });
 /** Puts what a stage left on the car into a car that is about to start the next. */
 export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = k.charge;
@@ -166,11 +166,15 @@ export function rallyPath(def: RallyDef, r: Rally | null): PathStep[] {
   return out;
 }
 
-/** Fits the tyres and the spares for the loop that comes, and goes on to its first stage. A new set has no flat. */
+/** How far the most worn tread of the set that the last stage left is worn, 0 to 1; 0 before the first stage. */
+export const wornOf = (r: Rally): number => r.carried ? Math.max(...r.carried.parts.tread) : 0;
+
+/** Fits the tyres and the spares for the loop that comes, and goes on to its first stage. A new set has no flat and
+ *  its treads are new. */
 export function startLoop(r: Rally, tyres: Surface, spares: number): void {
   if (r.phase !== 'tyres') throw new Error('the rally is not choosing tyres');
   r.tyres = tyres; r.spares = Math.max(0, Math.min(MOST_SPARES, Math.round(spares)));
-  if (r.carried) r.carried.parts.flat = [0, 0, 0, 0];
+  if (r.carried) { r.carried.parts.flat = [0, 0, 0, 0]; r.carried.parts.tread = [0, 0, 0, 0]; }
   r.phase = 'stage';
 }
 
@@ -191,13 +195,13 @@ export function endStage(r: Rally, race: Race): void {
   r.phase = r.loop < r.def.loops.length ? 'service' : 'done';
 }
 
-/** With the car standing, on a stage or at its start: the spare goes on in place of the flat tyre that is worst, and
+/** With the car standing, on a stage or at its start: the spare, new, goes on in place of the flat tyre that is worst, and
  *  the time that takes goes on the stage's clock (at the start, a flat that the last stage left: the time is counted
  *  as the crew's lateness at the start would be). False where there is no spare, no flat or the car is moving. */
 export function fitSpare(r: Rally, race: Race): boolean {
   const c = race.car, flat = c.parts.flat, worst = flat.indexOf(Math.max(...flat));
   if (r.phase !== 'stage' || (race.phase !== 'run' && race.phase !== 'countdown') || r.spares < 1 || !(flat[worst]! > 0) || c.speed > 0.5) return false;
-  flat[worst] = 0; r.spares--; race.time += SPARE_TIME;
+  flat[worst] = 0; c.parts.tread[worst] = 0; r.spares--; race.time += SPARE_TIME;
   return true;
 }
 

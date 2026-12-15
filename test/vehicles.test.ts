@@ -29,8 +29,9 @@ test('there are five vehicles, and each has every number that a vehicle with its
   assert.equal(new Set(VEHICLES.map(v => v.name)).size, VEHICLES.length, 'the driver can tell them apart');
   const shape = (o: unknown): unknown => Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort().map(([k, x]) => [k, shape(x)])) : typeof o;
   const numbers = (o: unknown): number[] => typeof o === 'number' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(numbers) : [];
-  // where the air pushes on the body and a wing are a vehicle's own: with none, the air acts at the centre of mass
-  const core = ({ aero: _a, wing: _w, tyreHeat: _t, fan: _f, ...rest }: Vehicle): object => rest;
+  // where the air pushes on the body and a wing are a vehicle's own: with none, the air acts at the centre of mass; the
+  // tyres' heat and wear are followed for every car but the four-wheel-drive car that the reference holds
+  const core = ({ aero: _a, wing: _w, tyreHeat: _t, wear: _r, fan: _f, ...rest }: Vehicle): object => rest;
   for (const v of VEHICLES) {
     const like = v.powertrain === 'combustion' ? RALLY_CAR : ELECTRIC;
     assert.deepEqual(Object.keys(core(v)).sort(), Object.keys(core(like)).sort(), `${v.id}: the same fields as the ${like.id}`);

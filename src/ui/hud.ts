@@ -182,11 +182,18 @@ const along = (road: Road, progress: number): Pick<Hud, 'progress' | 'ticks' | '
   return { progress, ticks: SPLIT_SHARES, strip, at: stripAt(strip, progress), distance: distanceText(progress, strip.length) };
 };
 
-/** What the car's heat, charge and damage say now, where it matters: the tyres while cold or hot, a brake that fades, a
- *  motor that is held back, the battery always (it runs down as fuel does), and the damage once there is any. */
+/** The share of the way to its wear bars from which the most worn tread is shown (chosen: a gravel tyre has lost a
+ *  hundredth of its grip there; Vehicle.wear). */
+export const WORN_SHOWN = 0.25;
+
+/** What the car's heat, charge and damage say now, where it matters: the tyres while cold or hot, the most worn tread
+ *  once it is a quarter worn, a brake that fades, a motor that is held back, the battery always (it runs down as fuel
+ *  does), and the damage once there is any. */
 export function statusOf(car: Car): StatusLine[] {
   const h = heatOf(car), out: StatusLine[] = [];
   if (h.tyres && (h.tyreCold || h.tyreHot)) out.push({ label: 'Tyres', value: `${degrees(h.tyres[0])} / ${degrees(h.tyres[1])} °C`, tone: h.tyreHot ? 'hot' : 'cold' });
+  const worn = Math.max(...car.parts.tread);
+  if (car.wearLost && worn >= WORN_SHOWN) out.push({ label: 'Tread', value: Math.round(100 * worn) + ' % worn', tone: worn >= 0.75 ? 'hot' : '' });
   if (h.fading) out.push({ label: 'Brakes', value: degrees(h.brake) + ' °C', tone: 'hot' });
   if (h.held && h.motor !== null) out.push({ label: 'Motors', value: degrees(h.motor) + ' °C', tone: 'hot' });
   if (h.charge !== null) {

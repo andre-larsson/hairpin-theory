@@ -89,7 +89,7 @@ import { routeOf, type Route } from './game/route.ts';
 import { CALL_TIMING, PENALTY, createRace, passSplits, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
-  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, startStage, type LegDef, type Rally,
+  LATE_PER_MINUTE, MOST_SPARES, RALLIES, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, wornOf, startStage, type LegDef, type Rally,
 } from './game/rally.ts';
 import { createSound } from './audio/sound.ts';
 // the engine model's AudioWorklet: Vite bundles the module and gives its address
@@ -396,7 +396,7 @@ function boot(query: URLSearchParams): void {
         `A spare weighs ${SPARE_MASS} kg. On a stage, with the car standing, F fits it in place of a flat tyre: ${SPARE_TIME / 60} minutes on the clock.`];
       return {
         screen: frame('Tyres', [row('start', `Start section ${r.loop + 1}`, '', { action: true }), row('tyres', 'Tyres', TYRES[t]![1], { steps: true }), row('spares', 'Spares', SPARES[spares] ?? '', { steps: true })],
-          { title: r.def.name, sub: `Section ${r.loop + 1} of ${r.def.loops.length}`, lines: [...loopCourses(r), ...soFar(r)], note: notes[focus] ?? '' }, `start section ${r.loop + 1}`),
+          { title: r.def.name, sub: `Section ${r.loop + 1} of ${r.def.loops.length}`, lines: [...loopCourses(r), ...soFar(r), ...(wornOf(r) > 0 ? [`The last set's most worn tread: ${Math.round(100 * wornOf(r))} %. A new set goes on.`] : [])], note: notes[focus] ?? '' }, `start section ${r.loop + 1}`),
         step: (i, d) => { if (i === 1) tyres = TYRES[(t + d + TYRES.length) % TYRES.length]![0]; else if (i === 2) spares = (spares + d + MOST_SPARES + 1) % (MOST_SPARES + 1); },
         act: i => { if (i === 0) { startLoop(r, tyres, spares); close(); beginRallyStage(); } },
       };
