@@ -57,15 +57,17 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. AQ to AU are from the user's messages of
 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what were the
-decisions. Every one of them is done (under Done): AV, AZ, AL, BA, AR and AM on 2026-12-15, the last. Nothing is open
-until the user asks for more; "maybe change track" waits for the user to say what it means (Decisions for the user).
+decisions. Every one of them is done (under Done): AV, AZ, AL, BA, AR and AM on 2026-12-15, and "maybe change
+track" last, as read without the user (Decisions for the user). Nothing is open until the user asks for more.
 
 ## Decisions for the user
 
-- "Maybe change track", in the request of 2026-12-14: not built. What to change was not said, and the user chose
-  that day to leave it for later (commit 24cd338). To be built it needs the user to say what it is: for instance a
-  stage chosen on the lab's pause (today its Car and World change there, and the stage on what is driven), a stage
-  changed while it is driven, or a stage of the driver's own edited on the pause.
+- "Maybe change track", in the request of 2026-12-14: what to change was not said, and the user chose that day to
+  leave it for later (commit 24cd338); built on 2026-12-15 for the goal "implement the items in Plan.md that are
+  possible", as read without the user: a Stage row on the pause in practice and in the lab, so that another stage is
+  chosen without going to the menu; the run starts again on it from its start, in the same car with the same setup,
+  as a car cannot be put down at a place on another road. Another reading (a stage changed while it is driven, a
+  stage of the driver's own edited on the pause) is the user's to ask for.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
@@ -245,6 +247,10 @@ choice was made without the user and is listed under Decisions for the user.
   well cold and wear a tenth as fast, drawn with a tread of their own (`driving.md`, The tyres' wear). `BEST_VERSION`
   v32.
 
+- **"Maybe change track"** [look], 2026-12-15, as read without the user (Decisions for the user): the pause in
+  practice and in the lab has a Stage row, ← → through what its Stage row on what is driven steps through (the
+  stages in practice, the test tracks in the lab); on Resume the run starts again on the stage chosen, with a
+  countdown, in the same car with the same setup (`game.md`, Practice).
 - **AM.** The lab as a game mode of its own [tool], 2026-12-15: the home's tile Lab, practice on a test track (no new
   key of the address), where the pause's Car and World step in place, Setup and Physics open their screens, and
   Resume goes on at speed in the run built for the change (`carryRace` and `carryCar`, held bit for bit to the car not

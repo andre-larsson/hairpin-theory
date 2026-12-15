@@ -925,7 +925,7 @@ test('the lab: its tile opens a test track as practice, whose stage row has the 
   assert.equal(h.screen, 'hub'); assert.equal(screen(h).title, 'Lab'); assert.ok(inLab(h.choice)); assert.equal(h.choice.test, 'strip');
   assert.deepEqual(screen(h).rows.map(r => r.id), ['start', 'world', 'stage', 'car', 'setup', 'assists', 'weather', 'hour', 'lab']);
   // ← → on the stage: the test tracks, and nothing else; practice's: the stages, and no test track
-  const ids = (s: MenuState): Set<string> => { const out = new Set<string>(); for (let i = 0; i < 40; i++) { out.add(resolve(s.choice).def.id); s = pressMenu(s, 'right', idle).state; } return out; };
+  const ids = (s: MenuState, ctx = idle): Set<string> => { const out = new Set<string>(); for (let i = 0; i < 40; i++) { out.add(resolve(s.choice).def.id); s = pressMenu(s, 'right', ctx).state; } return out; };
   assert.deepEqual([...ids(to(h, 'stage'))].sort(), ['jumps', 'open', 'strip'].map(k => `test-${k}-${h.choice.ground}`));
   assert.ok([...ids(to(tile(home, 'practice'), 'stage'))].every(id => !id.startsWith('test-')));
   // a time trial's has both, as before AM: the test tracks keep best times
@@ -933,9 +933,11 @@ test('the lab: its tile opens a test track as practice, whose stage row has the 
   assert.ok(trial.includes('test-strip-' + h.choice.ground) && trial.includes(resolve(FIRST_CHOICE).def.id));
   // paused in the lab: the car and the world step in place; Esc resumes with them
   const lab: MenuContext = { ...busy, retune: true }, paused = openMenu(h.choice, true);
-  assert.deepEqual(screen(paused, lab).rows.map(r => r.id), ['resume', 'restart', 'car', 'world', 'setup', 'lab', 'assists', 'options', 'home']);
+  assert.deepEqual(screen(paused, lab).rows.map(r => r.id), ['resume', 'restart', 'stage', 'car', 'world', 'setup', 'lab', 'assists', 'options', 'home']);
   // where the page does not retune (a lesson's run over a lab's choice), none of them
-  assert.ok(!screen(paused, busy).rows.some(r => ['car', 'world', 'setup', 'lab'].includes(r.id)));
+  assert.ok(!screen(paused, busy).rows.some(r => ['stage', 'car', 'world', 'setup', 'lab'].includes(r.id)));
+  // the stage on the pause: the test tracks alone, as on what is driven
+  assert.deepEqual([...ids(to(paused, 'stage', lab), lab)].sort(), ['jumps', 'open', 'strip'].map(k => `test-${k}-${h.choice.ground}`));
   const car = pressMenu(to(paused, 'car', lab), 'right', lab).state;
   assert.equal(car.screen, 'pause'); assert.equal(car.choice.car, VEHICLES[1]!.id); assert.equal(focused(car, lab).value, VEHICLES[1]!.name);
   const on = pressMenu(car, 'back', lab);
@@ -977,7 +979,16 @@ test('practice: its tile opens what is driven as practice, Time trial against th
   assert.equal(screen(openMenu({ ...FIRST_CHOICE, practice: true }, true), busy).rows.some(r => r.id === 'setup'), false);
   const practising: MenuContext = { ...busy, retune: true };
   const paused = openMenu({ ...FIRST_CHOICE, practice: true }, true), rows = screen(paused, practising).rows.map(r => r.id);
-  assert.deepEqual(rows, ['resume', 'restart', 'setup', 'assists', 'options', 'home']);
+  assert.deepEqual(rows, ['resume', 'restart', 'stage', 'setup', 'assists', 'options', 'home']);
+  // another stage from the pause ("maybe change track"): ← → through the stages, no test track, on the pause; the page
+  // starts the run again on it (main.ts, sameRoad)
+  const seen = new Set<string>();
+  let on = to(paused, 'stage', practising);
+  for (let i = 0; i < 40; i++) { seen.add(resolve(on.choice).def.id); on = pressMenu(on, 'right', practising).state; assert.equal(on.screen, 'pause'); }
+  assert.ok(seen.size > 5 && [...seen].every(id => !id.startsWith('test-')), [...seen].join());
+  const next = pressMenu(to(paused, 'stage', practising), 'right', practising).state;
+  assert.notEqual(resolve(next.choice).def.id, resolve(paused.choice).def.id); assert.equal(focused(next, practising).value, resolve(next.choice).def.name);
+  assert.equal(pressMenu(next, 'back', practising).act, 'resume'); assert.equal(next.choice.springs, paused.choice.springs, 'the setup is kept');
   // springs a step stiffer, Done or Esc: back on the pause with it (a time trial's pause puts the run's back)
   const setup = keys(to(paused, 'setup', practising), ['enter'], practising).s;
   assert.equal(setup.screen, 'setup');
@@ -986,7 +997,7 @@ test('practice: its tile opens what is driven as practice, Time trial against th
   const done = keys(to(stiffer, 'done', practising), ['enter'], practising).s;
   assert.equal(done.screen, 'pause'); assert.equal(done.choice.springs, paused.choice.springs + 1);
   assert.equal(pressMenu(stiffer, 'back', practising).state.choice.springs, paused.choice.springs + 1);
-  assert.equal(focused(done, practising).id, 'setup'); assert.deepEqual(keys(done, ['up', 'up', 'enter'], practising).acts, ['resume']);
+  assert.equal(focused(done, practising).id, 'setup'); assert.deepEqual(keys(done, ['up', 'up', 'up', 'enter'], practising).acts, ['resume']);
   const trial = openMenu(FIRST_CHOICE, true), assists = keys(to(trial, 'assists', busy), ['enter'], busy).s;
   assert.ok(sameChoice(pressMenu({ ...assists, choice: { ...assists.choice, springs: 1 } }, 'back', busy).state.choice, FIRST_CHOICE));
 });

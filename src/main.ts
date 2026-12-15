@@ -474,6 +474,9 @@ function boot(query: URLSearchParams): void {
    *  its heat on the same world; on another world its heat starts as the world's; another car comes new. A car that
    *  does not run there is not driven, and the message says which drives on. The meter and the record start again,
    *  the camera, the look and the sound go on. It is kept as the last drive. */
+  /** Whether a choice is driven on the road a run is on: the same stage the same way (a test track is the same road on
+   *  every world, test/carry.test.ts; the lab's World row is the one that changes the world on the pause). */
+  const sameRoad = (c: Choice, r: Run): boolean => { const n = resolve(c); return n.def.id === r.def.id && n.def.reverse === r.def.reverse; };
   const retune = (c: Choice, carry: boolean): void => {
     close(); saveLast(storage(), c); at = 0;
     if (!carry) { begin(c); address(c); return; }
@@ -542,7 +545,8 @@ function boot(query: URLSearchParams): void {
     const retuned = practising() && !sameChoice(state.choice, run.choice) && (act === 'resume' || act === 'back' || act === 'restart') && state.screen !== 'result';
     // (after the finish it starts again from the start; carried, it stays paused until Resume)
     if (retuned) {
-      const carry = act !== 'restart' && (race.phase === 'run' || race.phase === 'countdown');
+      // another stage is not carried: the run starts again on it, as a car cannot be put down on another road
+      const carry = act !== 'restart' && (race.phase === 'run' || race.phase === 'countdown') && sameRoad(state.choice, run);
       retune(state.choice, carry);
       if (carry) { if (act === 'resume') pause(false); } else if (act === 'back') pause(true);
     }

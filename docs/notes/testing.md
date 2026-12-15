@@ -327,7 +327,8 @@ measured side by side.
   stage row has no test track since, and a time trial's has the stages and the test tracks, as before), the car, the setup, the assists, the weather and the hour where there are two,
   and Physics, the switches above (until AM a row of practice's; practice's tile now clears them, as a time trial's
   does). The address's `?lab=` is still the switches, in any mode, for testing.
-- **The pause.** Car and World step in place with ← → (a change is Start, ← →, Start with a gamepad, whose buttons are
+- **The pause.** Stage (since the same day: the test tracks; another starts the run again from its start, `game.md`,
+  Practice), Car and World step in place with ← → (a change is Start, ← →, Start with a gamepad, whose buttons are
   all taken while driving), then Setup and Physics, which open their screens and are kept, as practice's setup is
   (`leave` in `menu.ts`). Resume takes the change at speed; Restart, or a run that had not begun or is over, from the
   start.
