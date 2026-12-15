@@ -419,6 +419,10 @@ test('one blow of the body is one impact however many events it comes as; a land
   // an electric car's drive selector clicks, quietly and only through the car
   const click = createMixer().step(carIn(ELECTRIC, EARTH), EARTH, 1 / 60, [{ type: 'shift' }]).impacts;
   assert.ok(click.length === 1 && click[0]!.kind === 'click' && click[0]!.air === 0 && click[0]!.body > 0);
+  // a fence's post that breaks at 3.5 m/s, too slow to hurt the car or to be a hit, is heard as a hit at a quarter of
+  // that (physics.ts: POST_HURT), a hit's strength being its speed over 10 m/s
+  const post = createMixer().step(carIn(RALLY_CAR, EARTH), EARTH, 1 / 60, [{ type: 'broke', at: 0, v: 3.5 }]).impacts;
+  assert.ok(post.length === 1 && post[0]!.kind === 'hit' && Math.abs(post[0]!.strength - 3.5 * 0.25 / 10) < 1e-12, JSON.stringify(post));
 });
 
 test('the co-driver\'s calls come in order, on every world', () => {

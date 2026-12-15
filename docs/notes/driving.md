@@ -205,13 +205,16 @@ post, which is gone. Slower, the post stands and the car meets it as before. A p
 hit at a quarter of the speed it came at (`POST_HURT`, chosen; harm as the damage setting has it): at 20 m/s as a
 hit at 5, 8.75% of the body; at 12 m/s 1.75%; slower than 10 m/s nothing.
 
-The numbers. An FHWA safety eligibility letter on a single cedar post, unmodified, measured the change of speed of the
-test car at 1.6 and 1.0 m/s, with no stub left above the ground (a search's summary of 2026-12-15); NCHRP Report 350
-allows a breakaway support 5 m/s at most, 3 m/s preferred (the same search). The letter's tests are taken as NCHRP
-350's, an 820 kg car at 35 and 100 km/h (from memory), and the slower as the one that lost more (not read). Then
-820 × 1.6 = W / 9.7 + 9.7 m and 820 × 1.0 = W / 27.8 + 27.8 m give W = 11.3 kJ and m = 15 kg. A fence's post here is
-14 cm across (its radius as an obstacle, 0.07 m) and about 1.8 m long with its foot in the ground: 14 kg of wood at
-500 kg/m³ (from memory). So `POST_WORK` is 11 kJ and `POST_MASS` 14 kg. For the rally car of 1180 kg at 20 m/s a post
+The numbers. FHWA's safety eligibility letter SS-46 accepted a single western red cedar post of 102 by 152 mm,
+unmodified, struck by a bogie in weak soil; the change of speed was 1.6 and 1.0 m/s, with no stub left above the
+ground (two search summaries of 2026-12-15; the letter's page refused to be read, 403). NCHRP Report 350 allows a
+breakaway support 5 m/s at most, 3 m/s preferred (the same searches). The bogie is taken as NCHRP 350's, 820 kg at 35
+and 100 km/h (from memory; the letter SS-50 had 839 kg at 36.3 and 100.4 km/h, a search's summary), and the slower test
+as the one that lost more: that is what this law says (the work counts most at low speed), and it gives the post a
+mass that such a post has, where the other pairing does not. Then 820 × 1.6 = W / 9.7 + 9.7 m and 820 × 1.0 = W /
+27.8 + 27.8 m give W = 11.3 kJ and m = 15 kg (the other pairing, 4 kJ and 42 kg). A fence's post here is 14 cm across
+(its radius as an obstacle, 0.07 m), the cedar post's section of 0.0155 m², and about 1.8 m long with its foot in the
+ground: 14 kg of wood at 500 kg/m³ (from memory). So `POST_WORK` is the cedar post's 11 kJ and `POST_MASS` 14 kg. For the rally car of 1180 kg at 20 m/s a post
 takes 830 N s, 0.70 m/s; at 10 m/s 1240 N s, 1.05 m/s; at 5 m/s 2270 N s, 1.9 m/s.
 
 The rails go with it: the picture leaves out a broken post and the rails on it, those to the next post and those from

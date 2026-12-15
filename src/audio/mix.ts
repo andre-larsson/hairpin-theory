@@ -14,7 +14,7 @@
 
 import type { RaceEvent } from '../game/race.ts';
 import { EARTH, type Environment } from '../sim/environment.ts';
-import { batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Seen } from '../sim/physics.ts';
+import { POST_HURT, batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Seen } from '../sim/physics.ts';
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
@@ -462,6 +462,8 @@ export function createMixer(): Mixer {
       let hit = 0, scrape = 0, shift = false, bang = 0;
       for (const e of events) {
         if (e.type === 'hit') { if (e.ground) scrape = Math.max(scrape, e.v); else hit = Math.max(hit, e.v); }
+        // a fence's post that breaks is heard as the hit it is to the car (physics.ts: breaks), however slow
+        else if (e.type === 'broke') hit = Math.max(hit, e.v * POST_HURT);
         else if (e.type === 'shift') shift = true;
         else if (e.type === 'note') calls.push(e.note.spoken);
         else if (e.type === 'reset') { wasAir = 0; fall = 0; }

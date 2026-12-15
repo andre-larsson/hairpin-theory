@@ -21,13 +21,17 @@ the battery's charge. `retry` is a road whose first layout crosses itself, so th
 `autopilot` (every stage) is a whole race, from the countdown to the result. `trouble` (north-cut) has the keys held
 through the countdown, shifts by hand, a reset by the driver, an off-road reset, a rolled reset, the wrong way, a car
 turned just short of the wrong way, a car stuck beside the road, both splits and the finish, with three resets'
-penalties in them (30 s since 2026-12-14, when a reset came to cost 10 s; 15 s before). A race has its events (count, go, note, split, reset, hit, shift, finish, done, and the two warnings), its
+penalties in them (30 s since 2026-12-14, when a reset came to cost 10 s; 15 s before). A race has its events (count, go, note, split, reset, hit, broke, shift, finish, done, and the two warnings), its
 standings, and a digest of the car and the race's numbers after every tick. The recording stops if a run or a race
 does not do what it is there for (the post is not hit, the resets are not the three kinds, and so on).
 `test/reference.test.ts` holds the simulation and the mesh builders (`src/render/mesh.ts`, `stage-mesh.ts`) to all of
 it but the races; `test/race.test.ts` holds `src/game/race.ts` to the races. History: until commit `9186033` the file
 was baked from Loose Gravel's own sources and race rules, run as they are, and this code reproduced it to the last
-bit; the first recording from this code was the same file to the byte, but for its description. Do not edit the file
+bit; the first recording from this code was the same file to the byte, but for its description. Recorded again
+twice on 2026-12-15: for the fields, villages and moor on the three (`stages.md`, Zones on the reference's three: the
+worlds' and meshes' digests, and the trouble race, which then ran into a fence's post), and for the fences' posts that
+give way (`driving.md`, Fences' posts that give way: the trouble race breaks two posts and reaches its splits as
+before the fields); every other race of it was the same to the last bit both times. Do not edit the file
 by hand. Record it again on purpose when a change is meant to change the driving, look at what changed in it, and say
 so in the commit.
 

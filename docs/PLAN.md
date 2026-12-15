@@ -186,8 +186,11 @@ were the decisions.
   - AX: where the zones lie on each of the three, forest in each first fifth, for the school's lessons.
   - AW: the car's lowest point by its wheels hanging at full length and its body's points; a car coming down onto a
     top lands on it, struck as a hit with the way out up; a house is never cleared; the heights are the models'.
-  - Z: a post holds below 3 m/s; one that breaks hurts the car as a hit at a quarter of the speed; nothing lies where
-    it stood; the posts broken stay broken over a reset and are whole in a run driven again.
+  - Z: a post holds below 3 m/s; one that breaks hurts the car as a hit at a quarter of the speed (POST_HURT); nothing
+    lies where it stood; the posts broken stay broken over a reset and are whole in a run driven again. What follows
+    from it, which the user may not expect: a driver who goes off by a field now breaks through the fence and ends up
+    in the field, where before the first post stopped the car and threw it back; six posts in a row cost the body
+    about what one did before. In `tools/drive.ts` four of the keys driver's five runs that changed came out worse.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 

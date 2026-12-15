@@ -1145,12 +1145,13 @@ function land(c: Car, px: number, py: number, pz: number, pen: number, harm: num
 // posts alone. A post struck faster than POST_HOLDS breaks: it is gone for the rest of the car's run (Car.broken), and
 // it takes from the car, along the way out of it, what breaking it and throwing it take, J = POST_WORK / v + POST_MASS v
 // (the work to break it spent over the way the car goes, and the momentum of the post, thrown at the car's speed), and
-// never more than stops the car there. The numbers: an FHWA eligibility letter on a single cedar post, unmodified, as a
-// search's summary of 2026-12-15 gives it, measured an 820 kg car's change of speed at 1.6 and 1.0 m/s (NCHRP 350's
-// tests at 35 and 100 km/h, from memory; which speed gave which, taken as the slower the more), and J = 820 Δv at 9.7
-// and 27.8 m/s gives POST_WORK 11 kJ and POST_MASS 15 kg; a fence's post here is 14 cm across and 1.8 m long with its
-// foot in the ground, 14 kg of wood at 500 kg/m³ (from memory), so its mass is taken as that and the work as the cedar
-// post's. POST_HOLDS and POST_HURT are chosen: a car slower than 3 m/s is stopped by a post as by a tree, and a post
+// never more than stops the car there. The numbers: FHWA's eligibility letter SS-46, a single western red cedar post of
+// 102 by 152 mm, unmodified, struck by a bogie in weak soil (search summaries of 2026-12-15), measured the change of
+// speed at 1.6 and 1.0 m/s; the bogie taken as NCHRP 350's 820 kg at 35 and 100 km/h (from memory; SS-50's was 839 kg at
+// 36.3 and 100.4), the slower giving the more, as this law has it (the work counts most at low speed), and J = 820 Δv
+// at 9.7 and 27.8 m/s gives POST_WORK 11 kJ and POST_MASS 15 kg, the mass of such a post (the other pairing would need
+// 42 kg). A fence's post here is 14 cm across, the cedar post's section, and 1.8 m long with its foot in the ground, 14
+// kg of wood at 500 kg/m³ (from memory): so the work is the cedar post's, and the mass its own. POST_HOLDS and POST_HURT are chosen: a car slower than 3 m/s is stopped by a post as by a tree, and a post
 // that breaks hurts the car as a hit at a quarter of the speed it came at (at 20 m/s as a hit at 5).
 export const POST_HOLDS = 3, POST_WORK = 11000, POST_MASS = 14, POST_HURT = 0.25;
 
