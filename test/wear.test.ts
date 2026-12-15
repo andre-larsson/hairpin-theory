@@ -8,7 +8,7 @@ import { COURSES } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, RUBBER_MARGIN, TYRE_MATERIALS, TYRE_WEAR, setUpFor, tyreMaterialOf, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import type { MeshData } from '../src/render/mesh.ts';
-import { buildWheel } from '../src/render/models.ts';
+import { buildWheel } from '../src/render/car-body.ts';
 import { L } from '../src/render/theme.ts';
 import { statusOf, WORN_SHOWN } from '../src/ui/hud.ts';
 import { PAD, launch, makePad, padCar, padVehicle, step } from './pad.ts';

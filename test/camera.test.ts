@@ -6,7 +6,7 @@ import { EARTH } from '../src/sim/environment.ts';
 import { makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/stage.ts';
 import type { Vec3 } from '../src/sim/util.ts';
-import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
+import { ELECTRIC, RALLY_CAR, CARS } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { AHEAD, ARM, CALM_ARM, armShare, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, mountAt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, sway, swayAlong, turned, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
@@ -148,7 +148,7 @@ test('the keys, the stick and the mouse say where to look', () => {
 
 test('the cabin is inside the body, and nothing of it is at the driver\'s eye', () => {
   const eye: Vec3 = [SEAT[0], SEAT[1], SEAT[2]], near = shot(carAt(300), 'cockpit').near;
-  for (const v of VEHICLES) {
+  for (const v of CARS) {
     const cabin = buildCockpit(v), at = positions(cabin);
     assert.ok(cabin.nv > 500 && cabin.ni % 3 === 0);
     for (const p of at) assert.ok(Math.abs(p[0]) <= 0.78 && p[1] + CG >= 0.27 && p[1] + CG <= 1.36 && p[2] >= -0.83 && p[2] <= 1.73, `${v.id}: ${p}`);      // the panels, and half a tube of the cage

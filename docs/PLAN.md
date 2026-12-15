@@ -64,6 +64,8 @@ until the user asks for more.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
+- Chosen without the user on 2026-12-15, in the cars' look (`docs/notes/cars-and-worlds.md`): what kind of car each is
+  drawn as, its second colours, the Moon rover open with its crew in suits, and the fan car's card from behind.
 - Chosen without the user on 2026-12-15, in the portal track (`docs/notes/portals.md`): its name, WORLD LINE; the courses,
   their order and how much of each is driven; 10 s for a missed portal; the speed that the co-driver calls; the menu's
   picture of the next stage in the portal; the lime flash; the tile's place, last on the home.
@@ -106,7 +108,8 @@ until the user asks for more.
     rover is 900 kg with the electric car's pack (one kept warm did not make it quicker there, and the driver with
     keys left the road more often) and no kit; the Titan rover has 0.57 of the drag, a warm pack, wheels 1 m across
     and the kit, 1350 kg (lighter or with more power it left the road two to five times as often); the high-gravity
-    car for LHS 1140 b has heavier discs and 60 kWh. Each one's look is the electric car's body in its colour. The
+    car for LHS 1140 b has heavier discs and 60 kWh. Each one's look was the electric car's body in its colour until each car got a
+    body of its own (2026-12-15, `docs/notes/cars-and-worlds.md`, The cars' look). The
     counts of resets behind these choices are one run of each stage, and one run can turn on a single hit.
   - BA: a tread wears by the work of its sliding (the energy law of rubber's abrasion) and loses grip as the square of
     its wear (a gravel tyre 15% at its bars, snow 25%, tarmac 5%, chosen); a set lasts about 110 km of stages driven

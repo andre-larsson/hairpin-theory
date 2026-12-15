@@ -3,19 +3,24 @@
 // and the drops of rain on the screen. The soft shadow is the sky that the car hides from the ground under it, so it is
 // as dark as the sky's share of the light: none on the Moon. (The sun's shadow is the depth map's.) The wiper sweeps in
 // the rain and is parked when it is dry (glass.ts). A ghost is the body, the parked wiper and the wheels alone, seen
-// through.
+// through. What each car's body is and what moves on it is in car-body.ts: the fan car's rotors turn, a rover's arms,
+// springs and fenders follow its wheels, and the Moon rover, which is open, has no glass, no wiper and no shell, and
+// shows its crew, its steering wheel and its dials from outside too.
 
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
 import { FLAT_DROP, type Seen } from '../sim/physics.ts';
 import { groundAt, type Ground } from '../sim/stage.ts';
-import { clamp, type Quat, type Vec3 } from '../sim/util.ts';
+import { TAU, clamp, type Quat, type Vec3 } from '../sim/util.ts';
 import type { TyreMaterial, Vehicle } from '../sim/vehicle.ts';
 import { NO_SHADOW_LAYER, dropGeometry, dropMaterial, glassMaterial, meshGeometry, worldMaterial, type World } from './gl.ts';
 import { PAINT_GLOSS } from './brdf.ts';
 import { OUTER, SCREEN, WIPER, dropQuads, onScreen, wiperAngle } from './glass.ts';
+import {
+  ARM_AT, FANS, FAN_TURN, SPRING_AT, buildArm, buildBrakeGlow, buildCarBody, buildCrew, buildFan, buildFender, buildStrut, buildWheel, exhaustOf, isOpen, onArms,
+} from './car-body.ts';
 import type { MeshData } from './mesh.ts';
 import {
-  CG, DIALS, DIAL_SPEED, EXHAUST, FLAME, PANEL_AT, PANEL_LEAN, SEGMENTS, WHEEL_HUB, WHEEL_LEAN, buildBrakeGlow, buildFlame, flameSize, buildCarBody, buildCockpit, buildDials, buildGlass, buildNeedle, buildSegments, buildSteeringWheel, buildWheel,
+  CG, DIALS, DIAL_SPEED, FLAME, PANEL_AT, PANEL_LEAN, SEGMENTS, WHEEL_HUB, WHEEL_LEAN, buildFlame, flameSize, buildCockpit, buildDials, buildGlass, buildNeedle, buildSegments, buildSteeringWheel,
   buildWiper, gearSign, needleAngle,
 } from './models.ts';
 import { L } from './theme.ts';
@@ -66,6 +71,23 @@ function wiperHolder(wiper: Object3D): Group {
   return holder;
 }
 
+/** What hangs between a rover's frame and its wheels, made by `part`: an arm, a spring and a fender for each. `place`
+ *  puts wheel i's with its hub at x, y, z of the body and turned by `steer`. Nothing for a car whose wheels are under it. */
+function wheelGear(vehicle: Vehicle, part: (d: MeshData) => Mesh): (i: number, x: number, y: number, z: number, steer: number) => void {
+  if (!onArms(vehicle)) return () => {};
+  const four = (d: MeshData): Mesh[] => { const first = part(d); return [first, ...[1, 2, 3].map(() => { const m = first.clone(); first.parent!.add(m); return m; })]; };
+  const arms = four(buildArm()), struts = four(buildStrut()), fenders = four(buildFender(vehicle));
+  const reach = (m: Mesh, from: readonly [number, number], x: number, y: number, z: number): void => {
+    const side = Math.sign(x), dx = x - side * from[0], dy = y - (from[1] - CG);
+    m.position.set(side * from[0], from[1] - CG, z); m.rotation.z = Math.atan2(dy, dx); m.scale.x = Math.hypot(dx, dy);
+  };
+  return (i, x, y, z, steer) => {
+    const inner = x - Math.sign(x) * 0.1;      // to the hub's inside
+    reach(arms[i]!, ARM_AT, inner, y, z); reach(struts[i]!, SPRING_AT, inner, y + 0.03, z);
+    fenders[i]!.position.set(x, y, z); fenders[i]!.rotation.y = steer;
+  };
+}
+
 /** `skyShare`: the share of the light on level ground that comes from the sky, not the sun's beam. `rain`: it rains
  *  on the car, so the wiper sweeps and drops stand on the screen. */
 export function createCarView(vehicle: Vehicle, world: World, skyShare: number, rain: boolean, tyres: TyreMaterial['id'] = 'rubber'): CarView {
@@ -73,16 +95,22 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   const keep = <T extends BufferGeometry | Material>(o: T): T => { owned.push(o); return o; };
   body.add(new Mesh(keep(meshGeometry(buildCarBody(vehicle))), keep(worldMaterial(world, { gloss: PAINT_GLOSS }))));
   const lit = (k: number, dry = false): Material => keep(worldMaterial(world, { amb: new Vector3(k, k, k), sunCol: new Vector3(0, 0, 0), dry }));
-  const glow = new Mesh(keep(meshGeometry(buildBrakeGlow())), lit(1.5));
+  const glow = new Mesh(keep(meshGeometry(buildBrakeGlow(vehicle))), lit(1.5));
   glow.layers.set(NO_SHADOW_LAYER); body.add(glow);
+  const open = isOpen(vehicle), pipe = exhaustOf(vehicle);
   // anti-lag's flame at the pipe, lit by itself and laid over what is behind it
   const flame = new Mesh(keep(meshGeometry(buildFlame())), keep(worldMaterial(world, { amb: new Vector3(2.5, 2.5, 2.5), sunCol: new Vector3(0, 0, 0), blend: true })));
-  flame.layers.set(NO_SHADOW_LAYER); flame.position.set(EXHAUST[0], EXHAUST[1] - CG, EXHAUST[2]); flame.visible = false; body.add(flame);
+  flame.layers.set(NO_SHADOW_LAYER); if (pipe) flame.position.set(pipe[0], pipe[1] - CG, pipe[2]); flame.visible = false; body.add(flame);
   let bangAt = -1e9, bangPower = 0;
   const wheelG = keep(meshGeometry(buildWheel(vehicle, tyres))), wheelM = keep(worldMaterial(world));      // one of each, for the four wheels
   const wheels = [0, 1, 2, 3].map(() => { const w = new Mesh(wheelG, wheelM); w.rotation.order = 'YXZ'; body.add(w); return w; });
+  const onBody = (d: MeshData): Mesh => { const m = new Mesh(keep(meshGeometry(d)), wheelM); body.add(m); return m; };
+  const gear = wheelGear(vehicle, onBody);
+  const rotorG = vehicle.fan ? keep(meshGeometry(buildFan())) : null;
+  const rotors = rotorG ? FANS.map(at => { const m = new Mesh(rotorG, wheelM); m.position.set(at[0], at[1] - CG, at[2]); body.add(m); return m; }) : [];
+  const crew = open ? onBody(buildCrew()) : null;
   const wiper = new Mesh(keep(meshGeometry(buildWiper())), wheelM);
-  wiper.rotation.z = WIPER.park; body.add(wiperHolder(wiper));
+  wiper.rotation.z = WIPER.park; if (!open) body.add(wiperHolder(wiper));
   group.add(body);
 
   // the cabin, drawn only from the seat: it casts no shadow of its own, and it is lit by the sky alone. Until
@@ -92,8 +120,8 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   // and glossy by how far it faced up in the world, which changed as the car pitched and rolled
   const cabin = new Group(), plain = keep(worldMaterial(world, { dry: true, sunCol: new Vector3(0, 0, 0) }));
   const inCabin = (d: MeshData, m: Material, to: Group = cabin): Mesh => { const o = new Mesh(keep(meshGeometry(d)), m); o.layers.set(NO_SHADOW_LAYER); to.add(o); return o; };
-  inCabin(buildCockpit(vehicle), plain);
-  const steering = inCabin(buildSteeringWheel(), plain);
+  if (!open) inCabin(buildCockpit(vehicle), plain);
+  const steering = inCabin(buildSteeringWheel(), open ? wheelM : plain);      // in the open the sun lights it
   steering.position.set(WHEEL_HUB[0], WHEEL_HUB[1] - CG, WHEEL_HUB[2]); steering.rotation.order = 'XYZ';
   // the instruments are lit by themselves, so that they read at night
   const panel = new Group(), dialM = lit(0.9, true), electric = vehicle.powertrain === 'electric';
@@ -106,14 +134,14 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   // the glass, over everything else: what it lets through, then what it adds (gl.ts: glassMaterial); and before it the
   // drops on the screen's outside, in the rain
   const glassG = keep(meshGeometry(buildGlass())), toCar = new Matrix4(), lift = new Matrix4().makeTranslation(0, CG, 0);
-  (['through', 'added'] as const).forEach((pass, i) => {
+  if (!open) (['through', 'added'] as const).forEach((pass, i) => {
     const m = new Mesh(glassG, keep(glassMaterial(world, pass, toCar)));
     m.layers.set(NO_SHADOW_LAYER); m.renderOrder = 10 + i; cabin.add(m);
   });
   const dropAt = new Float32Array(MOST_DROPS * 12), drops = new Float32Array(MOST_DROPS * 3), dropG = keep(dropGeometry(dropAt));
   const dropMesh = new Mesh(dropG, keep(dropMaterial(world)));
-  dropMesh.layers.set(NO_SHADOW_LAYER); dropMesh.renderOrder = 9; dropMesh.frustumCulled = false; dropMesh.visible = rain; cabin.add(dropMesh);
-  cabin.visible = false; body.add(cabin);
+  dropMesh.layers.set(NO_SHADOW_LAYER); dropMesh.renderOrder = 9; dropMesh.frustumCulled = false; dropMesh.visible = rain && !open; cabin.add(dropMesh);
+  cabin.visible = open; body.add(cabin);
 
   // the shadow: nine points laid on the ground, darker the nearer the car is to it
   const sg = keep(new BufferGeometry()), pos = new Float32Array(27), col = new Uint8Array(36), uv = new Float32Array(18), nrm = new Int8Array(27), misc = new Uint8Array(36), idx: number[] = [];
@@ -138,19 +166,23 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
       glow.visible = brake;
       if (bang > 0) { bangAt = time; bangPower = bang; }
       const fire = flameSize(time - bangAt, bangPower);
-      flame.visible = fire > 0;
+      flame.visible = fire > 0 && !!pipe;
       if (fire > 0) flame.scale.set(FLAME.wide * (0.5 + 0.5 * fire), FLAME.wide * (0.5 + 0.5 * fire), FLAME.long * fire);
       if (rain) wiper.rotation.z = wiperAngle(time);
+      for (const [i, m] of rotors.entries()) m.rotation.z = (i ? 1 : -1) * (time * FAN_TURN % TAU);      // against each other
+      if (crew) crew.visible = !inside;
       car.wheel.forEach((w, i) => {
         const m = wheels[i]!;
         m.position.set(w.lx, sp.top - (w.free - w.comp), w.lz);
-        m.rotation.set(-w.angle, w.front ? -car.steerAngle : -car.parts.rearToe[i - 2]!, 0);
+        const turn = w.front ? -car.steerAngle : -car.parts.rearToe[i - 2]!;
+        m.rotation.set(-w.angle, turn, 0);
+        gear(i, w.lx, m.position.y, w.lz, turn);
         // a flat tyre: the wheel on its rim, as much smaller as its corner sits lower
         const r = 1 - FLAT_DROP * car.parts.flat[i]! / sp.R;
         m.scale.set(1, r, r);
       });
-      cabin.visible = inside;
-      if (inside) {
+      cabin.visible = inside || open;
+      if (cabin.visible) {
         // the wheel faces the driver, so a turn to the right is clockwise to the eye: against its own axis
         steering.rotation.set(-WHEEL_LEAN, 0, -clamp(car.steer, -1, 1) * STEERING_TURN);
         needles[0]!.rotation.z = needleAngle(Math.abs(car.rpm) / revsMost);
@@ -158,7 +190,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
         const on = SEGMENTS[gearSign(car.gear, electric)] ?? '';
         segments.forEach((s, i) => { s.visible = on.includes('abcdefg'[i]!); });
         body.updateMatrix(); toCar.copy(body.matrix).invert().premultiply(lift);      // the group stands at the world's origin
-        if (rain) {
+        if (rain && !open) {
           // each drop a square on the glass's outside, as wide as the drop (glass.ts)
           const n = dropQuads(time, drops, OUTER + DROP_LIFT, CG, dropAt);
           dropG.setDrawRange(0, n * 6); dropG.getAttribute('position').needsUpdate = true;
@@ -187,8 +219,10 @@ export function createGhostView(vehicle: Vehicle, world: World, tyres: TyreMater
   const through = keep(worldMaterial(world, { blend: true }));
   const part = (d: MeshData): Mesh => { const m = new Mesh(keep(meshGeometry(seenThrough(d, GHOST_ALPHA))), through); m.layers.set(NO_SHADOW_LAYER); m.renderOrder = 4; group.add(m); return m; };
   part(buildCarBody(vehicle));
-  const wiper = part(buildWiper());
-  wiper.rotation.z = WIPER.park; group.add(wiperHolder(wiper));
+  if (isOpen(vehicle)) part(buildCrew());
+  else { const wiper = part(buildWiper()); wiper.rotation.z = WIPER.park; group.add(wiperHolder(wiper)); }
+  if (vehicle.fan) for (const at of FANS) part(buildFan()).position.set(at[0], at[1] - CG, at[2]);
+  const gear = wheelGear(vehicle, part);
   const wheel = buildWheel(vehicle, tyres), wheels = [0, 1, 2, 3].map(() => part(wheel));
   group.visible = false;
   return {
@@ -197,7 +231,7 @@ export function createGhostView(vehicle: Vehicle, world: World, tyres: TyreMater
       group.visible = !!at;
       if (!at) return;
       group.position.set(at.pos[0], at.pos[1], at.pos[2]); group.quaternion.set(at.q[0], at.q[1], at.q[2], at.q[3]);
-      like.wheel.forEach((w, i) => wheels[i]!.position.set(w.lx, like.spec.top - (w.free - w.rest), w.lz));
+      like.wheel.forEach((w, i) => { const y = like.spec.top - (w.free - w.rest); wheels[i]!.position.set(w.lx, y, w.lz); gear(i, w.lx, y, w.lz, 0); });
     },
     dispose() { for (const o of owned) o.dispose(); },
   };

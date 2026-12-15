@@ -86,7 +86,7 @@ torque curve as one) and each of `ELECTRIC`'s changes one of six short runs on g
 changes the first and not the second; the snow and tarmac setups and tyres are not in that test. The heat numbers
 (each disc's seven, and the motors' heat and efficiency) change only the temperatures in those six runs;
 `test/heat.test.ts` holds them. The body on screen is one shape for every car, with the wheels where the vehicle has
-them and its own paint (`PAINT` in `models.ts`). `FAN_CAR` (since 2026-12-15, AZ of `docs/PLAN.md`): the electric car
+them and its own paint (`LOOKS` in `car-body.ts`). `FAN_CAR` (since 2026-12-15, AZ of `docs/PLAN.md`): the electric car
 with two fans and skirts that press it down whatever its speed, wherever there is air, and its springs, dampers, brakes,
 differentials and tyres made for that load (`driving.md`, The fan car); it is the fifth car, so on the Moon and on
 Mars, where an engine cannot run, two cars do.
@@ -310,9 +310,50 @@ CUT scrapes the floor of either car (the electric car's damage 0.0037).
 car's rest at its ride height on each surface of its world, a sprint driven on each one's world with no reset, and the
 high-gravity car's brakes under their fade on COL DESCENT where the electric car's pass it. With a rover offered on
 every Moon, the kit fitted to the Moon rover, the high-gravity car's discs the electric car's or the Titan rover's
-pack the electric car's, a test failed. The cars' look is the electric car's body (`models.ts`); the Titan rover is not
-drawn lower for its drag. Not done: the Roving Vehicle steered its rear wheels too (from memory), and its wheels were
+pack the electric car's, a test failed. Their look: The cars' look, below. Not done: the Roving Vehicle steered its rear wheels too (from memory), and its wheels were
 of wire mesh (BA).
+
+## The cars' look
+
+Since 2026-12-15, as the user asked ("make the different types of vehicles also look more different. Maybe make the
+rally rover look more like a rover ..., showing the fan in the fan car"). Before, all nine were one body in nine
+colours. `src/render/car-body.ts` has each car's own (`LOOKS`: its outline, arches, lamps, tyres and colours; `DRESS`:
+what is laid on it). It is look alone: the hull, the masses and the drag are as they were, the reference is unchanged
+and `BEST_VERSION` stays.
+
+- Four-wheel drive: a hatch with boxed-out arches, four yellow lamps, a roof scoop and vents. Rear-wheel drive: a
+  saloon of the 1970s, with a black bonnet, round lamps, bright bumpers and gold wheels. Front-wheel drive: a small
+  hatch, short at both ends, with a white roof and upright lamps. Electric: no grille, a strip of light at each end,
+  covered wheels. All chosen, after no one car.
+- The fan car: a wedge in front, skirts to the ground, and on a slab of a tail two fans 0.55 m across that turn. The
+  Chaparral 2J had two fans at its rear and skirts (a search's summary, 2026-12-15, which gave 17 in, 0.43 m, from a
+  forum alone); the size here is what the tail has room for. They turn by the picture's clock at 9 rad/s, slowed to
+  what a picture can show, and do not stop when the battery is empty. Its card shows it from behind.
+- The Moon rover: open, two seats in a cage on a frame, the crew in suits, with no glass and no wiper. The Apollo
+  rover was so, with woven wheels, fenders against the dust and a dish on a mast in front (the same summary); the
+  rovers that NASA chose for Artemis in 2024 are for a crew in suits too (from memory). The cage is a rally car's, and
+  the dish is behind, clear of the driver's look: chosen. In the cockpit camera the driver sits in the open, and the
+  sun lights the wheel.
+- The Mars rover: a closed cabin that holds its air, high on a frame, as the pressurised rovers that are planned. Its
+  radiators are on its sides, where a drawing of Toyota's Lunar Cruiser has one (a summary); the camera's head on a mast
+  is Perseverance's idea; the solar deck, the stores and the spare wheel are chosen. The simulation knows none of them.
+- The Titan rover: a closed body drawn out to a drop, fairings over its wheels and two fins, for an air 4.5 times as
+  dense as Earth's. The high-gravity car: a bar at the nose, a cage outside, wide arches and tyres, a nose open for its
+  brakes' air.
+- What moves: a rover's arms, springs and fenders follow each wheel (`wheelGear` in `car-view.ts`), and the front
+  fenders steer with it. The ghost has them at rest, and its fans stand still.
+
+Looked at in headless Chrome on 2026-12-15: every car from the front and the rear quarter, from the cockpit and the
+bonnet, and at night from behind; in rain two on Earth; the ghost of three, put beside the car by a change made for the
+picture and taken out again; six driven by the autopilot. `test/car-body.test.ts` holds that no two outlines are alike
+with no paint, that each stays near the hull, that the lamps, the wheels and the fans are in sight, and that only a car
+with an engine has a pipe. With the saloon's tyres as narrow as at first, or the Mars rover's lamps behind its stores, a
+test failed.
+
+Limits: the eight closed cars share one cabin, its windows and its dashboard (`glass.ts`: `GREENHOUSE`). The Titan
+rover's front fairings hide some of the road's sides from its cockpit. The Moon rover has no roof, so on the portal
+track rain would fall past its driver, but streaks are left out where a cabin would be; not looked at. The sound in its
+cockpit is a closed car's. Not seen on a real graphics card, nor the springs at work over a jump.
 
 ## A stage, a world and a car of the driver's own
 

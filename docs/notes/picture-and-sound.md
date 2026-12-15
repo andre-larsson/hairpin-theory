@@ -326,7 +326,7 @@ picture before and after, was not looked into.
 ## Anti-lag's flame
 
 Since 2026-12-12 (the playtest's O): each bang of anti-lag (`bangs.ts`; `driving.md`, Anti-lag) shows as a flame out
-of the exhaust's pipe at the back on the right (`EXHAUST`, `buildFlame`, `FLAME` and `flameSize` in `models.ts`;
+of the exhaust's pipe at the back on the right (`exhaustOf` in `car-body.ts`; `buildFlame`, `FLAME` and `flameSize` in `models.ts`;
 `car-view.ts`): two blades crossed, an orange sheath round a yellow core, and across them at the pipe a glow that faces
 back (from behind the blades are seen edge on), lit by itself and laid over what is behind it, out along the car's back, at full strength 0.75 m long and gone 0.08 s after the bang, as big as the bang (all
 chosen; a flash, as such flames are seen on film, from memory). The page hands the view the strongest bang of each

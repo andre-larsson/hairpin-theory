@@ -7,12 +7,13 @@ import { EARTH } from '../src/sim/environment.ts';
 import { makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { STAGES } from '../src/sim/stage.ts';
 import type { Vec3 } from '../src/sim/util.ts';
-import { RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
+import { RALLY_CAR, CARS } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { AHEAD, SEAT, createChaser } from '../src/render/camera.ts';
 import { BAND, DROPS, FILM, GLASS, OUTER, WIPER, crossesCabin, dropOf, dropQuads, dropsAt, onScreen, letThrough, pane, wiperAngle } from '../src/render/glass.ts';
 import type { MeshData } from '../src/render/mesh.ts';
-import { CG, buildCarBody, buildCockpit, buildGlass } from '../src/render/models.ts';
+import { buildCarBody, isOpen } from '../src/render/car-body.ts';
+import { CG, buildCockpit, buildGlass } from '../src/render/models.ts';
 import { DROP_FALL, SHUTTER, createRain, stepRain } from '../src/render/rain.ts';
 import { L } from '../src/render/theme.ts';
 
@@ -54,7 +55,7 @@ test('a pane in each opening of the cabin\'s shell, facing the driver, just insi
   const glass = panes();
   assert.equal(glass.length, 6);
   assert.equal(glass.filter(p => p.screen).length, 1, 'one screen, with the band');
-  for (const v of VEHICLES) {
+  for (const v of CARS.filter(v => !isOpen(v))) {
     const shell = vertices(buildCockpit(v)), body = vertices(buildCarBody(v)).filter(p => p.layer === L.GLASS);
     const shellTris: Vec3[][] = [];
     for (let i = 0; i < shell.length; i += 3) shellTris.push([shell[i]!.at, shell[i + 1]!.at, shell[i + 2]!.at]);

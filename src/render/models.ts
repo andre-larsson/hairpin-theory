@@ -1,157 +1,29 @@
-// Low-polygon models, built in code: the car, its cabin, its glass, its wiper and its wheels, trees, rocks and ground
-// cover.
+// Low-polygon models, built in code: the car's cabin, its glass and its wiper, trees, rocks, ground cover, buildings and
+// camps. The cars' bodies and their wheels are in car-body.ts.
 
 import { TAU, lerp, rng, smooth, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
 import type { BaseKind, BuildingKind, LifeKind } from '../sim/stage.ts';
-import type { TyreMaterial, Vehicle } from '../sim/vehicle.ts';
+import type { Vehicle } from '../sim/vehicle.ts';
 import { BASE_SPREAD, BUILDING, FOUNDATION } from '../sim/world.ts';
-import { GREENHOUSE, OPENINGS, OUTER, PANELS, PANES, WIPER, panelAt } from './glass.ts';
+import { GREENHOUSE, OPENINGS, PANELS, PANES, WIPER, panelAt } from './glass.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
-// The paint of each vehicle, by its id. One that is not here is lime.
-const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88], fan: [0.82, 0.16, 0.22], 'moon-rover': [0.86, 0.7, 0.32], 'mars-rover': [0.92, 0.92, 0.9], 'titan-rover': [0.6, 0.82, 0.9], 'high-g': [0.16, 0.42, 0.3] };      // lime, an old white, rust orange, sky blue, red, foil gold, white, ice blue and deep green
 /** Model heights are from the ground; the car's origin is its centre of mass. */
 export const CG = 0.5;
-type UV = [u: number, v: number];
+export type UV = [u: number, v: number];
 
 // A quad whose winding is chosen so that it faces `dir`.
-function quadF(mb: MeshB, a: Vec3, b: Vec3, c: Vec3, d: Vec3, dir: Vec3, u0?: number, v0?: number, u1?: number, v1?: number, shade?: number): void {
+export function quadF(mb: MeshB, a: Vec3, b: Vec3, c: Vec3, d: Vec3, dir: Vec3, u0?: number, v0?: number, u1?: number, v1?: number, shade?: number): void {
   if (u0 == null) { u0 = 0; v0 = 0; u1 = 1; v1 = 1; }
   const n = vcross(vsub(c, a), vsub(d, b));
   if (vdot(n, dir) >= 0) mb.quad(a, b, c, d, u0, v0, u1, v1, shade); else mb.quad(b, a, d, c, u1, v0, u0, v1, shade);
 }
-function triF(mb: MeshB, a: Vec3, b: Vec3, c: Vec3, dir: Vec3, ta: UV, tb: UV, tc: UV, shade?: number): void {
+export function triF(mb: MeshB, a: Vec3, b: Vec3, c: Vec3, dir: Vec3, ta: UV, tb: UV, tc: UV, shade?: number): void {
   if (vdot(vcross(vsub(b, a), vsub(c, a)), dir) >= 0) mb.tri(a, b, c, ta, tb, tc, shade); else mb.tri(a, c, b, ta, tc, tb, shade);
 }
-function shiftMesh(mb: MeshB, dx: number, dy: number, dz: number): MeshB { for (let i = 0; i < mb.n; i++) { mb.f[i * 8]! += dx; mb.f[i * 8 + 1]! += dy; mb.f[i * 8 + 2]! += dz; } return mb; }
+export function shiftMesh(mb: MeshB, dx: number, dy: number, dz: number): MeshB { for (let i = 0; i < mb.n; i++) { mb.f[i * 8]! += dx; mb.f[i * 8 + 1]! += dy; mb.f[i * 8 + 2]! += dz; } return mb; }
 
-export function buildCarBody(car: Vehicle): MeshData {
-  const mb = new MeshB(4096), C = PAINT[car.id] ?? PAINT['rally-car']!;
-  const paint = (k?: number): void => { mb.layer = L.PAINT; mb.col = k ? [C[0] * k, C[1] * k, C[2] * k] : C; };
-  const flat = (r: number, g?: number, b?: number): void => { mb.layer = L.WHITE; mb.col = [r, g == null ? r * 1.04 : g, b == null ? r * 1.1 : b]; };
-  const glass = (): void => { mb.layer = L.GLASS; mb.col = [1, 1, 1]; };
-  // greenhouse corners (right side): windscreen base and top, roof rear, hatch base (glass.ts)
-  const { A, D, E, B } = GREENHOUSE;
-  const HW = 0.79, zN = -1.9, zC = A[2], zH = B[2], zT = 1.9, yN = 0.7, yC = A[1], yH = B[1], yT = 0.86, yB = 0.3, yM = 0.42;
-  const mud: Vec3 = [C[0] * 0.5 + 0.1, C[1] * 0.48 + 0.1, C[2] * 0.5 + 0.08];
-  const mx = (p: Vec3): Vec3 => [-p[0], p[1], p[2]];
-  // a pane of glass set into a painted quad p00, p10, p11, p01 (s runs p00 -> p10, t runs p00 -> p01), OUTER out of
-  // the cabin's shell, seen from outside: the cabin has its own (buildGlass)
-  const pane = (p: readonly Vec3[], o: { readonly s: readonly number[]; readonly t: readonly number[] }, dir: Vec3): void => {
-    const n = vnorm(vcross(vsub(p[1]!, p[0]!), vsub(p[3]!, p[0]!))), off = vscale(vdot(n, dir) < 0 ? vscale(n, -1) : n, OUTER);
-    const P = (s: number, t: number): Vec3 => vadd(panelAt(p, s, t), off), [s0, s1] = o.s as [number, number], [t0, t1] = o.t as [number, number];
-    glass(); quadF(mb, P(s0, t0), P(s1, t0), P(s1, t1), P(s0, t1), dir, 0, 1, 1, 0);
-  };
-
-  for (const m of [false, true]) {
-    mb.mirror = m;
-    const X: Vec3 = [1, 0, 0];
-    // lower body side, with a dirty band along the sill
-    paint();
-    quadF(mb, [HW, yM, zC], [HW, yM, zN], [HW, yN, zN], [HW, yC, zC], X, 0, 0, 1, 0.4);
-    quadF(mb, [HW, yM, zH], [HW, yM, zC], [HW, yC, zC], [HW, yH, zH], X, 0, 0, 2, 0.4);
-    quadF(mb, [HW, yM, zT], [HW, yM, zH], [HW, yH, zH], [HW, yT, zT], X, 0, 0, 0.3, 0.4);
-    mb.layer = L.PAINT; mb.col = mud;
-    quadF(mb, [HW, yB, zT], [HW, yB, zN], [HW, yM, zN], [HW, yM, zT], X, 0, 0, 3, 0.2);
-    // the shoulder: from the top of the side in to the foot of the greenhouse, which stands 4 cm inside it (without it
-    // the ground showed through the car along its waist: the user's picture of 2026-12-11)
-    quadF(mb, A, [HW, yC, zC], [HW, yH, zH], B, [0, 1, 0], 0, 0, 2, 0.1);
-    // greenhouse side and its two windows
-    paint(0.97);
-    quadF(mb, B, A, D, E, X, 0, 0, 2, 0.5);
-    pane(PANELS.side, OPENINGS.front, X);
-    pane(PANELS.side, OPENINGS.rear, X);
-    // wheel arches: a dark opening and a square flare
-    for (const zw of [-car.a, car.b]) {
-      flat(0.04);
-      quadF(mb, [HW + 0.004, 0.2, zw + 0.4], [HW + 0.004, 0.2, zw - 0.4], [HW + 0.004, 0.66, zw - 0.4], [HW + 0.004, 0.66, zw + 0.4], X);
-      paint(0.94);
-      mb.box(HW, 0.66, zw - 0.47, HW + 0.065, 0.725, zw + 0.47, 0, 'l');
-      mb.box(HW, 0.36, zw - 0.47, HW + 0.065, 0.66, zw - 0.4, 0, 'l');
-      mb.box(HW, 0.36, zw + 0.4, HW + 0.065, 0.66, zw + 0.47, 0, 'l');
-      flat(0.13); mb.box(0.63, 0.12, zw + 0.36, 0.84, 0.34, zw + 0.38, 0);                  // mud flap
-    }
-    flat(0.09); mb.box(HW - 0.02, 0.87, -0.74, HW + 0.13, 0.96, -0.66, 0, 'l');             // mirror
-    flat(0.08); mb.box(0.42, 1.34, 1.0, 0.47, 1.395, 1.1, 0, 'u');                          // spoiler stay
-    // tail lamp cluster (the lit lamps are a separate mesh: buildBrakeGlow)
-    mb.layer = L.GRILLE; mb.col = [1, 1, 1];
-    quadF(mb, [0.34, 0.5, zT], [HW, 0.5, zT], [HW, yT, zT], [0.34, yT, zT], [0, 0, 1], 0.7, 0.98, 0.97, 0.53);
-  }
-  mb.mirror = false;
-  const UP: Vec3 = [0, 1, 0], FR: Vec3 = [0, 0, -1], BK: Vec3 = [0, 0, 1];
-  paint();
-  quadF(mb, [-HW, yC, zC], [HW, yC, zC], [HW, yN, zN], [-HW, yN, zN], UP, 0, 0, 1, 1);                  // bonnet
-  quadF(mb, [-HW, yT, zT], [HW, yT, zT], [HW, yH, zH], [-HW, yH, zH], UP, 0, 0, 1, 0.3);                // tail deck
-  quadF(mb, mx(E), E, D, mx(D), UP, 0, 0, 1, 1);                                                        // roof
-  quadF(mb, [-0.34, 0.5, zT], [0.34, 0.5, zT], [0.34, yT, zT], [-0.34, yT, zT], BK, 0, 0, 1, 0.4);      // panel between the lamps
-  paint(0.98);
-  quadF(mb, A, mx(A), mx(D), D, [0, 0.5, -1], 0, 0, 1, 1);                                              // windscreen frame
-  pane(PANELS.screen, OPENINGS.screen, [0, 0.5, -1]);
-  quadF(mb, mx(B), B, E, mx(E), [0, 0.5, 1], 0, 0, 1, 1);                                               // hatch
-  pane(PANELS.hatch, OPENINGS.hatch, [0, 0.5, 1]);
-  // nose
-  mb.layer = L.GRILLE; mb.col = [1, 1, 1];
-  quadF(mb, [HW, 0.45, zN], [-HW, 0.45, zN], [-HW, yN, zN], [HW, yN, zN], FR, 0, 0.47, 1, 0.03);
-  flat(0.1);
-  quadF(mb, [HW, yB, zN], [-HW, yB, zN], [-HW, 0.45, zN], [HW, 0.45, zN], FR);
-  quadF(mb, [-HW, yB, zT], [HW, yB, zT], [HW, 0.5, zT], [-HW, 0.5, zT], BK);
-  mb.box(-0.82, 0.25, -1.97, 0.82, 0.44, -1.82, 0);                                                    // bumpers
-  mb.box(-0.82, 0.27, 1.82, 0.82, 0.48, 1.97, 0);
-  flat(0.05); quadF(mb, [-HW, yB - 0.02, zN], [HW, yB - 0.02, zN], [HW, yB - 0.02, zT], [-HW, yB - 0.02, zT], [0, -1, 0]);   // floor
-  flat(0.07); mb.box(-0.17, 1.33, -0.14, 0.17, 1.415, 0.2, 0, 'u');                                    // roof scoop
-  flat(0.02); quadF(mb, [0.15, 1.345, -0.142], [-0.15, 1.345, -0.142], [-0.15, 1.405, -0.142], [0.15, 1.405, -0.142], FR);
-  flat(0.08); mb.box(-0.72, 1.395, 0.94, 0.72, 1.42, 1.16, 0);                                         // spoiler
-  const wing = car.wing;
-  if (wing) {
-    // the rear wing: its chord tilted by its setting, nose down, on two stays from the tail deck, with end plates
-    const span = Math.sqrt(wing.area * wing.aspect), chord = wing.area / span, y = CG + wing.y, z = wing.z, tilt = 0.05 + 0.35 * wing.cl / wing.clMax;
-    const c = Math.cos(tilt) * chord / 2, s = Math.sin(tilt) * chord / 2;
-    flat(0.1);
-    for (const side of [-1, 1]) {
-      mb.bar([side * span * 0.3, yT + 0.02, zT - 0.12], [side * span * 0.3, y - s, z + 0.05], 0.025);                // stay
-      mb.box(side * span / 2 - 0.012, y - 0.12, z - c - 0.03, side * span / 2 + 0.012, y + 0.1, z + c + 0.03, 0);     // end plate
-    }
-    paint(0.9);
-    const lead = (x: number): Vec3 => [x, y + s, z - c], trail = (x: number): Vec3 => [x, y - s, z + c], th: Vec3 = [0, 0.018, 0];
-    quadF(mb, vadd(lead(-span / 2), th), vadd(lead(span / 2), th), vadd(trail(span / 2), th), vadd(trail(-span / 2), th), UP, 0, 0, 1, 1);
-    quadF(mb, lead(span / 2), lead(-span / 2), trail(-span / 2), trail(span / 2), [0, -1, 0], 0, 0, 1, 1);
-    quadF(mb, lead(-span / 2), lead(span / 2), vadd(lead(span / 2), th), vadd(lead(-span / 2), th), FR, 0, 0, 1, 1);
-    quadF(mb, trail(span / 2), trail(-span / 2), vadd(trail(-span / 2), th), vadd(trail(span / 2), th), BK, 0, 0, 1, 1);
-  }
-  if (car.floor) {
-    // the aero kit's floor (vehicle.ts: Floor): a splitter that stands out under the front bumper, a dive plane at each
-    // of its corners, and the diffuser's strakes under the rear bumper; in carbon
-    flat(0.06);
-    mb.box(-0.86, 0.205, -2.08, 0.86, 0.225, -1.8, 0);                                                 // splitter
-    for (const side of [-1, 1]) mb.box(side * 0.7, 0.34, -2.0, side * 0.86, 0.352, -1.9, 0);            // dive planes
-    for (const x of [-0.5, -0.17, 0.17, 0.5]) mb.box(x - 0.012, 0.2, 1.7, x + 0.012, 0.3, 1.99, 0);      // strakes
-  }
-  if (car.fan) {
-    // a fan car's fans (vehicle.ts: Fan): two in housings on the tail, and the skirts along the sills down to the ground
-    for (const x of [-0.36, 0.36]) {
-      flat(0.07); mb.box(x - 0.22, 0.27, 1.9, x + 0.22, 0.71, 1.99, 0);                                 // housing
-      flat(0.45); mb.box(x - 0.05, 0.44, 1.99, x + 0.05, 0.54, 2.01, 0);                                // hub
-      flat(0.2); for (const t of [-1, 1]) mb.box(x - 0.2, 0.485 + t * 0.12, 1.99, x + 0.2, 0.495 + t * 0.12, 2.0, 0);   // guard
-    }
-    flat(0.05);
-    for (const side of [-1, 1]) mb.box(side > 0 ? HW - 0.04 : -HW, 0.05, -1.55, side > 0 ? HW : -HW + 0.04, yB, 1.55, 0);   // skirts
-  }
-  if (car.track - 0.12 > HW) {
-    // wheels that stand out beside the body (a rover's, vehicle.ts: MOON_ROVER): an arm out to each hub, and a fender
-    // over each wheel; at rest the hub is R over the ground, which is CG - cgH below the model's ground
-    const hub = car.R + CG - car.setups.gravel.cgH, r = car.R;
-    for (const side of [-1, 1]) for (const z of [-car.a, car.b]) {
-      flat(0.12); mb.box(side > 0 ? HW - 0.02 : -car.track + 0.1, hub - 0.04, z - 0.05, side > 0 ? car.track - 0.1 : -HW + 0.02, hub + 0.04, z + 0.05, 0);   // arm
-      paint(); mb.box(side * car.track - 0.15, hub + r + 0.05, z - r * 0.95, side * car.track + 0.15, hub + r + 0.08, z + r * 0.95, 0);              // fender
-    }
-  }
-  if (!car.home) { flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0); }      // exhaust (a world's car has none)
-  return shiftMesh(mb, 0, -CG, 0).data();                                                              // the wiper moves: buildWiper
-}
-
-/** Where the exhaust's pipe ends, at the back on the right (the box drawn in buildCarBody), before the shift by CG. */
-export const EXHAUST: Vec3 = [0.45, 0.255, 2.02];
 /** Anti-lag's flame at the pipe (game/bangs.ts): it is gone `for` s after a bang (chosen: a flash, as such flames are
  *  seen on film, from memory), and at full strength reaches `long` m out of the pipe and is `wide` times the model's
  *  width. */
@@ -180,39 +52,6 @@ export function buildFlame(): MeshData {
   mb.col = [1, 0.7, 0.3]; mb.alpha = 0.85;
   const glow = (x: number, y: number): Vec3 => [x, y, 0.04];
   for (const side of [[0, 0, 1], [0, 0, -1]] as Vec3[]) quadF(mb, glow(0, -0.08), glow(0.08, 0), glow(0, 0.08), glow(-0.08, 0), side);
-  return mb.data();
-}
-
-export function buildBrakeGlow(): MeshData {
-  const mb = new MeshB(16); mb.layer = L.LIGHTS; mb.col = [1, 1, 1];
-  for (const s of [-1, 1]) quadF(mb, [s * 0.365, 0.662, 1.908], [s * 0.765, 0.662, 1.908], [s * 0.765, 0.832, 1.908], [s * 0.365, 0.832, 1.908], [0, 0, 1]);
-  return shiftMesh(mb, 0, -CG, 0).data();
-}
-
-/** Of the wheel's radius, the share that its rim fills on the wheel's texture (textures.ts: L.WHEEL, 41 of 64). */
-const RIM = 41 / 64;
-// Axis along X, centred. The rim texture is on both faces. The tread is rubber's, or a spring tyre's (TyreMaterial),
-// whose sidewall is its springs too.
-export function buildWheel(car: Vehicle, material: TyreMaterial['id'] = 'rubber'): MeshData {
-  const mb = new MeshB(256), R = car.R, w = 0.1, n = 12;
-  for (let j = 0; j < n; j++) {
-    const a0 = j / n * TAU, a1 = (j + 1) / n * TAU, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), am = (a0 + a1) / 2;
-    mb.layer = material === 'spring' ? L.SPRING : L.TREAD; mb.col = [1, 1, 1];
-    quadF(mb, [-w, R * c0, R * s0], [w, R * c0, R * s0], [w, R * c1, R * s1], [-w, R * c1, R * s1], [0, Math.cos(am), Math.sin(am)], 0, j / 3, 1, (j + 1) / 3);
-    mb.layer = L.WHEEL;
-    if (material !== 'spring') {
-      for (const s of [-1, 1]) triF(mb, [s * w, 0, 0], [s * w, R * c0, R * s0], [s * w, R * c1, R * s1], [s, 0, 0], [0.5, 0.5], [0.5 + 0.5 * s0 * s, 0.5 - 0.5 * c0], [0.5 + 0.5 * s1 * s, 0.5 - 0.5 * c1]);
-      continue;
-    }
-    // a spring tyre: the rim as rubber's wheel has it, and round it, where rubber's sidewall is, the woven springs
-    const r = RIM * R, k = 0.5 * RIM;
-    for (const s of [-1, 1]) {
-      mb.layer = L.WHEEL;
-      triF(mb, [s * w, 0, 0], [s * w, r * c0, r * s0], [s * w, r * c1, r * s1], [s, 0, 0], [0.5, 0.5], [0.5 + k * s0 * s, 0.5 - k * c0], [0.5 + k * s1 * s, 0.5 - k * c1]);
-      mb.layer = L.SPRING;
-      quadF(mb, [s * w, r * c0, r * s0], [s * w, R * c0, R * s0], [s * w, R * c1, R * s1], [s * w, r * c1, r * s1], [s, 0, 0], 0, j / 3, 0.4, (j + 1) / 3);
-    }
-  }
   return mb.data();
 }
 
