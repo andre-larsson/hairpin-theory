@@ -114,9 +114,9 @@ test('each post\'s span of the roadside\'s mesh is its post, and its rails\' spa
 });
 
 test('a replay shows a post broken from the tick it broke, and whole before', () => {
-  // NORTH CUT, which has fields with fences since 2026-12-15 (AX); after GO the car is put beside a post and sent at it
+  // NORTH CUT, which has fields with fences since 2026-12-15 (AX); after GO the car is put beside a post (the second: short of the first it meets another) and sent at it
   const st = generateStage(STAGES[0]!), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: false }), rec = createRecording(race.car);
-  const [at] = [...st.obst.gives!.keys()], x = st.obst.list[at!]!, z = st.obst.list[at! + 1]!;
+  const [, at] = [...st.obst.gives!.keys()], x = st.obst.list[at!]!, z = st.obst.list[at! + 1]!;
   const g = { i: -1, t: 0, d: 0, s: 0 } as Projection;
   projectStage(st, x, z, -1, g);
   let tick = 0, sent = false, brokeAt = -1;

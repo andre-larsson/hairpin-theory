@@ -166,6 +166,35 @@ lift-off speed leaves the ground and at 0.8 times does not, on Earth and the Moo
 jump speed and other crests below their lift-off speed; that the Moon's jumps are Earth's where no corner sets the
 speed; and that the race calls the pace's jumps and the stage calls none.
 
+## The road's width (2026-12-15)
+
+As the user asked ("could we vary road width in tracks"). Until then a road was its `hw` to each side all along, but for
+waves of 0.3 m and the called narrow places. Now (`widthOf` in `stage.ts`; every number chosen) it runs by stretches of
+140 to 420 m, narrow, ordinary or wide, never two of a kind in a row, changing over 50 m; and a bend is laid wider, by
+0.35 m to each side over the road's own `hw` at least, and a tight corner by 0.3 (a two) to 0.7 m (a hairpin) more. It
+is from 5.1 to 8 m wide, where it was about 5.6 to 7.2. A narrow place (4.6 m) and a bridge (5 m) are narrower than any
+stretch, so what the co-driver calls is still the narrowest; a stretch is not called. The middle of the road, its curves,
+the notes and the reference speeds are as they were; what stands beside the road moved with its edges. It holds for every
+course, both ways, sprints, stages of the day and the driver's own (whose width sets `hw`); a test track has one width.
+
+- Narrow bends were tried first: the autopilot ran off bends of grades 5 and 6 at 115 km/h where they were 5.5 m wide
+  (NORTH CUT at 3.9 km), and off MILL RACE's loose bends where they were only as wide as `hw`, whose swept line goes by
+  the width. With 0.35 m more none of that is left.
+- Measured with `tools/drive.ts`, all cars and courses, before > after. The autopilot: Earth, 40 races, 2 resets > 0, 18
+  hits > 0, damage 1.47 > 0; Earth the other way 1 > 1, 22 > 0, 0.97 > 0; the Moon, Mars, Titan and LHS 1140 b none
+  before or after; its times 0.3% to 1% shorter. The driver with keys, resets: Earth 60 > 30, the other way 15 > 18, the
+  Moon 13 > 7, Mars 33 > 9, Titan 6 > 4, LHS 1140 b 3 > 2 (its runs scatter widely).
+- The land is drawn lower beside a wide road (`sunk` in `stage-mesh.ts`), whose ditch lies further out: else it came up
+  through the ditch by up to 0.3 m, at 1 to 2% of the ribbon's points. Now under 0.7% on five courses, where it was under
+  0.3% before the width varied.
+- A fence leaves a post out on the inside of a tight bend where two would stand within 1.25 m.
+- `BEST_VERSION` is v33 and the reference was recorded again: its roads' curves, notes and pace did not change, the
+  autopilot's three drives end within a tick of where they did, and the runs off the road differ.
+- `test/road-width.test.ts`: the ends, how fast an edge moves, how much the width varies, the bends, the same road each
+  time. Without the bends' 0.35 m most of it fails.
+- Not done: a width that goes by the zone (a village's road narrow), a road wider to one side only, a call for a narrow
+  stretch. Not driven by a person yet.
+
 ## Each stage driven the other way
 
 `otherWay(def)` in `stage.ts` turns a course (and back: it is its own inverse): its id with `-reverse`, its name with

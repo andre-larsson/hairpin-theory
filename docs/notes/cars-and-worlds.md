@@ -365,7 +365,7 @@ nothing changed every choice, address and best time's key is as it was). Each ha
 surface (`?track=gravel`, `tarmac` or `snow`; the key that chooses it), its length (`?km`, 1.5 to 12; the menu offers
 2 to 12), its layout (`?layout`, 1 to 9999, a seed: each is another road; the menu offers 8), and six steps whose
 middle is north-cut's numbers: `corners` (−2 to 2: the grades' weights and the longest straight; frost-line's,
-north-cut's and ridge-road's in the middle, the ends chosen), `width` (−1 to 1: 2.6, 3.1 and 3.8 m to each side),
+north-cut's and ridge-road's in the middle, the ends chosen), `width` (−1 to 1: 2.6, 3.1 and 3.8 m to each side, about which it varies along the stage: stages.md),
 `hills` (−1 to 1: the dune corridor's flat land, north-cut's, ridge-road's with its climb), `crests` (−1 to 1: none, 3
 or 6 in 6 km), `extras` (0 to 2: more in the road, mill-race's at 2 and about half at 1, in proportion to the length,
 drops only on a hilly stage; the road takes as many as it has room for) and `trees` (0 to 2: north-cut's forest, half

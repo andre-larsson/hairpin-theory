@@ -837,6 +837,7 @@ function roadside(st: Stage, land: Land, obstacles: number[], tops: number[], to
         const open = zone === 'farmland' || (zone !== 'village' && noise2(p.x / 110, p.z / 110, st.seed + 31) < -0.6);
         if (!open || blocked(s, p.x, p.z) || edge(p.x, p.z) < FENCE_BESIDE - 0.5 || y !== y || crowded(p.x, p.z, 1)) { done(); continue; }
         const t = thing('fence', p.x, y, p.z, p.tx, p.tz), last = run[run.length - 1];
+        if (last && Math.hypot(t.x - last.x, t.z - last.z) < FENCE_EVERY / 2) continue;      // on the inside of a tight bend the posts would crowd: one is left out
         if (last && Math.hypot(t.x - last.x, t.z - last.z) > 2 * FENCE_EVERY) done();
         if (run.length) link(run[run.length - 1]!, t);
         run.push(t);

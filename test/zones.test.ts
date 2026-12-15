@@ -123,10 +123,12 @@ test('a village\'s houses stand back from every leg of the road, in a village, e
   let count = 0;
   for (const st of stages.values()) for (const h of houses(st)) {
     count++;
-    let least = Infinity, bi = 0;
-    for (let i = 0; i < st.n; i++) { const d = fromPrint(h, st.px[i]!, st.pz[i]!) - st.hw[i]!; if (d < least) { least = d; bi = i; } }
+    // its front is HOUSE_BESIDE to HOUSE_BESIDE + 5 m from a village's road (at a village's end, in a bend, the road past
+    // it may be the nearer)
+    let least = Infinity, village = Infinity;
+    for (let i = 0; i < st.n; i++) { const d = fromPrint(h, st.px[i]!, st.pz[i]!) - st.hw[i]!; least = Math.min(least, d); if (ZONE_KINDS[st.zone![i]!] === 'village') village = Math.min(village, d); }
     assert.ok(least >= HOUSE_BESIDE - 1 - 1e-6, `${st.def.id}: a house ${least.toFixed(2)} m from the road's edge`);
-    assert.equal(ZONE_KINDS[st.zone![bi]!], 'village', `${st.def.id}: a house out of a village`);
+    assert.ok(village <= HOUSE_BESIDE + 5 + 0.1, `${st.def.id}: a house ${village.toFixed(2)} m from a village's road`);
     // its four sides are walls, each with its face on the model's (within a 32-bit float's grain)
     for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
       const x = h.x + u * h.hx * h.c + v * h.hz * h.s, z = h.z + v * h.hz * h.c - u * h.hx * h.s;

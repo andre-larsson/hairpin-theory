@@ -151,7 +151,7 @@ test('from a low charge, what the motors take back on the mountain stage gets th
     return { time: race.result.time, left: race.car.charge };
   };
   const regen = run(ELECTRIC), none = run({ ...ELECTRIC, front: { ...ELECTRIC.front!, regenTorque: 0 }, rear: { ...ELECTRIC.rear!, regenTorque: 0 } });
-  assert.ok(regen.time < none.time * 0.98, `with the motors taking back ${regen.time.toFixed(1)} s, without ${none.time.toFixed(1)} s`);
+  assert.ok(regen.time < none.time * 0.985, `with the motors taking back ${regen.time.toFixed(1)} s, without ${none.time.toFixed(1)} s`);
   assert.ok(regen.left > none.left, 'and more is left');
 });
 

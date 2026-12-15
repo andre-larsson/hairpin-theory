@@ -83,7 +83,9 @@ export interface BestTimes {
 // as its treads wear through a stage.
 // v32: on the Moon and Titan the tyres are woven springs (2026-12-15, BA of docs/PLAN.md), which grip as well cold
 // and wear a tenth as fast.
-export const BEST_VERSION = 'v32';
+// v33: the road's width varies along every stage, from 5.1 to 8 m, narrow and wide by stretches and wider in its bends
+// (2026-12-15, as the user asked), and what stands beside it has moved with its edges.
+export const BEST_VERSION = 'v33';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

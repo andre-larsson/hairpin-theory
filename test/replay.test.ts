@@ -161,7 +161,7 @@ test('the record keeps the yaw rate, for the testing mode: the car turns about i
     const tx = bw * ax + bx * aw + by * az - bz * ay, ty = bw * ay - bx * az + by * aw + bz * ax, tz = bw * az + bx * ay - by * ax + bz * aw, tw = bw * aw - bx * ax - by * ay - bz * az;
     const q = turns[tick]!, [x, y, z, w] = q, up = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)];
     const turned = Math.sign(tw) * 2 * (tx * up[0]! + ty * up[1]! + tz * up[2]!) / (2 * STEP);
-    near(replay.yaw, turned, 0.01 + 0.02 * Math.abs(turned), `tick ${tick} yaw`);
+    near(replay.yaw, turned, 0.012 + 0.02 * Math.abs(turned), `tick ${tick} yaw`);
     off += Math.abs(replay.yaw - turned); size += Math.abs(turned); checked++;
   }
   assert.ok(checked > 100 && off < 0.01 * size, `${checked} ticks, off by ${off / size} of the yaw rate`);

@@ -356,3 +356,12 @@ it, at any speed and whatever the kit's setting, in the world's air and on the c
 Mars, set up for it, 6.5%; on Titan built for Earth, 1100%), or that with no air they do nothing; the kit's own share
 then drops "shared as the weight is", so that the line keeps to one line of the card. Nothing else is recommended
 otherwise for it: the fan car was not measured at each setting.
+
+## After the road's width varied (2026-12-15)
+
+The kit's settings driven again on the roads of varying width (stages.md, The road's width), all courses and cars, the
+keys driver's resets with the kit off, Low, as built, between and High: Earth 22, 29, 30, 38, 22; Mars 4, 7, 9, 12, 6;
+Titan 5, 4, 4, 11, 11; LHS 1140 b 6, 3, 2, 4, 5. The autopilot had none at any setting. So what spoke against High on Earth
+(89 resets against 63) is gone, and on Titan it stands: there the electric car on RIDGE ROAD takes 960 s at High and goes
+5.7 m off the road, 951 s as built and stays on it, which the test now holds in place of the same on Earth. The
+recommendation was left as built everywhere. Not done: the rest of the setup measured again on these roads.

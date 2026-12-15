@@ -346,7 +346,7 @@ ribbon beside it was grass to its edge (9 m) whatever the land past it was. The 
 
 Seen in headless Chrome at 960x540, before and after from one place each: gravel (two), snow, tarmac (two), moor, Mars
 and the Moon's dome; after only: near a junction, a change of surface, a bridge, the open test ground, night and rain.
-Not seen: on a real graphics card, in motion, Titan and LHS 1140 b. Not measured: what the two extra reads at the edge
+Titan and LHS 1140 b after only, once the width varied. Not seen: on a real graphics card, in motion. Not measured: what the two extra reads at the edge
 cost.
 
 ## Anti-lag's flame

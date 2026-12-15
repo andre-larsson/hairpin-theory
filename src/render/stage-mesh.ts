@@ -2,7 +2,7 @@
 // so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Gate, type Ground, type Stage, type Surface } from '../sim/stage.ts';
+import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, projectStage, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Gate, type Ground, type Projection, type Stage, type Surface } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
 import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
@@ -18,8 +18,11 @@ export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
  *  the land sagged by as much as that metre, and the ribbon's skirt stood over it as a step (a median of 0.6 m on five
  *  courses). Sunk by less towards the edge, and not at all from it on, the step is a median of 0.06 m and 0.17 m at
  *  the 95th percentile, and the land comes up through the ribbon at fewer than 1 in 200 of its points (measured on
- *  five courses, docs/notes/picture-and-sound.md: The road's edge). The 6 m are chosen from those measured. */
-export const sunk = (dm: number): number => smooth(RIB, RIB - 6, dm);
+ *  five courses, docs/notes/picture-and-sound.md: The road's edge). The 6 m are chosen from those measured.
+ *  Where the road is wider than `SUNK_HW` to each side its ditch lies further out, and the land goes down the whole
+ *  metre by as much further out, and half as much again (2026-12-15: else it came up through the ditch). */
+const SUNK_HW = 3.1, SUNK_MORE = 1.5;
+export const sunk = (dm: number, hw = SUNK_HW): number => smooth(RIB, RIB - 6 + SUNK_MORE * Math.max(0, hw - SUNK_HW), dm);
 
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
 
@@ -60,7 +63,8 @@ function softShares(st: Stage): { field: Float32Array; moor: Float32Array } | nu
 export function buildTerrainMesh(st: Stage): ChunkedMesh {
   const g = st.grid, nx = g.nx, nz = g.nz, dm = g.dm, th = themeOf(st.def, st.land), soft = softShares(st);
   const h = shores(st) ? Float32Array.from(g.h, (y, o) => y + shoreAt(dm[o]!)) : g.h;
-  const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1);
+  const mb = new MeshB(1 << 16), map = new Int32Array(nx * nz).fill(-1), at = {} as Projection;
+  const down = (o: number, x: number, z: number): number => { if (dm[o]! >= RIB) return 0; projectStage(st, x, z, -1, at); return sunk(dm[o]!, at.i < 0 ? SUNK_HW : st.hw[at.i]!); };
   const H = (ix: number, iz: number, fb: number): number => { if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return fb; const v = h[ix + iz * nx]!; return v === v ? v : fb; };
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     const o = ix + iz * nx, y = h[o]!; if (y !== y) continue;
@@ -72,8 +76,8 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
     // 10 m of it take the road as their second layer, so that every triangle that touches it does
     const side = st.parts?.side.length ? sideRoadEdge(st.parts, x, z) : Infinity;
     // the open ground of a test track is drawn as its road, fading into the land over 10 m past its edge
-    if (st.open !== undefined && dm[o]! < st.open + 10) map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(st.open, st.open + 10, dm[o]!), 0);
-    else if (side < 10) map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
+    if (st.open !== undefined && dm[o]! < st.open + 10) map[o] = mb.vert(x, y - down(o, x, z), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(st.open, st.open + 10, dm[o]!), 0);
+    else if (side < 10) map[o] = mb.vert(x, y - down(o, x, z), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.road, 1 - smooth(0, 4, side), 0);
     else {
       // a ploughed field past its fence and moor off the road (sim/stage.ts: ZONE_FIELD, ZONE_MOOR) take the place of
       // the rock as the second layer where their zone is, and a cell further, so that every triangle that touches them does
@@ -84,7 +88,7 @@ export function buildTerrainMesh(st: Stage): ChunkedMesh {
         if (moor > 0 && moor >= field) { second = L.MOOR; blend = moor * smooth(0, 2, e); }
         else if (field > 0 && e > FIELD_EDGE - GRID) { second = L.FIELD; blend = field * smooth(FIELD_EDGE, FIELD_EDGE + 2, e); }
       }
-      map[o] = mb.vert(x, y - sunk(dm[o]!), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, second, blend, 0);
+      map[o] = mb.vert(x, y - down(o, x, z), z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, second, blend, 0);
     }
   }
   const chunks: Chunk[] = [], cwid = st.chunkW, cht = Math.ceil(st.sizeZ / st.chunkSize) + 1;

@@ -927,6 +927,42 @@ function insideDome(tr: Trace | null, [mx, mz]: [number, number], r: number): Tr
   return tr;
 }
 
+/** How wide a road runs (2026-12-15, as the user asked; until then it was its def.hw all along, but for waves of 0.3 m).
+ *  It goes by stretches, each WIDTH_RUN m long, narrow, ordinary or wide, never two of a kind in a row: `WIDTH_KINDS`
+ *  has how often each comes and by how much the road's half-width differs there, m, on a road of WIDTH_HW to each side
+ *  (a road with another def.hw in proportion); it changes over WIDTH_TAPER m. A road is laid wider in its bends: it
+ *  is at least WIDTH_BEND m wider to each side than def.hw there, whatever the stretch (the autopilot ran off bends of
+ *  grades 5 and 6 that were as narrow as their stretch, or only as wide as def.hw), and a tight corner is wider by WIDTH_CORNER, by its grade from
+ *  the hairpin on, each coming in over the WIDTH_IN m before it and gone as far after. Never beyond WIDTH_ENDS, so a narrow stretch is wider than a narrow place or a bridge, which the co-driver calls (NARROW_HW, BRIDGE_HW), and
+ *  the ribbon (RIB) has room for the widest road's verge and ditch to come to the land's height. The
+ *  middle of the road stays where it is, and so do the reference speeds, which go by its curves. All chosen: the roads
+ *  are from 5.1 to 8 m wide. */
+export const WIDTH_ENDS: readonly [least: number, most: number] = [2.55, 4];
+const WIDTH_HW = 3.1, WIDTH_RUN = [140, 420] as const, WIDTH_TAPER = 50, WIDTH_BEND = 0.35, WIDTH_IN = 35, WIDTH_CORNER = [0.7, 0.5, 0.3];
+const WIDTH_KINDS: readonly { share: number; by: readonly [number, number] }[] = [{ share: 0.35, by: [-0.65, -0.45] }, { share: 0.3, by: [-0.1, 0.1] }, { share: 0.35, by: [0.5, 1] }];
+/** The half-width of a road at s, before its waves, from a random stream of its own. */
+function widthOf(def: StageDef, lay: Layout, seed: number): (s: number) => number {
+  const R = rng(seed * 23 + 71), runs: { s0: number; by: number }[] = [], scale = def.hw / WIDTH_HW;
+  for (let s = 0, last = -1; s < lay.total; s += lerp(WIDTH_RUN[0], WIDTH_RUN[1], R())) {
+    const open = WIDTH_KINDS.map((k, i) => i === last ? 0 : k.share);
+    let r = R() * open.reduce((a, b) => a + b, 0), k = 0;
+    while (k < open.length - 1 && r >= open[k]!) r -= open[k++]!;
+    if (k === last) k = last === 0 ? 1 : last - 1;      // (the sum's last bit)
+    const by = WIDTH_KINDS[k]!.by; last = k;
+    runs.push({ s0: s, by: scale * lerp(by[0], by[1], R()) });
+  }
+  const corners = lay.segs.filter((g): g is Corner => g.type === 'c');
+  return s => {
+    let w = def.hw + runs[0]!.by, more = 0, bend = 0;
+    for (let j = 1; j < runs.length; j++) w += (runs[j]!.by - runs[j - 1]!.by) * smooth(runs[j]!.s0 - WIDTH_TAPER / 2, runs[j]!.s0 + WIDTH_TAPER / 2, s);
+    for (const g of corners) {
+      const on = smooth(g.s0 - WIDTH_IN, g.s0, s) * (1 - smooth(g.s1, g.s1 + WIDTH_IN, s));
+      bend = Math.max(bend, on); more = Math.max(more, (WIDTH_CORNER[g.sev] ?? 0) * on);
+    }
+    return lerp(w, Math.max(w, def.hw + WIDTH_BEND), bend) + more;
+  };
+}
+
 export function buildStage(def: StageDef): Road {
   if (def.reverse) return reverseRoad(buildStage(otherWay(def)), def);
   if (def.short) return shortRoad(buildStage(def.short), def);
@@ -977,18 +1013,19 @@ export function buildStage(def: StageDef): Road {
     return y;
   };
   const y0 = elev(0), snow = def.surface === 'snow';
+  const wide = def.test ? null : widthOf(def, lay, seed);
   for (let i = 0; i < n; i++) {
     const j = Math.min(i * DS, tr.n - 1), s = i * DS;
     st.px[i] = tr.x[j]! - minX + margin; st.pz[i] = tr.z[j]! - minZ + margin; st.py[i] = 60 + elev(s) - y0;
     st.tx[i] = Math.sin(tr.phi[j]!); st.tz[i] = -Math.cos(tr.phi[j]!);
     st.kap[i] = tr.k[j]!;
     st.bank[i] = clamp(tr.k[j]! * 1.8, -0.07, 0.07) + 0.012 * noise1(s / 40, seed + 14);
-    st.hw[i] = def.hw + 0.3 * noise1(s / 70, seed + 15);
+    st.hw[i] = wide ? clamp(wide(s) + 0.3 * noise1(s / 70, seed + 15), WIDTH_ENDS[0], WIDTH_ENDS[1]) : def.hw;
     const a = clamp(0.5 + 0.9 * noise1(s / 55, seed + 16), 0, 1), b = clamp(0.5 + 0.9 * noise1(s / 55, seed + 17), 0, 1);
     if (snow) { st.dl[i] = -(0.3 + 0.4 * a); st.dr[i] = -(0.3 + 0.4 * b); }
     else { const k = def.surface === 'tarmac' ? 0.36 : 0.5; st.dl[i] = k * a; st.dr[i] = k * b; }
   }
-  if (def.test) { st.dl.fill(0); st.dr.fill(0); st.bank.fill(0); st.hw.fill(def.hw); if (def.test.open) st.open = def.test.open; }
+  if (def.test) { st.dl.fill(0); st.dr.fill(0); st.bank.fill(0); if (def.test.open) st.open = def.test.open; }
   if (parts) partsRoad(st, parts, lay.segs);
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };

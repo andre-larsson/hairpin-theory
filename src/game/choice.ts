@@ -412,7 +412,7 @@ export const trackWhy = (): string[] => [
   'From the start line to the finish.',
   'Each number is another road made from the same settings.',
   'The share of fast bends and of hairpins, and how long the straights are.',
-  'The road\'s width: narrow is 5.2 m, ordinary 6.2 m, wide 7.6 m.',
+  'How wide the road is: narrow is about 5.2 m, ordinary 6.2 m, wide 7.6 m. It varies along the stage.',
   'How much the land and the road rise and fall; a hilly stage climbs a little all the way.',
   'Crests on the straights. Fast enough, or in low gravity, a crest is a jump.',
   'Dips, bumps, narrow places, bridges, junctions and corners to cut; on a hilly stage, drops beside the road.',
