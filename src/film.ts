@@ -1,6 +1,6 @@
 // For tools/film.mjs: with ?film in the address, the page draws a trailer of the game with its own engine, one frame
 // each time the tool asks, and hands it back as a picture. One drive by the autopilot on Earth, in the electric car
-// (the one car that runs on every world), is shown in turn on several worlds' land and in their light, weather and
+// (one of the two cars that run on every world), is shown in turn on several worlds' land and in their light, weather and
 // hour, a short shot of each from a camera of its own, each cut to the next with a flash. In the last the game's
 // chase camera lets the car go and rises, the title slams in, and the film cuts to black under it.
 //

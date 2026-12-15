@@ -196,7 +196,7 @@ test('a world\'s card says how far it is, its numbers, and the cars that the res
   assert.equal(fact(TITAN, 'By day'), '−179 °C');
   assert.equal(fact(ownWorld(EARTH, EARTH.gravity, EARTH.airDensity, 50), 'By day'), '−223 °C');
   assert.equal(fact(EARTH, 'Cars'), 'Every car');
-  assert.equal(fact(MARS, 'Cars'), 'Electric only');
+  assert.equal(fact(MARS, 'Cars'), 'Electric and fan car only');
 });
 
 test('the custom world: what it is, and its card', () => {

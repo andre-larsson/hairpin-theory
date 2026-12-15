@@ -186,8 +186,8 @@ if (!isMainThread) {
     if (r.refused) { console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), 'does not run here'].join('  ')); continue; }
     console.log([r.job.car.padEnd(10), r.job.stage.padEnd(12), `${r.job.driver} ${r.job.skill}`.padEnd(11), (r.time === null ? 'no finish' : (r.time / r.pace).toFixed(3)).padStart(11),
       (r.crowd ? `${r.resets}, ${r.crowd} by the crowd` : String(r.resets)).padStart(6), String(r.hits).padStart(5), r.damage.toFixed(2).padStart(7), C(r.brake).padStart(14), C(r.motor), (r.top.toFixed(1) + ' m/s').padStart(10), C(r.tyre).padStart(12),
-      (r.job.car === 'electric' ? r.used.toFixed(2) + ' kWh' : '–').padStart(12), (r.time === null ? '–' : r.time.toFixed(1) + ' s').padStart(7),
-      (r.job.car === 'electric' && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.job.car === 'electric' && r.job.pack ? r.give.toFixed(2) : '–').padStart(11)].join('  '));
+      (r.used > 0 ? r.used.toFixed(2) + ' kWh' : '–').padStart(12), (r.time === null ? '–' : r.time.toFixed(1) + ' s').padStart(7),
+      (r.used > 0 && r.job.pack ? `${C(r.pack[0])} to ${C(r.pack[1])}` : '–').padStart(22), (r.used > 0 && r.job.pack ? r.give.toFixed(2) : '–').padStart(11)].join('  '));
     for (const l of r.crowdLines) console.log('    ' + l);
     if (args.includes('--hits')) for (const l of r.hitLines) console.log('    ' + l);
   }

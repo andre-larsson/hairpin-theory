@@ -118,11 +118,11 @@ test('a first visit: one tile that drives the sprint, and the way to the home, w
 test('what is driven: its rows, START first, and the pause over a run', () => {
   const s = hubOf(openMenu(FIRST_CHOICE, false)), v = screen(s);
   assert.deepEqual(v.rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Weather', 'Time of day']);
-  // a row is there only where there is something to choose (the user, 2026-12-14): on the Moon no weather, one car
-  // (its row stays, with no ◂ ▸ and why), and on LHS 1140 b no hour
+  // a row is there only where there is something to choose (the user, 2026-12-14): on the Moon no weather, two cars
+  // (the electric car and the fan car), and on LHS 1140 b no hour
   const moonRows = screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false))).rows;
   assert.deepEqual(moonRows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists', 'Time of day']);
-  assert.equal(moonRows.find(r => r.id === 'car')!.steps, false); assert.ok(v.rows.find(r => r.id === 'car')!.steps);
+  assert.ok(moonRows.find(r => r.id === 'car')!.steps); assert.ok(v.rows.find(r => r.id === 'car')!.steps);
   assert.match(screen(to(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false)), 'car')).card.note, /burn fuel/);
   assert.deepEqual(screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'lhs1140b', car: 'electric' }, false))).rows.map(r => r.label), ['Start', 'World', 'Stage', 'Car', 'Setup', 'Assists']);
   assert.ok(v.rows.every(r => !r.off), 'nothing is struck');
@@ -172,14 +172,14 @@ test('the hub steps each row: the five worlds round, the cars past those that ca
   const seen: string[] = [];
   for (let i = 0; i < WORLDS.length; i++) { seen.push(focused(s).value); s = pressMenu(s, 'right', idle).state; }
   assert.deepEqual(seen, WORLDS.map(w => w.name)); assert.equal(s.choice.world, 'earth');
-  // on Mars only the electric car runs: the car row has nothing to step to
+  // on Mars only the electric car and the fan car run: the car row steps between them
   s = keys(s, ['right', 'right']).s;
   assert.equal(s.choice.world, 'mars'); s = to(s, 'car');
   assert.equal(focused(s).value, 'Electric');
-  assert.equal(pressMenu(s, 'right', idle).state.choice.car, s.choice.car);
+  assert.equal(pressMenu(s, 'right', idle).state.choice.car, 'fan');
   // on Earth, the cars in their order; the weather goes Clear, Rain, Fog and back, past dust, which is struck here
   let e = to(openMenu(FIRST_CHOICE, false), 'car');
-  assert.deepEqual([0, 1, 2, 3].map(() => { const v = focused(e).value; e = pressMenu(e, 'right', idle).state; return v; }), VEHICLES.map(v => v.name));
+  assert.deepEqual(VEHICLES.map(() => { const v = focused(e).value; e = pressMenu(e, 'right', idle).state; return v; }), VEHICLES.map(v => v.name));
   e = to(e, 'weather');
   assert.deepEqual([0, 1, 2, 3].map(() => { const v = focused(e).value; e = pressMenu(e, 'right', idle).state; return v; }), ['Clear', 'Rain', 'Fog', 'Clear']);
   // Enter on a row that only steps does what → does
@@ -238,7 +238,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(resolve(dome.choice).def.id, 'crater-ring'); assert.match(screen(dome).card.note, /Every car runs/);
   // the cars on the Moon: the one that runs there, and the card says once why the others are not there
   const car = keys(to(openMenu(moon, false), 'car'), ['enter']).s, cars = screen(car);
-  assert.deepEqual(cars.rows.map(r => r.id), ['car:electric']); assert.ok(cars.rows.every(r => !r.off));
+  assert.deepEqual(cars.rows.map(r => r.id), ['car:electric', 'car:fan']); assert.ok(cars.rows.every(r => !r.off));
   assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
   assert.match(cars.card.note, /oxygen/); assert.match(cars.card.note, /Under a dome they all run/);
   // on Earth the four as built, and nothing is said of the air
@@ -267,9 +267,9 @@ test('the event: a rally keeps the time trial\'s stage for when it comes back; t
   // what is driven of a rally: what can be set, and nothing that the rally fixes or the list chose (the user, 2026-12-14)
   assert.deepEqual(screen(s).rows.map(r => r.label), ['Start rally', 'Stages', 'Car', 'Setup', 'Assists']);
   assert.deepEqual(screen(s).card, v.card, 'the same card as on the list'); assert.deepEqual(screen(s).path, []);
-  // a rally on five worlds says where and in what each stage is, and its one car is a row that does not step
+  // a rally on five worlds says where and in what each stage is, and its car steps between the two that run on each
   const tour = keys(tile(openMenu(trial, false), 'rally'), ['down', 'down', 'enter']).s, tv = screen(tour);
-  assert.equal(tour.choice.rally, 'five-worlds'); assert.equal(tv.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.equal(tv.rows.find(r => r.id === 'car')!.steps, false);
+  assert.equal(tour.choice.rally, 'five-worlds'); assert.equal(tv.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.ok(tv.rows.find(r => r.id === 'car')!.steps);
   assert.deepEqual(tv.card.table.map(t => t.cells[1] ?? ''), ['6.4 km · gravel · Earth · rain', '1.8 km · regolith · Moon', '5.6 km · dust · Mars · dust storm', '', '2.1 km · sand · Titan', '7.2 km · tarmac · LHS 1140 b']);
   assert.equal(tv.card.facts.find(f => f.label === 'Where')!.value, '5 worlds'); assert.match(choiceLine(tour.choice), /^FIVE WORLDS · 5 stages · 5 worlds · ELECTRIC$/); assert.equal(tv.footer, '', 'what is driven says it in its rows');
   // a rally fixes its world, its weather and its hour: what the time trial had of them does not reach it
@@ -755,15 +755,15 @@ test('a time trial\'s stages are tiles, each with the picture of its course on t
   assert.equal(screen(rally).tiles, false); assert.ok(files.includes(screen(rally).card.picture ?? ''));
 });
 
-test('the cars: the four as built and no car of the driver\'s own (the user\'s word, 2026-12-14); a build that an address names is said, and a car chosen is as built', () => {
+test('the cars: the five as built and no car of the driver\'s own (the user\'s word, 2026-12-14); a build that an address names is said, and a car chosen is as built', () => {
   const hub = to(openMenu(FIRST_CHOICE, false), 'car');
   assert.equal(focused(hub).value, VEHICLES[0]!.name);
   assert.ok(!screen(keys(hub, ['enter']).s).rows.some(r => r.id.startsWith('own')), 'no row for a car of your own');
   assert.ok(!screen(keys(to(openMenu(FIRST_CHOICE, false), 'setup'), ['enter']).s).rows.some(r => r.id.startsWith('build:')));
-  // on the hub ← → go through the four, round
+  // on the hub ← → go through the five, round
   const seen: string[] = []; let h = hub;
-  for (let i = 0; i < 5; i++) { h = keys(h, ['right']).s; seen.push(focused(h).value); }
-  assert.deepEqual(seen, [VEHICLES[1]!.name, VEHICLES[2]!.name, VEHICLES[3]!.name, VEHICLES[0]!.name, VEHICLES[1]!.name]);
+  for (let i = 0; i < VEHICLES.length + 1; i++) { h = keys(h, ['right']).s; seen.push(focused(h).value); }
+  assert.deepEqual(seen, [...VEHICLES.slice(1), ...VEHICLES.slice(0, 2)].map(v => v.name));
   // an address's build (?power=1.25) is said on the hub, and is the car that is current in the list
   const built = to(openMenu({ ...FIRST_CHOICE, power: 1.25 }, false), 'car');
   assert.equal(focused(built).value, `${VEHICLES[0]!.name} · built otherwise`);

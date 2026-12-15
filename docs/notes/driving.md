@@ -128,6 +128,61 @@ The driving school's jumps were measured without the kit: held to 97 km/h the ca
 the kit as built it lands with 0.057 (and at 93 km/h with 0.53, at 90 with 0.013): in the air the floor no longer
 balances the wing, whose downforce behind the rear axle lifts the nose. `test/school.test.ts` holds it to 90 km/h now.
 
+### The fan car (2026-12-15)
+
+AZ of `docs/PLAN.md`, as the user chose on 2026-12-14: a car of its own whose fans draw the air from under its floor
+and press it to the ground. `FAN_CAR` is the electric car with two fans at its tail and skirts along its sills
+(`vehicle.fan`, drawn with them in red), so it runs on every world and its fans draw on its battery; it has the aero
+kit as every car does. Looked up (the pages on Wikipedia, read on 2026-12-15): the McMurtry Spéirling's two fans press
+it down with 2,000 kg from a standstill, on a car of 900 kg with 100 kWh and 745 kW; the Chaparral 2J's fans, driven by
+a two-stroke engine of their own, pressed it with 1.25 to 1.5 times its weight, skirts sealed it against the ground,
+and its downforce did not fall at low speed; the Brabham BT46B's one fan was driven from the engine through clutches.
+No page gives a fan's power.
+
+The model (`Fan`, `fanPress`, `fanPower`). The fans press with `force` at the centre of mass, whatever the speed, by
+the share of the wheels on the ground (skirts seal only there): the Spéirling's 2,000 kg, which on the electric car's
+1350 kg is 1.48 times its weight on Earth, within the 2J's. In other air: at full speed a fan makes a pressure that goes
+with the air's density, and draws a power that does too (a fan's law, from memory), so in thinner air they press with
+`most` ρ / 1.2; in thicker air they reach their power first, and since the air they move leaks in under the skirts at
+√(2 Δp / ρ), the power Q Δp goes as Δp^1.5 / √ρ and the pressure at full power as ρ^⅓. Their power is chosen from
+that leak: 3 m² of floor (6.5 kPa under it), a gap of 5 mm along 7 m of skirt, a discharge coefficient of 0.6 and fans
+of 60% efficiency give 24 kW, taken as 25 kW; on Earth they draw 25 kW whatever the car does, about 2 kWh in a stage of
+five minutes, from the electric car's 40 kWh. They never press with more than `force`, which `setUpFor` sets to the
+same share of the car's weight under the other gravity: so set up, the fan car presses down with the share of its
+weight that it does on Earth, on Titan (where the air would allow far more), under every dome and on LHS 1140 b; on
+Mars its fans at full speed press with a sixtieth of Earth's force, 327 N against its 5 kN of weight; on the Moon they
+do nothing and draw nothing. Built for Earth's gravity on another world (the setup's "Built for"), they press with
+Earth's force there, as the air allows. With its fans pressing, the car carries about 2.5 times its weight, so it is
+the electric car made by `setUpFor` for a gravity 2.48 times Earth's, but for its motors and its speeds (chosen): its
+springs and anti-roll bars 2.48 times as stiff, its dampers √2.48, its brakes and its differentials' most 2.48 times as
+strong and their locking √2.48, its tyres rated for that load and their heat's window as wide; its springs are as long
+as rests it at its ride height with the fans at their force (`makeCar`), so in thin air, and on the Moon, it stands
+higher. The fans, their motors and the skirts, some 30 kg (chosen), are left out. The pace knows the fans: the gravity
+in its corners, its brakes and its traction is g + F / m. So do the numbers that a car takes from its world's gravity
+(`makeCar`): the speeds at which the aids, the steering's rate and the drivers do what they do on Earth (`speedScale`),
+the lock (`lockAcc`), and the share of the brake that the anti-lock keeps (`brakeRelease`, by the load over the load
+the brakes are made for) go by g + F / m. With the lock sized for g alone, the driver with keys left the road 25 times
+on COL DESCENT and 34 on RIDGE ROAD; with the speed scale for g alone, 18 times on SWITCHBACKS: the car went into a
+slide on all four wheels at 33 m/s in a corner that it could take at 36, its steering past the lock that the speed
+allowed.
+
+Measured with `tools/drive.ts`, the autopilot at 0.9 and the driver with keys at 0.85, the fan car's time over the
+electric car's (median of the stages, both with the aero kit as built): on Earth 0.73 and 0.68, and the driver with
+keys left the road no time where the electric car's did 32; on Titan 0.78 and 0.74; on LHS 1140 b 0.80 and 0.78; on
+the Moon and on Mars the same but under their domes (0.73 and 0.74), on the Moon's airless courses 0.2% slower (built
+for the fans' load, which is not there; not looked into further). It uses 8.4 kWh on NORTH CUT where the electric car uses 4.4: 1.5 kWh for its fans in 214 s and
+the rest for going faster.
+
+`test/fan.test.ts` holds: the Spéirling's force; the fan's law in thinner air (the force and the power as the density)
+and the leak's in thicker air (the force as the cube root, the power its own), and the force set up for Titan's and
+Mars's gravity and under Mars's dome; standing on the pad on Earth, Titan, Mars and the Moon, the wheels carrying the
+weight and the fans' force, each axle its share, the car at its ride height where the fans press as set and higher
+where they press less, and the energy drawn beside the electric car's, to 1%; nothing pressed in the air; the pace
+through a long corner to √(μ 0.86 (g + F / m) / κ) on Earth and under the Moon's dome, and the electric car's pace on
+the Moon; and the speed scale, the lock and the brakes' release by g + F / m on Earth, Titan, Mars and the Moon. With
+the fans pressing in the air, a pace that knows them not, or the speed scale by g alone, a test failed. Not done: the fans are not
+heard, and the skirts do not leak more over rough ground.
+
 ## Damage by part
 
 `car.damage` stays the summary and is the bodywork: every hard hit adds to it as before, and it adds up to 30% to the

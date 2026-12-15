@@ -173,6 +173,7 @@ export function forceLines(car: Car): Line[] {
     { label: 'Down', value: kN(car.airDown) + share(car.airDown) },
     ...(car.spec.wing ? [{ label: 'Wing', value: kN(car.wingDown) + share(car.wingDown) }] : []),
     ...(car.spec.floor ? [{ label: 'Floor', value: kN(car.floorDown) + share(car.floorDown) }] : []),
+    ...(car.spec.fan ? [{ label: 'Fans', value: kN(car.fanDown) + share(car.fanDown) }] : []),
     { label: 'Drag', value: kN(car.airDrag) },
   ];
 }

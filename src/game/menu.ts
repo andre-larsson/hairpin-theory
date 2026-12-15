@@ -14,7 +14,7 @@
 //   custom  that world: the world it is based on, and its gravity, its air and its temperature
 //   stage   the stages, those under a dome and a stage of the driver's own; in a rally, its stages, to read
 //   own     a stage of the driver's own (own.ts)
-//   car     the four cars
+//   car     the five cars
 //   assists the driver's aids, each at its level (assists.ts): the page's, as the camera's settings are
 //   lab     parts of the physics on a switch, for testing (lab.ts): part of the choice
 //   setup   the preset, the car set up for the world, the rear wing, the driver's setup and the build
@@ -620,7 +620,7 @@ const PRESET_NOTES: Record<Preset, string> = {
  *  is something to choose (the user, 2026-12-14: "if no option or only one option it should not be a menu item"): a
  *  rally fixes its stages, its worlds, its weather and its hours, which its card tells; the stage of the day is one
  *  stage; a weather or an hour that the world has one of is not a row; and what the home's tile chose (the rally,
- *  practice or the clock) is not asked again. The car stays a row where one car runs, with no ◂ ▸: Enter says why. */
+ *  practice or the clock) is not asked again. The car stays a row where the electric cars alone run, and its card says why the others do not. */
 function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today), row = (label: string) => rows.find(q => q.label === label)!;
   const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r), st = stages.findIndex(i => i.id === stageId(c));
@@ -639,8 +639,8 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
       id: 'stage', label: 'Stage', value: c.track ? 'Own stage' : r.def.name, step: (d: 1 | -1) => withChoice(s, cycle(stages, st, d).choice), enter: () => open(s, 'stage', stageId(c)),
     })]),
     line({
-      // a build of the driver's own is named by an address only (?mass, ?power, ?grip): the menu offers the four as built
-      id: 'car', label: 'Car', value: r.base.name + (builtOtherwise(c) ? ' · built otherwise' : ''), enter: () => open(s, 'car', 'car:' + r.base.id), note: cars.length > 1 ? '' : onlyCar(r, !!x),
+      // a build of the driver's own is named by an address only (?mass, ?power, ?grip): the menu offers the cars as built
+      id: 'car', label: 'Car', value: r.base.name + (builtOtherwise(c) ? ' · built otherwise' : ''), enter: () => open(s, 'car', 'car:' + r.base.id), note: onlyCar(r, !!x),
       // ← → go through the cars as built that run here
       ...(cars.length > 1 ? { step: (d: 1 | -1) => withChoice(s, cycle(cars, cars.findIndex(q => q.car === r.base.id), d)) } : {}),
     }),
@@ -651,7 +651,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     ...(practises(c) ? [line({ id: 'lab', label: 'Lab', value: c.lab ? sentence(labWords(c.lab)) : 'Everything on', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE })] : []),
   ];
 }
-/** Why one car alone runs, in a line: for the car's row and the cars' card. */
+/** Why the other cars do not run here, where only the electric cars do, in a line: for the car's row and the cars' card. */
 const onlyCar = (r: Run, rally: boolean): string => !r.refused.size ? '' : rally ? 'The other cars burn fuel, and this rally has stages with no air for that.' : 'The other cars burn fuel, and the air here has too little oxygen for that. Under a dome they all run.';
 /** A world as it is: a course on a landform stays chosen only on its own world. */
 const worldChoice = (c: Choice, world: string): Choice => ({ ...c, world, gravity: 0, air: 1, temperature: 0, land: LAND_STAGES.some(d => d.id === c.land && d.world === world) ? c.land : '' });

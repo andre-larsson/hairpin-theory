@@ -152,10 +152,12 @@ test('the pace of a car set up for a world is its pace on Earth, slower by the s
   for (const car of [...VEHICLES, weak]) {
     const earth = buildPace(st, car, EARTH).vref;
     assert.ok(car !== weak || earth[3]! < buildPace(st, RALLY_CAR, EARTH).vref[3]! * 0.9, 'the weak car is slower away');
-    // an engine that breathes needs a dome of Earth's air there; and the electric car's pack is at Earth's temperature:
-    // a cold one gives the motors less (test/pack.test.ts), which is not the gravity's doing
+    // an engine that breathes needs a dome of Earth's air there, and so do fans, which press as the air lets them (they
+    // are set up to press with the same share of the weight: vehicle.ts, Fan); and the electric car's pack is at
+    // Earth's temperature: a cold one gives the motors less (test/pack.test.ts), which is not the gravity's doing
     for (const world of [MOON, MARS, TITAN]) {
-      const env = car.powertrain === 'electric' ? { ...world, temperature: EARTH.temperature } : { ...world, id: world.id + ' under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+      const dome = { ...world, id: world.id + ' under a dome', airDensity: EARTH.airDensity, oxygen: EARTH.oxygen };
+      const env = car.powertrain === 'electric' ? car.fan ? { ...dome, temperature: EARTH.temperature } : { ...world, temperature: EARTH.temperature } : dome;
       const k = Math.sqrt(env.gravity / EARTH.gravity), there = buildPace(st, setUpFor(car, env.gravity), env).vref;
       earth.forEach((v, i) => assert.ok(Math.abs(there[i]! - v * k) < 1e-5 * v * k, `${car.id} on ${env.id}, sample ${i}: ${there[i]} m/s, and ${v} m/s on Earth`));
     }

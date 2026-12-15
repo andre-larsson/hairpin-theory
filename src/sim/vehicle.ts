@@ -122,6 +122,8 @@ interface Body {
   wing?: Wing;
   /** The floor of the aero kit, if it is fitted (withKit). */
   floor?: Floor;
+  /** A fan car's fans (FAN_CAR). */
+  fan?: Fan;
   /** Brake torque per wheel at full pedal, N m. The handbrake adds to the rear. */
   brakeF: number; brakeR: number; handbrake: number;
   /** Each front brake and each rear brake as a part that heat goes into. */
@@ -460,7 +462,55 @@ export const ELECTRIC: ElectricVehicle = {
   pacePower: 220000, paceTop: 52, paceTraction: 0.62,
 };
 
-export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, ELECTRIC];
+/** A fan car's fans (AZ of docs/PLAN.md, as the user chose on 2026-12-14): fans at the tail draw the air out from under
+ *  a floor that skirts seal against the ground, and the air above presses the car down with `force` N, at its centre
+ *  of mass, whatever its speed, by the share of its wheels on the ground (skirts seal only there). `most` is what
+ *  they press with at full speed in air of `air` kg/m³, drawing `power` W from the battery. In other air a fan at a
+ *  speed makes a pressure that goes with the air's density (a fan's law, from memory), so in thinner air they press
+ *  with most ρ / air at full speed; in thicker air they reach `power` first, and since the air they move leaks in under
+ *  the skirts at a speed √(2 Δp / ρ), the power is Q Δp ∝ Δp^1.5 / √ρ, and they press with most (ρ / air)^⅓. They
+ *  never press with more than `force`, which set up for another gravity is that share of it (setUpFor), so set up the
+ *  car presses down there with the share of its weight that it does on Earth, where the air allows. */
+export interface Fan { most: number; force: number; air: number; power: number }
+
+/** What the fans press with in air of `rho` kg/m³, N. */
+export function fanPress(fan: Fan, rho: number): number {
+  if (!(rho > 0)) return 0;
+  const k = rho / fan.air;
+  return Math.min(fan.force, fan.most * Math.min(k, Math.cbrt(k)));
+}
+/** The power the fans draw to press with `press` N in air of `rho` kg/m³, W. */
+export function fanPower(fan: Fan, rho: number, press: number): number {
+  return press > 0 && rho > 0 ? fan.power * (press / fan.most) ** 1.5 * Math.sqrt(fan.air / rho) : 0;
+}
+
+/** The fans. The McMurtry Spéirling's two fans press it down with 2,000 kg from a standstill, a car of 900 kg with a
+ *  100 kWh battery and 745 kW (its Wikipedia page, read on 2026-12-15; the force as McMurtry gives it); the Chaparral
+ *  2J's, driven by an engine of their own, with 1.25 to 1.5 times its weight, its skirts sealing against the ground,
+ *  and its downforce did not fall at low speed (the same, its page). The fan car takes the Spéirling's force. Their
+ *  power is not given for either: here it is what the air leaking in under the skirts takes, chosen as 3 m² of floor
+ *  (6.5 kPa under it), a gap of 5 mm along 7 m of skirt with a discharge coefficient of 0.6, Q = 0.6 × 0.035 m² ×
+ *  √(2 × 6.5 kPa / 1.2 kg/m³) = 2.2 m³/s, and fans of 60% efficiency: Q Δp / 0.6 = 24 kW, taken as 25 kW. */
+export const FAN: Fan = { most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000 };
+
+/** Of the electric car's weight under its gravity, what it carries with the fans pressing too: about 2.5 times. */
+const FAN_LOAD = 1 + FAN.most / (ELECTRIC.mass * ELECTRIC.setupGravity);
+/** The electric car made, as setUpFor makes a car for a heavier gravity, for its weight and the fans' force together. */
+const LOADED = setUpFor(ELECTRIC, ELECTRIC.setupGravity * FAN_LOAD);
+/** The fan car: the electric car with the fans and skirts, and what holds it up and stops it made for its weight and
+ *  the fans' force together, as setUpFor makes a car for a heavier gravity (chosen): its springs and anti-roll bars
+ *  FAN_LOAD times as stiff and its dampers √FAN_LOAD, its brakes and its differentials' most FAN_LOAD times as strong
+ *  and their locking √FAN_LOAD, its tyres rated for that load and their heat's window as wide. Its motors, its speeds
+ *  and the pace's power stay the electric car's. The fans, their motors and the skirts, some 30 kg (chosen), are left
+ *  out, as the aero kit's mass is. */
+export const FAN_CAR: ElectricVehicle = {
+  ...ELECTRIC, id: 'fan', name: 'Fan car', fan: FAN,
+  setups: LOADED.setups, brakeF: LOADED.brakeF, brakeR: LOADED.brakeR, handbrake: LOADED.handbrake,
+  diffF: LOADED.diffF, diffFMax: LOADED.diffFMax, diffR: LOADED.diffR, diffRMax: LOADED.diffRMax,
+  tyres: LOADED.tyres, ...(LOADED.tyreHeat ? { tyreHeat: LOADED.tyreHeat } : {}),
+};
+
+export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, ELECTRIC, FAN_CAR];
 
 /** A rear wing for a rally car, as a kit that any of the cars can be fitted with: 1.5 m across and 0.33 m deep, on
  *  stays at the back of the roof. A single element with end plates gives a lift coefficient of about 1.3 before it
@@ -616,7 +666,7 @@ export function withLab<V extends Vehicle>(vehicle: V, off: LabOff): V {
       v = { ...v, front: v.front && { ...v.front, heat: cool(v.front.heat) }, rear: v.rear && { ...v.rear, heat: cool(v.rear.heat) }, ...(battery ? { battery } : {}) };
     }
   }
-  if (off.air) { const { wing: _w, aero: _a, floor: _f, ...rest } = v; v = { ...rest, cdA: 0, clA: 0 } as Vehicle; }
+  if (off.air) { const { wing: _w, aero: _a, floor: _f, fan: _n, ...rest } = v; v = { ...rest, cdA: 0, clA: 0 } as Vehicle; }
   if (off.lag && v.powertrain === 'combustion') v = { ...v, turbo: 0 };
   return v as V;
 }
@@ -662,6 +712,7 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
     diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
     pacePower: vehicle.pacePower * r * d, paceTop: vehicle.paceTop * d,
     tyres: Object.fromEntries(Object.entries(vehicle.tyres).map(([surface, t]) => [surface, { ...t, load: t.load * r }])) as Record<Surface, Tyre>,
+    ...(vehicle.fan ? { fan: { ...vehicle.fan, force: vehicle.fan.force * r } } : {}),
     ...(vehicle.tyreHeat ? { tyreHeat: { ...vehicle.tyreHeat, window: Object.fromEntries(Object.entries(vehicle.tyreHeat.window).map(([surface, w]) => [surface, { ...w, warm: w.warm * r, hot: w.hot * r, limit: w.limit * r }])) as Record<Surface, TyreWindow> } } : {}),
   };
   if (vehicle.powertrain === 'electric') {

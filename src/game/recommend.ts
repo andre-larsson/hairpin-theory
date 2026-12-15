@@ -17,7 +17,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import type { Surface } from '../sim/stage.ts';
-import { AS_BUILT, KIT_BUILT, WING_E, breath, limitSpeed, packPace, withKit, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, limitSpeed, packPace, withKit, type Tune, type Vehicle } from '../sim/vehicle.ts';
 
 export interface Recommended {
   /** The aero kit's setting (choice.ts: Choice.wing): as built, KIT_BUILT, everywhere. */
@@ -74,9 +74,12 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
   // each why is a sentence of its own, which names the setting and what is recommended for it, so that it can be read
   // apart from the others (the menu's setup card lists them); it says what the setting does here, not how that was
   // found (recommend.ts's header and docs/notes/menu-recommend.md have the runs behind each)
-  const wing = !(env.airDensity > 0) ? 'Aero kit at Medium, as built: with no air it does nothing, at any setting.'
-    : b.grip < THIN ? 'Aero kit at Medium, as built: the air here is too thin for any setting to matter.'
-    : `Aero kit at Medium, as built: flat out it presses the car down with ${pc(b.grip)} of its weight, shared as the weight is.`;
+  // a fan car's fans press it whatever the kit's setting, at any speed: the card says with how much (vehicle.ts: Fan)
+  const fans = vehicle.fan ? fanPress(vehicle.fan, env.airDensity) / (vehicle.mass * g) : 0;
+  const kit = !(env.airDensity > 0) ? 'with no air it does nothing, at any setting'
+    : b.grip < THIN ? 'the air here is too thin for any setting to matter'
+    : `flat out it presses the car down with ${pc(b.grip)} of its weight` + (vehicle.fan ? '' : ', shared as the weight is');
+  const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans)} at any speed.`);
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
     wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true,

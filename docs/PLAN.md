@@ -57,7 +57,7 @@ Every step of it is done since 2026-12-15, Z the last (Done, below); what is abo
 
 The user asked for these to be put in the plan, to be done later. None is started. AQ to AU are from the user's
 messages of 2026-12-14 about the driving school and the menu, and AV to BD are the user's answers that day to what
-were the decisions. AV is done since 2026-12-15 (under Done).
+were the decisions. AV and AZ are done since 2026-12-15 (under Done).
 
 - **AL.** Rally cars made for each world [driving]: for example rally rovers for Mars, the Moon and maybe Titan, and a
   special rally car for high gravity. The user wrote "high-gravity Titan" and said on 2026-12-14 that LHS 1140 b
@@ -128,15 +128,6 @@ were the decisions. AV is done since 2026-12-15 (under Done).
 
   Seen while measuring, and not looked into: the front-wheel-drive car on snow took 28.7 s over 400 m with the assists
   at Standard and 22.6 s with none. The traction control may hold it back too much there.
-- **AZ.** A fan car [driving], a car of its own, as the user chose on 2026-12-14: a fan on the car draws the air from
-  under its floor and presses the car to the ground (the fan is on the car, not in the domes; the user named a new
-  Tesla prototype, not looked up). Fan cars that raced: the Brabham BT46B and the McMurtry Spéirling (from memory: look
-  them up before numbers go into the code). A fan works wherever there is air: on Earth, under a dome (Earth's air at
-  sea level under the world's gravity, `underDome`), most on Titan, whose air is about four times as dense as Earth's,
-  hardly on Mars and not at all on the Moon (a fan pumps air). Its downforce does not fall with the speed, as a wing's
-  does, so it holds in a rally stage's slow corners, where the wing gives little. Reasoning, not measured. To decide
-  when it starts: the fan's numbers, looked up; the power it takes from the engine or the battery; whether it is one
-  of AL's cars; and the pace, which knows no air, so the autopilot and the rivals would not use its grip.
 - **BA.** Tyres made for each world [driving], as the user chose on 2026-12-14: a grip of their own on each world, wear,
   and a look that changes with their material, so that a tyre made for a world looks made of what it is. The
   temperature is done: the compound is made for the world's air (`car.tyreBase`), and `setUpFor` scales its window and
@@ -179,6 +170,11 @@ were the decisions. AV is done since 2026-12-15 (under Done).
     ground and not by its height over it; the pace knows the kit's air but not the body's own; the recommendation is
     the kit as built on every world. What follows from it, which the user may not expect: in the air the wing alone
     presses, so the car lifts its nose over a jump, and the school's jumps passed at 97 km/h before and at 90 now.
+  - AZ: the fan car is the electric car with fans, not one of AL's cars; it keeps the electric car's power and mass
+    (the fans' 30 kg left out); its fans' force is the Spéirling's, their power estimated from the air leaking under
+    the skirts (25 kW); they press at the centre of mass; set up for a world, they press with the share of the weight
+    they do on Earth, so on Titan no more than on Earth unless it is built for Earth; they run all the time, and stop
+    when the battery is empty; they are not heard.
 - The driving school's lessons, words and bars: a first set was chosen without the user (2026-12-11). The user's
   feedback on it of 2026-12-14 is AQ, and the school's extension AR.
 
@@ -197,7 +193,7 @@ were the decisions. AV is done since 2026-12-15 (under Done).
   the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
   fields, villages and moor of the reference's three driven at speed (AX), a car over a wall or resting on a top
   (AW), and a fence's post breaking, seen and heard, live and in a replay (Z); the aero kit's grip and its balance at
-  Low, Medium and High in play, and its look (AV).
+  Low, Medium and High in play, and its look (AV); the fan car in play (AZ).
 
 ## Done
 
@@ -257,6 +253,14 @@ choice was made without the user and is listed under Decisions for the user.
   autopilot and the rivals use it; recommended as built everywhere; the reference held (`RALLY_CAR` has no kit);
   `BEST_VERSION` v29 (`driving.md`, The aero kit; `menu-recommend.md`, The aero kit that is recommended). The menu's
   pictures of the cars show none of it until they are taken again (with AL and BA).
+- **AZ.** A fan car [driving], 2026-12-15: the fifth car, the electric car with two fans and skirts that press it down
+  with the McMurtry Spéirling's 2,000 kg whatever its speed, by the share of its wheels on the ground; in other air as
+  a fan's laws say (as the density in thinner air, held to its power in thicker), drawing 25 kW from the battery on
+  Earth; set up for another gravity, the same share of its weight; its springs, brakes and tyres made for the load;
+  the pace, the aids' speeds, the lock and the anti-lock know its force; on the Moon and Mars two cars run now
+  (`driving.md`, The fan car). `BEST_VERSION` stays v29: no other car drives otherwise. Its brakes stopped it within
+  the run-off after the finish, where a stopped car went into reverse and backed up the road: a car stopped there is
+  held now (a commit of its own, which recorded the reference again: `reference.md`).
 
 ### The second request of 2026-12-14
 

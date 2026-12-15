@@ -7,7 +7,7 @@ import { EARTH, LHS_1140_B, MOON, type Environment } from '../src/sim/environmen
 import { carStep, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { DEEP_SNOW, STAGES, type GroundZone, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
-import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, setUpFor, type CombustionVehicle, type Vehicle } from '../src/sim/vehicle.ts';
+import { CLASSIC, ELECTRIC, FRONT_DRIVE, RALLY_CAR, VEHICLES, fanPress, setUpFor, type CombustionVehicle, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { launch, makePad, padCar, padVehicle, step, straight } from './pad.ts';
 import { autopilot, runRace } from './support.ts';
@@ -24,13 +24,13 @@ function pullAway(vehicle: Vehicle, opt: Options, seconds: number, each?: (c: Ca
   return c;
 }
 
-test('there are four vehicles, and each has every number that a vehicle with its powertrain has', () => {
-  assert.deepEqual(VEHICLES.map(v => v.id), ['rally-car', 'classic', 'front', 'electric']);
+test('there are five vehicles, and each has every number that a vehicle with its powertrain has', () => {
+  assert.deepEqual(VEHICLES.map(v => v.id), ['rally-car', 'classic', 'front', 'electric', 'fan']);
   assert.equal(new Set(VEHICLES.map(v => v.name)).size, VEHICLES.length, 'the driver can tell them apart');
   const shape = (o: unknown): unknown => Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort().map(([k, x]) => [k, shape(x)])) : typeof o;
   const numbers = (o: unknown): number[] => typeof o === 'number' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(numbers) : [];
   // where the air pushes on the body and a wing are a vehicle's own: with none, the air acts at the centre of mass
-  const core = ({ aero: _a, wing: _w, tyreHeat: _t, ...rest }: Vehicle): object => rest;
+  const core = ({ aero: _a, wing: _w, tyreHeat: _t, fan: _f, ...rest }: Vehicle): object => rest;
   for (const v of VEHICLES) {
     const like = v.powertrain === 'combustion' ? RALLY_CAR : ELECTRIC;
     assert.deepEqual(Object.keys(core(v)).sort(), Object.keys(core(like)).sort(), `${v.id}: the same fields as the ${like.id}`);
@@ -54,8 +54,9 @@ test('each vehicle rests on its wheels at the height of its setup, on every surf
     c.hold = true;
     for (let i = 0; i < 960; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: true }, H);
     assert.ok(Math.abs(c.pos[1] - su.cgH) < 0.002 && c.onGround === 4, `${v.id} on ${surface}: it rests at ${c.pos[1]} m`);
-    const front = c.wheel[0].load + c.wheel[1].load, all = front + c.wheel[2].load + c.wheel[3].load;
-    assert.ok(Math.abs(all / (v.mass * EARTH.gravity) - 1) < 1e-3 && Math.abs(front / all - v.b / (v.a + v.b)) < 1e-3, `${v.id} on ${surface}: the wheels carry the weight, each axle its share`);
+    // a fan car's fans press it down at its centre of mass as it stands (vehicle.ts: Fan)
+    const front = c.wheel[0].load + c.wheel[1].load, all = front + c.wheel[2].load + c.wheel[3].load, fans = v.fan ? fanPress(v.fan, EARTH.airDensity) : 0;
+    assert.ok(Math.abs(all / (v.mass * EARTH.gravity + fans) - 1) < 1e-3 && Math.abs(front / all - v.b / (v.a + v.b)) < 1e-3, `${v.id} on ${surface}: the wheels carry the weight, each axle its share`);
   }
 });
 

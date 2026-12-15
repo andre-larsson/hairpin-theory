@@ -62,11 +62,11 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   // on the Moon its crater rim is offered after the courses; the track, the planet and the build have two items each,
   // as the setup has
   assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + 2 + RALLIES.length + WORLDS.length + 2 + VEHICLES.length + 2 + 4 + 4 + 3 + 2);
-  // on the Moon only the electric car runs, and it is current though the address asked for another
+  // on the Moon only the electric car and the fan car run, and the first is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);
   assert.deepEqual(cars.items.filter(i => i.off).map(i => i.choice.car), ['rally-car', 'classic', 'front']);
-  assert.equal(stepRow(cars.items, 1), -1, 'nothing else can be chosen');
+  assert.equal(cars.items[stepRow(cars.items, 1)]!.choice.car, 'fan', 'the fan car is the other that can be chosen');
   assert.deepEqual(reasonsOf(cars), ['Its engine needs more oxygen than the air here has.']);
   // the weather asked is not offered: the run is clear; rain and fog are struck for one reason, and dust for its own
   assert.equal(row('weather').items.find(i => i.current)!.name, 'Clear');

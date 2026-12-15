@@ -75,6 +75,8 @@ export interface BestTimes {
 // v29: every car is built with the aero kit, a floor and the rear wing at half, and the rivals' and the autopilot's
 // speeds know its air (2026-12-15, AV of docs/PLAN.md, as the user chose on 2026-12-14): every car drives otherwise
 // wherever there is air.
+// The fan car (2026-12-15, AZ of docs/PLAN.md) came under v29: it is a new car with no times kept, and no other car
+// drives otherwise (what makeCar does for its fans leaves every other car's numbers as they were, the reference too).
 export const BEST_VERSION = 'v29';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 

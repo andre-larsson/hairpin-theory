@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { OTHER_SURFACE, WING_E, breath, packGives, packStart, packTakes, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, WING_E, breath, fanPower, fanPress, packGives, packStart, packTakes, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -97,8 +97,8 @@ export interface Car {
   /** The air in the last substep, for the testing mode: the body's downforce, the wing's, and the drag of both, N. The
    *  step does not read them. */
   airDown: number; wingDown: number; airDrag: number;
-  /** The aero kit's floor's downforce, N (vehicle.ts: Floor). */
-  floorDown: number;
+  /** The aero kit's floor's downforce, N (vehicle.ts: Floor); a fan car's fans', N (vehicle.ts: Fan). */
+  floorDown: number; fanDown: number;
   /** For the HUD's lamps: whether in the last step the anti-lock brakes let go of a wheel that was locking, and the
    *  traction control held the drive back. The step does not read them. */
   absOn: boolean; tcOn: boolean;
@@ -244,19 +244,26 @@ function torqueAt(sp: CombustionVehicle, rpm: number): number {
 export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   const sp = vehicle, su = sp.setups[st.def.surface], L = sp.a + sp.b;
   // suspension: the springs are as long as the setup made them, so that the car rests at its ride height under
-  // the setup's gravity. `built` is how far they are pressed in there, `rest` how far they are pressed in here.
-  const builtF = sp.mass * sp.setupGravity * (sp.b / L) / 2 / su.kf, builtR = sp.mass * sp.setupGravity * (sp.a / L) / 2 / su.kr;
-  const restF = sp.mass * env.gravity * (sp.b / L) / 2 / su.kf, restR = sp.mass * env.gravity * (sp.a / L) / 2 / su.kr;
+  // the setup's gravity, and a fan car's with its fans pressing as they are set to (vehicle.ts: Fan). `built` is how
+  // far they are pressed in there, `rest` how far they are pressed in here.
+  const W0 = sp.mass * sp.setupGravity, W = sp.mass * env.gravity;
+  const builtW = sp.fan ? W0 + sp.fan.force : W0, restW = sp.fan ? W + fanPress(sp.fan, env.airDensity) : W;
+  const builtF = builtW * (sp.b / L) / 2 / su.kf, builtR = builtW * (sp.a / L) / 2 / su.kr;
+  const restF = restW * (sp.b / L) / 2 / su.kf, restR = restW * (sp.a / L) / 2 / su.kr;
   const wet = wetShares(groundOf(st), env.conditions?.weather === 'rain');
+  // a fan car's fans press it onto its tyres as a gravity does, whatever its speed (vehicle.ts: Fan): the speeds at
+  // which it does what a car does on Earth, its lock and its brakes go by the gravity and the fans together
+  const felt = sp.fan ? env.gravity + fanPress(sp.fan, env.airDensity) / sp.mass : env.gravity;
   const c: Car = {
     st, spec: sp, env, su, tyre: tyreOn(sp, st, wet), ground: groundOf(st), wet,
-    speedScale: Math.max(Math.sqrt(env.gravity / CALIBRATION_GRAVITY), MIN_SPEED_SCALE), brakeRelease: Math.min(1, BRAKE_RELEASE * (env.gravity / sp.setupGravity)),
+    speedScale: Math.max(Math.sqrt(felt / CALIBRATION_GRAVITY), MIN_SPEED_SCALE),
+    brakeRelease: Math.min(1, BRAKE_RELEASE * (sp.fan ? felt / (sp.setupGravity + sp.fan.force / sp.mass) : env.gravity / sp.setupGravity)),
     breath: breath(sp, env.oxygen),
-    lockAcc: LOCK_ACC * (env.gravity / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
+    lockAcc: LOCK_ACC * (felt / CALIBRATION_GRAVITY), rideH: su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L,
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
-    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, airDrag: 0, absOn: false, tcOn: false,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, fanDown: 0, airDrag: 0, absOn: false, tcOn: false,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
@@ -932,6 +939,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
       addForce(-fx * fl.z, -fy * fl.z, -fz * fl.z, -kf * V[0] - ux * press, -kf * V[1] - uy * press, -kf * V[2] - uz * press);
       c.floorDown = press; c.airDrag += kf * speed;
     }
+  }
+  // a fan car's fans: they press the car down at its centre of mass whatever its speed, by the share of its wheels on
+  // the ground, and draw on the battery while it has charge (vehicle.ts: Fan)
+  c.fanDown = 0;
+  if (sp.fan && c.charge > 0) {
+    const most = fanPress(sp.fan, env.airDensity), press = most * c.onGround / 4;
+    Fx -= ux * press; Fy -= uy * press; Fz -= uz * press;
+    c.charge -= fanPower(sp.fan, env.airDensity, most) * dt;
+    c.fanDown = press;
   }
 
   // ---- body against the ground ----

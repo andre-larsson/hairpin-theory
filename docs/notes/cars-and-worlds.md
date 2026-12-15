@@ -86,7 +86,10 @@ torque curve as one) and each of `ELECTRIC`'s changes one of six short runs on g
 changes the first and not the second; the snow and tarmac setups and tyres are not in that test. The heat numbers
 (each disc's seven, and the motors' heat and efficiency) change only the temperatures in those six runs;
 `test/heat.test.ts` holds them. The body on screen is one shape for every car, with the wheels where the vehicle has
-them and its own paint (`PAINT` in `models.ts`).
+them and its own paint (`PAINT` in `models.ts`). `FAN_CAR` (since 2026-12-15, AZ of `docs/PLAN.md`): the electric car
+with two fans and skirts that press it down whatever its speed, wherever there is air, and its springs, dampers, brakes,
+differentials and tyres made for that load (`driving.md`, The fan car); it is the fifth car, so on the Moon and on
+Mars, where an engine cannot run, two cars do.
 
 ## Other worlds and cars, as measured
 
@@ -124,7 +127,7 @@ away, gives it 0.43 of Earth's light. Assumed, as the code says where each is: t
 stands still; at 51° up the place is 39° from the point under it); its air, 1 bar of nitrogen, the input of the
 paper's climate models (JWST hints at nitrogen at 2.3σ, Cadieux et al. 2024, ApJL 970, L2,
 https://arxiv.org/abs/2406.15136, and does not rule out no air; ice in sunlight would not last in vacuum), so 1.3488
-kg/m³ at 250 K (NIST) and no oxygen: outside a dome only the electric car runs; its temperature, 250 K (snow that
+kg/m³ at 250 K (NIST) and no oxygen: outside a dome only the electric car and the fan car run; its temperature, 250 K (snow that
 takes in half of the 455 W/m² there comes to 252 K); its ground, snow on ice over an ocean frozen over (its density
 says a tenth or more of its mass is water), with no plants, no craters, few blocks of ice and chunks of ice by the
 road (`LHS_1140_B_LAND`, `looseSnow`: a course on gravel is on snow, `landStage`, and the ground off a sealed road is

@@ -10,7 +10,7 @@ import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
 // The paint of each vehicle, by its id. One that is not here is lime.
-const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88] };      // lime, an old white, rust orange and sky blue
+const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88], fan: [0.82, 0.16, 0.22] };      // lime, an old white, rust orange, sky blue and red
 /** Model heights are from the ground; the car's origin is its centre of mass. */
 export const CG = 0.5;
 type UV = [u: number, v: number];
@@ -126,6 +126,16 @@ export function buildCarBody(car: Vehicle): MeshData {
     mb.box(-0.86, 0.205, -2.08, 0.86, 0.225, -1.8, 0);                                                 // splitter
     for (const side of [-1, 1]) mb.box(side * 0.7, 0.34, -2.0, side * 0.86, 0.352, -1.9, 0);            // dive planes
     for (const x of [-0.5, -0.17, 0.17, 0.5]) mb.box(x - 0.012, 0.2, 1.7, x + 0.012, 0.3, 1.99, 0);      // strakes
+  }
+  if (car.fan) {
+    // a fan car's fans (vehicle.ts: Fan): two in housings on the tail, and the skirts along the sills down to the ground
+    for (const x of [-0.36, 0.36]) {
+      flat(0.07); mb.box(x - 0.22, 0.27, 1.9, x + 0.22, 0.71, 1.99, 0);                                 // housing
+      flat(0.45); mb.box(x - 0.05, 0.44, 1.99, x + 0.05, 0.54, 2.01, 0);                                // hub
+      flat(0.2); for (const t of [-1, 1]) mb.box(x - 0.2, 0.485 + t * 0.12, 1.99, x + 0.2, 0.495 + t * 0.12, 2.0, 0);   // guard
+    }
+    flat(0.05);
+    for (const side of [-1, 1]) mb.box(side > 0 ? HW - 0.04 : -HW, 0.05, -1.55, side > 0 ? HW : -HW + 0.04, yB, 1.55, 0);   // skirts
   }
   flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0);                                    // exhaust
   return shiftMesh(mb, 0, -CG, 0).data();                                                              // the wiper moves: buildWiper

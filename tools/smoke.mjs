@@ -347,15 +347,15 @@ try {
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
     await focusOn('world'); await keysIn('ArrowRight');
     await focusOn('car'); await keysIn('Enter');
-    // (the cars that cannot run there are left out, and the card says why: since 2026-12-14; until then three struck rows)
+    // (the cars that cannot run there are left out, and the card says why: since 2026-12-14; until then three struck rows; since 2026-12-15 the fan car is listed with the electric car)
     const moon = await until('the cars on the Moon', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (moon.focus !== 'car:electric' || moon.rows.length !== 1 || moon.rows.some(r => r.off) || !/oxygen/.test(moon.card.note) || !/^MOON · /.test(moon.footer) || !/^Earth/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
+    if (moon.focus !== 'car:electric' || moon.rows.length !== 2 || moon.rows.some(r => r.off) || !/oxygen/.test(moon.card.note) || !/^MOON · /.test(moon.footer) || !/^Earth/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await snap('car');
     await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()) && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
     const address = await evaluate('location.search'), status = await text('status');
-    if (address !== '?world=moon' || !/only the electric car runs here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
-    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, the only one listed: "${moon.card.note}"; the address ${address}`);
+    if (address !== '?world=moon' || !/only the electric car and the fan car run here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
+    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, with the fan car the two listed: "${moon.card.note}"; the address ${address}`);
     // a stage from the list of stages: it is chosen as the keys move, Enter keeps it, and START drives it
     const choose = async id => {
       await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
@@ -367,7 +367,7 @@ try {
     await until('Esc to open the menu again', menu, 20);
     await focusOn('car'); await keysIn('Enter');
     const domeMenu = await until('the cars under the dome', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 4 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
+    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 5 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes up to the pause, and there it is Resume (AS of docs/PLAN.md: until 2026-12-14 it left the run paused)
@@ -564,13 +564,13 @@ try {
     await focusOn('done'); await keysIn('Enter');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
     // the build that the address names is said on the hub's car row; the menu offers no car of the driver's own (since
-    // 2026-12-14), and its cars are the four as built
+    // 2026-12-14), and its cars are the five as built
     const built = row(await focusOn('car'), 'car')?.value;
     await keysIn('Enter');
     const cars = await until('the cars', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
     await keysIn('Escape'); await until('the hub after the cars', async () => (await menu())?.id === 'hub', 20);
     const set = ['gravity', 'air', 'temperature'].map(k => row(planet, k)?.value).join();
-    if (chart.chart?.chosen !== 'custom' || chart.focus !== 'custom' || set !== '5 m/s²,×2,−23 °C' || built !== 'Electric · built otherwise' || cars.rows.length !== 4 || cars.rows.some(r => !r.id.startsWith('car:'))) problems.push('the custom world\'s screen, or the cars with the address\'s build, are not as they should be: ' + JSON.stringify(planet) + ' ' + built + ' ' + JSON.stringify(cars.rows.map(r => r.id)));
+    if (chart.chart?.chosen !== 'custom' || chart.focus !== 'custom' || set !== '5 m/s²,×2,−23 °C' || built !== 'Electric · built otherwise' || cars.rows.length !== 5 || cars.rows.some(r => !r.id.startsWith('car:'))) problems.push('the custom world\'s screen, or the cars with the address\'s build, are not as they should be: ' + JSON.stringify(planet) + ' ' + built + ' ' + JSON.stringify(cars.rows.map(r => r.id)));
     await focusOn('start'); await keysIn('Enter');
     await until('the longer own stage', async () => !(await menu()) && (await text('status')).startsWith('OWN STAGE · 4 km of tarmac'), 100);
     const ownAddress = await evaluate('location.search');

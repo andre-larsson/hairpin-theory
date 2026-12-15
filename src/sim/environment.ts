@@ -121,7 +121,7 @@ export const GM_EARTH = 3.986004e14, R_EARTH = 6.3781e6;
  *  pressure is 76 Pa), so ice speaks for some air. Here it is the air of the paper's models, 1 bar of nitrogen (their
  *  400 ppm of carbon dioxide is left out): an assumption. NIST's density for nitrogen at 1 bar and 250 K is
  *  1.26255 kg/m³ at 267 K (the NIST Chemistry WebBook, Span et al. 2000, read on 2026-12-14; 1.3488 at 250 K before
- *  then). No oxygen: outside a dome only the electric car runs. The temperature is an assumption too: the star gives
+ *  then). No oxygen: outside a dome only the electric cars run. The temperature is an assumption too: the star gives
  *  that place 576 W/m² (0.43 of the light Earth gets, Cadieux et al. 2024a, at 10.4° from the vertical), and snow
  *  that takes in half of it comes to 267 K. Half is chosen: snow and ice reflect far less of a red dwarf's light,
  *  most of which is near infrared, where they absorb, than of the Sun's (Joshi & Haberle 2012, Astrobiology 12, 3;

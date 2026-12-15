@@ -12,7 +12,7 @@ import { STEP } from '../src/game/stepper.ts';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS, ownWorld, underDome, type Environment } from '../src/sim/environment.ts';
 import { engineRuns } from '../src/sim/physics.ts';
 import { COURSES, DS, type Surface } from '../src/sim/stage.ts';
-import { ELECTRIC, KIT_BUILT, KIT_FLOOR, RALLY_CAR, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_KIT, setUpFor, withBuild, withKit, withTune, type Vehicle } from '../src/sim/vehicle.ts';
+import { ELECTRIC, FAN, FAN_CAR, KIT_BUILT, KIT_FLOOR, RALLY_CAR, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_KIT, setUpFor, withBuild, withKit, withTune, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { keysDriver } from './support.ts';
 
@@ -145,4 +145,14 @@ test('measured: the keys driver is slower and goes off with the kit at High, whi
   const got = run(withTune(withKit(ELECTRIC, r.wing), r.tune)), high = run(withKit(ELECTRIC, 1));
   assert.ok(Math.abs(got.time - 357.1) < 0.5 && got.off < 1, `as built: ${got.time} s, ${got.off} m off`);
   assert.ok(high.time > got.time + 10 && high.off > 3, `High: ${high.time} s, ${high.off} m off`);
+});
+
+test('the fan car\'s card says with what share of its weight its fans press it, which the kit\'s setting does not change', () => {
+  // the Spéirling's 2,000 kg on the electric car's 1350 kg: 148% on Earth, said to two figures
+  assert.match(recommendedFor(FAN_CAR, EARTH, 'gravel').why.wing, /of its weight; its fans press with 150% at any speed\.$/);
+  // on Mars at full speed, as Mars's air to Earth's, on the weight there
+  const mars = setUpFor(FAN_CAR, MARS.gravity), share = FAN.most * (MARS.airDensity / 1.2) / (mars.mass * MARS.gravity);
+  assert.ok(recommendedFor(mars, MARS, 'gravel').why.wing.endsWith(`; its fans press with ${+(share * 100).toPrecision(2)}% at any speed.`));
+  assert.match(recommendedFor(setUpFor(FAN_CAR, MOON.gravity), MOON, 'gravel').why.wing, /no air it does nothing, at any setting, nor do its fans\.$/);
+  assert.doesNotMatch(recommendedFor(ELECTRIC, EARTH, 'gravel').why.wing, /fans/);
 });
