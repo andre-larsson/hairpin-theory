@@ -341,7 +341,9 @@ measured side by side.
   world's. Another car comes new. A world changes the land and the light, not the road: each test track's road and
   its gates are the same on every world (`test/carry.test.ts`). The camera, the look and the sound go on; the
   meter and the record start again, so a figure measured across a change is not kept, and a replay shows the run
-  since the last change. Practice's setup changed from the pause is taken the same way since (until AM the run
+  since the last change: seen in headless Chrome at 640×360, the rear-wheel-drive car from 900 m on the straight, the
+  next car on the pause, the finish, V: a replay of 419 ticks, the front-wheel-drive car at 140 km/h in fourth before
+  the finish with the clock going on from 00:11, and no error. Practice's setup changed from the pause is taken the same way since (until AM the run
   started again where the car was, from rest, with a countdown).
 - **A car that does not run there**: the choice puts the car that does in its place (`resolve`), and the message says
   so: "Rear-wheel drive does not run here. Its engine needs more oxygen than the air here has. The electric drives
