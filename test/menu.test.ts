@@ -849,6 +849,22 @@ test('a lesson\'s result: Next lesson is the next in its course, and after a cou
   for (const last of ['snow', 'snow-fan', 'corners-lhs1140b']) assert.deepEqual(result(last, true).rows.map(r => r.id), ['retry', 'school', 'home'], last);
 });
 
+test('a lesson\'s result beside the lesson it repeats: the driver\'s best there, or the game\'s own; the snow in five cars side by side (step 2 of AR)', () => {
+  const card = (lesson: string, figure: number, ctx: Partial<MenuContext> = {}) =>
+    screen({ ...openMenu(FIRST_CHOICE, true), screen: 'result' }, { ...busy, ...ctx, verdict: { lesson, passed: true, text: 'Passed', figure } }).card.table.map(r => r.cells);
+  // with no best there, the game's figure: its rule's, written in the lesson (12.4 s), or its pace
+  assert.deepEqual(card('box-moon', 30.97), [['', 'Time', ''], ['THE MOON · THE BOX', '31.0 s', 'this run'], ['EARTH · THE BOX', '12.4 s', 'the game\'s']]);
+  assert.deepEqual(card('box-moon', 30.97, { figure: l => l.id === 'box-earth' ? 12.91 : null })[2], ['EARTH · THE BOX', '12.9 s', 'your best']);
+  assert.deepEqual(card('corners-mars', 80, { bar: l => barOf(l, 40) })[2], ['EARTH · CORNERS', '0:40.0', 'the pace']);
+  assert.deepEqual(card('corners-mars', 80)[2], ['EARTH · CORNERS', '—', ''], 'no pace to ask');
+  // the snow: this run, then the four-wheel-drive car's and the three other cars'; this run's row marked
+  const snow = screen({ ...openMenu(FIRST_CHOICE, true), screen: 'result' }, { ...busy, verdict: { lesson: 'snow-front', passed: false, text: 'Not yet', figure: 50 } }).card.table;
+  assert.deepEqual(snow.map(r => r.cells[0]), ['', 'SNOW · FRONT-WHEEL DRIVE', 'SNOW', 'SNOW · REAR-WHEEL DRIVE', 'SNOW · ELECTRIC', 'SNOW · FAN CAR']);
+  assert.deepEqual(snow.map(r => r.mark), [false, true, false, false, false, false]);
+  // a lesson of the basics compares with none; a run with no figure says so
+  assert.deepEqual(card('braking', 12), []); assert.deepEqual(card('rear-launch', Infinity)[1], ['REAR-WHEEL DRIVE', '—', 'this run']);
+});
+
 test('a best time on a card says which assists it was set with, where that is known', () => {
   const kept: MenuContext = { ...idle, best: () => '05:12.3', bestAids: () => 'TC Off · Anti-lag' }, old: MenuContext = { ...idle, best: () => '05:12.3' };
   const hub = hubOf(openMenu(FIRST_CHOICE, false));

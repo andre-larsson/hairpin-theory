@@ -40,6 +40,8 @@ test('the rear-wheel-drive car\'s quarter mile with no traction control: flat ou
   // 1 m/s gave 15.08 s and 4 m/s 15.33 s; with the traction control flat out did it in 14.58 s)
   const feel = run(race => { const slip = Math.max(...race.car.wheel.map(w => w.omega * race.car.spec.R)) - race.car.speed; return Math.max(0, Math.min(1, 2 - slip / 2)); });
   const flat = run(() => 1), three = run(() => 0.75);
+  // the game's own figure, which a result shows where the driver has none (comparedWith)
+  assert.ok(Math.abs(feel.figure - l.par!) < 0.01, `the game's figure, ${feel.figure}`);
   assert.ok(feel.passed && feel.figure < 15.5 * 0.95, feel.text);
   // flat out it never passed 54 km/h (measured), and the run ends with no figure
   assert.ok(!flat.passed, flat.text); assert.ok(!three.passed && /the bar is/.test(three.text), three.text);
@@ -62,6 +64,7 @@ test('the boxes in the electric car, on tarmac and on each world\'s gravel: brak
       }, race => judgeBox(l, race.car.s - race.st.startS, half, race.car.speed, race.time + race.penalty));
     };
     const good = run(1, 0), late = run(1, 30), slow = run(0.75, 0);
+    assert.ok(Math.abs(good.figure - l.par!) < 0.01, `${id}: the game's figure, ${good.figure}`);
     assert.ok(good.passed && good.figure < g.within * 0.95, `${id}: ${good.text}`);
     assert.match(late.text, /past the box/, id); assert.ok(!slow.passed && /the bar is/.test(slow.text), `${id}: ${slow.text}`);
   }
@@ -74,6 +77,7 @@ test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a spe
   // flights, and no drive in the air), 66.3 s at 40; on LHS 1140 b 32.9 s held to 80, 0.24 flat out, 43.1 s at 60
   for (const [id, pass, flat, crawl] of [['jumps-earth', 80, /too bent/, 60], ['jumps-mars', 60, /the bar is 0:51\.5/, 40], ['jumps-lhs1140b', 80, /too bent/, 60]] as const) {
     const l = L(id), good = held(l, pass);
+    assert.ok(Math.abs(good.figure - l.par!) < 0.01, `${id}: the game's figure, ${good.figure}`);
     assert.ok(good.passed && good.figure < (l.goal as { within: number }).within * 0.95, `${id}: ${good.text}`);
     assert.match(held(l, 216).text, flat, id); assert.match(held(l, crawl).text, /the bar is/, id);
   }

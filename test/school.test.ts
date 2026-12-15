@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { FIRST_CHOICE, resolveLesson } from '../src/game/choice.ts';
 import { QUARTER_MILE, createMeter, type Measure } from '../src/game/measure.ts';
 import { createRace, raceStep, type Race } from '../src/game/race.ts';
-import { BOX, LESSONS, PACE_SHARE, SCHOOL_GROUPS, barOf, groupOf, lessonAfter, lessonsIn, figureText, judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonKey, lessonOf, type Lesson } from '../src/game/school.ts';
+import { BOX, LESSONS, PACE_SHARE, SCHOOL_GROUPS, barOf, comparedWith, gameFigure, groupOf, lessonAfter, lessonsIn, figureText, judgeBox, judgeFinish, judgeMeasure, lessonAssists, lessonKey, lessonOf, type Lesson } from '../src/game/school.ts';
 import { STANDARD, assistOptions } from '../src/game/assists.ts';
 import { SCHOOL_JUMPS, SCHOOL_STRIP_KM, SCHOOL_TRACKS } from '../src/game/proving.ts';
 import { COURSES } from '../src/sim/stage.ts';
@@ -46,6 +46,21 @@ test('the lessons: each on a track that is there, on its world in its car as bui
     const all = lessonsIn(groupOf(l)); assert.equal(lessonAfter(l), all[all.indexOf(l) + 1], l.id);
   }
   assert.equal(lessonOf('nothing'), undefined);
+  // what a result compares (step 2 of AR): a lesson of the cars or the worlds repeats one before it, a task of the same
+  // kind; the snow in four cars goes side by side with the four-wheel-drive car's; each judged by a figure has the
+  // game's own (held to its rule below and in test/school-courses.test.ts)
+  // (the same kind of track: a straight, the jumps, or the same part of a stage)
+  const track = (l: Lesson): string => l.leg.course.replace(/^(test|school)-/, '').replace(/-(tarmac|gravel)$/, '');
+  for (const l of LESSONS) {
+    const v = l.versus ? lessonOf(l.versus) : undefined;
+    assert.equal(!!v, groupOf(l) !== 'basics', l.id);
+    if (v) { assert.ok(LESSONS.indexOf(v) < LESSONS.indexOf(l), l.id); assert.equal(v.goal.kind, l.goal.kind, l.id); assert.equal(track(v), track(l), l.id); }
+    assert.equal(l.par !== undefined, l.goal.kind !== 'pace', l.id);
+    assert.equal(gameFigure(l, 50), l.goal.kind === 'pace' ? 50 : l.par, l.id);
+  }
+  assert.deepEqual(comparedWith(L('snow-classic')).map(l => l.id), ['snow', 'snow-front', 'snow-electric', 'snow-fan']);
+  assert.deepEqual(comparedWith(L('box-moon')).map(l => l.id), ['box-earth']); assert.deepEqual(comparedWith(L('box-earth')).map(l => l.id), ['loose']);
+  assert.deepEqual(comparedWith(L('rear-launch')).map(l => l.id), ['launch']); assert.deepEqual(comparedWith(L('corners')), []);
   // the assists, fixed (the user, 2026-12-14: AQ of docs/PLAN.md): the three at Standard and no anti-lag, which give
   // the step nothing
   // the three at Standard and no anti-lag, which give the step nothing; but the rear-wheel-drive car's start has no
@@ -128,6 +143,8 @@ test('the bar of the quarter mile: flat out passes; three quarters of the thrott
   for (const id of ['launch']) {
     // the poor way: three quarters of the throttle
     const good = verdict(L(id), figures(L(id), 1, 1)), poor = verdict(L(id), figures(L(id), 0.75, 1));
+    // the game's own figure, which a result shows where the driver has none (comparedWith)
+    assert.ok(Math.abs(good!.figure - L(id).par!) < 0.01, `${id}: ${good?.figure}`);
     assert.ok(good?.passed, `${id}: ${good?.text}`); assert.ok(poor && !poor.passed, `${id}: ${poor?.text}`);
     // not by a hair: a tenth of the bar to spare
     assert.ok(good.figure < barOf(L(id), 0) * 0.95, `${id}: ${good.text}`);
@@ -153,6 +170,7 @@ test('the bars of the box, on tarmac and on gravel: flat out, then the brake hel
     return judgeFinish(l, race.time, 0, 0);
   };
   const good = run(1, 0), late = run(1, 30), slow = run(0.75, 0);
+  assert.ok(Math.abs(good.figure - l.par!) < 0.01, `${id}: the game's figure, ${good.figure}`);
   assert.ok(good.passed && good.figure < g.within * 0.95, `${id}: ${good.text}`);
   assert.match(late.text, /past the box/, id); assert.ok(!slow.passed && /the bar is/.test(slow.text), `${id}: ${slow.text}`);
   }
@@ -167,7 +185,7 @@ test('the bar of the jumps: held to 90 km/h the car passes, and held to 80; flat
     for (let i = 0; i < 60 * 300 && race.phase !== 'finish'; i++) { raceStep(race, { steer: 0, throttle: race.phase === 'run' && race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0, handbrake: false, analog: true }, STEP); race.events.length = 0; }
     return judgeFinish(L('jumps'), race.result!.time, race.car.damage, 0);
   };
-  assert.ok(run(90).passed, run(90).text); assert.ok(run(80).passed, run(80).text); assert.match(run(216).text, /too bent/); assert.match(run(40).text, /the bar is 0:35.0/);
+  assert.ok(run(90).passed, run(90).text); assert.ok(Math.abs(run(90).figure - L('jumps').par!) < 0.01, `the game's figure, ${run(90).figure}`); assert.ok(run(80).passed, run(80).text); assert.match(run(216).text, /too bent/); assert.match(run(40).text, /the bar is 0:35.0/);
 });
 
 test('the bars of the stages: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {

@@ -47,7 +47,7 @@ import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from '
 import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
-import { LESSONS, SCHOOL_GROUPS, barOf, figureText, groupOf, lessonAfter, lessonAssists, lessonOf, lessonsIn, type Lesson } from './school.ts';
+import { LESSONS, SCHOOL_GROUPS, barOf, comparedWith, figureText, gameFigure, groupOf, lessonAfter, lessonAssists, lessonOf, lessonsIn, type Lesson } from './school.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
@@ -97,7 +97,7 @@ export interface MenuContext {
   /** The rally under way behind the menu, as a path (rally.ts: rallyPath): the pause's. */
   path?: PathStep[];
   /** The lesson behind the menu was judged: its id, whether it passed, and the verdict in words (school.ts). */
-  verdict?: { lesson: string; passed: boolean; text: string } | null;
+  verdict?: { lesson: string; passed: boolean; text: string; /** This run's figure (Infinity where it has none). */ figure?: number } | null;
   /** Today, YYYY-MM-DD, in UTC: the stage of the day's. */
   today: string;
   /** A run is in progress behind the menu: the driver started it and it has not reached its result, or a rally is
@@ -526,7 +526,7 @@ function resultWords(f: Finish): string {
 }
 function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
-  if (judged) return { ...schoolCard(ctx, line({ id: judged.id, label: judged.name })), lines: [judged.task], note: l.off || l.note };
+  if (judged) return { ...schoolCard(ctx, line({ id: judged.id, label: judged.name })), lines: [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
   const r = resolve(s.choice), f = ctx.finish;
   const base = { title: r.def.name, sub: `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
   if (!f) return { ...base, facts: [], table: [], note: l.off || l.note };
@@ -993,6 +993,19 @@ function lessonLines(s: MenuState): Line[] {
 function lessonCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const q = briefOf(s);
   return { ...schoolCard(ctx, line({ id: q.id, label: q.name })), lines: [q.task, JUDGED[q.goal.kind], q.tip], note: l.note };
+}
+/** A lesson's result beside the lessons it is compared with (school.ts: comparedWith; step 2 of AR): this run's figure,
+ *  then each other's, the driver's best where it was passed, or else the game's own (its pace, or its rule's). */
+function comparison(q: Lesson, ctx: MenuContext): Card['table'] {
+  const others = comparedWith(q);
+  if (!others.length) return [];
+  const mine = ctx.verdict?.figure ?? Infinity;
+  const row = (x: Lesson, cells: [string, string]) => ({ cells: [x.name, ...cells], mark: x === q });
+  const theirs = (x: Lesson): [string, string] => {
+    const best = ctx.figure?.(x) ?? null, game = gameFigure(x, x.goal.kind === 'pace' && ctx.bar ? ctx.bar(x) * x.goal.share : NaN);
+    return best !== null ? [figureText(x, best), 'your best'] : game !== null && Number.isFinite(game) ? [figureText(x, game), x.goal.kind === 'pace' ? 'the pace' : 'the game\'s'] : ['—', ''];
+  };
+  return [{ cells: ['', 'Time', ''], mark: false, head: true }, row(q, [Number.isFinite(mine) ? figureText(q, mine) : '—', 'this run']), ...others.map(x => row(x, theirs(x)))];
 }
 function schoolCard(ctx: MenuContext, l: Line): Card {
   const q = lessonOf(l.id) ?? LESSONS[0]!, d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);

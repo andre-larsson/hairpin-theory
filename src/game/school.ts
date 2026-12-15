@@ -52,6 +52,12 @@ export interface Lesson {
   world?: string;
   /** The assists it is driven with, where they are not the three at Standard and no anti-lag (lessonAssists). */
   assists?: Partial<Assists>;
+  /** The lesson it repeats with one thing changed, whose figure its result shows beside its own (comparedWith). */
+  versus?: string;
+  /** The game's own figure of it, for one judged by a figure: what the rule that its bar was set by does, s (measured
+   *  in Node; test/school.test.ts and test/school-courses.test.ts drive each rule again). One on a stage has the time
+   *  of the car's pace over it. */
+  par?: number;
   /** Raised when the lesson becomes another task, so that a pass of the one before is not taken for it (lessonKey). */
   edition?: number;
 }
@@ -74,20 +80,20 @@ export const BOX: readonly [from: number, to: number] = [250, 270];
 // The cars (2026-12-15): a task of the basics in each of the other four cars, and the snow in all four, whose times go
 // beside the four-wheel-drive car's. Each bar is measured as the basics' are (test/school.test.ts).
 const CAR_LESSONS: readonly Lesson[] = [
-  { id: 'rear-launch', group: 'cars', name: 'REAR-WHEEL DRIVE', car: 'classic', assists: { tc: 0 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 15.5 },
+  { id: 'rear-launch', group: 'cars', name: 'REAR-WHEEL DRIVE', car: 'classic', assists: { tc: 0 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 15.5 }, versus: 'launch', par: 14.67,
     task: 'The quarter mile again, in the rear-wheel-drive car with no traction control: 0.40 km from rest in 15.5 seconds.',
     tip: 'Flat out, the rear wheels spin and the tail comes round. Squeeze the throttle and feel for the grip, and give it more as the speed rises.' },
-  { id: 'front-hairpins', group: 'cars', name: 'FRONT-WHEEL DRIVE', car: 'front', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE },
+  { id: 'front-hairpins', group: 'cars', name: 'FRONT-WHEEL DRIVE', car: 'front', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'hairpins',
     task: 'The four hairpins again, in the front-wheel-drive car, within the target time.',
     tip: 'The front wheels both pull and steer: on the throttle in a hairpin the nose runs wide. Lift to bring it in, and swing the tail with the handbrake.' },
-  { id: 'electric-box', group: 'cars', name: 'ELECTRIC', car: 'electric', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 12.7 },
+  { id: 'electric-box', group: 'cars', name: 'ELECTRIC', car: 'electric', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 12.7 }, versus: 'braking', par: 12,
     task: 'The box again, in the electric car: stop with the whole car in it before the finish, within 12.7 seconds.',
     tip: 'No gears and all its pull at once, so it is at speed sooner; but it is 170 kg heavier, and from 135 km/h it needs some 75 m to stop.' },
   ...([['classic', 'REAR-WHEEL DRIVE', 'rear-wheel-drive car', 'The rear wheels push: too much throttle and the tail steps out. Be gentle with it out of each corner.'],
     ['front', 'FRONT-WHEEL DRIVE', 'front-wheel-drive car', 'The front wheels pull the car through the corners, and the tail follows. Too much throttle and the nose runs wide.'],
     ['electric', 'ELECTRIC', 'electric car', 'Heavy, and its battery low in the car: it is steady on snow, and its pull comes at once.'],
     ['fan', 'FAN CAR', 'fan car', 'Its fans press it down whatever its speed: on snow it grips as no other car can.']] as const).map(([car, name, phrase, tip]): Lesson => ({
-    id: 'snow-' + car, group: 'cars', name: 'SNOW · ' + name, car, leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE },
+    id: 'snow-' + car, group: 'cars', name: 'SNOW · ' + name, car, leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'snow',
     task: `FROST LINE's first 0.75 km again, in the ${phrase}, within the target time.`, tip })),
 ];
 
@@ -96,22 +102,25 @@ const CAR_LESSONS: readonly Lesson[] = [
 // not reach on the jumps' track a speed that hurts it, and every speed above 70 km/h (the Moon) or 60 (Titan) crossed
 // them in the same time (67.4 s and 73.9 s), so there was nothing to choose (docs/notes/game.md).
 const WORLD_LESSONS: readonly Lesson[] = ([
-  ['earth', 'EARTH', 'Earth', 13.1, 36, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
+  ['earth', 'EARTH', 'Earth', 13.1, 36, 12.4, 33.52, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
     'The electric car is heavier than the four-wheel-drive car and lands harder: flat out the jumps break it.', 'The electric car on Earth, against which the other worlds are measured.'],
-  ['moon', 'THE MOON', 'the Moon', 31.7, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 56 km/h the car needs some 90 m. Brake early, very early.',
+  ['moon', 'THE MOON', 'the Moon', 31.7, 0, 30.05, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 56 km/h the car needs some 90 m. Brake early, very early.',
     '', 'A sixth of the grip: the corners are taken at some 0.4 of Earth\'s speed. Brake long before them and turn in gently.'],
-  ['mars', 'MARS', 'Mars', 23.1, 51.5, 'With 0.38 of Earth\'s gravity the car needs some 70 m to stop from 75 km/h. Brake far sooner than on Earth.',
+  ['mars', 'MARS', 'Mars', 23.1, 51.5, 21.87, 48.82, 'With 0.38 of Earth\'s gravity the car needs some 70 m to stop from 75 km/h. Brake far sooner than on Earth.',
     'The car flies far here, and its wheels cannot drive it in the air: flat out is slower. Take the crests gently and keep the wheels on the ground.', 'Some 0.38 of Earth\'s grip and air too thin to help: slow down far sooner than you would think.'],
-  ['titan', 'TITAN', 'Titan', 39, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
+  ['titan', 'TITAN', 'Titan', 39, 0, 36.95, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
     '', 'Less grip than on the Moon, and thick air that slows the car as soon as you lift: brake early and let the air help.'],
-  ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 10.9, 35, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 165 km/h in under 80 m. Brake later than on Earth.',
+  ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 10.9, 35, 10.28, 32.9, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 165 km/h in under 80 m. Brake later than on Earth.',
     'Nearly twice Earth\'s gravity: the car barely leaves the ground, and lands hard. Flat out the jumps break it.', 'Nearly twice the grip: the corners are taken far faster. Brake later and harder.'],
-] as const).flatMap(([world, name, place, box, jumps, boxTip, jumpsTip, cornersTip]): Lesson[] => [
+] as const).flatMap(([world, name, place, box, jumps, boxPar, jumpsPar, boxTip, jumpsTip, cornersTip]): Lesson[] => [
     { id: 'box-' + world, group: 'worlds', name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
+      versus: world === 'earth' ? 'loose' : 'box-earth', par: boxPar,
       task: `The box ${world === 'earth' ? 'on gravel ' : ''}on ${place}, in the electric car: stop with the whole car in it before the finish, within ${box.toFixed(1)} seconds.`, tip: boxTip },
     ...(jumps ? [{ id: 'jumps-' + world, group: 'worlds', name: name + ' · JUMPS', car: 'electric', world, leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: jumps, damage: 0.03 },
+      versus: world === 'earth' ? 'jumps' : 'jumps-earth', par: jumpsPar,
       task: `The three jumps on ${place}, in the electric car, to the finish in ${jumps} seconds with the car in one piece.`, tip: jumpsTip } as const] : []),
     { id: 'corners-' + world, group: 'worlds', name: name + ' · CORNERS', car: 'electric', world, leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE },
+      versus: world === 'earth' ? 'corners' : 'corners-earth',
       task: `NORTH CUT's first kilometre on ${place}, in the electric car, within the target time.`, tip: cornersTip },
 ]);
 
@@ -121,16 +130,16 @@ const WORLD_LESSONS: readonly Lesson[] = ([
 // day the user asked for shorter tracks (AQ of docs/PLAN.md): lessons 2 to 7 became other tasks, in edition 2, whose
 // passes are kept apart from those before (lessonKey).
 export const LESSONS: readonly Lesson[] = [
-  { id: 'launch', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 },
+  { id: 'launch', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 }, par: 13.34,
     task: 'From rest, a quarter mile (0.40 km) in 14.5 seconds.',
     tip: 'Full throttle from the lights, and keep it there: the quarter mile ends at the first arch.' },
-  { id: 'braking', name: 'STOP IN THE BOX', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, edition: 2,
+  { id: 'braking', name: 'STOP IN THE BOX', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.52, edition: 2,
     task: 'Down the straight and stop with the whole car in the box before the finish, within 13.7 seconds.',
     tip: 'Flat out, then brake hard and in a straight line where the car will stop in the box: from 135 km/h it takes some 70 m. Too late and you are past it; too early and the clock runs while you creep up to it.' },
-  { id: 'loose', name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, edition: 2,
+  { id: 'loose', name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.87, edition: 2,
     task: 'The box again, on gravel: stop with the whole car in it before the finish, within 14.1 seconds.',
     tip: 'Loose ground gives less grip and takes longer to give it: brake sooner than you would on tarmac, and keep the car straight.' },
-  { id: 'jumps', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, edition: 2,
+  { id: 'jumps', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, par: 30.47, edition: 2,
     task: 'Over three jumps to the finish in 35 seconds, with the car in one piece.',
     tip: 'Each jump is higher than the last. Lift before the crest, land straight and with the wheels turning at the road\'s speed. Flat out, the last jump breaks the car.' },
   { id: 'corners', name: 'CORNERS', leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
@@ -148,6 +157,16 @@ export const lessonOf = (id: string): Lesson | undefined => LESSONS.find(l => l.
 /** A lesson's course, and the lessons of a course in their order. */
 export const groupOf = (l: Lesson): SchoolGroup => l.group ?? 'basics';
 export const lessonsIn = (g: SchoolGroup): Lesson[] => LESSONS.filter(l => groupOf(l) === g);
+/** The lessons whose figures a lesson's result shows beside its own (step 2 of AR): the one it repeats with one thing
+ *  changed, and the others that repeat that one on the same track and world (the snow in four cars), in the list's
+ *  order. */
+export function comparedWith(l: Lesson): Lesson[] {
+  const v = l.versus ? lessonOf(l.versus) : undefined;
+  return v ? [v, ...LESSONS.filter(x => x !== l && x.versus === l.versus && x.leg.course === l.leg.course && x.world === l.world)] : [];
+}
+/** The game's own figure of a lesson, s: for one on a stage the time of its car's pace over it, `pace`; for one judged
+ *  by a figure, its rule's (`par`). */
+export const gameFigure = (l: Lesson, pace: number): number | null => l.goal.kind === 'pace' ? pace : l.par ?? null;
 /** The lesson after this one in its course, if there is one. */
 export const lessonAfter = (l: Lesson): Lesson | undefined => { const all = lessonsIn(groupOf(l)); return all[all.indexOf(l) + 1]; };
 

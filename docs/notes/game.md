@@ -445,3 +445,18 @@ leaves them to decide).
   hand: whether the bars suit a person.
 - Not done yet: the result's comparison with the basic lesson (step 2), a course of the setup (step 3) and a track
   that turns (step 4).
+
+### A lesson's result beside the one it repeats (2026-12-15, AR step 2)
+
+- A lesson of the cars or the worlds names the lesson it repeats with one thing changed (`Lesson.versus`): the rear-
+  wheel-drive start the quarter mile, the front-wheel-drive hairpins the hairpins, the electric box STOP IN THE BOX,
+  the snow in each car SNOW; on Earth the worlds' box BRAKING ON GRAVEL, their jumps JUMPS and their corners CORNERS
+  (in the four-wheel-drive car); on the other worlds Earth's three in the electric car. `test/school.test.ts` holds
+  that each repeats a task of the same kind on the same kind of track, before it in the list.
+- Its result has a table (`comparison` in `menu.ts`): this run's figure, marked, then the lesson it repeats, and for
+  the snow the other cars' too, so the five go side by side (`comparedWith`). Each other row has the driver's best
+  there once it is passed, or else the game's own figure (`gameFigure`): on a stage the time of the car's pace over
+  it ("the pace"), and on a straight or the jumps what the rule that set its bar does ("the game's", `Lesson.par`:
+  the quarter mile 13.34 s flat out, the boxes by braking where the box's middle is left, the jumps held to a speed).
+  The two tests of the bars hold each `par` to its rule's run within 0.01 s. A lesson of the basics has no table.
+- With the game's pace taken as the bar (not the bar × 0.7), or the snow's other cars left out, a test failed.
