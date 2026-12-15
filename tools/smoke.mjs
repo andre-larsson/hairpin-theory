@@ -515,6 +515,27 @@ try {
     // the run goes on at the speed it had, in the car that runs there
     await send('Page.navigate', { url: site + '?practice=1&test=strip&car=classic&auto=0.9' });
     await until('the lab at speed', async () => +((await hud())?.speed ?? 0) > 40, 600);
+    // its panel, while the car drives: the next car and one step of its gearing with the keys, with no screen, no pause and
+    // no start again, and nothing left behind on the graphics card; put away and brought back
+    const live = async () => (await hud())?.live, liveRow = async id => (await live())?.rows.find(r => r.id === id), liveOn = async () => (await live())?.rows.find(r => r.on)?.id;
+    const liveWas = await hud(), held = await evaluate('window.hairpin.memory()');
+    await press('KeyO', 79);
+    await until('the next car from the lab\'s panel', async () => (await liveRow('drive:car'))?.value === 'Front-wheel drive', 40);
+    await press('KeyU', 85);
+    await until('the car before it again', async () => (await liveRow('drive:car'))?.value === 'Rear-wheel drive', 40);
+    for (let i = 0; i < 20 && await liveOn() !== 'setup:tune:gearing'; i++) { const at = await liveOn(); await press('KeyK', 75); await until('the panel\'s next row', async () => await liveOn() !== at, 40); }
+    const gearWas = (await liveRow('setup:tune:gearing')).value;
+    await press('KeyO', 79);
+    const gearNow = await until('a step of the gearing', async () => { const v = (await liveRow('setup:tune:gearing'))?.value; return v !== gearWas && v; }, 40);
+    await sleep(600);
+    const liveThen = await hud(), kept = await evaluate('window.hairpin.memory()');
+    if (await menu() || liveThen.brief || liveThen.count || liveThen.clock <= liveWas.clock || +liveThen.speed < +liveWas.speed - 5) problems.push(`a change on the lab's panel did not drive on: ${liveWas.speed} km/h at ${liveWas.clock}, then ${liveThen.speed} at ${liveThen.clock}`);
+    if (kept.geometries > held.geometries + 12 || kept.textures > held.textures) problems.push(`three changes of the car left ${kept.geometries - held.geometries} geometries and ${kept.textures - held.textures} textures on the graphics card`);
+    await press('Tab', 9); await until('Tab to put the panel away', async () => !await live(), 40);
+    await press('Tab', 9); await until('Tab to bring it back', live, 40);
+    console.log(`live   ${liveThen.live.rows.length} rows; at ${liveWas.speed} km/h and ${liveWas.clock} the next car, back, the gearing from ${gearWas} to ${gearNow}: ${liveThen.speed} km/h at ${liveThen.clock}; geometries ${held.geometries}, then ${kept.geometries}`);
+    // the gearing back as it was, for what follows
+    await press('KeyU', 85); await until('the gearing back', async () => (await liveRow('setup:tune:gearing'))?.value === gearWas, 40);
     await keysIn('Escape');
     const labPause = await until('the lab\'s pause', async () => { const m = await menu(); return m?.id === 'pause' && m; }, 20);
     const paused = await hud(), before = +paused.speed;

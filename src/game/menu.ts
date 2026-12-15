@@ -485,16 +485,21 @@ function firstLines(s: MenuState): Line[] {
   ];
 }
 
+/** The lab's car and world, which step in place: on its pause, and on its panel while driving (liveLines). */
+const driveOnLines = (s: MenuState, r: Run): Line[] => [
+  line({ id: 'car', label: 'Car', value: r.base.name, note: 'Drive on in another car, at the same speed. A car that does not run on this world is not offered.',
+    step: d => { const cars = carsHere(s.choice, r); return cars.length > 1 ? withChoice(s, cycle(cars, cars.findIndex(q => q.car === r.base.id), d)) : null; } }),
+  line({ id: 'world', label: 'World', value: r.home.name, note: 'Drive on, at the same speed, on the same track on another world. Where the car does not run, the electric car drives on.',
+    step: d => withChoice(s, worldChoice(s.choice, cycle(WORLDS, WORLDS.indexOf(r.home), d).id)) }),
+];
+
 function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   const r = resolve(s.choice);
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: '' }),
     ...(ctx.norestart ? [] : [line({ id: 'restart', label: 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: 'From the start line. This run ends.' })]),
     // in the lab, the car and the world step in place (← →), so that a change is Start, ← →, Start with a gamepad
-    ...(ctx.retune && inLab(s.choice) ? [line({ id: 'car', label: 'Car', value: r.base.name, note: 'Drive on in another car, at the same speed. A car that does not run on this world is not offered.',
-      step: d => { const cars = carsHere(s.choice, r); return cars.length > 1 ? withChoice(s, cycle(cars, cars.findIndex(q => q.car === r.base.id), d)) : null; } }),
-    line({ id: 'world', label: 'World', value: r.home.name, note: 'Drive on, at the same speed, on the same track on another world. Where the car does not run, the electric car drives on.',
-      step: d => withChoice(s, worldChoice(s.choice, cycle(WORLDS, WORLDS.indexOf(r.home), d).id)) })] : []),
+    ...(ctx.retune && inLab(s.choice) ? driveOnLines(s, r) : []),
     ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Change the setup and drive on from where the car is.' })] : []),
     ...(ctx.retune && inLab(s.choice) ? [labLine(s)] : []),
     ...(ctx.taught ? [] : [line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE })]),
@@ -642,13 +647,11 @@ const PRESET_NOTES: Record<Preset, string> = {
  *  stage; a weather or an hour that the world has one of is not a row; and what the home's tile chose (the rally,
  *  practice or the clock) is not asked again. The car stays a row where the electric cars alone run, and its card says why the others do not. */
 function hubLines(s: MenuState, ctx: MenuContext): Line[] {
-  const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today), row = (label: string) => rows.find(q => q.label === label)!;
+  const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today);
   // (the lab steps through the test tracks, and practice through the stages)
   const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r).filter(i => !practises(c) || i.id.startsWith('test:') === inLab(c)), st = stages.findIndex(i => i.id === stageId(c));
-  const ps = presets(s), weather = row('weather'), hour = row('hour');
+  const ps = presets(s);
   const world = WORLDS.indexOf(r.home), cars = carsHere(c, r);
-  /** A row of the weather or the hour, where the stage has more than one. */
-  const conditions = (id: string, label: string, q: Row): Line[] => q.items.filter(i => !i.off).length < 2 ? [] : [line({ id, label, value: q.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(q.items, d); return n && withChoice(s, n); } })];
   return [
     line({ id: 'start', label: x ? 'Start rally' : 'Start', action: true, enter: () => ({ state: s, act: 'drive' }), note: ctx.running ? 'The paused run ends.' : '' }),
     ...(x ? [line({ id: 'stage', label: 'Stages', value: `${stagesIn(x)} · ${kmOf(c, x)} km`, enter: () => open(s, 'stage', 'rally:0:0'), note: 'Each stage, with its route.' })] : []),
@@ -667,12 +670,17 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
     }),
     line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r, !!x), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: () => open(s, 'setup', 'preset'), note: PRESET_NOTES[s.preset] }),
     line({ id: 'assists', label: 'Assists', value: assistText(s.prefs, hasTurbo(r.base)), enter: () => open(s, 'assists', 'abs'), note: ASSISTS_NOTE }),
-    ...(x ? [] : [...conditions('weather', 'Weather', weather), ...conditions('hour', 'Time of day', hour)]),
+    ...(x ? [] : conditionLines(s, rows)),
     // parts of the car's physics on a switch: the lab's (a tile of the home's until 2026-12-14, then a row of practice's
     // until the lab became a game mode, AM of docs/PLAN.md)
     ...(inLab(c) ? [labLine(s)] : []),
   ];
 }
+/** The rows of the weather and the hour, each where the stage has more than one. */
+const conditionLines = (s: MenuState, rows: readonly Row[]): Line[] => ([['weather', 'Weather'], ['hour', 'Time of day']] as const).flatMap(([id, label]) => {
+  const items = rows.find(q => q.label === id)!.items;
+  return items.filter(i => !i.off).length < 2 ? [] : [line({ id, label, value: items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(items, d); return n && withChoice(s, n); } })];
+});
 /** The row of the physics' switches (lab.ts), on the lab's screen of what is driven and on its pause. */
 const labLine = (s: MenuState): Line => line({ id: 'lab', label: 'Physics', value: s.choice.lab ? sentence(labWords(s.choice.lab)) : 'Everything on', enter: () => open(s, 'lab', LAB_KEYS[0]!), note: LAB_NOTE });
 /** The cars that run here, as built, as a row steps through them. */
@@ -1110,6 +1118,38 @@ function assistCard(s: MenuState, l: Line): Card {
     lines: ['A best time says which assists it was set with.'],
     note: l.off || l.note,
   };
+}
+
+// ---- the lab's panel, while driving ----
+
+/** A row of the lab's panel: what it sets and what that is now, the group's name on the first row of each, and whether
+ *  the keys are on it. */
+export interface LiveRow { id: string; label: string; value: string; group: string; on: boolean }
+export type LiveKey = 'up' | 'down' | 'left' | 'right';
+/** Everything that the lab changes without another road, on one list: the rows of the screens that set it, so that
+ *  the panel and the pause step alike. Not the track, which is another road, nor a row with nothing to step. A row's
+ *  id has its group before it, as the physics' Damage and the assists' are two things. */
+function liveLines(s: MenuState): Line[] {
+  const r = resolve(s.choice);
+  const groups: [string, Line[]][] = [
+    ['Drive', [...driveOnLines(s, r), ...conditionLines(s, rowsOf(s.choice))]],
+    // (the world is two rows up, so the preset need not name it)
+    ['Setup', setupLines(s).map(l => l.id === 'preset' ? { ...l, value: presetName(s.preset, r, true) } : l)],
+    ['Physics', labLines(s)], ['Assists', assistLines(s)],
+  ];
+  return groups.flatMap(([name, lines]) => lines.filter(l => l.steps).map((l, i) => ({ ...l, id: `${name.toLowerCase()}:${l.id}`, group: i ? '' : name })));
+}
+/** The panel's rows as they are shown. */
+export function liveRows(s: MenuState): LiveRow[] {
+  const lines = liveLines(s), at = focusIn(lines, s.focus);
+  return lines.map((l, i) => ({ id: l.id, label: l.label, value: l.value, group: l.group, on: i === at }));
+}
+/** A key on the panel: up and down go through its rows and round past its ends; left and right change the one it is
+ *  on, as ← → do on the row's own screen. */
+export function pressLive(s: MenuState, key: LiveKey): MenuState {
+  const lines = liveLines(s), n = lines.length, i = focusIn(lines, s.focus), l = lines[i]!;
+  if (key === 'up' || key === 'down') return { ...s, focus: lines[(i + (key === 'up' ? n - 1 : 1)) % n]!.id };
+  return l.step?.(key === 'left' ? -1 : 1) ?? s;
 }
 
 // ---- the screens ----

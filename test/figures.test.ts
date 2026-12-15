@@ -30,8 +30,11 @@ test('the log keeps the best of each figure for each way, the way last measured 
   // a way with nothing measured yet leads; A again comes first with what it had
   assert.deepEqual(logFigure(log, 'C', null).map(x => x.config), ['C', 'B', 'A']);
   assert.deepEqual(logFigure(log, 'A', null)[0], { config: 'A', sprint100: 5.2 });
+  // stepped through while driving, the ways with nothing measured go as they are left, and those measured stay
   let many: LabRow[] = log;
   for (let i = 0; i < 10; i++) many = logFigure(many, 'X' + i, null);
+  assert.deepEqual(many.map(x => x.config), ['X9', 'B', 'A']);
+  for (let i = 0; i < 10; i++) many = logFigure(many, 'X' + i, { type: 'jump', distance: 5, air: 0.4 });
   assert.equal(many.length, LAB_ROWS); assert.equal(many[0]!.config, 'X9');
 });
 

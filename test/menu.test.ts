@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { LESSONS, barOf } from '../src/game/school.ts';
-import { choiceLine, clickMenu, hoverBody, hoverMenu, openMenu, pickBody, pictureOf, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pictureOf, pressLive, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, inLab, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { RALLIES } from '../src/game/rally.ts';
@@ -951,6 +951,37 @@ test('the lab: its tile opens a test track as practice, whose stage row has the 
   // the card: the figures, as the page gives them
   const figures = [{ cells: ['0–100', '400 m', 'Stop', 'Jump'], mark: false, head: true }, { cells: ['A'], mark: false }, { cells: ['5.2 s', '—', '—', '—'], mark: true }];
   assert.deepEqual(screen(paused, { ...lab, figures }).card.table, figures); assert.deepEqual(screen(practice, { ...lab, figures }).card.table, []);
+});
+
+test('the lab\'s panel while driving: every row of the lab\'s screens that steps, each stepping as on its own screen, and no track', () => {
+  const lab: MenuContext = { ...busy, retune: true }, c: Choice = { ...FIRST_CHOICE, practice: true, test: 'strip' }, s = openMenu(c, true);
+  const ids = liveRows(s).map(r => r.id);
+  assert.equal(new Set(ids).size, ids.length, 'a row by its id is one row');
+  assert.deepEqual(ids, ['drive:car', 'drive:world', 'drive:weather', 'drive:hour', 'setup:preset', 'setup:wing', ...TUNE_KEYS.map(k => 'setup:tune:' + k), 'setup:antilag',
+    'physics:damage', 'physics:heat', 'physics:air', 'physics:lag', 'assists:abs', 'assists:tc', 'assists:steer', 'assists:damage']);
+  assert.deepEqual(liveRows(s).filter(r => r.group).map(r => r.group), ['Drive', 'Setup', 'Physics', 'Assists']);
+  // down goes through them all and round, one at a time, and changes nothing
+  let t = s;
+  for (const id of [...ids.slice(1), ids[0]!]) { t = pressLive(t, 'down'); assert.deepEqual(liveRows(t).filter(r => r.on).map(r => r.id), [id]); assert.ok(sameChoice(t.choice, s.choice)); }
+  assert.equal(liveRows(pressLive(s, 'up')).find(r => r.on)!.id, ids[ids.length - 1]);
+  // each row, right and left, against the same row on the screen that the pause opens for it
+  const on: Record<string, MenuState> = { drive: openMenu(c, true), setup: pressMenu(to(s, 'setup', lab), 'enter', lab).state, physics: pressMenu(to(s, 'lab', lab), 'enter', lab).state, assists: pressMenu(to(s, 'assists', lab), 'enter', lab).state };
+  let moved = 0;
+  for (const id of ids.filter(x => !['drive:weather', 'drive:hour'].includes(x))) for (const k of ['right', 'left'] as const) {
+    const [group, ...rest] = id.split(':'), a = pressLive({ ...s, focus: id }, k), b = pressMenu({ ...on[group!]!, focus: rest.join(':') }, k, lab).state;
+    assert.deepEqual(a.choice, b.choice, `${id} ${k}`); assert.deepEqual(a.prefs, b.prefs, `${id} ${k}`); assert.equal(a.preset, b.preset, `${id} ${k}`);
+    assert.equal(liveRows(a).find(r => r.on)!.id, id, 'the keys stay on the row');
+    if (!sameChoice(a.choice, s.choice) || a.prefs !== s.prefs) moved++;
+  }
+  assert.ok(moved >= ids.length - 2, `${moved} changes`);
+  // the weather and the hour, which the pause does not have: as the lab's screen of what is driven has them
+  const rain = pressLive({ ...s, focus: 'drive:weather' }, 'right'), night = pressLive({ ...s, focus: 'drive:hour' }, 'left');
+  assert.notEqual(resolve(rain.choice).conditions.weather, 'clear'); assert.notEqual(resolve(night.choice).conditions.hour, 'day');
+  // the recommended setup follows the world, a world's own rows come and go, and the same road is under the car throughout
+  const moon = pressLive({ ...s, focus: 'drive:world' }, 'right'), there = liveRows(moon).map(r => r.id);
+  assert.ok(sameChoice(moon.choice, recommendedChoice(moon.choice))); assert.ok(there.includes('setup:gravity') && !there.includes('drive:weather') && !there.includes('setup:antilag'));
+  let w = s; const draw = rng(7);
+  for (let i = 0; i < 400; i++) { w = pressLive(w, (['up', 'down', 'left', 'right'] as const)[Math.floor(draw() * 4)]!); assert.ok(inLab(w.choice)); assert.equal(resolve(w.choice).def.id, resolve(c).def.id); assert.equal(liveRows(w).filter(r => r.on).length, 1); }
 });
 
 test('practice: its tile opens what is driven as practice, Time trial against the clock; paused, the setup, which is kept for the run', () => {

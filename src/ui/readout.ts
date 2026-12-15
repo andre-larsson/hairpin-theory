@@ -4,7 +4,7 @@
 import type { Environment } from '../sim/environment.ts';
 import type { KeyHint } from '../game/menu.ts';
 import { STRIP_BOX, type Point, type Strip } from '../game/route.ts';
-import { degrees, wreckTone, type Hud, type Lamps, type Revs, type StatusLine, type Wreck } from './hud.ts';
+import { degrees, wreckTone, type Hud, type Lamps, type Live, type Revs, type StatusLine, type Wreck } from './hud.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
@@ -53,6 +53,7 @@ export function createHud(el: HTMLElement): HudView {
   const bestRow = add('div', 'best', time); label(bestRow, 'Best'); const best = add('b', '', bestRow);
   const message = add('div', 'message');
   const aids = add('div', 'aids'), aidRow = add('div', 'row', aids), aidHint = add('div', 'hint', aids);
+  const live = createLive(add('div', 'live'));
   const dial = createDial(add('div', 'dial'));
   const speedBox = add('div', 'speed'), speed = add('b', 'kmh', speedBox), gear = add('b', 'gear', speedBox); label(speedBox, 'km/h', 'unit');
   const wreck = createWreck(add('div', 'wreck'));
@@ -93,11 +94,39 @@ export function createHud(el: HTMLElement): HudView {
         aidRow.replaceChildren(...h.aids.map(a => { const d = document.createElement('div'); if (a.on) d.className = 'on'; label(d, a.label); add('b', '', d).textContent = a.value; return d; }));
       }
       set(aidHint, h.aidHint);
+      live.show(h.live);
       set(speed, h.speed); set(gear, h.gear);
       dial.show(h.revs, h.lamps);
       wreck.show(h.wreck);
       showStatus(h.status);
       stage.show(h.strip, h.at, h.distance);
+    },
+  };
+}
+
+/** The lab's panel: its rows in groups, the one that the keys are on in lime and kept in sight where the window is too
+ *  low for them all, and the keys under them. */
+function createLive(el: HTMLElement): { show(live: Live | null): void } {
+  const list = document.createElement('div'), hint = document.createElement('div');
+  list.className = 'rows'; hint.className = 'hint'; el.append(list, hint); el.hidden = true;
+  let drawn: Live['rows'] | null = null;
+  return {
+    show(live) {
+      el.hidden = !live;
+      if (!live) return;
+      if (hint.textContent !== live.hint) hint.textContent = live.hint;
+      if (live.rows === drawn) return;
+      drawn = live.rows;
+      let at: HTMLElement | null = null;
+      list.replaceChildren(...live.rows.flatMap(r => {
+        const name = document.createElement('span'), value = document.createElement('b'), out: HTMLElement[] = [];
+        if (r.group) { const g = document.createElement('i'); g.textContent = r.group; out.push(g); }
+        name.textContent = r.label; value.textContent = r.value;
+        if (r.on) { name.className = value.className = 'on'; at = name; }
+        return [...out, name, value];
+      }));
+      const row = at as HTMLElement | null;
+      if (row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
     },
   };
 }

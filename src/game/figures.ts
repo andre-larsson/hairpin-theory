@@ -26,7 +26,9 @@ export function configOf(c: Choice): string {
 }
 
 /** The log with a figure measured while the car was `config`: kept on that way's row where it is the best there, and
- *  that row put first. A row with nothing measured yet is put first too (`m` null), so that the way driven now leads. */
+ *  that row put first. A row with nothing measured yet is put first too (`m` null), so that the way driven now leads;
+ *  it goes when the car is another way before anything was measured, so that stepping through a setting while driving
+ *  does not push out the ways that were measured. */
 export function logFigure(log: readonly LabRow[], config: string, m: Measure | null): LabRow[] {
   const row: LabRow = { ...(log.find(x => x.config === config) ?? { config }) };
   const less = (a: number | undefined, b: number): boolean => a === undefined || b < a;
@@ -34,7 +36,8 @@ export function logFigure(log: readonly LabRow[], config: string, m: Measure | n
   if (m?.type === 'distance' && m.metres === RUN && less(row.run, m.time)) row.run = m.time;
   if (m?.type === 'stop' && less(row.stop, m.distance)) row.stop = m.distance;
   if (m?.type === 'jump' && (row.jump === undefined || m.distance > row.jump)) row.jump = m.distance;
-  return [row, ...log.filter(x => x.config !== config)].slice(0, LAB_ROWS);
+  const measured = (x: LabRow): boolean => [x.sprint100, x.run, x.stop, x.jump].some(v => v !== undefined);
+  return [row, ...log.filter(x => x.config !== config && measured(x))].slice(0, LAB_ROWS);
 }
 
 /** The log as the card's table: the columns' names, then for each way its words over its figures, the way driven

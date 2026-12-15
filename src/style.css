@@ -64,6 +64,19 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .aids .row > .on b { color: var(--lime); }
 #hud .aids .hint { margin: 0.5rem 0 0 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; color: var(--frost); }
 @media (max-width: 700px) { #hud .aids { left: 1rem; top: 4.5rem; bottom: auto; } #hud .aids .row b { font-size: 1rem; } }
+/* the lab's panel: what can be changed while the car drives, beside the stage's progress and over the car's status; the
+   row that the keys are on is lime, with a lime rule before it. In a low window its rows scroll to that one. A plate of ink, as the testing
+   mode has: it is there to be read, and the HUD's bare words were lost over the start's arch */
+#hud .live { position: absolute; left: 9.5rem; top: 4.5rem; max-height: calc(100% - 13rem); display: flex; flex-direction: column; padding: 0.6rem 0.9rem 0.6rem 0.3rem; background: color-mix(in srgb, var(--ink) 72%, transparent); }
+#hud .live .rows { position: relative; overflow: hidden; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; }
+#hud .live i { grid-column: 1 / -1; margin: 0.45rem 0 0.1rem 0.75rem; font-size: 0.75rem; font-style: normal; font-weight: 600; letter-spacing: 0.08em; color: var(--quiet); }
+#hud .live i:first-child { margin-top: 0; }
+#hud .live span { padding: 0.08rem 0.9rem 0.08rem 0.6rem; border-left: 3px solid transparent; white-space: nowrap; }
+#hud .live b { font-size: 1rem; white-space: nowrap; }
+#hud .live span.on { border-left-color: var(--lime); }
+#hud .live b.on { color: var(--lime); }
+#hud .live .hint { flex: none; margin: 0.6rem 0 0 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; }
+@media (max-width: 700px) { #hud .live { left: 5.5rem; top: 6rem; max-height: min(16rem, calc(100% - 20.5rem)); } }
 #hud.replay .message { font-size: 1rem; text-transform: none; }      /* a replay's keys, which are many */
 #hud .speed { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: grid; grid-template: "kmh gear" auto "unit ." auto / auto auto; column-gap: 0.75rem; align-items: baseline; }
 #hud .kmh { grid-area: kmh; font-size: 3.4rem; line-height: 1; }

@@ -117,13 +117,18 @@ test('the help names the keys, or the gamepad\'s buttons once a gamepad drives',
   assert.equal(hintText(pausedHelp('keys', false, true)), 'P: go on · .: one tick · Enter: start again · Esc: the menu', 'for testing, a tick at a time');
   // no key of the keyboard among the gamepad's, and none of the gamepad's among the keys
   const pad = new Set(['LS', 'RS', 'RT', 'LT', 'A', 'B', 'X', 'Y', 'Back', 'Start', 'RB LB', '◂ ▸', '▴ ▾']);
-  for (const o of [{ manual: true, rally: true, auto: false }, { manual: false, rally: false, auto: false }, { manual: false, rally: false, auto: true }]) {
+  for (const o of [{ manual: true, rally: true, auto: false }, { manual: false, rally: false, auto: false }, { manual: false, rally: false, auto: true }, { manual: true, rally: false, auto: false, lab: true }]) {
     for (const h of [...drivingHelp('pad', o), ...replayHelp('pad', o.rally, 10)]) assert.ok(pad.has(h.key), `${h.key} is not a button of the gamepad`);
     for (const h of [...drivingHelp('keys', o), ...replayHelp('keys', o.rally, 10)]) assert.ok(!pad.has(h.key), `${h.key} is a button of the gamepad`);
   }
   // the autopilot drives: no key or button that drives is offered
   assert.ok(!drivingHelp('keys', { manual: true, rally: false, auto: true }).some(h => /drive|handbrake|shift/.test(h.does)));
   assert.ok(!drivingHelp('pad', { manual: true, rally: false, auto: true }).some(h => /steer|throttle|brake|shift/.test(h.does)));
+  // in the lab its panel's keys; on the gamepad in place of the aids, which the d-pad sets elsewhere
+  for (const d of ['keys', 'pad'] as const) for (const lab of [true, false]) {
+    const does = drivingHelp(d, { manual: false, rally: false, auto: false, lab }), all = does.map(h => h.key);
+    assert.equal(does.some(h => h.does === 'the panel'), lab); assert.equal(new Set(all).size, all.length, 'no key does two things');
+  }
   // with the gears by hand, a way to shift
   assert.ok(drivingHelp('keys', { manual: true, rally: false, auto: false }).some(h => h.key === 'E Q'));
   assert.ok(drivingHelp('pad', { manual: true, rally: false, auto: false }).some(h => h.key === 'RB LB'));

@@ -8,7 +8,7 @@ import type { AidRow } from '../game/assists.ts';
 import type { Note, Road } from '../sim/stage.ts';
 import type { Car, Options, Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
-import type { KeyHint } from '../game/menu.ts';
+import type { KeyHint, LiveRow } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
 import { SPLIT_SHARES, stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
@@ -99,6 +99,8 @@ export interface Hud {
   message: string; warn: boolean;
   /** The aids, while they are being set in a drive (none otherwise), and how they are set with the device that drives. */
   aids: readonly AidRow[]; aidHint: string;
+  /** The lab's panel, while it is up: what can be changed as the car drives, and the keys that do it; else null. */
+  live: Live | null;
   /** The rev counter round the speed, with the turbo's boost. */
   revs: Revs;
   /** The lamps of the anti-lock brakes and the traction control: none in a replay. */
@@ -106,6 +108,8 @@ export interface Hud {
   /** The car drawn from above with its parts as broken as they are, once anything is: null before, and in a replay. */
   wreck: Wreck | null;
 }
+
+export interface Live { rows: readonly LiveRow[]; hint: string }
 
 /** The rev counter: the revs as a share of the dial, the redline's place on it (none in the electric car, whose motors
  *  give nothing more at their top speed and need no line), the ticks, each a thousand revs (two thousand on a dial past
@@ -207,7 +211,7 @@ export function statusOf(car: Car): StatusLine[] {
 
 /** The HUD of a race as it is now. `message` is what the driver must know now and `warn` whether it warns; `best` is
  *  the best run before this one. */
-export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = ''): Hud {
+export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = '', live: Live | null = null): Hud {
   const car = race.car, result = race.result, clock = raceTime(race);
   // the last split, or at the finish the time, against the same point of the best run; a split that was behind the
   // car where it was placed has no time (race.ts: passSplits), and none is shown
@@ -226,7 +230,7 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     // over the line, the whole stage, wherever the run-off takes the car (past the road's end its place along the road
     // can be read off another part of the road)
     ...along(race.st, result ? 1 : share(raceProgress(race))),
-    status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '',
+    status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '', live,
     revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car),
   };
 }
@@ -240,7 +244,7 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
     clock: formatTime(m.clock),
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
-    ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '',
+    ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '', live: null,
     revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null,
   };
 }
@@ -248,23 +252,30 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
 /** What drives the car: the keys or a gamepad. The help names its keys or its buttons. */
 export type Device = 'keys' | 'pad';
 
+/** The keys and the buttons of the lab's panel (src/main.ts: LIVE_KEYS): I K and U O lie under the right hand while the left
+ *  drives on WASD, and no other key of the page's is there. */
+export const LIVE_HELP: Record<Device, readonly KeyHint[]> = {
+  keys: [{ key: 'I K', does: 'a setting' }, { key: 'U O', does: 'change it' }, { key: 'Tab', does: 'the panel' }],
+  pad: [{ key: '▴ ▾', does: 'a setting' }, { key: '◂ ▸', does: 'change it' }, { key: 'B', does: 'the panel' }],
+};
+
 /** The keys or the buttons that drive, for the help before GO and while paused (src/input/keys.ts, src/input/pad.ts,
  *  and the gamepad's buttons in src/main.ts). With the autopilot, only those that do not drive. */
-export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean }): KeyHint[] {
+export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean; /** The lab, with its panel (LIVE_HELP). */ lab?: boolean }): KeyHint[] {
   const h = (key: string, does: string): KeyHint => ({ key, does });
   if (device === 'pad') {
     return [
       ...(o.auto ? [] : [h('LS', 'steer'), h('RT', 'throttle'), h('LT', 'brake'), h('A', 'handbrake'), h('Back', 'back on the road')]),
       ...(o.manual && !o.auto ? [h('RB LB', 'shift')] : []), ...(o.rally && !o.auto ? [h('X', 'fit a spare')] : []),
       // the aids while driving: the d-pad goes through them and sets the one it is on
-      ...(o.auto ? [] : [h('▴ ▾', 'an aid'), h('◂ ▸', 'its level')]),
+      ...(o.lab ? LIVE_HELP.pad : o.auto ? [] : [h('▴ ▾', 'an aid'), h('◂ ▸', 'its level')]),
       h('Y', 'camera'), h('RS', 'look'), h('Start', 'pause'),
     ];
   }
   return [
     ...(o.auto ? [] : [h('↑ ↓ ← →', 'drive, or WASD'), h('Space', 'handbrake'), h('R', 'back on the road')]),
     ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : [h('G', 'ghost')]),
-    ...(o.auto ? [] : [h('1 2 3', 'anti-lock, traction, steering help')]),
+    ...(o.auto ? [] : [h('1 2 3', 'anti-lock, traction, steering help')]), ...(o.lab ? LIVE_HELP.keys : []),
     h('C', 'camera'), h('Z X', 'look aside, both behind'), h('P', 'pause'), h('M', 'sound'), h('Esc', 'menu'),
   ];
 }

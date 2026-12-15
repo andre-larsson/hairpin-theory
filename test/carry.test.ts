@@ -97,6 +97,23 @@ test('a car carried at speed into each other car on its world, and to each other
   assert.ok(carried > 60, `${carried} carried`);
 });
 
+test('a car carried at speed into rain, fog and night on the same world, and back, drives on: no hit, no jump in speed or height (the lab\'s panel)', () => {
+  const step = (x: Race): void => { raceStep(x, { steer: Math.max(-0.3, Math.min(0.3, -x.car.d * 0.1)), throttle: x.phase === 'run' ? 1 : 0, brake: 0, handbrake: false, analog: true }, STEP); x.events.length = 0; };
+  for (const car of ['rally-car', 'electric']) {
+    const c: Choice = { ...FIRST_CHOICE, car, test: 'strip', ground: 'gravel' };
+    let { race } = raceFor(c);
+    for (let i = 0; i < 60 * 8; i++) step(race);
+    for (const to of [{ weather: 'rain' }, { weather: 'fog' }, { weather: 'clear', hour: 'night' }, { hour: 'day' }] as const) {
+      const next = raceFor({ ...c, ...to }), v0 = race.car.speed, y0 = race.car.pos[1], what = `${car} into ${JSON.stringify(to)}`;
+      if ('weather' in to) assert.equal(next.r.conditions.weather, to.weather, what);
+      carryRace(race, next.race, { parts: true, heat: false }); race = next.race; step(race);
+      assert.ok(v0 > 10 && Math.abs(race.car.speed - v0) < 0.5, `${what}: ${v0} m/s, then ${race.car.speed}`);
+      for (let i = 0; i < 30; i++) step(race);
+      assert.equal(race.car.damage, 0, what); assert.ok(Math.abs(race.car.pos[1] - y0) < 0.5, what);
+    }
+  }
+});
+
 test('a car carried mid-corner on a stage into each step of each setting of its setup and of the aero kit drives on as the car not carried does: no hit, no jump in speed, height or rise, and an engine in the gear its rule gives (practice and the lab)', () => {
   let carried = 0;
   for (const car of ['rally-car', 'classic', 'electric']) {

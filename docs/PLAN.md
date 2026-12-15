@@ -64,6 +64,8 @@ until the user asks for more.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
+- Chosen without the user on 2026-12-15, in BE: the panel is up from the start, in the lab alone; its keys (I K, U O,
+  Tab; the d-pad and B); the weather, the hour and the aids are on it, and the track is not.
 - Chosen without the user on 2026-12-14, while building the steps for later; each can be changed:
   - AS: Back on a time trial's result hides it, to show the car where it stopped, as it did; the result is not a
     level of the menu.
@@ -153,7 +155,8 @@ until the user asks for more.
   gearing lesson's row with a gamepad (AR); a pass of THE GEARING and a run of THE WING in the page: the autopilot
   tops out at 166 km/h on the straight, so `?lesson=gearing&auto=1` cannot pass at any setting, and the bend has not
   been driven in the page (AR); the lab driven by hand with a gamepad, the hitch as the run is built again at a change
-  on a weak graphics card, and the sound across a change of car or world, which was not heard (AM).
+  on a weak graphics card, and the sound across a change of car or world, which was not heard (AM); the same
+  three for a change on the lab's panel while driving, and whether its keys fall well under the hand (BE).
 
 ## Done
 
@@ -240,6 +243,9 @@ choice was made without the user and is listed under Decisions for the user.
   well cold and wear a tenth as fast, drawn with a tread of their own (`driving.md`, The tyres' wear). `BEST_VERSION`
   v32.
 
+- **BE.** The lab's changes as a panel while driving [tool], 2026-12-15, as the user asked: the car, the world, the
+  weather, the hour, the setup, the physics' switches and the aids on one list beside the picture, taken at once with
+  no pause; I K and U O, or the d-pad, and Tab or B to put it away (`testing.md`, The lab's panel while driving).
 - **AM.** The lab as a game mode of its own [tool], 2026-12-15: the home's tile Lab, practice on a test track (no new
   key of the address), where the pause's Car and World step in place, Setup and Physics open their screens, and
   Resume goes on at speed in the run built for the change (`carryRace` and `carryCar`, held bit for bit to the car not

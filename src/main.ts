@@ -12,7 +12,9 @@
 // the keys (or the gamepad's buttons, once a gamepad drives) and the world while paused.
 //
 // A bare address opens on the last drive, on the menu's home; on a first visit, on one tile that drives a sprint.
-// Driving, 1 2 3 (or a gamepad's d-pad) set the driver's aids.
+// Driving, 1 2 3 (or a gamepad's d-pad) set the driver's aids. In the lab a panel beside the picture has everything
+// that the lab changes, while the car drives: I K (▴ ▾) go through it, U O (◂ ▸) change what it is on, and Tab (B) puts
+// it away and brings it back.
 //
 //   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
@@ -84,7 +86,7 @@ import { createRecording, createReplay, record, type Moment, type Recording, typ
 import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, andList, carInText, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, inLab, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  choiceLine, clickMenu, hoverBody, hoverMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
+  choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type LiveKey, type LiveRow, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
   the as theWorld,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
@@ -104,7 +106,7 @@ import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type CameraMode, type Look } 
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
 import {
-  doneHelp, drivingHelp, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, resetKey, type Device, type Hud,
+  LIVE_HELP, doneHelp, drivingHelp, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, resetKey, type Device, type Hud,
 } from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
@@ -124,6 +126,8 @@ const SPARES = ['None', 'One', 'Two'];
 const REPLAY_SPEEDS = [0.25, 0.5, 1, 2, 4], REPLAY_JUMP = 10;
 /** A ghost this near the car is not drawn: it would stand in the car, m. */
 const GHOST_CLEAR = 4;
+/** The keys of the lab's panel while driving, and the gamepad's d-pad there, which sets the aids elsewhere (quickAid). */
+const LIVE_KEYS: Readonly<Record<string, LiveKey>> = { KeyI: 'up', KeyK: 'down', KeyU: 'left', KeyO: 'right', AidPrev: 'up', AidNext: 'down', AidLess: 'left', AidMore: 'right' };
 /** The keys on a screen. */
 const SCREEN_KEYS: Readonly<Record<string, MenuKey>> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'enter', Escape: 'back' };
 /** How long after the menu's choice last changed the picture is built for it, ms. */
@@ -475,12 +479,23 @@ function boot(query: URLSearchParams): void {
    *  does not run there is not driven, and the message says which drives on. The meter and the record start again,
    *  the camera, the look and the sound go on. It is kept as the last drive. */
   const retune = (c: Choice, carry: boolean): void => {
-    close(); saveLast(storage(), c); at = 0;
-    if (!carry) { begin(c); address(c); return; }
+    close();
+    if (carry) { driveOn(c); return; }
+    saveLast(storage(), c); at = 0; begin(c); address(c);
+  };
+  /** The run goes on in the run of another choice (retune), with no screen to close and the keys held as they are: the
+   *  lab's panel does this while the car is driven. On the same road, world, weather and hour only the car's picture
+   *  is built again. */
+  const driveOn = (c: Choice): void => {
+    saveLast(storage(), c); at = 0;
     const was = race, before = run;
     run = resolve(c);
-    if (run.def.id !== before.def.id || run.world.land !== before.world.land) stage = generateStage(run.def, run.world.land);
-    view.show(stage, run.vehicle, run.world, run.env); stale = true; showEnv(run);
+    const road = run.def.id === before.def.id && run.world.land === before.world.land;
+    if (!road) stage = generateStage(run.def, run.world.land);
+    const here = road && run.world.id === before.world.id && run.env.id === before.env.id && run.env.temperature === before.env.temperature
+      && run.conditions.weather === before.conditions.weather && run.conditions.hour === before.conditions.hour;
+    if (here) view.swapCar(run.vehicle); else view.show(stage, run.vehicle, run.world, run.env);
+    stale = true; showEnv(run);
     race = createRace(stage, run.vehicle, run.env, optionsNow(), run.rivalCar);
     const same = run.base.id === before.base.id;
     carryRace(was, race, { parts: same, heat: same && run.env.id === before.env.id && run.env.temperature === before.env.temperature });
@@ -531,9 +546,36 @@ function boot(query: URLSearchParams): void {
     aidAt = Math.min(aidAt, n - 1);
     const key = ASSIST_KEYS[aidAt];
     if (!key) return shown();
+    // in the lab its panel shows them, and goes to the one that is set
+    if (labbing()) live = { ...liveNow(), focus: 'assists:' + key };
     if (digit >= 0) setPrefs(stepAssist(prefs, key, 1, true));
     else if (code === 'AidLess' || code === 'AidMore') setPrefs(stepAssist(prefs, key, code === 'AidLess' ? -1 : 1));
     return shown();
+  };
+  // The lab's panel: everything that its pause changes, and the aids, changed while the car drives (menu.ts: liveRows).
+  // Its state is a menu's on the run's choice, so that a preset and a setup of the driver's own are kept as they step.
+  let live: MenuState | null = null, liveShown = true, liveFrom: MenuState | null = null, liveList: LiveRow[] = [];
+  const liveNow = (): MenuState => {
+    if (!live || !sameChoice(live.choice, run.choice)) live = { ...openMenu(run.choice, true, false, prefs), focus: live?.focus ?? '' };
+    else if (live.prefs !== prefs) live = { ...live, prefs };
+    return live;
+  };
+  /** The panel's rows, made again only when something of them changed. */
+  const liveNowRows = (): LiveRow[] => {
+    const s = liveNow();
+    if (s !== liveFrom) { liveFrom = s; liveList = liveRows(s); }
+    return liveList;
+  };
+  const liveKey = (code: string): boolean => {
+    if (code === 'Tab') { liveShown = !liveShown; return true; }
+    const k = LIVE_KEYS[code];
+    if (!k) return false;
+    // put away, the first key brings it back, so that nothing changes unseen
+    if (!liveShown) { liveShown = true; return true; }
+    const next = live = pressLive(liveNow(), k);
+    if (next.prefs !== prefs) setPrefs(next.prefs);
+    if (!sameChoice(next.choice, run.choice)) driveOn(next.choice);
+    return true;
   };
   const after = ({ state, act, lesson: asked, setting }: MenuResult): void => {
     menuState = state;
@@ -683,6 +725,7 @@ function boot(query: URLSearchParams): void {
     // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
     if (code === 'Period' && paused && ticking()) { seconds += STEP; tick(STEP); stepped = true; if (rally) rallyStepped = true; return true; }
     if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF';      // nothing moves while it is paused
+    if (labbing() && (race.phase === 'run' || race.phase === 'countdown') && liveKey(code)) return true;
     if (/^(Digit[1234]|Aid(Prev|Next|Less|More))$/.test(code)) return (race.phase === 'run' || race.phase === 'countdown') && quickAid(code);
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
@@ -705,7 +748,7 @@ function boot(query: URLSearchParams): void {
     start: () => screen ? 'Escape' : replay ? 'Space' : race.phase === 'done' ? 'Enter' : 'KeyP',
     // on a screen and in a replay, the d-pad is the arrows; in a replay A stops it and lets it go on
     a: () => screen ? 'Enter' : replay ? 'Space' : '', up: onScreen('ArrowUp', 'AidPrev'), down: onScreen('ArrowDown', 'AidNext'), left: onScreen('ArrowLeft', 'AidLess'), right: onScreen('ArrowRight', 'AidMore'),
-    b: () => screen || replay || paused || race.phase === 'done' ? 'Escape' : '',
+    b: () => screen || replay || paused || race.phase === 'done' ? 'Escape' : labbing() ? 'Tab' : '',
   };
   // The window is not the one in use, or the page is hidden: a run pauses; a replay that plays stops; and after the
   // result, where there is nothing to pause, the parked car stands still until the window is back (`away`)
@@ -847,7 +890,9 @@ function boot(query: URLSearchParams): void {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage())) : warning);
-        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && !paused && (race.phase === 'run' || race.phase === 'countdown') ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level'));
+        const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
+        hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',
+          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]) } : null));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;
@@ -859,7 +904,7 @@ function boot(query: URLSearchParams): void {
     // asked on 2026-12-11, so that the stage's progress is there from the count on
     const brief = !screen && !replay && paused;
     panel.classList.toggle('brief', brief);
-    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill }));
+    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill, lab: labbing() }));
     heard.length = 0;
     snap = false;
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick

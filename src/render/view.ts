@@ -79,6 +79,9 @@ export interface View {
    *  replaces the stage that was shown. `box`: a box painted on the road, from and to m past the start line, for the
    *  lesson that stops in it (game/school.ts: BOX). */
   show(st: Stage, vehicle: Vehicle, world: Environment, env: Environment, box?: readonly [from: number, to: number]): void;
+  /** Another car, or the same one set up otherwise, on the stage and in the world that are shown: the land, the light,
+   *  the dust, the wheels' marks and the eye's adaptation stay as they are. */
+  swapCar(vehicle: Vehicle): void;
   draw(frame: Frame): void;
   /** Fits the picture to the size the canvas has on the page. */
   resize(): void;
@@ -135,8 +138,20 @@ export function createView(canvas: HTMLCanvasElement): View {
   let white: [number, number, number] = [1, 1, 1], adaptSeen = 0, adaptAt = -1;
   let stage: StageView | null = null, car: CarView | null = null, ghost: GhostView | null = null;
   const right = new Vector3(), up = new Vector3(), back = new Vector3();
+  // how the car is drawn on this stage, for another in its place; and the cars replaced since the last picture, which
+  // are freed after the next: freed before it, the last car of its shaders would take them along, and the next picture
+  // would wait while the graphics card compiled them again
+  let carLook: { skyShare: number; tyres: ReturnType<typeof tyreMaterialOf>['id'] } = { skyShare: 1, tyres: 'rubber' };
+  const replaced: { dispose(): void }[] = [];
+  const free = (): void => { for (const x of replaced) x.dispose(); replaced.length = 0; };
 
   return {
+    swapCar(vehicle) {
+      if (!car || !ghost) return;
+      scene.remove(car.group, ghost.group); replaced.push(car, ghost);
+      car = createCarView(vehicle, world, carLook.skyShare, wet, carLook.tyres); ghost = createGhostView(vehicle, world, carLook.tyres);
+      scene.add(car.group, ghost.group);
+    },
     show(st, vehicle, planet, env, box) {
       const conditions = env.conditions;
       // in the rain the wheels throw spray, not dust (dust.ts: SPRAY)
@@ -172,6 +187,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
       rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
       stage = createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyreMaterialOf(env).id;
+      carLook = { skyShare: L.skyShare, tyres };
       car = createCarView(vehicle, world, L.skyShare, wet, tyres); ghost = createGhostView(vehicle, world, tyres);
       scene.add(stage.group, car.group, ghost.group);
     },
@@ -246,6 +262,7 @@ export function createView(canvas: HTMLCanvasElement): View {
         world.uShadowOn.value = 1;
       }
       renderer.render(scene, camera);
+      if (replaced.length) free();
     },
     memory: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
     fov: () => camera.fov,

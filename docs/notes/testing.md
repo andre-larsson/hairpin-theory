@@ -365,5 +365,38 @@ measured side by side.
   put in three times over, 0.33, and it failed). `test/figures.test.ts`: the words, the bests, the order and the table. `test/menu.test.ts`: the
   tile, the stage row, the pause's rows, the steps in place, the physics kept, and the card. The smoke drives the
   rear-wheel-drive car on the straight to over 60 km/h, steps the car and the world on the pause and goes on.
-- Not done: keys for the car and the world while driving (the pause takes them, as every button of a gamepad is
-  taken); the figures kept between visits; a chart of the figures.
+- Not done: the figures kept between visits; a chart of the figures.
+
+## The lab's panel while driving (2026-12-15, BE of `docs/PLAN.md`)
+
+The user asked for "the settings/changes that can be made in the lab mode as a live menu, that can be changed while
+driving". In the lab a panel is up on the left from the count on, with everything that the lab changes without another
+road; a change is taken at once, with no pause, at the speed and on the clock the run has.
+
+- **The rows** (`liveRows` and `pressLive` in `menu.ts`): Drive (the car, the world, the weather, the hour), Setup (the
+  preset and the Setup screen's rows), Physics (the four switches) and Assists (the three aids and the damage). They
+  are the menu's own lines, so a row steps as on its screen, the recommended setup follows the car and the world, and
+  a row with nothing to choose is not there. The track and its ground are not: they are another road, and the car
+  cannot be carried onto it.
+- **The keys.** I K go through the rows and U O change the one they are on: under the right hand while the left drives
+  on WASD, and no other key of the page's (L saves the record in the testing mode, so not I J K L). On a gamepad the
+  d-pad, which sets the aids elsewhere; they are rows here. Tab, or B, puts the panel away and brings it back; put
+  away, the first key only brings it back, so that nothing changes unseen. 1 2 3 set the aids as elsewhere, and the
+  panel goes to the one set.
+- **The change** (`driveOn` in `main.ts`, which the pause's `retune` uses too): the race is carried as above. The keys
+  held stay held. Where the road, the world, the weather and the hour are the same, only the car's picture is built
+  again (`swapCar` in `view.ts`): the land, the dust, the wheels' marks and the eye's adaptation stay. The old car is
+  freed after the next picture, as the shaders are kept while one car still uses them.
+- **The figures' log** drops a way the car was as it is left with nothing measured (`logFigure`): stepping through a
+  setting pushed the measured ways out of its five rows.
+- **Measured** in headless Chrome, the key's own time on the processor, not what the graphics card does after it: a
+  step of the setup 4 to 7 ms, another car 8 to 11 ms, another world 140 to 180 ms (the whole picture is built again).
+- **Seen** in headless Chrome: the panel at 1280×720 (and with the testing mode beside it, before it had its plate of ink);
+  at 640×360 and 390×844, its rows scrolled to the one the keys are on, and at 640×360 its corner over the word READY; with the throttle key held and no pause, the next car and the next world, the car gaining speed across
+  the change of car; a made-up gamepad's d-pad, all four ways, and B, its throttle kept across a change of
+  weather. `test/menu.test.ts` holds each row to the same row on its own
+  screen; `test/carry.test.ts` the carries into rain, fog and night; the smoke changes the car and the gearing as the
+  car drives.
+- Not seen: a driver's hand on it, the hitch at a change of world on a real graphics card, the sound across a change
+  (the mix reads the car's numbers each frame, so a change of the setup starts no voice again; not heard).
+  A replay shows the run since the last change, and a figure measured across one is not kept, as from the pause.
