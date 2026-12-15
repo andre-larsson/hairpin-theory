@@ -324,7 +324,7 @@ address is new), where the car, the world, the setup and the switches above chan
 measured side by side.
 
 - **What is driven.** Its screen is practice's: Start, the world, the stage (the three test tracks alone; practice's
-  stage row has no test track since), the car, the setup, the assists, the weather and the hour where there are two,
+  stage row has no test track since, and a time trial's has the stages and the test tracks, as before), the car, the setup, the assists, the weather and the hour where there are two,
   and Physics, the switches above (until AM a row of practice's; practice's tile now clears them, as a time trial's
   does). The address's `?lab=` is still the switches, in any mode, for testing.
 - **The pause.** Car and World step in place with ← → (a change is Start, ← →, Start with a gamepad, whose buttons are
@@ -357,7 +357,10 @@ measured side by side.
   every car carried at speed on the gravel straight into each other car on its world and into each other world it
   runs on, 90 or so carries: no hit, no jump in speed over a tick, no more than 1 m/s up or down, and an engine in the
   gear its rule gives, worked out in the test from the gears, under its redline (with the rule's shift up taken 30%
-  higher, it failed). `test/figures.test.ts`: the words, the bests, the order and the table. `test/menu.test.ts`: the
+  higher, it failed); and the four-wheel-drive, rear-wheel-drive and electric cars carried mid-corner on NORTH CUT
+  into each step of each setting of the setup and of the aero kit, driven on for 2 s beside the car not carried: no
+  hit, no jump in speed, and up and down within 0.2 m/s of it (measured at most 0.08; with the change in ride height
+  put in three times over, 0.33, and it failed). `test/figures.test.ts`: the words, the bests, the order and the table. `test/menu.test.ts`: the
   tile, the stage row, the pause's rows, the steps in place, the physics kept, and the card. The smoke drives the
   rear-wheel-drive car on the straight to over 60 km/h, steps the car and the world on the pause and goes on.
 - Not done: keys for the car and the world while driving (the pause takes them, as every button of a gamepad is

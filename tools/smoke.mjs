@@ -517,15 +517,16 @@ try {
     await until('the lab at speed', async () => +((await hud())?.speed ?? 0) > 40, 600);
     await keysIn('Escape');
     const labPause = await until('the lab\'s pause', async () => { const m = await menu(); return m?.id === 'pause' && m; }, 20);
-    const before = +(await hud()).speed;
+    const paused = await hud(), before = +paused.speed;
     await focusOn('car'); await keysIn('ArrowRight');
     await focusOn('world'); await keysIn('ArrowRight');
     const stepped = await menu(), into = `${row(stepped, 'car').value} on ${row(stepped, 'world').value}`;
     await keysIn('Escape');
     await until('the lab going on', async () => !(await menu()), 20);
-    const after = +(await hud()).speed, labStatus = await text('status');
-    if (row(labPause, 'car')?.value !== 'Rear-wheel drive' || !row(labPause, 'lab') || Math.abs(after - before) > 12 || !/ELECTRIC|Electric/.test(labStatus) || !/Moon|MOON/.test(labStatus)) problems.push(`the lab did not drive on: ${before} then ${after} km/h; "${labStatus}"; ${JSON.stringify(labPause.rows.map(r => r.id))}`);
-    console.log(`lab    ${labPause.rows.map(r => r.label).join(', ')}; at ${before} km/h, the next car and the next world (${into}): ${after} km/h; "${labStatus.slice(0, 90)}"`);
+    const going = await hud(), after = +going.speed, labStatus = await text('status');
+    // the car that runs on the Moon, the speed it had, and the clock going on from where it was
+    if (row(labPause, 'car')?.value !== 'Rear-wheel drive' || !row(labPause, 'lab') || into !== 'Electric on Moon' || Math.abs(after - before) > 12 || going.clock < paused.clock || paused.clock === '00:00.0') problems.push(`the lab did not drive on: ${into}, ${before} then ${after} km/h, the clock ${paused.clock} then ${going.clock}; ${JSON.stringify(labPause.rows.map(r => r.id))}`);
+    console.log(`lab    ${labPause.rows.map(r => r.label).join(', ')}; at ${before} km/h and ${paused.clock}, the next car and the next world (${into}): ${after} km/h at ${going.clock}; "${labStatus.slice(0, 90)}"`);
     // the stage of a day, from the address: the menu's home and its event row are on it
     await send('Page.navigate', { url: site + '?day=2026-12-08&auto=0.9' });
     const daily = await until('the stage of the day', async () => { const t = await text('status'); return / · the stage of 2026-12-08 · /.test(t) && t; }, 100);

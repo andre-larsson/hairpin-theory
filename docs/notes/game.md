@@ -285,8 +285,8 @@ place chosen along the stage from the menu (`?at` does it for testing).
 Since 2026-12-15 (AM, the lab as a game mode: `testing.md`, The lab as a game mode) the setup changed from the pause
 is taken at speed: the run built for it takes over the car where it is, as it moves, on the same clock and with no
 countdown (`retune` in `main.ts`, `carryRace` in `race.ts`); `practiceAt` is gone. Esc from the pause with a change
-leaves the new run paused. The test tracks are the lab's since: practice's stage row has none, and its tile clears the
-physics' switches.
+leaves the new run paused. Practice's stage row has no test track since (they are the lab's; a time trial's row
+still has both, and keeps best times on them), and its tile clears the physics' switches.
 
 ## The driving school
 

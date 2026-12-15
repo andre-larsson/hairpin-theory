@@ -10,7 +10,8 @@ import { TEST_GROUNDS, TEST_KINDS } from '../src/game/proving.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { engineRuns, type Car, type Input } from '../src/sim/physics.ts';
-import { CARS, type Vehicle } from '../src/sim/vehicle.ts';
+import { CARS, TUNE_KEYS, TUNE_MOST, type Vehicle } from '../src/sim/vehicle.ts';
+import { KIT_STEPS } from '../src/game/choice.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { keysDriver } from './support.ts';
 
@@ -94,4 +95,41 @@ test('a car carried at speed into each other car on its world, and to each other
     }
   }
   assert.ok(carried > 60, `${carried} carried`);
+});
+
+test('a car carried mid-corner on a stage into each step of each setting of its setup and of the aero kit drives on as the car not carried does: no hit, no jump in speed, height or rise, and an engine in the gear its rule gives (practice and the lab)', () => {
+  let carried = 0;
+  for (const car of ['rally-car', 'classic', 'electric']) {
+    const base: Choice = { ...FIRST_CHOICE, car }, r0 = resolve(base), st = generateStage(r0.def, r0.world.land);
+    const make = (c: Choice): Race => { const r = resolve(c); return createRace(st, r.vehicle, r.env, OPT, r.rivalCar); };
+    const a = make(base), drive = keysDriver(0.9);
+    let i = 0;
+    for (; i < 60 * 120 && !(a.phase === 'run' && i > 600 && Math.abs(a.car.steerAngle) > 0.08 && a.car.speed > 12); i++) { raceStep(a, drive(a), STEP); a.events.length = 0; }
+    assert.ok(i < 60 * 120, `${car}: no corner`);
+    const changes: Partial<Choice>[] = [...TUNE_KEYS.flatMap(k => [-TUNE_MOST, -1, 1, TUNE_MOST].map(v => ({ [k]: v }))), ...KIT_STEPS.map(([, w]) => ({ wing: w }))];
+    for (const ch of changes) {
+      const c = { ...base, ...ch }, b = make(c), what = `${car} into ${JSON.stringify(ch)} at ${(a.car.speed * 3.6).toFixed(0)} km/h`;
+      carryRace(a, b, ALL); carried++;
+      const sa = a.car.spec, sb = b.car.spec;
+      if (sb.powertrain === 'combustion') {
+        // a gearbox geared otherwise: the gear its rule gives
+        if (sa.powertrain === 'combustion' && (sb.final !== sa.final || sb.gears.some((g, n) => g !== sa.gears[n]))) assert.equal(b.car.gear, gearFor(sb, b.car.speedF), what);
+        assert.ok(b.car.rpm <= sb.redline && b.car.rpm >= sb.idle, `${what}: ${b.car.rpm} rpm`);
+      }
+      // the same road and the same driver: beside a copy of the car not carried, for 2 s. Up and down, the two stay
+      // within 0.2 m/s (chosen: measured at most 0.08, the electric's springs at ±2; with the change in ride height
+      // put in three times over, 0.33 and more)
+      const was = make(base); carryRace(a, was, ALL);
+      const d0 = b.car.damage;
+      for (let k = 0; k < 120; k++) {
+        for (const x of [b, was]) { raceStep(x, drive(x), STEP); x.events.length = 0; }
+        if (k === 0) assert.ok(Math.abs(b.car.speed - was.car.speed) < 0.5, `${what}: ${was.car.speed} m/s, carried ${b.car.speed}`);
+        assert.ok(Math.abs(b.car.vel[1] - was.car.vel[1]) < 0.2, `${what}: rising ${b.car.vel[1]} against ${was.car.vel[1]} m/s at ${k}`);
+        assert.ok(Math.abs(b.car.pos[1] - was.car.pos[1]) < 0.5, `${what}: ${b.car.pos[1]} against ${was.car.pos[1]} m at ${k}`);
+      }
+      for (const x of [...b.car.pos, ...b.car.vel, ...b.car.w, b.car.rpm, b.car.speed]) assert.ok(Number.isFinite(x), what);
+      assert.equal(b.car.damage, d0, `${what}: hurt`);
+    }
+  }
+  assert.ok(carried >= 3 * 20, `${carried} carried`);
 });

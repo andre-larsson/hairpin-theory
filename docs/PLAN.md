@@ -156,7 +156,7 @@ last. What is left of them:
   gearing lesson's row with a gamepad (AR); a pass of THE GEARING and a run of THE WING in the page: the autopilot
   tops out at 166 km/h on the straight, so `?lesson=gearing&auto=1` cannot pass at any setting, and the bend has not
   been driven in the page (AR); the lab driven by hand with a gamepad, the hitch as the run is built again at a change
-  on a weak graphics card, and its pause's card with the figures seen by eye (AM).
+  on a weak graphics card, and the sound across a change of car or world, which was not heard (AM).
 
 ## Done
 
@@ -248,8 +248,8 @@ choice was made without the user and is listed under Decisions for the user.
   Resume goes on at speed in the run built for the change (`carryRace` and `carryCar`, held bit for bit to the car not
   carried, and across every pair of cars and worlds to no hit and no jump); a car that does not run there is replaced
   by one that does, and the message says so; the pause's card has the figures of each way the car was (0 to 100 km/h,
-  400 m, a stop from 100 km/h, the longest jump), side by side. Practice's setup is taken at speed too since. The
-  test tracks are the lab's, and the switches its row (`testing.md`, The lab as a game mode; `menu.md`, The lab's
+  400 m, a stop from 100 km/h, the longest jump), side by side. Practice's setup is taken at speed too since. In
+  practice the test tracks are the lab's (a time trial still has both, with best times), and the switches its row (`testing.md`, The lab as a game mode; `menu.md`, The lab's
   tile). As the plan had it: "a track or a scenario where the driver drives and changes every setting while driving
   (the car, the world, the setup and the parts of the physics that the lab switches), and sees what each does at
   once; with tests such as 0 to 100 km/h and braking."

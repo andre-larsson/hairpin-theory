@@ -928,9 +928,14 @@ test('the lab: its tile opens a test track as practice, whose stage row has the 
   const ids = (s: MenuState): Set<string> => { const out = new Set<string>(); for (let i = 0; i < 40; i++) { out.add(resolve(s.choice).def.id); s = pressMenu(s, 'right', idle).state; } return out; };
   assert.deepEqual([...ids(to(h, 'stage'))].sort(), ['jumps', 'open', 'strip'].map(k => `test-${k}-${h.choice.ground}`));
   assert.ok([...ids(to(tile(home, 'practice'), 'stage'))].every(id => !id.startsWith('test-')));
+  // a time trial's has both, as before AM: the test tracks keep best times
+  const trial = [...ids(to(tile(home, 'free'), 'stage'))];
+  assert.ok(trial.includes('test-strip-' + h.choice.ground) && trial.includes(resolve(FIRST_CHOICE).def.id));
   // paused in the lab: the car and the world step in place; Esc resumes with them
   const lab: MenuContext = { ...busy, retune: true }, paused = openMenu(h.choice, true);
   assert.deepEqual(screen(paused, lab).rows.map(r => r.id), ['resume', 'restart', 'car', 'world', 'setup', 'lab', 'assists', 'options', 'home']);
+  // where the page does not retune (a lesson's run over a lab's choice), none of them
+  assert.ok(!screen(paused, busy).rows.some(r => ['car', 'world', 'setup', 'lab'].includes(r.id)));
   const car = pressMenu(to(paused, 'car', lab), 'right', lab).state;
   assert.equal(car.screen, 'pause'); assert.equal(car.choice.car, VEHICLES[1]!.id); assert.equal(focused(car, lab).value, VEHICLES[1]!.name);
   const on = pressMenu(car, 'back', lab);
