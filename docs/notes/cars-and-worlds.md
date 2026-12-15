@@ -231,6 +231,40 @@ Not seen: the floes, which at the sea's distance are a pixel or two. Not done: w
 moving, the sea's own haze over its distance (it takes the air's), and sea life seen in the shallows (only their
 tint).
 
+## Cars made for each world (2026-12-15)
+
+AL of `docs/PLAN.md`, as the user chose on 2026-12-09 and 2026-12-14: rally cars made for a world of their own.
+`VEHICLES` stays the five cars that are offered everywhere they run; `WORLD_CARS` are those made for one world, each
+with `home`, the world's id; `CARS` is both, in the page's order, for the choice, the menu, the chart and
+`tools/drive.ts`. Chosen without the user: a world's car is offered on its world alone, in its open air and under its
+domes, and not on a world of the driver's own based on it, nor in a rally with a stage on another world (`resolve`:
+`Run.cars`); it is built for its world's gravity, so the setup has no "Built for" row for it, and its best times are
+kept under one key whichever way the choice is set up. A car with `bare` is built with no aero kit (`withKit` leaves
+it as it is), and the setup has no row for the kit. Each is the electric car made for its mass and its world's gravity
+(`madeFor`: `withBuild`, then `setUpFor`), its power a share of what that gives it, on its own wheels with its motors
+geared to the electric car's speeds on them; then its own size and what else was chosen. The status line, the cars'
+card ("Made for the Moon, and driven only here.") and the chart's "Cars" fact name them.
+
+Each is made against what limits the electric car on its world (`tools/drive.ts`, 2026-12-15, the electric car set up
+for the world, both drivers): on the Moon the grip, 15 m/s at most and the driver with keys off the road 6 times in
+nine stages; on Mars the cold pack, which gives 0.67 at the start; on Titan the air, 13 m/s at most; on LHS 1140 b the
+brakes, 627 to 734 °C on the long descents, past their fade at 650 °C, and up to 12 kWh of the 40.
+
+The Moon rover (`MOON_ROVER`): light and with less power, as the user chose on 2026-12-09 ("Less power makes a car
+easier to hold, not quicker in a corner": the plan). Its size and wheels are the Apollo Lunar Roving Vehicle's (its
+page on Wikipedia, read on 2026-12-15 through a summary: a wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the
+ground, 210 kg that carried 440 kg, four motors of 0.19 kW, 13 km/h; its track of 1.83 m from memory), and it is as
+heavy as that rover full, 650 kg. Chosen: its power per tonne 0.7 of the electric car's set up for the Moon (5.0 kW;
+the Roving Vehicle's 0.76 kW is no rally car's), its centre of mass 11 cm higher for its clearance, 10 cm more travel
+to its springs' stops, its wheels' inertia 1.1 kg m², foil gold, with an arm out to each wheel and a fender over it,
+and no exhaust. Measured on the Moon's nine courses against the electric car: the autopilot 3.6% slower (median; 2.4 to
+5.6%; its top speed 12.9 m/s against 15.8), the driver with keys 2.7% slower, off the road 3 times where the electric
+car was 6, and hurt 0.28 where it was 0.63. With the electric car's power per tonne it was 1.2% slower for the
+autopilot, and the driver with keys left the road 18 times and was hurt 1.25: the light car with the power is harder
+to hold. `test/worldcars.test.ts` holds where it is offered, its numbers, its rest at its ride height on each surface,
+and a course driven on the Moon with no reset; with the rover offered on every Moon, or the kit fitted to it, a test
+failed. Not done: the Roving Vehicle steered its rear wheels too (from memory), and its wheels were of wire mesh (BA).
+
 ## A stage, a world and a car of the driver's own
 
 Own, as the user asked on 2026-12-08 ("add option to run on custom world/track with custom parameters, and custom

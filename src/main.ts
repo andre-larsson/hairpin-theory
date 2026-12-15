@@ -19,8 +19,9 @@
 //   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air; 5 the
 //                   mountain stage
 //   ?world=moon     another world: earth, moon, mars, titan or lhs1140b (a super-Earth)
-//   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car; fan, the fan car (rally-car
-//                   is the four-wheel-drive one). A car whose engine cannot run in the world's air is not driven there.
+//   ?car=classic    the rear-wheel-drive car; front, the front-wheel-drive car; electric, the electric car; fan, the
+//                   fan car; moon-rover, the Moon rover (rally-car is the four-wheel-drive one). A car whose engine
+//                   cannot run in the world's air is not driven there, nor a car made for another world.
 //   ?short=1        the stage's sprint, its first third, where it has one (src/sim/stage.ts: sprintOf)
 //   ?practice=1     practice: no best time, no ghost, no rivals and no result; the setup changed from the pause
 //   ?test=strip     a test track in place of a stage (src/game/proving.ts): strip, jumps or open, on ?ground=tarmac,
@@ -80,7 +81,7 @@ import { STILL, createRumbler } from './input/rumble.ts';
 import { createGhosts, ghostAt, ghostClock, ghostOf, type Ghost } from './game/ghost.ts';
 import { createRecording, createReplay, record, type Moment, type Recording, type Replay } from './game/replay.ts';
 import { recordTable } from './game/trace.ts';
-import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, rowsOf, sameChoice, type Choice, type Run } from './game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, andList, carInText, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, hoverBody, hoverMenu, openMenu, pickBody, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
 } from './game/menu.ts';
@@ -296,9 +297,9 @@ function boot(query: URLSearchParams): void {
     say(`The record saved · ${r.ticks} ticks`, 2);
   };
   const showStatus = (): void => {
-    // "the electric car", "the electric car and the fan car", and whether they run or it runs
-    const names = [...new Set(rowsOf(run.choice).find(r => r.label === 'car')!.items.filter(i => !i.off).map(i => i.name.toLowerCase()))];
-    const able = names.map(n => 'the ' + (n.endsWith(' car') ? n : n + ' car')).join(' and ') + (names.length > 1 ? ' run' : ' runs');
+    // "the electric car runs", "the electric car, the fan car and the Moon rover run"
+    const runs = run.cars.filter(v => !run.refused.has(v.id));
+    const able = andList(runs.map(v => 'the ' + carInText(v))) + (runs.length > 1 ? ' run' : ' runs');
     // (in a rally a car is refused if any stage refuses it: the air that has too little is not this stage's alone)
     const refused = run.refused.size && run.choice.rally ? `An engine burns its fuel in the oxygen of the air, and on some of this rally's stages the air has too little: only ${able} it. ` : run.refused.size ? `An engine burns its fuel in the oxygen of the air, and the air ${run.world === run.home ? 'of ' + run.world.name : 'here'} has too little: only ${able} here. Under a dome every car runs. ` : '';
     const inRally = rally ? `${rally.def.name} · stage ${rally.times.length + 1} of ${stagesOf(rally)} · ${rally.spares === 1 ? 'one spare' : rally.spares ? rally.spares + ' spares' : 'no spare'} · ` : '';

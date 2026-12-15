@@ -197,6 +197,9 @@ test('a world\'s card says how far it is, its numbers, and the cars that the res
   assert.equal(fact(ownWorld(EARTH, EARTH.gravity, EARTH.airDensity, 50), 'By day'), '−223 °C');
   assert.equal(fact(EARTH, 'Cars'), 'Every car');
   assert.equal(fact(MARS, 'Cars'), 'Electric and fan car only');
+  // the Moon's own car is listed on the Moon, and on no Moon of the driver's own
+  assert.equal(fact(MOON, 'Cars'), 'Electric, fan car and Moon rover only');
+  assert.equal(fact(ownWorld(MOON, 3, 0), 'Cars'), 'Electric and fan car only');
 });
 
 test('the custom world: what it is, and its card', () => {

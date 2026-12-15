@@ -8,8 +8,8 @@
 
 import { EARTH, R_EARTH, WORLDS, type Environment } from '../sim/environment.ts';
 import { engineRuns } from '../sim/physics.ts';
-import { VEHICLES, setUpFor } from '../sim/vehicle.ts';
-import { celsius } from './choice.ts';
+import { VEHICLES, WORLD_CARS, setUpFor } from '../sim/vehicle.ts';
+import { andList, carInText, celsius, nameInText } from './choice.ts';
 
 export interface Body {
   id: string; name: string;
@@ -309,8 +309,10 @@ export function worldFacts(w: Environment): Fact[] {
   const share = (x: number, m: number): number => Math.max(0, Math.min(1, x / m));
   const land = w.land, names = [land.looseName, land.snow && !land.looseSnow ? land.snowName : '', 'TARMAC'].filter(Boolean).map(s => s.toLowerCase());
   const ground = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}, ${AROUND[land.id] ?? ''}`;
-  const runs = VEHICLES.filter(v => engineRuns(setUpFor(v, w.gravity), w));
-  const cars = runs.length === VEHICLES.length ? 'Every car' : `${runs.map((v, i) => i ? v.name.toLowerCase() : v.name).join(' and ')} only`;
+  // the cars offered everywhere that run here, and those made for this world (not for a world of the driver's own)
+  const runs = VEHICLES.filter(v => engineRuns(setUpFor(v, w.gravity), w)), made = own ? [] : WORLD_CARS.filter(v => v.home === w.id);
+  const listed = andList([...runs, ...made].map(nameInText));
+  const cars = runs.length === VEHICLES.length ? 'Every car' + (made.length ? ` and the ${andList(made.map(carInText))}` : '') : `${listed[0]!.toUpperCase()}${listed.slice(1)} only`;
   // a tyre holds in proportion to the weight on it, so a car set up for the world takes a corner at the square root of
   // the gravity's share of Earth's (the pace has it so: docs/notes/cars-and-worlds.md, Environment and vehicle)
   const pc = Math.round(Math.sqrt(w.gravity / EARTH.gravity) * 100);

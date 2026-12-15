@@ -67,6 +67,8 @@ were the decisions. AV and AZ are done since 2026-12-15 (under Done).
   car does not corner faster: the most a tyre can turn a car is its grip times the gravity, whatever the mass. Less
   power makes a car easier to hold, not quicker in a corner. Reasoning, not measured. Each car is a `Vehicle` of its
   own (`cars-and-worlds.md`), with numbers looked up where a real rover or car has them. The fan car is AZ.
+  Begun on 2026-12-15: the cars made for one world are a list of their own, offered there alone, and the Moon rover
+  is the first (`cars-and-worlds.md`, Cars made for each world); Mars's, Titan's and LHS 1140 b's are to come.
 - **AM.** The lab as a game mode of its own [tool]: a track or a scenario where the driver drives and changes every
   setting while driving (the car, the world, the setup and the parts of the physics that the lab switches), and sees
   what each does at once; with tests such as 0 to 100 km/h and braking. A way to try cars, worlds and setups quickly.
@@ -170,6 +172,10 @@ were the decisions. AV and AZ are done since 2026-12-15 (under Done).
     ground and not by its height over it; the pace knows the kit's air but not the body's own; the recommendation is
     the kit as built on every world. What follows from it, which the user may not expect: in the air the wing alone
     presses, so the car lifts its nose over a jump, and the school's jumps passed at 97 km/h before and at 90 now.
+  - AL: a car made for one world is offered there alone, in its open air and under its domes, and not on a world of
+    the driver's own nor in a rally with a stage elsewhere; each is the electric car made for its mass and its world,
+    with its own size and power; the Moon rover is 650 kg (the Roving Vehicle full) with 0.7 of the power per tonne
+    (with all of it the driver with keys left the road three times as often), carries no aero kit and has no exhaust.
   - AZ: the fan car is the electric car with fans, not one of AL's cars; it keeps the electric car's power and mass
     (the fans' 30 kg left out); its fans' force is the Spéirling's, their power estimated from the air leaking under
     the skirts (25 kW); they press at the centre of mass; set up for a world, they press with the share of the weight
@@ -193,7 +199,8 @@ were the decisions. AV and AZ are done since 2026-12-15 (under Done).
   the ground's new sounds, soils and cold snow (BC), the cameras off Earth in a run, near (AU), and the
   fields, villages and moor of the reference's three driven at speed (AX), a car over a wall or resting on a top
   (AW), and a fence's post breaking, seen and heard, live and in a replay (Z); the aero kit's grip and its balance at
-  Low, Medium and High in play, and its look (AV); the fan car in play (AZ).
+  Low, Medium and High in play, and its look (AV); the fan car in play (AZ); the Moon rover in play, and its look
+  (AL).
 
 ## Done
 

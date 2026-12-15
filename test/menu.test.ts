@@ -11,7 +11,7 @@ import { FIRST_CHOICE, choiceOf, paramsOf, practises, presetOf, recommendationOf
 import { RALLIES } from '../src/game/rally.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
-import { KIT_BUILT, TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
+import { CARS, KIT_BUILT, TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
 import { rng } from '../src/sim/util.ts';
 
 const idle: MenuContext = { today: '2026-12-08', running: false, best: () => '', route: () => null };
@@ -238,7 +238,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(resolve(dome.choice).def.id, 'crater-ring'); assert.match(screen(dome).card.note, /Every car runs/);
   // the cars on the Moon: the one that runs there, and the card says once why the others are not there
   const car = keys(to(openMenu(moon, false), 'car'), ['enter']).s, cars = screen(car);
-  assert.deepEqual(cars.rows.map(r => r.id), ['car:electric', 'car:fan']); assert.ok(cars.rows.every(r => !r.off));
+  assert.deepEqual(cars.rows.map(r => r.id), ['car:electric', 'car:fan', 'car:moon-rover']); assert.ok(cars.rows.every(r => !r.off));
   assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
   assert.match(cars.card.note, /oxygen/); assert.match(cars.card.note, /Under a dome they all run/);
   // on Earth the four as built, and nothing is said of the air
@@ -734,7 +734,7 @@ test('a time trial\'s stages are tiles, each with the picture of its course on t
     ...turning.flatMap(w => [...open.map(id => `${id}.${w}`), ...LAND_STAGES.filter(d => d.world === w).map(d => `${d.id}.${w}`)].flatMap(p => later.map(h => `${p}.clear.${h}`))),
     ...open.flatMap(id => all.flatMap(h => [`${id}.earth.fog.${h}`, ...(id === 'frost-line' ? [] : [`${id}.earth.rain.${h}`]), `${id}.mars.dust.${h}`])),
   ];
-  assert.deepEqual(files, [...WORLDS.flatMap(w => COURSES.map(d => `${d.id}.${w.id}`)), ...LAND_STAGES.map(d => `${d.id}.${d.world}`), ...VEHICLES.map(v => 'car.' + v.id), ...inWeather].sort());
+  assert.deepEqual(files, [...WORLDS.flatMap(w => COURSES.map(d => `${d.id}.${w.id}`)), ...LAND_STAGES.map(d => `${d.id}.${d.world}`), ...CARS.map(v => 'car.' + v.id), ...inWeather].sort());
   // a tile's picture follows the weather and the hour chosen, as its stage has them: a dome's stays as it is
   const wet = screen(keys(to(openMenu({ ...FIRST_CHOICE, weather: 'rain', hour: 'night' }, false), 'stage'), ['enter']).s).rows;
   assert.equal(wet.find(r => r.id === 'course:north-cut')!.picture, 'north-cut.earth.rain.night'); assert.equal(wet.find(r => r.id === 'course:frost-line')!.picture, 'frost-line.earth.clear.night');

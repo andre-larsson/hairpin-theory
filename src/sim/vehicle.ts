@@ -2,7 +2,7 @@
 // input, next to the environment. Axes: +X right, +Y up, +Z back. Lengths in metres from the centre of mass.
 
 import { DEG, type Vec3 } from './util.ts';
-import { EARTH } from './environment.ts';
+import { EARTH, MOON } from './environment.ts';
 import type { Surface, Zoned } from './stage.ts';
 
 /** How one tyre grips one kind of ground.
@@ -82,6 +82,11 @@ export interface Floor { clA: number; cdA: number; z: number }
 interface Body {
   /** `id` is for the address and the code, `name` for the driver. */
   id: string; name: string;
+  /** The world that a car made for one world is made for (its id), where alone it is offered (AL of docs/PLAN.md:
+   *  WORLD_CARS); none for a car that is offered on every world where it runs. */
+  home?: string;
+  /** A car built with no aero kit, which withKit leaves as it is: one made for a world with no air for it. */
+  bare?: boolean;
   // ---- body ----
   mass: number;
   /** Moments of inertia about right (pitch), up (yaw) and back (roll), kg m². */
@@ -512,6 +517,7 @@ export const FAN_CAR: ElectricVehicle = {
 
 export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, ELECTRIC, FAN_CAR];
 
+
 /** A rear wing for a rally car, as a kit that any of the cars can be fitted with: 1.5 m across and 0.33 m deep, on
  *  stays at the back of the roof. A single element with end plates gives a lift coefficient of about 1.3 before it
  *  stalls; its profile drag is about 0.04. Fitted at full setting on Earth at 40 m/s it pushes down with about 620 N,
@@ -543,6 +549,7 @@ export const KIT_BUILT = 0.5;
  *  air presses harder; the wing steeper puts more of it on the rear, flatter more on the front, as on a real car.
  *  Chosen: a car with all of its downforce on the rear ran wide in fast corners (docs/notes/menu-recommend.md). */
 export function withKit<V extends Vehicle>(vehicle: V, setting: number): V {
+  if (vehicle.bare) return vehicle;
   const winged = withWing(vehicle, setting);
   if (setting < 0) { const { floor: _, ...rest } = winged; return rest as V; }
   const body = vehicle.aero ? vehicle.clA * (vehicle.b - vehicle.aero.downFront * (vehicle.a + vehicle.b)) : 0;
@@ -726,3 +733,34 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
     diffC: vehicle.diffC * d, diffCMax: vehicle.diffCMax * r,
   };
 }
+
+// ---- the cars made for one world each (AL of docs/PLAN.md); here, after what withBuild and setUpFor read ----
+
+/** The electric car made for another mass and another world's gravity (withBuild, setUpFor), with its power a share
+ *  of what that would give it, and on wheels of radius `R`, its motors geared to reach the same speeds on them. */
+function madeFor(home: { id: string; gravity: number }, mass: number, power: number, R: number): ElectricVehicle {
+  const m = mass / ELECTRIC.mass, built = setUpFor(withBuild(ELECTRIC, { mass: m, power: m * power, grip: 1 }), home.gravity), k = R / ELECTRIC.R;
+  const motor = (x: Motor | null): Motor | null => x && { ...x, ratio: x.ratio * k };
+  return { ...built, home: home.id, R, front: motor(built.front), rear: motor(built.rear) };
+}
+
+/** The Moon rover (AL of docs/PLAN.md, as the user chose on 2026-12-09 and 2026-12-14): a rally car made for the Moon,
+ *  light and with less power. Its size and wheels are the Apollo Lunar Roving Vehicle's (its page on Wikipedia, read on
+ *  2026-12-15 through a summary: a wheelbase of 2.3 m, wheels 81 cm across, 36 cm off the ground, 210 kg that carried
+ *  440 kg; its track of 1.83 m from memory), and it is as heavy as that rover full, 650 kg. The rest is the electric
+ *  car made for that mass and for the Moon's gravity (madeFor), with its power per tonne 0.7 of what that gives
+ *  (chosen: the Roving Vehicle's 0.76 kW, for 13 km/h, is no rally car's), its centre of mass 11 cm higher for its
+ *  clearance, its springs with 10 cm more travel to their stops (both chosen), its wheels lighter for their size
+ *  (chosen), and no aero kit, as there is no air for one. */
+const ROVER_UP = 0.11, ROVER_TRAVEL = 0.1;
+const MOON_BUILT = madeFor(MOON, 650, 0.7, 0.405);
+export const MOON_ROVER: ElectricVehicle = {
+  ...MOON_BUILT, id: 'moon-rover', name: 'Moon rover', bare: true,
+  a: 1.15, b: 1.15, track: 0.915, wheelI: 1.1,
+  setups: Object.fromEntries(Object.entries(MOON_BUILT.setups).map(([surface, su]) => [surface, { ...su, cgH: su.cgH + ROVER_UP, bump: su.bump + ROVER_TRAVEL }])) as Record<Surface, Setup>,
+};
+
+/** The cars made for one world each (AL of docs/PLAN.md), offered only there. */
+export const WORLD_CARS: readonly Vehicle[] = [MOON_ROVER];
+/** Every car, in the page's order: the five offered everywhere, then those made for one world. */
+export const CARS: readonly Vehicle[] = [...VEHICLES, ...WORLD_CARS];

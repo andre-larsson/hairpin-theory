@@ -349,13 +349,13 @@ try {
     await focusOn('car'); await keysIn('Enter');
     // (the cars that cannot run there are left out, and the card says why: since 2026-12-14; until then three struck rows; since 2026-12-15 the fan car is listed with the electric car)
     const moon = await until('the cars on the Moon', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (moon.focus !== 'car:electric' || moon.rows.length !== 2 || moon.rows.some(r => r.off) || !/oxygen/.test(moon.card.note) || !/^MOON · /.test(moon.footer) || !/^Earth/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
+    if (moon.focus !== 'car:electric' || moon.rows.length !== 3 || moon.rows.some(r => r.off) || !/oxygen/.test(moon.card.note) || !/^MOON · /.test(moon.footer) || !/^Earth/.test(await text('env'))) problems.push('the Moon in the menu is not as it should be: ' + JSON.stringify(moon));
     await snap('car');
     await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()) && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
     const address = await evaluate('location.search'), status = await text('status');
-    if (address !== '?world=moon' || !/only the electric car and the fan car run here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
-    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, with the fan car the two listed: "${moon.card.note}"; the address ${address}`);
+    if (address !== '?world=moon' || !/only the electric car, the fan car and the Moon rover run here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
+    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, with the fan car and the Moon rover the three listed: "${moon.card.note}"; the address ${address}`);
     // a stage from the list of stages: it is chosen as the keys move, Enter keeps it, and START drives it
     const choose = async id => {
       await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
@@ -367,7 +367,7 @@ try {
     await until('Esc to open the menu again', menu, 20);
     await focusOn('car'); await keysIn('Enter');
     const domeMenu = await until('the cars under the dome', async () => { const m = await menu(); return m?.id === 'car' && m; }, 20);
-    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 5 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
+    if (!/^Moon · under a dome gravity 1\.62 m\/s² · air 1\.2 kg\/m³ · 20 °C$/.test(dome) || domeMenu.rows.length !== 6 || domeMenu.rows.some(r => r.off) || !/CRATER RING · .* under a dome/.test(domeMenu.footer))
       problems.push('under a dome on the Moon the air or the cars are not as they should be: ' + dome + ' ' + JSON.stringify(domeMenu));
     console.log('dome   "' + dome + '": every car is offered; the address ' + await evaluate('location.search'));
     // Esc goes up to the pause, and there it is Resume (AS of docs/PLAN.md: until 2026-12-14 it left the run paused)

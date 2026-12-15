@@ -11,7 +11,7 @@ import { labOf, labParts, labText } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, testStage, type TestKind } from './proving.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, sprintOf, sprintable, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, setUpFor, withBuild, withKit, withLab, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, setUpFor, withBuild, withKit, withLab, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
@@ -91,7 +91,7 @@ export function choiceOf(q: Params): Choice {
   return {
     stage: clamp(Math.round(+(q.get('stage') ?? 0)) || 0, 0, COURSES.length - 1),
     world: (WORLDS.find(w => w.id === q.get('world')) ?? EARTH).id,
-    car: (VEHICLES.find(v => v.id === q.get('car')) ?? VEHICLES[0]!).id,
+    car: (CARS.find(v => v.id === q.get('car')) ?? VEHICLES[0]!).id,
     // the aero kit: ?wing alone is the steepest, ?wing=off none, and with no ?wing the kit is as built (an address of
     // before 2026-12-15 that named no wing had none; one that named a setting now has the kit at that setting)
     wing: !q.has('wing') ? KIT_BUILT : q.get('wing') === 'off' ? -1 : clamp(+(q.get('wing') || 1) || 0, 0, 1),
@@ -125,9 +125,9 @@ const standard = (c: Build): boolean => BUILD_KEYS.every(k => c[k] === 1);
 /** The driver's setup of a choice. */
 export const tuneOf = (c: Tune): Tune => ({ ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing });
 const asBuilt = (c: Tune): boolean => TUNE_KEYS.every(k => !c[k]);
-/** What a car's name gets in a best time's key: its aero kit, at its setting or off, its setup and its build, where
- *  they are not as built ("+mass120": 1.2 times the mass). */
-const carKey = (id: string, c: Choice): string => id + (c.wing === KIT_BUILT ? '' : c.wing < 0 ? '+kitoff' : `+kit${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('')
+/** What a car's name gets in a best time's key: its aero kit, at its setting or off (none for a car built with no
+ *  kit), its setup and its build, where they are not as built ("+mass120": 1.2 times the mass). */
+const carKey = (v: Vehicle, c: Choice): string => v.id + (c.wing === KIT_BUILT || v.bare ? '' : c.wing < 0 ? '+kitoff' : `+kit${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('')
   + BUILD_KEYS.filter(k => c[k] !== 1).map(k => `+${k}${Math.round(c[k] * 100)}`).join('');
 
 /** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
@@ -180,9 +180,10 @@ export interface Run {
   conditions: Conditions;
   /** Why the weather or the hour asked is not offered here, or ''. */
   unoffered: string;
-  /** The car that runs (one of VEHICLES), that car in the driver's build, set up for the world and with its wing and
+  /** The cars offered here (CARS: those made for another world, or for this one changed, are not), the car that runs
+   *  (one of them), that car in the driver's build, set up for the world and with its wing and
    *  the driver's setup, and the car that the rivals drive: the same without the driver's setup. */
-  base: Vehicle; vehicle: Vehicle; rivalCar: Vehicle;
+  cars: readonly Vehicle[]; base: Vehicle; vehicle: Vehicle; rivalCar: Vehicle;
   /** Why a car cannot run here, by its id: its engine needs the oxygen of the air. */
   refused: Map<string, string>;
   /** What its best time is kept under (best.ts). A car with the wing is another car, at each setting. */
@@ -216,13 +217,19 @@ export const practises = (c: Choice): boolean => c.practice && !c.rally && !c.da
 
 /** What a choice runs. A rally's choice runs its first stage; with `leg`, that stage of it. A stage of a rally may fix
  *  its own world, weather, hour, direction and length (rally.ts: LegDef); the run's `choice` stays the rally's, so
- *  that none of it reaches the address or the menu. A car is refused in a rally if any of its stages refuses it. */
+ *  that none of it reaches the address or the menu. A car is refused in a rally if any of its stages refuses it, and
+ *  offered only if every one of them offers it. */
 export function resolve(choice: Choice, leg?: LegDef): Run {
   const x = RALLIES.find(y => y.id === choice.rally);
   if (!x) return one(choice, undefined);
   const legs = legsOf(x), all = new Map<string, string>();
-  for (const l of legs) for (const [id, why] of one(choice, l).refused) if (!all.has(id)) all.set(id, why);
-  return one(choice, leg ?? legs[0]!, all);
+  let common: readonly Vehicle[] = CARS;
+  for (const l of legs) {
+    const run = one(choice, l);
+    for (const [id, why] of run.refused) if (!all.has(id)) all.set(id, why);
+    common = common.filter(v => run.cars.includes(v));
+  }
+  return one(choice, leg ?? legs[0]!, all, common);
 }
 
 /** What a lesson of the driving school runs (school.ts): its track on Earth as it is, clear and by day, in the first
@@ -231,7 +238,7 @@ export function resolveLesson(choice: Choice, lesson: Lesson): Run {
   return { ...one({ ...FIRST_CHOICE }, { ...lesson.leg, world: EARTH.id, weather: 'clear', hour: 'day' }), choice };
 }
 
-function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>): Run {
+function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>, onlyThese: readonly Vehicle[] = CARS): Run {
   // a stage that names its world is on that world as it is
   const c: Choice = leg ? { ...choice, ...(leg.world ? { world: leg.world, gravity: 0, air: 1, temperature: 0 } : {}), weather: leg.weather ?? choice.weather, hour: leg.hour ?? choice.hour } : choice;
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
@@ -244,11 +251,13 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const build = buildOf(c), off = labParts(c.lab).off, built = (v: Vehicle): Vehicle => withBuild(v, build);
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
   const setUp = (v: Vehicle): Vehicle => withLab(withKit(c.setUp ? setUpFor(built(v), env.gravity) : built(v), c.wing), off);
-  const refused = new Map([...VEHICLES.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, 'Its engine needs more oxygen than the air here has.'] as const), ...(refusedToo ?? [])]);
-  const asked = VEHICLES.find(v => v.id === c.car) ?? VEHICLES[0]!, base = refused.has(asked.id) ? VEHICLES.find(v => !refused.has(v.id))! : asked;
+  // a car made for one world is offered on that world as it is, in its open air and under its domes (AL)
+  const cars = onlyThese.filter(v => !v.home || (v.home === home.id && world === home));
+  const refused = new Map([...cars.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, 'Its engine needs more oxygen than the air here has.'] as const), ...(refusedToo ?? [])]);
+  const asked = cars.find(v => v.id === c.car) ?? cars[0]!, base = refused.has(asked.id) ? cars.find(v => !refused.has(v.id))! : asked;
   return {
-    choice, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
-    key: bestKey(def.id, env.id, carKey(base.id, c), c.setUp),
+    choice, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, cars, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
+    key: bestKey(def.id, env.id, carKey(base, c), c.setUp || !!base.home),      // a car made for its world is built for it either way
   };
 }
 
@@ -260,7 +269,7 @@ export function rallyKeyOf(c: Choice): string {
   if (!x) throw new RangeError('no rally: ' + c.rally);
   const runs = legsOf(x).map(l => resolve(c, l)), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
-  return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, carKey(first.base.id, c), c.setUp);
+  return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, carKey(first.base, c), c.setUp || !!first.base.home);
 }
 
 /** What is recommended for a choice (recommend.ts): for the car that it runs, in the driver's build and set up for the
@@ -322,7 +331,7 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id, land: LAND_STAGES.some(d => d.id === c.land && d.world === x.id) ? c.land : '' }, current: x === r.home, off: '' })) },
     // the world with a gravity and an air of the driver's own (planetRows)
     { label: 'planet', items: [{ name: 'As it is', choice: { ...c, gravity: 0, air: 1, temperature: 0 }, current: !changed, off: '' }, { name: changed ? 'Own' : 'Change', choice: c, current: changed, off: '' }] },
-    { label: 'car', items: VEHICLES.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
+    { label: 'car', items: r.cars.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },
     // the car in a build of the driver's own (buildRows)
     { label: 'build', items: [{ name: 'Standard', choice: { ...c, ...STANDARD }, current: standard(c), off: '' }, { name: standard(c) ? 'Change' : 'Own', choice: c, current: !standard(c), off: '' }] },
     // the rear wing: more grip in fast corners for more drag on the straights, in proportion to the air
@@ -403,6 +412,12 @@ const AIRS: readonly [string, number][] = [['None', 0], ['\u00d7\u00bc', 0.25], 
 // By day, K: −223 °C to 127 °C, with Titan's, Mars's and the dome's among them, and what the battery's pack is held at.
 const TEMPERATURES = [50, 94, 150, 200, 250, 263, 273, 293, 313, 350, 400];
 /** "15 °C" of a temperature in K. */
+/** "a", "a and b", "a, b and c". */
+export const andList = (xs: readonly string[]): string => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+/** A car's name in running text: "electric", "fan car", "Moon rover" (a world's name keeps its capital); and as a
+ *  car: "electric car". */
+export const nameInText = (v: Vehicle): string => WORLDS.some(w => v.name.startsWith(w.name)) ? v.name : v.name[0]!.toLowerCase() + v.name.slice(1);
+export const carInText = (v: Vehicle): string => nameInText(v) + (/\b(car|rover)$/i.test(v.name) ? '' : ' car');
 export const celsius = (k: number): string => { const r = Math.round(k - 273.15); return `${r < 0 ? '\u2212' : ''}${Math.abs(r)} \u00b0C`; };
 /** The rows of the screen of a world of the driver's own: its gravity, in m/s², its air, as a multiple of the
  *  world's, and its temperature by day. A world with no air has none to make thinner or thicker. */

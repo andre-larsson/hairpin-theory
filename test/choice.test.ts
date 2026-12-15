@@ -9,7 +9,7 @@ import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome } f
 import { engineRuns } from '../src/sim/physics.ts';
 import { COURSES, LAND_STAGES } from '../src/sim/stage.ts';
 import { clamp } from '../src/sim/util.ts';
-import { KIT_BUILT, VEHICLES, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
+import { KIT_BUILT, VEHICLES, WORLD_CARS, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
 
 /** How the page read an address before the menu (src/main.ts at 31f5ccb), word for word but for the aero kit, which
  *  took the rear wing's place on 2026-12-15 (src/sim/vehicle.ts: withKit): with no ?wing the kit is as built, with
@@ -61,8 +61,9 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.deepEqual(rows.map(r => r.label), ['stage', 'dome', 'track', 'way', 'rally', 'world', 'planet', 'car', 'build', 'wing', 'weather', 'hour', 'setup']);
   // on the Moon its crater rim is offered after the courses; the track, the planet and the build have two items each,
   // as the setup has
-  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + 2 + RALLIES.length + WORLDS.length + 2 + VEHICLES.length + 2 + 4 + 4 + 3 + 2);
-  // on the Moon only the electric car and the fan car run, and the first is current though the address asked for another
+  assert.equal(rows.reduce((n, r) => n + r.items.length, 0), COURSES.length + LAND_STAGES.filter(d => d.world === 'moon').length + 2 + 2 + RALLIES.length + WORLDS.length + 2 + VEHICLES.length + WORLD_CARS.filter(v => v.home === 'moon').length + 2 + 4 + 4 + 3 + 2);
+  // on the Moon only the electric car, the fan car and the Moon rover run (the rover is made for it and offered only
+  // there), and the first is current though the address asked for another
   const cars = row('car');
   assert.deepEqual(cars.items.filter(i => i.current).map(i => i.choice.car), ['electric']);
   assert.deepEqual(cars.items.filter(i => i.off).map(i => i.choice.car), ['rally-car', 'classic', 'front']);

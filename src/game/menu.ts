@@ -625,7 +625,7 @@ function hubLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), rows = rowsOf(c, ctx.today), row = (label: string) => rows.find(q => q.label === label)!;
   const day = eventOf(c) === 'day', stages = x || day ? [] : stageItems(c, r), st = stages.findIndex(i => i.id === stageId(c));
   const ps = presets(s), weather = row('weather'), hour = row('hour');
-  const world = WORLDS.indexOf(r.home), cars: Choice[] = VEHICLES.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
+  const world = WORLDS.indexOf(r.home), cars: Choice[] = r.cars.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
   /** A row of the weather or the hour, where the stage has more than one. */
   const conditions = (id: string, label: string, q: Row): Line[] => q.items.filter(i => !i.off).length < 2 ? [] : [line({ id, label, value: q.items.find(i => i.current)?.name ?? '', step: d => { const n = stepItems(q.items, d); return n && withChoice(s, n); } })];
   return [
@@ -843,20 +843,23 @@ const AS_BUILT_CAR = { mass: 1, power: 1, grip: 1 };
 /** Whether a choice drives a car built otherwise than as built: only an address names one now. */
 const builtOtherwise = (c: Choice): boolean => c.mass !== 1 || c.power !== 1 || c.grip !== 1;
 /** The cars that run here, as built: a car whose engine has no air to burn in is left out, and the card says so
- *  once (until 2026-12-14 it was a struck row with its power, which was no car's). */
+ *  once (until 2026-12-14 it was a struck row with its power, which was no car's); a car made for another world is
+ *  not offered (choice.ts: Run.cars). */
 function carLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c);
-  return VEHICLES.filter(v => !r.refused.get(v.id)).map(v => line({
+  return r.cars.filter(v => !r.refused.get(v.id)).map(v => line({
     id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere({ ...c, ...AS_BUILT_CAR }, r, v)) / 1000)} kW`, current: v === r.base,
     pick: t => withChoice(t, { ...t.choice, car: v.id, ...AS_BUILT_CAR }), enter: () => leave(s, true),
   }));
 }
 function carCard(s: MenuState, l: Line): Card {
-  const c = s.choice, r = resolve(c), all = VEHICLES.map(v => carHere(c, r, v)), v = all[VEHICLES.findIndex(x => 'car:' + x.id === l.id)] ?? all[0]!;
+  const c = s.choice, r = resolve(c), all = r.cars.map(v => carHere(c, r, v)), at = r.cars.findIndex(x => 'car:' + x.id === l.id);
+  const v = all[at] ?? all[0]!, made = r.cars[at] ?? r.cars[0]!;
   const kw = (x: Vehicle): number => powerOf(x) / 1000, per = (x: Vehicle): number => kw(x) / (x.mass / 1000), most = (f: (x: Vehicle) => number): number => Math.max(...all.map(f));
   const drive = v.powertrain === 'electric' ? (v.front && v.rear ? 'Four wheels' : v.front ? 'Front wheels' : 'Rear wheels') : v.driveFront >= 1 ? 'Front wheels' : v.driveFront > 0 ? 'Four wheels' : 'Rear wheels';
   const engine = v.powertrain === 'electric' ? (v.front && v.rear ? 'A motor on each axle' : 'One motor') : v.turbo > 0 ? 'Engine with a turbo' : 'Engine, no turbo';
-  const here = c.setUp && v.setupGravity !== VEHICLES[0]!.setupGravity ? `Set up for the gravity here: its power is ${v.setupGravity < VEHICLES[0]!.setupGravity ? 'cut' : 'raised'} to what the tyres can use.` : '';
+  const here = made.home ? `Made for ${placeOf(r)}, and driven only here.`
+    : c.setUp && v.setupGravity !== VEHICLES[0]!.setupGravity ? `Set up for the gravity here: its power is ${v.setupGravity < VEHICLES[0]!.setupGravity ? 'cut' : 'raised'} to what the tyres can use.` : '';
   return {
     // the drive, where the car's name does not already say it
     title: v.name, sub: v.name.toLowerCase().includes(drive.split(' ')[0]!.toLowerCase()) ? engine : drive + ' · ' + engine.toLowerCase(), route: null,
@@ -891,7 +894,8 @@ function setupLines(s: MenuState): Line[] {
       id: 'gravity', label: 'Built for', value: !c.setUp ? 'Earth' : many ? 'Each world' : sentence(placeOf(r)), group: 'Gravity', step: () => withChoice(s, { ...c, setUp: !c.setUp }), enter: done,
       note: `Set up for ${placeOf(r)}, the springs, the brakes, the gears and the power suit its gravity. As on Earth, the car is the one you drive there.`,
     })]),
-    line({
+    // (a car built with no kit has no row for it: vehicle.ts, bare)
+    ...(r.base.bare ? [] : [line({
       id: 'wing', label: 'Aero kit', value: wingAt >= 0 ? WING_NAMES[wingAt]![0] : `${Math.round(c.wing * 100)}%`, group: 'Aero',
       gauge: { steps: WING_NAMES.length, at: wingAt, built: WING_NAMES.findIndex(([, x]) => x === KIT_BUILT) }, enter: done, note: WING_WHY,
       // from a setting between the steps (an address's ?wing=0.6), to the step past it that way
@@ -899,7 +903,7 @@ function setupLines(s: MenuState): Line[] {
         const i = wingAt >= 0 ? wingAt + d : d > 0 ? WING_NAMES.findIndex(([, x]) => x > c.wing) : WING_NAMES.findLastIndex(([, x]) => x < c.wing);
         return i < 0 || i >= WING_NAMES.length ? null : ownSetup(s, { ...c, wing: WING_NAMES[i]![1] });
       },
-    }),
+    })]),
     ...TUNE_KEYS.map((k, i) => {
       const items = tune[i]!.items, at = items.findIndex(x => x.current);
       return line({
@@ -949,7 +953,7 @@ function setupCard(s: MenuState, l: Line): Card {
   const k = l.id === 'wing' ? 'wing' : l.id.startsWith('tune:') ? l.id.slice(5) as keyof Tune : null;
   // the preset's row: what is recommended here, each with its reason; each setting's row: what is recommended for it,
   // with its reason while the preset is the recommendation
-  if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: (['wing', ...TUNE_KEYS] as const).map(q => rec.why[q]) };
+  if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: ([...(r.base.bare ? [] : ['wing'] as const), ...TUNE_KEYS] as const).map(q => rec.why[q]) };
   if (k && s.preset === 'recommended') return { ...card, lines: [rec.why[k]] };
   if (k) return { ...card, facts: [{ label: 'Recommended', value: k === 'wing' ? WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%` : recName(k) }] };
   if (l.id === 'gravity' && !l.off) return { ...card, table: setUpTable(c, r) };

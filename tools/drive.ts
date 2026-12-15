@@ -42,7 +42,7 @@ import { CALIBRATION_GRAVITY, HOURS, WEATHERS, WORLDS, inConditions, offered, ow
 import { CREST_SPEED, JUMP_SPEED, type Pace } from '../src/sim/pace.ts';
 import { packGive } from '../src/sim/physics.ts';
 import { COURSES, DIP_LOAD, DS, GROUND, LAND_STAGES, WET, liftSpeed, lineGrip, otherWay, type Road } from '../src/sim/stage.ts';
-import { AS_BUILT, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_E, breath, packPace, setUpFor, withKit, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
+import { AS_BUILT, CARS, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, WING_E, breath, packPace, setUpFor, withKit, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
@@ -98,7 +98,7 @@ interface Result { job: Job; hitLines: string[]; crowd: number; crowdLines: stri
 
 function drive(job: Job): Result {
   const started = performance.now();
-  const all = [...COURSES, ...LAND_STAGES], def = all.find(d => d.id === job.stage) ?? otherWay(all.find(d => d.id + '-reverse' === job.stage)!), found = VEHICLES.find(v => v.id === job.car)!,
+  const all = [...COURSES, ...LAND_STAGES], def = all.find(d => d.id === job.stage) ?? otherWay(all.find(d => d.id + '-reverse' === job.stage)!), found = CARS.find(v => v.id === job.car)!,
     base = job.pack || found.powertrain !== 'electric' || !found.battery ? found : { ...found, battery: { ...found.battery, heat: undefined } };
   const c = job.conditions, env = def.dome ? underDome(job.world)
     : inConditions(job.world, offered(job.world, def.surface, false, c));
@@ -160,7 +160,9 @@ if (!isMainThread) {
   // -reverse); --reverse turns every one
   const courses = [...COURSES, ...LAND_STAGES.filter(d => d.world === base.id)];
   const named = list('--stages', [...COURSES, ...LAND_STAGES].flatMap(d => [d.id, d.id + '-reverse'])), stages = (arg('--stages') ? named : courses.map(d => d.id)).map(id => args.includes('--reverse') && !id.endsWith('-reverse') ? id + '-reverse' : id);
-  for (const car of list('--cars', VEHICLES.map(v => v.id))) for (const stage of stages)
+  // every car offered on this world (a car made for another world, or for this one changed, is not: choice.ts), or
+  // those named, wherever they are made for
+  for (const car of list('--cars', CARS.filter(v => !v.home || (v.home === base.id && world === base)).map(v => v.id))) for (const stage of stages)
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
       jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: arg('--wing') === 'off' ? -1 : Number(arg('--wing') ?? KIT_BUILT), tune, pack: arg('--pack') !== 'none', airPace: args.includes('--air-pace'),
         aids: arg('--aids') !== '0', ...(args.includes('--antilag') ? { antilag: true } : {}), ...(aid === undefined ? {} : { aid }), ...(trace ? { trace } : {}) });

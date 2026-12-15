@@ -10,7 +10,7 @@ import { MeshB, type MeshData } from './mesh.ts';
 import { L, type Theme } from './theme.ts';
 
 // The paint of each vehicle, by its id. One that is not here is lime.
-const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88], fan: [0.82, 0.16, 0.22] };      // lime, an old white, rust orange, sky blue and red
+const PAINT: Record<string, Vec3> = { 'rally-car': [0.77, 0.875, 0.32], classic: [0.93, 0.92, 0.88], front: [0.86, 0.42, 0.2], electric: [0.3, 0.6, 0.88], fan: [0.82, 0.16, 0.22], 'moon-rover': [0.86, 0.7, 0.32] };      // lime, an old white, rust orange, sky blue, red and foil gold
 /** Model heights are from the ground; the car's origin is its centre of mass. */
 export const CG = 0.5;
 type UV = [u: number, v: number];
@@ -137,7 +137,16 @@ export function buildCarBody(car: Vehicle): MeshData {
     flat(0.05);
     for (const side of [-1, 1]) mb.box(side > 0 ? HW - 0.04 : -HW, 0.05, -1.55, side > 0 ? HW : -HW + 0.04, yB, 1.55, 0);   // skirts
   }
-  flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0);                                    // exhaust
+  if (car.track - 0.12 > HW) {
+    // wheels that stand out beside the body (a rover's, vehicle.ts: MOON_ROVER): an arm out to each hub, and a fender
+    // over each wheel; at rest the hub is R over the ground, which is CG - cgH below the model's ground
+    const hub = car.R + CG - car.setups.gravel.cgH, r = car.R;
+    for (const side of [-1, 1]) for (const z of [-car.a, car.b]) {
+      flat(0.12); mb.box(side > 0 ? HW - 0.02 : -car.track + 0.1, hub - 0.04, z - 0.05, side > 0 ? car.track - 0.1 : -HW + 0.02, hub + 0.04, z + 0.05, 0);   // arm
+      paint(); mb.box(side * car.track - 0.15, hub + r + 0.05, z - r * 0.95, side * car.track + 0.15, hub + r + 0.08, z + r * 0.95, 0);              // fender
+    }
+  }
+  if (!car.home) { flat(0.3, 0.3, 0.31); mb.box(0.4, 0.22, 1.9, 0.5, 0.29, 2.02, 0); }      // exhaust (a world's car has none)
   return shiftMesh(mb, 0, -CG, 0).data();                                                              // the wiper moves: buildWiper
 }
 
