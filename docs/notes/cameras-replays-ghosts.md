@@ -359,6 +359,9 @@ comes between two ticks and is read in the next) is marked, and nothing joins it
 Why places and not inputs: see Determinism in AGENTS.md. A record made from inputs would also be lost with every
 change to the driving.
 
+Since 2026-12-15 a row also keeps a fan car's fans' speed (`FAN`, `Seen.fanSpin`), which the sound and the rotors read:
+a row is 65 numbers, and twenty minutes 19 MB.
+
 ## The replay
 
 `createReplay(rec)` gives a car as the picture and the sound read one (`Seen` in `physics.ts`): what a run does not

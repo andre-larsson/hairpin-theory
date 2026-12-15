@@ -522,7 +522,11 @@ export const ELECTRIC: ElectricVehicle = {
  *  the skirts at a speed √(2 Δp / ρ), the power is Q Δp ∝ Δp^1.5 / √ρ, and they press with most (ρ / air)^⅓. They
  *  never press with more than `force`, which set up for another gravity is that share of it (setUpFor), so set up the
  *  car presses down there with the share of its weight that it does on Earth, where the air allows. */
-export interface Fan { most: number; force: number; air: number; power: number }
+export interface Fan {
+  most: number; force: number; air: number; power: number;
+  /** How fast they turn at full speed, rpm, and their blades: for the sound (audio/mix.ts) and the picture. */
+  rpm: number; blades: number;
+}
 
 /** What the fans press with in air of `rho` kg/m³, N. */
 export function fanPress(fan: Fan, rho: number): number {
@@ -530,11 +534,33 @@ export function fanPress(fan: Fan, rho: number): number {
   const k = rho / fan.air;
   return Math.min(fan.force, fan.most * Math.min(k, Math.cbrt(k)));
 }
+/** The most the fans can press with in air of `rho` kg/m³, N, at full speed or full power, whatever force they are
+ *  held to: what a car built for more force than `force` could have of them (withFans). */
+export function fanReach(fan: Fan, rho: number): number {
+  return fanPress({ ...fan, force: Infinity }, rho);
+}
 /** The power the fans draw to press with `press` N in air of `rho` kg/m³, W. */
 export function fanPower(fan: Fan, rho: number, press: number): number {
   return press > 0 && rho > 0 ? fan.power * (press / fan.most) ** 1.5 * Math.sqrt(fan.air / rho) : 0;
 }
+/** How fast the fans turn to press with `press` N in air of `rho` kg/m³, as a share of the speed at which they press
+ *  with `most` in air of `air`: the pressure a fan makes goes as ρ n² (the fan's law above), so n goes as √(press / ρ).
+ *  In thinner air, pressing with all they can, they turn at full speed; in thicker air they reach their power first
+ *  and turn slower, as (ρ / air)^−⅓. 0 in no air, where they are stopped. */
+export function fanSpinOf(fan: Fan, rho: number, press: number): number {
+  return press > 0 && rho > 0 ? Math.sqrt(press / fan.most * (fan.air / rho)) : 0;
+}
+/** The fans' setting while driving (the driver's button): off, half their force, or all of it. The car starts with
+ *  all of it, as it is built. */
+export const FAN_LEVELS: readonly number[] = [0, 0.5, 1];
+/** The time in which the fans come to a new speed, s: they come 1/e of the way in it (a first-order lag). Chosen: no
+ *  figure was found for a fan car's fans; a fan of half a metre on a motor of some 12 kW. */
+export const FAN_SPOOL = 0.5;
 
+/** The fans' full speed, rpm: what the 6.5 kPa under the floor asks of a rotor of 0.275 m (as render/car-body.ts draws
+ *  it), at a pressure coefficient Δp / (½ ρ U²) of 0.5 (chosen, as an axial fan's), a tip speed U of √(2 × 6.5 kPa /
+ *  (0.5 × 1.2 kg/m³)) = 147 m/s, 5100 rpm; taken as 5000. With nine blades they sound at 750 Hz. */
+export const FAN_RPM = 5000;
 /** The fans. The McMurtry Spéirling's two fans press it down with 2,000 kg from a standstill, a car of 900 kg with a
  *  100 kWh battery and 745 kW (its Wikipedia page, read on 2026-12-15; the force as McMurtry gives it); the Chaparral
  *  2J's, driven by an engine of their own, with 1.25 to 1.5 times its weight, its skirts sealing against the ground,
@@ -542,7 +568,7 @@ export function fanPower(fan: Fan, rho: number, press: number): number {
  *  power is not given for either: here it is what the air leaking in under the skirts takes, chosen as 3 m² of floor
  *  (6.5 kPa under it), a gap of 5 mm along 7 m of skirt with a discharge coefficient of 0.6, Q = 0.6 × 0.035 m² ×
  *  √(2 × 6.5 kPa / 1.2 kg/m³) = 2.2 m³/s, and fans of 60% efficiency: Q Δp / 0.6 = 24 kW, taken as 25 kW. */
-export const FAN: Fan = { most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000 };
+export const FAN: Fan = { most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000, rpm: FAN_RPM, blades: 9 };
 
 /** Of the electric car's weight under its gravity, what it carries with the fans pressing too: about 2.5 times. */
 const FAN_LOAD = 1 + FAN.most / (ELECTRIC.mass * ELECTRIC.setupGravity);
@@ -560,6 +586,21 @@ export const FAN_CAR: ElectricVehicle = {
   diffF: LOADED.diffF, diffFMax: LOADED.diffFMax, diffR: LOADED.diffR, diffRMax: LOADED.diffRMax,
   tyres: LOADED.tyres, ...(LOADED.tyreHeat ? { tyreHeat: LOADED.tyreHeat } : {}),
 };
+
+/** The fans' force in the setup (the driver's "Fan force"), as a share of the force the car is built with: chosen steps,
+ *  from half to four times. Past what the fans can do in the air of a world (fanPress) a step is not offered. */
+export const FAN_FORCES: readonly number[] = [0.5, 0.75, 1, 1.5, 2, 3, 4];
+/** A fan car whose fans press with `share` times the force it is built with (the setup's "Fan force"), and what holds
+ *  it up and stops it made for that load, its weight and the fans' force together, as the fan car is made for the
+ *  Spéirling's (forLoad): the springs and the anti-roll bars as much stiffer as the load is greater, the dampers by its
+ *  square root, the brakes, the differentials and the tyres' rating alike. Its motors stay. A car with no fans, or at
+ *  its own force, is the vehicle itself. */
+export function withFans<V extends Vehicle>(vehicle: V, share: number): V {
+  if (!vehicle.fan || share === 1) return vehicle;
+  const W = vehicle.mass * vehicle.setupGravity, r = (W + share * vehicle.fan.force) / (W + vehicle.fan.force);
+  const car = { ...vehicle, ...forLoad(vehicle, r), fan: { ...vehicle.fan, force: vehicle.fan.force * share } };
+  return vehicle.powertrain === 'combustion' ? { ...car, diffC: vehicle.diffC * Math.sqrt(r), diffCMax: vehicle.diffCMax * r } : car;
+}
 
 export const VEHICLES: readonly Vehicle[] = [RALLY_CAR, CLASSIC, FRONT_DRIVE, ELECTRIC, FAN_CAR];
 
@@ -724,6 +765,25 @@ export function withLab<V extends Vehicle>(vehicle: V, off: LabOff): V {
   return v as V;
 }
 
+/** What holds the car up and stops it, made for `r` times the load it is made for: the springs and the anti-roll bars
+ *  r times as stiff and the dampers √r, the brakes and the differentials' most r times as strong and their locking √r,
+ *  and the tyres rated for that load, with their heat's window as wide. For setUpFor (a gravity r times its own) and
+ *  withFans (fans that press with another force). */
+function forLoad(vehicle: Vehicle, r: number) {
+  const d = Math.sqrt(r), setups = {} as Record<Surface, Setup>;
+  for (const surface of Object.keys(vehicle.setups) as Surface[]) {
+    const su = vehicle.setups[surface];
+    setups[surface] = { ...su, kf: su.kf * r, kr: su.kr * r, arbF: su.arbF * r, arbR: su.arbR * r, cb: su.cb * d, cr: su.cr * d };
+  }
+  return {
+    setups,
+    brakeF: vehicle.brakeF * r, brakeR: vehicle.brakeR * r, handbrake: vehicle.handbrake * r,
+    diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
+    tyres: Object.fromEntries(Object.entries(vehicle.tyres).map(([surface, t]) => [surface, { ...t, load: t.load * r }])) as Record<Surface, Tyre>,
+    ...(vehicle.tyreHeat ? { tyreHeat: { ...vehicle.tyreHeat, window: Object.fromEntries(Object.entries(vehicle.tyreHeat.window).map(([surface, w]) => [surface, { ...w, warm: w.warm * r, hot: w.hot * r, limit: w.limit * r }])) as Record<Surface, TyreWindow> } } : {}),
+  };
+}
+
 /** The vehicle set up for another gravity, so that it does there what it does under its own, with every speed
  *  smaller by the square root of the gravity ratio and every time longer by it:
  *  - springs and anti-roll bars in proportion to the gravity, so that the car rests at the same height with the
@@ -754,19 +814,11 @@ export function withLab<V extends Vehicle>(vehicle: V, off: LabOff): V {
 export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
   if (gravity === vehicle.setupGravity) return vehicle;
   if (!(gravity > 0)) throw new RangeError(`no car can be set up for a gravity of ${gravity} m/s²`);
-  const r = gravity / vehicle.setupGravity, d = Math.sqrt(r), setups = {} as Record<Surface, Setup>;
-  for (const surface of Object.keys(vehicle.setups) as Surface[]) {
-    const su = vehicle.setups[surface];
-    setups[surface] = { ...su, kf: su.kf * r, kr: su.kr * r, arbF: su.arbF * r, arbR: su.arbR * r, cb: su.cb * d, cr: su.cr * d };
-  }
+  const r = gravity / vehicle.setupGravity, d = Math.sqrt(r);
   const body = {
-    setupGravity: gravity, setups,
-    brakeF: vehicle.brakeF * r, brakeR: vehicle.brakeR * r, handbrake: vehicle.handbrake * r,
-    diffF: vehicle.diffF * d, diffFMax: vehicle.diffFMax * r, diffR: vehicle.diffR * d, diffRMax: vehicle.diffRMax * r,
+    setupGravity: gravity, ...forLoad(vehicle, r),
     pacePower: vehicle.pacePower * r * d, paceTop: vehicle.paceTop * d,
-    tyres: Object.fromEntries(Object.entries(vehicle.tyres).map(([surface, t]) => [surface, { ...t, load: t.load * r }])) as Record<Surface, Tyre>,
     ...(vehicle.fan ? { fan: { ...vehicle.fan, force: vehicle.fan.force * r } } : {}),
-    ...(vehicle.tyreHeat ? { tyreHeat: { ...vehicle.tyreHeat, window: Object.fromEntries(Object.entries(vehicle.tyreHeat.window).map(([surface, w]) => [surface, { ...w, warm: w.warm * r, hot: w.hot * r, limit: w.limit * r }])) as Record<Surface, TyreWindow> } } : {}),
   };
   if (vehicle.powertrain === 'electric') {
     const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * r * d, power: m.power * r * d, regenTorque: m.regenTorque * r * d, regenPower: m.regenPower * r * d, ratio: m.ratio / d, inertia: m.inertia * r };

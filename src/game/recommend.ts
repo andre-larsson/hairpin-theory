@@ -17,7 +17,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import type { Surface } from '../sim/stage.ts';
-import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, limitSpeed, packPace, withKit, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withKit, type Tune, type Vehicle } from '../sim/vehicle.ts';
 
 export interface Recommended {
   /** The aero kit's setting (choice.ts: Choice.wing): as built, KIT_BUILT, everywhere. */
@@ -27,8 +27,11 @@ export interface Recommended {
    *  on 2026-12-14 (AP of docs/PLAN.md): it costs nothing but fuel, which no stage counts, and the boost it holds is
    *  there out of every corner wherever the engine runs. Nothing for a car with no turbo. */
   antilag: boolean;
-  /** Why, for each: one line. */
-  why: Record<'wing' | keyof Tune, string>;
+  /** A fan car's fans' force (choice.ts: Choice.fans): as built, 1, everywhere (chosen on 2026-12-15, when the user asked
+   *  for the setting: see docs/notes/menu-recommend.md). Nothing for a car with no fans. */
+  fans: number;
+  /** Why, for each: one line; for the fans' force, only for a car with fans. */
+  why: Record<'wing' | keyof Tune, string> & { fans?: string };
 }
 
 /** What the recommendation goes by, for a car in an air, with its aero kit as built.
@@ -63,6 +66,8 @@ export function basisOf(vehicle: Vehicle, env: Environment): Basis {
  *  the kit does not reach, and under a dome or in Titan's air it passes many times). */
 const THIN = 0.01;
 
+/** The most a fan car's fans can press with in air of `rho`, as a share of the force they are built with. */
+const fanMost = (v: Vehicle, rho: number): number => v.fan ? fanReach(v.fan, rho) / v.fan.force : 1;
 const pc = (x: number): string => `${+(x * 100).toPrecision(2)}%`;
 const n3 = (x: number): string => String(+x.toPrecision(3));
 
@@ -82,9 +87,11 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
   const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans)} at any speed.`);
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
-    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true,
+    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: 1,
     why: {
       wing,
+      ...(!vehicle.fan ? {} : { fans: !(env.airDensity > 0) ? 'Stock fan force: with no air the fans press with nothing.'
+        : `Stock fan force: the fans press with ${pc(fans)} of the car's weight` + (fanMost(vehicle, env.airDensity) > 1.01 ? `, and in this air could press with up to ${pc(fans * fanMost(vehicle, env.airDensity))}.` : ', all they can in this air.') }),
       ride: 'Stock ride height: change it for a stage with many crests, or none.',
       springs: setUp ? 'Stock springs: change them to suit how you drive.' : `Stock springs. ${elsewhere}`,
       brakes: `Stock front brakes, ${share}% of the braking.`,

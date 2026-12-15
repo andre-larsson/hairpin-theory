@@ -92,6 +92,8 @@ export interface Mix {
   texture: [front: Rolling, rear: Rolling];
   roar: Sprayed; rumble: Band;
   wind: Band;
+  /** A fan car's fans (vehicle.ts: Fan): the tone of their blades passing, and the rush of the air through them. */
+  fanBlades: Tone; fanRush: Band;
   /** What struck since the last mix, strongest first. */
   impacts: Impact[];
   /** What the co-driver calls since the last mix, in order. */
@@ -200,11 +202,18 @@ const SLIDE_SPEED = 5;
 /** Below this many revs a motor takes back less, and at rest nothing (as REGEN_FADE in physics.ts). */
 const REGEN_FADE = 300;
 
+/** A fan car's fans at full speed in Earth's air: their blades' tone and their rush through the air, and their motors'
+ *  hum through the car. Chosen by ear, as loud as a fan of some 25 kW sounds in a recording of a large ducted fan
+ *  heard from beside it, against the engines here; nobody has listened to a fan car's fans in this game yet. */
+const FAN_TONE_AIR = 0.05, FAN_RUSH_AIR = 0.08, FAN_BODY = 0.03;
+/** The rush of a fan's air is a broad band centred at a few times its blades' tone (chosen). */
+const FAN_RUSH_ORDER = 2.5;
 /** Earth's air on Earth, which the wind's level is measured against. */
 const EARTH_OPEN = airOf(EARTH);
 const SILENT_TONE: Tone = { freq: 0, body: 0, air: 0 };
 const SILENT_ENGINE: EngineSound = { cylinders: 0, cycle: 0, fire: 0, load: 0, tone: 0, grain: 0, grainHz: 0, body: 0, air: 0, voice: null, rpm: 0, charge: 0, burn: 0, model: { body: 0, air: 0 } };
 const SILENT_MOTOR: MotorVoice = { whine: 0, drive: 0, regen: 0, body: 0, air: 0 };
+const SILENT_FAN: Pick<Mix, 'fanBlades' | 'fanRush'> = { fanBlades: { freq: 0, body: 0, air: 0 }, fanRush: { freq: 1000, q: 0.7, body: 0, air: 0 } };
 
 /** The pressure of the wind's noise in an air, as a share of Earth's at WIND_SPEED, before WIND_AIR and the cap.
  *  The wind on the body makes sound as a dipole, a fluctuating force on the body (Curle 1955, "The influence of solid
@@ -231,7 +240,8 @@ export function heardOutside(mix: Mix, distance: number): Mix {
   return {
     ...mix, engine: { ...out(mix.engine), model: out(mix.engine.model) }, turbo: out(mix.turbo), motors: [out(mix.motors[0]), out(mix.motors[1])],
     inverter: out(mix.inverter), squeal: out(mix.squeal), scrub: out(mix.scrub), tread: mix.tread.map(out), grit: out(mix.grit),
-    texture: [out(mix.texture[0]), out(mix.texture[1])], roar: out(mix.roar), rumble: out(mix.rumble), wind: out(mix.wind), impacts: mix.impacts.map(out),
+    texture: [out(mix.texture[0]), out(mix.texture[1])], roar: out(mix.roar), rumble: out(mix.rumble), wind: out(mix.wind),
+    fanBlades: out(mix.fanBlades), fanRush: out(mix.fanRush), impacts: mix.impacts.map(out),
   };
 }
 
@@ -240,7 +250,7 @@ export function voicesOf(car: Seen, env: Environment): Omit<Mix, 'impacts' | 'ca
   const air = airOf(env), filter = airFilter(air), level = air.level;
   const { engine, turbo } = engineSound(car, env, level);
   const { motors, inverter } = motorSound(car, level);
-  return { air: filter, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(car, air) };
+  return { air: filter, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(car, air), ...fanSound(car, air) };
 }
 
 const runsCache = new WeakMap<Vehicle, WeakMap<Environment, boolean>>();
@@ -436,6 +446,19 @@ function windSound(car: Seen, air: Air): Band {
   // low: in a cabin the wind's noise is level from 160 to 315 Hz and falls above (a saloon in a wind tunnel, Oettle
   // 2013; see the notes), so its band is centred at 12 times the speed, 300 Hz at 25 m/s, where it was 40 times
   return { freq: clamp(12 * u, 80, 1800), q: 0.6, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
+}
+
+/** A fan car's fans (vehicle.ts: Fan), at the speed they turn (physics.ts: fanSpin). Their blades pass at n · blades / 60
+ *  Hz, 750 Hz at full speed, a tone with its orders; the air through them rushes in a broad band above it. Both are
+ *  sound of the air on the blades, as the wind's is on the body: a dipole's, whose pressure goes as ρ U³ / c of the
+ *  blades' speed (windLevel), so as the cube of the fans' speed, and as the density and the speed of sound of the air
+ *  they turn in: in thin air they turn at full speed and are faint, and in none they stand still. Their motors hum
+ *  through the car as the square of their speed (chosen). */
+function fanSound(car: Seen, air: Air): Pick<Mix, 'fanBlades' | 'fanRush'> {
+  const fan = car.spec.fan, n = car.fanSpin;
+  if (!fan || !(n > 0)) return SILENT_FAN;
+  const freq = fan.rpm / 60 * fan.blades * n, a = air.gas ? air.density / EARTH_OPEN.density * (EARTH_OPEN.speed / air.speed) * n * n * n : 0;
+  return { fanBlades: { freq, body: FAN_BODY * n * n, air: FAN_TONE_AIR * a }, fanRush: { freq: FAN_RUSH_ORDER * freq, q: 0.7, body: 0, air: FAN_RUSH_AIR * a } };
 }
 
 /** Between two impacts of a kind, at least this long, s: one blow of the body can come as many events, one for each

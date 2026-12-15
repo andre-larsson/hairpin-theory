@@ -317,6 +317,8 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
   const squeal = band(cabin), scrub = band(), grit = sprayed(cabin), roar = sprayed(road), rumble = band(), wind = band(road);
+  // ---- a fan car's fans: their blades' tone with its orders, and the rush of their air ----
+  const fanBlades = tone(fanWave(ctx)), fanRush = band(cabin);
   for (const s of [rich, soft, pulse, carrier, below, above]) play(s);
   play(grain, true);
 
@@ -395,6 +397,7 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       for (let i = 0; i < tread.length; i++) tread[i]!(mix.tread[i]!);
       for (let i = 0; i < texture.length; i++) texture[i]!(mix.texture[i]!);
       squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind);
+      fanBlades.apply(mix.fanBlades); fanRush(mix.fanRush);
       for (const i of mix.impacts.slice(0, IMPACTS_PER_FRAME)) strike(i);
     },
     state(paused, muted, level) {
@@ -422,6 +425,12 @@ function engineWave(ctx: BaseAudioContext, n: number, rich: boolean): PeriodicWa
     const phase = firing ? 0 : k * 2.39996;      // the golden angle: phases that do not line up
     real[k] = a * Math.cos(phase); imag[k] = a * Math.sin(phase);
   }
+  return ctx.createPeriodicWave(real, imag);
+}
+
+/** A fan's tone, as the harmonics of its blades' passing: the blade-pass tone, and its orders weaker (chosen). */
+function fanWave(ctx: BaseAudioContext): PeriodicWave {
+  const orders = [0, 1, 0.45, 0.2, 0.1], real = new Float32Array(orders.length), imag = new Float32Array(orders);
   return ctx.createPeriodicWave(real, imag);
 }
 

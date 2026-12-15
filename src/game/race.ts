@@ -6,7 +6,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import { buildPace, type Pace, type Through } from '../sim/pace.ts';
-import { autoDrive, carShift, carStep, carryCar, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Kept, type Options } from '../sim/physics.ts';
+import { autoDrive, carFans, carShift, carStep, carryCar, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Kept, type Options } from '../sim/physics.ts';
 import { DS, roadAt, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
@@ -180,6 +180,13 @@ export function raceReset(r: Race): boolean {
 export function raceShift(r: Race, dir: number): boolean {
   if (r.opt.auto || (r.phase !== 'run' && r.phase !== 'countdown')) return false;
   return carShift(r.car, dir);
+}
+
+/** The driver's button for a fan car's fans: all of their force, off, half, and all again (physics.ts: carFans). In the
+ *  countdown and in the race; nothing for a car with no fans. */
+export function raceFans(r: Race): boolean {
+  if (r.phase !== 'run' && r.phase !== 'countdown') return false;
+  return carFans(r.car);
 }
 
 /** The rivals' times and the driver's, fastest first, at split `at` (1 or 2) or at the finish (3). */

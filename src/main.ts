@@ -52,6 +52,9 @@
 //                   (the address only, for testing: since 2026-12-14 the menu offers the cars as built)
 //   ?auto=0.9       the autopilot drives, at that share of the reference speeds
 //   ?gearbox=manual shift with E and Q
+//   ?fans=2         a fan car's fans at twice their force, and the car built for it (0.5 to 4; held to what the air
+//                   allows: src/game/choice.ts, fansIn). Driving, H (or the gamepad's right stick, pressed) sets the
+//                   fans to all of that, off, or half
 //   ?camera=cockpit start in the driver's seat, or bonnet, over the bonnet (C changes it)
 //   ?look=90        look that many degrees to the right of straight ahead (180: behind), for a picture
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept
@@ -94,7 +97,7 @@ import {
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { buildTrack, goThrough, legRace, portalTrack, type Track } from './game/portals.ts';
-import { CALL_TIMING, PENALTY, carryRace, createRace, passSplits, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
+import { CALL_TIMING, PENALTY, carryRace, createRace, passSplits, raceFans, raceReset, raceShift, raceStep, raceTime, type Race, type RaceEvent, type ResetReason } from './game/race.ts';
 import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, EVENTS, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, wornOf, startStage, type LegDef, type Rally,
@@ -110,7 +113,7 @@ import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type CameraMode, type Look } 
 import { createView, type View } from './render/view.ts';
 import { heatWarning } from './ui/heat.ts';
 import {
-  LIVE_HELP, doneHelp, drivingHelp, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, resetKey, type Device, type Hud,
+  LIVE_HELP, doneHelp, drivingHelp, fansName, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, resetKey, type Device, type Hud,
 } from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
@@ -751,11 +754,13 @@ function boot(query: URLSearchParams): void {
     if (code === 'Enter' && paused && !rally) return again();
     // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
     if (code === 'Period' && paused && ticking()) { seconds += STEP; tick(STEP); stepped = true; if (rally) rallyStepped = true; return true; }
-    if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF';      // nothing moves while it is paused
+    if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF' || code === 'KeyH';      // nothing moves while it is paused
     if (labbing() && (race.phase === 'run' || race.phase === 'countdown') && liveKey(code)) return true;
     if (/^(Digit[1234]|Aid(Prev|Next|Less|More))$/.test(code)) return (race.phase === 'run' || race.phase === 'countdown') && quickAid(code);
     if (code === 'KeyR') return raceReset(race);
     if (code === 'KeyE' || code === 'KeyQ') return raceShift(race, code === 'KeyE' ? 1 : -1);
+    // a fan car's fans: all of their force, off, half (physics.ts: carFans)
+    if (code === 'KeyH' && raceFans(race)) { say('Fans ' + fansName(race.car.fanSet).toLowerCase(), 1.2); return true; }
     if (code === 'KeyF' && rally) {
       const flat = race.car.parts.flat.some(f => f > 0);
       if (fitSpare(rally, race)) { say(`Spare fitted · +${SPARE_TIME / 60} min`, 2.5); showStatus(); }
@@ -770,7 +775,7 @@ function boot(query: URLSearchParams): void {
   // (driving, the d-pad sets the aids: see quickAid)
   const onScreen = (code: string, driving: string) => (): string => screen || replay ? code : paused || race.phase === 'done' ? '' : driving;
   const pad = createPad(curve), PAD_KEYS: Partial<Record<Button, () => string>> = {
-    rb: () => screen ? '' : 'KeyE', lb: () => screen ? '' : 'KeyQ', y: () => screen ? '' : 'KeyC', x: () => screen ? '' : replay || race.phase === 'done' ? 'KeyV' : 'KeyF',
+    rb: () => screen ? '' : 'KeyE', lb: () => screen ? '' : 'KeyQ', y: () => screen ? '' : 'KeyC', r3: () => screen || replay ? '' : 'KeyH', x: () => screen ? '' : replay || race.phase === 'done' ? 'KeyV' : 'KeyF',
     back: () => screen ? '' : paused ? 'Enter' : 'KeyR',
     start: () => screen ? 'Escape' : replay ? 'Space' : race.phase === 'done' ? 'Enter' : 'KeyP',
     // on a screen and in a replay, the d-pad is the arrows; in a replay A stops it and lets it go on
@@ -950,7 +955,7 @@ function boot(query: URLSearchParams): void {
     // asked on 2026-12-11, so that the stage's progress is there from the count on
     const brief = !screen && !replay && paused;
     panel.classList.toggle('brief', brief);
-    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill, lab: labbing(), portals: !!portals }));
+    if (brief) showHelp(byId('help'), drivingHelp(device, { manual, rally: !!rally, auto: !!skill, lab: labbing(), portals: !!portals, fans: !!race.car.spec.fan }));
     heard.length = 0;
     snap = false;
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick

@@ -180,8 +180,68 @@ weight and the fans' force, each axle its share, the car at its ride height wher
 where they press less, and the energy drawn beside the electric car's, to 1%; nothing pressed in the air; the pace
 through a long corner to √(μ 0.86 (g + F / m) / κ) on Earth and under the Moon's dome, and the electric car's pace on
 the Moon; and the speed scale, the lock and the brakes' release by g + F / m on Earth, Titan, Mars and the Moon. With
-the fans pressing in the air, a pace that knows them not, or the speed scale by g alone, a test failed. Not done: the fans are not
-heard, and the skirts do not leak more over rough ground.
+the fans pressing in the air, a pace that knows them not, or the speed scale by g alone, a test failed. Not done: the
+skirts do not leak more over rough ground. Since 2026-12-15 the fans are heard, have a button and a force in the setup
+(below).
+
+### The fans' button, their speed and their force in the setup (2026-12-15)
+
+Asked for by the user on 2026-12-15, after "no strong difference when driving the fan car in a dome on Titan": a button
+that sets the fans off, to half and to all of their force, their sound, and their force as a setting of the setup.
+
+**The button** (`carFans`, `raceFans`; H, or the gamepad's right stick pressed, R3: the one button no mode uses, and the
+stick that only looks, where a click while cornering is less likely than on the left one). It goes from all (the car as
+it starts) to off, to half, and to all again (`FAN_LEVELS`); in the countdown and the race. The HUD shows the setting
+and what the fans press with, always for the fan car ("Fans · Max · 19.6 kN"), and the press says "Fans off".
+
+**Their speed** (`fanSpin`, `fanSpinOf`, `FAN_SPOOL`). The fans now turn at a speed of their own, a share of their full
+speed, which comes to the setting's as a first-order lag of 0.5 s (chosen: no figure was found). A fan's pressure goes as
+ρ n², so they turn at √(press / most · air / ρ): at full speed on Earth at all their force, √½ at half, at full speed in
+thin air (Mars) where they press with all the air lets them, and slower in thick air, where their power holds them. What
+they press with goes as the square of their speed (`fanNow`); at the setting's speed it is exactly the setting's share of
+`fanPress`. They draw `fanPower` of what they press with while they come up to speed or hold it, and nothing as they slow
+(they coast). With no charge they stop at once, as before. The rotors in the picture turn as fast as they do (slowed, as
+before), and stand still when they are off.
+
+**What they press with goes into the car as it changes** (`fanTrim`). makeCar took the gravity and the fans together, g +
+F / m, for the speeds the aids and the drivers go by, the lock and the anti-lock's release, and sized the springs' rest
+for the weight and the fans. With the fans off the car's grip is the electric car's on stiffer springs: a lock sized for
+2.5 times the grip let the keys driver turn the front tyres past their peak. So each change of what the fans press with
+makes those again for g + press / m, and the ride height and each wheel's rest (where a reset puts it) for the weight
+and the press; at all of the force they are makeCar's own, exactly (`test/fan.test.ts`). Carried into another car or
+world (the lab), the fans keep their setting and the same share of their speed at full force, which in other air is
+another speed: carried as a speed, a fan at full speed on Earth carried to Titan pressed with 88 kN, and the car lost
+2 m/s.
+
+**Their force in the setup** (`Choice.fans`, `withFans`, `FAN_FORCES`, `fansIn`; "Fan force" on the setup screen and
+the lab's panel; `?fans=2`). The force the fans are held to, as a share of the stock force: 50%, 75%, Stock, 150%, 200%,
+300% and 400% (chosen). The car is built for it, as the fan car is built for the Spéirling's force: its springs and
+anti-roll bars as much stiffer as the load (its weight and the fans) is greater, its dampers by the square root, its
+brakes, differentials and tyres' rating alike (`forLoad`, which `setUpFor` now uses too, to the same bits). Its motors
+stay. A force past what the fans can press with in the run's air (`fanReach`: at full speed, or at their power) is not
+offered, and a choice that asks for more is held to it (`fansIn`), so on Earth, where the stock force is all the fans can
+do, only the lower steps are there; under a dome off Earth, and in Titan's open air, all of them. The rivals' car has it
+too, as it has the aero kit, and a best time with another force has a key of its own (`+fans200`). The recommendation is
+Stock everywhere, and says what more the air would allow.
+
+Measured with `tools/drive.ts` (`--fans`, `--fan-level`), the fan car under Titan's domes (CRATER RING, BASALT YARD), the
+autopilot at 0.9 and the keys driver at 0.85, no resets in any:
+
+| Fan force | CRATER RING auto / keys | BASALT YARD auto / keys | Energy (keys, CRATER RING) |
+|---|---|---|---|
+| 50% | 286.5 / 303.9 s | 240.2 / 252.2 s | 0.38 kWh |
+| Stock | 259.8 / 272.1 s | 218.4 / 227.0 s | 0.48 kWh |
+| 200% | 233.9 / 238.4 s | 197.7 / 202.5 s | 0.68 kWh |
+| 300% | 225.1 / 220.9 s | 188.3 / 190.3 s | 0.90 kWh |
+| 400% | 224.2 / 210.9 s | 184.4 / 184.4 s | 1.13 kWh |
+
+So 400% is 19 to 23% quicker than stock there, for 2.3 times the energy; the gain falls off as the car's top speed, 16
+m/s, holds it on the straights. With the fans off and half, the drivers, whose reference speeds know the fans at all of
+their force, left the road: the keys driver on Earth 19 times on NORTH CUT with them off, 25 at half and none with them
+on; on Titan 15, 2 and 0. That is how
+much they hold the car: a person who switches them off in a corner taken on them goes off. With its fans at all of
+their stock force the car drives as before to the last bit: the same times on all nine of Titan's courses, and the
+reference is unchanged. Not done: the drivers and the rivals do not use the button.
 
 ## Damage by part
 

@@ -164,11 +164,20 @@ until the user asks for more.
   on a weak graphics card, and the sound across a change of car or world, which was not heard (AM); the same
   three for a change on the lab's panel while driving, and whether its keys fall well under the hand (BE); the portal
   track by hand: whether the braking before the Moon is called early enough, the flash, the sound as the air changes, and
-  the change of world on a real graphics card (`portals.md`).
+  the change of world on a real graphics card (`portals.md`); the fan car's fans by ear, the button by hand (whether R3
+  is a good button for it), and a run with 400% of their force (`driving.md`, The fans' button).
 
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The fan car's fans, asked for on 2026-12-15 [driving]
+
+A button for the fans (H, or R3): all of their force, off, half; their sound; and their force in the setup, from 50% to
+400% of stock, the car built for it, held to what the air allows (`driving.md`, The fans' button). The user had felt no
+strong difference under Titan's dome: measured there, stock takes 0.64 to 0.68 of the electric car's time, and 400% is
+19 to 23% quicker again. The reference and the best times stay: with the fans at all of their stock force the car
+drives as before.
 
 ### The portal track, asked for on 2026-12-15 [look]
 

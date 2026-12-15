@@ -85,6 +85,12 @@ export interface BestTimes {
 // and wear a tenth as fast.
 // v33: the road's width varies along every stage, from 5.1 to 8 m, narrow and wide by stretches and wider in its bends
 // (2026-12-15, as the user asked), and what stands beside it has moved with its edges.
+// The fan car's button and its fan force in the setup (2026-12-15, as the user asked) stay under v33: with its fans at
+// all of their stock force it drives as before to the last bit (tools/drive.ts, the same times on every course of
+// Titan), and a run with another force is kept under a key of its own (choice.ts: carKey). What changed for it with
+// the fans at full is only where its battery is empty (at most 12 kWh of its 40 on a stage, COL DESCENT on Earth; in a
+// rally the charge goes on from stage to stage): there its motors stop as they did, and now the speeds it goes by fall
+// with its fans as they stop. A car that cannot drive sets no time.
 export const BEST_VERSION = 'v33';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 

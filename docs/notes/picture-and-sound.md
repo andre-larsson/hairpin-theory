@@ -412,6 +412,19 @@ tarmac the squeal of the wheels spinning at the start (a band at 0.8 to 1.2 kHz 
 on gravel the tyres at speed, 3 dB(A) under the note in second gear and 10 dB(A) over it with the throttle closed at
 25 to 30 m/s, a roar that fills 2 to 12 kHz (since fitted to a cabin: see The tyres and the wind, below).
 
+### The fan car's fans (2026-12-15)
+
+As the user asked: the fans are heard (`fanSound` in `mix.ts`). Their blades pass at n · 9 / 60 Hz, a tone with its
+orders weaker (`fanWave`: 1, 0.45, 0.2, 0.1, chosen), and the air through them rushes in a broad band at 2.5 times that
+(chosen). Full speed is 5000 rpm (`FAN_RPM`: the tip speed that 6.5 kPa asks of a rotor of 0.275 m at a pressure
+coefficient of 0.5, chosen), so 750 Hz. Both are the air on the blades, as the wind is on the body: a dipole's, whose
+pressure goes as ρ U³ / c (Curle, as `windLevel`), so as the cube of the fans' speed and as the air's density over its
+speed of sound; half their force (√½ of their speed) is 0.35 as loud, Mars's air faint, and in vacuum they stand still.
+Their motors hum through the car as the square of the speed. The levels (0.05 and 0.08 through the air at full speed on
+Earth, 0.03 through the car) are chosen by ear against the rest here, from no recording of a fan car: nobody has listened
+to them yet. A camera outside hears them as it hears the rest (`heardOutside`). The replay keeps the fans' speed
+(`cameras-replays-ghosts.md`), so it sounds and turns them as they were.
+
 ### What a camera outside the car hears (2026-12-15)
 
 The user chose on 2026-12-14 (`docs/PLAN.md`, BB): the chase camera hears the sound at the camera on that world, as a

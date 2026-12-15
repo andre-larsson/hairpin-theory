@@ -191,6 +191,8 @@ const along = (road: Road, progress: number, splits = true): Pick<Hud, 'progress
 /** The share of the way to its wear bars from which the most worn tread is shown (chosen: a gravel tyre has lost a
  *  hundredth of its grip there; Vehicle.wear). */
 export const WORN_SHOWN = 0.25;
+/** A fan car's fans' setting as the HUD and a message name it (physics.ts: carFans): Max, 50%, Off. */
+export const fansName = (level: number): string => level >= 1 ? 'Max' : level > 0 ? `${Math.round(level * 100)}%` : 'Off';
 
 /** What the car's heat, charge and damage say now, where it matters: the tyres while cold or hot, the most worn tread
  *  once it is a quarter worn, a brake that fades, a motor that is held back, the battery always (it runs down as fuel
@@ -202,6 +204,8 @@ export function statusOf(car: Car): StatusLine[] {
   if (car.wearLost && worn >= WORN_SHOWN) out.push({ label: 'Tread', value: Math.round(100 * worn) + ' % worn', tone: worn >= 0.75 ? 'hot' : '' });
   if (h.fading) out.push({ label: 'Brakes', value: degrees(h.brake) + ' °C', tone: 'hot' });
   if (h.held && h.motor !== null) out.push({ label: 'Motors', value: degrees(h.motor) + ' °C', tone: 'hot' });
+  // a fan car's fans, at their setting (the driver's button: physics.ts, carFans), always: they are the car
+  if (car.spec.fan) out.push({ label: 'Fans', value: fansName(car.fanSet) + (car.fanSet > 0 && car.fanPress > 0 ? ' · ' + (car.fanPress / 1000).toFixed(1) + ' kN' : ''), tone: '' });
   if (h.charge !== null) {
     out.push({ label: 'Battery', value: Math.round(100 * h.charge) + ' %' + (h.pack === null ? '' : ' · ' + degrees(h.pack) + ' °C'),
       tone: h.low || h.packHot ? 'hot' : h.packCold ? 'cold' : '' });
@@ -263,12 +267,12 @@ export const LIVE_HELP: Record<Device, readonly KeyHint[]> = {
 
 /** The keys or the buttons that drive, for the help before GO and while paused (src/input/keys.ts, src/input/pad.ts,
  *  and the gamepad's buttons in src/main.ts). With the autopilot, only those that do not drive. */
-export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean; /** The lab, with its panel (LIVE_HELP). */ lab?: boolean; /** A portal track, which has no ghost. */ portals?: boolean }): KeyHint[] {
+export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean; auto: boolean; /** The lab, with its panel (LIVE_HELP). */ lab?: boolean; /** A portal track, which has no ghost. */ portals?: boolean; /** A fan car, whose fans have a button. */ fans?: boolean }): KeyHint[] {
   const h = (key: string, does: string): KeyHint => ({ key, does });
   if (device === 'pad') {
     return [
       ...(o.auto ? [] : [h('LS', 'steer'), h('RT', 'throttle'), h('LT', 'brake'), h('A', 'handbrake'), h('Back', 'back on the road')]),
-      ...(o.manual && !o.auto ? [h('RB LB', 'shift')] : []), ...(o.rally && !o.auto ? [h('X', 'fit a spare')] : []),
+      ...(o.manual && !o.auto ? [h('RB LB', 'shift')] : []), ...(o.rally && !o.auto ? [h('X', 'fit a spare')] : []), ...(o.fans ? [h('R3', 'fans')] : []),
       // the aids while driving: the d-pad goes through them and sets the one it is on
       ...(o.lab ? LIVE_HELP.pad : o.auto ? [] : [h('▴ ▾', 'an aid'), h('◂ ▸', 'its level')]),
       h('Y', 'camera'), h('RS', 'look'), h('Start', 'pause'),
@@ -276,7 +280,7 @@ export function drivingHelp(device: Device, o: { manual: boolean; rally: boolean
   }
   return [
     ...(o.auto ? [] : [h('↑ ↓ ← →', 'drive, or WASD'), h('Space', 'handbrake'), h('R', 'back on the road')]),
-    ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : o.portals ? [] : [h('G', 'ghost')]),
+    ...(o.manual && !o.auto ? [h('E Q', 'shift')] : []), ...(o.fans ? [h('H', 'fans')] : []), ...(o.rally ? (o.auto ? [] : [h('F', 'fit a spare')]) : o.portals ? [] : [h('G', 'ghost')]),
     ...(o.auto ? [] : [h('1 2 3', 'anti-lock, traction, steering help')]), ...(o.lab ? LIVE_HELP.keys : []),
     h('C', 'camera'), h('Z X', 'look aside, both behind'), h('P', 'pause'), h('M', 'sound'), h('Esc', 'menu'),
   ];

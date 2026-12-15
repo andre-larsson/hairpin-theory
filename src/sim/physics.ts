@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { OTHER_SURFACE, WING_E, breath, fanPower, fanPress, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, OTHER_SURFACE, WING_E, breath, fanPower, fanPress, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -101,6 +101,10 @@ export interface Car {
   airDown: number; wingDown: number; airDrag: number;
   /** The aero kit's floor's downforce, N (vehicle.ts: Floor); a fan car's fans', N (vehicle.ts: Fan). */
   floorDown: number; fanDown: number;
+  /** A fan car's fans (vehicle.ts: Fan): the driver's setting, one of FAN_LEVELS (1, all of their force, as the car
+   *  starts); how fast they turn, as a share of their full speed (fanSpinOf), which comes to the setting's in FAN_SPOOL;
+   *  and what they press with at that speed, N, with every wheel on the ground. 1, 0 and 0 for a car with no fans. */
+  fanSet: number; fanSpin: number; fanPress: number;
   /** For the HUD's lamps: whether in the last step the anti-lock brakes let go of a wheel that was locking, and the
    *  traction control held the drive back. The step does not read them. */
   absOn: boolean; tcOn: boolean;
@@ -144,7 +148,7 @@ export interface Car {
  *  that a field it starts to read has to be named here, and the replay has to say where it gets it. */
 export type SeenWheel = Pick<Wheel, 'lx' | 'lz' | 'front' | 'free' | 'rest' | 'comp' | 'angle' | 'omega' | 'load' | 'contact' | 'zone' | 'slip' | 'slipX' | 'slipY' | 'cpx' | 'cpy' | 'cpz' | 'sink'>;
 export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos' | 'q' | 'vel' | 'right' | 'up' | 'fwd' | 'steer' | 'steerAngle' | 'throttle' | 'brake' | 'handbrake'
-  | 'gear' | 'shiftT' | 'rpm' | 'boost' | 'hold' | 'damage' | 'hint' | 's' | 'speed' | 'speedF' | 'air' | 'onGround' | 'motorTemp' | 'charge' | 'packTemp'>
+  | 'gear' | 'shiftT' | 'rpm' | 'boost' | 'hold' | 'damage' | 'hint' | 's' | 'speed' | 'speedF' | 'air' | 'onGround' | 'motorTemp' | 'charge' | 'packTemp' | 'fanSpin'>
   & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant'> };
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
@@ -269,6 +273,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, fanDown: 0, airDrag: 0, absOn: false, tcOn: false,
+    fanSet: 1, fanSpin: sp.fan ? fanSpinOf(sp.fan, env.airDensity, fanPress(sp.fan, env.airDensity)) : 0, fanPress: sp.fan ? fanPress(sp.fan, env.airDensity) : 0,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
@@ -290,6 +295,52 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     });
   }
   return c;
+}
+
+/** Where the fans of a fan car aim to turn at their setting, as a share of their full speed (vehicle.ts: fanSpinOf). */
+function fanAim(c: Car): number {
+  const fan = c.spec.fan!, rho = c.env.airDensity, full = fanPress(fan, rho);
+  return fanSpinOf(fan, rho, c.fanSet === 1 ? full : full * c.fanSet);
+}
+/** How fast a fan car's fans turn at all of their force in its air, as a share of their full speed. */
+function fanFull(c: Car): number { const fan = c.spec.fan!, rho = c.env.airDensity; return fanSpinOf(fan, rho, fanPress(fan, rho)); }
+/** What a fan car's fans press with at the speed they turn now, N, with every wheel on the ground: at their aim, their
+ *  setting's share of what they press with in this air (fanPress), and else as the square of their speed (the
+ *  pressure a fan makes goes as ρ n²). */
+function fanNow(c: Car): number {
+  const fan = c.spec.fan!, rho = c.env.airDensity, full = fanPress(fan, rho), want = c.fanSet === 1 ? full : full * c.fanSet, aim = fanSpinOf(fan, rho, want);
+  return aim > 0 ? want * (c.fanSpin / aim) ** 2 : fan.most * c.fanSpin * c.fanSpin * (rho / fan.air);
+}
+/** A fan car with its fans pressing with `press` N: what makeCar makes of the gravity and the fans together, made
+ *  again for that press, as for a car under the gravity g + press / m. The speeds at which it does what a car does on
+ *  Earth, its lock and the share of the brake that the anti-lock keeps; and its springs pressed in by its weight and
+ *  the fans, so that it rests higher with them off (its ride height, and each wheel's rest, where a reset puts it). At
+ *  the fans' full force, makeCar's own numbers (test/fan.test.ts). */
+function fanTrim(c: Car, press: number): void {
+  const sp = c.spec, fan = sp.fan!, su = c.su, env = c.env, L = sp.a + sp.b;
+  const W0 = sp.mass * sp.setupGravity, W = sp.mass * env.gravity;
+  const builtW = W0 + fan.force, restW = W + press;
+  const builtF = builtW * (sp.b / L) / 2 / su.kf, builtR = builtW * (sp.a / L) / 2 / su.kr;
+  const restF = restW * (sp.b / L) / 2 / su.kf, restR = restW * (sp.a / L) / 2 / su.kr;
+  const felt = env.gravity + press / sp.mass;
+  c.speedScale = Math.max(Math.sqrt(felt / CALIBRATION_GRAVITY), MIN_SPEED_SCALE);
+  c.brakeRelease = Math.min(1, BRAKE_RELEASE * (felt / (sp.setupGravity + fan.force / sp.mass)));
+  c.lockAcc = LOCK_ACC * (felt / CALIBRATION_GRAVITY);
+  c.rideH = su.cgH + (sp.b * (builtF - restF) + sp.a * (builtR - restR)) / L;
+  for (const w of c.wheel) w.rest = w.front ? restF : restR;
+}
+/** The driver's button for a fan car's fans: all of their force, off, half of it, and all again (FAN_LEVELS). The
+ *  fans come to the speed of the setting in FAN_SPOOL. Nothing for a car with no fans. */
+export function carFans(c: Car): boolean {
+  if (!c.spec.fan) return false;
+  const all = FAN_LEVELS[FAN_LEVELS.length - 1]!, i = FAN_LEVELS.indexOf(c.fanSet);
+  c.fanSet = c.fanSet === all ? FAN_LEVELS[0]! : FAN_LEVELS[i + 1] ?? all;
+  return true;
+}
+/** For the tests: the fans of a fan car set at `level` and turning at its speed already, as makeCar has them at 1. */
+export function setFans(c: Car, level: number): void {
+  if (!c.spec.fan) return;
+  c.fanSet = level; c.fanSpin = fanAim(c); c.fanPress = fanNow(c); fanTrim(c, c.fanPress);
 }
 
 const _g = {} as Ground, _g2 = {} as Ground;
@@ -381,6 +432,12 @@ export interface Kept { parts: boolean; heat: boolean }
  *  shift up), at the revs the wheels give it. The fences' posts broken on the road stay broken. A car carried into a
  *  car of its own vehicle and world, keeping all, is the same car to the last bit (test/carry.test.ts). */
 export function carryCar(from: Car, to: Car, keep: Kept): void {
+  // a fan car's fans keep their setting, and turn at the same share of their speed at full force, which in other air
+  // or with another force is another speed; the car is made for what they press with (fanTrim)
+  if (from.spec.fan && to.spec.fan) {
+    const fullFrom = fanFull(from), fullTo = fanFull(to);
+    to.fanSet = from.fanSet; to.fanSpin = fullFrom > 0 ? from.fanSpin / fullFrom * fullTo : 0; to.fanPress = fanNow(to); fanTrim(to, to.fanPress);
+  }
   const dh = to.rideH - from.rideH, u = from.up, a = from.spec, b = to.spec;
   to.pos = dh === 0 ? [...from.pos] : [from.pos[0] + u[0] * dh, from.pos[1] + u[1] * dh, from.pos[2] + u[2] * dh];
   to.q = [...from.q]; to.vel = [...from.vel]; to.w = [...from.w]; to.right = [...from.right]; to.up = [...from.up]; to.fwd = [...from.fwd];
@@ -1035,12 +1092,22 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
   // a fan car's fans: they press the car down at its centre of mass whatever its speed, by the share of its wheels on
   // the ground, and draw on the battery while it has charge (vehicle.ts: Fan)
+  // at the speed they turn, which comes to their setting's (FAN_SPOOL); they draw nothing as they slow, and stop with
+  // no charge. What the car's gravity and the fans make of it is made again as they change (fanTrim).
   c.fanDown = 0;
-  if (sp.fan && c.charge > 0) {
-    const most = fanPress(sp.fan, env.airDensity), press = most * c.onGround / 4;
-    Fx -= ux * press; Fy -= uy * press; Fz -= uz * press;
-    c.charge -= fanPower(sp.fan, env.airDensity, most) * dt;
-    c.fanDown = press;
+  if (sp.fan) {
+    const aim = c.charge > 0 ? fanAim(c) : 0;
+    if (c.charge <= 0) c.fanSpin = 0;
+    // (the last millionth of the way is taken at once: a lag never ends, and what the fans press with stays settled)
+    else if (c.fanSpin !== aim) c.fanSpin = Math.abs(aim - c.fanSpin) < 1e-6 ? aim : c.fanSpin + (aim - c.fanSpin) * Math.min(1, dt / FAN_SPOOL);
+    const now = fanNow(c);
+    if (now !== c.fanPress) { c.fanPress = now; fanTrim(c, now); }
+    if (c.charge > 0) {
+      const press = now * c.onGround / 4;
+      Fx -= ux * press; Fy -= uy * press; Fz -= uz * press;
+      if (c.fanSpin <= aim) c.charge -= fanPower(sp.fan, env.airDensity, now) * dt;
+      c.fanDown = press;
+    }
   }
 
   // ---- body against the ground ----

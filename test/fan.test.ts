@@ -5,9 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, MARS, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
-import type { Car } from '../src/sim/physics.ts';
-import { DS, type Road } from '../src/sim/stage.ts';
-import { ELECTRIC, FAN, FAN_CAR, fanPower, fanPress, setUpFor } from '../src/sim/vehicle.ts';
+import { carFans, carryCar, makeCar, setFans, type Car } from '../src/sim/physics.ts';
+import { COURSES, DOME_STAGES, DS, type Road } from '../src/sim/stage.ts';
+import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_LEVELS, FAN_SPOOL, fanPower, fanPress, fanReach, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
+import { generateStage } from '../src/sim/world.ts';
+import { FIRST_CHOICE, choiceOf, fansIn, fansMost, paramsOf, resolve } from '../src/game/choice.ts';
+import { createRace, raceFans, raceStep } from '../src/game/race.ts';
+import { createRecording, createReplay, record } from '../src/game/replay.ts';
+import { STEP } from '../src/game/stepper.ts';
+import { airOf } from '../src/audio/air.ts';
+import { voicesOf } from '../src/audio/mix.ts';
 import { launch, makePad, padCar, step } from './pad.ts';
 
 const H = 1 / 240, PAD = makePad('tarmac');
@@ -99,4 +106,132 @@ test('the speeds the aids and the drivers go by, the lock and the brakes\' relea
   // with no air, the fan car is the electric car in all three
   const moon = padCar(PAD, setUpFor(FAN_CAR, MOON.gravity), MOON), plain = padCar(PAD, setUpFor(ELECTRIC, MOON.gravity), MOON);
   assert.deepEqual([moon.speedScale, moon.lockAcc], [plain.speedScale, plain.lockAcc]);
+});
+
+// ---- the driver's button and the setup's force (2026-12-15, as the user asked) ----
+
+test('the button: all of the fans\' force, off, half, and all again; and only in the countdown and the race', () => {
+  const c = padCar(PAD, FAN_CAR, EARTH), seen: number[] = [c.fanSet];
+  for (let i = 0; i < 3; i++) { assert.ok(carFans(c)); seen.push(c.fanSet); }
+  assert.deepEqual(seen, [1, 0, 0.5, 1]); assert.deepEqual([...FAN_LEVELS], [0, 0.5, 1]);
+  assert.equal(carFans(padCar(PAD, ELECTRIC, EARTH)), false, 'a car with no fans has no button');
+  const race = createRace(generateStage(DOME_STAGES[0]!), FAN_CAR, underDome(EARTH), { aids: true, auto: true });
+  assert.ok(raceFans(race)); assert.equal(race.car.fanSet, 0);
+  race.phase = 'done'; assert.equal(raceFans(race), false); assert.equal(race.car.fanSet, 0);
+});
+
+test('at a setting the fans press with its share of their force, at the speed a fan\'s law gives, and draw the power the leak gives', () => {
+  // the fans' speed: Δp ∝ ρ n², so n ∝ √(Δp / ρ); full speed in Earth's air at their most
+  within(fanSpinOf(FAN, 1.2, FAN.most), 1, 1e-12, 'full speed');
+  within(fanSpinOf(FAN, 1.2, FAN.most / 2), Math.SQRT1_2, 1e-12, 'half the force');
+  within(fanSpinOf(FAN, 0.3, fanPress(FAN, 0.3)), 1, 1e-12, 'in thin air, all they can at full speed');
+  within(fanSpinOf(FAN, 5.4, fanReach(FAN, 5.4)), Math.cbrt(1.2 / 5.4), 1e-12, 'in thick air, at their power, slower');
+  assert.equal(fanSpinOf(FAN, 0, 0), 0);
+  for (const level of [0.5, 0]) {
+    const v = FAN_CAR, fan = padCar(PAD, v, EARTH), plain = padCar(PAD, ELECTRIC, EARTH), F = fanPress(v.fan!, EARTH.airDensity);
+    setFans(fan, level);
+    const q0 = fan.charge, p0 = plain.charge;
+    for (const c of [fan, plain]) { c.hold = true; for (let i = 0; i < 4 / H; i++) step(c, IDLE, { aids: true, auto: true }, H); }
+    const spent = (q0 - fan.charge) - (p0 - plain.charge), all = fan.wheel.reduce((n, w) => n + w.load, 0), at = `at ${level}`;
+    within(fan.fanSpin, Math.sqrt(level), 1e-12, at + ': their speed');
+    if (level) within(fan.fanDown, level * F, 1e-9, at + ': the force'); else assert.equal(fan.fanDown, 0, at);
+    within(all, v.mass * EARTH.gravity + level * F, 1e-3, at + ': the wheels carry the weight and the fans');
+    // the power goes as Δp^1.5 (the leak): half the force for 35% of the power
+    if (level) within(spent, FAN.power * level ** 1.5 * 4, 0.01, at + ': the energy drawn'); else assert.ok(Math.abs(spent) < 1e-6, at + ': nothing drawn');
+    // the springs carry less, and the car stands higher: by the fans' force not pressing, over the springs
+    const L = v.a + v.b, su = v.setups.tarmac, up = (1 - level) * F / 2 * ((v.b / L) ** 2 / su.kf + (v.a / L) ** 2 / su.kr);
+    within(fan.pos[1] - su.cgH, up, 0.02, at + ': higher by what the fans no longer press');
+    within(fan.rideH - su.cgH, up, 1e-9, at + ': its ride height, where a reset puts it');
+  }
+});
+
+test('what the fans press with goes into the speeds the car goes by, as they change; at full force it is makeCar\'s own', () => {
+  for (const env of [EARTH, underDome(TITAN), TITAN]) {
+    const v = setUpFor(FAN_CAR, env.gravity), c = padCar(PAD, v, env), made = { s: c.speedScale, l: c.lockAcc, b: c.brakeRelease, h: c.rideH, r: c.wheel.map(w => w.rest) };
+    setFans(c, 1);
+    assert.deepEqual({ s: c.speedScale, l: c.lockAcc, b: c.brakeRelease, h: c.rideH, r: c.wheel.map(w => w.rest) }, made, env.id + ': exactly as made');
+    // off, the car goes by its gravity alone, as the electric car set up for it does
+    setFans(c, 0);
+    const plain = padCar(PAD, setUpFor(ELECTRIC, env.gravity), env);
+    assert.equal(c.speedScale, plain.speedScale, env.id); assert.equal(c.lockAcc, plain.lockAcc, env.id);
+    within(c.brakeRelease, plain.brakeRelease * env.gravity / (env.gravity + v.fan!.force / v.mass), 1e-12, env.id + ': the brakes\' release');
+  }
+});
+
+test('the fans come to a new setting\'s speed as a lag of FAN_SPOOL: from full speed to off, 1/e of the way left after it', () => {
+  const c = padCar(PAD, FAN_CAR, EARTH), F = c.fanPress;
+  c.hold = true; carFans(c);
+  for (let i = 0; i < FAN_SPOOL / H; i++) step(c, IDLE, { aids: true, auto: true }, H);
+  within(c.fanSpin, Math.exp(-1), 0.01, 'their speed after FAN_SPOOL');
+  within(c.fanPress, F * Math.exp(-2), 0.02, 'what they press with, as its square');
+  const q = c.charge; step(c, IDLE, { aids: true, auto: true }, H);
+  assert.ok(q - c.charge < FAN.power * H * 0.01, 'slowing, they draw nothing');
+});
+
+test('carried into another car or world, the fans keep their setting and their share of their speed', () => {
+  const st = generateStage(DOME_STAGES[0]!), a = makeCar(st, FAN_CAR, underDome(EARTH)), b = makeCar(st, setUpFor(FAN_CAR, TITAN.gravity), underDome(TITAN));
+  setFans(a, 0.5);
+  carryCar(a, b, { parts: true, heat: true });
+  assert.equal(b.fanSet, 0.5); within(b.fanSpin / fanSpinOf(b.spec.fan!, b.env.airDensity, fanPress(b.spec.fan!, b.env.airDensity)), Math.SQRT1_2, 1e-12, 'the share of its speed');
+});
+
+test('the setup\'s fan force: the force, and the car built for that load as setUpFor builds one for a gravity; the motors stay', () => {
+  assert.equal(withFans(FAN_CAR, 1), FAN_CAR); assert.equal(withFans(ELECTRIC, 2), ELECTRIC);
+  for (const k of FAN_FORCES) {
+    const v = withFans(FAN_CAR, k), W = FAN_CAR.mass * FAN_CAR.setupGravity, r = (W + k * FAN.force) / (W + FAN.force), at = `at ${k}`;
+    within(v.fan!.force, k * FAN.force, 1e-12, at);
+    within(v.setups.gravel.kf / FAN_CAR.setups.gravel.kf, r, 1e-12, at + ': the springs'); within(v.setups.gravel.cb / FAN_CAR.setups.gravel.cb, Math.sqrt(r), 1e-12, at + ': the dampers');
+    within(v.brakeF / FAN_CAR.brakeF, r, 1e-12, at + ': the brakes'); within(v.tyres.snow.load / FAN_CAR.tyres.snow.load, r, 1e-12, at + ': the tyres\' rating');
+    assert.equal(v.rear, FAN_CAR.rear, at); assert.equal(v.pacePower, FAN_CAR.pacePower, at);
+  }
+  // set up for Titan, the load is its weight there and the fans' force set up for it
+  const up = setUpFor(FAN_CAR, TITAN.gravity), Wt = up.mass * TITAN.gravity;
+  within(withFans(up, 4).setups.tarmac.kr / up.setups.tarmac.kr, (Wt + 4 * up.fan!.force) / (Wt + up.fan!.force), 1e-12, 'on Titan: the springs');
+  // built for four times the force under Titan's dome, it rests at its ride height, its wheels carrying it all
+  const env = underDome(TITAN), v = withFans(up, 4), c = padCar(PAD, v, env);
+  c.hold = true; for (let i = 0; i < 4 / H; i++) step(c, IDLE, { aids: true, auto: true }, H);
+  within(c.wheel.reduce((n, w) => n + w.load, 0), v.mass * TITAN.gravity + v.fan!.force, 1e-3, 'the wheels');
+  within(c.pos[1], v.setups.tarmac.cgH, 0.005, 'at its ride height');
+});
+
+test('a choice\'s fan force is held to what the fans can press with in the air of its run, and the address keeps it', () => {
+  const earth = setUpFor(FAN_CAR, EARTH.gravity), titan = setUpFor(FAN_CAR, TITAN.gravity);
+  assert.equal(fansMost(earth, EARTH.airDensity), 1, 'on Earth they press with all they can');
+  within(fansMost(titan, underDome(TITAN).airDensity), FAN.most / titan.fan!.force, 1e-12, 'under Titan\'s dome');
+  assert.equal(fansIn(4, earth, EARTH.airDensity), 1); assert.equal(fansIn(0.5, earth, EARTH.airDensity), 0.5); assert.equal(fansIn(4, titan, underDome(TITAN).airDensity), 4);
+  const dome = COURSES.findIndex(d => !!d.dome), c = { ...FIRST_CHOICE, car: 'fan', world: 'titan', stage: dome, fans: 2 }, r = resolve(c), stock = resolve({ ...c, fans: 1 });
+  within(r.vehicle.fan!.force, 2 * stock.vehicle.fan!.force, 1e-12, 'the car run');
+  within(r.rivalCar.fan!.force, 2 * stock.vehicle.fan!.force, 1e-12, 'the rivals\' car, as the aero kit is theirs too');
+  assert.notEqual(r.key, stock.key, 'a best time of its own');
+  assert.equal(resolve({ ...c, world: 'earth', fans: 3 }).vehicle.fan!.force, resolve({ ...c, world: 'earth', fans: 1 }).vehicle.fan!.force, 'on Earth, held to all they can');
+  assert.deepEqual(paramsOf(c).find(([k]) => k === 'fans'), ['fans', '2']);
+  assert.equal(choiceOf(new URLSearchParams(paramsOf(c))).fans, 2);
+  assert.equal(choiceOf(new URLSearchParams('fans=9')).fans, 4); assert.equal(choiceOf(new URLSearchParams('')).fans, 1);
+});
+
+test('the replay keeps the fans\' speed, which the picture and the sound read', () => {
+  const race = createRace(generateStage(DOME_STAGES[0]!), FAN_CAR, underDome(EARTH), { aids: true, auto: true }), rec = createRecording(race.car);
+  const IDLE_IN = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
+  for (let i = 0; i < 120; i++) { if (i === 30) raceFans(race); raceStep(race, IDLE_IN, STEP); record(rec, race); race.events.length = 0; }
+  const spin = race.car.fanSpin, replay = createReplay(rec);
+  assert.ok(spin < 0.2, 'slowing');
+  replay.seek(119); within(replay.car.fanSpin, spin, 1e-6, 'at the end');
+  replay.seek(10); assert.equal(replay.car.fanSpin, 1, 'before the button');
+});
+
+test('the fans are heard: their blades pass at rpm / 60 · blades, louder as the cube of their speed and as ρ / c, and in no air not at all', () => {
+  const c = padCar(PAD, FAN_CAR, EARTH), earth = airOf(EARTH);
+  const full = voicesOf(c, EARTH);
+  within(full.fanBlades.freq, FAN.rpm / 60 * FAN.blades, 1e-12, 'blade pass');
+  assert.ok(full.fanBlades.air > 0 && full.fanRush.air > 0 && full.fanBlades.body > 0);
+  c.fanSpin = 0.5;
+  const half = voicesOf(c, EARTH);
+  within(half.fanBlades.freq, full.fanBlades.freq / 2, 1e-12, 'half the speed, half the tone');
+  within(half.fanBlades.air, full.fanBlades.air / 8, 1e-12, 'the cube'); within(half.fanRush.air, full.fanRush.air / 8, 1e-12, 'the cube');
+  const titan = airOf(TITAN), t = padCar(PAD, FAN_CAR, TITAN); t.fanSpin = 1;
+  within(voicesOf(t, TITAN).fanRush.air, full.fanRush.air * titan.density / earth.density * earth.speed / titan.speed, 1e-12, 'ρ / c');
+  const m = padCar(PAD, FAN_CAR, MOON); m.fanSpin = 1;
+  assert.equal(voicesOf(m, MOON).fanBlades.air, 0); assert.equal(voicesOf(m, MOON).fanRush.air, 0);
+  c.fanSpin = 0; assert.deepEqual([voicesOf(c, EARTH).fanBlades.air, voicesOf(c, EARTH).fanBlades.body], [0, 0], 'standing still, silent');
+  assert.equal(voicesOf(padCar(PAD, ELECTRIC, EARTH), EARTH).fanRush.air, 0, 'a car with no fans');
 });

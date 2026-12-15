@@ -156,6 +156,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   group.add(shadow);
 
   const g = {} as Ground;
+  let fanAngle = 0, fanTime = 0;
   return {
     group,
     update(car, brake, shown, inside, time, bang = 0) {
@@ -169,7 +170,9 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
       flame.visible = fire > 0 && !!pipe;
       if (fire > 0) flame.scale.set(FLAME.wide * (0.5 + 0.5 * fire), FLAME.wide * (0.5 + 0.5 * fire), FLAME.long * fire);
       if (rain) wiper.rotation.z = wiperAngle(time);
-      for (const [i, m] of rotors.entries()) m.rotation.z = (i ? 1 : -1) * (time * FAN_TURN % TAU);      // against each other
+      // the rotors turn as fast as the fans do (physics.ts: fanSpin), slowed as FAN_TURN says, against each other
+      if (rotors.length) { fanAngle = (fanAngle + Math.max(0, Math.min(1, time - fanTime)) * FAN_TURN * car.fanSpin) % TAU; fanTime = time; }
+      for (const [i, m] of rotors.entries()) m.rotation.z = (i ? 1 : -1) * fanAngle;
       if (crew) crew.visible = !inside;
       car.wheel.forEach((w, i) => {
         const m = wheels[i]!;

@@ -92,6 +92,10 @@ the replay) follow the device too. The autopilot's run names only the keys that 
 it was last shown as data in `window.hairpin.hud()` (a screen over it leaves it as it was), with the device and
 whether the brief is up, and `tools/smoke.mjs` reads it there.
 
+Since 2026-12-15 the fan car's brief has its fans' button (H, or R3 on a gamepad: `driving.md`, The fans' button), and
+its HUD a line "Fans" always, with the setting (Max, 50%, Off) and what they press with while they press: seen in
+headless Chrome on BASALT YARD under Titan's dome, "FANS OFF" over the car and "Fans · Off" in the status after H.
+
 ## Tests and what was seen
 
 `test/hud.test.ts`: each turn's arrow points along its bend (the heading written out again, to 1%) to its side, its head

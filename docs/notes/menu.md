@@ -368,6 +368,12 @@ the world, the stage and the car as they change. A change to the wing or the set
 kept, so that stepping the preset goes own, recommended, Stock and back. An address that names a run keeps what
 it names: the address's meaning (`choiceOf`, `paramsOf`, `resolve`) is as it was.
 
+Since 2026-12-15 the fan car's setup has a row more, under Fans: "Fan force", from 50% to 400% of the stock force, its
+steps past what the fans can press with in the run's air left out (on Earth only 50%, 75% and Stock). Its card says what
+the fans press with, in kN and as the car's weight, and the most they could in this air (`driving.md`, The fans' button).
+It is part of the preset (Stock and the recommendation are Stock) and of the lab's panel. Seen in headless Chrome: the
+row at 200% under Titan's dome, "5.4 kN, 3 × its weight", "19.6 kN, 11 × its weight" the most.
+
 ## Tests and what was seen
 
 `test/menu.test.ts`: the hub's rows and what Enter and Esc do with and without a run behind; stepping the worlds,

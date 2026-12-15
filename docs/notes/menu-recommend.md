@@ -9,6 +9,11 @@ was recommended at half on a sealed road where there was air enough and its load
 ("The wing that is recommended", the sections on the wing, kept as they were measured). Each why says what the
 setting does there.
 
+The fan car's fan force (since 2026-12-15) is recommended at Stock everywhere, and its why says what more the air would
+allow. More force was quicker under Titan's domes, 19 to 23% at 400% (`driving.md`), for 2.3 times the energy and on a
+car with springs 2.8 times as stiff; that is the driver's to choose, and it was not measured on rough stages or on other
+worlds, so it is not recommended.
+
 ## How it was measured
 
 `node tools/drive.ts` drives whole races with the two drivers of the tests (`test/support.ts`): the autopilot at

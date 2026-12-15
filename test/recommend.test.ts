@@ -43,13 +43,14 @@ test('every setting is one that the menu offers, and each has one line of why th
     assert.ok(WINGS.includes(r.wing), `${at}: wing ${r.wing}`);
     assert.deepEqual(Object.keys(r.tune).sort(), [...TUNE_KEYS].sort(), at);
     for (const k of TUNE_KEYS) assert.ok(Number.isInteger(r.tune[k]) && Math.abs(r.tune[k]) <= TUNE_MOST, `${at}: ${k} ${r.tune[k]}`);
-    assert.deepEqual(Object.keys(r.why).sort(), ['wing', ...TUNE_KEYS].sort(), at);
+    assert.deepEqual(Object.keys(r.why).sort(), ['wing', ...TUNE_KEYS, ...(v.fan ? ['fans'] : [])].sort(), at);
+    assert.equal(r.fans, 1, at);
     for (const [k, why] of Object.entries(r.why)) {
       assert.ok(why.length > 20 && why.length < 140 && !why.includes('\n'), `${at}: ${k}: "${why}"`);
       // a line is for the driver: what is recommended, not the runs it was found by (the user, 2026-12-14)
       assert.doesNotMatch(why, /both drivers|runs a stage|one run differs|kg\/m|\d m\/s(?!²)/, `${at}: ${k}: "${why}" tells of the testing`);
       // a setting's line names it first; the car as built is "Stock" (the user, 2026-12-14: AT of docs/PLAN.md)
-      const named = k === 'ride' ? 'ride height' : k === 'brakes' ? 'front brakes' : k === 'diff' ? 'differentials' : k;
+      const named = k === 'ride' ? 'ride height' : k === 'brakes' ? 'front brakes' : k === 'diff' ? 'differentials' : k === 'fans' ? 'fan force' : k;
       assert.match(why, k === 'wing' ? /^Aero kit at Medium, as built: / : new RegExp(`^(Stock ${named}|${named[0]!.toUpperCase() + named.slice(1)})[ :.,]`), `${at}: ${k}: "${why}"`);
       assert.doesNotMatch(why, /NaN|Infinity|undefined/, `${at}: ${k}: "${why}"`);
     }
