@@ -88,8 +88,19 @@ the fixed car and stage, the meter shown and the testing panel not, Esc stops it
 Seen in headless Chrome (SwiftShader) on 2026-12-16 with `tools/shot.mjs --query bench=2`: the run, the HUD's line,
 the result screen at 1280×800 (its card scrolls with the wheel, as a rally's result does), and the stops by Esc and
 by `--blur`. Headless Chrome draws about one frame a second there, so a run of 2 s takes about two minutes and its
-figures say only that it runs; the still frames there come at 60 Hz, and the refresh measured is 60.0 Hz. Not seen: a run on a
-graphics card, Firefox's or Safari's names for the card.
+figures say only that it runs; the still frames there come at 60 Hz, and the refresh measured is 60.0 Hz.
+
+Measured by the user on 2026-12-16, build d2f7c45, the whole run of 75 s:
+
+| Machine | Picture | FPS | 1% low | Worst | Work | Draw calls, triangles | Held back by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RTX 4090, Chrome 158 on Linux, 24 threads, 144 Hz measured | 3010 × 2322 px (7.0 Mpx), the window 1505 × 1161 at a pixel ratio of 2, 4× multisampling | 143.6 | 141 | 14.0 ms | 3.0 ms (worst 8.2) | 642, 0.47 M | the refresh |
+
+The 4090 held the refresh in every zone (forest 144, fields 143, village 144 FPS, each 1% low 141), with 33 hitches in
+10770 frames; its worst frame is one refresh missed. At the refresh the run says only that the machine keeps up, not by
+how much. Chrome can be started without the refresh's cap (`--disable-gpu-vsync --disable-frame-rate-limit`, as far as
+is known here; not tried) to see more. The RTX 3060 of the same day, which showed 88 FPS on the frame meter in NORTH CUT
+(see The frame meter's figure above, not clean), has not run it yet. Not seen: Firefox's or Safari's names for the card.
 
 ## The steering chain (step 9)
 
