@@ -91,7 +91,9 @@ export interface BestTimes {
 // the fans at full is only where its battery is empty (at most 12 kWh of its 40 on a stage, COL DESCENT on Earth; in a
 // rally the charge goes on from stage to stage): there its motors stop as they did, and now the speeds it goes by fall
 // with its fans as they stop. A car that cannot drive sets no time.
-export const BEST_VERSION = 'v33';
+// v34: the air that a fan car's fans move drags it, less their jet's push, and its pace knows it (2026-12-16, as the
+// user asked): the fan car is 0.1% slower on Earth and 0.5% on Titan. No other car drives otherwise.
+export const BEST_VERSION = 'v34';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

@@ -3,7 +3,7 @@
 
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import { DIP_LOAD, DS, GROUND, WET, liftSpeed, lineGrip, type Road } from './stage.ts';
-import { OTHER_SURFACE, WING_E, breath, fanPress, packPace, type Vehicle } from './vehicle.ts';
+import { OTHER_SURFACE, WING_E, breath, fanFlow, fanJet, fanPress, fanSpinOf, packPace, type Vehicle } from './vehicle.ts';
 
 export interface Pace {
   /** The reference speed at each road sample, m/s. */
@@ -47,7 +47,7 @@ export interface Through { entry?: number; exit?: number }
 /** What the pace's speeds are made of, for a car on a road in a world: the grip of the tyres on the road (in the rain,
  *  wet), the share of it left at each sample where it changes along the road (null where it does not), the gravity, and
  *  what the air and the fans add to the grip and the drag. */
-interface Grip { mu: number; f: Float32Array | null; g: number; aLat: number; aBrake: number; kD: number; kX: number; airy: boolean; G: number; fan: number }
+interface Grip { mu: number; f: Float32Array | null; g: number; aLat: number; aBrake: number; kD: number; kX: number; airy: boolean; G: number; fan: number; kF: number; kJ: number }
 function gripOf(st: Road, vehicle: Vehicle, env: Environment): Grip {
   // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
@@ -69,27 +69,33 @@ function gripOf(st: Road, vehicle: Vehicle, env: Environment): Grip {
   // With the aero kit, its downforce adds to the weight the tyres grip with: in a corner v² κ = μ 0.86 (G + kD v²); under
   // the brakes it adds grip and its drag slows the car; under power it adds traction and its drag takes from the push.
   // A fan car's fans add to it whatever the speed: G is the gravity and their force over the mass (vehicle.ts: Fan).
+  // The air they move drags the car as kF v and their jet pushes it with kJ, over its mass (physics.ts; vehicle.ts:
+  // fanFlow): on the brakes the one helps and the other takes, under power the other way round.
   // With neither, the loops are as they were, to the last bit.
   const kit = kitAir(vehicle, env), kD = kit ? kit.kD : 0, kX = kit ? kit.kX : 0;
   const fan = vehicle.fan ? fanPress(vehicle.fan, env.airDensity) / vehicle.mass : 0, airy = kit !== null || fan > 0, G = g + fan;
-  return { mu, f, g, aLat, aBrake, kD, kX, airy, G, fan };
+  const spin = vehicle.fan ? fanSpinOf(vehicle.fan, env.airDensity, fan * vehicle.mass) : 0, flow = vehicle.fan ? fanFlow(vehicle.fan, env.airDensity, spin) : 0;
+  const kF = flow / vehicle.mass, kJ = vehicle.fan ? kF * fanJet(vehicle.fan, spin) : 0;
+  return { mu, f, g, aLat, aBrake, kD, kX, airy, G, fan, kF, kJ };
 }
 
 /** The most a car can go at each sample of a road and still be down to `v` m/s at `s`, braking as the pace does before a
  *  corner (buildPace's pass back), on the road's grip and with nothing else on the way; from `s` on, `v`. A fan car's
- *  fans press with `fans` of their force (physics.ts: FAN_LEVELS). For the speed called at a portal (game/portals.ts),
- *  which the road past it sets. */
+ *  fans press with `fans` of their force (physics.ts: FAN_LEVELS), and so turn at √fans of their speed: the air they
+ *  move goes with it, and their jet's push with its square. For the speed called at a portal (game/portals.ts), which
+ *  the road past it sets. */
 export function brakeTo(st: Road, vehicle: Vehicle, env: Environment, s: number, v: number, fans = 1): Float32Array {
   const grip = gripOf(st, vehicle, env), { mu, f, aBrake, kD, kX, airy } = grip, G = fans === 1 ? grip.G : grip.g + grip.fan * fans;
+  const kF = fans === 1 ? grip.kF : grip.kF * Math.sqrt(fans), kJ = fans === 1 ? grip.kJ : grip.kJ * fans;
   const n = st.n, out = new Float32Array(n), end = Math.min(n - 1, Math.round(s / DS));
   out.fill(v, end);
-  if (airy) for (let i = end - 1; i >= 0; i--) { const u = out[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (G + kD * u * u) + kX * u * u; out[i] = Math.sqrt(u * u + 2 * a * DS); }
+  if (airy) for (let i = end - 1; i >= 0; i--) { const u = out[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (G + kD * u * u) + kX * u * u + (kF * u - kJ); out[i] = Math.sqrt(u * u + 2 * a * DS); }
   else for (let i = end - 1; i >= 0; i--) out[i] = Math.sqrt(out[i + 1]! * out[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS);
   return out;
 }
 
 export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through: Through = {}): Pace {
-  const { mu, f, g, aLat, aBrake, kD, kX, airy, G } = gripOf(st, vehicle, env);
+  const { mu, f, g, aLat, aBrake, kD, kX, airy, G, kF, kJ } = gripOf(st, vehicle, env);
   const n = st.n, v = new Float32Array(n), power = vehicle.pacePower * breath(vehicle, env.oxygen) * packPace(vehicle, env.temperature), vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
   const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
@@ -114,12 +120,12 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through:
     for (let j = i - 4; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
   }
   if (through.exit !== undefined) { const i = Math.round(st.finishS / DS); v[i] = Math.min(v[i]!, through.exit); }
-  if (airy) for (let i = n - 2; i >= 0; i--) { const u = v[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (G + kD * u * u) + kX * u * u; v[i] = Math.min(v[i]!, Math.sqrt(u * u + 2 * a * DS)); }
+  if (airy) for (let i = n - 2; i >= 0; i--) { const u = v[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (G + kD * u * u) + kX * u * u + (kF * u - kJ); v[i] = Math.min(v[i]!, Math.sqrt(u * u + 2 * a * DS)); }
   else for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i]!, Math.sqrt(v[i + 1]! * v[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS));
   if (through.entry === undefined) v[0] = Math.min(v[0]!, 3 * crest);
   else for (let i = 0; i <= Math.round(st.startS / DS); i++) v[i] = Math.min(v[i]!, through.entry);
   if (airy) for (let i = 1; i < n; i++) {
-    const u = v[i - 1]!, a = Math.min((f ? mu * f[i - 1]! : mu) * (G + kD * u * u) * vehicle.paceTraction, power > 0 ? power / (vehicle.mass * Math.max(u, 6 * crest)) : 0) - kX * u * u;
+    const u = v[i - 1]!, a = Math.min((f ? mu * f[i - 1]! : mu) * (G + kD * u * u) * vehicle.paceTraction, power > 0 ? power / (vehicle.mass * Math.max(u, 6 * crest)) : 0) - kX * u * u - (kF * u - kJ);
     v[i] = Math.min(v[i]!, Math.sqrt(Math.max(0, u * u + 2 * a * DS)));
   }
   else for (let i = 1; i < n; i++) { const a = Math.min((f ? mu * f[i - 1]! : mu) * g * vehicle.paceTraction, (power > 0 ? power / (vehicle.mass * Math.max(v[i - 1]!, 6 * crest)) : 0)); v[i] = Math.min(v[i]!, Math.sqrt(v[i - 1]! * v[i - 1]! + 2 * a * DS)); }

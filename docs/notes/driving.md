@@ -243,6 +243,41 @@ much they hold the car: a person who switches them off in a corner taken on them
 their stock force the car drives as before to the last bit: the same times on all nine of Titan's courses, and the
 reference is unchanged. Not done: the drivers and the rivals do not use the button.
 
+### The air the fans move (2026-12-16)
+
+Asked for by the user on 2026-12-16, after asking whether fans at the tail would leave a low pressure behind the car.
+They do not: the low pressure is under the floor, before the fans; behind them is their jet, which blows into the
+wake of the blunt tail and so, if anything, fills it. The fans stand as the Chaparral 2J's and the Brabham BT46B's did,
+at the tail, blowing out behind. What was left out, and is in now: the air the fans move comes in under the skirts
+from the air at rest, and the car gives it its own speed before the fans throw it out behind (a momentum drag, as an
+engine's intake has).
+
+**The flow** (`fanFlow`, `fanJet`; `Fan.floor`, `leak`, `ducts`). The air that leaks in under the skirts at the
+pressure under the floor, with the numbers the fans' power was chosen from: Δp = most spin² (ρ / air) / floor and
+ṁ = ρ leak √(2 Δp / ρ), with 3 m² of floor and a gap of 5 mm along 7 m at a discharge coefficient of 0.6. It leaves the
+ducts, the two rotors' discs round their hubs as drawn (2 π (0.275² − 0.08²) = 0.43 m²), at Q / A. On Earth at full
+speed 2.6 kg/s, out at 5.0 m/s; Q Δp / 0.6 is 23.9 kW, the fans' 25 kW within 5%. The flow goes as ρ spin, so in
+thicker air at a lower speed: on Titan's open courses, set up for its gravity, 2.1 kg/s, out at 0.9 m/s.
+
+**The force** (`physics.ts`). −ṁ V, along the car's velocity in the air, sideways too, plus ṁ v_jet along its line, at
+the centre of mass, while the fans turn: with the wheels off the ground too, where the skirts seal nothing and a fan at
+that speed would move more air against less pressure (not modelled). On Earth at full speed 92 N at 40 m/s, about a
+tenth of the car's air drag there with its kit; standing, the jet pushes with 13 N. The testing mode's Drag counts it,
+negative standing. With its brake off the car then creeps on flat gravel at 3 mm/s (2.7 cm in 10 s), as the rolling
+resistance fades to nothing at a standstill (`physics.ts`: it goes as the speed under 1 m/s): a slope would do the
+same. **The pace** knows it, as it knows the aero kit's drag: ṁ (v − v_jet) / m more on the brakes, less under power;
+`brakeTo` with the fans at a share of their force takes √share of the flow and share of the jet's push.
+
+Measured with `tools/drive.ts` on every course of Earth, Titan, LHS 1140 b and the Moon, before and after, the
+autopilot at 0.9 and the keys driver at 0.85: the fan car 0.1% slower on Earth and LHS 1140 b (median, 0.0 to 0.16%),
+0.5% on Titan's open courses (its dense air) and 0.1% under its domes; no reset more or less. Its time over the
+electric car's on Earth is 0.736 and 0.682 (0.735 and 0.682 before); on NORTH CUT it uses 8.40 kWh where it used 8.34.
+Every other car drove its races as before, to the last bit, and the reference is unchanged. `test/fan.test.ts` holds
+the flow and the jet to the leak written out again; the force, two fan cars flying side by side with no gravity and no
+drag of their own, the one sealed (no gap), to m Δv = ṁ (v − v_jet) t within 1% on Earth, under the Moon's dome and on
+Titan; and the pace's braking to its sum, the fans' term written out. With the jet left out of the force, or the term
+out of the pace, a test failed.
+
 ## Damage by part
 
 `car.damage` stays the summary and is the bodywork: every hard hit adds to it as before, and it adds up to 30% to the

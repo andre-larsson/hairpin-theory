@@ -4,10 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, MARS, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
-import { buildPace } from '../src/sim/pace.ts';
+import { brakeTo, buildPace, kitAir } from '../src/sim/pace.ts';
 import { carFans, carryCar, makeCar, setFans, type Car } from '../src/sim/physics.ts';
 import { COURSES, DOME_STAGES, DS, type Road } from '../src/sim/stage.ts';
-import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_LEVELS, FAN_SPOOL, fanPower, fanPress, fanReach, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
+import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_LEVELS, FAN_SPOOL, fanFlow, fanJet, fanPower, fanPress, fanReach, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { FIRST_CHOICE, choiceOf, fansIn, fansMost, paramsOf, resolve } from '../src/game/choice.ts';
 import { createRace, raceFans, raceStep } from '../src/game/race.ts';
@@ -107,6 +107,59 @@ test('the speeds the aids and the drivers go by, the lock and the brakes\' relea
   // with no air, the fan car is the electric car in all three
   const moon = padCar(PAD, setUpFor(FAN_CAR, MOON.gravity), MOON), plain = padCar(PAD, setUpFor(ELECTRIC, MOON.gravity), MOON);
   assert.deepEqual([moon.speedScale, moon.lockAcc], [plain.speedScale, plain.lockAcc]);
+});
+
+// ---- the air the fans move (2026-12-16, as the user asked) ----
+
+// written out again from the numbers the fans were chosen by: 3 m² of floor, a gap of 5 mm along 7 m of skirt with a
+// discharge coefficient of 0.6, and two ducts of 0.275 m round hubs of 0.08 m
+const FLOOR = 3, GAP = 0.6 * 0.005 * 7, DUCTS = 2 * Math.PI * (0.275 ** 2 - 0.08 ** 2);
+/** The air the fans move, kg/s, pressing with `press` N in air of `rho`: the leak under the skirts at Δp = press / floor. */
+const leak = (rho: number, press: number): number => rho * GAP * Math.sqrt(2 * (press / FLOOR) / rho);
+
+test('the air the fans move is what leaks in under the skirts at the pressure under the floor, and leaves the ducts behind', () => {
+  // on Earth at full speed: 2.6 kg/s, out of the ducts at 5 m/s, and Q Δp / 0.6 is about the 25 kW the fans draw
+  within(fanFlow(FAN, 1.2, 1), leak(1.2, FAN.most), 1e-12, 'on Earth');
+  within(fanFlow(FAN, 1.2, 1), 2.63, 0.01, 'about 2.6 kg/s');
+  within(fanJet(FAN, 1), leak(1.2, FAN.most) / 1.2 / DUCTS, 1e-12, 'the jet');
+  within(fanJet(FAN, 1), 5.04, 0.01, 'about 5 m/s');
+  within(leak(1.2, FAN.most) / 1.2 * (FAN.most / FLOOR) / 0.6, FAN.power, 0.05, 'the power the leak takes');
+  // at a speed in other air: the pressure Δp ∝ ρ n² (fanSpinOf), and the leak at it
+  for (const [rho, spin] of [[0.02, 1], [1.2, 0.5], [5.4, Math.cbrt(1.2 / 5.4)], [5.4, 0.2]] as const) {
+    const press = FAN.most * spin * spin * rho / 1.2;
+    within(fanFlow(FAN, rho, spin), leak(rho, press), 1e-12, `at ${rho} kg/m³ and ${spin}`);
+    within(fanJet(FAN, spin), leak(rho, press) / rho / DUCTS, 1e-12, `its jet at ${rho} kg/m³ and ${spin}`);
+  }
+  assert.equal(fanFlow(FAN, 0, 1), 0, 'no air'); assert.equal(fanFlow(FAN, 1.2, 0), 0, 'stopped'); assert.equal(fanJet(FAN, 0), 0);
+});
+
+test('the air the fans move drags the car by the speed it is given, less the jet\'s push: m Δv = ṁ (v − v_jet) t', () => {
+  // two fan cars flying side by side with no gravity, the one with no gap under its skirts and so no air through it:
+  // off the ground the body's speed is the body's alone (on it the wheels and the motors slow with it); both without
+  // the body's own drag, which would drag the faster of them more (in Titan's air by 2%)
+  for (const [env, setUp] of [[EARTH, false], [underDome(MOON), true], [TITAN, true]] as const) {
+    const built = setUp ? setUpFor(FAN_CAR, env.gravity) : FAN_CAR, v = { ...built, cdA: 0, clA: 0 }, sealed = { ...v, fan: { ...v.fan!, leak: 0 } };
+    const world: Environment = { ...env, gravity: 0 }, fan = padCar(PAD, v, world), shut = padCar(PAD, sealed, world), at = env.id;
+    for (const c of [fan, shut]) { c.pos[1] += 30; launch(c, 30); }
+    const T = 0.5, n = Math.round(T / H), press = fanPress(v.fan!, env.airDensity);
+    let mean = 0;
+    for (let i = 0; i < n; i++) { for (const c of [fan, shut]) step(c, IDLE, { aids: true, auto: true }, H); mean += fan.speed / n; }
+    assert.equal(fan.onGround, 0, at);
+    const flow = leak(env.airDensity, press), jet = flow / env.airDensity / DUCTS;
+    within(v.mass * (shut.speed - fan.speed) / T, flow * (mean - jet), 0.01, at + ': the drag of the air taken in');
+    within(fan.airDrag - shut.airDrag, flow * (fan.speed - jet), 0.02, at + ': in the drag the testing mode shows');
+  }
+});
+
+test('the pace knows the air the fans move: braking, ṁ (v − v_jet) / m more', () => {
+  const n = Math.round(1500 / DS), st = { n, kap: new Float32Array(n), crests: [], startS: 0, finishS: (n - 1) * DS, def: { surface: 'tarmac' } } as unknown as Road;
+  const v = FAN_CAR, press = fanPress(v.fan!, EARTH.airDensity), kit = kitAir(v, EARTH) ?? { kD: 0, kX: 0 }, mu = v.tyres.tarmac.pace;
+  const flow = leak(EARTH.airDensity, press), jet = flow / EARTH.airDensity / DUCTS;
+  const out = brakeTo(st, v, EARTH, 1200, 10);
+  for (const i of [550, 580, 595]) {
+    const u = out[i + 1]!, a = (out[i]! ** 2 - u ** 2) / (2 * DS);
+    within(a, 0.72 * mu * (EARTH.gravity + press / v.mass + kit.kD * u * u) + kit.kX * u * u + flow * (u - jet) / v.mass, 1e-4, `at ${u.toFixed(1)} m/s`);
+  }
 });
 
 // ---- the driver's button and the setup's force (2026-12-15, as the user asked) ----

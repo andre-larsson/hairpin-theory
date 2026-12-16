@@ -526,6 +526,10 @@ export interface Fan {
   most: number; force: number; air: number; power: number;
   /** How fast they turn at full speed, rpm, and their blades: for the sound (audio/mix.ts) and the picture. */
   rpm: number; blades: number;
+  /** The floor that the skirts seal, m², over which the pressure under it presses; the gap under the skirts that the air
+   *  leaks in through, m², its area times its discharge coefficient; and the ducts that the fans blow it out of behind,
+   *  m², their area round the hubs (fanFlow). */
+  floor: number; leak: number; ducts: number;
 }
 
 /** What the fans press with in air of `rho` kg/m³, N. */
@@ -542,6 +546,18 @@ export function fanReach(fan: Fan, rho: number): number {
 /** The power the fans draw to press with `press` N in air of `rho` kg/m³, W. */
 export function fanPower(fan: Fan, rho: number, press: number): number {
   return press > 0 && rho > 0 ? fan.power * (press / fan.most) ** 1.5 * Math.sqrt(fan.air / rho) : 0;
+}
+/** The air that the fans move, kg/s, turning at `spin` of their full speed (fanSpinOf) in air of `rho` kg/m³: what leaks
+ *  in under the skirts at the pressure under the floor, Δp = most spin² (ρ / air) / floor, at √(2 Δp / ρ) through the
+ *  gap, so ρ leak spin √(2 most / (air floor)). The same while the fans spin up or down, and with the wheels off the
+ *  ground, where the skirts seal nothing and a fan at that speed would move more air against less pressure (not
+ *  modelled). 0 in no air. */
+export function fanFlow(fan: Fan, rho: number, spin: number): number {
+  return rho > 0 && spin > 0 ? rho * fan.leak * spin * Math.sqrt(2 * fan.most / (fan.air * fan.floor)) : 0;
+}
+/** How fast that air leaves the ducts behind, m/s: its volume over their area, whatever the air's density. */
+export function fanJet(fan: Fan, spin: number): number {
+  return spin > 0 ? fan.leak * spin * Math.sqrt(2 * fan.most / (fan.air * fan.floor)) / fan.ducts : 0;
 }
 /** How fast the fans turn to press with `press` N in air of `rho` kg/m³, as a share of the speed at which they press
  *  with `most` in air of `air`: the pressure a fan makes goes as ρ n² (the fan's law above), so n goes as √(press / ρ).
@@ -567,8 +583,13 @@ export const FAN_RPM = 5000;
  *  and its downforce did not fall at low speed (the same, its page). The fan car takes the Spéirling's force. Their
  *  power is not given for either: here it is what the air leaking in under the skirts takes, chosen as 3 m² of floor
  *  (6.5 kPa under it), a gap of 5 mm along 7 m of skirt with a discharge coefficient of 0.6, Q = 0.6 × 0.035 m² ×
- *  √(2 × 6.5 kPa / 1.2 kg/m³) = 2.2 m³/s, and fans of 60% efficiency: Q Δp / 0.6 = 24 kW, taken as 25 kW. */
-export const FAN: Fan = { most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000, rpm: FAN_RPM, blades: 9 };
+ *  √(2 × 6.5 kPa / 1.2 kg/m³) = 2.2 m³/s, and fans of 60% efficiency: Q Δp / 0.6 = 24 kW, taken as 25 kW.
+ *  The ducts are the two rotors' discs round their hubs, as render/car-body.ts draws them: 2 π (0.275² − 0.08²) m².
+ *  So on Earth at full speed the fans move 2.6 kg/s, which leaves the ducts at 5.0 m/s (fanJet). */
+export const FAN: Fan = {
+  most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000, rpm: FAN_RPM, blades: 9,
+  floor: 3, leak: 0.6 * 0.005 * 7, ducts: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08),
+};
 
 /** Of the electric car's weight under its gravity, what it carries with the fans pressing too: about 2.5 times. */
 const FAN_LOAD = 1 + FAN.most / (ELECTRIC.mass * ELECTRIC.setupGravity);

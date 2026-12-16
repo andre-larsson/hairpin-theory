@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, OTHER_SURFACE, WING_E, breath, fanPower, fanPress, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, OTHER_SURFACE, WING_E, breath, fanFlow, fanJet, fanPower, fanPress, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -96,8 +96,9 @@ export interface Car {
   /** What the steering aid added to the front wheels' angle in the last step, rad: 0 without the aids, or below the
    *  speed at which the aid works. Read by the testing mode (src/ui/telemetry.ts); the step does not read it. */
   aid: number;
-  /** The air in the last substep, for the testing mode: the body's downforce, the wing's, and the drag of both, N. The
-   *  step does not read them. */
+  /** The air in the last substep, for the testing mode: the body's downforce, the wing's, and the drag of the air, N
+   *  (the body's, the wing's, the floor's and the air that a fan car's fans move, less their jet's push). The step does
+   *  not read them. */
   airDown: number; wingDown: number; airDrag: number;
   /** The aero kit's floor's downforce, N (vehicle.ts: Floor); a fan car's fans', N (vehicle.ts: Fan). */
   floorDown: number; fanDown: number;
@@ -1107,6 +1108,15 @@ function carSub(c: Car, dt: number, opt: Options): void {
       Fx -= ux * press; Fy -= uy * press; Fz -= uz * press;
       if (c.fanSpin <= aim) c.charge -= fanPower(sp.fan, env.airDensity, now) * dt;
       c.fanDown = press;
+    }
+    // the air they move (vehicle.ts: fanFlow) comes in under the skirts from the air at rest and leaves the ducts
+    // behind at the jet's speed: the car gives it its own speed less the jet's along its line, a drag of the air taken
+    // in and a push of the jet, at the centre of mass, while the fans turn
+    const flow = fanFlow(sp.fan, env.airDensity, c.fanSpin);
+    if (flow > 0) {
+      const push = flow * fanJet(sp.fan, c.fanSpin);
+      Fx += fx * push - flow * V[0]; Fy += fy * push - flow * V[1]; Fz += fz * push - flow * V[2];
+      if (speed > 0) c.airDrag += flow * speed - push * (V[0] * fx + V[1] * fy + V[2] * fz) / speed;
     }
   }
 
