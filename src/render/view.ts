@@ -16,7 +16,7 @@ import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
-import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
+import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, raiseFanDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
 import type { Passage } from './portal.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
@@ -271,7 +271,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       }
       eyeWas.copy(camera.position);
       if (shown) {
-        raiseDust(dust, f.car, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
+        raiseDust(dust, f.car, wet, f.dt); raiseFanDust(dust, f.car, air, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
         dustGeo.instanceCount = dust.drawn;
         dustGeo.getAttribute('inst').needsUpdate = true; dustGeo.getAttribute('depth').needsUpdate = true;
         // (a car put back on the road, however near: its marks do not join those from before)

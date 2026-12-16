@@ -1,18 +1,22 @@
 // The dust and the stones that the wheels throw (src/render/dust.ts), against the closed forms they are made of: a
 // thrown stone's parabola where there is no air, Stokes's settling speed with Cunningham's correction where there is,
-// and AP-42's emission.
+// and AP-42's emission; and the dust a fan car's fans blow out, against the air they move.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { EARTH, MARS, MOON, TITAN, inConditions } from '../src/sim/environment.ts';
-import { STAGES } from '../src/sim/stage.ts';
-import { RALLY_CAR } from '../src/sim/vehicle.ts';
+import { EARTH, MARS, MOON, TITAN, inConditions, type Environment } from '../src/sim/environment.ts';
+import type { Car } from '../src/sim/physics.ts';
+import { GROUND, STAGES, type GroundZone } from '../src/sim/stage.ts';
+import { ELECTRIC, FAN, FAN_CAR, RALLY_CAR, fanFlow, fanJet, fanPress, fanSpinOf, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
+import { FANS } from '../src/render/car-body.ts';
+import { CG } from '../src/render/models.ts';
 import { generateStage } from '../src/sim/world.ts';
 import {
-  EDDY, PUFF_SIZE, STONE, createDust, cunningham, dragTime, dustAir, dustOf, dustPerMetre, moveGrain, puffDepth, puffSize, raiseDust, settlingSpeed, SPRAY, sprayOf, sprayPerMetre, type Grain,
+  EDDY, FAN_DUST, FAN_PUFF, FAN_PUFF_SIZE, FAN_SWEEP, PUFF_SIZE, STONE, createDust, cunningham, dragTime, dustAir, dustOf, dustPerMetre, moveGrain, puffDepth, puffSize, raiseDust, raiseFanDust, settlingSpeed, SPRAY, sprayOf, sprayPerMetre, type Dust, type Grain,
 } from '../src/render/dust.ts';
 import { autopilot } from './support.ts';
+import { launch, makePad, padCar, step } from './pad.ts';
 
 const close = (a: number, b: number, rel: number, what: string): void => assert.ok(Math.abs(a / b - 1) < rel, `${what}: ${a}, not ${b}`);
 const FINE: Grain = { d: 10e-6, rho: 2650, albedo: [0.4, 0.4, 0.4] };
@@ -69,6 +73,7 @@ test('AP-42: a car raises PM-30 by its speed to the power 0.3, and a puff spread
   const air = dustAir(EARTH);
   close(puffSize(air, 10, 0) ** 2, PUFF_SIZE ** 2 + 2 * EDDY * 10, 1e-6, 'σ² grows by 2Kt');
   close(puffSize(dustAir(MOON), 2, 5), PUFF_SIZE + 0.15 * 5 * 2, 1e-12, 'in vacuum, by its grains\' speeds');
+  close(puffSize(air, 10, 0, 0.2) ** 2, 0.2 ** 2 + 2 * EDDY * 10, 1e-6, 'from another size');
   close(puffDepth(FINE, 1e-3, 1), 3e-3 / (2650 * 10e-6 * 2 * Math.PI), 1e-12, 'its optical depth');
 });
 
@@ -113,4 +118,62 @@ test('the wheels raise dust on dry loose ground, and none on tarmac; in the rain
   // frost-line on the Moon is laid on its regolith, and on Mars on frost of carbon dioxide
   assert.equal(dustOf(generateStage(STAGES[1]!, MOON.land), MOON).rho, 3100, 'the Moon\'s frost-line throws regolith');
   assert.equal(dustOf(generateStage(STAGES[1]!, MARS.land), MARS).rho, 1560, 'Mars\'s frost-line throws frost');
+});
+
+const within = (actual: number, expected: number, rel: number, what: string): void =>
+  assert.ok(Math.abs(actual - expected) <= rel * Math.abs(expected), `${what}: ${actual}, expected ${expected} within ${rel * 100}%`);
+
+test('a fan car\'s fans blow out of their ducts the dust their air draws in under the skirts: FAN_DUST of the air, behind the car, and no grit', () => {
+  const gravel = GROUND.gravel[0], H = 1 / 240, T = 1, dt = 1 / 60;
+  /** A car on the pad at `speed`, its wheels on gravel (or `zone`), and what its fans blow out in T: the mass, the puffs. */
+  const blow = (v: Vehicle, env: Environment, speed: number, o: { zone?: GroundZone; wet?: boolean; spin?: number; up?: number } = {}): { mass: number; d: Dust; c: Car } => {
+    const c = padCar(makePad('gravel'), v, env), d = createDust(), zone = o.zone ?? gravel;
+    c.ground = [zone, zone, zone]; c.pos[1] += o.up ?? 0; c.hold = !speed;
+    step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: true }, H);
+    launch(c, speed); if (o.spin !== undefined) c.fanSpin = o.spin;
+    for (let t = 0; t < T / dt - 1e-9; t++) raiseFanDust(d, c, dustAir(env), !!o.wet, dt);
+    let mass = d.fanRaised;
+    for (let k = 0; k < d.puffs; k++) mass += d.mass[k]!;
+    return { mass, d, c };
+  };
+  const full = blow(FAN_CAR, EARTH, 20), flow = fanFlow(FAN, 1.2, 1);
+  within(full.mass, FAN_DUST * flow * T, 1e-6, 'at speed on gravel');
+  assert.equal(full.d.stones, 0, 'no grit');
+  // a puff every FAN_PUFF s out of each duct in turn, which starts in it, and goes out behind the car at the jet's speed
+  assert.equal(full.d.puffs, Math.round(T / FAN_PUFF));
+  for (let k = 0; k < full.d.puffs; k++) assert.equal(full.d.start[k], Math.fround(FAN_PUFF_SIZE), 'as wide as the duct');
+  const { c } = full, jet = fanJet(FAN, 1);
+  for (let k = 0; k < 2; k++) {
+    const p = [0, 1, 2].map(i => full.d.puff[k * 6 + i]! - c.pos[i]!), v = [0, 1, 2].map(i => full.d.puff[k * 6 + 3 + i]! - c.vel[i]!);
+    const along = (u: number[], w: readonly number[]): number => u[0]! * w[0]! + u[1]! * w[1]! + u[2]! * w[2]!;
+    within(along(p, c.fwd), -FANS[k]![2], 1e-3, 'behind'); within(along(p, c.up), FANS[k]![1] - CG, 0.02, 'as high as the duct');
+    within(Math.abs(along(p, c.right)), Math.abs(FANS[k]![0]), 0.01, 'beside the middle');
+    assert.ok(along(v, c.fwd) < -0.55 * jet && along(v, c.fwd) > -1.45 * jet, `out behind at the jet's speed: ${along(v, c.fwd)}`);
+  }
+  // slower than FAN_SWEEP as its speed, and standing nothing: the ground under the skirts is swept
+  within(blow(FAN_CAR, EARTH, FAN_SWEEP / 2).mass, FAN_DUST * flow * T / 2, 1e-6, 'at half FAN_SWEEP');
+  assert.equal(blow(FAN_CAR, EARTH, 0).mass, 0, 'standing');
+  // as the fans turn: at half their speed, half the air
+  within(blow(FAN_CAR, EARTH, 20, { spin: 0.5 }).mass, FAN_DUST * flow * T / 2, 1e-6, 'at half their speed');
+  assert.equal(blow(FAN_CAR, EARTH, 20, { spin: 0 }).mass, 0, 'stopped');
+  // none from tarmac, but spray in the rain; none in no air, none in the air, and none from a car with no fans
+  assert.equal(blow(FAN_CAR, EARTH, 20, { zone: GROUND.tarmac[0] }).mass, 0, 'tarmac');
+  within(blow(FAN_CAR, EARTH, 20, { zone: GROUND.tarmac[0], wet: true }).mass, FAN_DUST * flow * T, 1e-6, 'tarmac in the rain');
+  assert.equal(blow(setUpFor(FAN_CAR, MOON.gravity), MOON, 20).mass, 0, 'no air');
+  assert.equal(blow(FAN_CAR, EARTH, 20, { up: 5 }).mass, 0, 'in the air');
+  assert.equal(blow(ELECTRIC, EARTH, 20).d.puffs, 0, 'no fans');
+  // with no puff free, what the fans drew waits for the next, and none of it is lost
+  const d = createDust(), car = blow(FAN_CAR, EARTH, 20).c, air = dustAir(EARTH);
+  d.puffs = 3000;
+  for (let t = 0; t < T / dt - 1e-9; t++) raiseFanDust(d, car, air, false, dt);
+  within(d.fanRaised, FAN_DUST * flow * T, 1e-9, 'kept while the puffs are all taken');
+  d.puffs = 0; d.fanWait = FAN_PUFF; raiseFanDust(d, car, air, false, dt);
+  within(d.mass[0]!, FAN_DUST * flow * (T + dt), 1e-6, 'and given off with the next');
+  // grit would not go with the air out of the ducts: it falls through still air faster than the jet blows
+  for (const env of [EARTH, TITAN]) {
+    const a = dustAir(env), f = setUpFor(FAN_CAR, env.gravity).fan!, spin = fanSpinOf(f, env.airDensity, fanPress(f, env.airDensity));
+    let fall = 1;
+    for (let i = 0; i < 100; i++) fall = env.gravity * (1 - a.density / STONE.rho) * dragTime(STONE, a, fall);
+    assert.ok(fall > 4 * fanJet(f, spin), `${env.id}: grit falls at ${fall.toFixed(1)} m/s, the jet ${fanJet(f, spin).toFixed(2)}`);
+  }
 });

@@ -29,6 +29,9 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import { groundAt, type Ground, type Stage } from '../sim/stage.ts';
 import { rng, type Vec3 } from '../sim/util.ts';
+import { fanFlow, fanJet } from '../sim/vehicle.ts';
+import { FANS } from './car-body.ts';
+import { CG } from './models.ts';
 
 /** A gas as dust moves through it: its viscosity, Pa s, and its molar mass, kg/mol. The viscosities are those of
  *  src/audio/air.ts (the layers keep them apart): Earth's air at 20 °C, the carbon dioxide of Mars at 240 K, the
@@ -140,30 +143,33 @@ const MAX_PUFFS = 3000, MAX_STONES = 400, PUFF_LIFE = 40, STONE_LIFE = 6;
 const FAINT = 0.001;
 
 export interface Dust {
-  /** Each puff: position and velocity (six numbers), and its wake (three), its mass, kg, its age, s, and its first
-   *  speed, m/s. */
-  puff: Float32Array; wake: Float32Array; mass: Float32Array; age: Float32Array; thrown: Float32Array; puffs: number;
+  /** Each puff: position and velocity (six numbers), and its wake (three), its mass, kg, its age, s, its first
+   *  speed, m/s, and its size as it starts, σ, m (PUFF_SIZE, or a fan's duct's: FAN_PUFF_SIZE). */
+  puff: Float32Array; wake: Float32Array; mass: Float32Array; age: Float32Array; thrown: Float32Array; start: Float32Array; puffs: number;
   stone: Float32Array; stoneAge: Float32Array; stones: number;
   /** For the picture: each puff's middle and size (3σ), and its optical depth at its middle; the same for each stone. */
   draw: Float32Array; tau: Float32Array; drawn: number;
   /** What each wheel has raised since its last puff, kg, and how far its tread has moved, m. */
   raised: Float64Array; moved: Float64Array;
+  /** What a fan car's fans have drawn in since their last puff, kg, the time since it, s, and the duct the next puff
+   *  comes out of (raiseFanDust). */
+  fanRaised: number; fanWait: number; fanNext: number;
   next: () => number;
 }
 
 export function createDust(seed = 1): Dust {
   return {
-    puff: new Float32Array(MAX_PUFFS * 6), wake: new Float32Array(MAX_PUFFS * 3), mass: new Float32Array(MAX_PUFFS), age: new Float32Array(MAX_PUFFS), thrown: new Float32Array(MAX_PUFFS), puffs: 0,
+    puff: new Float32Array(MAX_PUFFS * 6), wake: new Float32Array(MAX_PUFFS * 3), mass: new Float32Array(MAX_PUFFS), age: new Float32Array(MAX_PUFFS), thrown: new Float32Array(MAX_PUFFS), start: new Float32Array(MAX_PUFFS), puffs: 0,
     stone: new Float32Array(MAX_STONES * 6), stoneAge: new Float32Array(MAX_STONES), stones: 0,
     draw: new Float32Array((MAX_PUFFS + MAX_STONES) * 4), tau: new Float32Array(MAX_PUFFS + MAX_STONES), drawn: 0,
-    raised: new Float64Array(4), moved: new Float64Array(4), next: rng(seed),
+    raised: new Float64Array(4), moved: new Float64Array(4), fanRaised: 0, fanWait: 0, fanNext: 0, next: rng(seed),
   };
 }
-export function clearDust(d: Dust): void { d.puffs = 0; d.stones = 0; d.drawn = 0; d.raised.fill(0); d.moved.fill(0); }
+export function clearDust(d: Dust): void { d.puffs = 0; d.stones = 0; d.drawn = 0; d.raised.fill(0); d.moved.fill(0); d.fanRaised = 0; d.fanWait = 0; d.fanNext = 0; }
 
-/** A puff's size, σ (m), at an age. */
-export function puffSize(a: DustAir, age: number, thrown: number): number {
-  return a.density > 0 ? Math.sqrt(PUFF_SIZE * PUFF_SIZE + 2 * EDDY * age) : PUFF_SIZE + SPREAD * thrown * age;
+/** A puff's size, σ (m), at an age, from `start` across (σ). */
+export function puffSize(a: DustAir, age: number, thrown: number, start = PUFF_SIZE): number {
+  return a.density > 0 ? Math.sqrt(start * start + 2 * EDDY * age) : start + SPREAD * thrown * age;
 }
 /** The optical depth through a puff's middle: 3 m / (ρ d 2π σ²). */
 export const puffDepth = (g: Grain, mass: number, sigma: number): number => 3 * mass / (g.rho * g.d * 2 * Math.PI * sigma * sigma);
@@ -188,7 +194,7 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
       d.puff[o] = w.cpx + U[0] * 0.15; d.puff[o + 1] = w.cpy + U[1] * 0.15; d.puff[o + 2] = w.cpz + U[2] * 0.15;
       for (let c = 0; c < 3; c++) d.puff[o + 3 + c] = V[c]! * along + U[c]! * lift * (0.6 + 0.8 * r()) + (r() - 0.5) * 0.3 * v;
       d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
-      d.mass[k] = d.raised[i]!; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!);
+      d.mass[k] = d.raised[i]!; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = PUFF_SIZE;
       d.raised[i] = 0; d.moved[i] = 0;
     }
     // stones, from a tread that slides on dry loose ground: four a second for each m/s it slides (chosen)
@@ -202,6 +208,49 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
   });
 }
 
+/** A fan car's fans (sim/vehicle.ts: fanFlow): the air they draw in under the skirts, through the gap at √(2 Δp / ρ),
+ *  some 100 m/s on Earth, takes the fine dust of loose ground with it, and they blow it out of their ducts behind:
+ *  FAN_DUST kg of it in each kg of air (chosen, as a guess: 12 g/m³ in Earth's air; the gap's jet could carry far more,
+ *  and nothing was found to measure it by; at full speed the ducts raise as much as the wheels do rolling at 35 km/h),
+ *  from the share of the wheels that stand on loose ground; in the rain, spray from any ground, at the same share
+ *  (chosen). Only while new
+ *  ground comes under the skirts: standing, they soon sweep the ground under them clean, so it goes as the car's speed
+ *  up to FAN_SWEEP m/s (chosen). No grit: the air leaves the ducts at 5 m/s on Earth at full speed (fanJet), and a
+ *  stone of 4 mm (STONE) falls through still air at 22 m/s by dragTime (in Titan's at 4.4, where the fans set up for
+ *  its gravity blow at 0.9), so it falls out of the air under the floor. Rival teams said
+ *  the Brabham BT46B threw stones and dust behind it, which Gordon Murray denied (Top Gear and others, as a search
+ *  summarised them on 2026-12-16). A puff every FAN_PUFF s, of what the fans have drawn since the last, out of each
+ *  duct in turn (so that the ducts take no more of the puffs than the wheels leave: with a puff out of each, the trail
+ *  behind the autopilot on north-cut came to all 3000 of them), which starts as wide as the duct: σ FAN_PUFF_SIZE, of
+ *  a duct 0.55 m across (chosen), and spreads as every puff. With no puff free, what was drawn waits for the next. */
+export const FAN_DUST = 0.01, FAN_SWEEP = 2, FAN_PUFF = 0.1, FAN_PUFF_SIZE = 0.2;
+export function raiseFanDust(d: Dust, car: Seen, a: DustAir, wet: boolean, dt: number): void {
+  const fan = car.spec.fan;
+  if (!fan || dt <= 0) return;
+  let on = 0;
+  for (const w of car.wheel) {
+    const zone = car.ground[w.zone] ?? car.ground[0];
+    if (w.contact && (wet || zone.kind === 'gravel' || zone.kind === 'snow' || zone.kind === 'deepsnow' || !!zone.soil)) on++;
+  }
+  const flow = fanFlow(fan, a.density, car.fanSpin);
+  d.fanRaised += FAN_DUST * flow * on / 4 * Math.min(1, car.speed / FAN_SWEEP) * dt;
+  // (by the time, keeping what is over, so that as many come whatever the frames; a frame's rounding is no frame)
+  d.fanWait += dt;
+  if (d.fanWait < FAN_PUFF * (1 - 1e-9)) return;
+  d.fanWait = Math.min(FAN_PUFF, Math.max(0, d.fanWait - FAN_PUFF));
+  if (!(d.fanRaised > 0) || d.puffs >= MAX_PUFFS) return;
+  // out of the next duct, behind the car at the jet's speed and spread by its eddies (chosen), into the car's wake
+  const P = car.pos, R = car.right, U = car.up, F = car.fwd, V = car.vel, jet = fanJet(fan, car.fanSpin), r = d.next;
+  const at = FANS[d.fanNext % FANS.length]!, k = d.puffs++, o = k * 6;
+  for (let c = 0; c < 3; c++) {
+    d.puff[o + c] = P[c]! + R[c]! * at[0] + U[c]! * (at[1] - CG) - F[c]! * at[2];
+    d.puff[o + 3 + c] = V[c]! - F[c]! * jet * (0.8 + 0.4 * r()) + (r() - 0.5) * 0.5 * jet;
+  }
+  d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
+  d.mass[k] = d.fanRaised; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = FAN_PUFF_SIZE;
+  d.fanRaised = 0; d.fanNext = (d.fanNext + 1) % FANS.length;
+}
+
 /** Moves the dust and the stones on by dt, lets go of what has faded or landed, and fills `draw` and `tau`. */
 export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number): void {
   const u: Vec3 = [0, 0, 0];
@@ -213,13 +262,13 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
       u[0] = d.wake[k * 3]! * w; u[1] = d.wake[k * 3 + 1]! * w + RISE * Math.exp(-age / RISE_TIME); u[2] = d.wake[k * 3 + 2]! * w;
     }
     if (dt > 0) moveGrain(d.puff, o, grain, a, u, dt);
-    const sigma = puffSize(a, age, d.thrown[k]!), tau = puffDepth(grain, d.mass[k]!, sigma);
+    const sigma = puffSize(a, age, d.thrown[k]!, d.start[k]!), tau = puffDepth(grain, d.mass[k]!, sigma);
     const landed = !(a.density > 0) && d.puff[o + 4]! < 0 && d.puff[o + 1]! < groundAt(st, d.puff[o]!, d.puff[o + 2]!, -1, _g).h;
     if (age > PUFF_LIFE || tau < FAINT || landed) {
       // let it go: the last puff takes its place
       const l = --d.puffs;
       d.puff.copyWithin(o, l * 6, l * 6 + 6); d.wake.copyWithin(k * 3, l * 3, l * 3 + 3);
-      d.mass[k] = d.mass[l]!; d.age[k] = d.age[l]!; d.thrown[k] = d.thrown[l]!;
+      d.mass[k] = d.mass[l]!; d.age[k] = d.age[l]!; d.thrown[k] = d.thrown[l]!; d.start[k] = d.start[l]!;
       k--;
       continue;
     }

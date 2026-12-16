@@ -272,11 +272,12 @@ Measured with `tools/drive.ts` on every course of Earth, Titan, LHS 1140 b and t
 autopilot at 0.9 and the keys driver at 0.85: the fan car 0.1% slower on Earth and LHS 1140 b (median, 0.0 to 0.16%),
 0.5% on Titan's open courses (its dense air) and 0.1% under its domes; no reset more or less. Its time over the
 electric car's on Earth is 0.736 and 0.682 (0.735 and 0.682 before); on NORTH CUT it uses 8.40 kWh where it used 8.34.
+The table of the fan force above was measured before: under Titan's domes the stock times are now 0.1% longer.
 Every other car drove its races as before, to the last bit, and the reference is unchanged. `test/fan.test.ts` holds
 the flow and the jet to the leak written out again; the force, two fan cars flying side by side with no gravity and no
 drag of their own, the one sealed (no gap), to m Δv = ṁ (v − v_jet) t within 1% on Earth, under the Moon's dome and on
 Titan; and the pace's braking to its sum, the fans' term written out. With the jet left out of the force, or the term
-out of the pace, a test failed.
+out of the pace, a test failed. The dust that the air carries out of the ducts is in `picture-and-sound.md` (Conditions).
 
 ## Damage by part
 

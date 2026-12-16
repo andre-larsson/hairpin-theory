@@ -250,6 +250,36 @@ at 74 km/h, a pale plume behind and around the rear wheels; on ridge-road from t
 haze over the car's back, as the camera rides in the trail. Not seen: a whole trail from the side, night. Not done:
 puddles and fords, which would slow the car (a change to the driving).
 
+Dust out of a fan car's ducts, since 2026-12-16 (as the user asked, with the air its fans move: `driving.md`, the fan
+car): the air that the fans draw in under the skirts, through the gap at some 100 m/s on Earth, takes the fine dust of
+loose ground with it, and they blow it out of their ducts behind (`raiseFanDust`, `FAN_DUST`, `FAN_SWEEP`,
+`FAN_PUFF`, `FAN_PUFF_SIZE` in `dust.ts`). 10 g of dust in each kg of air (chosen, as a guess: the gap's jet could
+carry far more, and nothing was found to measure it by; at full speed the ducts then raise as much as the wheels do
+rolling at 35 km/h), by the share of the wheels on loose ground; in the rain spray from any ground at the same share
+(chosen). Only while new ground comes under the skirts: standing, they would soon sweep it clean, so it goes as the
+car's speed up to 2 m/s (chosen). A puff every 0.1 s, out of each duct in turn, which starts as wide as the duct (σ 0.2
+m, where a wheel's starts at 0.6) and goes out behind the car at the jet's speed (`fanJet`), into its wake, and from
+there moves as every puff. At first a puff came out of each duct every 0.1 s: behind the autopilot on north-cut, with
+`stepDust`, the puffs came to all 3000 (`MAX_PUFFS`) in 25 ticks of 90 s, and the ducts' dust was lost there; in turn,
+the most at once is 2657 (2257 with no ducts), and with no puff free what the fans drew waits for the next. No grit: the air leaves the ducts at
+5 m/s on Earth, and a stone of 4 mm falls through still air at 22 m/s by `dragTime` (on Titan the jet is 0.9 m/s and
+the stone falls at 4.4), so it falls out of the air under the floor. Rival teams said the Brabham BT46B threw stones
+and dust at the cars behind it, which Gordon Murray denied (Top Gear and others, as a search summarised them on
+2026-12-16). It needs no new field in `Seen`: it reads the fans' speed (`fanSpin`, which the replay records), the
+wheels' ground and the air of the view. On Mars the fans move 0.044 kg/s and the dust is nothing to see; on the Moon
+there is none. What it does, in Node behind the autopilot on north-cut, 30 s on Earth: 663 g out of the ducts beside
+2475 g from the wheels, a quarter as much again; slower than about 35 km/h the ducts raise more than the wheels
+(26 g/s against AP-42's rate times the speed).
+`test/dust.test.ts` holds the mass to FAN_DUST of the air the fans move, at speed, at half FAN_SWEEP, standing, at half
+their speed and stopped, and kept while no puff is free; the puffs, one each 0.1 s from each duct in turn, starting in
+it and going out behind at the jet's speed; none
+from dry tarmac but spray in the rain, none with no air, in the air or from a car with no fans; no stones; and the grit
+falling faster than the jet blows on Earth and Titan. With the ducts put in front of the car, or the ground left out, a
+test failed. Seen in headless Chrome on north-cut on Earth behind the autopilot at 82 to 103 km/h: from the chase camera
+nothing of it, as of the wheels' dust (the camera looks down at the road, which the dust is the colour of); looking
+back at the car from in front, the trail down the road behind it a little thicker than the electric car's, beside it
+in the same place. Not seen: slower driving, where the ducts would show more, the rain, Titan.
+
 ### Wet ground
 
 The user saw some ground on Earth in rain much brighter and whiter than the rest (COL DESCENT; the playtest of
