@@ -751,6 +751,20 @@ try {
     await focusOn('shake'); await keysIn('ArrowRight');
     await until('→ on the camera\'s shake', async () => (await menu())?.rows.find(r => r.id === 'shake')?.value === '100%', 20);
     console.log(`camera the page loaded again has ${was}; put back to ${await evaluate(`localStorage.getItem('hairpin-theory/prefs')`)}`);
+    // the benchmark (src/game/bench.ts): its fixed run whatever else the address names (here another car and the
+    // testing mode), the screen's refresh measured before the countdown, the frame meter shown and the testing panel
+    // not; Esc stops it, its screen says so, and the refresh was measured. (A whole run in headless Chrome takes minutes: tools/shot.mjs with
+    // --query bench=2 shows its result.)
+    await send('Page.navigate', { url: site + '?bench&car=classic&debug' });
+    const counting = await until('the benchmark past its still second', () => evaluate('["count", "run"].includes(window.hairpin.bench()?.phase) || undefined'), 200);
+    const benched = JSON.parse(await evaluate('JSON.stringify({ car: window.hairpin.car().spec.id, s: window.hairpin.car().s, stage: window.hairpin.race().st.def.id, meter: window.hairpin.frames().shown, probe: window.hairpin.probe() })'));
+    if (!counting || benched.car !== 'rally-car' || benched.stage !== 'north-cut' || benched.s < 1500 || !benched.meter || benched.probe) problems.push('the benchmark is not its fixed run: ' + JSON.stringify(benched));
+    await keysIn('Escape');
+    const stopped = await until('Esc on the benchmark', async () => { const m = await menu(); return m?.id === 'bench' && m; }, 40);
+    if (!/^Stopped: Esc was pressed/.test(stopped.card.sub) || (await evaluate('window.hairpin.bench().phase')) !== 'stopped') problems.push('Esc did not stop the benchmark: ' + stopped.card.sub);
+    const refresh = await evaluate('window.hairpin.bench().result.setup.refresh');
+    if (!(refresh > 20 && refresh < 500)) problems.push('the benchmark did not measure the screen\'s refresh: ' + refresh);
+    console.log(`bench  ${benched.stage} in the ${benched.car} from ${Math.round(benched.s)} m, the frame meter shown, the refresh ${refresh.toFixed(1)} Hz; Esc: ${stopped.card.sub}`);
     // a short film (src/film.ts, tools/film.mjs), small: a frame of its first shot, of its second and of its title, each a PNG
     await send('Page.navigate', { url: site + '?film&size=480x270&fps=30&scenes=earth,moon&seconds=2&title=6' });
     const film = await until('the film\'s scenes', async () => JSON.parse(await evaluate('window.film ? JSON.stringify({ ...window.film, frame: 0, piece: 0 }) : ""') || 'null'), 200);

@@ -37,6 +37,60 @@ window's figures in `window.hairpin.frames()`, with whether the meter is shown.
 camera goes round the car and every frame is drawn. Headless Chrome draws in software: 2 to 5 frames a second with
 4 to 5 ms of work in frames of 200 to 500 ms: the drawing is what holds it back there. Not seen on a graphics card.
 
+## The benchmark
+
+As the user asked on 2026-12-16 ("a fixed benchmark run, that also shows game parameters needed to understand the
+result when done"), after an RTX 3060 showed 88 FPS on the frame meter in NORTH CUT. That figure was not clean: the
+meter's "drawn 68" says that the game had paused for part of that half second, as it does when its window loses focus,
+here to the screenshot tool. `?bench` in the address runs one fixed run and measures it frame by frame
+(`src/game/bench.ts`, as numbers with no DOM; `src/main.ts` drives it):
+
+- The run: NORTH CUT on Earth, clear, by day, in the four-wheel-drive car as built, from 1.5 km along, driven by the
+  autopilot at 0.9 of the pace for 75 s of the race's clock after GO. It is seen from the chase camera looking ahead, with the
+  driver's settings as they come (field of view 60°, shake 100%, eye adaptation over time, the aids at Standard), no ghost, no sound and no
+  reduced motion. The address is replaced by the run's own keys (`benchParams`), so nothing else in it changes the run
+  (a car, the weather, `?debug`, `?slow`), and no best time, last drive or address is written. In Node the autopilot
+  drives it through the end of the forest (about 20 s), the fields (about 35 s) and the village. Each frame is
+  counted in its zone (`zoneOf`).
+- It ends on the race's clock, so every machine draws the same road. Below 12 frames a second the step's five ticks
+  a frame (`stepper.ts`) make the race slower than the page's clock: the result gives both.
+- Before the countdown the picture is held still for a second and at least 30 frames (at most three seconds), and the
+  screen's refresh is the mean of those frames within a quarter of their median: nothing is drawn in them, and a
+  late one does not count. A median alone would be off where the browser rounds its timestamps to the millisecond
+  (Firefox, by default as far as is known here, not checked): at 144 Hz the frames come 7, 7, 7 and 6 ms apart, and
+  their median says 143 Hz, at 240 Hz 250. The countdown is not measured: a stage's first pictures compile its shaders.
+- While it runs, the frame meter shows and the HUD says how far it is. The game takes no key but Esc, and leaves the
+  rest to the browser (F5, F11). Esc, the window losing focus or the page hidden, or the window changing size stop
+  it, and the result then says why, with no figures.
+- The result opens over the car, in the menu's frame (the screen `bench`). Measured: frames a second, a frame on
+  average, at the median, at 1% (the 99th percentile by nearest rank, and its frames a second as the "1% low") and
+  at its longest; the frames over 1.5 times the median (hitches: at the refresh a frame that missed one is twice it); the page's own work in a frame, as the frame meter
+  counts it; the share of frames drawn, and the draw calls and triangles of a drawn frame (`renderer.info` over all
+  of a picture's passes: `view.drawn`). It also gives a guess of what held the frames back: the refresh (frames
+  a second 95% of it or more), the processor (the page's work 80% or more of the median frame), or else the drawing. By
+  zone: the seconds, frames a second and 1% low of each. Machine: the graphics card as the browser names it
+  (Chrome through `WEBGL_debug_renderer_info`; a renderer in software is said to be one), the browser and system
+  from the user agent, the processor's threads and the memory as the browser rounds it, the screen, its scale and
+  the refresh measured. Picture: the drawing buffer in pixels, the window and the pixel ratio (the device's,
+  capped at 2), the antialiasing's samples, the settings. Run: the run in words and the commit it was built from
+  (`__COMMIT__`, which `vite.config.ts` defines). Copy the result puts it all on the clipboard as text;
+  `window.hairpin.bench()` gives it as data and as text. Run again loads the page again; Menu goes to the bare
+  address.
+- `?bench=5` measures 5 s, for testing; its result says that it is not to be compared.
+
+`test/bench.test.ts`: the figures against frames written out (nearest rank, 60 FPS, two and three long frames in 200,
+hitches, the refresh from frames with a few late ones and from timestamps in whole milliseconds at 144, 165 and 240
+Hz, the limit's bounds, a log of two zones), the run that the address makes and the
+zones of its stretch, the browser from user agents, and the result in words. A rank by floor, a hitch at 1.5 times the
+median exactly and the refresh from the median alone were each put in on purpose, and the tests failed. `tools/smoke.mjs` loads `?bench&car=classic&debug`:
+the fixed car and stage, the meter shown and the testing panel not, Esc stops it, and the refresh was measured.
+
+Seen in headless Chrome (SwiftShader) on 2026-12-16 with `tools/shot.mjs --query bench=2`: the run, the HUD's line,
+the result screen at 1280×800 (its card scrolls with the wheel, as a rally's result does), and the stops by Esc and
+by `--blur`. Headless Chrome draws about one frame a second there, so a run of 2 s takes about two minutes and its
+figures say only that it runs; the still frames there come at 60 Hz, and the refresh measured is 60.0 Hz. Not seen: a run on a
+graphics card, Firefox's or Safari's names for the card.
+
 ## The steering chain (step 9)
 
 Six bars that grow from their middle, each on the scale of the lock at the car's speed (`steerLock`), so that with no

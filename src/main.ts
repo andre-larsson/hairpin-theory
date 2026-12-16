@@ -71,6 +71,9 @@
 //                   (.) went on by one tick (1/60 s) while paused, which it does with ?debug (or T) or ?slow
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
+//   ?bench          the benchmark (src/game/bench.ts): one fixed run, the same on every machine, whatever else the address
+//                   names, measured frame by frame, then its result with the machine and the picture it was drawn at.
+//                   Esc stops it, and so does the window losing focus or changing size. ?bench=5 measures 5 s, for testing
 import { domeFloor, type Land } from './sim/land.ts';
 import { autoDrive, placeCar, type Input, type Options } from './sim/physics.ts';
 import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
@@ -83,7 +86,7 @@ import { configOf, labTable, logFigure, type LabRow } from './game/figures.ts';
 import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
 import { ASSISTS_FIXED, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
-import { loadPrefs, savePrefs, type Prefs } from './game/prefs.ts';
+import { DEFAULT_PREFS, adaptName, fovName, loadPrefs, savePrefs, shakeName, type Prefs } from './game/prefs.ts';
 import { loadLast, saveLast } from './game/last.ts';
 import { createHaptics } from './input/haptics.ts';
 import { STILL, createRumbler } from './input/rumble.ts';
@@ -120,10 +123,13 @@ import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
 import { hitsOf, replayTelemetry, telemetryOf, type Telemetry } from './ui/telemetry.ts';
 import { createTelemetry } from './ui/telemetry-view.ts';
 import { createFrameMeter, frameText, type FrameStats } from './ui/frames.ts';
+import { BENCH, benchFigures, benchHeadline, benchParams, benchRun, benchSections, benchText, createBenchLog, logFrame, refreshOf, zoneOf, type BenchLog, type BenchResult } from './game/bench.ts';
 import { STEERING_TURN } from './render/car-view.ts';
 import { gapAt } from './game/rivals.ts';
 import { dayOf } from './game/daily.ts';
 
+/** The commit the page was built from (vite.config.ts), for the benchmark's result. */
+declare const __COMMIT__: string;
 /** How the cabin's steering wheel is drawn, for the testing mode. */
 const DRAWN = { turn: STEERING_TURN };
 const RESET_TEXT: Record<ResetReason, string> = { driver: 'Back on the road', rolled: 'Rolled', 'off-road': 'Off the road', spectator: 'Too near the spectators' };
@@ -183,13 +189,17 @@ function boot(query: URLSearchParams): void {
   };
   // the driving as the address changes it for testing (docs/notes/testing.md): the aids, the steering aid's share with
   // a gamepad, the stick's curve. A run with any of them keeps no best time and no ghost, as one from ?at does.
+  // the benchmark (game/bench.ts): how long it measures, s, or 0 where none runs. Its address (benchParams) names the run.
+  const benchSeconds = query.has('bench') ? numberOf('bench', 1, BENCH.seconds) ?? BENCH.seconds : 0;
   const aids = query.get('aids') !== '0', aidShare = numberOf('aid', 0, 1), curve = numberOf('curve', 1, 3) ?? CURVE, slow = numberOf('slow', 0.05, 1) ?? 1;
   const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, curve === CURVE ? '' : `curve ${curve}`, slow === 1 ? '' : `slow ${slow}×`].filter(Boolean);
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
   const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
   // what the driver sets for the page (the cameras' field of view and shake): kept between visits, and not part of the choice
-  let prefs = loadPrefs(storage());
+  // (the benchmark's picture and driving are those of the settings as they come; they are not saved, as nothing on its
+  // screens changes them)
+  let prefs = benchSeconds ? DEFAULT_PREFS : loadPrefs(storage());
   const showEnv = (r: Run): void => showEnvironment(byId('env'), placeOf(r), r.env);
 
   // the run: what was chosen, the stage on the world's land, and the race on it; and the rally, if one is driven
@@ -207,6 +217,12 @@ function boot(query: URLSearchParams): void {
   // the frame meter, in the testing mode or alone (?fps), and the figures it showed last
   const frameMeter = createFrameMeter(), meterBox = byId('fps'), meterAlone = query.has('fps');
   let meterShown: FrameStats | null = null;
+  // the benchmark, if one runs (game/bench.ts): the picture held still while the screen's refresh is measured ('idle'),
+  // the countdown, which is not measured, the run, measured frame by frame, and its result ('done'; 'stopped' with why)
+  type BenchPhase = 'idle' | 'count' | 'run' | 'done' | 'stopped';
+  const bench: { phase: BenchPhase; frames: number; idle: number[]; log: BenchLog; second: number; result: BenchResult | null; copied: string } | null =
+    benchSeconds ? { phase: 'idle', frames: 0, idle: [], log: createBenchLog(), second: -1, result: null, copied: '' } : null;
+  const benchRunning = (): boolean => !!bench && (bench.phase === 'idle' || bench.phase === 'count' || bench.phase === 'run');
   let rally: Rally | null = null;
   // a portal track (game/portals.ts), if one is driven: its stages, all built before the start, and the one that runs
   let portals: { track: Track; at: number } | null = null;
@@ -370,7 +386,9 @@ function boot(query: URLSearchParams): void {
   // from a rally's screen opens the menu, and Esc on the menu's first screen (its pause) goes back to where it was opened from: the run as it
   // was (paused) or that screen. While one is open nothing moves.
   type RallyKind = 'tyres' | 'service' | 'result';
-  let screen: 'menu' | RallyKind | null = null, menuState: MenuState | null = null, from: RallyKind | null = null, focus = 0, drawn: Screen | null = null;
+  /** A screen in the menu's frame that is built here: a rally's, or the benchmark's result. */
+  type SideKind = RallyKind | 'bench';
+  let screen: 'menu' | SideKind | null = null, menuState: MenuState | null = null, from: RallyKind | null = null, focus = 0, drawn: Screen | null = null;
   let tyres: Surface = 'gravel', spares = 1, repairs = new Set<string>(), resultNote = '';
   /** A run is in progress when the driver started it (START, or an address that names one) and it has not reached its
    *  result, or while a rally is under way. The countdown that a bare address builds behind the first menu is not one. */
@@ -457,11 +475,74 @@ function boot(query: URLSearchParams): void {
     };
   };
 
+  // The benchmark's result, in the menu's frame: Run again loads the page again, which runs it from the start; Menu and
+  // Esc go to the page with a bare address, whose home has the last drive. The figures are also in hairpin.bench().
+  const leaveBench = (): void => { location.assign(location.pathname); };
+  const copyBench = (): void => {
+    const b = bench!, done = (said: string): void => { b.copied = said; if (screen === 'bench') show(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(benchText(b.result!)).then(() => done('Copied'), () => done('Not allowed here'));
+    else done('Not allowed here');
+  };
+  const benchScreen = (): { screen: Screen; step(row: number, dir: 1 | -1): void; act(row: number): void } => {
+    const b = bench!, r = b.result!, rows = [row('again', 'Run again', '', { action: true }), row('copy', 'Copy the result', b.copied), row('menu', 'Menu')];
+    const table: Card['table'] = benchSections(r).flatMap(x => [{ cells: [x.title], mark: false }, ...x.rows.map(([k, v]) => ({ cells: [k, v], mark: false }))]);
+    return {
+      screen: {
+        id: 'bench', title: 'Benchmark', sub: '', rows, focus: Math.min(focus, rows.length - 1),
+        card: { title: r.figures ? 'The result' : 'Stopped', sub: benchHeadline(r), route: null, facts: [], lines: [], table,
+          note: r.figures ? 'The run is the same on every machine: compare its figures with another\'s, or with this one\'s after a change. The 1% low is the frames a second that 99% of the frames reach. What held the frames back is a guess from the figures.' : '' },
+        tiles: false, chart: null, footer: r.run, keys: [{ key: '↑ ↓', does: 'move' }, { key: 'Enter', does: 'choose' }, { key: 'Esc', does: 'menu' }],
+        back: true, confirm: '', pointed: false, wide: true, path: [],
+      },
+      step: () => {},
+      act: i => { if (i === 0) location.reload(); else if (i === 1) copyBench(); else leaveBench(); },
+    };
+  };
+  const sideScreen = (kind: SideKind): ReturnType<typeof benchScreen> => kind === 'bench' ? benchScreen() : rallyScreen(kind);
+  /** The benchmark is over: at its end (`why` empty), or stopped, and why. Its result opens over the car. */
+  const benchOver = (why: string): void => {
+    const b = bench!, g = view.device(), canvas = byId('view'), refresh = b.idle.length >= 10 ? refreshOf(b.idle) : NaN;
+    b.phase = why ? 'stopped' : 'done';
+    b.result = {
+      figures: why ? null : benchFigures(b.log, refresh), why, run: benchRun(run, benchSeconds), seconds: benchSeconds,
+      setup: {
+        gpu: g.gpu, agent: navigator.userAgent, cores: navigator.hardwareConcurrency || 0, memory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,
+        screen: [window.screen.width, window.screen.height], scale: window.devicePixelRatio || 1, refresh,
+        canvas: [canvas.clientWidth, canvas.clientHeight], ratio: g.ratio, buffer: g.buffer, samples: g.samples,
+        settings: `field of view ${fovName(prefs.fov)} · shake ${shakeName(prefs.shake).toLowerCase()} · eye adaptation ${adaptName(prefs.adapt).toLowerCase()}, as they come`,
+        build: (__COMMIT__ || 'an unknown build') + (import.meta.env.DEV ? ' on the dev server' : ''), date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+      },
+    };
+    message = ''; focus = 0;
+    enter('bench');
+  };
+  /** One frame of the benchmark: `gap` from the last frame and the page's `work` in it, ms, and whether it drew. */
+  const benchFrame = (gap: number, work: number, drew: boolean): void => {
+    const b = bench!;
+    if (!benchRunning()) return;
+    const why = away || document.hidden ? 'the window lost focus' : paused || screen ? 'the run was paused' : '';
+    if (why) { benchOver(why); return; }
+    if (b.phase === 'idle') {
+      // a second and 30 frames, or three seconds on a machine too slow for 30; not the first frames, which draw the
+      // stage's first pictures
+      if (++b.frames > 3) b.idle.push(gap);
+      const held = b.idle.reduce((a, x) => a + x, 0);
+      if ((held >= BENCH.idle * 1000 && b.idle.length >= 30) || held >= 3 * BENCH.idle * 1000) { b.phase = 'count'; say('Benchmark · the countdown is not measured', 5); }
+      return;
+    }
+    // (the frame in which GO came is not measured: it began in the countdown)
+    if (b.phase === 'count') { if (race.phase === 'run') b.phase = 'run'; return; }
+    logFrame(b.log, gap, work, zoneOf(stage, race.car.s), drew ? view.drawn() : null);
+    if (race.time >= benchSeconds) { benchOver(''); return; }
+    const t = Math.floor(race.time);
+    if (t !== b.second) { b.second = t; say(`Benchmark · ${t} of ${benchSeconds} s · Esc stops it`, 2); }
+  };
+
   const show = (): void => {
-    drawn = screen === 'menu' ? screenOf(menuState!, context()) : screen ? rallyScreen(screen).screen : null;
+    drawn = screen === 'menu' ? screenOf(menuState!, context()) : screen ? sideScreen(screen).screen : null;
     if (drawn) menu.show(drawn);
   };
-  const enter = (kind: 'menu' | RallyKind): void => {
+  const enter = (kind: 'menu' | SideKind): void => {
     pause(true);
     screen = kind;
     panel.classList.add('menu'); menuEl.hidden = false;
@@ -626,12 +707,13 @@ function boot(query: URLSearchParams): void {
     else { show(); follow(); }
   };
   const rallyKey = (k: MenuKey): void => {
-    const b = rallyScreen(screen as RallyKind), n = b.screen.rows.length;
+    const b = sideScreen(screen as SideKind), n = b.screen.rows.length;
     if (k === 'up' || k === 'down') focus = (focus + (k === 'up' ? n - 1 : 1)) % n;
     else if (k === 'left' || k === 'right') b.step(focus, k === 'left' ? -1 : 1);
     // Enter on a row that steps does what → does
     else if (k === 'enter' && b.screen.rows[focus]?.steps) b.step(focus, 1);
     else if (k === 'enter') { b.act(focus); return; }
+    else if (screen === 'bench') { leaveBench(); return; }
     else { showMenu(false, run.choice, screen as RallyKind); return; }
     show();
   };
@@ -735,6 +817,9 @@ function boot(query: URLSearchParams): void {
   };
 
   const press = (code: string): boolean => {
+    // the benchmark takes no key while it runs but Esc, which stops it, and it runs with no sound
+    // (a key it takes not, it does not keep from the browser: F5, F11)
+    if (benchRunning()) { if (code !== 'Escape') return false; benchOver('Esc was pressed'); return true; }
     sound.start();
     if (code === 'KeyM') { sound.mute(!sound.muted); return true; }
     // on the result V is its Watch replay, as it is over the parked car
@@ -790,7 +875,7 @@ function boot(query: URLSearchParams): void {
   window.addEventListener('focus', () => { away = false; hush(); });
   // a hidden page is silent, even after the finish, where the race does not pause
   document.addEventListener('visibilitychange', hush);
-  window.addEventListener('pointerdown', () => sound.start());
+  window.addEventListener('pointerdown', () => { if (!benchRunning()) sound.start(); });
 
   // a bare address opens on the menu, on the recommendation for its choice; one that names a rally opens on its first
   // loop's tyres; one that names a run, the autopilot or a place starts it, as it names it
@@ -901,7 +986,7 @@ function boot(query: URLSearchParams): void {
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     const began = performance.now(), drewBefore = draws;
-    const frameSeconds = Math.min(0.1, (now - last) / 1000 || 0), still = paused || !!screen || (away && race.phase === 'done');
+    const gap = now - last, frameSeconds = Math.min(0.1, gap / 1000 || 0), still = paused || !!screen || (away && race.phase === 'done') || bench?.phase === 'idle';
     last = now;
     // the gamepad is read every frame, paused or not, so that Start can go on
     const pads = navigator.getGamepads?.() ?? [], polled = pad.poll(pads as readonly (PadLike | null)[]);
@@ -913,7 +998,7 @@ function boot(query: URLSearchParams): void {
     // motion); else it is where the driver looks: a look that the mouse left stays while nothing is driven
     const round = !!screen && !inProgress();
     if (round) { if (!calm.matches && focused) swing += frameSeconds * SWING_RATE; look = { yaw: SWING * Math.sin(swing), pitch: ORBIT_PITCH, zoom: ORBIT_ZOOM }; }
-    else look = easeLook(look, looks.read(!screen && keys.held('KeyZ'), !screen && keys.held('KeyX'), screen ? null : polled.look ?? fixedLook, paused || !!replay || race.phase === 'done'), frameSeconds);
+    else look = bench ? AHEAD : easeLook(look, looks.read(!screen && keys.held('KeyZ'), !screen && keys.held('KeyX'), screen ? null : polled.look ?? fixedLook, paused || !!replay || race.phase === 'done'), frameSeconds);
     let ticks = 0;
     if (replay) {
       // the replay goes on by the record's own clock, at the speed chosen, and stops at its end
@@ -936,7 +1021,7 @@ function boot(query: URLSearchParams): void {
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken });
+      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: !bench && calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
@@ -961,12 +1046,14 @@ function boot(query: URLSearchParams): void {
     // tools/smoke.mjs waits for this: the first frame drawn, and with no screen open, the first tick
     if (!running && (ticks > 0 || screen)) { running = true; document.documentElement.dataset.state = 'running'; }
     // the frame meter: this frame's work, and its words when a window's figures are new
-    frameMeter.frame(now, performance.now() - began, draws > drewBefore);
-    const metering = probing || meterAlone;
+    const work = performance.now() - began;
+    frameMeter.frame(now, work, draws > drewBefore);
+    if (bench) benchFrame(gap, work, draws > drewBefore);
+    const metering = probing || meterAlone || benchRunning();
     meterBox.hidden = !metering;
     if (metering && frameMeter.stats() !== meterShown) { meterShown = frameMeter.stats(); meterBox.textContent = frameText(meterShown); }
   };
-  window.addEventListener('resize', () => { view.resize(); stale = true; });
+  window.addEventListener('resize', () => { if (benchRunning()) benchOver('the window changed size'); view.resize(); stale = true; });
   view.resize();
   // behind the menu the camera goes round the car only while the window is the one in use
   window.addEventListener('blur', () => { focused = false; });
@@ -998,15 +1085,18 @@ function boot(query: URLSearchParams): void {
     probe: () => lastProbe,
     // the frame meter's figures over its last window, shown or not, and whether it is shown
     frames: () => ({ ...frameMeter.stats(), shown: !meterBox.hidden }),
+    // the benchmark, if one runs: its phase, the frames measured so far, and once it is over its result, as data and as text
+    bench: () => bench && { phase: bench.phase, frames: bench.log.ms.length, result: bench.result, text: bench.result ? benchText(bench.result) : '' },
     // the record of the run (or of the replay) as a table, as L saves it in the testing mode
     record: () => recordTable(replay ? replay.rec : rec),
     // every hit of the run (or of the replay, to where it is) that broke something, in words, and those that did not
     hits: () => hitsOf(replay ? replay.rec : rec, replay ? Math.floor(replay.tick) : rec.ticks, Infinity),
   } });
+  if (bench) say('Benchmark · measuring the screen\'s refresh', 30);
   requestAnimationFrame(frame);
 }
 
 const query = new URLSearchParams(location.search);
 if (query.has('check')) void import('./check.ts').then(m => m.check());
 else if (query.has('film')) void import('./film.ts').then(m => m.film(query));
-else boot(query);
+else boot(query.has('bench') ? new URLSearchParams(benchParams(query.get('bench'))) : query);

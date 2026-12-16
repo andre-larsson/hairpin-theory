@@ -5,7 +5,7 @@
 
 import {
   BufferAttribute, BufferGeometry, DepthTexture, InstancedBufferGeometry, DynamicDrawUsage, LessEqualCompare, LineSegments, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh,
-  OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, type Quaternion,
+  OrthographicCamera, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer, type Quaternion,
 } from 'three';
 import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
@@ -96,12 +96,19 @@ export interface View {
   memory(): { geometries: number; textures: number };
   /** The field of view of the picture last drawn, degrees from top to bottom: for tools/smoke.mjs. */
   fov(): number;
+  /** What the last picture took, all its passes together (the sun's depth map and the scene): for the benchmark. */
+  drawn(): { calls: number; triangles: number };
+  /** The graphics card as the browser names it, and how the picture is drawn: the pixel ratio, the drawing buffer in
+   *  pixels and the antialiasing's samples. For the benchmark (game/bench.ts). */
+  device(): { gpu: string; ratio: number; buffer: [number, number]; samples: number };
 }
 
 /** Throws when the browser has no WebGL 2. */
 export function createView(canvas: HTMLCanvasElement): View {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = LinearSRGBColorSpace;      // the shaders write the colours of the textures as they are
+  // the counts of draw calls and triangles are of a whole picture, whose passes each render: reset at each picture
+  renderer.info.autoReset = false;
   const textures = makeTextures();
   const world = createWorld(arrayTexture(textures, Math.min(4, renderer.capabilities.getMaxAnisotropy())));
   const { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noiseTexture(textures), world.uAdapt);
@@ -224,6 +231,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       scene.add(stage.group, car.group, ghost.group);
     },
     draw(f) {
+      renderer.info.reset();
       if (!stage || !car || !ghost) return;
       if (f.eye) {
         camera.position.copy(f.eye.position); camera.quaternion.copy(f.eye.quaternion);
@@ -298,6 +306,14 @@ export function createView(canvas: HTMLCanvasElement): View {
     },
     memory: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
     fov: () => camera.fov,
+    drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+    device() {
+      // Chrome names the card only through the debug extension; Firefox and Safari name it (as far as they tell) as the
+      // renderer, and Firefox warns that the extension is going
+      const gl = renderer.getContext(), named = String(gl.getParameter(gl.RENDERER)), ext = named === 'WebKit WebGL' ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+      const size = renderer.getDrawingBufferSize(new Vector2());
+      return { gpu: ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : named, ratio: renderer.getPixelRatio(), buffer: [size.x, size.y], samples: Number(gl.getContextAttributes()?.antialias ? gl.getParameter(gl.SAMPLES) : 0) };
+    },
     eye() { return [camera.position.x, camera.position.y, camera.position.z]; },
     resize() {
       const width = canvas.clientWidth, height = canvas.clientHeight;
