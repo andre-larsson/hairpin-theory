@@ -11,6 +11,7 @@ import type { Best } from '../game/best.ts';
 import type { KeyHint, LiveRow } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
+import { portalAhead, type Ahead } from '../game/portals.ts';
 import { SPLIT_SHARES, stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
 import { damageText } from './damage.ts';
 import { heatOf } from './heat.ts';
@@ -107,6 +108,19 @@ export interface Hud {
   lamps: Lamps;
   /** The car drawn from above with its parts as broken as they are, once anything is: null before, and in a replay. */
   wreck: Wreck | null;
+  /** On a portal track, the sign of the portal the car is coming to, from some way before it: null elsewhere, and in a
+   *  replay. */
+  portal: PortalSign | null;
+}
+
+/** The sign of a portal (portals.ts: portalAhead): the world past it ("Moon") and its gravity ("1.6 m/s²"); the speed
+ *  called for it ("40", km/h), '' where the road before it already keeps the car below it; how far it is ("180 m", up
+ *  to the next ten); and the car's speed against the called one: 'ok' at or under it, 'brake' when the car must brake
+ *  now to be down to it at the line. */
+export interface PortalSign { world: string; gravity: string; speed: string; metres: string; tone: Ahead['state'] }
+export function portalSign(a: Ahead | null): PortalSign | null {
+  if (!a) return null;
+  return { world: a.world, gravity: `${+a.gravity.toFixed(1)} m/s²`, speed: a.kmh === null ? '' : String(a.kmh), metres: `${Math.ceil(a.metres / 10) * 10} m`, tone: a.state };
 }
 
 export interface Live { rows: readonly LiveRow[]; hint: string }
@@ -237,7 +251,7 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     // can be read off another part of the road)
     ...along(race.st, result ? 1 : share(raceProgress(race)), !race.leg),
     status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '', live,
-    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car),
+    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car), portal: portalSign(portalAhead(race)),
   };
 }
 
@@ -251,7 +265,7 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
     ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '', live: null,
-    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null,
+    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null, portal: null,
   };
 }
 

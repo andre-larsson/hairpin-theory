@@ -39,8 +39,8 @@ h1 { font-size: 1.5rem; line-height: 1; text-transform: uppercase; }
 
 /* The HUD: no panels. Text stands on the picture with a soft halo of ink; frost for values, lime the one accent, hot
    for a warning, cold for what is too cold to give all it can. The call at the top, the clock top right, the speed
-   at the foot, the car's state bottom left, and the stage's progress as a thin strip up the left edge; the middle
-   of the picture stays clear but for the count before GO. Type: 5, 3.4, 2.6, 2, 1.35, 1 and 0.75rem. */
+   at the foot, the car's state bottom left, the stage's progress as a thin strip up the left edge, and before a portal
+   its sign on the right; the middle of the picture stays clear but for the count before GO. Type: 5, 3.4, 2.6, 2, 1.35, 1 and 0.75rem. */
 #hud { position: absolute; inset: 0; text-transform: uppercase; font-variant-numeric: tabular-nums; line-height: 1.2;
   text-shadow: 0 0 0.06em var(--ink), 0 0 0.18em color-mix(in srgb, var(--ink) 85%, transparent), 0 0 0.45em color-mix(in srgb, var(--ink) 60%, transparent), 0 0 1em color-mix(in srgb, var(--ink) 35%, transparent); }
 #hud [hidden] { display: none !important; }
@@ -114,6 +114,20 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .wreck .tyre.hurt { fill: color-mix(in srgb, var(--amber) 50%, transparent); }
 #hud .wreck .broken { stroke: var(--hot); }
 #hud .wreck .tyre.broken { fill: var(--hot); }
+/* a portal's sign, on the right, as a sign stands beside the road: the world past it, and the speed to be down to in a
+   ring, lime once the car is, hot while it must brake now */
+#hud .portal { position: absolute; right: 2rem; top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 0.3rem; text-align: center; }
+main.brief #hud .portal { visibility: hidden; }
+#hud .portal .world { font-size: 1.35rem; line-height: 1.1; }
+#hud .portal .sign { display: grid; place-content: center; justify-items: center; width: 5.2rem; height: 5.2rem; margin-top: 0.35rem; border: 0.45rem solid var(--frost); border-radius: 50%; box-sizing: border-box;
+  box-shadow: 0 0 3px var(--ink), inset 0 0 3px var(--ink); }
+#hud .portal .limit { font-size: 2rem; line-height: 1; }
+#hud .portal.ok .sign { border-color: var(--lime); }
+#hud .portal.ok .limit { color: var(--lime); }
+#hud .portal.brake .sign { border-color: var(--hot); }
+#hud .portal.brake .limit, #hud .portal .cue { color: var(--hot); }
+#hud .portal .cue { font-size: 1.35rem; }
+@media (max-width: 700px) { #hud .portal { right: 1rem; } #hud .portal .world { font-size: 1rem; } #hud .portal .sign { width: 4.2rem; height: 4.2rem; border-width: 0.35rem; } #hud .portal .limit { font-size: 1.35rem; } }
 #hud .status { position: absolute; left: 2rem; bottom: 1.5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; align-items: baseline; max-width: min(26rem, calc(50% - 10rem)); }      /* clear of the rev counter */
 #hud .status b { font-size: 1rem; white-space: nowrap; }
 #hud .status b.long { white-space: normal; text-transform: none; }      /* the broken parts, which can be many */

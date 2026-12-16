@@ -4,15 +4,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST_CHOICE, choiceOf, paramsOf, rallyKeyOf, rallyRuns, resolve } from '../src/game/choice.ts';
-import { buildTrack, goThrough, legRace, legTimes, planLegs, portalTrack } from '../src/game/portals.ts';
+import { REACT, SIGN_FROM, buildTrack, goThrough, legRace, legTimes, planLegs, portalAhead, portalTrack } from '../src/game/portals.ts';
 import { PENALTY, passSplits, portalSpeed, raceStep, type Race } from '../src/game/race.ts';
 import { EVENTS, PORTAL_TRACKS, RALLIES } from '../src/game/rally.ts';
 import { STEP } from '../src/game/stepper.ts';
-import { kitAir } from '../src/sim/pace.ts';
-import { PORTAL_EDGE, carStep, type Car } from '../src/sim/physics.ts';
+import { buildPace, kitAir } from '../src/sim/pace.ts';
+import { PORTAL_EDGE, autoDrive, carFans, carStep, type Car } from '../src/sim/physics.ts';
 import { DS, groundAt, roadAt, type Ground } from '../src/sim/stage.ts';
 import { qTurn, vcross, vdot, vlen, vnorm, type Vec3 } from '../src/sim/util.ts';
-import { CARS } from '../src/sim/vehicle.ts';
+import { CARS, FAN_LEVELS } from '../src/sim/vehicle.ts';
 import { hudOf } from '../src/ui/hud.ts';
 import { autopilot } from './support.ts';
 
@@ -21,15 +21,19 @@ const choice = { ...FIRST_CHOICE, rally: LINE.id, car: 'electric' }, runs = rall
 const near = (a: number, b: number, by: number, what: string): void => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b} (by ${by})`);
 
 /** A race on stage `k` with its car `back` m before the finish line at `v` m/s along the road, `d` m to its side. */
-function atLine(k: number, v: number, d = 0): Race {
-  const r = legRace(track, k, OPT), c = r.car;
+function atLine(k: number, v: number, d = 0, back = 1): Race { return place(legRace(track, k, OPT), v, d, back); }
+/** The same in a race of any track. */
+function place(r: Race, v: number, d: number, back: number): Race {
+  const c = r.car;
   r.phase = 'run'; c.hold = false;
-  const s = r.st.finishS - 1, q = roadAt(r.st, s), g = groundAt(r.st, q.x - q.tz * d, q.z + q.tx * d, q.i, {} as Ground);
+  const s = r.st.finishS - back, q = roadAt(r.st, s), g = groundAt(r.st, q.x - q.tz * d, q.z + q.tx * d, q.i, {} as Ground);
   c.pos = [q.x - q.tz * d, g.h + c.rideH, q.z + q.tx * d]; c.s = s; c.d = d; c.hint = q.i; c.hullHint.fill(q.i);
   for (const w of c.wheel) { w.hint = q.i; w.omega = v / c.spec.R; }
   const phi = Math.atan2(q.tx, -q.tz); c.q = [0, -Math.sin(phi / 2), 0, Math.cos(phi / 2)]; c.vel = [q.tx * v, 0, q.tz * v];
   return r;
 }
+/** As atLine, with the car's speeds as its velocity gives them, as a step would leave them. */
+function moving(k: number, v: number, back: number): Race { const r = atLine(k, v, 0, back); r.car.speed = r.car.speedF = v; return r; }
 /** Steps until the race is at its portal. */
 function toOut(r: Race): void { for (let i = 0; i < 600 && !r.out; i++) raceStep(r, IDLE, STEP); assert.ok(r.out, 'at the portal'); }
 /** The way of the road and of its right at the car, level. */
@@ -124,6 +128,66 @@ test('each stage is left no faster than a car can brake from for what is past th
   // from Earth to the Moon the brakes are needed: without the Moon past it, the car would come far faster
   const free = planLegs(runs.slice(0, 1)), onEarth = legRace({ ...track, plan: free }, 0, OPT), end = Math.round(onEarth.st.finishS / DS);
   assert.ok(onEarth.pace.vref[end]! > 1.5 * legs[0]!.exit!); assert.match(legRace(track, 0, OPT).notes.find(n => n.text === 'PORTAL')!.sub, /^\d+ KM\/H$/);
+});
+
+test('the HUD shows the portal ahead from SIGN_FROM m before it: the world past it, its gravity, and the speed called where the road past it asks for less', () => {
+  const { legs } = track.plan;
+  // the electric car: the speed is called onto the Moon alone (docs/notes/portals.md), and that is 42 km/h, called as 40
+  assert.deepEqual(legs.map(l => l.slow?.kmh ?? null), [40, null, null, null, null]);
+  legs.forEach((l, k) => assert.deepEqual(l.next, k + 1 < runs.length ? { name: runs[k + 1]!.home.name, gravity: runs[k + 1]!.env.gravity } : undefined));
+  // the most the car can go to be down to it at the line: the speed called from the line on, and before it, braking at
+  // 0.72 of the tyres' grip with the aero kit's downforce, and its drag (pace.ts: BRAKING; this road has no surface map)
+  const st = track.stages[0]!, { vehicle, env } = runs[0]!, most = legs[0]!.slow!.most, end = Math.round(st.finishS / DS);
+  const mu = vehicle.tyres[st.def.surface].pace, kit = kitAir(vehicle, env)!;
+  assert.ok(!st.patch && kit); for (let i = end; i < end + 5; i++) near(most[i]!, 40 / 3.6, 1e-5, 'the speed called');
+  for (let i = end - 200; i < end; i++) { const u = most[i + 1]!, a = (most[i]! ** 2 - u * u) / 2 / DS; near(a / (0.72 * mu * (env.gravity + kit.kD * u * u) + kit.kX * u * u), 1, 1e-4, `braking at ${i}`); }
+  const sign = (k: number, back: number, v = 10) => hudOf(moving(k, v, back), '', false, null).portal;
+  assert.equal(sign(0, SIGN_FROM + 2), null); assert.equal(sign(4, 50), null, 'none before the finish');
+  assert.deepEqual(sign(0, SIGN_FROM - 2), { world: 'Moon', gravity: '1.6 m/s²', speed: '40', metres: '400 m', tone: 'ok' });
+  assert.deepEqual(sign(1, 101), { world: 'Mars', gravity: '3.7 m/s²', speed: '', metres: '110 m', tone: '' });
+  assert.equal(sign(0, 200, 30)!.tone, '', 'faster than the portal, with the time to brake'); assert.equal(sign(0, 60, 30)!.tone, 'brake');
+  // once through, none: the next stage's race shows its own
+  const r = atLine(0, 10); toOut(r); assert.equal(portalAhead(r), null);
+});
+
+test('a car that brakes as the sign says, REACT s after it says so, is through each portal no faster than the road past it allows, in every car and at each setting of a fan car\'s fans', () => {
+  // a driver who goes as fast as the road allows, as if no portal were there (the pace of the stage alone; a fan car's
+  // with its fans off or at half, that of the car without them), at 0.8 to 0.9 of it, and who brakes hard once the sign
+  // has said so for REACT s, down to the speed called, and then holds it, as the electric cars' motors slow them off the
+  // throttle. At the whole pace the car is on the limit in the tightening right before the first portal, and braking
+  // hard there takes it off the road (docs/notes/portals.md)
+  const r0 = resolve(choice), cars = r0.cars.filter(v => !r0.refused.has(v.id)).map(v => v.id);
+  let called = 0;
+  for (const id of cars) {
+    const q = rallyRuns({ ...choice, car: id }, LINE).flat(), t = id === choice.car ? track : buildTrack(q);
+    t.plan.legs.forEach((leg, k) => {
+      const kmh = leg.slow?.kmh, { vehicle, env } = q[k]!;
+      if (kmh === undefined) return;
+      called++;
+      for (const fans of vehicle.fan ? FAN_LEVELS : [1]) {
+        const free = buildPace(t.stages[k]!, fans === 1 ? vehicle : { ...vehicle, fan: undefined }, env, { entry: leg.entry });
+        for (const skill of [0.8, 0.85, 0.9]) {
+          const back = SIGN_FROM + 50, r = legRace(t, k, OPT), v = skill * free.vref[Math.round((r.st.finishS - back) / DS)]!, at = place(r, v, 0, back), c = at.car;
+          c.speed = c.speedF = v;
+          while (c.fanSet !== fans) carFans(c);
+          let said = NaN, since = 0, down = NaN;
+          for (let i = 0; i < 8000 && !at.out; i++) {
+            const a = autoDrive(c, free, skill), left = at.st.finishS - c.s, slow = c.speedF * 3.6 <= kmh - 1;
+            if (Number.isNaN(said) && portalAhead(at)?.state === 'brake') said = left;
+            if (!Number.isNaN(said) && slow && Number.isNaN(down)) down = left;
+            raceStep(at, since < REACT ? a : !slow ? { ...a, throttle: 0, brake: 1 } : c.speedF * 3.6 < kmh - 4 ? { ...a, brake: 0 } : { ...a, throttle: 0, brake: 0 }, STEP);
+            if (!Number.isNaN(said)) since += STEP;
+          }
+          const what = `${id} on ${q[k]!.home.id}, fans ${fans}, at ${skill}: ${(c.speedF * 3.6).toFixed(1)} km/h at the portal, told at ${said.toFixed(0)} m`;
+          // told before the car is down to the speed called, if at all; through, no faster than the road past allows
+          assert.ok(!(down >= said), what); assert.equal(at.out, 'through', what); assert.ok(c.speedF <= leg.exit!, what);
+          assert.ok(!at.events.some(e => e.type === 'reset'), what + ': no reset');
+        }
+      }
+    });
+  }
+  // the speed is called at the first portal in every car, and at the third in the rovers made for the Moon and Mars
+  assert.equal(called, cars.length + 2);
 });
 
 test('the whole track is driven from the count to the finish on one clock, with no reset', () => {

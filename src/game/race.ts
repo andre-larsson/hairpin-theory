@@ -45,7 +45,17 @@ export interface Standing { name: string; time: number; you: boolean }
 export interface RaceResult { time: number; penalty: number; splits: number[]; standings: Standing[] }
 /** A stage that is one of several driven without a stop (portals.ts): which it is, from 0, of how many, and the speeds at
  *  its ends (pace.ts: Through). At its finish line there is a portal to the next, but on the last. */
-export interface Leg extends Through { at: number; of: number }
+export interface Leg extends Through {
+  at: number; of: number;
+  /** The world past the portal at the finish line, its name and its gravity, m/s²; none on the last stage. */
+  next?: { name: string; gravity: number };
+  /** Where the road past the portal lets a car come in with less than this road lets it leave with (`exit`): the speed
+   *  called for the portal, km/h (portalSpeed), and the most the car can go at each sample of this road and still be
+   *  down to it at the line, braking as the pace does (pace.ts: brakeTo), with a fan car's fans at all of their force;
+   *  for a fan car the same with its fans at each lower setting (physics.ts: FAN_LEVELS), by their share of it, least
+   *  first; and the pace of this stage as if no portal were past it, m/s at each sample: where a car may speed up. */
+  slow?: { kmh: number; most: Float32Array; fans?: readonly { share: number; most: Float32Array }[]; free: Float32Array };
+}
 export interface Race {
   st: Stage; car: Car; pace: Pace; opt: Options;
   phase: RacePhase;
@@ -89,7 +99,7 @@ export function createRace(st: Stage, vehicle: Vehicle, env: Environment, opt: O
   const car = makeCar(st, vehicle, env), pace = leg ? buildPace(st, vehicle, env, leg) : buildPace(st, vehicle, env);
   placeCar(car, st.startS - START_BACK, 0); car.hold = true;
   return {
-    st, car, pace, opt, notes: leg ? portalCalls(callsOf(st.notes, pace), st, pace, leg) : callsOf(st.notes, pace), rivals: leg ? [] : rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
+    st, car, pace, opt, notes: leg ? portalCalls(callsOf(st.notes, pace), st, leg) : callsOf(st.notes, pace), rivals: leg ? [] : rivalRuns(st, rivalCar === vehicle ? pace : buildPace(st, rivalCar, env), env, car.speedScale),
     phase: 'countdown', count: COUNTDOWN, time: 0, penalty: 0, noteI: 0, called: [], splits: [], callAt: 1,
     flipT: 0, idleT: 0, wrongT: 0, wrongWay: false, stuck: false, finishT: 0, events: [], bangs: createBangs(), result: null, leg, out: '',
   };
@@ -131,10 +141,10 @@ const PORTAL_CALL = 60;
 /** A portal's speed as it is called: the most the road past it allows, to the nearest 10 km/h below it. */
 export const portalSpeed = (exit: number): number => Math.max(10, Math.floor(exit * 3.6 / 10) * 10);
 /** The calls of a stage that ends in a portal: at its line the portal, in place of the finish, and the speed to be down
- *  to there where the road past it asks for less than the road here would let a car come with. */
-function portalCalls(notes: Note[], st: Stage, pace: Pace, leg: Leg): Note[] {
+ *  to there where the road past it asks for less than the road here would let a car come with (Leg.slow). */
+function portalCalls(notes: Note[], st: Stage, leg: Leg): Note[] {
   if (!toPortal(leg)) return notes;
-  const held = leg.exit !== undefined && pace.vref[Math.round(st.finishS / DS)]! > leg.exit - 0.01, v = held ? portalSpeed(leg.exit!) : 0;
+  const v = leg.slow?.kmh ?? 0;
   return notes.map(n => n.kind !== 'finish' ? n : { ...n, s: st.finishS - PORTAL_CALL, s1: st.finishS + PORTAL_CALL, text: 'PORTAL', sub: v ? `${v} KM/H` : '', spoken: v ? `portal, ${v}` : 'portal' }).sort((a, b) => a.s - b.s);
 }
 

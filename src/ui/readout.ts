@@ -4,7 +4,7 @@
 import type { Environment } from '../sim/environment.ts';
 import type { KeyHint } from '../game/menu.ts';
 import { STRIP_BOX, type Point, type Strip } from '../game/route.ts';
-import { degrees, wreckTone, type Hud, type Lamps, type Live, type Revs, type StatusLine, type Wreck } from './hud.ts';
+import { degrees, wreckTone, type Hud, type Lamps, type Live, type PortalSign, type Revs, type StatusLine, type Wreck } from './hud.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
@@ -35,7 +35,7 @@ export interface HudView {
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** The HUD's elements in `el`: the countdown, the calls, the clock with the split and the best, the message, the
- *  speed and the gear, the car's state, and the stage's progress on the left. */
+ *  speed and the gear, the car's state, the stage's progress on the left, and a portal's sign on the right. */
 export function createHud(el: HTMLElement): HudView {
   const add = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, to: HTMLElement = el): HTMLElementTagNameMap[K] => {
     const x = document.createElement(tag); x.className = cls; to.append(x); return x;
@@ -59,6 +59,7 @@ export function createHud(el: HTMLElement): HudView {
   const wreck = createWreck(add('div', 'wreck'));
   const status = add('div', 'status');
   const stage = createStrip(add('div', 'stage'));
+  const portal = createPortal(add('div', 'portal'));
   let drawnStatus = '', drawnArrow = '', drawnAids = '';
   const set = (at: Element, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   const showStatus = (lines: readonly StatusLine[]): void => {
@@ -100,6 +101,30 @@ export function createHud(el: HTMLElement): HudView {
       wreck.show(h.wreck);
       showStatus(h.status);
       stage.show(h.strip, h.at, h.distance);
+      portal.show(h.portal);
+    },
+  };
+}
+
+/** A portal's sign: "Portal · 180 m", the world past it and its gravity, and the speed called for it in a ring, as a
+ *  sign of a speed limit has it, lime once the car is down to it, hot with "Brake" when it must brake now. */
+function createPortal(el: HTMLElement): { show(p: PortalSign | null): void } {
+  const add = (tag: string, cls: string, to: HTMLElement = el): HTMLElement => { const x = document.createElement(tag); x.className = cls; to.append(x); return x; };
+  const head = add('span', 'head'), world = add('b', 'world'), gravity = add('span', 'gravity');
+  const sign = add('div', 'sign'), speed = add('b', 'limit', sign); add('span', 'unit', sign).textContent = 'km/h';
+  const cue = add('b', 'cue'); cue.textContent = 'Brake';
+  el.hidden = true;
+  let drawn = '';
+  return {
+    show(p) {
+      const key = p ? [p.world, p.gravity, p.speed, p.metres, p.tone].join('|') : '';
+      if (key === drawn) return;
+      drawn = key; el.hidden = !p;
+      if (!p) return;
+      head.textContent = 'Portal · ' + p.metres; world.textContent = p.world; gravity.textContent = p.gravity;
+      sign.hidden = !p.speed; speed.textContent = p.speed;
+      el.classList.toggle('ok', p.tone === 'ok'); el.classList.toggle('brake', p.tone === 'brake');
+      cue.hidden = p.tone !== 'brake';
     },
   };
 }

@@ -44,15 +44,17 @@ export function paceTime(pace: Pace, st: Road, s: number): number {
  *  the start line, where else it starts from rest, and the most it may cross the finish line with, m/s. */
 export interface Through { entry?: number; exit?: number }
 
-export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through: Through = {}): Pace {
+/** What the pace's speeds are made of, for a car on a road in a world: the grip of the tyres on the road (in the rain,
+ *  wet), the share of it left at each sample where it changes along the road (null where it does not), the gravity, and
+ *  what the air and the fans add to the grip and the drag. */
+interface Grip { mu: number; f: Float32Array | null; g: number; aLat: number; aBrake: number; kD: number; kX: number; airy: boolean; G: number; fan: number }
+function gripOf(st: Road, vehicle: Vehicle, env: Environment): Grip {
   // in the rain, the grip that the road keeps wet (stage.ts: WET; rain falls on Earth's land, whose road is GROUND's)
   const wet = env.conditions?.weather === 'rain' ? WET[GROUND[st.def.surface][0].kind] : 1;
   // tyres made for another surface than the road's grip it less by a tenth (Vehicle.fitted; physics.ts: tyreOn)
   const fitted = vehicle.fitted ?? st.def.surface, own = fitted === st.def.surface ? vehicle.tyres[st.def.surface].pace : vehicle.tyres[st.def.surface].pace * OTHER_SURFACE;
-  const n = st.n, v = new Float32Array(n), mu = wet === 1 ? own : own * wet, g = env.gravity, power = vehicle.pacePower * breath(vehicle, env.oxygen) * packPace(vehicle, env.temperature);
-  const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING, vmax = vehicle.paceTop;
-  // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
-  const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
+  const n = st.n, mu = wet === 1 ? own : own * wet, g = env.gravity;
+  const aLat = mu * g * LATERAL, aBrake = mu * g * BRAKING;
   // On a road with a surface map, the grip that is left on the swept line at each sample (stage.ts: lineGrip).
   const p = st.patch;
   let f = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
@@ -70,6 +72,27 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through:
   // With neither, the loops are as they were, to the last bit.
   const kit = kitAir(vehicle, env), kD = kit ? kit.kD : 0, kX = kit ? kit.kX : 0;
   const fan = vehicle.fan ? fanPress(vehicle.fan, env.airDensity) / vehicle.mass : 0, airy = kit !== null || fan > 0, G = g + fan;
+  return { mu, f, g, aLat, aBrake, kD, kX, airy, G, fan };
+}
+
+/** The most a car can go at each sample of a road and still be down to `v` m/s at `s`, braking as the pace does before a
+ *  corner (buildPace's pass back), on the road's grip and with nothing else on the way; from `s` on, `v`. A fan car's
+ *  fans press with `fans` of their force (physics.ts: FAN_LEVELS). For the speed called at a portal (game/portals.ts),
+ *  which the road past it sets. */
+export function brakeTo(st: Road, vehicle: Vehicle, env: Environment, s: number, v: number, fans = 1): Float32Array {
+  const grip = gripOf(st, vehicle, env), { mu, f, aBrake, kD, kX, airy } = grip, G = fans === 1 ? grip.G : grip.g + grip.fan * fans;
+  const n = st.n, out = new Float32Array(n), end = Math.min(n - 1, Math.round(s / DS));
+  out.fill(v, end);
+  if (airy) for (let i = end - 1; i >= 0; i--) { const u = out[i + 1]!, a = BRAKING * mu * (f ? Math.min(f[i]!, f[i + 1]!) : 1) * (G + kD * u * u) + kX * u * u; out[i] = Math.sqrt(u * u + 2 * a * DS); }
+  else for (let i = end - 1; i >= 0; i--) out[i] = Math.sqrt(out[i + 1]! * out[i + 1]! + 2 * (f ? aBrake * Math.min(f[i]!, f[i + 1]!) : aBrake) * DS);
+  return out;
+}
+
+export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through: Through = {}): Pace {
+  const { mu, f, g, aLat, aBrake, kD, kX, airy, G } = gripOf(st, vehicle, env);
+  const n = st.n, v = new Float32Array(n), power = vehicle.pacePower * breath(vehicle, env.oxygen) * packPace(vehicle, env.temperature), vmax = vehicle.paceTop;
+  // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
+  const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
   if (airy) for (let i = 0; i < n; i++) { const a = mu * LATERAL * (f ? f[i]! : 1), den = Math.max(Math.abs(st.kap[i]!), 1e-4) - a * kD; v[i] = den > 0 ? Math.min(vmax, Math.sqrt(a * G / den)) : vmax; }
   else for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   // A crest is a jump where the car leaves the ground at the speed the pace takes jumps, as the corner there allows:

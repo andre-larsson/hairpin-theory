@@ -32,6 +32,58 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
   before allows: "PORTAL · 40 KM/H". The electric car: 42 km/h onto the Moon, 52 from Mars onto Titan.
 - With no `through`, `buildPace` is as it was, to the last bit: the reference is unchanged, and `BEST_VERSION` too.
 
+## The sign before a portal
+
+After a run on 2026-12-16 the user found that a car often comes into the Moon far too fast, and asked for a recommended
+speed for a portal, to prepare for what is past it. The call was there, but hidden: from Earth to the Moon "PORTAL · 40
+KM/H" stood in the small second line behind "4 RIGHT · TIGHTENS · OVER CREST" until 51 m before the portal, where the
+autopilot at 0.9 is still at 79 km/h (its place is 60 m before the line, `PORTAL_CALL`).
+
+- So from `SIGN_FROM` (400 m, chosen) before each portal the HUD has a sign on the right (`portalAhead` in
+  `src/game/portals.ts`, `Hud.portal`). It shows "PORTAL · 180 M", the world past the portal and its gravity, and, at
+  the portals where the co-driver calls a speed (`Leg.slow`), that speed in a ring, as on a speed-limit sign. Those are
+  the portals where the road past asks for less than the road before would bring. The ring is frost while the car is
+  faster and lime once it is down to the speed. It turns hot with BRAKE when the car must brake now, by this rule:
+  - for `REACT` (1.5 s, chosen) the car goes on at its speed, faster by as much as the stage's own pace rises over that
+    stretch (`slow.free`, the pace with no portal past it);
+  - then it brakes as the pace does (`brakeTo` in `pace.ts`: the pace's pass back from a corner, 0.72 of the grip, on
+    the road's grip and with nothing else on the way);
+  - BRAKE shows when that no longer brings the car down to the called speed at the line.
+- A fan car's envelope is the one for its fans' setting at or below how hard they press now (`slow.fans`, built for
+  each of `FAN_LEVELS`). Where no speed is called, the sign has the world and its gravity alone.
+- Why the rise: from the cue onwards the car was first taken to go on at its speed. The fan car at 0.8 of the pace then
+  had BRAKE at 52 m, as it came out of the tightening right before the first portal at 87 km/h. It gained 10 km/h
+  during the 1.5 s and came through at 46.5 km/h. With its fans at half it came through at 61 to 67 km/h on one
+  envelope for all settings.
+  - Taking the car's present acceleration did not help, nor the throttle times the pace's slope: the acceleration comes
+    after the cue.
+  - With 1 s in place of 1.5, the electric car at 0.8 came through at 41 km/h, over the 40 called.
+- `planLegs` fills each stage's `next` (the world past its portal) and `slow`. `brakeTo` shares its grip with
+  `buildPace` (`gripOf`). The pace of every course, world and car, in rain, with and without `through`, is the same to the
+  bit (2160 paces hashed against the commit before), and the reference is unchanged.
+- A speed is called onto the Moon in every car (40 km/h; the road there allows 42). The rovers made for the Moon and for
+  Mars also get one from Mars onto Titan: 40 (48 allowed) and 50 (50.8 allowed).
+- Measured (`test/portals.test.ts`) with a test driver:
+  - The driver goes as fast as the road allows as if there were no portal, at 0.8, 0.85 and 0.9 of that pace. A fan
+    car with its fans off or at half drives the pace of the car without fans.
+  - It brakes hard down to the called speed `REACT` after BRAKE, and holds it.
+  - Every car and fan setting is through each called portal with no reset, at or under what the road past allows.
+  - The electric car has BRAKE at 51, 62 and 121 m (at 0.9 it is braking for the corner before the portal too) and is
+    through at 36.5, 36.1 and 35.9 km/h.
+  - The fan car has BRAKE at 58, 63 and 69 m with its fans at full, 62, 72 and 141 m with them off, and 49, 53 and 60 m
+    at half. It is through at 36 to 37 km/h.
+  - The Moon rover from Mars is told late (7 to 15 m) and comes through at 40 to 45 km/h, which is over the 40 called
+    but under the 48 allowed: it comes up to the portal at 0.85 of a pace of 52 km/h.
+- Limits:
+  - The envelope is braking in a straight line. At the whole pace a car is on the limit in the tightening right before
+    the first portal: when it brakes hard there at BRAKE, it slides off the road on the left (4.3 m from the middle of a
+    road 7 m wide) and is put back for the spectators at 41 m. Without braking it misses the portal.
+  - The envelope assumes a whole car on the pace's grip. Worn tyres, brakes that fade, damage and the aids off are not
+    in it.
+  - Where the road before already holds the car below the portal's speed, nothing is called, and a driver faster than
+    the pace there is not warned. The electric car from Mars to Titan is one case: the pace is 52 km/h there, and the
+    road past allows 61.
+
 ## The picture and the page
 
 - A portal is the gate's two posts and a beam, and between them a sheet (`src/render/portal.ts`, its shader in `gl.ts`)
@@ -66,7 +118,11 @@ world's sky in it; the way back through the first two with `?look=180` (from the
 as it comes out on Mars; the flash, stopped 0.08 s in; the finish and the result's table. At 1280×720: the first portal
 from 10 m, the home with its tile, the pause. As data: Retry back on Earth, V's answer, Restart from the pause.
 
-Not seen: a hand on it, with keys or a gamepad; the flash as it moves; the sound as the air changes; a missed portal in
+On 2026-12-16, in headless Chrome at 1280×720 and 390×844, the sign before the first portal: 200 m out at 95 km/h in
+frost, BRAKE at 60 m and 79 km/h, lime at 34 km/h. The car was placed by `?at` and given its speed by hand, with the
+autopilot driving. That was with the rule before the pace's rise was in it; the sign's look has not changed since.
+
+Not seen: the sign with a hand on it, with keys or a gamepad, and whether the user finds it in time; a hand on it, with keys or a gamepad; the flash as it moves; the sound as the air changes; a missed portal in
 the page (tested in Node); a real graphics card, on which all five stages are held at once (7198 geometries against
 1138 for one stage; the memory was not measured).
 

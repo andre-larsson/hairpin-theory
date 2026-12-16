@@ -49,6 +49,10 @@ warning, cold for what is too cold to give all it can.
 - In the lab, beside the stage's progress, its panel of what can be changed while driving (`Hud.live`; `testing.md`, The
   lab's panel while driving), on a plate of ink as the testing mode's: bare on the picture its words were lost over
   the start's arch. In a low or a narrow window its rows scroll to the one the keys are on. Away while paused.
+- Right, centred on the picture's height, from 400 m before a portal on a portal track (since 2026-12-16): its sign
+  (`Hud.portal`, `portalSign`; `portals.md`, The sign before a portal): "PORTAL · 180 M", the world past it and its
+  gravity, and the speed to be down to at the line in a ring, frost while the car is faster, lime once it is down to it,
+  hot with BRAKE when it must brake now. Put away while the brief is up, as the calls are. None in a replay.
 - Left, between the brief's place and the car's state, centred on the picture's height, from the count before GO on:
   the stage's progress, since
   2026-12-11, after a mockup the user gave (a vertical line from the start at the foot to the finish at the top,
