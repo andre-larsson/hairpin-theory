@@ -100,7 +100,7 @@ The 4090 held the refresh in every zone (forest 144, fields 143, village 144 FPS
 10770 frames; its worst frame is one refresh missed. At the refresh the run says only that the machine keeps up, not by
 how much. Chrome can be started without the refresh's cap (`--disable-gpu-vsync --disable-frame-rate-limit`, as far as
 is known here; not tried) to see more. The RTX 3060 of the same day, which showed 88 FPS on the frame meter in NORTH CUT
-(see The frame meter's figure above, not clean), has not run it yet. Not seen: Firefox's or Safari's names for the card.
+(at the head of this section, a figure that was not clean), has not run it yet. Not seen: Firefox's or Safari's names for the card.
 
 ## The steering chain (step 9)
 
