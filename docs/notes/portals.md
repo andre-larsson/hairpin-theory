@@ -36,7 +36,7 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
 ## The Moon's new road (2026-12-17)
 
 CRATER RIM was laid again for the Moon (`stages.md`), with a fast corner first, so a car may come onto it at 73.7 km/h (the
-Moon rover at 53, the Mars rover at 66).
+Mars rover at 66).
 
 - The Moon's part is 0.35 of it, where it was 0.2: at 0.2 it had become 69 s.
 - Earth's part is 0.52 of NORTH CUT, where it was 0.35. The old portal stood where a car speeds up out of a corner: it
@@ -47,7 +47,8 @@ Moon rover at 53, the Mars rover at 66).
   portal is told late. A rule that looked ahead there too was tried: it was either still too late or said BRAKE to a car
   that was holding its speed.
 - The autopilot at 0.9 has no reset in any car: the electric car 11 min 38 s (154, 146, 131, 146 and 122 s), the fan
-  car 10:16, the high-gravity car 11:31, the Titan rover 11:40, the Mars rover 12:02, the Moon rover 12:37.
+  car 10:16, the high-gravity car 11:31, the Titan rover 11:40, the Mars rover 12:02, the Moon rover
+  12:00 (with the power it has since later that day).
 
 The figures in the rest of this note are from before, with the Moon entered at 40 km/h.
 

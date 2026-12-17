@@ -2,7 +2,7 @@
 // it, where its ground changes, and its height along it, with the metres it climbs and descends. Numbers only;
 // src/ui/route.ts draws it.
 
-import { DS, type Road, type Surface } from '../sim/stage.ts';
+import { DS, splitShares, type Road, type Surface } from '../sim/stage.ts';
 
 export interface Route {
   /** The road's middle from the start line to the finish, seen from above with north (−z) up, fitted into a square
@@ -33,8 +33,6 @@ export interface Route {
  *  LACET_R), has about ten samples round its half turn, and the chord between two of them passes 0.2 m inside the
  *  road: less than a tenth of a pixel when a stage a kilometre across is drawn 20rem wide. Chosen. */
 export const ROUTE_STEP = 5;
-/** Where the race takes its splits, as shares of the way from the start line to the finish (race.ts: run). */
-export const SPLIT_SHARES: readonly number[] = [1 / 3, 2 / 3];
 /** The metres of height that the profile's full height stands for at the least: a road that rises less fills less
  *  of it, so a flat stage looks flat beside a hilly one. Above it the profile fills its height. Chosen: a little more
  *  than the open stages rise (16 to 23 m), less than the stages that climb (96 m and more). */
@@ -75,7 +73,7 @@ export function routeOf(road: Road, samples = Math.ceil((road.finishS - road.sta
   for (let i = Math.floor(startS / DS) + 1; i * DS < finishS; i++) climb(py[i]!);
   climb(at(py, finishS));
 
-  const splits = SPLIT_SHARES.map(share => startS + len * share);
+  const splits = splitShares(road.def).map(share => startS + len * share);
   const change = road.parts?.change;
   return {
     line, start: place(xs[0]!, zs[0]!), finish: place(xs[count - 1]!, zs[count - 1]!),
@@ -177,7 +175,7 @@ export function stripOf(road: Road, samples = STRIP_SAMPLES): Strip {
   const most = Math.max(...off.map(Math.abs)), across = Math.min(100 / length, most > 0 ? STRIP_WANDER / most : Infinity);
   const line = off.map((o, k): Point => [o * across, 100 - 100 * k / (n - 1)]);
   const strip: Strip = { line, splits: [], length };
-  strip.splits = SPLIT_SHARES.map(share => stripAt(strip, share));
+  strip.splits = splitShares(road.def).map(share => stripAt(strip, share));
   return strip;
 }
 

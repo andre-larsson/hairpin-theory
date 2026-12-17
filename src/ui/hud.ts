@@ -5,14 +5,14 @@
 // are here too, by the device that drives. No DOM here, so the tests can run it.
 
 import type { AidRow } from '../game/assists.ts';
-import type { Note, Road } from '../sim/stage.ts';
+import { splitShares, type Note, type Road } from '../sim/stage.ts';
 import type { Car, Options, Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
 import type { KeyHint, LiveRow, Preview } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
 import { portalAhead, type Ahead } from '../game/portals.ts';
-import { SPLIT_SHARES, stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
+import { stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
 import { damageText } from './damage.ts';
 import { heatOf } from './heat.ts';
 
@@ -200,7 +200,7 @@ function stripFor(road: Road, splits: boolean): Strip {
  *  splits on its way. */
 const along = (road: Road, progress: number, splits = true): Pick<Hud, 'progress' | 'ticks' | 'strip' | 'at' | 'distance'> => {
   const strip = stripFor(road, splits);
-  return { progress, ticks: splits ? SPLIT_SHARES : [], strip, at: stripAt(strip, progress), distance: distanceText(progress, strip.length) };
+  return { progress, ticks: splits ? splitShares(road.def) : [], strip, at: stripAt(strip, progress), distance: distanceText(progress, strip.length) };
 };
 
 /** The share of the way to its wear bars from which the most worn tread is shown (chosen: a gravel tyre has lost a

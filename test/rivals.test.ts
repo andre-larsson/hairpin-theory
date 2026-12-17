@@ -95,6 +95,10 @@ test('the standings at a split and at the finish, the gap to the rival ahead and
   assert.deepEqual(gapAt(rivals, 1, 9), { place: 1, of: 4, ahead: null, behind: { name: 'A', gap: 1 } });
   assert.deepEqual(gapAt(rivals, 2, 30), { place: 3, of: 4, ahead: { name: 'C', gap: 5 }, behind: null }, 'one who retired is behind, with no gap');
   assert.deepEqual(gapAt(rivals, 3, 31), { place: 2, of: 4, ahead: { name: 'A', gap: 1 }, behind: { name: 'C', gap: 5 } });
+  // a stage with more splits: the fourth is a split there, and the fifth place is the finish
+  const four = [{ name: 'A', splits: [10, 20, 30, 40], time: 50 }];
+  assert.deepEqual(gapAt(four, 4, 41), { place: 2, of: 2, ahead: { name: 'A', gap: 1 }, behind: null }); assert.deepEqual(gapAt(four, 5, 49), { place: 1, of: 2, ahead: null, behind: { name: 'A', gap: 1 } });
+  assert.deepEqual(standings(four, 35, 3).map(s => s.time), [30, 35]); assert.deepEqual(standings(four, 49).map(s => s.time), [49, 50]);
   const total = totalStandings([[['A', 30], ['B', 40]], [['A', 31], ['B', Infinity]]], 65);
   assert.deepEqual(total.map(s => [s.name, s.time]), [['A', 61], ['YOU', 65], ['B', Infinity]]);
   // a rally keeps each stage's rival times, and its standings add them up with the driver's lateness

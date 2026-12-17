@@ -5,7 +5,7 @@ samples?)`; `src/ui/route.ts` draws them, `drawRoute(el, route)`, as SVG; `src/r
 the class `route`. `test/route.test.ts` holds it to the stage's own road.
 
 What it shows: the road's middle from the start line to the finish, seen from above with north up and its shape
-kept, in frost; the start as a lime dot, the finish as a chequer of four squares; the two splits as ticks across the
+kept, in frost; the start as a lime dot, the finish as a chequer of four squares; the splits as ticks across the
 road, edged in ink so that they show where the road winds close; past a change of ground (`RoadDef.change`, from
 `Road.parts.change.s` on, as `groundAt` has it) the road in `--quiet`, on the map and on the profile. Under the map a
 scale bar of 1, 2 or 5 times a power of ten, at most a fifth of the map's width, and the road's height from the start
@@ -18,8 +18,9 @@ Its numbers:
   15.5 m round, has about ten round its half turn, and the chord between two passes 0.2 m inside the road. Measured:
   no road sample between the lines is more than 0.17 to 0.21 m from the line, on every course both ways and on three
   days' stages; the test holds it under 0.3 m. A 10 km stage has 2001 samples; `routeOf` takes a few milliseconds.
-- The splits are where the race takes them (`race.ts`: a third and two thirds of the way from the start line to the
-  finish), written again in `SPLIT_SHARES`: if the race changes, change it there too.
+- The splits are where the race takes them (`race.ts`: at even parts of the way from the start line to the
+  finish: thirds, or a stage's own `StageDef.splits`); `splitShares` in `stage.ts` gives them to the map, the strip and
+  the arches.
 - Climbed and descended: every rise and every fall of the road's middle between the lines, sample by sample (every
   2 m). So the road's small waves count: north-cut rises 23 m from its lowest to its highest point but climbs 78 m
   and descends 70; col-descent descends 719 m and climbs nothing.

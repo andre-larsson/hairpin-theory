@@ -1054,15 +1054,16 @@ const warmPack = (v: ElectricVehicle, coldest: number, share: number): Battery =
 const ROVER = { a: 1.15, b: 1.15, track: 0.915, R: 0.405, travel: 0.1 } as const;
 
 /** The Moon rover (AL of docs/PLAN.md, as the user chose on 2026-12-09 and 2026-12-14): a rally car made for the Moon,
- *  light and with less power, as the user thought it easier to hold there, where nothing makes it quicker in a corner. The
+ *  light, and since 2026-12-17 with more power for its mass than the electric car. The
  *  rovers' size, as heavy as the Roving Vehicle full (650 kg), and the electric car made for that mass and for the
- *  Moon's gravity (madeFor) with 0.7 of its power per tonne (chosen: the Roving Vehicle's 0.76 kW, for 13 km/h, is no
- *  rally car's; with all of it the autopilot was 2.3% quicker and the driver with keys as often off the road, so less
- *  power is the user's choice and not a measured gain); its wheels lighter for their size (chosen), and no aero kit,
+ *  Moon's gravity (madeFor) with 1.3 times its power per tonne (chosen: the Roving Vehicle's 0.76 kW, for 13 km/h, is no
+ *  rally car's. Until 2026-12-17 it had 0.7, as the user thought less easier to hold; on CRATER RIM's wide road the user
+ *  then found it too slow). Its pace's top speed is the electric car's there: withBuild takes it down by the cube root of
+ *  the power, as the air's drag would, and the Moon has no air; its wheels lighter for their size (chosen), and no aero kit,
  *  as there is no air for one. */
-const MOON_BUILT = madeFor(MOON, 650, 0.7, ROVER.R);
+const MOON_BUILT = madeFor(MOON, 650, 1.3, ROVER.R);
 export const MOON_ROVER: ElectricVehicle = {
-  ...MOON_BUILT, id: 'moon-rover', name: 'Moon rover', bare: true,
+  ...MOON_BUILT, paceTop: setUpFor(ELECTRIC, MOON.gravity).paceTop, id: 'moon-rover', name: 'Moon rover', bare: true,
   a: ROVER.a, b: ROVER.b, track: ROVER.track, wheelI: 1.1, setups: setupsUp(MOON_BUILT, 0, ROVER.travel),
 };
 

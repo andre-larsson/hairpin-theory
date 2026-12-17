@@ -29,6 +29,9 @@ export interface StageDef {
   road?: RoadDef;
   /** A road laid for another gravity than Earth's (see Laying). With none, it is laid with the numbers of every other road. */
   laying?: Laying;
+  /** How many splits the stage has, at even parts of its way (splitShares): 2 where it does not say. At most 4, as many
+   *  as have a banner (render/textures.ts). */
+  splits?: number;
   /** The stage driven the other way (otherWay): the road of the stage it reverses, turned. */
   reverse?: boolean;
   /** A sprint (sprintOf): the stage that it is the first part of. Its road is that stage's, with the finish sooner. */
@@ -632,7 +635,8 @@ export const LAND_STAGES: readonly StageDef[] = [
   { id: 'crater-rim', name: 'CRATER RIM', surface: 'gravel', label: 'GRAVEL', km: 5.2, seed: 435, hw: 3.8,
     relief: 6, A1: 6, L1: 900, A2: 1.6, L2: 260, climb: 0,
     sev: [0.1, 0.8, 1.8, 3, 3, 2.2, 1], straight: 120, crests: 0, trees: 0, birch: 0, rocks: 1.4,
-    form: { kind: 'crater', diameter: 2000, rim: 73, depth: 394, band: [0, 240] }, world: 'moon', laying: MOON_LAYING },
+    form: { kind: 'crater', diameter: 2000, rim: 73, depth: 394, band: [0, 240] }, world: 'moon', laying: MOON_LAYING,
+    splits: 4 },      // some 80 s apart, as NORTH CUT's are on Earth: with two they were 136 s apart
   { id: 'dune-corridor', name: 'DUNE CORRIDOR', surface: 'gravel', label: 'GRAVEL', km: 6, seed: 101, hw: 3.2,
     relief: 4, A1: 3, L1: 600, A2: 1.2, L2: 110, climb: 0,
     sev: [0.2, 0.5, 1.2, 2.4, 3, 3, 2.6], straight: 220, crests: 4, trees: 0, birch: 0, rocks: 0.4,
@@ -1103,6 +1107,9 @@ function hashRoad(st: Road): void {
   }
 }
 
+/** Where a stage's splits are, as shares of the way from its start line to its finish: at even parts of it. */
+export const splitShares = (def: StageDef): number[] => { const n = def.splits ?? 2; return Array.from({ length: n }, (_, k) => (k + 1) / (n + 1)); };
+
 /** A sprint is this share of its stage's length, to a tenth of a km, and is offered for a stage of at least `least` km
  *  that is not under a dome (those are short as they are). Chosen: a stage of three to five minutes becomes one of
  *  about one to two. */
@@ -1118,8 +1125,9 @@ export function sprintOf(def: StageDef): StageDef {
   if (def.reverse || !sprintable(def)) throw new RangeError(`${def.id} has no sprint`);
   const km = Math.round(def.km * (def.sprint ?? SPRINT.share) * 10) / 10, change = def.road?.change, at = change ? change.at * def.km / km : 0;
   const { change: _, ...road } = def.road ?? {};
+  const { splits: _s, ...one } = def;      // a third of the stage has two splits, as any other sprint
   return {
-    ...def, id: def.id + '-sprint', name: def.name + ' SPRINT', km, short: def,
+    ...one, id: def.id + '-sprint', name: def.name + ' SPRINT', km, short: def,
     ...(change ? at < 1 ? { road: { ...road, change: { ...change, at } } } : { road, label: def.label.split(' AND ')[0]! } : {}),
   };
 }

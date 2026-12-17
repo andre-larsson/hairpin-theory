@@ -62,11 +62,10 @@ until the user asks for more.
 
 ## Decisions for the user
 
-- To decide, once CRATER RIM has been driven (2026-12-17, `stages.md`, CRATER RIM for the Moon): a road laid for each other
+- To decide, now that the user has driven CRATER RIM ("good overall", 2026-12-17; `stages.md`, CRATER RIM for the Moon): a road laid for each other
   world (Titan's DUNE CORRIDOR again, a new one for Mars, one for LHS 1140 b for variety); and a dome as a setting over
   any track that fits under it, so that the combustion cars can drive a world's own road. A dome changes the air and not
-  the gravity; a whole stage needs one of 1.2 to 3.4 km radius, a sprint 0.7 to 1.2. Whether the Moon rover should be
-  faster: it is at its top pace for half of CRATER RIM.
+  the gravity; a whole stage needs one of 1.2 to 3.4 km radius, a sprint 0.7 to 1.2.
 - Chosen without the user on 2026-12-17, in CRATER RIM: five jumps of 25 to 40 m; a road of 10 m at most; the layout; calls
   that come earlier there; and WORLD LINE's Earth and Moon parts, longer, for a run of 11 min 38 s in place of 10:37.
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
@@ -134,7 +133,7 @@ until the user asks for more.
   - AL: a car made for one world is offered there alone, in its open air and under its domes, and not on a world of
     the driver's own nor in a rally with a stage elsewhere; each is the electric car made for its mass and its world,
     with its own size and power, its centre of mass as low as the electric car's (raised for the rovers' clearance,
-    they left the road more often). The Moon rover is 650 kg (the Roving Vehicle full) with 0.7 of the power per
+    they left the road more often). The Moon rover is 650 kg (the Roving Vehicle full) with 0.7 (since 2026-12-17 1.3) of the power per
     tonne, carries no aero kit and has no exhaust. To decide: with all the power per tonne it was 1.2% slower than the
     electric car, not 3.5%, and no harder to hold; less power is kept, as the user chose it on 2026-12-09. The Mars
     rover is 900 kg with the electric car's pack (one kept warm did not make it quicker there, and the driver with
@@ -174,8 +173,7 @@ until the user asks for more.
 
 ## Still to test
 
-- CRATER RIM as laid for the Moon, by hand: the speed, the jumps and their landings, the calls' timing; and the first portal of
-  WORLD LINE, at its new place.
+- The Moon rover with more power, and the first portal of WORLD LINE at its new place.
 - To judge in play: the HUD (1), the steering chain with a gamepad (9), the rumble on a real gamepad (B), the aids'
   levels (C), anti-lag by ear (D).
 - A weak graphics card (the RTX 4090 is the easiest case).
@@ -209,6 +207,8 @@ What was found and measured in each is in the note named.
 
 The user found the corners too tight for worlds with a low gravity. CRATER RIM has wide corners that turn less and five long
 jumps: the electric car is below 40 km/h for 24% of it, where it was 94% (`stages.md`, CRATER RIM for the Moon).
+After driving it the user asked for splits closer together (four, 82 s apart) and a quicker Moon rover (1.3 times the electric
+car's power per tonne: 411 s on it, where it took 450 and the electric car takes 409).
 
 ### The setup's preview, asked for on 2026-12-17 [look]
 

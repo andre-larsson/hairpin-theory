@@ -110,7 +110,10 @@ export interface BestTimes {
 // No other car drives otherwise.
 // v39: CRATER RIM is laid for the Moon's gravity (2026-12-17, as the user asked: stage.ts, Laying), another road under the
 // same name. No other course drives otherwise.
-export const BEST_VERSION = 'v39';
+// v40: the Moon rover has 1.3 times the electric car's power per tonne and not 0.7, and its pace's top speed is that car's
+// (2026-12-17, as the user asked: vehicle.ts, MOON_ROVER): it is 2% to 9% quicker. No other car drives otherwise; CRATER RIM
+// has four splits.
+export const BEST_VERSION = 'v40';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

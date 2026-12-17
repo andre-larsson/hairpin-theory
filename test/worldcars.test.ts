@@ -35,11 +35,12 @@ test('a world\'s car is offered on its world alone, in its open air and under it
   assert.ok(WORLD_CARS.every(v => !rally.cars.includes(v)) && rally.base !== MOON_ROVER);
 });
 
-test('the Moon rover: the Lunar Roving Vehicle\'s size and wheels, as heavy as it full, built for the Moon, with 0.7 of the power per tonne', () => {
+test('the Moon rover: the Lunar Roving Vehicle\'s size and wheels, as heavy as it full, built for the Moon, with 1.3 times the electric car\'s power per tonne', () => {
   const v = MOON_ROVER, e = setUpFor(ELECTRIC, MOON.gravity);
   assert.equal(v.home, MOON.id); assert.equal(v.setupGravity, MOON.gravity);
   assert.equal(v.mass, 650); assert.ok(Math.abs(v.a + v.b - 2.3) < 1e-12); assert.ok(Math.abs(2 * v.track - 1.83) < 1e-12); assert.equal(2 * v.R, 0.81);
-  assert.ok(Math.abs(power(v) / v.mass - 0.7 * power(e) / e.mass) < 1e-9, 'power per tonne');
+  assert.ok(Math.abs(power(v) / v.mass - 1.3 * power(e) / e.mass) < 1e-9, 'power per tonne');
+  assert.equal(v.paceTop, e.paceTop, 'with no air, less power does not lower its top speed');
   // geared to the speeds the electric car reaches there, on its bigger wheels
   assert.ok(Math.abs(limitSpeed(v) - limitSpeed(e)) < 1e-9);
   // no aero kit: the Moon has no air for it, and the choice fits none

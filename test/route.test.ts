@@ -114,7 +114,7 @@ test('the profile is the road\'s height, fitted into 0 to 1, and its rise the me
   });
 });
 
-test('the splits are where the race takes them, a third and two thirds of the way, in order along the line', () => {
+test('the splits are where the race takes them, at even parts of the way, in order along the line', () => {
   each((name, st) => {
     const r = routeOf(st), n = r.line.length / 2, along: number[] = [];
     let total = 0;
@@ -136,10 +136,12 @@ test('the splits are where the race takes them, a third and two thirds of the wa
       assert.ok(found >= 0, `${name}: split ${i + 1} is on the line`);
       along.push(found / total);
     }
-    // race.ts takes split n when the car is n/3 of the way from the start line to the finish, for n = 1 and 2
-    assert.equal(along.length, 2, name);
-    assert.ok(along[0]! < along[1]!, name);
-    along.forEach((a, i) => assert.ok(Math.abs(a - (i + 1) / 3) < 0.003, `${name}: split ${i + 1} at ${a}`));
+    // race.ts takes split n when the car is n/3 of the way from the start line to the finish, for n = 1 and 2; on the
+    // crater rim n/5, for n = 1 to 4
+    const parts = name.startsWith('crater-rim') ? 5 : 3;
+    assert.equal(along.length, parts - 1, name);
+    assert.ok(along.every((a, i) => !i || a > along[i - 1]!), name);
+    along.forEach((a, i) => assert.ok(Math.abs(a - (i + 1) / parts) < 0.003, `${name}: split ${i + 1} at ${a}`));
   });
 });
 
@@ -203,7 +205,7 @@ test('the drawing: the road within a map 100 wide, as tall as the route or a fif
 const madeRoad = (n: number, x: (i: number) => number, z: (i: number) => number): Road => {
   const px = Float32Array.from({ length: n }, (_, i) => x(i)), pz = Float32Array.from({ length: n }, (_, i) => z(i));
   const tx = px.map((_, i) => (px[Math.min(i + 1, n - 1)]! - px[Math.max(i - 1, 0)]!)), tz = pz.map((_, i) => (pz[Math.min(i + 1, n - 1)]! - pz[Math.max(i - 1, 0)]!));
-  return { n, startS: 0, finishS: (n - 1) * DS, px, py: new Float32Array(n), pz, tx, tz } as unknown as Road;
+  return { def: {}, n, startS: 0, finishS: (n - 1) * DS, px, py: new Float32Array(n), pz, tx, tz } as unknown as Road;
 };
 
 test('the strip runs up from the start line at its foot to the finish at its top, evenly along the road, both ends on its middle', () => {
@@ -213,8 +215,8 @@ test('the strip runs up from the start line at its foot to the finish at its top
     strip.line.forEach(([, y], k) => assert.ok(Math.abs(y - (100 - 100 * k / (n - 1))) < 1e-9, `${name}: sample ${k} at ${y}`));
     assert.ok(Math.abs(strip.line[0]![0]) < 1e-3 && Math.abs(strip.line[n - 1]![0]) < 1e-3, `${name}: the ends on the middle`);
     assert.ok(strip.line.every(([x]) => Math.abs(x) <= STRIP_WANDER + 1e-9), `${name}: within the wander`);
-    // the splits a third and two thirds of the way up (race.ts), and a place at a share of the way at that height
-    assert.deepEqual(strip.splits.map(p => +p[1].toFixed(9)), [+(200 / 3).toFixed(9), +(100 / 3).toFixed(9)], name);
+    // the splits a third and two thirds of the way up (race.ts), or every fifth, and a place at a share of the way at that height
+    assert.deepEqual(strip.splits.map(p => +p[1].toFixed(9)), name.startsWith('crater-rim') ? [80, 60, 40, 20] : [+(200 / 3).toFixed(9), +(100 / 3).toFixed(9)], name);
     assert.ok(dist(stripAt(strip, 0), strip.line[0]!) < 1e-9 && dist(stripAt(strip, 1), strip.line[n - 1]!) < 1e-9, `${name}: the ends`);
     for (const share of [0.001, 0.25, 0.5, 0.77, 0.999]) assert.ok(Math.abs(stripAt(strip, share)[1] - 100 * (1 - share)) < 1e-9, `${name}: at ${share}`);
   });

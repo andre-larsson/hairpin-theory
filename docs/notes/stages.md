@@ -331,9 +331,12 @@ nor is a dome over any track: the user drives this one first.
 
 - Measured with `tools/drive.ts`, both ways: the autopilot has no reset and no damage in any of the three cars. The
   driver with keys has none forward and 2 the other way in the electric and the fan car (damage to 0.37), and none in
-  the Moon rover; it had none on the old road. For scale, over four skills both ways the electric car with keys had 30
+  the Moon rover as it was then; it had none on the old road. For scale, over four skills both ways the electric car with keys had 30
   resets on NORTH CUT on Earth, and here the electric car and the rover together 6 in twice as many runs.
-- The Moon rover gains least: its pace ends at 53 km/h, and it is at that for half of the stage (450 s; it was 676).
+- The user drove it on 2026-12-17: "good overall", but the splits too far from each other and the Moon rover a bit too slow.
+  So it has four splits, some 82 s apart at the autopilot's 0.9, where the two were 136 s apart (NORTH CUT's are 98 s on
+  Earth); its sprint keeps two. The rover has more power (`cars-and-worlds.md`): 411 s, where it was 450 s and 676 s on
+  the old road, and the driver with keys has no reset in it forward and one the other way.
 - The step in the land past the ribbon's edge is a little higher on so wide a road: 0.10 m in the median and 0.26 m at the
   95th percentile (0.08 and 0.23 before). `SUNK_MOST` in `stage-mesh.ts` keeps it from being 0.31 (and where the road
   is widest, 0.28 and not 0.37).
@@ -343,7 +346,7 @@ nor is a dome over any track: the user drives this one first.
   the finishes off them, the share under 40 km/h and the five flights in every car both ways, and the calls before the
   braking. With the calls as on other roads, or the jumps at the old speed, it failed.
 - Seen in headless Chrome at 1280×720, in the electric car: the start, the way to the first jump with JUMP called, 2.3
-  km along, and from the bonnet at 3.7 km. Not driven by a person yet, and no jump was looked at in the air.
+  km along, and from the bonnet at 3.7 km. No jump was looked at in the air.
 
 ## Sprints
 
@@ -808,12 +811,13 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
 ## The splits' arches
 
 As the user asked on 2026-12-14 ("add checkpoint markers to track"): an arch over the road where the race takes each
-of its two splits, a third and two thirds of the way from the start line to the finish (`race.ts`: `run`), so the
+of its two splits, a third and two thirds of the way from the start line to the finish (`race.ts`: `run`; since 2026-12-17 a stage may
+have more, `StageDef.splits`: CRATER RIM four), so the
 driver sees a split coming. `buildArchMesh` in `render/stage-mesh.ts` (`splitsOf` gives where, from
-`game/route.ts`: `SPLIT_SHARES`, as the HUD's ticks and the route's): a tube of lime cloth blown up, 0.45 m thick
+`splitShares` in `stage.ts`, as the HUD's ticks and the route's): a tube of lime cloth blown up, 0.45 m thick
 (`ARCH_TUBE`), its legs 1.2 m beyond the road's edges (`ARCH_OUT`) on the ground and 0.3 m into it, round at the
 corners (1.6 m), the middle of its top 5.4 m over the higher of its feet and the road (`ARCH_HIGH`); and on its top
-a banner 4.8 by 1.2 m on each face, SPLIT 1 or SPLIT 2 in the start's lime on slate (a texture layer of its own,
+a banner 4.8 by 1.2 m on each face, SPLIT 1 to SPLIT 4 in the start's lime on slate (a texture layer of its own,
 `L.SPLITS`). Every number and colour is chosen.
 
 - It is air in cloth, so it stops nothing, as the snow poles do: it is in the picture and not in the stage, so no

@@ -2,9 +2,8 @@
 // so the tests build them in Node and hold them to the digests in the reference.
 
 import { clamp, lerp, noise1, noise2, smooth, vadd, type Vec3 } from '../sim/util.ts';
-import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, projectStage, ribbonProfile, roadAt, sideRoadEdge, softZones, TOPS, type Gate, type Ground, type Projection, type Stage, type Surface } from '../sim/stage.ts';
+import { DS, FIELD_EDGE, LINE_HALF, RIB, ZONE_KINDS, gridH, groundAt, projectStage, ribbonProfile, roadAt, sideRoadEdge, softZones, splitShares, TOPS, type Gate, type Ground, type Projection, type Stage, type Surface } from '../sim/stage.ts';
 import { CHUNK, GRID } from '../sim/world.ts';
-import { SPLIT_SHARES } from '../game/route.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { L, themeOf } from './theme.ts';
 
@@ -277,7 +276,7 @@ export function buildGateMesh(st: Stage, portals: readonly Gate['kind'][] = []):
 }
 
 /** The splits' arches, as the user asked on 2026-12-14 ("add checkpoint markers to track"): an arch of cloth blown up
- *  over the road where the race takes each split (race.ts: run; game/route.ts: SPLIT_SHARES), its legs ARCH_OUT m
+ *  over the road where the race takes each split (race.ts: run; sim/stage.ts: splitShares), its legs ARCH_OUT m
  *  beyond the road's edges, ARCH_HIGH m from the higher of its feet and the road to the middle of its top, of a tube
  *  ARCH_TUBE m thick, round at the corners; and a banner on its top that says which split it is, to a car that comes
  *  either way. Air in cloth, so it stops nothing, as the snow poles do (sim/world.ts: roadside): the picture has it and
@@ -297,7 +296,7 @@ const SIGN_COL: Vec3 = [0.55, 0.57, 0.6];
 /** The arch's cloth: the game's lime, as the start's banner has it. */
 const ARCH_COL: Vec3 = [0.62, 0.74, 0.2];
 /** Where the race takes its splits, m along the stage: none on open ground. */
-export const splitsOf = (st: Stage): number[] => st.open !== undefined ? [] : SPLIT_SHARES.map(f => st.startS + (st.finishS - st.startS) * f);
+export const splitsOf = (st: Stage): number[] => st.open !== undefined ? [] : splitShares(st.def).map(f => st.startS + (st.finishS - st.startS) * f);
 
 export function buildArchMesh(st: Stage, airless = false): MeshData {
   const mb = new MeshB(2048), tmp = {} as Ground, SIDES = 10;

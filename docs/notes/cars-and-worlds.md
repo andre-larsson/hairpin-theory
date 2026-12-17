@@ -259,6 +259,14 @@ to the springs' stops (chosen). Their centre of mass is as low as the electric c
 the driver with keys left the road 3 times on the Moon where it now leaves it once, and on Mars, with a pack kept warm
 too, 13 times where with the warm pack alone it left it twice.
 
+Since 2026-12-17 the Moon rover has 1.3 times the electric car's power per tonne and not 0.7: the user found it a bit too
+slow on CRATER RIM as laid for the Moon (`stages.md`). Two things held it: the power, and its pace's top speed of 53
+km/h, which `withBuild` lowers by the cube root of the power, as the air's drag would; the Moon has no air, so it is now
+the electric car's there, 76. The autopilot on CRATER RIM: 450 s before, 425 with the top speed alone, 414 with the power
+per tonne of the electric car too, 411 with 1.3 times it and 409 with 1.6, where the electric car takes 409: past that the
+grip sets the pace. Its pack goes with its power, 5.2 kWh for 3.8, and its mass stays 650 kg. On the other courses it is 2 to 3% quicker. Over every course on the Moon both ways the autopilot has no reset and
+no damage in it; the driver with keys 2 resets in all, the electric car 8. What follows is the rover until then.
+
 The Moon rover (`MOON_ROVER`): light and with less power, as the user chose on 2026-12-09 ("Less power makes a car
 easier to hold, not quicker in a corner": the plan). As heavy as the Roving Vehicle full, 650 kg. Chosen: its power
 per tonne 0.7 of the electric car's set up for the Moon (5.0 kW; the Roving Vehicle's 0.76 kW is no rally car's), its
@@ -366,7 +374,7 @@ the power 1.5 and left its 40 kWh pack and its mass as on Earth: on Titan 11.2 k
   by the same reference speeds, left the road far more with more power: on Earth 2, 31 and 43 times in eight stages
   at 1, 2 and 4 times the electric car's power, on Titan 3, 13 and 22.
 - **The cars made for one world** keep the masses chosen for them, and their packs are sized by the rule for their
-  power (`madeFor`): the Moon rover 3.8 kWh, the Mars rover 12.4, the Titan rover 5.5; the high-gravity car keeps the
+  power (`madeFor`): the Moon rover 3.8 kWh (5.2 since it has more power, later on 2026-12-17), the Mars rover 12.4, the Titan rover 5.5; the high-gravity car keeps the
   60 kWh chosen for it (the rule would give 79). They drive as before to 0.05%. The Titan rover was 2.6% quicker than
   the electric car on Titan; now they are within 0.2% of each other. The setting moves them from there as it moves the
   electric car: at home a step is the share of their own power and pack.

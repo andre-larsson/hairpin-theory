@@ -7,7 +7,7 @@
 import type { Environment } from '../sim/environment.ts';
 import { buildPace, type Pace, type Through } from '../sim/pace.ts';
 import { autoDrive, carFans, carShift, carStep, carryCar, engineRuns, makeCar, placeCar, type Car, type CarEvent, type Input, type Kept, type Options } from '../sim/physics.ts';
-import { DS, roadAt, type Note, type Stage } from '../sim/stage.ts';
+import { DS, roadAt, splitShares, type Note, type Stage } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
 import type { Vehicle } from '../sim/vehicle.ts';
 import { rivalRuns, type RivalRun } from './rivals.ts';
@@ -32,7 +32,7 @@ export type RaceEvent =
   | { type: 'count'; n: number }                          // 3, 2, 1
   | { type: 'go' }
   | { type: 'note'; note: Note }                          // the co-driver calls it
-  | { type: 'split'; index: number; time: number }        // index 1 or 2; the time has the penalties in it
+  | { type: 'split'; index: number; time: number }        // index from 1; the time has the penalties in it
   | { type: 'reset'; why: ResetReason }
   | { type: 'finish'; time: number }
   /** Through a portal (portals.ts): the time there, and whether the car went past it and not through it. */
@@ -157,7 +157,8 @@ export const raceProgress = (r: Race): number => (r.car.s - r.st.startS) / (r.st
  *  crossed in this run, so none is said; their times are NaN. A portal track's stage has none on its way. */
 export function passSplits(r: Race): void {
   if (r.leg) return;
-  while (r.splits.length < 2 && raceProgress(r) >= (r.splits.length + 1) / 3) r.splits.push(NaN);
+  const at = splitShares(r.st.def);
+  while (r.splits.length < at.length && raceProgress(r) >= at[r.splits.length]!) r.splits.push(NaN);
 }
 
 /** What the car said in the tick just stepped, and a bang in its exhaust. */
@@ -199,9 +200,9 @@ export function raceFans(r: Race): boolean {
   return carFans(r.car);
 }
 
-/** The rivals' times and the driver's, fastest first, at split `at` (1 or 2) or at the finish (3). */
-export function standings(rivals: readonly RivalRun[], time: number, at = 3): Standing[] {
-  return rivals.map((x): Standing => ({ name: x.name, time: at < 3 ? x.splits[at - 1]! : x.time, you: false })).concat([{ name: 'YOU', time, you: true }]).sort((a, b) => a.time - b.time);
+/** The rivals' times and the driver's, fastest first, at split `at` (from 1) or, past the last of them, at the finish. */
+export function standings(rivals: readonly RivalRun[], time: number, at = Infinity): Standing[] {
+  return rivals.map((x): Standing => ({ name: x.name, time: x.splits[at - 1] ?? x.time, you: false })).concat([{ name: 'YOU', time, you: true }]).sort((a, b) => a.time - b.time);
 }
 
 /** One tick of the race. `input` is what the driver does; in the countdown only the throttle is taken, and after
@@ -240,8 +241,8 @@ function run(r: Race, input: Input, dt: number): void {
   while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
   // splits
-  const len = st.finishS - st.startS, frac = (car.s - st.startS) / len;
-  if (!r.leg && r.splits.length < 2 && frac >= (r.splits.length + 1) / 3) {
+  const len = st.finishS - st.startS, frac = (car.s - st.startS) / len, next = r.splits.length, count = st.def.splits ?? 2;
+  if (!r.leg && next < count && frac >= (next + 1) / (count + 1)) {
     const t = r.time + r.penalty;
     r.splits.push(t); r.events.push({ type: 'split', index: r.splits.length, time: t });
   }

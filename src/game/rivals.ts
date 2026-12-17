@@ -78,7 +78,7 @@ function streamOf(st: Stage, env: Environment, name: string): () => number {
 /** The rivals' runs of a stage, by the pace of the car they drive (the driver's own, without the tyres and the spare
  *  wheels a rally fits). `scale` is the share of Earth's speeds that the world's gravity gives. */
 export function rivalRuns(st: Stage, pace: Pace, env: Environment, scale: number, rivals: readonly Rival[] = RIVALS): RivalRun[] {
-  const len = st.finishS - st.startS, at = [st.startS + len / 3, st.startS + len * 2 / 3, st.finishS];
+  const len = st.finishS - st.startS, count = st.def.splits ?? 2, at = [...Array.from({ length: count }, (_, k) => st.startS + len * (k + 1) / (count + 1)), st.finishS];
   const base = at.map(s => paceTime(pace, st, s)), km = len / 1000;
   // the surface: the stage's on its land, and past a change of surface the other's, by length
   const change = st.parts?.change, past = change ? Math.max(0, Math.min(1, (st.finishS - change.s) / len)) : 0;
@@ -92,16 +92,16 @@ export function rivalRuns(st: Stage, pace: Pace, env: Environment, scale: number
     const mistakes = Array.from({ length: n }, () => ({ s: st.startS + R() * len, cost: (MISTAKE[0] + R() * (MISTAKE[1] - MISTAKE[0])) / scale, out: R() < RETIRE }));
     const outAt = Math.min(...mistakes.filter(m => m.out).map(m => m.s));
     const times = at.map((s, k) => s >= outAt ? Infinity : base[k]! * factor + mistakes.filter(m => m.s < s).reduce((t, m) => t + m.cost, 0));
-    return { name: r.name, splits: times.slice(0, 2), time: times[2]! };
+    return { name: r.name, splits: times.slice(0, count), time: times[count]! };
   });
 }
 
-/** Where a time stands among the rivals' at split `at` (1 or 2) or at the finish (3): its place, out of how many, and
+/** Where a time stands among the rivals' at split `at` (from 1) or, past the last of them, at the finish: its place, out of how many, and
  *  the rival just ahead of it and just behind it with the gap to each, s (none ahead in first place, none behind in
  *  last; a rival who retired before that point is behind everyone, with no gap). */
 export interface Gap { place: number; of: number; ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null }
 export function gapAt(rivals: readonly RivalRun[], at: number, time: number): Gap {
-  const times = rivals.map(r => ({ name: r.name, time: at < 3 ? r.splits[at - 1]! : r.time })).sort((a, b) => a.time - b.time);
+  const times = rivals.map(r => ({ name: r.name, time: r.splits[at - 1] ?? r.time })).sort((a, b) => a.time - b.time);
   const before = times.filter(r => r.time <= time), after = times.filter(r => r.time > time && Number.isFinite(r.time));
   const a = before[before.length - 1], b = after[0];
   return { place: before.length + 1, of: rivals.length + 1, ahead: a ? { name: a.name, gap: time - a.time } : null, behind: b ? { name: b.name, gap: b.time - time } : null };

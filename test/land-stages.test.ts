@@ -9,6 +9,7 @@ import { DS, LAND_STAGES, buildStage, formHeight, otherWay, sprintOf, type Corne
 import { ELECTRIC, FAN_CAR, MOON_ROVER, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { buildFarLand } from '../src/render/far-land.ts';
+import { splitsOf } from '../src/render/stage-mesh.ts';
 import { autopilot, keysDriver, runRace } from './support.ts';
 
 const [RIM, DUNES] = LAND_STAGES as [typeof LAND_STAGES[0], typeof LAND_STAGES[0]];
@@ -167,4 +168,17 @@ test('its corners are called before a car at the pace must brake for them, by a 
     braked++; assert.ok(t > 1, `${n.text} at ${n.s.toFixed(0)} m: ${t.toFixed(1)} s`);
   }
   assert.ok(braked >= 8, `${braked} corners braked for`);
+});
+
+test('it has four splits, at every fifth of the way and less than 100 s apart, with a sign at each; its sprint has two', () => {
+  const v = setUpFor(ELECTRIC, MOON.gravity), at = (st: ReturnType<typeof generateStage>, parts: number): number[] => Array.from({ length: parts - 1 }, (_, k) => st.startS + (st.finishS - st.startS) * (k + 1) / parts);
+  for (const [def, parts] of [[RIM, 5], [otherWay(RIM), 5], [sprintOf(RIM), 3]] as const) {
+    const st = generateStage(def, MOON.land), race = createRace(st, v, MOON, { aids: true, auto: true }), drive = autopilot(0.9), where: number[] = [];
+    runRace(race, q => { while (where.length < race.splits.length) where.push(race.car.s); return drive(q); });
+    const want = at(st, parts), times = [0, ...race.result!.splits, race.result!.time];
+    assert.equal(where.length, parts - 1, def.id); where.forEach((s, k) => assert.ok(s >= want[k]! && s < want[k]! + 1, `${def.id}: split ${k + 1} at ${s}, not ${want[k]}`));
+    splitsOf(st).forEach((s, k) => assert.ok(Math.abs(s - want[k]!) < 1e-6)); assert.equal(splitsOf(st).length, parts - 1);
+    times.slice(1).forEach((t, k) => assert.ok(t - times[k]! < 100, `${def.id}: ${(t - times[k]!).toFixed(0)} s to split ${k + 1}`));
+    for (const r of race.rivals) assert.ok(r.splits.length === parts - 1 && r.splits.every((t, k) => !k || t >= r.splits[k - 1]!) && r.time >= r.splits.at(-1)!, r.name);
+  }
 });
