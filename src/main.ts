@@ -664,7 +664,7 @@ function boot(query: URLSearchParams): void {
   };
   // The lab's panel: everything that its pause changes, and the aids, changed while the car drives (menu.ts: liveRows).
   // Its state is a menu's on the run's choice, so that a preset and a setup of the driver's own are kept as they step.
-  let live: MenuState | null = null, liveShown = true, liveFrom: MenuState | null = null, liveList: LiveRow[] = [], liveFigures: Preview | null = null, figuresFrom: Choice | null = null;
+  let live: MenuState | null = null, liveShown = true, liveFrom: MenuState | null = null, liveList: LiveRow[] = [], livePreview: Preview | null = null, previewFrom: Choice | null = null;
   const liveNow = (): MenuState => {
     if (!live || !sameChoice(live.choice, run.choice)) live = { ...openMenu(run.choice, true, false, prefs), focus: live?.focus ?? '' };
     else if (live.prefs !== prefs) live = { ...live, prefs };
@@ -678,9 +678,9 @@ function boot(query: URLSearchParams): void {
   };
   /** Beside the panel, the setup's preview of the car as it drives (menu.ts: previewOf), made again only as the run's
    *  choice changes. */
-  const liveNowFigures = (): Preview => {
-    if (run.choice !== figuresFrom || !liveFigures) { figuresFrom = run.choice; liveFigures = previewOf(run); }
-    return liveFigures;
+  const liveNowPreview = (): Preview => {
+    if (run.choice !== previewFrom || !livePreview) { previewFrom = run.choice; livePreview = previewOf(run); }
+    return livePreview;
   };
   const liveKey = (code: string): boolean => {
     if (code === 'Tab') { liveShown = !liveShown; return true; }
@@ -1034,7 +1034,7 @@ function boot(query: URLSearchParams): void {
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage(), !portals)) : warning);
         const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',
-          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), figures: liveNowFigures() } : null));
+          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;

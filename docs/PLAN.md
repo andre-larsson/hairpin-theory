@@ -72,8 +72,10 @@ until the user asks for more.
   - The air's figures at 100 km/h on Earth, and elsewhere at the speed of the same corner (41 km/h on the Moon).
   - Against Stock, as a difference, and not against the setup as the screen opened or the recommendation.
   - Where it stands: between the rows and the card, over the middle of the car behind the menu; over the card at 4:3;
-    under the rows on a phone. Beside the lab's panel, on the right under the clock; not there on a phone, nor in the
-    testing mode, whose panel stands there.
+    under the rows on a phone. Beside the lab's panel, on the right under the clock; not there on a phone or a window
+    under 520 px high, nor in the testing mode, whose panel stands there.
+  - A lesson of the setup against its setting as built (Stock gearing, the kit at Medium), not against the lesson's
+    start, so that its start is lit as it opens.
 - Chosen without the user on 2026-12-17, in the motors and the battery (`cars-and-worlds.md`, The motors and the
   battery as a setting); each can be changed:
   - The steps (a quarter to four times the power), the pack with the power's square root, 2.3 kW/kg and 160 Wh/kg.

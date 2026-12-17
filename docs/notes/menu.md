@@ -702,19 +702,22 @@ flash. The rows are those of the car and the world, never of a setting, so none 
 The pause's setup, in practice and in the lab, is the same screen and has it too.
 
 Since 2026-12-17, as the user asked next ("add it to the labs panel and setup lessons as well"), it is in two places
-more, drawn by the same table (`src/ui/figures.ts`), which flashes a row that changed in both:
+more, drawn by the same table (`src/ui/preview.ts`), which flashes a row that changed in both:
 
 - The lab's panel while driving (`testing.md`, The lab's panel while driving): beside it, on the right under the
   clock, on a plate of ink as the panel's, THE CAR as it drives against the Stock preset (`previewOf` in `menu.ts`,
-  `Hud.live.figures`), made again only as the run's choice changes. A step on the panel moves it at once, and the
+  `Hud.live.preview`), made again only as the run's choice changes. A step on the panel moves it at once, and the
   lab's switches too: with Aerodynamics off the downforce and the drag are None, as the run has none. Its labels are in
   the HUD's capitals and its figures keep their case, so that "kN·s/m" is right. Tab puts it away with the panel. On
-  a phone (under 700 px) there is no room beside the panel, and none is drawn; in the testing mode (T) its panel
-  stands in the same place and the preview gives way to it.
+  a phone (under 700 px) there is no room beside the panel, and none is drawn, nor on a window under 520 px high, where
+  the fan car's twenty rows were cut under the clock (at 844×390) and a row that changed would flash unseen; in the
+  testing mode (T) its panel stands in the same place and the preview gives way to it.
 - A lesson of the setup's screen, THE GEARING and THE WING (`lessonPreview`): the lesson's car on its world and track
   with its one setting as set there, against the same car with that setting as built (Stock gearing; the aero kit at
   Medium). As the lesson opens, its start (the shortest gearing; no kit on Titan) is lit against stock. The rest of a
-  lesson's car is as built, and its anti-lag is the lesson's, so it has no row. The other lessons have none.
+  lesson's car is as built, and its anti-lag is the lesson's, so it has no row. The other lessons have none. Where the
+  preview stands over the card (4:3) and on a phone, a lesson's card, its task, comes first and the figures under it:
+  over it, they pushed the task out of sight.
 
 Tests: `test/preview.test.ts` holds, for each lesson, that a lesson of the setup has the preview and another none, that
 it is lit at the lesson's start and unlit at stock, that its setting's row moves it and no other row does, and the
@@ -723,7 +726,9 @@ the lab's panel, that stepping its springs marks the springs and the front dampe
 switched off the downforce is None. The smoke steps the gearing on the lab's panel as the car drives and checks that
 Geared for is marked with its difference. Seen in headless Chrome at 1280×720: the lab on the strip in the
 rear-wheel-drive car, the ride height a step up and its row flashing (48 cm up, +2); THE GEARING at Shorter (Geared for
-206 km/h, −13) and THE WING on Titan stepped to Medium, stock, its air's rows flashing and none lit.
+206 km/h, −13) and THE WING on Titan stepped to Medium, stock, its air's rows flashing and none lit; THE WING at
+1024×768 and 390×844, its card over the figures; the lab in the fan car on Titan at 720×540, the two plates side by side
+and whole, and at 390×844 the panel alone; with the testing mode at 1280×720, its panel in the preview's place.
 
 The figures, each read from the car as the run makes it (`resolve`, so with the fans' force held to the air and the
 lab's parts off):

@@ -5,12 +5,12 @@
 
 import type { PreviewRow } from '../game/preview.ts';
 
-export interface Figures {
+export interface PreviewRows {
   /** Draws the rows, or empties the table with none. `fresh`: another screen, whose rows do not flash. */
   show(rows: readonly PreviewRow[] | null, fresh?: boolean): void;
 }
 
-export function createFigures(table: HTMLTableElement): Figures {
+export function createPreviewRows(table: HTMLTableElement): PreviewRows {
   let shown: readonly PreviewRow[] | null = null;
   const rowOf = (r: PreviewRow): HTMLTableRowElement => {
     const tr = document.createElement('tr');

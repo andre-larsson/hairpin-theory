@@ -124,7 +124,7 @@ export function portalSign(a: Ahead | null): PortalSign | null {
 }
 
 /** The lab's panel: its rows, its keys, and beside it the setup's preview of the car as it drives (menu.ts: previewOf). */
-export interface Live { rows: readonly LiveRow[]; hint: string; figures: Preview | null }
+export interface Live { rows: readonly LiveRow[]; hint: string; preview: Preview | null }
 
 /** The rev counter: the revs as a share of the dial, the redline's place on it (none in the electric car, whose motors
  *  give nothing more at their top speed and need no line), the ticks, each a thousand revs (two thousand on a dial past

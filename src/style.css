@@ -87,18 +87,19 @@ main.brief #hud .calls { visibility: hidden; }
 /* beside the lab's panel, on the right under the clock: the setup's preview of the car as it drives (menu.md, The setup's
    preview), on the same plate; its figures keep their case, so that their units are right. On a phone there is no room
    for it beside the panel. */
-#hud .figures { position: absolute; right: 2rem; top: 4.5rem; max-height: calc(100% - 13rem); overflow: hidden; padding: 0.6rem 0.9rem; background: color-mix(in srgb, var(--ink) 72%, transparent); }
-#hud .figures i { display: block; margin-bottom: 0.3rem; font-size: 0.75rem; font-style: normal; font-weight: 600; letter-spacing: 0.08em; color: var(--quiet); }
-#hud .figures .table { border-collapse: collapse; font-size: 0.85rem; text-transform: none; }
-#hud .figures :is(td, th) { padding: 0.08rem 0 0.08rem 0.9rem; white-space: nowrap; text-align: right; font-weight: inherit; }
-#hud .figures :is(td, th):first-child { padding-left: 0; text-align: left; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-#hud .figures tr.head th { font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
-#hud .figures tr.mark td { color: var(--lime); }
-#hud .figures tr.moved td { animation: moved 1.2s ease-out; }
-@media (prefers-reduced-motion: reduce) { #hud .figures tr.moved td { animation: none; } }
-@media (max-width: 700px) { #hud .figures { display: none; } }
+#hud .preview { position: absolute; right: 2rem; top: 4.5rem; max-height: calc(100% - 13rem); overflow: hidden; padding: 0.6rem 0.9rem; background: color-mix(in srgb, var(--ink) 72%, transparent); }
+#hud .preview i { display: block; margin-bottom: 0.3rem; font-size: 0.75rem; font-style: normal; font-weight: 600; letter-spacing: 0.08em; color: var(--quiet); }
+#hud .preview .table { border-collapse: collapse; font-size: 0.85rem; text-transform: none; }
+#hud .preview :is(td, th) { padding: 0.08rem 0 0.08rem 0.9rem; white-space: nowrap; text-align: right; font-weight: inherit; }
+#hud .preview :is(td, th):first-child { padding-left: 0; text-align: left; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+#hud .preview tr.head th { font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
+#hud .preview tr.mark td { color: var(--lime); }
+#hud .preview tr.moved td { animation: moved 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { #hud .preview tr.moved td { animation: none; } }
+/* (and on a window too low for the fan car's twenty rows under the clock: cut, a row would flash unseen) */
+@media (max-width: 700px), (max-height: 520px) { #hud .preview { display: none; } }
 /* the testing mode's panel (T) stands where it would, and takes its place */
-main:has(> #probe:not([hidden])) #hud .figures { display: none; }
+main:has(> #probe:not([hidden])) #hud .preview { display: none; }
 #hud.replay .message { font-size: 1rem; text-transform: none; }      /* a replay's keys, which are many */
 #hud .speed { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: grid; grid-template: "kmh gear" auto "unit ." auto / auto auto; column-gap: 0.75rem; align-items: baseline; }
 #hud .kmh { grid-area: kmh; font-size: 3.4rem; line-height: 1; }
@@ -395,6 +396,9 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
   #menu.previewing .list { grid-area: 1 / 1 / 3 / 2; }
   #menu.previewing .preview { grid-area: 1 / 3; }
   #menu.previewing .card { grid-area: 2 / 3; }
+  /* a lesson's card is its task: over the car's figures, which scroll under it */
+  #menu[data-screen="lesson"].previewing .card { grid-area: 1 / 3; }
+  #menu[data-screen="lesson"].previewing .preview { grid-area: 2 / 3; }
 }
 #menu .card .note { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--slate3); font-size: 0.85rem; color: var(--quiet); }
 /* the chart of the worlds takes the space beside the card, from the page's left edge, at its own 16:9 in the middle of
@@ -418,6 +422,10 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
   #menu > .body { display: block; overflow-y: auto; padding: 0 1rem 1rem; }
   #menu .list, #menu .card, #menu .preview { max-height: none; overflow: visible; }
   #menu .card, #menu .preview { margin-top: 1rem; }
+  /* a lesson's card is its task: before the car's figures */
+  #menu[data-screen="lesson"] > .body { display: flex; flex-direction: column; }
+  #menu[data-screen="lesson"] .card { order: 1; }
+  #menu[data-screen="lesson"] .preview { order: 2; }
   /* on a narrow screen the chart is small: the rows are drawn under it, to read and to tap */
   #menu > .body > .chart { display: block; margin: 0 -1rem; }
   #menu > .body > .chart > svg { max-height: none; }

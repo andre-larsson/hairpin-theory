@@ -7,7 +7,7 @@
 
 import type { Card, MenuRow, Screen } from '../game/menu.ts';
 import { createAtlas } from './atlas.ts';
-import { createFigures } from './figures.ts';
+import { createPreviewRows } from './preview.ts';
 import { drawRoute, routeMap } from './route.ts';
 
 export interface MenuActions {
@@ -152,12 +152,12 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
     tr.append(...r.cells.map(t => { const td = make(r.head ? 'th' : 'td', '', t); if (head) td.colSpan = columns; return td; }));
     return tr;
   };
-  // the preview's rows flash where a step changed them (src/ui/figures.ts)
-  const figures = createFigures(previewTable);
+  // the preview's rows flash where a step changed them (src/ui/preview.ts)
+  const previewRows = createPreviewRows(previewTable);
   const showPreview = (p: Screen['preview'], fresh: boolean): void => {
     preview.hidden = !p;
     el.classList.toggle('previewing', !!p);
-    figures.show(p ? p.table : null, fresh);
+    previewRows.show(p ? p.table : null, fresh);
     if (!p) return;
     previewTitle.textContent = p.title; previewSub.textContent = p.sub; previewSub.hidden = !p.sub;
   };

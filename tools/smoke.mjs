@@ -556,8 +556,8 @@ try {
     if (await menu() || liveThen.brief || liveThen.count || liveThen.clock <= liveWas.clock || +liveThen.speed < +liveWas.speed - 5) problems.push(`a change on the lab's panel did not drive on: ${liveWas.speed} km/h at ${liveWas.clock}, then ${liveThen.speed} at ${liveThen.clock}`);
     if (kept.geometries > held.geometries + 12 || kept.textures > held.textures) problems.push(`three changes of the car left ${kept.geometries - held.geometries} geometries and ${kept.textures - held.textures} textures on the graphics card`);
     // beside it, the setup's preview of the car as it drives: the gearing a step away from stock moves what it is geared for
-    const geared = liveThen.live.figures?.table.find(t => t.cells[0] === 'Geared for');
-    if (liveThen.live.figures?.title !== 'The car' || !geared?.mark || !/^[+\u2212]\d+$/.test(geared.cells[2])) problems.push('the lab\'s panel has no preview of the car beside it: ' + JSON.stringify(liveThen.live.figures));
+    const geared = liveThen.live.preview?.table.find(t => t.cells[0] === 'Geared for');
+    if (liveThen.live.preview?.title !== 'The car' || !geared?.mark || !/^[+\u2212]\d+$/.test(geared.cells[2])) problems.push('the lab\'s panel has no preview of the car beside it: ' + JSON.stringify(liveThen.live.preview));
     await press('Tab', 9); await until('Tab to put the panel away', async () => !await live(), 40);
     await press('Tab', 9); await until('Tab to bring it back', live, 40);
     console.log(`live   ${liveThen.live.rows.length} rows, and the preview's Geared for ${geared?.cells.slice(1).join(' ')}; at ${liveWas.speed} km/h and ${liveWas.clock} the next car, back, the gearing from ${gearWas} to ${gearNow}: ${liveThen.speed} km/h at ${liveThen.clock}; geometries ${held.geometries}, then ${kept.geometries}`);
