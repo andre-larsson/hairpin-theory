@@ -357,8 +357,9 @@ speed at which the drag of the body and the kit takes all the power, or the top 
 the nine of 2026-12-08: the question was whether another setting stands out, and none did.
 
 For the fan car (2026-12-15, `driving.md`, The fan car) the line says too with what share of its weight its fans press
-it, at any speed and whatever the kit's setting, in the world's air and on the car as it is built (on Earth 150%; on
-Mars, set up for it, 6.5%; on Titan built for Earth, 1100%), or that with no air they do nothing; the kit's own share
+it, at any speed and whatever the kit's setting, in the world's air and on the car as it is built (on Earth 140%; on
+Mars, set up for it, 6.2%; on Titan built for Earth, 1000%; 150%, 6.5% and 1100% until the fan car's fans and its
+stronger brakes and springs had a mass, 2026-12-17), or that with no air they do nothing; the kit's own share
 then drops "shared as the weight is", so that the line keeps to one line of the card. Nothing else is recommended
 otherwise for it: the fan car was not measured at each setting.
 

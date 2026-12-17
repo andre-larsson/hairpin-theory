@@ -154,8 +154,8 @@ test('measured: the keys driver goes off the road with the kit at High, which th
 });
 
 test('the fan car\'s card says with what share of its weight its fans press it, which the kit\'s setting does not change', () => {
-  // the Spéirling's 2,000 kg on the electric car's 1350 kg: 148% on Earth, said to two figures
-  assert.match(recommendedFor(FAN_CAR, EARTH, 'gravel').why.wing, /of its weight; its fans press with 150% at any speed\.$/);
+  // the Spéirling's 2,000 kg on the fan car's 1416 kg: 141% on Earth, said to two figures
+  assert.match(recommendedFor(FAN_CAR, EARTH, 'gravel').why.wing, /of its weight; its fans press with 140% at any speed\.$/);
   // on Mars at full speed, as Mars's air to Earth's, on the weight there
   const mars = setUpFor(FAN_CAR, MARS.gravity), share = FAN.most * (MARS.airDensity / 1.2) / (mars.mass * MARS.gravity);
   assert.ok(recommendedFor(mars, MARS, 'gravel').why.wing.endsWith(`; its fans press with ${+(share * 100).toPrecision(2)}% at any speed.`));

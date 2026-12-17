@@ -342,8 +342,8 @@ the power 1.5 and left its 40 kWh pack and its mass as on Earth: on Titan 11.2 k
   them, but never with more than their most in the air they were built for (`Fan.most`): as built they are at it, so a
   heavier fan car's press as they did, a smaller share of it. The motors' heat as parts by their power, the pack's
   cells and heater by what it holds and its case by that to the 2/3 (`packOf`). The pace knows the power and the mass.
-- **As built on each world** (the electric and the fan car; with the aero kit's 18 kg more, and the fan car's fans
-  and skirts 27.8 kg more again, since 2026-12-17: `driving.md`, The fan car's mass):
+- **As built on each world** (the electric and the fan car; with the aero kit's 18 kg more, and the fan car's fans,
+  skirts and stronger brakes and springs 65.9 kg more again, since 2026-12-17: `driving.md`, The fan car's mass):
 
   | world | motors | pack | car | against before |
   | --- | --- | --- | --- | --- |
@@ -355,8 +355,8 @@ the power 1.5 and left its 40 kWh pack and its mass as on Earth: on Titan 11.2 k
 
   (`tools/drive.ts` on every course, the autopilot at 0.9 of the pace, the median.) The driver with keys was put back
   on the road as often but on Titan, 3 times in nine stages where it had been none. The fan car on LHS 1140 b presses
-  with the 20 kN its fans can there, as before, now 0.62 of its weight where it was 0.81 (0.63 until its fans had a
-  mass, 2026-12-17). A stage takes 0.68 kWh at
+  with the 20 kN its fans can there, as before, now 0.61 of its weight where it was 0.81 (0.63 until its fans
+  and its stronger brakes and springs had a mass, 2026-12-17). A stage takes 0.68 kWh at
   most on the Moon, 2.3 on Mars, 1.4 on Titan (the fan car 1.9) and 13.7 on LHS 1140 b (18.4).
 - **The steps**, against as built, the autopilot: a quarter of the power 9.5% (the Moon) to 23% (Titan) slower, the
   fan car on Titan 39%; half of it 2.4 to 8.3%, the fan car on Titan 13%. Twice the power: 0.2 (the Moon) to 3.1%
@@ -383,8 +383,8 @@ the power 1.5 and left its 40 kWh pack and its mass as on Earth: on Titan 11.2 k
   charge carried as it was, a test failed. The school's lessons on the other worlds were measured again (`game.md`).
 - **Not done**: the centre of mass moved by the pack; a pack that gives less power than the motors draw (a pack's
   C rate: at four times the power on Earth, 880 kW from 80 kWh, 11 times what it holds an hour, chosen as possible:
-  cells built for power give that and more, from memory). The fans' own mass, 27.8 kg, is in since 2026-12-17
-  (`driving.md`, The fan car's mass).
+  cells built for power give that and more, from memory). The fans' own mass, 27.8 kg, and the stronger brakes' and
+  springs', 38 kg, are in since 2026-12-17 (`driving.md`, The fan car's mass).
 
 ## The cars' look
 

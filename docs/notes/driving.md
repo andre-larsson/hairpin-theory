@@ -168,7 +168,7 @@ No page gives a fan's power.
 
 The model (`Fan`, `fanPress`, `fanPower`). The fans press with `force` at the centre of mass, whatever the speed, by
 the share of the wheels on the ground (skirts seal only there): the Spéirling's 2,000 kg, which on the fan car's
-1378 kg is 1.45 times its weight on Earth, within the 2J's. In other air: at full speed a fan makes a pressure that goes
+1416 kg is 1.41 times its weight on Earth, within the 2J's. In other air: at full speed a fan makes a pressure that goes
 with the air's density, and draws a power that does too (a fan's law, from memory), so in thinner air they press with
 `most` ρ / 1.2; in thicker air they reach their power first, and since the air they move leaks in under the skirts at
 √(2 Δp / ρ), the power Q Δp goes as Δp^1.5 / √ρ and the pressure at full power as ρ^⅓. Their power is chosen from
@@ -180,9 +180,9 @@ weight that it does on Earth, on Titan (where the air would allow far more), und
 Mars its fans at full speed press with a sixtieth of Earth's force, 327 N against its 5 kN of weight; on the Moon they
 do nothing and draw nothing. Built for Earth's gravity on another world (the setup's "Built for"), they press with
 Earth's force there, as the air allows. With its fans pressing, the car carries 2.5 times the electric car's weight,
-so it is the electric car made by `setUpFor` for a gravity 2.50 times Earth's, but for its motors and its speeds
-(chosen): its springs and anti-roll bars 2.50 times as stiff, its dampers √2.50 and by the square root of its mass
-over the electric car's, its brakes and its differentials' most 2.50 times as strong and their locking √2.50, its
+so it is the electric car made by `setUpFor` for a gravity 2.53 times Earth's, but for its motors and its speeds
+(chosen): its springs and anti-roll bars 2.53 times as stiff, its dampers √2.53 and by the square root of its mass
+over the electric car's, its brakes and its differentials' most 2.53 times as strong and their locking √2.53, its
 tyres rated for that load and their heat's window as wide; its springs are as long as rests it at its ride height
 with the fans at their force (`makeCar`), so in thin air, and on the Moon, it stands higher. Until 2026-12-17 the fans,
 their motors and the skirts were left out, and it weighed what the electric car does (see The fan car's mass, below).
@@ -215,27 +215,57 @@ skirts do not leak more over rough ground. Since 2026-12-15 the fans are heard, 
 
 ### The fan car's mass (2026-12-17)
 
-As the user asked ("electric and fan car has the exact same weight, shouldnt they be slightly different?"): the fan
-car carries 27.8 kg that the electric car does not (`FAN_PARTS`, `FAN_MASS`, `FAN_INERTIA` in `vehicle.ts`), 1378 kg
-in all, 1396 kg with the aero kit. Two searches, of the Spéirling's and the Chaparral 2J's fans, gave no figure for a
-fan car's fans. The fans' two motors with their inverters are by `MOTOR_KG`'s rule, 25 kW at 2.3 kW/kg, 10.8 kg; the
-rest is chosen: the two rotors 0.55 m across with their hubs 2 kg each, the ducts and the frame that holds them on
-the tail 6 kg, the skirts and their runners 1 kg a metre along the 7 m that the leak counts. The motors, the rotors
-and the ducts sit at the fans' middles as `car-body.ts` draws them, 1.95 m behind the centre of mass and 0.15 m above
-it, so they add 4.7% to the moment in pitch and 4.6% in yaw; the skirts are two rods along the sills. Where they move
-the centre of mass (2.9 cm back) and how far the springs settle is left out, as a spare wheel's is. What is sized for
-the load is sized for the heavier car with the fans (above), and the dampers by its mass too, as `withDrive` has
-them. What the stronger brakes, springs and tyres weigh more than the electric car's is left out. Its motors and
-battery in the setup (`withDrive`) start from its mass, so on every world it weighs 27.8 kg more than the electric car.
+As the user asked ("electric and fan car has the exact same weight, shouldnt they be slightly different?", and then
+"Include fan car stronger brakes and springs in weight count"): the fan car carries 65.9 kg that the electric car does
+not, 1416 kg in all, 1434 kg with the aero kit, and as much more on every world with the motors and the battery sized
+for it (`withDrive` starts from its mass).
+
+- **The fans and the skirts**, 27.8 kg (`FAN_PARTS`, `FAN_MASS`, `FAN_INERTIA` in `vehicle.ts`). Two searches, of the
+  Spéirling's and the Chaparral 2J's fans, gave no figure for a fan car's fans. The fans' two motors with their
+  inverters are by `MOTOR_KG`'s rule, 25 kW at 2.3 kW/kg, 10.8 kg; the rest is chosen: the two rotors 0.55 m across
+  with their hubs 2 kg each, the ducts and the frame that holds them on the tail 6 kg, the skirts and their runners
+  1 kg a metre along the 7 m that the leak counts. The motors, the rotors and the ducts sit at the fans' middles as
+  `car-body.ts` draws them, 1.95 m behind the centre of mass and 0.15 m above it, so they add 4.7% to the moment in
+  pitch and 4.6% in yaw; the skirts are two rods along the sills.
+- **The stronger brakes and springs**, 38.0 kg (`LOAD_PARTS`, `LOAD_MASS`, `LOAD_INERTIA`, `FAN_LOAD_MASS`). Looked
+  up, through a search's summary: AP Racing's four-piston calipers for rally cars weigh 2.0 to 2.7 kg without pads;
+  an Eibach coilover spring 300 mm long at 80 N/mm, 2.55 kg; a road car's hollow front anti-roll bar 7 to 9 kg (an
+  owner's word on a forum). Chosen from those, the electric car's: a front caliper with its pads 2.5 kg and a rear one
+  as much less as the rear brake is weaker (1.43 kg), four springs of 2.5 kg, bars of 4 and 3 kg; 24.9 kg in all. The
+  fan car's are made 2.53 times as strong for its load, and weigh in proportion (chosen: a caliper that clamps harder
+  on the same disc, its body as much stiffer; a spring or a bar of one steel at one stress weighs as the energy it
+  stores at its travel, from memory, and the fan car's keep the electric car's travel; Eibach's springs of one length,
+  which lose travel as they stiffen, go as the square root of the rate: 0.97, 1.54 and 1.92 kg at 120, 300 and 451
+  N/mm, 140 mm long). As they weigh on the load they are made for, the load's ratio r solves m = m_e + fans + 24.9 kg
+  (r − 1) with r = (m g + F) / (m_e g). They sit at the wheels' middles, the bars as rods across, at the axles. The
+  discs are the electric car's: their size is held by the wheels, and the heat they take is as before. What the
+  stronger dampers, differentials and tyres would weigh more is left out.
+- With both, the fan car's moments are 8.0% greater in pitch, 8.3% in yaw and 5.3% in roll than the electric car's.
+  Where they move the centre of mass (2.5 cm back: the fans' parts 2.9 cm back, the brakes and springs, more in front,
+  0.4 cm forward) and how far the springs settle is left out, as a spare wheel's is. What is sized for the load is
+  sized for the heavier car with the fans (above), and the dampers by its mass too, as `withDrive` has them.
+- **Not counted**: the setup's fan force (`withFans`) makes the brakes and springs stronger or weaker for another
+  load, and another gravity (`setUpFor`) every car's, and their mass stays as built; so do the driver's setup's
+  springs and brakes (`withTune`).
 
 Measured with `tools/drive.ts`, every course of each world, the autopilot at 0.9 and the driver with keys at 0.85,
 against the car before (the median): 0.58% slower on Earth and on Titan, 0.37% on LHS 1140 b, 0.21% on Mars and 0.04%
 to nothing on the Moon, where on its airless courses the fans press nothing. The electric car is unchanged. The driver
 with keys was put back on the road twice on Mars's MILL RACE where it had been none; at 0.83 to 0.87 of the pace it
-was put back 6 times there in five runs before and 6 after, so that is its noise. `test/fan.test.ts` holds the parts
-summed again, the moments over 2000 points on each skirt, and the brakes, springs and dampers against the electric
-car's for the load; it failed with the fans 0.1 m further back, the ducts 0.5 kg heavier and the dampers not made for
-the mass. `BEST_VERSION` v37. The reference is unchanged.
+was put back 6 times there in five runs before and 6 after, so that is its noise. `BEST_VERSION` v37.
+
+With the stronger brakes and springs too, the same, against the fans' parts alone: 0.74% slower on Earth (the driver
+with keys 0.71%), 0.85% on Titan, 0.48% on LHS 1140 b, 0.29% on Mars and 0.05% on the Moon; against the car that
+weighed what the electric car does, 1.3% on Earth, 1.5% on Titan, 0.8% on LHS 1140 b, 0.5% on Mars and 0.1% on the
+Moon. The hottest disc 4 to 12 °C hotter. The electric car is unchanged. The driver with keys left the road as often
+(on Mars 1 time where 2, and 0 hits where 7, on MILL RACE). `BEST_VERSION` v38.
+
+`test/fan.test.ts` holds the fans' parts and the electric car's brakes and springs summed again, the car's mass to the
+load's ratio it gives, the moments over points (2000 on each skirt and each bar), and the brakes, springs, bars and
+dampers against the electric car's for the load. It failed with the fans 0.1 m further back, the ducts 0.5 kg heavier,
+the dampers not made for the mass, the front bar 0.5 kg heavier, the rear calipers as heavy as the front, the bars
+counted as points and not rods, and the brakes and springs not weighing on the load they are made for. The reference
+is unchanged.
 
 ### The fans' button, their speed and their force in the setup (2026-12-15)
 

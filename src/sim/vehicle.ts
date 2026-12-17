@@ -614,8 +614,8 @@ export const FAN_PARTS = { motors: FAN.power * MOTOR_KG, rotors: 4, ducts: 6, sk
 export const FAN_MASS = FAN_PARTS.motors + FAN_PARTS.rotors + FAN_PARTS.ducts + FAN_PARTS.skirts;
 /** What they add to the moments of inertia (pitch, yaw, roll, as Body.I): the parts on the tail as masses at the fans'
  *  middles, and the skirts as rods. On the tail, they add 4.7% in pitch and 4.6% in yaw to the electric car's. Where
- *  they move the centre of mass, 2.9 cm back, and how far the springs settle under them, is left out, as a spare
- *  wheel's is (withSpares). */
+ *  they move the centre of mass, 2.9 cm back (2.5 cm with the stronger brakes and springs, FAN_LOAD_MASS, which are
+ *  more in front), and how far the springs settle under them, is left out, as a spare wheel's is (withSpares). */
 export const FAN_INERTIA: Vec3 = ((): Vec3 => {
   const k = FAN_PARTS, tail = k.motors + k.rotors + k.ducts, rod = k.length * k.length / 12;
   return [
@@ -624,11 +624,46 @@ export const FAN_INERTIA: Vec3 = ((): Vec3 => {
     tail * (k.x * k.x + k.up * k.up) + k.skirts * (k.side * k.side + k.low * k.low),
   ];
 })();
-/** The fan car's mass, kg: the electric car's and the fans'. */
-const FAN_CAR_MASS = ELECTRIC.mass + FAN_MASS;
-/** Of the electric car's weight under its gravity, what the fan car carries with the fans pressing too: its own
- *  weight and the fans' force, about 2.5 times. */
-const FAN_LOAD = (FAN_CAR_MASS * ELECTRIC.setupGravity + FAN.most) / (ELECTRIC.mass * ELECTRIC.setupGravity);
+/** The parts that are made stronger for a greater load whose mass is counted (since 2026-12-17, as the user asked: "Include
+ *  fan car stronger brakes and springs in weight count"), kg each, as the electric car has them: a brake's caliper
+ *  with its pads on a front wheel, a spring, and the front and the rear anti-roll bar. Looked up, through a search's
+ *  summary of 2026-12-17: AP Racing's four-piston calipers for rally cars weigh 2.0 to 2.7 kg without pads (its
+ *  dealers' pages); Eibach's coilover springs of 60 mm, 300 mm long at 80 N/mm, 2.55 kg (its catalogue); a road car's
+ *  hollow front bar 7 to 9 kg (an owner's word on a forum). Chosen from those: a front caliper 2.5 kg, and a rear one
+ *  as much less as the rear brake is weaker; a spring 2.5 kg, a gravel car's long one; the bars 4 and 3 kg, a rally
+ *  car's thinner than a road car's. Where they are, from the centre of mass: the calipers and the springs at the
+ *  wheels' middles, the bars as rods across between them, at the axles. */
+export const LOAD_PARTS = { caliper: 2.5, spring: 2.5, barF: 4, barR: 3 } as const;
+/** Those parts of the electric car, kg, front and rear: what they weigh for its weight, as setUpFor and forLoad make
+ *  them stronger for a greater load. */
+const LOAD_FRONT = 2 * LOAD_PARTS.caliper + 2 * LOAD_PARTS.spring + LOAD_PARTS.barF;
+const LOAD_REAR = 2 * LOAD_PARTS.caliper * ELECTRIC.brakeR / ELECTRIC.brakeF + 2 * LOAD_PARTS.spring + LOAD_PARTS.barR;
+export const LOAD_MASS = LOAD_FRONT + LOAD_REAR;
+/** Their moments of inertia in the electric car (pitch, yaw, roll, as Body.I): at the wheels' middles, R − cgH (on
+ *  gravel) below the centre of mass, `track` either side, `a` ahead and `b` behind; each bar a rod 2 track long. */
+export const LOAD_INERTIA: Vec3 = ((): Vec3 => {
+  const v = ELECTRIC, y = v.R - v.setups.gravel.cgH, x = v.track, I: Vec3 = [0, 0, 0];
+  for (const [z, bar, sides] of [[-v.a, LOAD_PARTS.barF, LOAD_FRONT - LOAD_PARTS.barF], [v.b, LOAD_PARTS.barR, LOAD_REAR - LOAD_PARTS.barR]] as const) {
+    I[0] += (sides + bar) * (y * y + z * z);
+    I[1] += sides * (x * x + z * z) + bar * (x * x / 3 + z * z);
+    I[2] += sides * (x * x + y * y) + bar * (x * x / 3 + y * y);
+  }
+  return I;
+})();
+/** Of the electric car's weight under its gravity, what the fan car carries with the fans pressing too, its own weight
+ *  and the fans' force: about 2.5 times. Its brakes and springs are made that much stronger, and weigh that much more
+ *  (a mass in proportion to their strength, chosen: a caliper that clamps harder on the same disc, its body as much
+ *  stiffer; a spring or a bar of one steel at one stress weighs as the energy it stores at its travel, from memory, and
+ *  the fan car's keep the electric car's travel. Eibach's springs of one length, which lose travel as they stiffen, go
+ *  as the square root of their rate: 0.97, 1.54 and 1.92 kg at 120, 300 and 451 N/mm, 140 mm long). As they weigh on
+ *  the load they are made for, the fan car's mass m = m_e + fans + LOAD_MASS (r − 1) with r = (m g + F) / (m_e g), so
+ *  r = (m_e + fans − LOAD_MASS + F / g) / (m_e − LOAD_MASS). The discs are the electric car's: their size is held by
+ *  the wheels, and the heat they take as before (setUpFor keeps them too). */
+const FAN_LOAD = (ELECTRIC.mass + FAN_MASS - LOAD_MASS + FAN.most / ELECTRIC.setupGravity) / (ELECTRIC.mass - LOAD_MASS);
+/** What the fan car's stronger brakes and springs weigh more than the electric car's, kg. */
+export const FAN_LOAD_MASS = LOAD_MASS * (FAN_LOAD - 1);
+/** The fan car's mass, kg: the electric car's, the fans' and their stronger brakes and springs. */
+const FAN_CAR_MASS = ELECTRIC.mass + FAN_MASS + FAN_LOAD_MASS;
 /** The electric car made, as setUpFor makes a car for a heavier gravity, for the fan car's weight and the fans' force
  *  together. */
 const LOADED = setUpFor(ELECTRIC, ELECTRIC.setupGravity * FAN_LOAD);
@@ -639,11 +674,13 @@ const FAN_DAMP = Math.sqrt(FAN_CAR_MASS / ELECTRIC.mass);
  *  it made for its weight and the fans' force together, as setUpFor makes a car for a heavier gravity (chosen): its
  *  springs and anti-roll bars FAN_LOAD times as stiff and its dampers √FAN_LOAD and FAN_DAMP times, its brakes and its
  *  differentials' most FAN_LOAD times as strong and their locking √FAN_LOAD, its tyres rated for that load and their
- *  heat's window as wide. Its motors, its speeds and the pace's power stay the electric car's. What the stronger
- *  brakes, springs and tyres weigh more than the electric car's is left out. */
+ *  heat's window as wide. Its motors, its speeds and the pace's power stay the electric car's. Its stronger calipers,
+ *  springs and anti-roll bars weigh more (FAN_LOAD_MASS); what its stronger dampers, differentials and tyres would
+ *  weigh more is left out. So are their mass made for another fan force in the setup (withFans) and for another
+ *  gravity (setUpFor), as every car's brakes and springs keep their mass under another gravity. */
 export const FAN_CAR: ElectricVehicle = {
   ...ELECTRIC, id: 'fan', name: 'Fan car', fan: FAN,
-  mass: FAN_CAR_MASS, I: [ELECTRIC.I[0] + FAN_INERTIA[0], ELECTRIC.I[1] + FAN_INERTIA[1], ELECTRIC.I[2] + FAN_INERTIA[2]],
+  mass: FAN_CAR_MASS, I: [0, 1, 2].map(k => ELECTRIC.I[k]! + FAN_INERTIA[k]! + (FAN_LOAD - 1) * LOAD_INERTIA[k]!) as Vec3,
   setups: Object.fromEntries((Object.entries(LOADED.setups) as [Surface, Setup][]).map(([surface, su]) => [surface, { ...su, cb: su.cb * FAN_DAMP, cr: su.cr * FAN_DAMP }])) as Record<Surface, Setup>,
   brakeF: LOADED.brakeF, brakeR: LOADED.brakeR, handbrake: LOADED.handbrake,
   diffF: LOADED.diffF, diffFMax: LOADED.diffFMax, diffR: LOADED.diffR, diffRMax: LOADED.diffRMax,
