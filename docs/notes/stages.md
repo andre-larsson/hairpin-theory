@@ -442,7 +442,8 @@ Of both:
   further than 175 m: so on a road with a `laying`, CRATER RIM and DUNE CORRIDOR too, a corner is called 1.5 s before the pace brakes for it, or sooner
   (`BEFORE_BRAKES`, chosen; at the car's speed then and the usual call timing, which a driver may set to 0.7 of it). Measured, the electric car at the pace
   has 1.0 s or more at every corner of the four, both ways. In the first 300 m, where a car is slower than the pace, a
-  corner may still be called later than that. Other courses keep their calls, some of which come as the pace brakes.
+  corner may still be called later than that. Other courses kept their calls, some of which came as the pace braked, until
+  the next section.
 - The recommended setup is Stock motors on both: the air does not end a car's speed on either (`menu-recommend.md`).
 - `BEST_VERSION` stays v41: no other road changed, and the reference holds. The rallies and WORLD LINE keep the courses they
   had on these two worlds.
@@ -452,6 +453,29 @@ Of both:
   island level past its shore, the land lowered by its distance from the road, jumps at 1.35, and no `BEFORE_BRAKES`.
 - Seen in headless Chrome at 1280×720, both: the start, four places along it while the autopilot drove (one from the seat), and
   the pause with the route and its profile. No jump was looked at in the air. Not driven by a person yet.
+
+### The calls on every road (2026-12-17)
+
+The user asked for the calls of the roads laid for a world on every road. So since then on every course the lead goes by
+the speed over the gravity's scale (a scale over 1 counting as 1), and a corner is called `BEFORE_BRAKES` (1.5 s) before
+the pace brakes for it, or sooner (`race.ts`). On Earth the scale is 1, so only the second rule is new there.
+
+- Measured, the electric car with the autopilot at 0.9 on the six open courses made for Earth, on every world (a scratch
+  script, not in the repo): of the corners the pace brakes for, past the first 300 m, the least time from the call to the
+  braking was 0.6 to 1.4 s on Earth, and 0 s on the Moon and Titan, where 7 to 12 a stage were called as the pace began to
+  brake for them (Mars 2 to 8 under a second). Now a call comes 1.1 s or more before it on every course of every world,
+  and the HUD first shows it 1.0 s before at the least (on LHS 1140 b's NORTH CUT, behind two calls waiting). The median call is 105 to 110 m ahead on every world,
+  as on Earth; on the Moon and Titan that is 5 to 8 s before the braking, as the cars are slower there.
+- What the driver gets: the HUD shows the next two calls (`hud.ts`), and the same count as before is within them: three
+  calls or more wait at once 0.1 to 2.5% of the time, on Earth as on the other worlds. The voice drops a call that waits
+  when a newer one comes (`sound.ts`); with each call taking 0.2 s and a word 1/3.1 s to say (chosen, for the voice's rate
+  1.15) none was dropped on any course, before or after.
+- The car drives as it did: the reference's four races end in the same state to the last bit. The reference was recorded
+  again for its calls: five of them, on NORTH CUT and FROST LINE, come 4 to 46 ticks earlier, and the races' digests,
+  which hold the calls waiting, changed with them. `BEST_VERSION` stays.
+- `test/race.test.ts` writes the rule out again and holds each call to the tick it came due, on Earth at two call
+  timings and on the Moon, and holds a second at least to every corner of NORTH CUT's sprint on the Moon and FROST
+  LINE's on Titan. Both failed with the rule for the laid roads alone.
 
 ## Sprints
 

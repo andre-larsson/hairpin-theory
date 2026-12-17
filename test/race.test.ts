@@ -3,11 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EARTH } from '../src/sim/environment.ts';
+import { EARTH, MOON, TITAN } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { CALL_TIMING, COUNTDOWN, OFF_ROAD, RESET_PENALTY, createRace, passSplits, raceProgress, raceReset, raceShift, raceStep, raceTime, type RaceEvent } from '../src/game/race.ts';
-import { RALLY_CAR } from '../src/sim/vehicle.ts';
+import { ELECTRIC, RALLY_CAR, setUpFor } from '../src/sim/vehicle.ts';
 import { autoDrive, placeCar } from '../src/sim/physics.ts';
+import { DS, STAGES, sprintOf } from '../src/sim/stage.ts';
+import { generateStage } from '../src/sim/world.ts';
 import { FILE, raceOf, stageOf, standingRows, type Reference, type Row } from './record.ts';
 
 const ref: Reference = JSON.parse(readFileSync(FILE, 'utf8'));
@@ -104,28 +106,67 @@ test('a car placed past a split before GO says no split for it, and the next one
   assert.ok(splits[0]!.type === 'split' && splits[0]!.time > 1, 'the second split in the time the car took to it');
 });
 
-test('the calls come as early as the driver asks: each note within the lead times its factor, called in the tick it came within it', () => {
-  for (const k of [CALL_TIMING[-1], CALL_TIMING[1]]) {
-    const race = createRace(stage('north-cut'), RALLY_CAR, EARTH, { aids: true, auto: true });
+/** Where the pace begins to brake for what is at `s`, m: written again from race.ts's words, the last place before it from
+ *  which the pace's speeds only fall. */
+const brakingFor = (vref: Float32Array, s: number): number => {
+  let i = Math.min(vref.length - 1, Math.max(0, Math.round(s / DS)));
+  for (; i > 0; i--) if (!(vref[i - 1]! > vref[i]!)) break;
+  return i * DS;
+};
+test('the calls come as early as the driver asks: each note within the lead times its factor, or the braking for it within 1.5 s, called in the tick it came within it', () => {
+  // on Earth, and on the Moon on a course made for Earth, where the braking is long and the lead grows against the
+  // speeds its gravity allows (since 2026-12-17, as on the roads laid for a world)
+  for (const [k, world, v] of [[CALL_TIMING[-1]!, EARTH, RALLY_CAR], [CALL_TIMING[1]!, EARTH, RALLY_CAR], [1, MOON, setUpFor(ELECTRIC, MOON.gravity)]] as const) {
+    const race = createRace(world === EARTH ? stage('north-cut') : generateStage(STAGES[0]!, world.land), v, world, { aids: true, auto: true }), vref = race.pace.vref;
     race.callAt = k;
-    let calls = 0, was = -Infinity;
-    for (let i = 0; i < 90 / STEP && race.phase !== 'done'; i++) {
-      const before = race.car.s;
+    // the rule at a place and a speed: within the lead, or the pace's braking for it within 1.5 s at that speed
+    const lead = (speed: number, scale: number): number => Math.min(175, Math.max(45, speed / Math.min(1, scale) * 3.3 + 28)) * k;
+    const due = (n: { s: number }, at: number, speed: number, scale: number, by = 0): boolean => n.s - at < lead(speed, scale) - by || brakingFor(vref, n.s) - at < 1.5 * speed * k - by;
+    let calls = 0, early = 0, far = 0, was = -Infinity;      // early: called for the braking; far: beyond Earth's lead
+    for (let i = 0; i < (world === MOON ? 240 : 90) / STEP && race.phase !== 'done'; i++) {
+      const before = race.car.s, vBefore = race.car.speed, scaleBefore = race.car.speedScale;
       raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, 0.9) : { steer: 0, throttle: 0.4, brake: 0 }, STEP);
       for (const e of race.events) if (e.type === 'note') {
-        // the lead as the race has it, at this tick's speed, times the factor: the note is within it now, and was
-        // not a tick before (at the start of the run, notes already within it are called at once)
-        const lead = Math.min(175, Math.max(45, race.car.speed * 3.3 + 28)) * k, ahead = e.note.s - race.car.s;
-        assert.ok(ahead < lead, `${k}: ${e.note.spoken} called ${ahead.toFixed(1)} m ahead, within ${lead.toFixed(1)}`);
-        if (was > 0) assert.ok(e.note.s - before >= lead - 2, `${k}: ${e.note.spoken} called late: ${(e.note.s - before).toFixed(1)} m ahead a tick before, lead ${lead.toFixed(1)}`);
+        // due now, and not a tick before (at the start of the run, notes already due are called at once)
+        const c = race.car, what = `${world.id} ${k}: ${e.note.spoken} called ${(e.note.s - c.s).toFixed(1)} m ahead`;
+        assert.ok(due(e.note, c.s, c.speed, c.speedScale), what);
+        if (was > 0) assert.ok(!due(e.note, before, vBefore, scaleBefore, 2), what + ', late');
+        if (!(e.note.s - c.s < lead(c.speed, c.speedScale))) early++;
+        if (!(e.note.s - c.s < lead(c.speed, 1))) far++;
         calls++;
       }
       if (race.phase === 'run') was = race.time;
       race.events.length = 0;
     }
-    assert.ok(calls > 10, `${k}: ${calls} calls`);
+    assert.ok(calls > 10, `${world.id} ${k}: ${calls} calls`);
+    // with the calls late, some come for the braking before they are within the lead (4 of 15 on NORTH CUT); and on
+    // the Moon, all of them further ahead than Earth's lead at that speed would have them
+    if (k < 1) assert.ok(early >= 2, `${early} of ${calls} called for the braking`);
+    if (world === MOON) assert.ok(far > calls / 2, `${far} of ${calls} further than Earth's lead`);
   }
   assert.equal(CALL_TIMING[0], 1, 'normal is the lead as it was, which the reference holds');
+});
+
+test('on the courses made for Earth, on the Moon and on Titan, each corner is called a second at least before the pace brakes for it', () => {
+  // (until 2026-12-17 the calls there came as on Earth: 7 to 14 corners a stage as the pace began to brake for them)
+  for (const [id, world] of [['north-cut', MOON], ['frost-line', TITAN]] as const) {
+    const def = STAGES.find(d => d.id === id)!, st = generateStage(sprintOf(def), world.land), race = createRace(st, setUpFor(ELECTRIC, world.gravity), world, { aids: true, auto: true });
+    const vref = race.pace.vref, at = new Map<number, number>();
+    for (let i = 0; i < 400 / STEP && race.phase !== 'done'; i++) {
+      raceStep(race, race.phase === 'run' ? autoDrive(race.car, race.pace, 0.9) : { steer: 0, throttle: 0, brake: 0 }, STEP);
+      for (const e of race.events) if (e.type === 'note' && !at.has(e.note.s)) at.set(e.note.s, race.car.s);
+      race.events.length = 0;
+    }
+    let braked = 0;
+    for (const n of race.notes) {
+      if (n.kind !== 'turn' || n.s < st.startS + 300 || !at.has(n.s)) continue;      // (near the start the car is not yet at the pace)
+      const b = brakingFor(vref, n.s);
+      if (vref[Math.round(b / DS)]! - vref[Math.round(n.s / DS)]! < 1) continue;      // the pace does not brake for it
+      let t = 0; for (let x = at.get(n.s)!; x < b; x += DS) t += DS / vref[Math.round(x / DS)]!;
+      braked++; assert.ok(t > 1, `${id} on ${world.id}: ${n.text} at ${n.s.toFixed(0)} m, ${t.toFixed(2)} s before`);
+    }
+    assert.ok(braked >= 4, `${id} on ${world.id}: ${braked} corners braked for`);
+  }
 });
 
 test('a car that stops within the run-off is held there, as when parked, and does not back off up the road', () => {
