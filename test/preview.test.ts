@@ -36,7 +36,9 @@ test('the preview\'s figures, against the setup\'s steps written out again: ride
     near(value(step('brakes'), 'Brake torque'), value(at, 'Brake torque'), 'the braking as a whole');
     near(value(step('diff'), 'Differentials') / value(at, 'Differentials'), 1.6, 'differentials');
     near(value(at, 'Geared for') / value(step('gearing'), 'Geared for'), 1.06, 'gearing');
-    const r = resolve(c);
+    const r = resolve(c), v = r.vehicle;
+    // set up for the gravity it runs in, the car rests where it is built to (vehicle.ts: setUpFor)
+    if (v.setupGravity === r.env.gravity) near(value(at, 'Centre of mass'), v.setups[r.onLand.surface].cgH * 100, 'the centre of mass');
     if (r.base.bare) continue;
     near(value(at, 'Mass') - value(figuresOf({ ...c, wing: -1 }), 'Mass'), 18, 'the kit\'s mass');
   }
@@ -65,10 +67,12 @@ test('the preview\'s table: the car and how far it is from stock to the stock fi
   const stock: Figure[] = [
     { label: 'Mass', value: 1198.4, unit: 'kg', whole: true }, { label: 'Springs, front', value: 20.84, unit: 'N/mm' },
     { label: 'Downforce', value: 6.96, unit: '% of weight', sig: 2 }, { label: 'Tyres', value: 0.9012, unit: 'kN' }, { label: 'Anti-lag', value: 'On', unit: '' },
+    { label: 'Fans', value: 139.4, unit: '% of weight', sig: 2 }, { label: 'Differentials', value: 1265, unit: 'N·m' },
   ];
   const now: Figure[] = [
     { label: 'Mass', value: 1216.4, unit: 'kg', whole: true }, { label: 'Springs, front', value: 20.84 * 1.15 ** 2, unit: 'N/mm' },
     { label: 'Downforce', value: 6.94, unit: '% of weight', sig: 2 }, { label: 'Tyres', value: 0.9012, unit: 'kN' }, { label: 'Anti-lag', value: 'Off', unit: '' },
+    { label: 'Fans', value: 278.8, unit: '% of weight', sig: 2 }, { label: 'Differentials', value: 1265 * 1.6, unit: 'N·m' },
   ];
   assert.deepEqual(previewTable(stock, now), [
     { cells: ['', 'Now', 'vs Stock'], mark: false, head: true },
@@ -78,6 +82,9 @@ test('the preview\'s table: the car and how far it is from stock to the stock fi
     { cells: ['Downforce', '6.9% of weight', '−0.1'], mark: true },
     { cells: ['Tyres', '0.901 kN', ''], mark: false },
     { cells: ['Anti-lag', 'Off', ''], mark: true },
+    // to two digits, as the recommendation says the fans' share: 140, and 280 to the same place
+    { cells: ['Fans', '280% of weight', '+140'], mark: true },
+    { cells: ['Differentials', '2020 N·m', '+750'], mark: true },
   ]);
   // the same figures: nothing marked, no difference
   assert.ok(previewTable(stock, stock).slice(1).every(r => !r.mark && r.cells[2] === ''));

@@ -16,9 +16,8 @@ import type { Surface } from '../sim/stage.ts';
 import { WING_E, fanPress, limitSpeed, type Vehicle } from '../sim/vehicle.ts';
 
 /** A figure of a car: its name and its value, a number in `unit` or words where it is none (no air to press with, the
- *  anti-lag on or off). `sig`: the significant digits that its value is given to (the decimals that the stock car's
- *  value needs, so that the car and how far it is from stock are given to the same decimals); `whole`, to whole units
- *  whatever its size. */
+ *  anti-lag on or off). `sig`: the significant digits that its value is given to (those of the stock car's value, so
+ *  that the car and how far it is from stock are given to the same place); `whole`, to whole units whatever its size. */
 export interface Figure { label: string; value: number | string; unit: string; sig?: number; whole?: boolean }
 
 /** The speed at which the air's figures are given, on Earth, m/s (chosen: a fast corner on a stage). On another world
@@ -101,35 +100,37 @@ export function carFigures(v: Vehicle, env: Environment, surface: Surface, antil
   ];
 }
 
-/** The decimals that a figure's value is given to: none where it is whole, else as many as its significant digits
- *  need (none past the point for 1198, one for 32.4, two for 3.21). */
-export function decimalsOf(f: Figure): number {
+/** The place a figure's value is given to, as a power of ten: units where it is whole, else its significant digits'
+ *  last (1198 to tens with three digits, 32.4 to tenths, 139 to tens with two: 140, as the recommendation says it). */
+export function roundingOf(f: Figure): number {
   if (typeof f.value !== 'number' || f.whole || !(Math.abs(f.value) > 0)) return 0;
-  return Math.max(0, (f.sig ?? 3) - 1 - Math.floor(Math.log10(Math.abs(f.value))));
+  return Math.floor(Math.log10(Math.abs(f.value))) - (f.sig ?? 3) + 1;
 }
-/** A number to `d` decimals, with no zeros at its end past the point: "40", "6.61", "−12". */
-const fixed = (x: number, d: number): string => { const t = (+x.toFixed(d)).toString(); return t.startsWith('-') ? '−' + t.slice(1) : t; };
+/** A number rounded to the place 10^`e`, as shown: no zeros at its end past the point, and a minus sign: "40", "6.61",
+ *  "1270", "−12". */
+const rounded = (x: number, e: number): number => +(Math.round(x / 10 ** e) * 10 ** e).toFixed(Math.max(0, -e));
+const shown = (x: number): string => { const t = x.toString(); return t.startsWith('-') ? '\u2212' + t.slice(1) : t; };
 /** A value with its unit: "1198 kg", "64%", "None". */
 const withUnit = (n: string, unit: string): string => unit ? (unit.startsWith('%') ? n + unit : `${n} ${unit}`) : n;
-/** A figure in words, to `d` decimals (its own where none is given). */
-export function valueText(f: Figure, d = decimalsOf(f)): string {
-  return typeof f.value === 'number' ? withUnit(fixed(f.value, d), f.unit) : f.value;
+/** A figure in words, to the place 10^`e` (its own where none is given). */
+export function valueText(f: Figure, e = roundingOf(f)): string {
+  return typeof f.value === 'number' ? withUnit(shown(rounded(f.value, e)), f.unit) : f.value;
 }
 
 /** A row of the preview, as the card's table has one (menu.ts: Card['table']). */
 export interface PreviewRow { cells: string[]; mark: boolean; head?: boolean }
 /** The preview: under a row that names the columns, each of the figures of the car as set up (`now`) and how far it is
- *  from the same figure of the car as built (`stock`), both given to the stock figure's decimals, the difference as the
+ *  from the same figure of the car as built (`stock`), both given to the stock figure's place, the difference as the
  *  difference of what is shown, in the figure's unit, which the cell beside it names (so that the table fits beside the
  *  rows); a row is marked where the car's figure is not stock's. */
 export function previewTable(stock: readonly Figure[], now: readonly Figure[]): PreviewRow[] {
   return [
     { cells: ['', 'Now', 'vs Stock'], mark: false, head: true },
     ...now.map(f => {
-      const s = stock.find(x => x.label === f.label), d = s ? decimalsOf(s) : decimalsOf(f);
-      const text = valueText(f, d), was = s ? valueText(s, d) : '';
-      const by = typeof f.value === 'number' && typeof s?.value === 'number' ? +f.value.toFixed(d) - +s.value.toFixed(d) : 0;
-      const step = by ? (by > 0 ? '+' : '') + fixed(by, d) : '';
+      const s = stock.find(x => x.label === f.label), e = s ? roundingOf(s) : roundingOf(f);
+      const text = valueText(f, e), was = s ? valueText(s, e) : '';
+      const by = typeof f.value === 'number' && typeof s?.value === 'number' ? rounded(rounded(f.value, e) - rounded(s.value, e), e) : 0;
+      const step = by ? (by > 0 ? '+' : '') + shown(by) : '';
       return { cells: [f.label, text, step], mark: text !== was };
     }),
   ];

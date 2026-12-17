@@ -719,18 +719,22 @@ lab's parts off):
 
 No top speed: the one the recommendation says ("the 169 km/h the car reaches here") is the pace's (`paceTop`, chosen),
 below where the drag would hold the four-wheel-drive car on Earth, so neither the kit nor the gearing would move it;
-the drag's share and Geared for say what they do. Each figure is given to the decimals that the stock car's needs for
-three digits (two for the shares of the weight), whole for the mass, the speeds, the centre of mass and the shares in
-%, with no zeros at the end.
+the drag's share and Geared for say what they do. Each figure is given to the place of the stock car's third
+significant digit (its second for the shares of the weight, so that the fans' 140% is the recommendation's 140%, where
+whole units said 139%), whole for the mass, the speeds, the centre of mass and the shares in %, with no zeros at the
+end.
 
 The gravity's card (the Built for row) takes its figures from the same place since: its springs, dampers,
-differentials and tyres to three digits where they had two, its power to three ("14.8 kW" where it said "15 kW"), and
-its front brakes' torque is the brake torque of both axles, which moves by the same share.
+differentials and tyres to three digits where they had two (the fan car's differentials "1270 N·m" where they were
+"1300"), its power to three ("14.8 kW"
+where it said "15 kW"), and its front brakes' torque is the brake torque of both axles, which moves by the same share.
 
 The layout: a column of 23rem between the rows and the card, the picture between it and the card (at 1280×720 the
 panel covers the middle of the car behind the menu). Where the four do not fit side by side, about 79rem (narrower than
-7:5, or under 940 px wide, where the type is at its least), the preview stands over the card beside the rows, and the
-card scrolls under it. On a phone it is under the rows, before the card: not in view as a row at the top changes.
+7:5, or under 940 px wide, where the type is at its least), the preview stands over the card beside the rows, in a
+column of 23rem (in 22rem the table did not fit at 720×540), and the card scrolls under it; on a window too short for
+the whole preview (844×390), the preview scrolls and the card is out of sight. On a phone it is under the rows, before
+the card: not in view as a row at the top changes.
 
 What each row moves (every car on every world in the open and under a dome, `test/preview.test.ts`): every row moves
 at least one figure, with two exceptions that the panel shows as they are. The preset moves nothing where the preset it
@@ -739,18 +743,21 @@ setting moves nothing but between Off and the others, its mass; the panel says t
 
 Tests: `test/preview.test.ts` holds the figures to the setup's steps written out again (ride 2 cm, springs and anti-roll
 bars 15% and the dampers its root, the front's share of the braking 3 points and the total as it was, the
-differentials 60%, the gearing 6%, the kit 18 kg) for every car everywhere; the downforce and the drag of the
+differentials 60%, the gearing 6%, the kit 18 kg) for every car everywhere, and the centre of mass, set up for the
+gravity it runs in, where the car is built to rest; the downforce and the drag of the
 four-wheel-drive car on Earth to the body's, the wing's and the floor's areas written out, the downforce shared as the
 weight is as built, None on the Moon; the table's decimals, differences and marks to a table written out; and on the
 setup's screen that the preview is the same on every row, nothing is marked on Stock, no cell holds NaN, and every row
 that steps moves it. With an error put in on purpose (the floor's lift area 10% less; the centre of mass 1 mm higher),
-a test failed. The smoke checks the preview under the Moon's dome: nothing marked on the recommendation, and a step of
+a test failed (the second, at first, only the gravity's card in `test/menu.test.ts`: the preview's tests held the ride
+height's step alone, and now hold where the car rests). The smoke checks the preview under the Moon's dome: nothing marked on the recommendation, and a step of
 the springs 15% stiffer, with the springs and the front dampers marked and their differences signed. Seen in headless
 Chrome at 1280×720: the four-wheel-drive car on Earth with the springs at Stiffest and the gearing shorter (Geared for
 206 km/h, −13; the springs 27.5 and 24.1 N/mm, +6.7 and +5.9), and the fan car under Titan's dome on the preset, on the Built for row
-set to Earth (every figure flashing, 1014% of weight for the fans), and with the kit at High (the downforce +1.3, the
-drag +0.2, the front's share −9); at 1366×768, 1440×1000 and 1920×1080 the table fits its column; at 1024×768 and
-900×600 the preview over the card; at 390×844 under the rows.
+set to Earth (every figure flashing, 1000% of weight for the fans), and with the kit at High (the downforce +1.3, the
+drag +0.2, the front's share −9); at 1366×768 and 1920×1080 the same, the table fitting its column (and measured so at
+1440×1000); at 1024×768, 900×600 and 720×540 the preview over the card; at 844×390 the preview scrolling, the list
+down to DONE in sight; at 390×844 under the rows.
 
 ## Not done
 
@@ -761,5 +768,5 @@ drag +0.2, the front's share −9); at 1366×768, 1440×1000 and 1920×1080 the 
 - At 2560×1080 the hub's card has room for about three lines of note under a stage's route; the other rows' notes
   were not looked at there.
 - The setup's preview is on the setup's screen only: the lab's panel while driving and a lesson of the setup, which
-  change the setup too, have none. On a phone it is under the rows, out of view as a row at the top changes; and at
-  4:3 the card under it has little room. A figure's flash was seen in pictures, not by eye as the keys step.
+  change the setup too, have none. On a phone it is under the rows, out of view as a row at the top changes; at 4:3
+  the card under it has little room, and on a short window (844×390) none. A figure's flash was seen in pictures, not by eye as the keys step.

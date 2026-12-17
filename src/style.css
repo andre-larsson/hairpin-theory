@@ -373,9 +373,10 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 @keyframes moved { from { background: color-mix(in srgb, var(--lime) 35%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { #menu .preview tr.moved td { animation: none; } }
 /* where the screen is too narrow for the rows, the preview and the card side by side (4:3, or a small window, where
-   the type is at its least: the list and the three need about 79rem), the preview over the card, beside the rows */
+   the type is at its least: the list and the three need about 79rem), the preview over the card, beside the rows; on a
+   window too short for the whole preview (844×390), it scrolls, and the card has what room is left */
 @media (min-width: 701px) and (max-aspect-ratio: 7/5), (min-width: 701px) and (max-width: 940px) {
-  #menu.previewing > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 1fr) 22rem; grid-template-rows: auto minmax(0, 1fr); row-gap: 1rem; }
+  #menu.previewing > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 1fr) 23rem; grid-template-rows: minmax(0, auto) minmax(0, 1fr); row-gap: 1rem; }
   #menu.previewing .list { grid-area: 1 / 1 / 3 / 2; }
   #menu.previewing .preview { grid-area: 1 / 3; }
   #menu.previewing .card { grid-area: 2 / 3; }
