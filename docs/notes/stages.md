@@ -302,7 +302,7 @@ lines (`--land-shot`). A day's stage is built the other way (400 days) and on ev
 
 Since 2026-12-17. The user found most corners too tight for the worlds with a low gravity, and asked for a track that
 suits each world; CRATER RIM was laid again for the Moon as the first, and then DUNE CORRIDOR for Titan (the next
-section). Mars's and LHS 1140 b's are not done, nor is a dome over any track.
+section); NANEDI CANYON for Mars and ICE COAST for LHS 1140 b are new (after it). A dome over any track is not done.
 
 - Why: in a corner v² = μ g r, so a corner of Earth's radius is taken at 0.41 of Earth's speed on the Moon. At the
   electric car's pace, the time below 40 km/h on the courses that every world has was 0 to 8% on Earth, 0 to 3% on LHS
@@ -389,6 +389,70 @@ Since 2026-12-17, as the user asked once CRATER RIM was driven. Chosen in all it
 - Seen in headless Chrome at 1280×720, in the Titan rover: the start, seven places along it with the dune beside the road, the
   first split's arch, the second jump with the second split's arch 48 m past its top, and the pause with the route and its profile. Not driven by a person yet.
 
+## NANEDI CANYON, for Mars
+
+Since 2026-12-17, as the user asked ("Create tracks for Mars and LHS 1140 b"). A new course, offered on Mars only; its road's
+numbers are chosen.
+
+- The place: Nanedi Valles, near Mars's equator, is about 2.5 km wide where Mars Global Surveyor took it in 1998 (JPL's
+  caption of PIA01169), and from 0.8 to 5 km wide and down to about 500 m deep along its way (ESA's caption of Mars
+  Express's picture); both read as a search's summary. Here it is 2.5 km wide and 400 m deep, with a flat floor of 700 m that
+  winds 350 m to each side every 3.6 km (`LandForm`, `canyonMid`). Under each wall lies an apron of what fell from it, 64 m
+  high. The road keeps within 250 m of a line 440 m to the right of the middle, measured across the canyon, and rides over the apron
+  (`buildStage`, as over Titan's dune): up it three times, to 43 m at most.
+- `MARS_LAYING`: radii 2.3 times Earth's, where 2.6 would give Earth's speeds, angles between Earth's and the Moon's, and five
+  jumps on straights of 200 m that throw a car from 45 to 58 km/h. 5.6 km, four splits, 59 to 81 s apart.
+- Chosen by a search in a copy of the code: six tables of radii, then 120 seeds both ways in three cars; six were driven at
+  four more skills. This one had 2 resets with the autopilot and 13 with keys in 24 runs each, where NORTH CUT on Mars had 3
+  and 91 and MILL RACE 15 and 71.
+
+| the electric car on Mars, autopilot at 0.9, no kit | NANEDI CANYON | NORTH CUT | FROST LINE | MILL RACE |
+| --- | --- | --- | --- | --- |
+| time | 340 s | 480 s | 449 s | 418 s |
+| median speed | 60 km/h | 49 | 41 | 49 |
+| of the time below 40 km/h | 9% | 24% | 47% | 29% |
+
+- A flight off a jump is 20 to 35 m. The fan car takes 335 s and the Mars rover 340 s.
+
+## ICE COAST, for LHS 1140 b
+
+Since 2026-12-17, the same request. On snow, offered on LHS 1140 b only; chosen in all its numbers, as nothing is known of
+that world's surface.
+
+- The other way from the low worlds: at 1.87 g Earth's corners are fast (a median of 92 to 94 km/h on NORTH CUT, FROST LINE
+  and MILL RACE in the electric car), so `HIGH_LAYING` has corners 0.8 to 1.05 times as wide that turn further, close after
+  one another: a median of 80 km/h, and 10.6 corners a minute.
+- The place: an island of ice 2.3 km across, a cap 190 m high (`LandForm`: a paraboloid). The road goes round it clockwise,
+  70 to 430 m from the shore, the sea on the left, between 21 and 94 m up, and climbs six times: 343 m in all, on slopes of up
+  to 0.31. The island's own land goes on down under the sea, so the picture does not lower it by its distance from the road
+  as it does round the other courses there (`cars-and-worlds.md`, the sea).
+- Four jumps of 1.2 to 1.5 m, from 91 to 111 km/h: flights of 8 to 15 m. Higher ones (1.7 to 2.2 m) damaged the car at the
+  landing at the pace, so they are low, and the pace takes them at 128 km/h (`Laying.over` 0.87); what is left is at most 0.01 of damage. The fan car,
+  pressed down by its fans, does not leave the ground, though JUMP is called.
+- 5 km and two splits, 74 to 81 s apart: four would be 45 s apart.
+- The electric and the high-gravity car take 227 s, the fan car 179. In 24 runs at four more skills the autopilot had 1
+  reset and the driver with keys 5 (NORTH CUT there: 1 and 3; MILL RACE 6 and 5).
+- No camp stands at its start: the flank is too steep for one (`world.ts`: `camps`).
+
+Of both:
+
+- The co-driver's calls (`race.ts`). The lead of the Moon's and Titan's roads goes by the speed over the gravity's scale, which
+  under a high gravity would call later than on other roads; now a scale over 1 counts as 1 (2.4 s before the braking in the
+  median on ICE COAST, where it was 1.9). And from 113 km/h to 47 on Mars the braking takes 200 m, where no call came from
+  further than 175 m: so on a road with a `laying`, CRATER RIM and DUNE CORRIDOR too, a corner is called 1.5 s before the pace brakes for it, or sooner
+  (`BEFORE_BRAKES`, chosen; at the car's speed then and the usual call timing, which a driver may set to 0.7 of it). Measured, the electric car at the pace
+  has 1.0 s or more at every corner of the four, both ways. In the first 300 m, where a car is slower than the pace, a
+  corner may still be called later than that. Other courses keep their calls, some of which come as the pace brakes.
+- The recommended setup is Stock motors on both: the air does not end a car's speed on either (`menu-recommend.md`).
+- `BEST_VERSION` stays v41: no other road changed, and the reference holds. The rallies and WORLD LINE keep the courses they
+  had on these two worlds.
+- `test/land-stages.test.ts` holds the canyon's and the island's shapes, the road's places on them and its climbs, the walls on
+  both sides and the sea round the island in the far land, the jumps, the splits and the calls, and drives every car both ways
+  against the courses that those worlds share. It failed with a lower apron, the road nearer the canyon's middle, the
+  island level past its shore, the land lowered by its distance from the road, jumps at 1.35, and no `BEFORE_BRAKES`.
+- Seen in headless Chrome at 1280×720, both: the start, four places along it while the autopilot drove (one from the seat), and
+  the pause with the route and its profile. No jump was looked at in the air. Not driven by a person yet.
+
 ## Sprints
 
 Since 2026-12-11, at the user's request for shorter versions of the stages, for a driver with little time
@@ -397,7 +461,7 @@ on the Stage screen, Full or Sprint.
 
 - A sprint is the stage's own road from its own start, with the finish after 0.35 of its length (`SPRINT`), to a
   tenth of a km: NORTH CUT 2.2 km of 6.4, FROST LINE 1.8, RIDGE ROAD 2.5, COL DESCENT 3.5, MILL RACE 2.0, CRATER RIM
-  1.8, DUNE CORRIDOR 1.6. SWITCHBACKS has 0.5 (`StageDef.sprint`), 2.6 km of 5.2, so that its hairpins, which begin at
+  1.8, DUNE CORRIDOR 1.6, NANEDI CANYON 2.0, ICE COAST 1.8. SWITCHBACKS has 0.5 (`StageDef.sprint`), 2.6 km of 5.2, so that its hairpins, which begin at
   0.3 of it, are in its sprint; its change to gravel at 3.1 km is not, so its sprint is on tarmac only and says so.
   The share is chosen: a stage of three to five minutes becomes one of about one to two.
 - For the stages of 4 km or more that are not under a dome (the domes' courses are 2.2 and 2.6 km as they are). Not
@@ -853,7 +917,7 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
 
 As the user asked on 2026-12-14 ("add checkpoint markers to track"): an arch over the road where the race takes each
 of its two splits, a third and two thirds of the way from the start line to the finish (`race.ts`: `run`; since 2026-12-17 a stage may
-have more, `StageDef.splits`: CRATER RIM and DUNE CORRIDOR four), so the
+have more, `StageDef.splits`: CRATER RIM, DUNE CORRIDOR and NANEDI CANYON four), so the
 driver sees a split coming. `buildArchMesh` in `render/stage-mesh.ts` (`splitsOf` gives where, from
 `splitShares` in `stage.ts`, as the HUD's ticks and the route's): a tube of lime cloth blown up, 0.45 m thick
 (`ARCH_TUBE`), its legs 1.2 m beyond the road's edges (`ARCH_OUT`) on the ground and 0.3 m into it, round at the
@@ -880,7 +944,7 @@ a banner 4.8 by 1.2 m on each face, SPLIT 1 to SPLIT 4 in the start's lime on sl
 - `test/arches.test.ts`: the autopilot through NORTH CUT, the other way, RIDGE ROAD's sprint and CRATER RING, the car
   crossing each arch's line in the tick of its split; the banners at their splits over the road, each the split's row
   of the texture, and every triangle of the tube facing out; none on open ground; nothing in a foot on every course
-  both ways on Earth and the Moon, and on CRATER RIM and DUNE CORRIDOR both ways on their worlds. It fails with the
+  both ways on Earth and the Moon, and on the courses laid for a world both ways on it. It fails with the
   splits at thirds of the road's length, the banners' rows swapped, the legs 3.5 m out, or the tube wound inward.
 - The menu's pictures with an arch in view taken again: CRATER RING and BASALT YARD on every world (the arch 167 and
   33 m ahead). FROST LINE and SWITCHBACKS have one 500 m ahead of theirs, CRATER RIM 533 m and DUNE CORRIDOR 800 m:

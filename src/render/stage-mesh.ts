@@ -35,9 +35,10 @@ function rockyAt(st: Stage, x: number, z: number, ny: number): number { return s
  *  is seen past it (far-land.ts). In the picture only: the stage's land stays as it is, which leaves the driving as it
  *  was (the wheels' search for the ground goes by the land's steepest slope, physics.ts), and no car is that far off
  *  the road, which puts one back at OFF_ROAD (past an end of the road, by its distance from that end, since 2026-12-14:
- *  race.ts). The things that stand there are lowered with it (`shoreDrop`). Chosen. */
+ *  race.ts). The things that stand there are lowered with it (`shoreDrop`). Chosen. A course laid on an island (stage.ts:
+ *  LandForm) has none of this: its land falls into the sea of itself, on one side of the road only. */
 export const SHORE: readonly [number, number] = [95, 170], SHORE_FALL = 22;
-export const shores = (st: Stage): boolean => st.land.id === 'lhs1140b' && !st.dome;
+export const shores = (st: Stage): boolean => st.land.id === 'lhs1140b' && !st.dome && st.def.form?.kind !== 'island';
 /** How far the land is lowered at `dm` m from the road, m (negative). */
 export const shoreAt = (dm: number): number => -SHORE_FALL * smooth(SHORE[0], SHORE[1], dm);
 /** How far the land is lowered at (x, z), m: from the land grid's distance to the road there, between its points; 0

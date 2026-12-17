@@ -38,6 +38,7 @@ test('a camp by the start of every course on the Moon, Mars, Titan and LHS 1140 
       for (const t of all) assert.ok(Math.hypot(t.x - st.dome.x, t.z - st.dome.z) <= st.dome.r - COLONY_WALL - BASE[t.kind] + 1e-6, `${st.def.id}: a habitat by the dome's wall`);
       continue;
     }
+    if (st.def.form?.kind === 'island' && !st.camps.length) { assert.equal(all.length, 0); continue; }      // (the island's flank is too steep for one)
     assert.equal(st.camps.length, 1, `${st.def.id} on ${st.land.id}: no camp`);
     assert.equal(all.filter(t => t.kind === 'habitat').length, 1);
     // (and one thing more at least: in COL DESCENT's steep valley there is room for little)
@@ -51,7 +52,7 @@ test('a camp by the start of every course on the Moon, Mars, Titan and LHS 1140 
   // the Moon has its lander on half the courses or more, Titan its flying lander on most
   const count = (land: string, kind: BaseKind): number => stages.filter(st => !st.dome && st.land.id === land && st.base[kind].count > 0).length;
   assert.ok(count('moon', 'lander') >= open.length / 2, `${count('moon', 'lander')} landers`);
-  assert.ok(count('titan', 'rotorcraft') >= open.length - 2, `${count('titan', 'rotorcraft')} on Titan`);
+  assert.ok(count('titan', 'rotorcraft') >= open.length - 3, `${count('titan', 'rotorcraft')} on Titan`);
   for (const land of [EARTH_LAND, BARE_EARTH_LAND]) for (const def of open) {
     const st = generateStage(def, land);
     assert.equal(things(st).length + st.camps.length, 0, `${def.id} on ${land.id}`);

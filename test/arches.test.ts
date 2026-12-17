@@ -18,7 +18,7 @@ import { L } from '../src/render/theme.ts';
 const IDLE: Input = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
 /** Where the race takes its splits, written out again: a third and two thirds of the way from the start to the finish, and on the
  *  roads laid for their world every fifth of it. */
-const places = (st: Stage): number[] => { const n = /^(crater-rim|dune-corridor)(-reverse)?$/.test(st.def.id) ? 5 : 3; return Array.from({ length: n - 1 }, (_, k) => st.startS + (st.finishS - st.startS) * (k + 1) / n); };
+const places = (st: Stage): number[] => { const n = /^(crater-rim|dune-corridor|nanedi-canyon)(-reverse)?$/.test(st.def.id) ? 5 : 3; return Array.from({ length: n - 1 }, (_, k) => st.startS + (st.finishS - st.startS) * (k + 1) / n); };
 
 test('each arch stands where the race takes its split: the car crosses its line in the tick of the split', () => {
   for (const def of [STAGES[0]!, otherWay(STAGES[0]!), sprintOf(STAGES[2]!), DOME_STAGES[0]!]) {
@@ -88,7 +88,7 @@ test('nothing beside the road stands where an arch\'s feet are, on every course 
       feet++;
     }
   }
-  assert.equal(feet, (2 * COURSES.length + LAND_STAGES.length) * 2 * 2 * 2 + 2 * 2 * 2 * 2, 'two splits a stage, and two more on each of those laid for their world');
+  assert.equal(feet, (2 * COURSES.length + LAND_STAGES.length) * 2 * 2 * 2 + 3 * 2 * 2 * 2, 'two splits a stage, and two more on three of those laid for their world');
 });
 
 test('on a world with no air a small sign stands at each foot\'s place, its board facing each way at a car\'s roof; under a dome the arch', () => {

@@ -20,6 +20,9 @@ const CHUNK_CELLS = 20;              // a kilometre a side, for culling
  *  land falls under it; from where to where past the road the island the stage is on falls into it, m; and the share
  *  of a noise over which other islands rise out of it, and the noise's scale, m. All chosen. */
 export const SEA_BELOW = 25, SEA_DEEP = 30, ISLAND: readonly [number, number] = [100, 600], ISLES: readonly [number, number] = [0.3, 0.45], ISLE_SCALE = 2200;
+/** Round a course laid on an island: from where to where past its middle, as shares of its radius, the other islands
+ *  come in, and how high they stand over that island's shore, m. Chosen. */
+const ISLE_OUT: readonly [number, number] = [1.4, 2.2], ISLE_RISE = 25;
 /** How far the sea's texture repeats, m: its floes 5 to 15 m across. */
 const SEA_TILE = 60;
 /** The level of the sea round a stage: SEA_BELOW under the lowest of its road. */
@@ -32,7 +35,8 @@ export interface FarLand extends ChunkedMesh {
 /** The far land around a stage. Under a dome it is the land outside, seen through the glass: `outside`, the world's
  *  land, gives its look (the dome's floor is planted); with none it is not built, as until 2026-12-14, when the
  *  shell was frosted and hid it. On an ocean world (`ocean`) the island the stage is on falls into the sea past
- *  ISLAND, and other islands rise out of it here and there. */
+ *  ISLAND, and other islands rise out of it here and there; a course laid on an island (stage.ts: LandForm) has that
+ *  island's own shape down under the sea, whatever the distance from the road, and the other islands past ISLE_OUT. */
 export function buildFarLand(st: Stage, outside?: Land, ocean = false): FarLand | null {
   if (st.dome && !outside) return null;
   const def = st.def, seed = st.seed, C = FAR_CELL, x0 = -FAR_REACH, z0 = -FAR_REACH;
@@ -80,12 +84,16 @@ export function buildFarLand(st: Stage, outside?: Land, ocean = false): FarLand 
     known.set(next); corr.set(add);
   }
   const th = st.dome && outside ? LAND_THEMES[outside.id][def.surface] : themeOf(def, st.land), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz);
-  const sea = ocean ? seaLevel(st) : NaN;
+  const sea = ocean ? seaLevel(st) : NaN, isle = def.form?.kind === 'island' ? def.form : null;
   const H0 = (i: number, j: number): number => { const o = i + j * nx; return near[o] === near[o] ? near[o]! - UNDER : h[o]! + corr[o]!; };
   // on an ocean world the land past ISLAND goes down under the sea, but where another island is
   const H = !ocean ? H0 : (i: number, j: number): number => {
     const o = i + j * nx, y = H0(i, j), x = x0 + i * C, z = z0 + j * C;
     if (near[o] === near[o]) return y;
+    if (isle && st.form) {
+      const out = smooth(ISLE_OUT[0], ISLE_OUT[1], Math.hypot(x - st.form.x, z - st.form.z) / (isle.diameter / 2));
+      return y + (isle.deep + ISLE_RISE) * out * smooth(ISLES[0], ISLES[1], fbm2(x / ISLE_SCALE, z / ISLE_SCALE, seed + 77, 3));
+    }
     const f = smooth(ISLAND[0], ISLAND[1], far[o]!) * (1 - smooth(ISLES[0], ISLES[1], fbm2(x / ISLE_SCALE, z / ISLE_SCALE, seed + 77, 3)));
     return y + (Math.min(y, sea - SEA_DEEP) - y) * f;
   };

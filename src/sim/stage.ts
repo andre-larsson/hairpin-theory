@@ -108,10 +108,23 @@ export function zonesOf(def: StageDef): ZoneDef[] {
  *  `band[0]` and `band[1]` m outside the rim's crest; `rim` is the crest's height above the land around, `depth` the
  *  floor's below the crest. Dunes: linear dunes `height` high and `width` across at their foot, their crests `spacing`
  *  apart and wandering `wander` m to either side; the road runs along the corridor between two of them, within `band` m
- *  of a line `mid` m east of its middle, and rides up and down a dune's flank where it comes onto one (buildStage). */
+ *  of a line `mid` m east of its middle, and rides up and down a dune's flank where it comes onto one (buildStage).
+ *  A canyon: `width` m from rim to rim and `depth` m deep, its floor flat for `floor` m, its middle winding `wander` m to
+ *  either side every `wave` m (canyonMid); the road runs along it, within `band` m of a line `mid` m to the right of the
+ *  middle as it goes, and rides up the foot of that wall and down again. An island: a cap `diameter` m across and
+ *  `height` m high, round which the land goes on down to `deep` m under its shore; the road runs round it, between
+ *  `band[0]` and `band[1]` m from its middle, and rides up toward its top and down toward its shore. */
 export type LandForm =
   | { kind: 'crater'; diameter: number; rim: number; depth: number; band: [inner: number, outer: number] }
-  | { kind: 'dunes'; height: number; width: number; spacing: number; wander: number; band: number; mid: number };
+  | { kind: 'dunes'; height: number; width: number; spacing: number; wander: number; band: number; mid: number }
+  | { kind: 'canyon'; width: number; depth: number; floor: number; wander: number; wave: number; band: number; mid: number }
+  | { kind: 'island'; diameter: number; height: number; deep: number; band: [inner: number, outer: number] };
+/** The middle of a canyon `z` m south of where its road begins: how far east it is of its middle there, m, and how far
+ *  it goes east for a metre south. */
+export function canyonMid(f: { wander: number; wave: number }, z: number): [x: number, slope: number] {
+  const a = 2 * Math.PI * z / f.wave;
+  return [f.wander * (Math.cos(a) - 1), -f.wander * Math.sin(a) * 2 * Math.PI / f.wave];
+}
 /** A road laid for another gravity than Earth's. In a corner v² = μ g r, so on the Moon a corner of Earth's radius is
  *  taken at 0.41 of Earth's speed. Wider corners alone are faster but each lasts longer, so the angles shrink as the
  *  radii grow; and the faster car goes light over hills that a slower one rolls over (on crater-rim the road's bending
@@ -629,6 +642,28 @@ const TITAN_LAYING: Laying = {
   jumps: { at: [0.1, 0.35, 0.6, 0.84], len: 220, h: [2, 2.6], w: [26, 30] },
   corner: 60, swell: 90, widest: 5, long: 115, over: 1.35,
 };
+/** Mars's road (nanedi-canyon's): radii about 2.3 times Earth's, where 2.6 would give Earth's speeds, and angles between
+ *  Earth's and the Moon's; five jumps that throw a car from 45 to 58 km/h. Chosen from what was driven (docs/notes/stages.md:
+ *  NANEDI CANYON, for Mars). */
+const MARS_LAYING: Laying = {
+  corners: [
+    { r: 35.6, a0: 150, a1: 178 }, { r: 46, a0: 62, a1: 100 }, { r: 69, a0: 42, a1: 85 }, { r: 103.5, a0: 28, a1: 70 },
+    { r: 161, a0: 20, a1: 55 }, { r: 253, a0: 14, a1: 40 }, { r: 414, a0: 10, a1: 28 },
+  ],
+  jumps: { at: [0.1, 0.3, 0.5, 0.7, 0.88], len: 200, h: [1.8, 2.4], w: [22, 26] },
+  corner: 35, swell: 60, widest: 4.5, long: 100, over: 1.15,
+};
+/** LHS 1140 b's road (ice-coast's), the other way from the Moon's: 1.87 g holds a car to the road, and on Earth's corners the pace is
+ *  past 110 km/h half of the way, so the corners are a little tighter than Earth's and turn further, one after another; its hills are as short as
+ *  Earth's, and its four jumps short. Chosen from what was driven (docs/notes/stages.md: ICE COAST, for LHS 1140 b). */
+const HIGH_LAYING: Laying = {
+  corners: [
+    { r: 16.3, a0: 150, a1: 178 }, { r: 20.7, a0: 80, a1: 130 }, { r: 28.7, a0: 60, a1: 120 }, { r: 41.4, a0: 45, a1: 110 },
+    { r: 62.1, a0: 35, a1: 95 }, { r: 94.3, a0: 25, a1: 75 }, { r: 149.5, a0: 18, a1: 52 },
+  ],
+  jumps: { at: [0.14, 0.38, 0.62, 0.85], len: 150, h: [1.2, 1.5], w: [16, 18] },
+  corner: 18, swell: 31, widest: 4, long: 85, over: 0.87,
+};
 /** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
  *  Not in COURSES, whose order the address numbers.
  *  `crater-rim`: round a crater on the Moon, 2 km across (chosen), on the outer flank of its rim. A fresh simple crater
@@ -642,7 +677,14 @@ const TITAN_LAYING: Laying = {
  *  1.3 km and a mean spacing of their crests of 2.7 km (Savage et al. 2014, Icarus, from a summary of it): so 100 m,
  *  1.3 km and 2.7 km, and between two dunes 1.4 km of flat sand. The crests wander 150 m to either side (chosen), and
  *  so does the dune's foot, 700 m from the corridor's middle; the road keeps within 300 m of a line 800 m from it
- *  (chosen), so it is now on the flat and now up to 59 m up the dune. */
+ *  (chosen), so it is now on the flat and now up to 59 m up the dune.
+ *  `nanedi-canyon`: along the floor of Nanedi Valles on Mars, a canyon near its equator, about 2.5 km wide where Mars Global
+ *  Surveyor took it on 1998-01-08 (JPL's caption of PIA01169), 0.8 to 5 km wide along it and down to about 500 m deep (ESA's
+ *  caption of Mars Express's picture, 2006; both as a search gave them, on 2026-12-17): so 2.5 km, and 400 m
+ *  (chosen). The floor's width, its winding and the walls' shape are chosen; so is the road's line, 440 m to the right of the middle, within 250 m of it, which
+ *  takes it three times up the apron under the wall.
+ *  `ice-coast`: round an island of ice on LHS 1140 b, 2.3 km across and 190 m high (all chosen: nothing of that world's
+ *  surface is known), from 70 to 430 m from its shore, the sea on the left. */
 export const LAND_STAGES: readonly StageDef[] = [
   { id: 'crater-rim', name: 'CRATER RIM', surface: 'gravel', label: 'GRAVEL', km: 5.2, seed: 435, hw: 3.8,
     relief: 6, A1: 6, L1: 900, A2: 1.6, L2: 260, climb: 0,
@@ -654,6 +696,15 @@ export const LAND_STAGES: readonly StageDef[] = [
     sev: [0.15, 0.8, 1.8, 3, 3, 2.2, 1], straight: 70, crests: 0, trees: 0, birch: 0, rocks: 0.4,
     form: { kind: 'dunes', height: 100, width: 1300, spacing: 2700, wander: 150, band: 300, mid: 800 }, world: 'titan', laying: TITAN_LAYING,
     splits: 4 },
+  { id: 'nanedi-canyon', name: 'NANEDI CANYON', surface: 'gravel', label: 'GRAVEL', km: 5.6, seed: 13, hw: 3.4,
+    relief: 5, A1: 4, L1: 700, A2: 1.6, L2: 180, climb: 0,
+    sev: [0.3, 1, 2.2, 3, 2.8, 2, 1], straight: 130, crests: 0, trees: 0, birch: 0, rocks: 1.4,
+    form: { kind: 'canyon', width: 2500, depth: 400, floor: 700, wander: 350, wave: 3600, band: 250, mid: 440 }, world: 'mars', laying: MARS_LAYING,
+    splits: 4 },
+  { id: 'ice-coast', name: 'ICE COAST', surface: 'snow', label: 'SNOW', km: 5, seed: 42, hw: 3.3,
+    relief: 4, A1: 4, L1: 700, A2: 1.6, L2: 180, climb: 0,
+    sev: [0.9, 1.6, 2.6, 3, 2.4, 1.4, 0.6], straight: 110, crests: 0, trees: 0, birch: 0, rocks: 1.4,
+    form: { kind: 'island', diameter: 2300, height: 190, deep: 60, band: [720, 1080] }, world: 'lhs1140b', laying: HIGH_LAYING },
 ];
 /** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage, the stages with
  *  more in the road. */
@@ -820,7 +871,8 @@ function layoutDome(def: StageDef, seed: number): Layout | null {
 
 // The layout of a course on a landform (StageDef.form): corners and straights as in layoutDome, each piece walked
 // before it is laid, keeping to a band: round a crater, clockwise with its middle on the right, on the outer flank of
-// its rim; or along the corridor between two dunes, north. Away from the band's middle, or heading too far from along
+// its rim, or round an island the same way; or along the corridor between two dunes, north; or along a canyon, as it
+// winds. Away from the band's middle, or heading too far from along
 // it, the road turns back toward the middle; and it keeps BAND_GAP from where it began, so that round a crater the
 // road never comes back to its start, and the land beside its two ends is its own. Returns null when it runs into a
 // corner of its own making, and buildStage tries the next seed.
@@ -828,7 +880,11 @@ const BAND_GAP = 260, BAND_TURN = 100 * DEG;      // chosen
 interface Guide { c: [number, number]; half: number; right: (x: number, z: number) => number; along: (x: number, z: number) => number }
 function guideOf(form: LandForm): Guide {
   if (form.kind === 'dunes') return { c: [-form.mid, 0], half: form.band, right: x => x, along: () => 0 };
-  const mid = form.diameter / 2 + (form.band[0] + form.band[1]) / 2, c: [number, number] = [mid, 0];
+  if (form.kind === 'canyon') return {      // (how far it is to the side of a line that winds: across it, as if it were straight here)
+    c: [-form.mid, 0], half: form.band, right: (x, z) => { const [m, k] = canyonMid(form, z); return (x - m) / Math.hypot(1, k); },
+    along: (_, z) => Math.atan2(-canyonMid(form, z)[1], 1),
+  };
+  const mid = (form.kind === 'crater' ? form.diameter / 2 : 0) + (form.band[0] + form.band[1]) / 2, c: [number, number] = [mid, 0];
   return {
     c, half: (form.band[1] - form.band[0]) / 2,
     right: (x, z) => mid - Math.hypot(x - c[0], z - c[1]),                          // toward the middle, on the right
@@ -918,7 +974,10 @@ function inBand(tr: Trace | null, form: LandForm): Trace | null {
  *  2 depth / radius where it meets the rim; outside it, the rim and its blanket of ejecta falling as the cube of the
  *  distance from the middle (McGetchin et al. 1973, quoted from memory). Dunes: ridges along the corridor, each of the
  *  shape cos² across its foot (chosen: Titan's dunes are seen from orbit, not in profile), its crest wandering and its
- *  height between 0.8 and 1 of `height` along it (chosen). */
+ *  height between 0.8 and 1 of `height` along it (chosen). A canyon: a flat floor, at 0; at each side an apron of
+ *  what fell from the wall, CANYON_APRON of the depth high, and the wall over it to the rim, where the land goes on
+ *  level (the shape chosen). An island: a paraboloid, 0 at its shore, going on down past it (chosen). */
+const CANYON_APRON = 0.16;
 export function formHeight(st: Road, x: number, z: number): number {
   const f = st.def.form, c = st.form;
   if (!f || !c) return 0;
@@ -926,17 +985,23 @@ export function formHeight(st: Road, x: number, z: number): number {
     const R = f.diameter / 2, r = Math.hypot(x - c.x, z - c.z), u = r / R;
     return r < R ? f.rim - f.depth * (1 - u * u) : f.rim / (u * u * u);
   }
+  if (f.kind === 'island') { const u = Math.hypot(x - c.x, z - c.z) / (f.diameter / 2); return Math.max(-f.deep, f.height * (1 - u * u)); }
+  if (f.kind === 'canyon') {
+    const [m, k] = canyonMid(f, z - c.z), u = (Math.abs(x - c.x - m) / Math.hypot(1, k) - f.floor / 2) / ((f.width - f.floor) / 2);
+    return f.depth * (CANYON_APRON * smooth(0, 0.4, u) + (1 - CANYON_APRON) * smooth(0.3, 1, u));
+  }
   const a = x - c.x - f.spacing / 2, k = Math.round(a / f.spacing), m = a - k * f.spacing - f.wander * noise1((z - c.z) / 1800, st.seed + 40 + k);
   if (Math.abs(m) >= f.width / 2) return 0;
   const q = Math.cos(Math.PI * m / f.width);
   return f.height * (0.9 + 0.1 * noise1((z - c.z) / 2500, st.seed + 70 + k)) * q * q;
 }
 /** How much of the far land's hills stand at (x, z) (render/far-land.ts): none in a crater's bowl, and none among dunes,
- *  which are the relief there. */
+ *  which are the relief there, nor on an island; over a canyon's rim, and none in it. */
 export function formHills(st: Road, x: number, z: number): number {
   const f = st.def.form, c = st.form;
   if (!f || !c) return 1;
-  if (f.kind === 'dunes') return 0;
+  if (f.kind === 'dunes' || f.kind === 'island') return 0;
+  if (f.kind === 'canyon') return smooth(0.9, 1, formHeight(st, x, z) / f.depth);
   return smooth(0.9, 1.4, Math.hypot(x - c.x, z - c.z) / (f.diameter / 2));
 }
 
@@ -1082,8 +1147,9 @@ export function buildStage(def: StageDef): Road {
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
   if (lay.form) st.form = { x: lay.form[0] - minX + margin, z: lay.form[1] - minZ + margin };
-  // among dunes the road rides over their flanks: the dune's height where the road is, from where it begins, is added to its own
-  if (def.form?.kind === 'dunes') { const from = formHeight(st, st.px[0]!, st.pz[0]!); for (let i = 0; i < n; i++) st.py[i] = st.py[i]! + formHeight(st, st.px[i]!, st.pz[i]!) - from; }
+  // the road rides over the landform, but round a crater, whose flank it was levelled on: the landform's height where the
+  // road is, from where it begins, is added to its own
+  if (def.form && def.form.kind !== 'crater') { const from = formHeight(st, st.px[0]!, st.pz[0]!); for (let i = 0; i < n; i++) st.py[i] = st.py[i]! + formHeight(st, st.px[i]!, st.pz[i]!) - from; }
 
   hashRoad(st);
   if (def.patches) st.patch = buildPatches(st, def.patches);

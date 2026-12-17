@@ -194,6 +194,10 @@ The sea and the life (2026-12-14, the same request), in the picture only:
   rule it never was.
   A dome on LHS 1140 b shows the sea outside, through its glass. A world of the driver's own made from LHS 1140 b with
   no air has no sea (`view.ts`): water does not stay liquid in vacuum. All the numbers are chosen.
+  Since 2026-12-17 ICE COAST (`stages.md`) runs round an island of its own shape, which goes on down under the sea: none of
+  its land is lowered by `SHORE` or `ISLAND`, and the other islands begin at 1.4 times its radius (`ISLE_OUT`). From that road
+  the sea is near enough to see its floes, and that its texture repeated every 60 m; so it is now laid without its repeat, as the
+  land is (`layerKinds` in `theme.ts`), on every course there.
 - The life. As the user asked: no intelligent life, only forms like plants, or like the life of Earth's Proterozoic
   eon, at 1.87 g. Looked up (summaries): under a red dwarf a photosynthesizer may absorb all the light it can and look
   dark or black (Kiang et al. 2007, Astrobiology 7, 252, as NASA's account gives it), or use the near infrared (Lehmer
@@ -227,7 +231,7 @@ The sea is 163,000 triangles on 83,000 points shared between its cells (NORTH CU
 158,000 triangles. It costs 25 ms more to build there, 159 ms in all, measured in Node. How it draws on a weak
 graphics card was not measured.
 
-Not seen: the floes, which at the sea's distance are a pixel or two. Not done: waves, a shore with surf, the floes
+The floes, a pixel or two at the sea's distance from the other courses, are seen from ICE COAST. Not done: waves, a shore with surf, the floes
 moving, the sea's own haze over its distance (it takes the air's), and sea life seen in the shallows (only their
 tint).
 

@@ -62,9 +62,9 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
     for (const c of far.chunks) { const m = new Mesh(keep(chunkGeometry(farG, c)), ground); m.matrixAutoUpdate = false; group.add(m); }
   }
   // the sea, with a gloss: water reflects 2% straight on and more at a slant, and its floes, rough, little (Fresnel's
-  // f0 of water; the roughness chosen, for a swell)
+  // f0 of water; the roughness chosen, for a swell); laid without its repeat, which shows from a road by the shore
   if (far?.sea) {
-    const water = worldMaterial(world, { gloss: { f0: 0.02, roughness: 0.25 } }), seaG = keep(meshGeometry(far.sea.mesh));
+    const water = worldMaterial(world, { varied: true, gloss: { f0: 0.02, roughness: 0.25 } }), seaG = keep(meshGeometry(far.sea.mesh));
     owned.push(water);
     for (const c of far.sea.chunks) { const m = new Mesh(keep(chunkGeometry(seaG, c)), water); m.matrixAutoUpdate = false; group.add(m); }
   }

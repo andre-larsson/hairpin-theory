@@ -62,8 +62,7 @@ until the user asks for more.
 
 ## Decisions for the user
 
-- To decide, now that the user has driven CRATER RIM ("good overall", 2026-12-17; `stages.md`, CRATER RIM for the Moon): a road laid for each other
-  world (Titan's DUNE CORRIDOR is done; a new one for Mars, one for LHS 1140 b for variety); and a dome as a setting over
+- To decide, now that the user has driven CRATER RIM ("good overall", 2026-12-17; `stages.md`, CRATER RIM for the Moon): a dome as a setting over
   any track that fits under it, so that the combustion cars can drive a world's own road. A dome changes the air and not
   the gravity; a whole stage needs one of 1.2 to 3.4 km radius, a sprint 0.7 to 1.2.
 - Chosen without the user on 2026-12-17, in CRATER RIM: five jumps of 25 to 40 m; a road of 10 m at most; the layout; calls
@@ -71,6 +70,9 @@ until the user asks for more.
 - Chosen without the user on 2026-12-17, in DUNE CORRIDOR (`stages.md`): the road over the dune's flank; four jumps; 4.6 km in
   place of 6; the layout. To decide: whether the reference speeds should know the drag of a car's body, which on Titan
   ends its speed; the rivals are harder to beat there for it, most in the fan car.
+- Chosen without the user on 2026-12-17, in NANEDI CANYON and ICE COAST (`stages.md`): the places, the layouts, five and four
+  jumps, and calls about 1.5 s or more before the braking on the four roads laid for a world. To decide: whether the rallies and
+  WORLD LINE should use them (Mars is FROST LINE and MILL RACE there, LHS 1140 b RIDGE ROAD), and whether every road should have those calls.
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
 - Chosen without the user on 2026-12-17, in the setup's preview (`menu.md`, The setup's preview); each can be changed:
@@ -176,6 +178,7 @@ until the user asks for more.
 
 ## Still to test
 
+- NANEDI CANYON on Mars and ICE COAST on LHS 1140 b by hand, in each car (`stages.md`).
 - DUNE CORRIDOR by hand with the stronger motors now recommended there (`menu-recommend.md`); the motors' softer whine on Titan, by ear
   (`picture-and-sound.md`).
 - The Moon rover with more power, and the first portal of WORLD LINE at its new place.
@@ -215,6 +218,7 @@ jumps: the electric car is below 40 km/h for 24% of it, where it was 94% (`stage
 After driving it the user asked for splits closer together (four, 82 s apart) and a quicker Moon rover (1.3 times the electric
 car's power per tonne: 411 s on it, where it took 450 and the electric car takes 409).
 Then DUNE CORRIDOR for Titan, as the user asked: over the dune's flank, 425 s where it was 702 (`stages.md`).
+Then two new ones, as the user asked: NANEDI CANYON for Mars and ICE COAST for LHS 1140 b (`stages.md`).
 After driving it the user asked for a stronger motor recommended there, and less of the electric cars' piercing whine on Titan: both done.
 
 ### The setup's preview, asked for on 2026-12-17 [look]

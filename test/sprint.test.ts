@@ -13,7 +13,7 @@ const ALL = [...COURSES, ...LAND_STAGES], LONG = ALL.filter(sprintable);
 
 test('every stage of 4 km or more that is not under a dome has a sprint, a third as long, with an id and a name of its own', () => {
   assert.deepEqual(ALL.filter(d => !sprintable(d)).map(d => d.id), ['crater-ring', 'basalt-yard']);
-  assert.equal(LONG.length, 8);
+  assert.equal(LONG.length, 10);
   for (const d of LONG) {
     const s = sprintOf(d), share = d.id === 'switchbacks' ? 0.5 : SPRINT.share;
     assert.equal(s.id, d.id + '-sprint'); assert.equal(s.name, d.name + ' SPRINT'); assert.equal(s.short, d);

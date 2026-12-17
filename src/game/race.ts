@@ -228,17 +228,27 @@ function countdown(r: Race, input: Input, dt: number): void {
   if (r.count <= 0) { r.phase = 'run'; car.hold = false; r.events.push({ type: 'go' }); }
 }
 
+/** How long before the pace brakes for a corner it is called at the latest, s, on a road laid for a world's gravity (chosen):
+ *  at the car's speed as it is then and the driver's call timing as it comes (callAt 1), so a car that speeds up has less. */
+const BEFORE_BRAKES = 1.5;
+/** Where along the road the pace begins to brake for what is at `s`: as far back from it as its speeds only fall. */
+function brakesFrom(vref: Float32Array, s: number): number {
+  let i = clamp(Math.round(s / DS), 0, vref.length - 1);
+  while (i > 0 && vref[i - 1]! > vref[i]!) i--;
+  return i * DS;
+}
 function run(r: Race, input: Input, dt: number): void {
   const st = r.st, car = r.car;
   carStep(car, input, dt, r.opt); carEvents(r, dt);
   r.time += dt;
   if (st.open !== undefined) { roam(r, st.open, dt); return; }
   // pacenotes: called earlier the faster the car goes, and as early as the driver asks
-  // (on a road laid for a low gravity, stage.ts: Laying, a car is nearly as fast as on Earth and brakes much longer, so
-  // the lead grows as its speed does against the speeds that the gravity allows: without it the Moon's corners were called
-  // 0.3 to 1 s before the braking for them, where Earth's are from 1.3 s before it)
-  const notes = r.notes, lead = clamp((st.def.laying ? car.speed / car.speedScale : car.speed) * 3.3 + 28, 45, 175) * r.callAt;
-  while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
+  // (on a road laid for a world's gravity, stage.ts: Laying, under a low one a car is nearly as fast as on Earth and brakes
+  // much longer, so the lead grows as its speed does against the speeds that the gravity allows: without it the Moon's
+  // corners were called 0.3 to 1 s before the braking for them, where Earth's are from 1.3 s before it. And there what
+  // is called comes BEFORE_BRAKES s, at the car's speed, before the pace brakes for it, or sooner: from 113 km/h to 47 on Mars that takes 200 m)
+  const laid = !!st.def.laying, notes = r.notes, lead = clamp((laid ? car.speed / Math.min(1, car.speedScale) : car.speed) * 3.3 + 28, 45, 175) * r.callAt;
+  while (r.noteI < notes.length && (notes[r.noteI]!.s - car.s < lead || (laid && brakesFrom(r.pace.vref, notes[r.noteI]!.s) - car.s < BEFORE_BRAKES * car.speed * r.callAt))) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
   // splits
   const len = st.finishS - st.startS, frac = (car.s - st.startS) / len, next = r.splits.length, count = st.def.splits ?? 2;

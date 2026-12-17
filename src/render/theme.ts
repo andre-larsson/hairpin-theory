@@ -82,6 +82,6 @@ export function layerKinds(): number[] {
   const kinds = new Array<number>(L.COUNT).fill(0), all = [...Object.values(LAND_THEMES), DOME_THEMES].flatMap(t => Object.values(t));
   for (const t of all) for (const l of [t.shoulder, t.ground, t.rock]) kinds[l] = 2;
   for (const t of all) kinds[t.road] = 1;
-  kinds[L.FIELD] = kinds[L.MOOR] = 2;
+  kinds[L.FIELD] = kinds[L.MOOR] = kinds[L.SEA] = 2;
   return kinds;
 }
