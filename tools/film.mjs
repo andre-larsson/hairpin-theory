@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RENDERER, glFlags, glLine, onCpu } from './chrome.mjs';
+import { RENDERER, glFlags, onCpu, sayGl } from './chrome.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
@@ -83,10 +83,10 @@ try {
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
   await send('Page.navigate', { url: site + '?' + page.toString().replace('film=&', 'film&') });
+  const renderer = await until('the page', () => evaluate(RENDERER));
+  sayGl(renderer, cpu);
   const film = await until('the film\'s scenes to be built', async () => JSON.parse(await evaluate('window.film ? JSON.stringify({ ...window.film, frame: undefined }) : ""') || 'null'));
   if (film.error) throw new Error(film.error);
-  const renderer = await evaluate(RENDERER);
-  console.log(glLine(renderer, cpu));
   console.log(`film   ${film.about}`);
   console.log(`film   ${film.count} frames of ${film.width}x${film.height} at ${film.fps} fps${scale > 1 ? `, each view drawn at ${scale} times that` : ''}, on ${renderer}`);
 

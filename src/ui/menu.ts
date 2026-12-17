@@ -103,7 +103,8 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       // a tile: what it is, small; what it drives, large; a line under it, and a figure in its corner
       b.append(make('span', 'label', r.label), ...(r.tag ? [make('span', 'tag', r.tag)] : []), ...(r.value ? [make('span', 'value', r.value)] : []), ...(r.detail ? [make('span', 'detail', r.detail)] : []));
       // a stage's route beside its words (until 2026-12-17 a picture of the stage behind them)
-      if (r.route) { const map = make('span', 'tile-route'); map.append(routeMap(r.route)); b.classList.add('routed'); b.append(map); }
+      // (hidden from a screen reader, which reads the tile's words: the card's map says the route)
+      if (r.route) { const map = make('span', 'tile-route'); map.setAttribute('aria-hidden', 'true'); map.append(routeMap(r.route)); b.classList.add('routed'); b.append(map); }
       b.addEventListener('click', e => { b.blur(); on.click(n, 0, byFinger(e)); });
       return b;
     }

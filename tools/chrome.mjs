@@ -2,8 +2,9 @@
 // default, through ANGLE on OpenGL, as Chrome on Linux draws in a window; or, with --cpu, on the processor (SwiftShader),
 // where there is no graphics card or to compare with what was measured there before 2026-12-17. Many times slower.
 //
-// Where the card is asked for and Chrome cannot have it, it draws on the processor: each tool prints the renderer the
-// page has (`gl` line), and says so.
+// Each tool prints the renderer the page has (`gl` line) as soon as the page is there, and stops where there is no WebGL
+// 2, with a word to try --cpu. Where the card is asked for and Chrome cannot have it, Chrome may draw on the processor
+// all the same, which the line says, or have no WebGL 2: neither was seen (2026-12-17), on a machine with a card.
 
 /** Whether the tool was asked to draw on the processor: --cpu, or film's --swiftshader, as it was first named. */
 export const onCpu = args => args.includes('--cpu') || args.includes('--swiftshader');
@@ -19,5 +20,12 @@ export const RENDERER = `(() => { const gl = document.createElement('canvas').ge
 /** The line a tool prints about it: the renderer, and whether that is what was asked for. */
 export const glLine = (renderer, cpu) => {
   const soft = /swiftshader|llvmpipe|software/i.test(renderer);
-  return `gl     ${renderer}` + (cpu ? ' (on the processor, as asked)' : soft ? ' (the graphics card was asked for and not given: drawn on the processor)' : '');
+  return `gl     ${renderer}` + (renderer === NO_GL ? (cpu ? '' : ': try --cpu, which draws on the processor') : cpu ? ' (on the processor, as asked)' : soft ? ' (the graphics card was asked for and not given: drawn on the processor)' : '');
+};
+/** What RENDERER gives where the page has no WebGL 2. */
+export const NO_GL = 'no WebGL 2';
+/** Prints the line, and throws where there is no WebGL 2: the page would not draw its first frame. */
+export const sayGl = (renderer, cpu) => {
+  console.log(glLine(renderer, cpu));
+  if (renderer === NO_GL) throw new Error('the page has no WebGL 2');
 };

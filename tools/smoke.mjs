@@ -29,7 +29,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RENDERER, glFlags, glLine, onCpu } from './chrome.mjs';
+import { RENDERER, glFlags, onCpu, sayGl } from './chrome.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
@@ -89,8 +89,8 @@ try {
   await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: site + (query ? '?' + query : '') });
+  sayGl(await until('the page', () => evaluate(RENDERER)), cpu);
   await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
-  console.log(glLine(await evaluate(RENDERER), cpu));
   const key = (type, code, vk) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: vk });
   const press = async (code, vk) => { await key('rawKeyDown', code, vk); await key('keyUp', code, vk); };
   const VK = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyF: 70 };
@@ -452,12 +452,16 @@ try {
   // and Restart is the first world again
   if (!query) {
     await send('Page.navigate', { url: site + '?rally=world-line&auto=0.9&at=99999' });
+    // each portal's picture of the world past it, drawn by the page (render/view.ts: portalPicture), is not black: the
+    // mean of its pixels, out of 255, was 94, 51, 163, 88 and 85 on the graphics card and on the processor on 2026-12-17
+    const lit = JSON.parse(await until('the portals\' pictures', () => evaluate('window.hairpin?.portalBrightness?.().length ? JSON.stringify(window.hairpin.portalBrightness()) : ""')));
+    if (lit.length !== 5 || lit.some(b => !(b > 20 && b < 235))) problems.push('the portals\' pictures are not as they should be: their brightness ' + lit.map(b => b.toFixed(1)).join(', '));
     const through = await until('the first portal', () => evaluate('window.hairpin?.portals()?.at === 1 && window.hairpin.hud() && JSON.stringify([window.hairpin.car().env.id, window.hairpin.car().speed, window.hairpin.race().phase, window.hairpin.race().time, window.hairpin.hud().split?.label, window.hairpin.hud().message])'), 400);
     const [world, speed, phase, time, label] = JSON.parse(through);
     if (world !== 'moon' || label !== 'Portal 1' || !(speed > 1) || phase !== 'run' || !(time > 0)) problems.push('the car did not come out of the portal as it should: ' + through);
     await keysIn('Escape'); await until('the pause', async () => (await menu())?.id === 'pause'); await keysIn('ArrowDown', 'Enter');
     await until('the first world again', () => evaluate('window.hairpin.portals()?.at === 0 && window.hairpin.car().env.id === "earth" && window.hairpin.race().time === 0 || undefined'));
-    console.log(`portal from Earth to the Moon: ${through}; Restart is on Earth again`);
+    console.log(`portal from Earth to the Moon: ${through}; Restart is on Earth again; the pictures' brightness ${lit.map(b => b.toFixed(0)).join(', ')}`);
   }
   // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
   // broken on the first stage that the second still has, and that the service repairs in 8 of its 30 minutes

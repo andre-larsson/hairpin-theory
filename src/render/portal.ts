@@ -5,11 +5,22 @@
 // its start faces on along the road, so that a driver who looks back sees the world they came from, and the camera
 // behind the car as it comes out has nothing in front of it. Numbers only: gl.ts has its shader.
 
-import { TOPS, type Gate, type Stage } from '../sim/stage.ts';
+import { TOPS, roadAt, type Gate, type Road, type Stage } from '../sim/stage.ts';
 
 /** The portals of a stage: what is seen through the one at its start and through the one at its finish, each a picture
  *  (in the view, a texture), or null where the gate is an ordinary one. */
 export interface Passage<Picture> { from: Picture | null; to: Picture | null }
+
+/** Where a portal's picture of a stage is taken (view.ts: portalPicture), m along it from the start line: as far as the
+ *  menu's pictures were taken until 2026-12-17, or this share of a shorter stage. Chosen. */
+export const PORTAL_AT = 1200, PORTAL_SHARE = 0.4;
+/** The place a portal's picture of a stage is taken from: the chase camera over a car on the road's middle there
+ *  (camera.ts: 6.5 m behind the car and 2 m over its middle, looking at a point 5 m ahead of it and 0.7 m over it; the
+ *  car's middle taken as 0.5 m over the road). The car's middle, the eye and what it looks at, m. */
+export function portalEye(st: Road): { car: [number, number, number]; eye: [number, number, number]; at: [number, number, number] } {
+  const p = roadAt(st, st.startS + Math.min(PORTAL_AT, PORTAL_SHARE * (st.finishS - st.startS))), y = p.y + 0.5;
+  return { car: [p.x, y, p.z], eye: [p.x - p.tx * 6.5, y + 2, p.z - p.tz * 6.5], at: [p.x + p.tx * 5, y + 0.7, p.z + p.tz * 5] };
+}
 
 /** How far under the lowest of its feet a sheet goes, m, so that no gap shows over a hollow (chosen). */
 const UNDER = 0.3;

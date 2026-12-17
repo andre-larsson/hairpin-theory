@@ -662,7 +662,8 @@ one for each car) still did, and what does it now:
 
 What is lost: the stages compared by their look at a glance, and each tile in the weather and at the hour chosen.
 Gained: no pictures to take again when a course, a world, a weather or a car changes or is added, a custom world and a
-stage of the driver's own drawn as they are, and 2 MB less. Building a whole stage takes 40 to 415 ms of the page's
+stage of the driver's own drawn as they are, and 2 MB less. A tile's map is hidden from a screen reader, which reads
+the tile's words; the card's map has the climb and the descent in its label. Building a whole stage takes 40 to 415 ms of the page's
 thread (`generateStage`, in Node: CRATER RING on Mars to COL DESCENT on Earth), so the pictures of all the tiles drawn
 by the page itself would hold the menu up for some seconds at each change of world or weather: not done.
 

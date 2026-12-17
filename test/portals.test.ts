@@ -10,7 +10,10 @@ import { EVENTS, PORTAL_TRACKS, RALLIES } from '../src/game/rally.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { buildPace, kitAir } from '../src/sim/pace.ts';
 import { PORTAL_EDGE, autoDrive, carFans, carStep, type Car } from '../src/sim/physics.ts';
-import { DS, groundAt, roadAt, type Ground } from '../src/sim/stage.ts';
+import { DS, STAGES, buildStage, groundAt, roadAt, type Ground } from '../src/sim/stage.ts';
+import { landStage } from '../src/sim/world.ts';
+import { EARTH_LAND } from '../src/sim/land.ts';
+import { portalEye } from '../src/render/portal.ts';
 import { qTurn, vcross, vdot, vlen, vnorm, type Vec3 } from '../src/sim/util.ts';
 import { CARS, FAN_LEVELS } from '../src/sim/vehicle.ts';
 import { hudOf } from '../src/ui/hud.ts';
@@ -206,4 +209,20 @@ test('the whole track is driven from the count to the finish on one clock, with 
   const h = hudOf(legRace(track, 1, OPT), '', false, null); assert.deepEqual(h.ticks, []); assert.deepEqual(h.strip.splits, []);
   const each = legTimes(r.result.splits, r.result.time); assert.equal(each.length, runs.length); near(each.reduce((a, b) => a + b, 0), r.result.time, 1e-9, 'the parts are the whole');
   assert.ok(r.result.time > track.plan.refTime && r.result.time < 1.25 * track.plan.refTime, `${r.result.time} against ${track.plan.refTime}`);
+});
+
+test('a portal\'s picture of a stage is taken where the chase camera would be over a car 1200 m along it, or 40% along a shorter one (render/portal.ts: portalEye)', () => {
+  const branches = new Set<string>();
+  for (const st of [...track.stages, buildStage(landStage(STAGES[0]!, EARTH_LAND))]) {
+    const length = st.finishS - st.startS, d = Math.min(1200, 0.4 * length), s = st.startS + d;
+    branches.add(d === 1200 ? 'far' : 'share');
+    // the road's middle there, between its two samples, and its direction, written out again
+    const f = s / DS, i = Math.floor(f), t = f - i, lerp = (a: Float32Array) => a[i]! + (a[i + 1]! - a[i]!) * t;
+    const x = lerp(st.px), y = lerp(st.py) + 0.5, z = lerp(st.pz), tx = lerp(st.tx), tz = lerp(st.tz), l = Math.hypot(tx, tz);
+    const e = portalEye(st), near = (a: readonly number[], b: readonly number[], what: string) => a.forEach((v, k) => assert.ok(Math.abs(v - b[k]!) < 1e-4, `${st.def.id} ${what}: ${a} against ${b}`));
+    near(e.car, [x, y, z], 'the car');
+    near(e.eye, [x - 6.5 * tx / l, y + 2, z - 6.5 * tz / l], 'the eye');
+    near(e.at, [x + 5 * tx / l, y + 0.7, z + 5 * tz / l], 'what it looks at');
+  }
+  assert.deepEqual([...branches].sort(), ['far', 'share']);
 });

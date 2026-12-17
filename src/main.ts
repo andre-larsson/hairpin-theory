@@ -1067,7 +1067,7 @@ function boot(query: URLSearchParams): void {
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });
   Object.assign(window, { hairpin: {
-    memory: () => view.memory(), draws: () => draws,
+    memory: () => view.memory(), draws: () => draws, portalBrightness: () => view.portalBrightness(),
     // on a test track, what was measured in this run
     measures: () => measured,
     // the portal track that is driven: the world it is on, from 0, of how many

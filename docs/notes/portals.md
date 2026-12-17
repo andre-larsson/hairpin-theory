@@ -94,11 +94,17 @@ autopilot at 0.9 is still at 79 km/h (its place is 60 m before the line, `PORTAL
   `view.ts`): each stage once, after all five are built, in its own light, weather and hour, from where the chase
   camera would be over a car 1200 m along it (40% of a shorter one; chosen, as the menu's were taken there), with no
   car, no shadows and no lamps, into a target of 512×288 with four samples. The picture is left unadapted, and the
-  sheet adapts it as the eye is where it is seen, as before. The stage view's portals take the targets' textures;
-  `prepare` keeps them, and frees those of the track before once the next stage is shown. Seen in headless Chrome,
+  sheet adapts it as the eye is where it is seen, as before. Where it is taken from is `portalEye` in `portal.ts`. The
+  stage view's portals take the targets' textures; `prepare` keeps them, and frees those of the track before once the
+  next stage is shown. `test/portals.test.ts` holds the place to the road's samples written out again (a stage of each
+  of the two lengths; with the eye 6 m behind and not 6.5, it failed). The smoke reads the five pictures back
+  (`window.hairpin.portalBrightness()`, the mean of their pixels out of 255) and fails on one under 20 or over 235: they
+  were 94, 51, 163, 88 and 85 (Earth to LHS 1140 b), on the graphics card and on the processor alike to 0.3. Seen in headless Chrome,
   with a hook taken out again that read the five targets back: Earth's forest, the Moon's grey under a black sky,
   Mars's frost under its pink sky, Titan's brown under orange and LHS 1140 b's sand and rocks, each as the menu's
-  picture of that stage had it, less the car; and the Moon through the first portal from Earth.
+  picture of that stage had it, less the car; and the Moon through the first portal from Earth, drawn by the
+  processor and by the graphics card. Not seen: the other four portals as a car comes to them, and what the five
+  pictures add to the load before the count.
 - All five stages and their pictures are built before the count (`buildTrack`, `View.prepare`), so nothing is built at a
   portal. A flash in lime covers the change, a weaker and slower one for a driver who asks for less motion.
 - The HUD's split is "Portal 1" with the best run's difference, the strip is the stage's own, and the message names the

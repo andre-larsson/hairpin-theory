@@ -23,7 +23,7 @@ import { createStageView, type StageView } from './stage-view.ts';
 import { makeTextures } from './textures.ts';
 import { LAMP_AIM, LAMP_APART, LAMP_CD, LAMP_HEIGHT, LAMP_SPREAD, lightIn, luminance, placeOf } from './light.ts';
 import { adaptation, degreeOf } from './adapt.ts';
-import { roadAt } from '../sim/stage.ts';
+import { portalEye } from './portal.ts';
 const FAR = 20000;          // metres: the land far from the road reaches 6 km past the stage (far-land.ts)
 const RIDGES: [far: number, near: number] = [25000, 12000];      // how far away the sky's ridges stand, m
 // The sun's shadow map: 2048 texels a side over 220 m (11 cm a texel), its middle 70 m ahead of the eye, and deep
@@ -37,9 +37,6 @@ const CABIN_DEPTH = 1.5;
 /** A portal's picture of the world past it (portal.ts), in pixels: a little over the 480×270 of the menu's pictures,
  *  which it showed until 2026-12-17, as the sheet shows half of its width. Chosen. */
 const PORTAL_PICTURE: [width: number, height: number] = [512, 288];
-/** Where on a stage its picture for a portal is taken, m along it from the start line: as far as the menu's pictures
- *  were taken, or this share of a shorter stage. Chosen. */
-const PORTAL_AT = 1200, PORTAL_SHARE = 0.4;
 // from the sun camera's clip space (−1..1) to the map's (0..1)
 const TO_MAP = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -100,6 +97,9 @@ export interface View {
   resize(): void;
   /** Where the camera was at the last picture: for the sound, which a camera outside the car hears from there. */
   eye(): Vec3;
+  /** How bright each portal's picture of the portal track prepared is, the mean of its pixels' channels, 0 to 255
+   *  (none: no track): for tools/smoke.mjs, that none is black. Read back from the graphics card when asked. */
+  portalBrightness(): number[];
   /** How many geometries and textures the graphics card holds: a stage that is replaced must free its own. */
   memory(): { geometries: number; textures: number };
   /** The field of view of the picture last drawn, degrees from top to bottom: for tools/smoke.mjs. */
@@ -168,8 +168,8 @@ export function createView(canvas: HTMLCanvasElement): View {
   // the pictures that the portals of those stages show, and those of the stages built before, freed when the next stage
   // is shown (a stage shown may still show them until then)
   let portalPictures: WebGLRenderTarget[] = [], portalPicturesBefore: WebGLRenderTarget[] = [];
-  const portalEye = new PerspectiveCamera(64, PORTAL_PICTURE[0] / PORTAL_PICTURE[1], 0.3, FAR);
-  portalEye.layers.enable(NO_SHADOW_LAYER); portalEye.layers.enable(WATCH_LAYER);
+  const portalCamera = new PerspectiveCamera(64, PORTAL_PICTURE[0] / PORTAL_PICTURE[1], 0.3, FAR);
+  portalCamera.layers.enable(NO_SHADOW_LAYER); portalCamera.layers.enable(WATCH_LAYER);
   /** LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid. */
   const seaOn = (planet: Environment): boolean => planet.land.id === 'lhs1140b' && planet.airDensity > 0;
   /** Draws one triangle of every part of a stage into a target of one pixel, so that the graphics card has all of it before
@@ -223,21 +223,20 @@ export function createView(canvas: HTMLCanvasElement): View {
   const portalPicture = (v: StageView, st: Stage, planet: Environment, env: Environment, target: WebGLRenderTarget): void => {
     const L = light(st, planet, env);
     world.uAdapt.value.set(...adaptation(L.white, 0)); world.uLampI.value = 0; world.uShadowOn.value = 0;
-    // the eye of the chase camera over a car on the road's middle (camera.ts: 6.5 m behind it and 2 m over it,
-    // looking at a point 5 m ahead of it and 0.7 m over it; the car's middle 0.5 m over the road)
-    const p = roadAt(st, st.startS + Math.min(PORTAL_AT, PORTAL_SHARE * (st.finishS - st.startS))), y = p.y + 0.5;
-    portalEye.position.set(p.x - p.tx * 6.5, y + 2, p.z - p.tz * 6.5); portalEye.up.set(0, 1, 0);
-    portalEye.lookAt(p.x + p.tx * 5, y + 0.7, p.z + p.tz * 5); portalEye.updateMatrixWorld();
-    portalEye.matrixWorld.extractBasis(right, up, back);
-    const tan = Math.tan(portalEye.fov * Math.PI / 360);
-    sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * portalEye.aspect, tan); sky.uTime.value = 0;
-    world.uEye.value.copy(portalEye.position); world.uTime.value = 0; world.uCar.value.set(p.x, y, p.z);
-    v.update(portalEye.position.x, portalEye.position.z);
+    // the chase camera over a car some way along the stage (portal.ts: portalEye)
+    const at = portalEye(st);
+    portalCamera.position.fromArray(at.eye); portalCamera.up.set(0, 1, 0);
+    portalCamera.lookAt(...at.at); portalCamera.updateMatrixWorld();
+    portalCamera.matrixWorld.extractBasis(right, up, back);
+    const tan = Math.tan(portalCamera.fov * Math.PI / 360);
+    sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * portalCamera.aspect, tan); sky.uTime.value = 0;
+    world.uEye.value.copy(portalCamera.position); world.uTime.value = 0; world.uCar.value.fromArray(at.car);
+    v.update(portalCamera.position.x, portalCamera.position.z);
     // the sky and this stage alone: what else the scene holds (the stage shown, the car, the dust, the rain) is put out
     const out = scene.children.filter(o => o !== skyMesh && o.visible);
     for (const o of out) o.visible = false;
     scene.add(v.group);
-    renderer.setRenderTarget(target); renderer.render(scene, portalEye); renderer.setRenderTarget(null);
+    renderer.setRenderTarget(target); renderer.render(scene, portalCamera); renderer.setRenderTarget(null);
     scene.remove(v.group);
     for (const o of out) o.visible = true;
   };
@@ -357,6 +356,13 @@ export function createView(canvas: HTMLCanvasElement): View {
       renderer.render(scene, camera);
       if (replaced.length) free();
     },
+    portalBrightness: () => portalPictures.map(t => {
+      const [w, h] = PORTAL_PICTURE, px = new Uint8Array(w * h * 4);
+      renderer.readRenderTargetPixels(t, 0, 0, w, h, px);
+      let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += px[i]! + px[i + 1]! + px[i + 2]!;
+      return sum / (3 * w * h);
+    }),
     memory: () => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
     fov: () => camera.fov,
     drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),

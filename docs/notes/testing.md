@@ -471,8 +471,10 @@ road; a change is taken at once, with no pause, at the speed and on the clock th
 As the user asked ("switch to use GPU, but make it possible to run CPU as well. Default to GPU"): `tools/smoke.mjs`
 and `tools/shot.mjs` draw on the graphics card, as `tools/film.mjs` already did, and with `--cpu` on the processor
 (SwiftShader), as the first two did until then. The flags are in one place, `tools/chrome.mjs`; film's `--swiftshader`
-is kept as another name for `--cpu`. Each tool prints a `gl` line with the renderer the page has, and says so where
-the card was asked for and Chrome drew on the processor all the same.
+is kept as another name for `--cpu`. Each tool prints a `gl` line with the renderer the page has as soon as the page is
+there, says so where the card was asked for and Chrome drew on the processor all the same, and stops where the page has
+no WebGL 2, with a word to try `--cpu` (seen with a Chrome started with `--disable-webgl`). What Chrome does on a
+machine with no card when the card is asked for, the processor or no WebGL 2, was not seen.
 
 What headless Chrome 159 drew WebGL 2 with on this machine (an RTX 3060 Ti, driver 580), by its flags:
 

@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RENDERER, glFlags, glLine, onCpu } from './chrome.mjs';
+import { RENDERER, glFlags, onCpu, sayGl } from './chrome.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
@@ -64,8 +64,8 @@ try {
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: site + (query ? '?' + query : '') });
+  sayGl(await until('the page', () => evaluate(RENDERER)), cpu);
   await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
-  console.log(glLine(await evaluate(RENDERER), cpu));
   for (const c of keys) {
     if (+c) { await sleep(+c); continue; }
     for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: c, key: c, windowsVirtualKeyCode: vk(c) });
