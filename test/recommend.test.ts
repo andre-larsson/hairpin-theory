@@ -128,12 +128,14 @@ test('measured: no step of the setup made both drivers quicker, and the wing at 
   for (const [env, what] of MEASURED) for (const v of VEHICLES) for (const s of SURFACES) assert.equal(recommendedFor(setUpFor(v, env.gravity), env, s).wing, KIT_BUILT, `${env.id} ${v.id} ${s}: ${what}`);
 });
 
-test('measured: the keys driver is slower and goes off with the kit at High, which the recommendation leaves as built (the electric car on Titan\'s ridge-road)', () => {
+test('measured: the keys driver goes off the road with the kit at High, which the recommendation leaves as built (the electric car on Titan\'s ridge-road)', () => {
   // Measured with tools/drive.ts on 2026-12-15: off 361.5 s, Low 358.2 s, Medium 357.1 s, all with no reset; High
   // 395.9 s with one. The rear wing alone, before the kit, steep: 365.6 s and 5.3 m off the road. With the tyres' wear
   // (BA), High 378.5 s and 2.4 m off the road. All that on Earth, until the road's width varied (2026-12-15): there High
   // is now no slower and stays on the road, and the keys driver's resets on Earth are 30 as built and 22 at High. On
-  // Titan, whose air is four times as dense, they are 4 and 11, and this stage is the same car's there.
+  // Titan, whose air is four times as dense, they are 4 and 11, and this stage is the same car's there. With the kit's
+  // mass (2026-12-17), 18 kg, the car as built takes 952.7 s where it took 951.1, and at High 947.8 s, quicker than
+  // as built where it was 5 s slower, but 5.0 m off the road.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, TITAN.land), car = setUpFor(ELECTRIC, TITAN.gravity), r = recommendedFor(car, TITAN, 'tarmac');
   const run = (v: Vehicle): { time: number; off: number } => {
     const race = createRace(st, v, TITAN, { aids: true, auto: true }), driver = keysDriver(0.85);
@@ -147,8 +149,8 @@ test('measured: the keys driver is slower and goes off with the kit at High, whi
     return { time: race.result.time, off };
   };
   const got = run(withTune(withKit(car, r.wing), r.tune)), high = run(withKit(car, 1));
-  assert.ok(Math.abs(got.time - 951.1) < 1 && got.off < 1, `as built: ${got.time} s, ${got.off} m off`);
-  assert.ok(high.time > got.time + 5 && high.off > 2, `High: ${high.time} s, ${high.off} m off`);
+  assert.ok(Math.abs(got.time - 952.7) < 1 && got.off < 1, `as built: ${got.time} s, ${got.off} m off`);
+  assert.ok(Math.abs(high.time - 947.8) < 1 && high.off > 2, `High: ${high.time} s, ${high.off} m off`);
 });
 
 test('the fan car\'s card says with what share of its weight its fans press it, which the kit\'s setting does not change', () => {

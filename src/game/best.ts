@@ -93,7 +93,9 @@ export interface BestTimes {
 // with its fans as they stop. A car that cannot drive sets no time.
 // v34: the air that a fan car's fans move drags it, less their jet's push, and its pace knows it (2026-12-16, as the
 // user asked): the fan car is 0.1% slower on Earth and 0.5% on Titan. No other car drives otherwise.
-export const BEST_VERSION = 'v34';
+// v35: the aero kit has its mass, 18 kg, and its moments of inertia (2026-12-17, as the user asked): every car with the
+// kit is 0.02% to 0.16% slower, the fan car 0.3% to 0.4%.
+export const BEST_VERSION = 'v35';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

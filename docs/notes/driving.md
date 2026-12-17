@@ -90,7 +90,7 @@ of its 1435 kg, chosen), the RS's kit adds 0.21 m² of drag area for 1.36 m² of
 times its drag. So the floor has 1.15 m² of lift area, which with the four-wheel-drive car's body (0.3 m²) and the wing
 at its steepest (0.65 m²) makes the GT3 RS's 2.1 m², and 0.19 m² of drag area, which with the wing's 0.09 m² at its
 steepest gives the kit 6.4 times its drag. No rally car's figure was found in two searches (a reader's guess in a
-comment was not taken). The kit's mass, some 10 to 15 kg of carbon (chosen), is left out, as the wing's was.
+comment was not taken). The kit's mass was left out until 2026-12-17: see The kit's mass, below.
 
 Where it presses. The floor's centre of pressure is put, car by car, where with the wing at half the downforce of the
 body, the wing and the floor together is shared between the axles as the weight is (Σ clA z = 0 about the centre of
@@ -123,6 +123,33 @@ front axle's share with the floor's moment, to 1%, on Earth and Titan; thrown in
 wing's, the deceleration with all three drags and the pitch with the wing's moment; and the pace through a long corner
 to √(μ 0.86 g / (κ − μ 0.86 kD)), and the Moon's pace the same with the kit. With the floor pressing in the air, or
 the pace without the floor's downforce, a test failed.
+
+### The kit's mass (2026-12-17)
+
+Asked for by the user on 2026-12-17 ("make aerodynamic kit affect total weight"). Looked up, through a search's summary:
+a carbon swan-neck wing for a Porsche 981 GT4 is under 9 lb (Verus Engineering, its maker), and a carbon kit of seven
+parts for a Lamborghini Revuelto about 18 kg, its splitter about 3.2 kg (Duke Dynamics, through a blog); no rally car's
+figure. Chosen from those (`KIT_PARTS` in `vehicle.ts`): the wing with its stands 5 kg, where its lift acts (0.85 m up,
+1.55 m behind the centre of mass); the splitter 3 kg, 0.75 m ahead of the front axle and 0.35 m below; the flat floor
+and the diffuser 10 kg, a plate 1.5 m wide, as long as the wheelbase and 0.8 m more, 0.35 m below. 18 kg in all, and
+their moments of inertia (`kitInertia`): on the electric car 38, 35 and 7 kg m² in pitch, yaw and roll, 2.1%, 1.7%
+and 1.4%. `withKit` adds them once: set again it changes the wing, and off takes the kit and its mass away; a car built
+with no kit (the Moon and Mars rovers) has none. Where the parts move the centre of mass (1.3 mm back in the electric
+car) and how far the springs settle under them (1 to 2 mm) is left out, as a spare wheel's is. The pace knows the mass,
+as it knows the car's.
+
+Measured with `tools/drive.ts` on every world, every car, the autopilot at 0.9 and the keys driver at 0.85, before and
+after: the median race 0.02% to 0.16% slower, and the fan car's 0.3% to 0.4% (its fans press with the same force on a
+heavier car, a smaller share of its weight); the keys driver's resets changed as they do from one run to the next: on
+Earth 31 before and 10 after (15 of them before the electric car's on NORTH CUT), the Moon 7 and 8, Mars 9 and 5,
+Titan 4 and 4, LHS 1140 b 2 and 5. The reference is unchanged (its `RALLY_CAR` has no kit). The driving school's
+figures moved with it (`par` in `school.ts`: the quarter mile 13.34 to 13.39 s, the boxes 0.02 to 0.17 s, the jumps
+0.01 to 0.03 s, the gearing 21.92 to 22.22 s), and three of the worlds' boxes' bars, set so that the rule passes them
+with 5% to spare, by 0.1 s: the Moon's 31.8 s, Mars's 23.2 s, Titan's 39.1 s. In THE WING, at High held to 40 km/h,
+the car now passes with 2.3% to spare where it had 2.9%. With the electric car on Titan's ridge-road the keys driver at
+High is now 4.9 s quicker than as built, where it was 5 s slower, and still goes 5 m off the road
+(`test/recommend.test.ts`). `test/kit.test.ts` holds the mass and each moment to the parts summed again over a grid, the
+kit added once and taken away whole; with the splitter 0.1 m further forward, it failed.
 
 The driving school's jumps were measured without the kit: held to 97 km/h the car passed with 0.022 of damage; with
 the kit as built it lands with 0.057 (and at 93 km/h with 0.53, at 90 with 0.013): in the air the floor no longer

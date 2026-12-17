@@ -107,7 +107,7 @@ test('the gearing (the setup): flat out the car comes too short to reach 200 km/
   assert.equal(run(0, 0.9).text, 'Not yet · the car never reached 200 km/h');
 });
 
-test('the wing (the setup) on Titan: with no aero kit no speed both keeps the car on the bend\'s road and comes within the bar; with the kit at each step a driver who holds it does, with 2.5% to spare', () => {
+test('the wing (the setup) on Titan: with no aero kit no speed both keeps the car on the bend\'s road and comes within the bar; with the kit at each step a driver who holds it does, with 2% to spare', () => {
   const l = L('wing');
   assert.deepEqual(l.setup, { key: 'wing', start: -1 }); assert.deepEqual(l.goal, { kind: 'road', within: 50 }); assert.equal(l.world, 'titan');
   // steered at the road 6 m and half a second ahead, as a driver looks, with the throttle holding `kmh` (flat out where
@@ -130,9 +130,10 @@ test('the wing (the setup) on Titan: with no aero kit no speed both keeps the ca
   // and its inside is 95 m from the centre, its middle 100); over it the car leaves the road (measured: 35.06 km/h at most)
   for (const kmh of [30, 33, 35]) { const v = run(undefined, kmh); assert.ok(!v.passed && v.figure > 50 / Math.sqrt(0.95), `${kmh} km/h: ${v.text}`); }
   for (const kmh of [37, 40, 50]) assert.match(run(-1, kmh).text, /off the road/, `${kmh} km/h`);
-  // with the kit, on the road all the way and within the bar: at Low and Medium flat out, 48.47 and 48.40 s; at High,
-  // whose wing presses the rear more (vehicle.ts: withKit), flat out runs wide, and held to 40 km/h 48.53 s (measured)
-  for (const [n, kmh] of [[0, 200], [0.5, 200], [1, 40]] as const) { const v = run(n, kmh); assert.ok(v.passed && v.figure < 50 * 0.975, `${n}: ${v.text}`); }
+  // with the kit, on the road all the way and within the bar: at Low and Medium flat out, 48.62 and 48.57 s; at High,
+  // whose wing presses the rear more (vehicle.ts: withKit), flat out runs wide, and held to 40 km/h 48.83 s, and at 41
+  // off the road (measured on 2026-12-17, with the kit's 18 kg: before, 48.47, 48.40 and 48.53 s, and 2.5% to spare)
+  for (const [n, kmh] of [[0, 200], [0.5, 200], [1, 40]] as const) { const v = run(n, kmh); assert.ok(v.passed && v.figure < 50 * 0.98, `${n}: ${v.text}`); }
   assert.match(run(1, 200).text, /off the road/, 'High, flat out');
   assert.ok(Math.abs(run(0.5, 200).figure - l.par!) < 0.05, `the game's figure, ${run(0.5, 200).figure}`);
 });

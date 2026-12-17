@@ -600,7 +600,7 @@ const LOADED = setUpFor(ELECTRIC, ELECTRIC.setupGravity * FAN_LOAD);
  *  FAN_LOAD times as stiff and its dampers √FAN_LOAD, its brakes and its differentials' most FAN_LOAD times as strong
  *  and their locking √FAN_LOAD, its tyres rated for that load and their heat's window as wide. Its motors, its speeds
  *  and the pace's power stay the electric car's. The fans, their motors and the skirts, some 30 kg (chosen), are left
- *  out, as the aero kit's mass is. */
+ *  out (the aero kit's mass, which was left out with them, is in since 2026-12-17: KIT_PARTS). */
 export const FAN_CAR: ElectricVehicle = {
   ...ELECTRIC, id: 'fan', name: 'Fan car', fan: FAN,
   setups: LOADED.setups, brakeF: LOADED.brakeF, brakeR: LOADED.brakeR, handbrake: LOADED.handbrake,
@@ -643,26 +643,52 @@ export const WING_KIT: Wing = { area: 0.5, aspect: 4.5, cd0: 0.04, clMax: 1.3, c
  *  chosen), for 1.36 m² more lift area: the kit presses down with about 6.5 times its drag. So the floor's lift area
  *  is what the four-wheel-drive car's body (0.3 m²) and the wing at its steepest (0.65 m²) need to make the GT3 RS's
  *  2.1 m², and its drag area what the floor and the wing at their steepest need to press down with 6.5 times their
- *  drag (the wing's own then 0.09 m²). No rally car's figure was found (two searches). The kit's mass, some 10 to 15
- *  kg of carbon (chosen, not looked up), about 1% of the car, is left out, as the wing's is. A floor presses down more
- *  the nearer it runs to the ground, which the ride height does not change here: a limit. */
+ *  drag (the wing's own then 0.09 m²). No rally car's figure was found (two searches). The kit's mass is KIT_PARTS'. A
+ *  floor presses down more the nearer it runs to the ground, which the ride height does not change here: a limit. */
 export const KIT_FLOOR: Omit<Floor, 'z'> = { clA: 1.15, cdA: 0.19 };
 /** The kit's setting as the cars are built: the wing at half. */
 export const KIT_BUILT = 0.5;
+/** The kit's parts as masses, kg (since 2026-12-17, as the user asked: until then the kit had none). Looked up, through
+ *  a search's summary of 2026-12-17: a carbon swan-neck wing for a Porsche 981 GT4 is under 9 lb (Verus Engineering,
+ *  its maker), and a carbon kit of seven parts for a Lamborghini Revuelto about 18 kg with its splitter about 3.2 kg
+ *  (Duke Dynamics, through a blog); no rally car's figure. Chosen from those: the wing with its stands 5 kg, where its
+ *  lift acts (WING_KIT: y up, z behind the centre of mass); the splitter 3 kg, 0.75 m ahead of the front axle and 0.35
+ *  m below the centre of mass; the flat floor and the diffuser 10 kg, a plate 1.5 m wide as long as the wheelbase and
+ *  0.8 m more, 0.35 m below it. 18 kg in all. */
+export const KIT_PARTS = { wing: 5, splitter: 3, floor: 10, nose: 0.75, low: 0.35, width: 1.5, over: 0.8 } as const;
+/** The kit's mass, kg. */
+export const KIT_MASS = KIT_PARTS.wing + KIT_PARTS.splitter + KIT_PARTS.floor;
+/** What the kit's parts add to the moments of inertia of `vehicle` (pitch, yaw, roll, as Body.I): each a mass at its
+ *  place, and the floor a plate. Where they move the centre of mass (1.3 mm back in the electric car, and up or down
+ *  by less) and how far the springs settle under them (1 to 2 mm) is left out, as a spare wheel's is (withSpares). */
+export function kitInertia(vehicle: Pick<Vehicle, 'a' | 'b'>): Vec3 {
+  const k = KIT_PARTS, w = WING_KIT, nose = vehicle.a + k.nose, L = vehicle.a + vehicle.b + k.over;
+  const pitch = k.wing * (w.y * w.y + w.z * w.z) + k.splitter * (k.low * k.low + nose * nose) + k.floor * (L * L / 12 + k.low * k.low);
+  const yaw = k.wing * w.z * w.z + k.splitter * nose * nose + k.floor * (L * L + k.width * k.width) / 12;
+  const roll = k.wing * w.y * w.y + k.splitter * k.low * k.low + k.floor * (k.width * k.width / 12 + k.low * k.low);
+  return [pitch, yaw, roll];
+}
+/** The vehicle with the kit's mass added (sign 1) or taken away (−1). */
+const kitMass = <V extends Vehicle>(vehicle: V, sign: 1 | -1): Pick<V, 'mass' | 'I'> => {
+  const add = kitInertia(vehicle);
+  return { mass: vehicle.mass + sign * KIT_MASS, I: [vehicle.I[0] + sign * add[0], vehicle.I[1] + sign * add[1], vehicle.I[2] + sign * add[2]] };
+};
 
 /** The vehicle with the aero kit fitted at a setting from 0 to 1, the setting of its wing (withWing), or with none (a
  *  setting below 0). The floor's centre of pressure is put where, with the wing as built, the downforce of the body,
  *  the wing and the floor together is shared between the axles as the car's weight is: Σ clA z = 0 about the centre
  *  of mass, the body's at aero's share (at the centre of mass with none). So as built the car keeps its balance as the
  *  air presses harder; the wing steeper puts more of it on the rear, flatter more on the front, as on a real car.
- *  Chosen: a car with all of its downforce on the rear ran wide in fast corners (docs/notes/menu-recommend.md). */
+ *  Chosen: a car with all of its downforce on the rear ran wide in fast corners (docs/notes/menu-recommend.md). The kit
+ *  adds its mass (KIT_PARTS) once: on a car that has it fitted already, a setting changes the wing, and off takes the
+ *  kit and its mass away. */
 export function withKit<V extends Vehicle>(vehicle: V, setting: number): V {
   if (vehicle.bare) return vehicle;
-  const winged = withWing(vehicle, setting);
-  if (setting < 0) { const { floor: _, ...rest } = winged; return rest as V; }
+  const fitted = !!vehicle.floor, winged = withWing(vehicle, setting);
+  if (setting < 0) { const { floor: _, ...rest } = winged; return (fitted ? { ...rest, ...kitMass(vehicle, -1) } : rest) as V; }
   const body = vehicle.aero ? vehicle.clA * (vehicle.b - vehicle.aero.downFront * (vehicle.a + vehicle.b)) : 0;
   const z = -(body + WING_KIT.area * KIT_BUILT * WING_KIT.clMax * WING_KIT.z) / KIT_FLOOR.clA;
-  return { ...winged, floor: { ...KIT_FLOOR, z } };
+  return { ...winged, floor: { ...KIT_FLOOR, z }, ...(fitted ? {} : kitMass(vehicle, 1)) };
 }
 
 /** The vehicle with the wing kit fitted at a setting from 0 (flat) to 1 (steepest): its lift coefficient is that

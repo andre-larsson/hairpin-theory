@@ -438,6 +438,10 @@ leaves them to decide).
   | Titan | 1.39 m/s² (from 40 km/h in 45 m) | 36.97 s, 39.0 s | none | 2:24.6 |
   | LHS 1140 b | 13.20 m/s² (from 164 km/h in 79 m) | 10.32 s, 10.9 s | held to 80 32.9 s; flat out 0.24; bar 35 s | 0:46.5 |
 
+  Since the aero kit has its mass (2026-12-17, `driving.md`, The kit's mass), the boxes by the rule take 12.42, 30.15,
+  21.95, 37.12 and 10.32 s, and the bars of the Moon, Mars and Titan are 31.8, 23.2 and 39.1 s, 0.1 s more, so that the
+  rule passes them with 5% to spare; the jumps take 33.55, 48.58 and 32.92 s.
+
   Three quarters of the throttle fails each box (13.48, 32.50, 24.03, 41.08, 11.13 s), and braking 30 m late is past
   it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air. The jumps are
   not on the Moon nor on Titan: the car does not reach on 0.7 km a speed that hurts it, and every speed held above

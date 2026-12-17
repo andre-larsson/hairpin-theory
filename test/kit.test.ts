@@ -8,7 +8,7 @@ import { EARTH, MOON, TITAN, type Environment } from '../src/sim/environment.ts'
 import { buildPace } from '../src/sim/pace.ts';
 import type { Car } from '../src/sim/physics.ts';
 import { DS, type Road } from '../src/sim/stage.ts';
-import { ELECTRIC, KIT_BUILT, RALLY_CAR, VEHICLES, WING_E, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
+import { CARS, ELECTRIC, KIT_BUILT, KIT_MASS, RALLY_CAR, VEHICLES, WING_E, WING_KIT, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step, straight } from './pad.ts';
 
 const H = 1 / 240, PAD = makePad('tarmac');
@@ -101,6 +101,35 @@ test('off the ground the floor presses nothing and the wing still does; both dra
   }
 });
 
+test('the kit has its mass, 18 kg, and its parts\' moments, added once and taken away with it; a car built with none has none', () => {
+  // the parts written out again (vehicle.ts: KIT_PARTS): the wing 5 kg where its lift acts, the splitter 3 kg 0.75 m
+  // ahead of the front axle and 0.35 m below the centre of mass, and the floor 10 kg spread over a plate 1.5 m wide,
+  // as long as the wheelbase and 0.8 m more, 0.35 m below it; its moments summed over a grid of 400 by 120 points
+  const moments = (v: Vehicle): [number, number, number] => {
+    const pts: [number, number, number, number][] = [[5, 0, WING_KIT.y, WING_KIT.z], [3, 0, -0.35, -(v.a + 0.75)]];
+    const L = v.a + v.b + 0.8, nz = 400, nx = 120;
+    for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) pts.push([10 / (nz * nx), ((j + 0.5) / nx - 0.5) * 1.5, -0.35, ((i + 0.5) / nz - 0.5) * L]);
+    let pitch = 0, yaw = 0, roll = 0;
+    for (const [m, x, y, z] of pts) { pitch += m * (y * y + z * z); yaw += m * (x * x + z * z); roll += m * (x * x + y * y); }
+    return [pitch, yaw, roll];
+  };
+  assert.equal(KIT_MASS, 18);
+  for (const car of CARS) {
+    const kit = withKit(car, KIT_BUILT);
+    if (car.bare) { assert.equal(kit, car, car.id + ': built with no kit'); continue; }
+    assert.equal(kit.mass, car.mass + 18, car.id);
+    const add = moments(car);
+    for (let k = 0; k < 3; k++) within(kit.I[k]! - car.I[k]!, add[k]!, 1e-4, `${car.id}: moment ${k}`);
+    // set again, the kit's mass is not added twice; off takes it away
+    const again = withKit(kit, 1), off = withKit(kit, -1);
+    assert.equal(again.mass, kit.mass, car.id); assert.deepEqual(again.I, kit.I, car.id); assert.equal(again.wing!.cl, withKit(car, 1).wing!.cl);
+    within(off.mass, car.mass, 1e-12, car.id + ': off'); for (let k = 0; k < 3; k++) within(off.I[k]!, car.I[k]!, 1e-12, car.id + ': off');
+    assert.equal(off.floor, undefined); assert.equal(off.wing, undefined);
+  }
+  // off on a car with none, nothing changes
+  assert.equal(withKit(ELECTRIC, -1).mass, ELECTRIC.mass);
+});
+
 test('the pace takes a long corner as fast as the kit\'s downforce lets the tyres: v² κ = μ 0.86 (g + kD v²); with no kit, or no air, as before', () => {
   // a road of one radius, 3 km long, with nothing else on it
   const road = (radius: number): Road => {
@@ -114,9 +143,9 @@ test('the pace takes a long corner as fast as the kit\'s downforce lets the tyre
     within(bare[end]!, Math.sqrt(mu * g * radius), 1e-5, `${car.id} on ${env.id}: with no kit`);
     within(fast[end]!, Math.sqrt(mu * g / (1 / radius - mu * kD)), 1e-5, `${car.id} on ${env.id}: with the kit`);
   }
-  // on the Moon the kit changes nothing
+  // on the Moon the kit's air changes nothing: only its mass (KIT_MASS) does
   const moon = setUpFor(ELECTRIC, MOON.gravity), st = road(80);
-  assert.deepEqual(buildPace(st, withKit(moon, 1), MOON).vref, buildPace(st, moon, MOON).vref);
+  assert.deepEqual(buildPace(st, withKit(moon, 1), MOON).vref, buildPace(st, { ...moon, mass: moon.mass + KIT_MASS }, MOON).vref);
 });
 
 test('the address: with no ?wing the kit is as built, ?wing=off takes it off, and a setting is the kit\'s', () => {
