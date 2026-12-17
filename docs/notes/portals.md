@@ -87,9 +87,18 @@ autopilot at 0.9 is still at 79 km/h (its place is 60 m before the line, `PORTAL
 ## The picture and the page
 
 - A portal is the gate's two posts and a beam, and between them a sheet (`src/render/portal.ts`, its shader in `gl.ts`)
-  that shows the menu's picture of the next stage, its sky and far land, with slow waves and a lime rim. It is a
-  picture of 480×270 and not the next stage drawn live: the view holds one stage. The sheet at a stage's start faces
-  on along the road, with the world behind, so nothing is between the camera and the car as it comes out.
+  that shows a picture of the stage past it, its sky and far land, with slow waves and a lime rim. It is a picture
+  and not the next stage drawn live: the view holds one stage. The sheet at a stage's start faces on along the road,
+  with the world behind, so nothing is between the camera and the car as it comes out.
+- Until 2026-12-17 the picture was the menu's (480×270, `src/pictures/`). Now the view draws it (`portalPicture` in
+  `view.ts`): each stage once, after all five are built, in its own light, weather and hour, from where the chase
+  camera would be over a car 1200 m along it (40% of a shorter one; chosen, as the menu's were taken there), with no
+  car, no shadows and no lamps, into a target of 512×288 with four samples. The picture is left unadapted, and the
+  sheet adapts it as the eye is where it is seen, as before. The stage view's portals take the targets' textures;
+  `prepare` keeps them, and frees those of the track before once the next stage is shown. Seen in headless Chrome,
+  with a hook taken out again that read the five targets back: Earth's forest, the Moon's grey under a black sky,
+  Mars's frost under its pink sky, Titan's brown under orange and LHS 1140 b's sand and rocks, each as the menu's
+  picture of that stage had it, less the car; and the Moon through the first portal from Earth.
 - All five stages and their pictures are built before the count (`buildTrack`, `View.prepare`), so nothing is built at a
   portal. A flash in lime covers the change, a weaker and slower one for a driver who asks for less motion.
 - The HUD's split is "Portal 1" with the best run's difference, the strip is the stage's own, and the message names the

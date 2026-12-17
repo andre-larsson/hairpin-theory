@@ -6,7 +6,7 @@
 
 import type { Card, MenuRow, Screen } from '../game/menu.ts';
 import { createAtlas } from './atlas.ts';
-import { drawRoute } from './route.ts';
+import { drawRoute, routeMap } from './route.ts';
 
 export interface MenuActions {
   /** Row `row` was clicked: on its ◂ (−1) or its ▸ (1), or elsewhere (0); `touch`, by a finger. */
@@ -35,7 +35,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', tex
   return e;
 };
 
-export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<Record<string, string>> = {}): Menu {
+export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   // the parts that stay from screen to screen: the bar keeps its place, so that it can move to the next row
   const head = make('header', 'head'), title = make('h2', 'title'), sub = make('p', 'sub'), back = make('button', 'back', '◂ Back');
   const body = make('div', 'body'), list = make('div', 'list'), bar = make('div', 'bar'), rows = make('div', 'rows'), chart = make('div', 'chart'), card = make('aside', 'card');
@@ -73,9 +73,7 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
   const confirm = make('button', 'confirm');
   confirm.type = 'button';
   confirm.addEventListener('click', () => { confirm.blur(); on.confirm(); });
-  const picture = make('img', 'picture');
-  picture.alt = '';
-  card.append(picture, figure, cardTitle, cardSub, facts, lines, table, note, confirm);
+  card.append(figure, cardTitle, cardSub, facts, lines, table, note, confirm);
   let shownRoute: Card['route'] | undefined, was = '';
   // a slider pressed: it follows the pointer, held by the list, until the pointer lets go; its row is drawn again as
   // it changes, so the track is found again at each move
@@ -104,9 +102,8 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
     if (r.size) {
       // a tile: what it is, small; what it drives, large; a line under it, and a figure in its corner
       b.append(make('span', 'label', r.label), ...(r.tag ? [make('span', 'tag', r.tag)] : []), ...(r.value ? [make('span', 'value', r.value)] : []), ...(r.detail ? [make('span', 'detail', r.detail)] : []));
-      // a picture behind it, darkened at the foot, where its words are
-      const src = r.picture ? pictures[r.picture] ?? '' : '';
-      if (src) { b.classList.add('pictured'); b.style.backgroundImage = `linear-gradient(to top, rgb(8 16 22 / 0.92), rgb(8 16 22 / 0.35) 55%, rgb(8 16 22 / 0.1)), url("${src}")`; }
+      // a stage's route beside its words (until 2026-12-17 a picture of the stage behind them)
+      if (r.route) { const map = make('span', 'tile-route'); map.append(routeMap(r.route)); b.classList.add('routed'); b.append(map); }
       b.addEventListener('click', e => { b.blur(); on.click(n, 0, byFinger(e)); });
       return b;
     }
@@ -145,10 +142,6 @@ export function createMenu(el: HTMLElement, on: MenuActions, pictures: Readonly<
   const showCard = (c: Card): void => {
     if (c.route !== shownRoute) { drawRoute(figure, c.route); shownRoute = c.route; }
     figure.hidden = !c.route;
-    // a picture where the card names one that the page has
-    const src = c.picture ? pictures[c.picture] ?? '' : '';
-    if (src && picture.getAttribute('src') !== src) picture.src = src;
-    picture.hidden = !src;
     cardTitle.textContent = c.title; cardSub.textContent = c.sub; cardSub.hidden = !c.sub;
     facts.replaceChildren(...c.facts.map(f => {
       const d = make('div', 'fact'), dt = make('dt', '', f.label), dd = make('dd', '', f.value);

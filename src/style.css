@@ -313,19 +313,21 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu .row.tile.focus { background: var(--lime); clip-path: polygon(0 0, 100% 0, calc(100% - 1rem) 100%, 0 100%); }
 #menu .row.tile.small.focus { clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); }
 #menu .row.tile.focus > span { color: var(--ink); }
-/* a tile with a picture (a stage): its words at the foot, over the picture; lit, it has a lime frame and name */
-#menu .row.tile.pictured { min-height: 8.5rem; align-content: end; background-size: cover; background-position: center; }
-#menu .row.tile.pictured .label { color: var(--frost); }
-#menu .row.tile.pictured.focus { clip-path: none; box-shadow: inset 0 0 0 0.2rem var(--lime); }
-#menu .row.tile.pictured.focus > span { color: var(--frost); }
-#menu .row.tile.pictured.focus .value { color: var(--lime); }
+/* a stage's tile: its route from above in a column at its right, beside its words (until 2026-12-17 a picture behind
+   them); lit, the road is ink on the lime */
+#menu .row.tile.routed { grid-template: "label tag route" auto "value value route" auto "detail detail route" auto / minmax(0, 1fr) auto 4.5rem; column-gap: 0.75rem; }
+#menu .row.tile .tile-route { grid-area: route; display: flex; align-items: center; justify-content: center; min-height: 0; }
+#menu .row.tile .tile-route svg { display: block; width: 100%; height: 100%; max-height: 4.5rem; overflow: visible; }
+#menu .row.tile.focus .route-map .road, #menu .row.tile.focus .route-map .split { stroke: var(--ink); }
+#menu .row.tile.focus .route-map .road.other { stroke: color-mix(in srgb, var(--ink) 55%, transparent); }
+#menu .row.tile.focus .route-map .split.edge { stroke: var(--lime); }
+#menu .row.tile.focus .route-map .finish .edge { stroke: var(--ink); }
 #menu .row.tile:not(.focus):hover .value, #menu .row.tile.small:not(.focus):hover .label { color: var(--lime); }
 
 /* a card with more to read (a rally's stages, what a world is): wider, its table's last column free to wrap, and its
    button kept in sight at its foot while the rest scrolls */
 #menu.wide > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 1fr) 28rem; }
 #menu.wide .card .table td:last-child { white-space: normal; }
-#menu.wide .card .picture { aspect-ratio: 21 / 9; }
 #menu .card .confirm { position: sticky; bottom: 0; }
 /* in a list to choose one from, the button is for a finger, whose first tap on a row only goes to it */
 #menu:not(.touch) .card .confirm.finger { display: none; }
@@ -335,7 +337,6 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu .card { grid-area: 1 / 3; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 1.5rem; background: color-mix(in srgb, var(--slate) 88%, transparent); }
 /* a stage's route: as wide as the card, and as tall as its width makes it (route.css) */
 #menu .card .figure { margin-bottom: 1rem; }
-#menu .card .picture { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 1rem; background: var(--slate3); }
 /* the card's button: what Enter does, for a pointer */
 #menu .card .confirm { display: block; width: 100%; margin-top: 1rem; padding: 0.6rem 1rem; background: var(--lime); color: var(--ink); font-size: 1.1rem; font-weight: 700; text-transform: uppercase; text-align: left; clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); }
 #menu .card .confirm:hover, #menu .card .confirm:focus-visible { background: var(--frost); outline: none; }
@@ -391,6 +392,10 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
   #menu > .foot { padding: 0.5rem 1rem; }
   /* a tile's figure under its lines, so that its label has the tile's width */
   #menu .row.tile:not(.small) { grid-template: "label" auto "value" auto "detail" auto "tag" auto / minmax(0, 1fr); }
+  /* and a stage's route over its words */
+  #menu .row.tile.routed { grid-template: "route" 3rem "label" auto "value" auto "detail" auto / minmax(0, 1fr); }
+  #menu .row.tile .tile-route { justify-content: flex-start; }
+  #menu .row.tile .tile-route svg { width: auto; max-width: 100%; }
   /* the three over the stages: a third of a narrow screen each, so the value goes under its label */
   #menu[data-screen="stage"] .row.tile.small { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
   #menu > .foot > .keys { display: none; }

@@ -1,17 +1,18 @@
 /* A stage's route on a card (src/ui/route.ts): the road from above in frost, the start in lime, the finish chequered,
    the splits as ticks across the road, the other ground's part quiet; a scale; the road's height along it with the
-   metres it climbs and descends. It takes the width it is given; narrower than 18rem, the metres go under the height. */
+   metres it climbs and descends. It takes the width it is given; narrower than 18rem, the metres go under the height.
+   The map's own parts are styled by its class, `route-map`, which a stage's tile in the menu shows alone. */
 .route { display: flex; flex-direction: column; gap: 0.25rem; font-variant-numeric: tabular-nums; container-type: inline-size; }
 .route svg { display: block; overflow: visible; }
 .route .route-map { width: 100%; height: auto; }
-.route .road { fill: none; stroke: var(--frost); stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.route .road.other { stroke: var(--quiet); }
-.route .split { stroke: var(--frost); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.route .split.edge { stroke: var(--ink); stroke-width: 5px; }
-.route .finish .light { fill: var(--frost); }
-.route .finish .dark { fill: var(--ink); }
-.route .finish .edge { fill: none; stroke: var(--frost); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.route .start { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.route-map .road { fill: none; stroke: var(--frost); stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.route-map .road.other { stroke: var(--quiet); }
+.route-map .split { stroke: var(--frost); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.route-map .split.edge { stroke: var(--ink); stroke-width: 5px; }
+.route-map .finish .light { fill: var(--frost); }
+.route-map .finish .dark { fill: var(--ink); }
+.route-map .finish .edge { fill: none; stroke: var(--frost); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.route-map .start { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 
 /* the scale: a bar of a round length and its words */
 .route .route-scale { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--quiet); }

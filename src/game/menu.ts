@@ -29,7 +29,7 @@
 // and the home otherwise, Esc is Resume on the pause and does nothing on the home (AS of docs/PLAN.md). On the home the keys move over the tiles and choose nothing: a tile's choice is made by
 // Enter, so that the picture behind is not built again for each tile passed.
 
-import { EARTH, WORLDS, ownWorld, type Conditions, type Environment } from '../sim/environment.ts';
+import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
 import { FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, limitSpeed, setUpFor, withBuild, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
@@ -156,15 +156,14 @@ export interface MenuRow {
   detail: string; tag: string;
   /** On a screen of tiles: a tile as wide as the list, one of two side by side, or a small one at the foot. */
   size: '' | 'wide' | 'tile' | 'small';
-  /** On a tile: a picture behind it, by its name (as a card's), or none. */
-  picture?: string;
+  /** On a stage's tile: its route from above (route.ts), as the tile drives it, or none. Since 2026-12-17 in place of a
+   *  picture of the stage: the stage itself is drawn behind the menu as the keys come to its tile. */
+  route?: Route;
 }
 /** A thing that the card says: "Gravity", "3.71 m/s²", and for a bar, its share of the largest, 0 to 1. */
 export interface Fact { label: string; value: string; share?: number }
 export interface Card {
   title: string; sub: string;
-  /** A picture of what the card is about, by its name in src/pictures/ ("north-cut.moon" for a stage or a world, "car.classic" for a car), or none. */
-  picture?: string;
   route: Route | null;
   facts: Fact[];
   lines: string[];
@@ -773,8 +772,7 @@ function mapCard(s: MenuState, l: Line): Card {
   const b = BODIES.find(x => x.id === l.id)!, custom = b.id === CUSTOM, c = custom ? { ...s.choice, ...s.custom } : worldChoice(s.choice, b.world);
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, w = custom ? ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature) : home;
   const { facts, driving } = factsOf(w, custom);
-  // the world's picture is its NORTH CUT (a world of the driver's own: the one it is based on)
-  return { title: b.name, sub: custom ? customText(s.custom) || `Based on ${home.name}, as it is` : b.what, route: null, facts, lines: [...worldAbout(w)], table: [], note: driving, picture: `${COURSES[0]!.id}.${home.id}` };
+  return { title: b.name, sub: custom ? customText(s.custom) || `Based on ${home.name}, as it is` : b.what, route: null, facts, lines: [...worldAbout(w)], table: [], note: driving };
 }
 
 // The custom world.
@@ -807,26 +805,25 @@ function customCard(s: MenuState, l: Line): Card {
 
 // Stage.
 
-function stageLines(s: MenuState): Line[] {
+function stageLines(s: MenuState, ctx: MenuContext): Line[] {
   const c = s.choice, r = resolve(c), x = rallyOf(c), land = r.world.land, back = () => leave(s, true);
   if (x) {
     return rallyRuns(c, x).flatMap((l, i) => l.map((q, j) =>
       line({ id: `rally:${i}:${j}`, label: q.onLand.name, value: legLine(q, ' · ').slice(q.onLand.name.length + 3), group: j || x.portals ? '' : `Section ${i + 1}`, enter: back, note: '' })));
   }
   const now = stageId(c), dome = 'Earth\'s air under glass, in this world\'s gravity. Every car runs.';
-  // the stages are tiles, two by two, each with its picture on this world; what it is (a stage, a course under a
-  // dome, a test track) is the tile's label, so that the domes are found; over them, small, how they are driven
+  // the stages are tiles, two by two, each with its route as it is driven on this world (until 2026-12-17 a picture
+  // of it; the stage itself is drawn behind the menu as the keys come to its tile); what it is (a stage, a course
+  // under a dome, a test track) is the tile's label, so that the domes are found; over them, small, how they are driven
   // each course as the choice would drive it: its sprint, where it has one and the sprint is asked for
   const sized = (d: StageDef): StageDef => c.short && sprintable(d) ? sprintOf(d) : d;
-  // the weather and the hour of each tile's picture: the choice's, as that stage has them (a dome has neither)
-  const seen = (to: Partial<Choice>): Conditions => resolve({ ...c, ...to }).conditions;
   const tile = (i: StageItem): Line => {
-    const t = trackIn(c), own = i.id === 'own';
+    const t = trackIn(c), own = i.id === 'own', q = resolve(i.choice), route = ctx.route(q.def, q.world.land);
     return line({
       // what a tile is, where it is not a stage like the others: so that the domes and the test tracks are found
       id: i.id, size: 'tile', label: own ? 'Your own' : i.def.dome ? 'Under a dome' : i.id.startsWith('test:') ? 'Test track' : i.id.startsWith('land:') ? `Only on ${the(r.home)}` : '',
       value: own ? 'Own stage' : i.def.name, detail: own ? `${t.km} km · ${t.surface}` : `${sized(i.def).km} km · ${onLand(sized(i.def), land).label.toLowerCase()}`,
-      picture: pictureOf(i.def, r.home.id, seen(i.choice)), current: i.id === now, pick: u => withChoice(u, { ...u.choice, ...i.choice, reverse: u.choice.reverse }),
+      ...(route ? { route } : {}), current: i.id === now, pick: u => withChoice(u, { ...u.choice, ...i.choice, reverse: u.choice.reverse }),
       enter: own ? () => open(s, 'own', 'surface') : back, note: own ? 'A stage you make: its surface, length, corners, hills and trees.' : i.def.dome ? dome : i.id.startsWith('test:') ? TEST_NOTES[i.id.slice(5) as TestKind] : '',
     });
   };
@@ -858,17 +855,9 @@ function stageCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   if (x) {
     // the stage as the rally drives it, on the land of the world it is on
     const [, i, j] = l.id.split(':'), q = rallyRuns(c, x)[+i!]?.[+j!] ?? r;
-    return { ...courseCard(q.def, q.world.land, '', l.note, ctx), picture: pictureOf(q.def, q.home.id, q.conditions) };
+    return courseCard(q.def, q.world.land, '', l.note, ctx);
   }
-  // (a time trial's stages have their pictures on their tiles)
   return courseCard(r.def, r.world.land, r.key, l.note || (r.def.dome ? 'Earth\'s air under glass, in this world\'s gravity. Every car runs.' : ''), ctx);
-}
-/** The picture of a stage on a world, "north-cut.moon": its course's, whichever way and however far it is driven (a
- *  landform's on its own world); in a weather or at an hour that is not a clear day, that picture,
- *  "north-cut.earth.rain.night"; none for a test track or a stage of the driver's own. */
-export function pictureOf(def: StageDef, world: string, at: { weather: string; hour: string } = { weather: 'clear', hour: 'day' }): string {
-  const d = [...COURSES, ...LAND_STAGES].find(q => def.id === q.id || def.id.startsWith(q.id + '-'));
-  return d ? `${d.id}.${d.world ?? world}` + (at.weather === 'clear' && at.hour === 'day' ? '' : `.${at.weather}.${at.hour}`) : '';
 }
 
 // A stage of the driver's own.
@@ -923,7 +912,7 @@ function carCard(s: MenuState, l: Line): Card {
       // the label is set in capitals, so the unit goes with the number
       { label: 'Per tonne', value: `${Math.round(per(v))} kW`, share: per(v) / most(per) },
     ],
-    lines: [], table: [], note: [here, onlyCar(r, !!rallyOf(c))].filter(Boolean).join(' '), picture: 'car.' + v.id,
+    lines: [], table: [], note: [here, onlyCar(r, !!rallyOf(c))].filter(Boolean).join(' '),
   };
 }
 
@@ -1215,7 +1204,7 @@ function linesOf(s: MenuState, ctx: MenuContext): Line[] {
     case 'event': return eventLines(s, ctx);
     case 'map': return mapLines(s);
     case 'custom': return customLines(s);
-    case 'stage': return stageLines(s);
+    case 'stage': return stageLines(s, ctx);
     case 'own': return ownLines(s);
     case 'car': return carLines(s);
     case 'setup': return setupLines(s);
@@ -1279,7 +1268,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     case 'school': card = schoolCard(ctx, l); break;
     case 'lesson': card = lessonCard(s, ctx, l); break;
   }
-  const rows = lines.map(({ id, label, value, steps, gauge, group, off, current, action, detail, tag, size, picture }): MenuRow => ({ id, label, value, steps, gauge, group, off, current, action, detail, tag, size, ...(picture ? { picture } : {}) }));
+  const rows = lines.map(({ id, label, value, steps, gauge, group, off, current, action, detail, tag, size, route }): MenuRow => ({ id, label, value, steps, gauge, group, off, current, action, detail, tag, size, ...(route ? { route } : {}) }));
   const f = s.screen === 'result' && !ctx.verdict ? ctx.finish : null, judged = s.screen === 'result' ? ctx.verdict : null;
   const brief = s.screen === 'lesson' ? briefOf(s) : null;
   const title = judged ? (judged.passed ? 'Passed' : 'Not yet') : f ? f.clock(f.time) : s.screen === 'hub' ? eventName(s.choice).split(' · ')[0]! : brief ? brief.name : TITLES[s.screen];

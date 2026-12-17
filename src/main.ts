@@ -96,7 +96,7 @@ import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, andList, carInText, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, inLab, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
   choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, screenOf, slideMenu, type Card, type Finish, type KeyHint, type LiveKey, type LiveRow, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Screen,
-  pictureOf, the as theWorld,
+  the as theWorld,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
 import { buildTrack, goThrough, legRace, portalTrack, type Track } from './game/portals.ts';
@@ -145,8 +145,6 @@ const LIVE_KEYS: Readonly<Record<string, LiveKey>> = { KeyI: 'up', KeyK: 'down',
 const SCREEN_KEYS: Readonly<Record<string, MenuKey>> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'enter', Escape: 'back' };
 /** How long after the menu's choice last changed the picture is built for it, ms. */
 const FOLLOW = 350;
-// The pictures of the stages for the menu's cards, by the course's id: taken by the game itself (tools/pictures.mjs).
-const STAGE_PICTURES: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('./pictures/*.jpg', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [path.replace(/^.*\/|\.jpg$/g, ''), url]));
 /** Seconds from a lesson's verdict to its result screen: time to read the verdict over the car. Chosen. */
 const VERDICT_HOLD = 3;
 /** Behind the menu with no run in progress, the camera swings slowly round the car from one side to the other: the
@@ -357,8 +355,8 @@ function boot(query: URLSearchParams): void {
     if (portals && !through) view.prepare([]);
     portals = null;
     if (through) {
-      const runs = rallyRuns(c, through).flat(), track = buildTrack(runs), seen = (r: Run | undefined): string | null => r ? STAGE_PICTURES[pictureOf(r.def, r.home.id, r.conditions)] ?? STAGE_PICTURES[pictureOf(r.def, r.home.id)] ?? null : null;
-      view.prepare(runs.map((r, i) => ({ st: track.stages[i]!, world: r.world, env: r.env, passage: { from: seen(runs[i - 1]), to: seen(runs[i + 1]) } })));
+      const runs = rallyRuns(c, through).flat(), track = buildTrack(runs);
+      view.prepare(runs.map((r, i) => ({ st: track.stages[i]!, world: r.world, env: r.env })));
       portals = { track, at: 0 }; run = runs[0]!;
     }
     stage = portals ? portals.track.stages[0]! : generateStage(run.def, run.world.land);
@@ -746,7 +744,7 @@ function boot(query: URLSearchParams): void {
     pick: id => { if (screen === 'menu') after(pickBody(menuState!, id, context())); },
     back: () => { screenKey('Escape'); },
     confirm: () => { screenKey('Enter'); },
-  }, STAGE_PICTURES);
+  });
 
   /** Drives a choice: one stage, or a rally from its start; the address then names it. A run that the address names
    *  keeps its place along the stage (?at); one chosen in the menu starts at the start. */
@@ -1064,8 +1062,8 @@ function boot(query: URLSearchParams): void {
   // title, the focused row's id, each row, the card and the foot
   const menuData = (s: Screen) => ({
     id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, tiles: s.tiles, focus: s.rows[s.focus]?.id ?? '', running: behind(),
-    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size, picture: r.picture ?? '' })),
-    card: { title: s.card.title, sub: s.card.sub, picture: s.card.picture ?? '', route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
+    rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size, route: !!r.route })),
+    card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
   });
   Object.assign(window, { hairpin: {

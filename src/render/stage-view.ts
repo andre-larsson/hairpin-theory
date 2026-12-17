@@ -1,7 +1,7 @@
 // A stage as three.js objects: the land and the road in chunks, the gates, what stands beside the road, and the
 // scenery as instances.
 
-import { Group, Mesh, TextureLoader, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
+import { Group, Mesh, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
 import { BASE_KINDS, LIFE_KINDS, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, portalGeometry, portalMaterial, worldMaterial, type World } from './gl.ts';
 import { buildBase, buildLife, buildBirch, buildBuilding, buildCamera, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
@@ -33,7 +33,7 @@ export interface StageView {
 /** `airless`: the stage is on a world with no air and not under a dome, so its splits have signs and not arches.
  *  `outside`: the world's land, which is seen through a dome's glass. `ocean`: the world has a sea round its islands.
  *  `passage`: on a portal track, the portals at its gates, and then no arches stand at thirds of it, where no split is. */
-export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false, box?: readonly [from: number, to: number], passage?: Passage): StageView {
+export function createStageView(st: Stage, world: World, airless = false, outside?: Land, ocean = false, box?: readonly [from: number, to: number], passage?: Passage<Texture>): StageView {
   const th = themeOf(st.def, st.land), group = new Group(), parts: Part[] = [], owned: (BufferGeometry | Material | Texture)[] = [];
   const reach = st.dome ? st.dome.r * 2 : DRAW_DIST;
   // the land's textures are laid without their repeat (gl.ts: VARY)
@@ -83,10 +83,11 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
     group.add(arches);
   }
   // the portals' sheets, which give their own light and cast no shadow
-  for (const [kind, url] of [['start', passage?.from], ['finish', passage?.to]] as const) if (url) {
-    const s = portalSheet(st, kind), picture = new TextureLoader().load(url), look = portalMaterial(world, picture, s.w, s.h);
+  // (their pictures are the view's: view.ts, portalPicture)
+  for (const [kind, picture] of [['start', passage?.from], ['finish', passage?.to]] as const) if (picture) {
+    const s = portalSheet(st, kind), look = portalMaterial(world, picture, s.w, s.h);
     const sheet = new Mesh(keep(portalGeometry(s.corners)), look); sheet.matrixAutoUpdate = false; sheet.layers.set(NO_SHADOW_LAYER);
-    owned.push(picture, look); group.add(sheet);
+    owned.push(look); group.add(sheet);
   }
   // a lesson's box, painted on the road
   if (box) { const marks = new Mesh(keep(meshGeometry(buildBoxMesh(st, box[0], box[1]))), solid); marks.frustumCulled = false; marks.matrixAutoUpdate = false; group.add(marks); }

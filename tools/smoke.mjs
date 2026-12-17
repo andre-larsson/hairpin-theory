@@ -675,7 +675,7 @@ try {
     const again2 = await until('the home on a later visit', async () => { const m = await menu(); return m?.id === 'home' && m; }, 40);
     const lastKept = await evaluate(`localStorage.getItem('hairpin-theory/last')`);
     if (!lastKept || again2.focus !== 'drive' || !row(again2, 'drive').value || !JSON.parse(lastKept)) problems.push('a later visit does not open on the last drive: ' + lastKept + ' ' + JSON.stringify(again2));
-    // a stage's picture is in the weather chosen: in fog on Earth every open course's tile has its fog, a dome's has none, and the page has drawn the file
+    // each stage's tile has its route drawn beside its words (until 2026-12-17 a picture of the stage, in the weather chosen: here, fog)
     await send('Page.navigate', { url: site + '?weather=fog' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
     await keysIn('Escape');
@@ -684,10 +684,10 @@ try {
     await until('the home in fog', async () => (await menu())?.id === 'home', 20);
     await focusOn('stage'); await keysIn('Enter');
     const foggy = await until('the stages in fog', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
-    const fogTiles = foggy.rows.filter(r => r.picture).map(r => r.picture), drawn = await evaluate(`[...document.querySelectorAll('#menu .row.pictured')].filter(b => /\\.fog\\.day/.test(b.style.backgroundImage)).length`);
-    if (fogTiles.filter(p => p.endsWith('.earth.fog.day')).length !== 6 || fogTiles.filter(p => p.endsWith('.earth')).length !== 2 || drawn !== 6) problems.push(`the stages' pictures in fog are not as they should be: ${fogTiles.join(' ')}; ${drawn} drawn`);
+    const tiles = foggy.rows.filter(r => r.size === 'tile'), routed = tiles.filter(r => r.route).length, drawn = await evaluate(`[...document.querySelectorAll('#menu .row.tile.routed .tile-route svg.route-map')].filter(m => [...m.querySelectorAll('polyline.road')].some(p => p.getTotalLength() > 0)).length`);
+    if (tiles.length < 10 || routed !== tiles.length || drawn !== tiles.length) problems.push(`the stages' tiles do not each have their route: ${routed} of ${tiles.length} with one, ${drawn} drawn`);
     await snap('stages-fog');
-    console.log(`later  the last drive kept: ${lastKept}; in fog ${fogTiles.length} tiles have pictures, ${drawn} of them the fog's`);
+    console.log(`later  the last drive kept: ${lastKept}; ${tiles.length} stages' tiles, ${drawn} with their route drawn`);
     // a lesson of the school, the start from rest to 100 km/h, driven by the autopilot: its result screen, with the verdict
     await send('Page.navigate', { url: site + '?lesson=launch&auto=1' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));

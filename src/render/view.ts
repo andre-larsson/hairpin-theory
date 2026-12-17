@@ -17,13 +17,13 @@ import { createCarView, createGhostView, type CarView, type GhostView } from './
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
 import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, raiseFanDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
-import type { Passage } from './portal.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
 import { makeTextures } from './textures.ts';
 import { LAMP_AIM, LAMP_APART, LAMP_CD, LAMP_HEIGHT, LAMP_SPREAD, lightIn, luminance, placeOf } from './light.ts';
 import { adaptation, degreeOf } from './adapt.ts';
+import { roadAt } from '../sim/stage.ts';
 const FAR = 20000;          // metres: the land far from the road reaches 6 km past the stage (far-land.ts)
 const RIDGES: [far: number, near: number] = [25000, 12000];      // how far away the sky's ridges stand, m
 // The sun's shadow map: 2048 texels a side over 220 m (11 cm a texel), its middle 70 m ahead of the eye, and deep
@@ -34,6 +34,12 @@ const SHADOW_SIZE = 2048, SHADOW_HALF = 110, SHADOW_AHEAD = 70, SHADOW_DEPTH = 1
 /** In the cockpit no puff of dust or spray is drawn nearer the eye than this, m (gl.ts: DUST_VS): past the windscreen's
  *  foot, which is 1.0 to 1.4 m from the eye, and the side glass, 0.4 to 0.8 m (glass.ts: PANES). Chosen. */
 const CABIN_DEPTH = 1.5;
+/** A portal's picture of the world past it (portal.ts), in pixels: a little over the 480×270 of the menu's pictures,
+ *  which it showed until 2026-12-17, as the sheet shows half of its width. Chosen. */
+const PORTAL_PICTURE: [width: number, height: number] = [512, 288];
+/** Where on a stage its picture for a portal is taken, m along it from the start line: as far as the menu's pictures
+ *  were taken, or this share of a shorter stage. Chosen. */
+const PORTAL_AT = 1200, PORTAL_SHARE = 0.4;
 // from the sun camera's clip space (−1..1) to the map's (0..1)
 const TO_MAP = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
@@ -80,10 +86,12 @@ export interface View {
    *  replaces the stage that was shown. `box`: a box painted on the road, from and to m past the start line, for the
    *  lesson that stops in it (game/school.ts: BOX). */
   show(st: Stage, vehicle: Vehicle, world: Environment, env: Environment, box?: readonly [from: number, to: number]): void;
-  /** Builds the pictures of a portal track's stages, each with its portals (portal.ts), before they are shown: `show` of
-   *  one of these stages takes it as it is and keeps it when another is shown, so that little is left to do at a portal.
-   *  They replace those that were built before; none frees them. */
-  prepare(stages: readonly { st: Stage; world: Environment; env: Environment; passage: Passage }[]): void;
+  /** Builds the pictures of a portal track's stages, in the order they are driven, each with its portals (portal.ts),
+   *  before they are shown: `show` of one of these stages takes it as it is and keeps it when another is shown, so that
+   *  little is left to do at a portal. The portal at each one's finish shows the next and the one at its start the one
+   *  before, each drawn here once in its own light (`portalPicture`). They replace those that were built before; none
+   *  frees them. A stage is shown after it, which sets the light again. */
+  prepare(stages: readonly { st: Stage; world: Environment; env: Environment }[]): void;
   /** Another car, or the same one set up otherwise, on the stage and in the world that are shown: the land, the light,
    *  the dust, the wheels' marks and the eye's adaptation stay as they are. */
   swapCar(vehicle: Vehicle): void;
@@ -157,6 +165,11 @@ export function createView(canvas: HTMLCanvasElement): View {
   const replaced: { dispose(): void }[] = [];
   // the stages built ahead (prepare), which are kept while another is shown
   const ready = new Map<Stage, StageView>(), isReady = (v: StageView): boolean => [...ready.values()].includes(v);
+  // the pictures that the portals of those stages show, and those of the stages built before, freed when the next stage
+  // is shown (a stage shown may still show them until then)
+  let portalPictures: WebGLRenderTarget[] = [], portalPicturesBefore: WebGLRenderTarget[] = [];
+  const portalEye = new PerspectiveCamera(64, PORTAL_PICTURE[0] / PORTAL_PICTURE[1], 0.3, FAR);
+  portalEye.layers.enable(NO_SHADOW_LAYER); portalEye.layers.enable(WATCH_LAYER);
   /** LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid. */
   const seaOn = (planet: Environment): boolean => planet.land.id === 'lhs1140b' && planet.airDensity > 0;
   /** Draws one triangle of every part of a stage into a target of one pixel, so that the graphics card has all of it before
@@ -174,16 +187,76 @@ export function createView(canvas: HTMLCanvasElement): View {
     apart.remove(v.group); pixel.dispose();
   };
   const free = (): void => { for (const x of replaced) x.dispose(); replaced.length = 0; };
+  /** Sets the world's light for a stage (`placeOf` in light.ts; under a dome, the dome's) in its weather and at its
+   *  hour: the sun, the sky, the haze, the sea, the shadows, the lamps and the rain. */
+  const light = (st: Stage, planet: Environment, env: Environment): ReturnType<typeof lightIn> => {
+    const conditions = env.conditions, wet = !st.dome && conditions?.weather === 'rain';
+    const L = lightIn(placeOf(planet), st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
+    world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
+    world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
+    world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;
+    sky.uHorizon.value.fromArray(L.horizon); sky.uZenith.value.fromArray(L.zenith); sky.uSunDir.value.fromArray(L.sunDir); sky.uSunR.value = L.sunRadius;
+    sky.uDisc.value.fromArray(L.disc); sky.uAureole.value.fromArray(L.aureole); sky.uG.value = L.g; sky.uClouds.value = L.clouds ? 1 : 0;
+    const level = [0, 1, 2].map(c => L.sun[c]! * L.sunDir[1] + L.sky[c]!);
+    sky.uCloud.value.set(level[0]! * 0.8, level[1]! * 0.8, level[2]! * 0.8);      // a cloud spreads 80% of the light it gets
+    // a ridge far away: the lit land, through the haze of that much air
+    const ridge = (d: number): number[] => [0, 1, 2].map(c => { const k = Math.exp(-L.extinction[c]! * d); return L.ground[c]! * k + L.horizon[c]! * (1 - k); });
+    sky.uRidgeFar.value.fromArray(ridge(RIDGES[0])); sky.uRidgeNear.value.fromArray(ridge(RIDGES[1]));
+    // LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid: at the horizon a
+    // grazing light, of which water mirrors about half (Fresnel, from memory), shows the sky's horizon
+    sky.uSeaOn.value = seaOn(planet) ? 1 : 0; sky.uSea.value.set(L.horizon[0] * 0.5, L.horizon[1] * 0.5, L.horizon[2] * 0.5);
+    // a sun that is too faint to see a shadow of casts none: Titan's (under a dome too, whose glass is clear)
+    sunDir = L.sunDir; shadows = luminance(L.sun) > 0.05; world.uShadowOn.value = 0;
+    shadowDepth = sunDir[1] > 0.5 ? SHADOW_DEPTH : 2 * SHADOW_RISE / sunDir[1];
+    sunCamera.far = shadowDepth; sunCamera.updateProjectionMatrix();
+    // at night the lamps, in the picture's units; in the rain a wet world, and drops as bright as the sky they show
+    lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
+    world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
+    rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
+    return L;
+  };
+
+  /** Draws a stage, in its light, into `target`, as the chase camera would see it some way along it with no car there:
+   *  what a portal to it shows (gl.ts: PORTAL_FS takes the sky and the far land from it). Until 2026-12-17 the portal
+   *  showed the menu's picture of the stage, taken by tools/pictures.mjs; now it is drawn by the page as it is. The
+   *  picture is left as a camera set for sunlight takes it, and the sheet adapts it as the eye is where it is seen. */
+  const portalPicture = (v: StageView, st: Stage, planet: Environment, env: Environment, target: WebGLRenderTarget): void => {
+    const L = light(st, planet, env);
+    world.uAdapt.value.set(...adaptation(L.white, 0)); world.uLampI.value = 0; world.uShadowOn.value = 0;
+    // the eye of the chase camera over a car on the road's middle (camera.ts: 6.5 m behind it and 2 m over it,
+    // looking at a point 5 m ahead of it and 0.7 m over it; the car's middle 0.5 m over the road)
+    const p = roadAt(st, st.startS + Math.min(PORTAL_AT, PORTAL_SHARE * (st.finishS - st.startS))), y = p.y + 0.5;
+    portalEye.position.set(p.x - p.tx * 6.5, y + 2, p.z - p.tz * 6.5); portalEye.up.set(0, 1, 0);
+    portalEye.lookAt(p.x + p.tx * 5, y + 0.7, p.z + p.tz * 5); portalEye.updateMatrixWorld();
+    portalEye.matrixWorld.extractBasis(right, up, back);
+    const tan = Math.tan(portalEye.fov * Math.PI / 360);
+    sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * portalEye.aspect, tan); sky.uTime.value = 0;
+    world.uEye.value.copy(portalEye.position); world.uTime.value = 0; world.uCar.value.set(p.x, y, p.z);
+    v.update(portalEye.position.x, portalEye.position.z);
+    // the sky and this stage alone: what else the scene holds (the stage shown, the car, the dust, the rain) is put out
+    const out = scene.children.filter(o => o !== skyMesh && o.visible);
+    for (const o of out) o.visible = false;
+    scene.add(v.group);
+    renderer.setRenderTarget(target); renderer.render(scene, portalEye); renderer.setRenderTarget(null);
+    scene.remove(v.group);
+    for (const o of out) o.visible = true;
+  };
 
   return {
     prepare(stages) {
       for (const v of ready.values()) if (v !== stage) v.dispose();
       // (the one shown is freed as any stage is, when the next is shown)
       ready.clear();
-      for (const { st, world: planet, env, passage } of stages) {
+      portalPicturesBefore.push(...portalPictures);
+      portalPictures = stages.map(() => new WebGLRenderTarget(PORTAL_PICTURE[0], PORTAL_PICTURE[1], { depthBuffer: true, samples: 4 }));
+      const views = stages.map(({ st, world: planet, env }, i) => {
+        const passage = { from: portalPictures[i - 1]?.texture ?? null, to: portalPictures[i + 1]?.texture ?? null };
         const v = createStageView(st, world, !(env.airDensity > 0), planet.land, seaOn(planet), undefined, passage);
         ready.set(st, v); warm(v);
-      }
+        return v;
+      });
+      stages.forEach(({ st, world: planet, env }, i) => portalPicture(views[i]!, st, planet, env, portalPictures[i]!));
+      adaptAt = -1;
     },
     swapCar(vehicle) {
       if (!car || !ghost) return;
@@ -199,32 +272,12 @@ export function createView(canvas: HTMLCanvasElement): View {
       chaser.world(env.gravity);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); if (!isReady(stage)) stage.dispose(); }
+      for (const t of portalPicturesBefore) t.dispose();
+      portalPicturesBefore = [];
       if (car) { scene.remove(car.group); car.dispose(); }
       if (ghost) { scene.remove(ghost.group); ghost.dispose(); }
-      const L = lightIn(placeOf(planet), st.dome ? undefined : conditions, { snow: st.def.surface === 'snow', dome: !!st.dome, bare: !st.land.plants });
+      const L = light(st, planet, env), ocean = seaOn(planet);
       white = [L.white[0], L.white[1], L.white[2]]; adaptSeen = 0; adaptAt = -1;
-      world.uSun.value.fromArray(L.sunDir); world.uSunCol.value.fromArray(L.sun); world.uAmb.value.fromArray(L.sky); world.uGround.value.fromArray(L.ground);
-      world.uZenith.value.fromArray(L.zenith); world.uHorizon.value.fromArray(L.horizon);
-      world.uFogCol.value.fromArray(L.horizon); world.uExt.value.fromArray(L.extinction); world.uCurv.value = L.curvature;
-      sky.uHorizon.value.fromArray(L.horizon); sky.uZenith.value.fromArray(L.zenith); sky.uSunDir.value.fromArray(L.sunDir); sky.uSunR.value = L.sunRadius;
-      sky.uDisc.value.fromArray(L.disc); sky.uAureole.value.fromArray(L.aureole); sky.uG.value = L.g; sky.uClouds.value = L.clouds ? 1 : 0;
-      const level = [0, 1, 2].map(c => L.sun[c]! * L.sunDir[1] + L.sky[c]!);
-      sky.uCloud.value.set(level[0]! * 0.8, level[1]! * 0.8, level[2]! * 0.8);      // a cloud spreads 80% of the light it gets
-      // a ridge far away: the lit land, through the haze of that much air
-      const ridge = (d: number): number[] => [0, 1, 2].map(c => { const k = Math.exp(-L.extinction[c]! * d); return L.ground[c]! * k + L.horizon[c]! * (1 - k); });
-      sky.uRidgeFar.value.fromArray(ridge(RIDGES[0])); sky.uRidgeNear.value.fromArray(ridge(RIDGES[1]));
-      // LHS 1140 b's sea round its islands (cars-and-worlds.md), where it has air to keep it liquid: at the horizon a
-      // grazing light, of which water mirrors about half (Fresnel, from memory), shows the sky's horizon
-      const ocean = seaOn(planet);
-      sky.uSeaOn.value = ocean ? 1 : 0; sky.uSea.value.set(L.horizon[0] * 0.5, L.horizon[1] * 0.5, L.horizon[2] * 0.5);
-      // a sun that is too faint to see a shadow of casts none: Titan's (under a dome too, whose glass is clear)
-      sunDir = L.sunDir; shadows = luminance(L.sun) > 0.05; world.uShadowOn.value = 0;
-      shadowDepth = sunDir[1] > 0.5 ? SHADOW_DEPTH : 2 * SHADOW_RISE / sunDir[1];
-      sunCamera.far = shadowDepth; sunCamera.updateProjectionMatrix();
-      // at night the lamps, in the picture's units; in the rain a wet world, and drops as bright as the sky they show
-      lamps = L.lamps * LAMP_CD; world.uLampI.value = lamps; world.uLampTan.value.set(Math.tan(LAMP_SPREAD[0]), Math.tan(LAMP_SPREAD[1]));
-      world.uWet.value = wet ? 1 : 0; rainMesh.visible = wet;
-      rainColour.set((L.zenith[0] + L.horizon[0]) / 2, (L.zenith[1] + L.horizon[1]) / 2, (L.zenith[2] + L.horizon[2]) / 2);
       stage = ready.get(st) ?? createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyreMaterialOf(env).id;
       carLook = { skyShare: L.skyShare, tyres };
       car = createCarView(vehicle, world, L.skyShare, wet, tyres); ghost = createGhostView(vehicle, world, tyres);

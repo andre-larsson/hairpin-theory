@@ -182,7 +182,7 @@ The third part, which ends what was proposed (see the two parts above), with ste
   Under a dome, Your own, Test track. So the two under a dome say so on a picture of the dome. Over the tiles,
   small: Direction, Length and Test ground, which Enter changes. The keys move in two directions and choose as they
   go, as the list did; the card keeps the route and the best time. A rally's stages are rows to read, with the
-  stage's picture on the card. The pictures (`src/pictures/`, named `north-cut.moon.jpg`: every course on every
+  stage's picture on the card (until 2026-12-17: The choice drawn live in place of pictures). The pictures (`src/pictures/`, named `north-cut.moon.jpg`: every course on every
   world and a landform on its own, 42 JPEGs of 480×270) are taken by the game itself with `tools/pictures.mjs`
   (the chase camera some way along the stage, nothing over the picture, in the electric car off Earth). They follow
   the world, not the weather, the hour or a custom world's air; a test track and a stage of the driver's own have
@@ -513,7 +513,7 @@ it.
   for them, and FOREST AND HILLS could be driven on Mars. An address's `?world`, `?weather` and `?hour` no longer
   reach a rally. A result kept for a rally on another world or in another weather stays in the store under its old
   key and is not shown; `BEST_VERSION` is as it was, since nothing drives otherwise.
-- What is driven of a rally: START RALLY, Stages ("5 · 23.1 km"; Enter lists them with their routes and pictures,
+- What is driven of a rally: START RALLY, Stages ("5 · 23.1 km"; Enter lists them with their routes and, until 2026-12-17, pictures,
   to read), Car, Setup ("Recommended", with no world named) and Assists. Its card (`rallyCard`), the same as on the
   rallies' list: what it is, Stages, Where ("Earth", "5 worlds"), Rivals, Best, and a table of its stages in order,
   "1 · NORTH CUT" and "6.4 km · gravel · Earth · rain" (`legMore` in `choice.ts`: the world where the rally has more
@@ -635,6 +635,47 @@ with a gamepad, by a driver's hand.
 An eighth tile, Portals, after School and alone on its line, with Options below it. It opens what is driven titled
 Portals: Start, Stages, Car, Setup, Assists. Its pause has Restart run, and its result no Next stage and no Watch replay
 (`portals.md`).
+
+## The choice drawn live in place of pictures (2026-12-17)
+
+As the user asked ("instead of having/maintaining screenshots of each track, could we just have a live preview of the
+combination of track/planet/vehicle chosen?"), and then chose the recommendation: the menu has no stored pictures. The
+picture behind the menu already followed the choice (Choosing, and the picture behind): the stage, the world, the
+weather, the hour and the car, 350 ms after the choice last changed. What the 154 JPEGs of `src/pictures/` (2 MB,
+taken by `tools/pictures.mjs` in some half an hour, a file for each course on each world in each weather and hour, and
+one for each car) still did, and what does it now:
+
+- A car's card had the car's picture, and a world's card on the chart NORTH CUT on that world. Neither has a picture
+  now: the car chosen is behind the list, larger, and the chart is its own picture.
+- A time trial's stages were tiles, each with its picture behind its words. Each has its route from above now, at its
+  right (`routeMap` in `src/ui/route.ts`, the card's map alone, made once for each route and copied; `MenuRow.route`),
+  as the tile drives it on the world chosen: the other way, a sprint, on the world's land or a dome's floor; the own
+  stage and the test tracks too, which had no picture. Lit, its road is ink on the lime. On a narrow screen the route
+  is over the words, 3rem high. The stage itself is drawn behind the menu as the keys come to its tile. The routes are
+  the cards' (`routeFor` in `src/main.ts`, from the road alone): the eight courses on a world take 60 to 105 ms in
+  Node the first time, and are kept.
+- A rally's stages, rows to read, had the stage's picture over its route on the card; the route is left.
+- A portal showed the picture of the stage past it. The view draws it now (`portalPicture` in `src/render/view.ts`,
+  `portals.md`).
+- Over a paused run nothing follows the choice until START, as before; the cards' pictures were the only look at what
+  was chosen there, and there is none now.
+
+What is lost: the stages compared by their look at a glance, and each tile in the weather and at the hour chosen.
+Gained: no pictures to take again when a course, a world, a weather or a car changes or is added, a custom world and a
+stage of the driver's own drawn as they are, and 2 MB less. Building a whole stage takes 40 to 415 ms of the page's
+thread (`generateStage`, in Node: CRATER RING on Mars to COL DESCENT on Earth), so the pictures of all the tiles drawn
+by the page itself would hold the menu up for some seconds at each change of world or weather: not done.
+
+Tests: `test/menu.test.ts` (on every world, in each direction and length, every tile's route is the one its card has
+once the keys come to it, and that of the stage the choice then drives; the small tiles have none; on the Moon the
+routes are on the Moon's land and the landform has its own; a rally's card has its route; with an error put in on
+purpose, the tiles' routes of the stages as they come and not as driven, it failed). The smoke checks that every
+stage's tile has its route drawn (it checked the fog's pictures before). Seen in headless Chrome at 1280×720: the
+stages' tiles with their routes (COL DESCENT lit and its valley behind the menu), the cars' card with no picture, the
+chart with no picture on the Moon's card; at 390×844 the tiles with their routes over their words. At 1280×720 a route
+column of 5.5rem cut "tarmac and gravel" under SWITCHBACKS; at 4.5rem it is whole. `npm run smoke` passed, drawn on the graphics card
+(as the tools draw since the next change, `testing.md`); its first run counted each tile's road lines and not the
+tiles, and SWITCHBACKS has two.
 
 ## Not done
 

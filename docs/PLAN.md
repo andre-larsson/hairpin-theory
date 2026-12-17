@@ -164,12 +164,19 @@ until the user asks for more.
   on a weak graphics card, and the sound across a change of car or world, which was not heard (AM); the same
   three for a change on the lab's panel while driving, and whether its keys fall well under the hand (BE); the portal
   track by hand: whether the braking before the Moon is called early enough, the flash, the sound as the air changes, and
-  the change of world on a real graphics card (`portals.md`); the fan car's fans by ear, the button by hand (whether R3
+  the change of world on a real graphics card (`portals.md`), and the portals' pictures drawn by the page there; the fan car's fans by ear, the button by hand (whether R3
   is a good button for it), and a run with 400% of their force (`driving.md`, The fans' button).
 
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The choice drawn live in place of pictures, asked for on 2026-12-17 [look]
+
+The menu's 154 stored pictures and `tools/pictures.mjs` are gone; the user chose the recommendation. The stage, the
+world and the car chosen were already drawn behind the menu. A stage's tile has its route in place of its picture, the
+cars' and the worlds' cards have none, and a portal's picture of the world past it is drawn by the view before the run
+(`menu.md`, The choice drawn live in place of pictures; `portals.md`). The driving and the reference are unchanged.
 
 ### The fan car's fans, asked for on 2026-12-15 [driving]
 

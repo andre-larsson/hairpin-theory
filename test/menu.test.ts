@@ -3,15 +3,15 @@
 // of random keys after which every state still makes sense.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
 import { LESSONS, barOf } from '../src/game/school.ts';
-import { choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pictureOf, pressLive, pressMenu, screenOf, slideMenu, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, screenOf, slideMenu, type Card, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import type { Route } from '../src/game/route.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, inLab, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
 import { PORTAL_TRACKS, RALLIES } from '../src/game/rally.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES } from '../src/sim/stage.ts';
-import { CARS, KIT_BUILT, TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
+import { KIT_BUILT, TUNE_KEYS, VEHICLES } from '../src/sim/vehicle.ts';
 import { rng } from '../src/sim/util.ts';
 
 const idle: MenuContext = { today: '2026-12-08', running: false, best: () => '', route: () => null };
@@ -722,57 +722,49 @@ test('a long walk of random keys and clicks: every state shows a screen, with it
   for (const id of ['home', 'hub', 'event', 'map', 'custom', 'stage', 'car', 'setup', 'assists', 'lab', 'school', 'options']) assert.ok(seen.has(id), `the walk came to ${id}`);
 });
 
-test('a time trial\'s stages are tiles, each with the picture of its course on the world chosen; there is a picture for each, and the domes say what they are', () => {
-  const st = keys(to(openMenu(FIRST_CHOICE, false), 'stage'), ['enter']).s, v = screen(st);
-  assert.ok(v.tiles); assert.equal(focused(st).id, 'course:north-cut'); assert.equal(focused(st).picture, 'north-cut.earth'); assert.equal(v.card.picture, undefined);
-  // how they are driven over them; the test tracks last, under what they are made of
+test('a time trial\'s stages are tiles, each with its route as it is driven on the world chosen (in place of a picture since 2026-12-17), and the domes say what they are', () => {
+  // a route that says what it was asked for: the stage's id and the land's
+  const routed: MenuContext = { ...idle, route: (def, land) => ({ of: `${def.id}/${land.id}` }) as unknown as Route };
+  const of = (r: { route?: Route } | Card): string => (r.route as unknown as { of: string } | null | undefined)?.of ?? '';
+  const st = keys(to(openMenu(FIRST_CHOICE, false), 'stage', routed), ['enter'], routed).s, v = screen(st, routed);
+  assert.ok(v.tiles); assert.equal(focused(st, routed).id, 'course:north-cut'); assert.equal(of(focused(st, routed)), 'north-cut/earth');
+  // how they are driven over them, with no route; the test tracks last, under what they are made of
   assert.deepEqual(v.rows.filter(r => r.size === 'small').map(r => r.id), ['direction', 'length', 'ground']);
+  assert.ok(v.rows.filter(r => r.size === 'small').every(r => !r.route));
   assert.deepEqual(v.rows.slice(-4).map(r => r.id), ['ground', 'test:strip', 'test:jumps', 'test:open']);
   assert.ok(v.rows.every(r => r.size === 'tile' || r.size === 'small')); assert.ok(v.rows.every(r => !r.group));
   // what each is, on its tile: the two under a dome say so
   assert.deepEqual(v.rows.filter(r => r.label === 'Under a dome').map(r => r.value), DOME_STAGES.map(d => d.name));
-  assert.deepEqual(v.rows.filter(r => r.label === 'Test track').length, 3); assert.equal(v.rows.find(r => r.id === 'own')!.picture, undefined);
+  assert.deepEqual(v.rows.filter(r => r.label === 'Test track').length, 3);
   // the keys move in two directions and choose as they go; Enter on the small tiles changes how the stages are driven
-  const right = keys(st, ['right']).s, down = keys(st, ['down']).s;
-  assert.equal(focused(right).id, v.rows[3]!.id); assert.equal(resolve(right.choice).def.id, v.rows[3]!.id.slice(7)); assert.equal(focused(down).id, v.rows[4]!.id);
-  const up = keys(st, ['up']).s;
-  assert.equal(focused(up).id, 'direction'); assert.equal(focused(keys(up, ['right']).s).id, 'length'); assert.equal(keys(up, ['right']).s.choice.reverse, false);
-  assert.equal(keys(up, ['enter']).s.choice.reverse, true); assert.equal(keys(up, ['enter']).s.screen, 'stage');
-  // on another world the pictures are that world's, and a landform's its own
-  const moon = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'stage'), ['enter']).s, mv = screen(moon);
-  assert.equal(focused(moon).picture, 'north-cut.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.picture, 'crater-rim.moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.label, 'Only on the Moon');
-  for (const c of [{ ...FIRST_CHOICE, reverse: true }, { ...FIRST_CHOICE, short: true }, { ...FIRST_CHOICE, short: true, reverse: true }]) assert.equal(pictureOf(resolve(c).def, 'mars'), 'north-cut.mars', resolve(c).def.id);
-  assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, world: 'moon', land: 'crater-rim' }).def, 'titan'), 'crater-rim.moon');
-  assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, test: 'strip' }).def, 'earth'), ''); assert.equal(pictureOf(resolve({ ...FIRST_CHOICE, track: 'gravel' }).def, 'earth'), '');
-  // a file for each course on each world and for each landform on its own, and none besides
-  const files = readdirSync(new URL('../src/pictures/', import.meta.url)).map(f => f.replace(/\.jpg$/, '')).sort();
-  // and one more for each in every weather and at every hour that is offered there (written out: rain and fog on
-  // Earth's open courses, with no rain on snow; dust on Mars's; a low sun and night on the open courses of the four
-  // worlds that turn), named for them
-  const open = COURSES.filter(d => !d.dome).map(d => d.id), turning = ['earth', 'moon', 'mars', 'titan'], later = ['low', 'night'], all = ['day', ...later];
-  const inWeather = [
-    ...turning.flatMap(w => [...open.map(id => `${id}.${w}`), ...LAND_STAGES.filter(d => d.world === w).map(d => `${d.id}.${w}`)].flatMap(p => later.map(h => `${p}.clear.${h}`))),
-    ...open.flatMap(id => all.flatMap(h => [`${id}.earth.fog.${h}`, ...(id === 'frost-line' ? [] : [`${id}.earth.rain.${h}`]), `${id}.mars.dust.${h}`])),
-  ];
-  assert.deepEqual(files, [...WORLDS.flatMap(w => COURSES.map(d => `${d.id}.${w.id}`)), ...LAND_STAGES.map(d => `${d.id}.${d.world}`), ...CARS.map(v => 'car.' + v.id), ...inWeather].sort());
-  // a tile's picture follows the weather and the hour chosen, as its stage has them: a dome's stays as it is
-  const wet = screen(keys(to(openMenu({ ...FIRST_CHOICE, weather: 'rain', hour: 'night' }, false), 'stage'), ['enter']).s).rows;
-  assert.equal(wet.find(r => r.id === 'course:north-cut')!.picture, 'north-cut.earth.rain.night'); assert.equal(wet.find(r => r.id === 'course:frost-line')!.picture, 'frost-line.earth.clear.night');
-  assert.equal(wet.find(r => r.id === 'course:crater-ring')!.picture, 'crater-ring.earth');
-  for (const w of WORLDS) for (const weather of ['clear', 'rain', 'fog', 'dust'] as const) for (const hour of ['day', 'low', 'night'] as const) for (const r of screen(keys(to(openMenu({ ...FIRST_CHOICE, world: w.id, car: 'electric', weather, hour }, false), 'stage'), ['enter']).s).rows) if (r.picture) assert.ok(files.includes(r.picture), r.picture);
-  // each car's card has the car's picture
-  const cars = keys(to(openMenu({ ...FIRST_CHOICE, car: VEHICLES[1]!.id }, false), 'car'), ['enter']).s;
-  assert.equal(screen(cars).card.picture, 'car.' + VEHICLES[1]!.id);
-  for (const v of VEHICLES) assert.equal(screen({ ...cars, focus: 'car:' + v.id }).card.picture, 'car.' + v.id);
-  // each world's card on the chart has a picture of that world, and a world of the driver's own the one it is based on
-  const chart = keys(to(openMenu({ ...FIRST_CHOICE, world: 'mars', car: 'electric' }, false), 'world'), ['enter']).s;
-  assert.equal(chart.screen, 'map');
-  for (const w of WORLDS) { const p = screen({ ...chart, focus: w.id }).card.picture ?? ''; assert.ok(p.endsWith('.' + w.id) && files.includes(p), w.id + ': ' + p); }
-  // every tile's picture on every world is one of them
-  for (const w of WORLDS) for (const r of screen(keys(to(openMenu({ ...FIRST_CHOICE, world: w.id, car: 'electric' }, false), 'stage'), ['enter']).s).rows) if (r.picture) assert.ok(files.includes(r.picture), r.picture);
-  // a rally's stages are rows to read, with the stage's picture on the card
-  const rally = keys(to(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false), 'stage'), ['enter']).s;
-  assert.equal(screen(rally).tiles, false); assert.ok(files.includes(screen(rally).card.picture ?? ''));
+  const right = keys(st, ['right'], routed).s, down = keys(st, ['down'], routed).s;
+  assert.equal(focused(right, routed).id, v.rows[3]!.id); assert.equal(resolve(right.choice).def.id, v.rows[3]!.id.slice(7)); assert.equal(focused(down, routed).id, v.rows[4]!.id);
+  const up = keys(st, ['up'], routed).s;
+  assert.equal(focused(up, routed).id, 'direction'); assert.equal(focused(keys(up, ['right'], routed).s, routed).id, 'length'); assert.equal(keys(up, ['right'], routed).s.choice.reverse, false);
+  assert.equal(keys(up, ['enter'], routed).s.choice.reverse, true); assert.equal(keys(up, ['enter'], routed).s.screen, 'stage');
+  // on every world, in every way a stage is driven, each tile's route is the one its card has once the keys come to it
+  // (the card's is the route of what is chosen: courseCard), and the stage's own, the other way or as a sprint
+  let tiles = 0;
+  for (const w of WORLDS) for (const reverse of [false, true]) for (const short of [false, true]) {
+    const s0 = keys(to(openMenu({ ...FIRST_CHOICE, world: w.id, car: 'electric', reverse, short }, false), 'stage', routed), ['enter'], routed).s, rows = screen(s0, routed).rows;
+    rows.forEach((r, n) => {
+      if (r.size !== 'tile') return;
+      const there = hoverMenu(s0, n, routed).state, card = screen(there, routed).card;
+      assert.ok(of(r), `${w.id} ${r.id}: a route`); assert.equal(of(r), of(card), `${w.id} ${r.id} ${reverse} ${short}`);
+      assert.equal(of(r).split('/')[0], resolve(there.choice).def.id); tiles++;
+    });
+  }
+  assert.ok(tiles > 5 * 4 * 12, String(tiles));
+  assert.equal(of(focused(keys(to(openMenu({ ...FIRST_CHOICE, reverse: true }, false), 'stage', routed), ['enter'], routed).s, routed)), `${resolve({ ...FIRST_CHOICE, reverse: true }).def.id}/earth`);
+  assert.notEqual(resolve({ ...FIRST_CHOICE, reverse: true }).def.id, 'north-cut');
+  // on another world the routes are on that world's land, and a landform has its own
+  const moon = keys(to(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false), 'stage', routed), ['enter'], routed).s, mv = screen(moon, routed);
+  assert.equal(of(focused(moon, routed)), 'north-cut/moon'); assert.equal(of(mv.rows.find(r => r.id === 'land:crater-rim')!), 'crater-rim/moon'); assert.equal(mv.rows.find(r => r.id === 'land:crater-rim')!.label, 'Only on the Moon');
+  // with no route to show, the tiles have none
+  assert.ok(screen(st).rows.every(r => !r.route));
+  // a rally's stages are rows to read, with the stage's route on the card, on the land of the world it is on
+  const rally = keys(to(openMenu({ ...FIRST_CHOICE, rally: RALLIES[0]!.id }, false), 'stage', routed), ['enter'], routed).s, rv = screen(rally, routed);
+  assert.equal(rv.tiles, false); assert.ok(rv.rows.every(r => !r.route)); assert.ok(of(rv.card));
 });
 
 test('the cars: the five as built and no car of the driver\'s own (the user\'s word, 2026-12-14); a build that an address names is said, and a car chosen is as built', () => {
