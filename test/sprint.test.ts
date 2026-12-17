@@ -77,7 +77,7 @@ test('a choice asks for a sprint with ?short=1; it is driven in a time trial on 
   assert.equal(resolve({ ...FIRST_CHOICE, short: true, reverse: true }).def.id, 'north-cut-sprint-reverse');
   // under a dome, in a rally, on the day's stage and on a stage of the driver's own it changes nothing
   const dome = COURSES.findIndex(x => x.dome);
-  for (const c of [{ stage: dome }, { rally: 'forest-hills' }, { day: '2026-12-11' }, { track: 'gravel' as const }]) {
+  for (const c of [{ stage: dome }, { rally: 'round-the-clock' }, { day: '2026-12-11' }, { track: 'gravel' as const }]) {
     const a = resolve({ ...FIRST_CHOICE, ...c }), b = resolve({ ...FIRST_CHOICE, ...c, short: true });
     assert.equal(b.def.id, a.def.id, JSON.stringify(c)); assert.equal(b.def.km, a.def.km);
   }

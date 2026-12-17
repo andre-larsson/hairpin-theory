@@ -114,7 +114,7 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
     const c: Choice = { ...FIRST_CHOICE, rally: x.id }, keys = new Set(COURSES.map((_, stage) => rallyKeyOf({ ...c, stage })));
     assert.equal(keys.size, 1, x.id);
     assert.equal(rallyKeyOf({ ...c, world: 'mars', weather: 'rain', hour: 'night', gravity: 5, air: 2 }), [...keys][0], x.id);
-    if (RALLIES.indexOf(x) < 2) assert.ok(/earth(?!-)/.test([...keys][0]!), [...keys][0]);
+    if (RALLIES.indexOf(x) < 2) assert.match([...keys][0]!.split('/')[1]!, /^earth(-(rain|fog|low|night))*$/, 'Earth as it is, in the weather and at the hour of its stages');
   }
   assert.equal(aboutRun(resolve({ ...FIRST_CHOICE, stage: 1, world: 'moon' })), 'FROST LINE · 5.1 km of regolith');
 });

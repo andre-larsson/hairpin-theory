@@ -98,7 +98,7 @@ test('a choice names a test track with ?test= and its surface with ?ground=; it 
   const r = resolve({ ...FIRST_CHOICE, test: 'strip', ground: 'gravel' });
   assert.equal(r.def.id, 'test-strip-gravel'); assert.ok(r.key.includes('test-strip-gravel'));
   assert.equal(resolve({ ...FIRST_CHOICE, test: 'strip', short: true, track: 'snow', day: '2026-12-11' }).def.id, 'test-strip-tarmac');
-  assert.equal(resolve({ ...FIRST_CHOICE, test: 'strip', rally: 'forest-hills' }).def.test, undefined);
+  assert.equal(resolve({ ...FIRST_CHOICE, test: 'strip', rally: 'round-the-clock' }).def.test, undefined);
   // on a world with no snow, the snow strip is on what that world has
   assert.notEqual(resolve({ ...FIRST_CHOICE, test: 'strip', ground: 'snow', world: 'moon', car: 'electric' }).onLand.surface, 'snow');
 });

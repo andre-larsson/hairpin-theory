@@ -60,6 +60,9 @@ test('a portal track is chosen as a rally is, is not one of the rallies, and onl
   // and elsewhere they are still their own world's alone
   assert.ok(!resolve({ ...FIRST_CHOICE, world: 'mars' }).cars.some(v => v.id === 'moon-rover'));
   assert.deepEqual(runs.map(q => q.home.id), ['earth', 'moon', 'mars', 'titan', 'lhs1140b']);
+  // each world's own road but Earth's (since 2026-12-17 on Mars and LHS 1140 b too)
+  assert.deepEqual(runs.map(q => q.def.id), ['north-cut-portal', 'crater-rim-portal', 'nanedi-canyon-portal', 'dune-corridor-portal', 'ice-coast-portal']);
+  assert.ok(runs.slice(1).every(q => q.onLand.laying), 'laid for their worlds');
   // one key for the whole, whichever stage is asked, and another for another car
   assert.equal(rallyKeyOf(choice), rallyKeyOf({ ...choice, world: 'mars', weather: 'rain' })); assert.notEqual(rallyKeyOf(choice), rallyKeyOf({ ...choice, car: 'fan' }));
 });

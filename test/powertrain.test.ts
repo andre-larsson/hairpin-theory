@@ -102,5 +102,5 @@ test('the setting: in the address as ?drive, in a best time\'s key for an electr
   assert.equal(RALLY_CAR.powertrain, 'combustion');
   // the lab names it in the way the car was, so that runs with other motors are not compared as one; a rally keys it
   assert.match(configOf({ ...c, drive: 2 }), /motors 200%/); assert.doesNotMatch(configOf(c), /motors/); assert.doesNotMatch(configOf({ ...FIRST_CHOICE, drive: 2 }), /motors/);
-  assert.notEqual(rallyKeyOf({ ...c, rally: 'forest-hills', drive: 2 }), rallyKeyOf({ ...c, rally: 'forest-hills' }));
+  assert.notEqual(rallyKeyOf({ ...c, rally: 'round-the-clock', drive: 2 }), rallyKeyOf({ ...c, rally: 'round-the-clock' }));
 });

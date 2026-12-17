@@ -37,45 +37,39 @@ export interface RallyDef {
   /** The stages are driven as one run, through a portal from each to the next (portals.ts): no tyres to choose, no
    *  service and no rivals. */
   portals?: boolean;
+  /** Raised each time its stages change, so that a best time over the old stages is not shown as one over the new
+   *  (choice.ts: rallyKeyOf); none for the first. The id stays, so that an address that names it still does. */
+  revision?: number;
 }
 
 /** Each rally is driven with the car chosen in the menu, on the worlds and in the weather it names. Its first loop and its second need
- *  different tyres, and one loop has both surfaces in it. */
+ *  different tyres, and one loop has both surfaces in it.
+ *  Since 2026-12-17 four, each with one idea, where there were eight (six of them on Earth alone), as the user asked
+ *  ("fewer rallies but make them more varied, themed and fun"): ROUND THE CLOCK takes in FOREST AND HILLS, ALL WEATHERS
+ *  and TARMAC NIGHTS; SNOW AND ICE, THERE AND BACK and SPRINT CUP; FIVE WORLDS has each world's own road. The stages,
+ *  their order, weather and hours are chosen (docs/notes/game.md: Four rallies). */
 export const RALLIES: readonly RallyDef[] = [
-  // gravel in the forest, then tarmac in the hills, the last stage turning to gravel past its hairpins
-  { id: 'forest-hills', name: 'FOREST AND HILLS', about: 'Gravel in the forest, then tarmac in the hills.', loops: [['north-cut', 'mill-race'], ['ridge-road', 'switchbacks']], service: 30 },
-  // snow and the icy mountain road, then the forest
-  { id: 'snow-and-ice', name: 'SNOW AND ICE', about: 'Snow and the icy mountain road, then the forest.', loops: [['frost-line', 'col-descent'], ['north-cut', 'switchbacks']], service: 30 },
-  // ---- since 2026-12-11: rallies whose stages fix their own world, weather, hour, direction or length ----
-  // as unlike one another as the stages come: each on another world, under another gravity and in other air. Only a
-  // car that needs no oxygen runs them all
-  { id: 'five-worlds', name: 'FIVE WORLDS', about: 'A stage on each world, from Earth\'s forest to a world of another star. Only a car that needs no air runs them all.', service: 30, loops: [
-    [{ course: 'north-cut', world: 'earth', weather: 'rain' }, { course: 'crater-rim', world: 'moon', short: true }, { course: 'mill-race', world: 'mars', weather: 'dust' }],
-    // (the Moon's and Titan's stages are their sprints: at those worlds' speeds the whole stages take 7 and 8 minutes)
-    [{ course: 'dune-corridor', world: 'titan', short: true }, { course: 'ridge-road', world: 'lhs1140b' }],
+  // a day on Earth: gravel in the morning's rain and fog, then tarmac, the hairpins under a low sun (their road turning to
+  // gravel past them) and the col by night
+  { id: 'round-the-clock', name: 'ROUND THE CLOCK', about: 'A day on Earth, from gravel in the morning\'s rain and fog to the hairpins at sunset and the col by night.', service: 30, loops: [
+    [{ course: 'north-cut', weather: 'rain' }, { course: 'mill-race', weather: 'fog' }],
+    [{ course: 'switchbacks', hour: 'low' }, { course: 'col-descent', hour: 'night' }],
+  ] },
+  // winter: the snow stage there and back, then two sprints on tarmac, the col's with its ice and the ridge's the other way in the dark
+  { id: 'snow-and-ice', name: 'SNOW AND ICE', revision: 2, about: 'Winter on Earth: the snow stage there and back, then sprints down the icy col and along the ridge at night.', service: 30, loops: [
+    [{ course: 'frost-line', weather: 'fog' }, { course: 'frost-line', reverse: true, hour: 'night' }],
+    [{ course: 'col-descent', short: true, hour: 'low' }, { course: 'ridge-road', short: true, reverse: true, hour: 'night' }],
+  ] },
+  // each world's own road, laid for its gravity: only a car that needs no oxygen runs them all
+  // (the Moon's and Titan's are their sprints: at those worlds' speeds the whole stages take near 7 minutes)
+  { id: 'five-worlds', name: 'FIVE WORLDS', revision: 2, about: 'Each world\'s own road, from Earth\'s forest to the ice of a world of another star. Only a car that needs no air runs them all.', service: 30, loops: [
+    [{ course: 'north-cut', world: 'earth' }, { course: 'crater-rim', world: 'moon', short: true }, { course: 'nanedi-canyon', world: 'mars', weather: 'dust' }],
+    [{ course: 'dune-corridor', world: 'titan', short: true }, { course: 'ice-coast', world: 'lhs1140b' }],
   ] },
   // the domes: Earth's air under each world's gravity, so that every car runs, on four short courses
   { id: 'under-glass', name: 'UNDER GLASS', about: 'The domes of four worlds: Earth\'s air under each world\'s gravity, so every car runs.', service: 20, loops: [
     [{ course: 'crater-ring', world: 'moon' }, { course: 'basalt-yard', world: 'mars' }],
     [{ course: 'crater-ring', world: 'titan' }, { course: 'basalt-yard', world: 'lhs1140b' }],
-  ] },
-  // Earth in every weather and at every hour that it has
-  { id: 'all-weathers', name: 'ALL WEATHERS', about: 'Earth in rain, in fog, under a low sun and at night.', service: 30, loops: [
-    [{ course: 'north-cut', world: 'earth', weather: 'rain' }, { course: 'mill-race', world: 'earth', weather: 'fog' }],
-    [{ course: 'ridge-road', world: 'earth', hour: 'low' }, { course: 'col-descent', world: 'earth', hour: 'night' }],
-  ] },
-  // six sprints, for a rally in a quarter of an hour
-  { id: 'sprint-cup', name: 'SPRINT CUP', about: 'Six sprints, a third of a stage each: a rally in a quarter of an hour.', service: 20, loops: [
-    [{ course: 'north-cut', short: true }, { course: 'mill-race', short: true }, { course: 'frost-line', short: true }],
-    [{ course: 'ridge-road', short: true }, { course: 'switchbacks', short: true }, { course: 'col-descent', short: true }],
-  ] },
-  // each road, and then the same road back
-  { id: 'there-and-back', name: 'THERE AND BACK', about: 'Each road, and then the same road the other way.', service: 30, loops: [
-    ['north-cut', { course: 'north-cut', reverse: true }], ['ridge-road', { course: 'ridge-road', reverse: true }],
-  ] },
-  // tarmac only, by night at its end
-  { id: 'tarmac-nights', name: 'TARMAC NIGHTS', about: 'Tarmac only: the ridge, the hairpins\' sprint, and the mountain road down in the dark.', service: 30, loops: [
-    [{ course: 'ridge-road', hour: 'low' }, { course: 'switchbacks', short: true }], [{ course: 'ridge-road', reverse: true, hour: 'night' }, { course: 'col-descent', hour: 'night' }],
   ] },
 ];
 /** The portal tracks (portals.ts): one run and one clock over stages on different worlds, at speed from each to the
@@ -85,9 +79,9 @@ export const RALLIES: readonly RallyDef[] = [
  *  where its portal stands: at the end of a straight, so that a car has the room to slow down for the Moon once the sign
  *  says so (docs/notes/portals.md). */
 export const PORTAL_TRACKS: readonly RallyDef[] = [
-  { id: 'world-line', name: 'WORLD LINE', about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
-    { course: 'north-cut', world: 'earth', share: 0.52 }, { course: 'crater-rim', world: 'moon', share: 0.35 }, { course: 'frost-line', world: 'mars', share: 0.3 },
-    { course: 'dune-corridor', world: 'titan', share: 0.3 }, { course: 'ridge-road', world: 'lhs1140b', share: 0.45 },
+  { id: 'world-line', name: 'WORLD LINE', revision: 2, about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
+    { course: 'north-cut', world: 'earth', share: 0.52 }, { course: 'crater-rim', world: 'moon', share: 0.35 }, { course: 'nanedi-canyon', world: 'mars', share: 0.38 },
+    { course: 'dune-corridor', world: 'titan', share: 0.3 }, { course: 'ice-coast', world: 'lhs1140b', share: 0.54 },
   ]] },
 ];
 /** Everything that a choice's `rally` can name. */

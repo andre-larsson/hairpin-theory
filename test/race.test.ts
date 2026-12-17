@@ -148,7 +148,8 @@ test('the calls come as early as the driver asks: each note within the lead time
 });
 
 test('on the courses made for Earth, on the Moon and on Titan, each corner is called a second at least before the pace brakes for it', () => {
-  // (until 2026-12-17 the calls there came as on Earth: 7 to 14 corners a stage as the pace began to brake for them)
+  // (until 2026-12-17 the calls there came as on Earth: 3 to 12 corners a stage less than a second before the pace began to
+  // brake for them, some as it began)
   for (const [id, world] of [['north-cut', MOON], ['frost-line', TITAN]] as const) {
     const def = STAGES.find(d => d.id === id)!, st = generateStage(sprintOf(def), world.land), race = createRace(st, setUpFor(ELECTRIC, world.gravity), world, { aids: true, auto: true });
     const vref = race.pace.vref, at = new Map<number, number>();
@@ -157,15 +158,16 @@ test('on the courses made for Earth, on the Moon and on Titan, each corner is ca
       for (const e of race.events) if (e.type === 'note' && !at.has(e.note.s)) at.set(e.note.s, race.car.s);
       race.events.length = 0;
     }
+    assert.ok(race.result, `${id} on ${world.id}: driven to the finish`);
     let braked = 0;
     for (const n of race.notes) {
-      if (n.kind !== 'turn' || n.s < st.startS + 300 || !at.has(n.s)) continue;      // (near the start the car is not yet at the pace)
+      if (n.kind !== 'turn' || n.s < st.startS + 300) continue;      // (near the start the car is not yet at the pace)
       const b = brakingFor(vref, n.s);
       if (vref[Math.round(b / DS)]! - vref[Math.round(n.s / DS)]! < 1) continue;      // the pace does not brake for it
       let t = 0; for (let x = at.get(n.s)!; x < b; x += DS) t += DS / vref[Math.round(x / DS)]!;
-      braked++; assert.ok(t > 1, `${id} on ${world.id}: ${n.text} at ${n.s.toFixed(0)} m, ${t.toFixed(2)} s before`);
+      braked++; assert.ok(at.has(n.s), `${id} on ${world.id}: ${n.text} at ${n.s.toFixed(0)} m, never called`); assert.ok(t > 1, `${id} on ${world.id}: ${n.text} at ${n.s.toFixed(0)} m, ${t.toFixed(2)} s before`);
     }
-    assert.ok(braked >= 4, `${id} on ${world.id}: ${braked} corners braked for`);
+    assert.ok(braked >= 6, `${id} on ${world.id}: ${braked} corners braked for`);      // (11 and 7)
   }
 });
 

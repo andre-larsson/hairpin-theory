@@ -7,10 +7,11 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
 ## What is driven
 
 - WORLD LINE (`PORTAL_TRACKS` in `src/game/rally.ts`): the first part of NORTH CUT on Earth (gravel, 3.3 km), CRATER
-  RIM on the Moon (1.8 km), FROST LINE on Mars (frost, 1.5 km), DUNE CORRIDOR on Titan (1.4 km) and RIDGE ROAD on LHS
-  1140 b (tarmac, 3.2 km): 11.2 km (9.1 until 2026-12-17), as the menu says it; a line goes to the nearest
-  straight, so Titan's part is 1.56 km on the road and the whole 11.6. One countdown, one clock. The courses, their order and their shares (`LegDef.share`)
-  are chosen.
+  RIM on the Moon (1.8 km), NANEDI CANYON on Mars (2.1 km), DUNE CORRIDOR on Titan (1.4 km) and ICE COAST on LHS
+  1140 b (snow, 2.7 km): 11.3 km, as the menu says it; a line goes to the nearest straight, so on the road the parts are
+  3.37, 1.96, 2.12, 1.56 and 2.74 km, 11.75 in all. Until 2026-12-17 Mars's part was FROST LINE (frost, 1.5 km) and LHS
+  1140 b's RIDGE ROAD (tarmac, 3.2 km), and before that day the whole was 9.1 km. One countdown, one clock. The courses,
+  their order and their shares (`LegDef.share`) are chosen.
 - It is chosen where a rally is: `Choice.rally` holds its id (`?rally=world-line`), and `EVENTS` is the rallies and the
   portal tracks. So it fixes its stages, refuses a car and keys its best time as a rally does (`rallyKeyOf`). It is not
   in `RALLIES`: no tyres to choose, no service, no rivals, not in the Rally list. The home has a tile, Portals.
@@ -57,6 +58,15 @@ have been 80 s: 1.56 km, up the dune to 57 m, 140 s in the electric car. A car m
 speed is called there any more, in the rovers either; the Moon's is the only one called. The whole run, the autopilot at 0.9, no
 reset in any car: the electric car 11 min 32 s (154, 146, 131, 140 and 122 s), the fan car 10:14, the high-gravity car
 11:22, the Titan rover 11:33, the Moon rover 11:55, the Mars rover 11:58.
+
+Then, as the user asked, each world's own road: NANEDI CANYON for Mars (0.38 of it, 2.12 km on the road) and ICE COAST for
+LHS 1140 b (0.54, 2.74 km), chosen so that each part takes about what FROST LINE's and RIDGE ROAD's took (131 and 122 s).
+A car may come onto Mars at 60 km/h, onto Titan at 60 to 63 and onto LHS 1140 b at 51 to 69, so the speed is still called
+at the first portal alone. The whole run, the autopilot at 0.9, no reset in any car: the electric car 11 min 26 s (154,
+146, 124, 139 and 122 s), the fan car 10:03, the high-gravity car 11:17, the Titan rover 11:28, the Moon rover 11:48, the
+Mars rover 11:52. Its best time is kept under a revision (`game.md`, Four rallies), so the times over the old parts are
+not shown for it. `test/portals.test.ts` passes, every car through every portal with the test's drivers, and holds the
+five roads by name (it failed with FROST LINE on Mars).
 
 The figures in the rest of this note are from before, with the Moon entered at 40 km/h.
 

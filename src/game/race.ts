@@ -248,7 +248,8 @@ function run(r: Race, input: Input, dt: number): void {
   // for them, where Earth's are from 1.3 s before it. And what is called comes BEFORE_BRAKES s, at the car's speed, before
   // the pace brakes for it, or sooner: from 113 km/h to 47 on Mars that takes 200 m. Both were for the roads laid for a
   // world's gravity alone (stage.ts: Laying) until 2026-12-17, when the user asked for them on every road: on the Moon
-  // and Titan, on the courses made for Earth, 7 to 14 corners a stage were called as the pace began to brake for them)
+  // and Titan, on the courses made for Earth, 3 to 12 corners a stage were called less than a second before the pace
+  // began to brake for them, some as it began)
   const notes = r.notes, lead = clamp(car.speed / Math.min(1, car.speedScale) * 3.3 + 28, 45, 175) * r.callAt;
   while (r.noteI < notes.length && (notes[r.noteI]!.s - car.s < lead || brakesFrom(r.pace.vref, notes[r.noteI]!.s) - car.s < BEFORE_BRAKES * car.speed * r.callAt)) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();

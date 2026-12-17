@@ -423,9 +423,9 @@ try {
   // a rally, from the address, each stage driven by the autopilot from 10 m before its finish: the tyres for the first
   // loop, two stages, the service, the tyres for the second, two stages and the result, all with the keys
   if (!query) {
-    await send('Page.navigate', { url: site + '?rally=forest-hills&auto=0.9&at=99999' });
+    await send('Page.navigate', { url: site + '?rally=round-the-clock&auto=0.9&at=99999' });
     const tyres = await until('the rally\'s first tyres', async () => { const m = await menu(); return m?.id === 'tyres' && m; }, 100);
-    if (tyres.focus !== 'start' || row(tyres, 'tyres')?.value !== 'Gravel' || row(tyres, 'spares')?.value !== 'One' || !/^forest and hills$/i.test(tyres.card.title) || tyres.card.sub !== 'Section 1 of 2') problems.push('the rally\'s first screen is not as it should be: ' + JSON.stringify(tyres));
+    if (tyres.focus !== 'start' || row(tyres, 'tyres')?.value !== 'Gravel' || row(tyres, 'spares')?.value !== 'One' || !/^round the clock$/i.test(tyres.card.title) || tyres.card.sub !== 'Section 1 of 2') problems.push('the rally\'s first screen is not as it should be: ' + JSON.stringify(tyres));
     const message = () => cell('message');
     const stage = async (n, next) => {
       await until(`stage ${n} to start`, async () => !(await menu()) && (await text('status')).includes(`stage ${n} of 4`), 100);
@@ -459,7 +459,8 @@ try {
   if (!query) {
     await send('Page.navigate', { url: site + '?rally=world-line&auto=0.9&at=99999' });
     // each portal's picture of the world past it, drawn by the page (render/view.ts: portalPicture), is not black: the
-    // mean of its pixels, out of 255, was 94, 51, 163, 88 and 85 on the graphics card and on the processor on 2026-12-17
+    // mean of its pixels, out of 255, was 94, 51, 163, 88 and 85 on the graphics card and on the processor on 2026-12-17,
+    // and 82, 56, 102, 87 and 107 on the graphics card with NANEDI CANYON and ICE COAST in the track, later that day
     const lit = JSON.parse(await until('the portals\' pictures', () => evaluate('window.hairpin?.portalBrightness?.().length ? JSON.stringify(window.hairpin.portalBrightness()) : ""')));
     if (lit.length !== 5 || lit.some(b => !(b > 20 && b < 235))) problems.push('the portals\' pictures are not as they should be: their brightness ' + lit.map(b => b.toFixed(1)).join(', '));
     const through = await until('the first portal', () => evaluate('window.hairpin?.portals()?.at === 1 && window.hairpin.hud() && JSON.stringify([window.hairpin.car().env.id, window.hairpin.car().speed, window.hairpin.race().phase, window.hairpin.race().time, window.hairpin.hud().split?.label, window.hairpin.hud().message])'), 400);
@@ -472,7 +473,7 @@ try {
   // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
   // broken on the first stage that the second still has, and that the service repairs in 8 of its 30 minutes
   if (!query) {
-    await send('Page.navigate', { url: site + '?rally=forest-hills&at=99999' });
+    await send('Page.navigate', { url: site + '?rally=round-the-clock&at=99999' });
     await until('the rally\'s first tyres', async () => (await menu())?.id === 'tyres', 100);
     await keysIn('Enter');
     const car = expr => evaluate(`(() => { const c = window.hairpin.car(); return ${expr}; })()`);

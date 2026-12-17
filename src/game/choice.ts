@@ -299,7 +299,7 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   };
 }
 
-/** What a rally's best time is kept under: the rally, the world in the weather and at the hour that any of its
+/** What a rally's best time is kept under: the rally (and its revision, RallyDef.revision), the world in the weather and at the hour that any of its
  *  courses offers (a course that does not offer them is driven clear and by day), and the car. The same for each of
  *  its stages, whichever is chosen now. */
 export function rallyKeyOf(c: Choice): string {
@@ -307,7 +307,7 @@ export function rallyKeyOf(c: Choice): string {
   if (!x) throw new RangeError('no rally: ' + c.rally);
   const runs = legsOf(x).map(l => resolve(c, l)), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
-  return bestKey('rally:' + x.id, inConditions(first.world, { weather, hour }).id, carKey(first.base, c), c.setUp || !!first.base.home);
+  return bestKey('rally:' + x.id + (x.revision ? '@' + x.revision : ''), inConditions(first.world, { weather, hour }).id, carKey(first.base, c), c.setUp || !!first.base.home);
 }
 
 /** What is recommended for a choice (recommend.ts): for the car that it runs, in the driver's build and set up for the

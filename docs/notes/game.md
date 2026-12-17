@@ -29,8 +29,9 @@ section on the page ("6 stages in 2 sections", "Start section 1", "Service after
 "loop" unclear on 2026-12-12 and chose "section", the word a rally's rules use for a part of it between two
 regroups or services (from memory, not looked up).
 
-`src/game/rally.ts`: a rally (`RALLIES`: FOREST AND HILLS, north-cut and mill-race then ridge-road and switchbacks;
-SNOW AND ICE, frost-line and col-descent then north-cut and switchbacks; each loop needs other tyres than the other)
+`src/game/rally.ts`: a rally (`RALLIES`: since 2026-12-17 the four of Four rallies, below; until then first FOREST AND
+HILLS, north-cut and mill-race then ridge-road and switchbacks, and SNOW AND ICE, frost-line and col-descent then
+north-cut and switchbacks; in the first two each loop needs other tyres than the other)
 is driven in the car chosen in the menu (and until 2026-12-14 in the world chosen there: see Rallies whose stages fix
 their own world and weather), its stages one after the other with one time (`rallyTime`: the
 stages' times with their penalties, and the lateness at service). Before each loop the driver fits a set of tyres for
@@ -49,11 +50,12 @@ memory). In a rally a stage is driven once: Enter after it goes on, and Enter wh
 The page (`src/main.ts`) shows a rally in screens of its own (see `menu.md`): a rally opens on its first loop's tyres
 and spares; after each stage, Enter goes to the next, to the service or to the result, which lists each stage's time
 and keeps a best time for the rally, the world and the car (none with `auto` or `at`). Esc from a rally's screen opens
-the menu, and Esc there goes back to it. `?rally=forest-hills` names a rally in the address (the menu writes it); with
+the menu, and Esc there goes back to it. `?rally=round-the-clock` names a rally in the address (the menu writes it); with
 `?at`, each of its stages starts there. `test/rally.test.ts` holds a loop driven by the autopilot with the damage of
 its first stage still on the car in its second, the service's repairs and lateness and the charger, the spare, and the
-fitted tyres' grip on tarmac and on switchbacks' two surfaces; `npm run smoke` drives FOREST AND HILLS through its
-four stages from 10 m before each finish (`?rally=forest-hills&auto=0.9&at=99999`), with two spares, the service and
+fitted tyres' grip on tarmac and on switchbacks' two surfaces; `npm run smoke` drives the first rally (FOREST AND HILLS
+until 2026-12-17, ROUND THE CLOCK since) through its four stages from 10 m before each finish
+(`?rally=round-the-clock&auto=0.9&at=99999`), with two spares, the service and
 tarmac for the second loop, to the result. The checks before it: the compound scaled by the gravity (`driving.md`,
 Tyres and energy), so that a loop's set of cold tyres is drivable on every world. A rally's best time is kept under
 one key for the whole rally (`rallyKeyOf`: the world in the weather and at the hour that any of its courses offers),
@@ -242,7 +244,7 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
   stage's world as it is for any run there.
 - A car is refused for a rally if any of its stages refuses it, so that one car drives them all: FIVE WORLDS is the
   electric car's only. The best time's key is the rally's, by its first stage's world and conditions and the car.
-- The rallies (eight): FOREST AND HILLS and SNOW AND ICE as before; FIVE WORLDS (NORTH CUT on Earth in rain, CRATER
+- The rallies (eight, until 2026-12-17: see Four rallies): FOREST AND HILLS and SNOW AND ICE as before; FIVE WORLDS (NORTH CUT on Earth in rain, CRATER
   RIM's sprint on the Moon, MILL RACE on Mars in a storm of dust; DUNE CORRIDOR's sprint on Titan, RIDGE ROAD on
   LHS 1140 b); UNDER GLASS (the two dome courses on the Moon and Mars, then on Titan and LHS 1140 b: Earth's air
   under four gravities, every car); ALL WEATHERS (Earth in rain, fog, a low sun and at night); SPRINT CUP (six
@@ -260,6 +262,41 @@ leg)`, `rallyRuns` and `legLine` in `choice.ts`.
   Not driven by hand.
 - Limits: a loop's tyres are chosen once though its stages may be on different worlds' ground (the screen lists
   them); the rivals' field is the same on every world; a rally of the driver's own is not there.
+
+## Four rallies (2026-12-17)
+
+The user, asked whether the rallies and WORLD LINE should use the new roads of the Moon, Titan, Mars and LHS 1140 b: "Yes,
+and if anything, fewer rallies but make them more varied, themed and fun." Six of the eight were on Earth alone, and none
+went on the worlds' own roads but in sprints. So four, each with one idea (`RALLIES`); the stages, their order, weather and
+hours are chosen:
+
+- ROUND THE CLOCK (Earth, every car): a day, from NORTH CUT in rain and MILL RACE in fog on gravel, to SWITCHBACKS under a
+  low sun (its road turning to gravel past the hairpins, on the section's tarmac tyres) and COL DESCENT by night. It takes
+  in FOREST AND HILLS, ALL WEATHERS and TARMAC NIGHTS. The first in the list, and the one the smoke drives.
+- SNOW AND ICE (Earth, every car): FROST LINE in fog and then the other way at night, on snow tyres; then COL DESCENT's
+  sprint, with its ice, under a low sun, and RIDGE ROAD's sprint the other way at night. It takes in THERE AND BACK and
+  SPRINT CUP. The shortest, about 15 minutes.
+- FIVE WORLDS (the electric car and the fan car): each world's own road, and Earth's NORTH CUT: CRATER RIM's sprint on the
+  Moon, NANEDI CANYON on Mars in a storm of dust; DUNE CORRIDOR's sprint on Titan, ICE COAST on LHS 1140 b. The Moon's
+  and Titan's are their sprints, as the whole roads take near 7 minutes there.
+- UNDER GLASS (the domes, every car), as it was.
+
+The cars made for one world run none of them, as before: a rally on one world would drive its one own road again and again.
+
+- A rally's best time is kept under its revision too (`RallyDef.revision`, in `rallyKeyOf`'s key: `rally:five-worlds@2/…`),
+  raised when its stages change, so that a time over the old stages is not shown as one over the new; the id stays, so
+  an address that names it still does. SNOW AND ICE, FIVE WORLDS and WORLD LINE are at 2; UNDER GLASS keeps its key and
+  its times. The address of a rally that is gone (`?rally=forest-hills`) chooses no rally, as any unknown id does.
+  `BEST_VERSION` stays.
+- Driven whole in Node, the autopilot at 0.85, the car carried from stage to stage, every repair at service, no reset:
+  ROUND THE CLOCK 24.0 min in the rally car (340, 267, 307 and 526 s) and 25.1 in the front-wheel-drive car; SNOW AND
+  ICE 14.6 in the rally car; FIVE WORLDS 20.5 in the electric car (306, 162, 355, 155 and 253 s) and 18.0 in the fan car.
+  The test's driver with keys at 0.85: ROUND THE CLOCK 6 resets, all on MILL RACE in fog after NORTH CUT in rain had
+  damaged the car to 0.75; SNOW AND ICE 1 in the classic car; FIVE WORLDS 3, one on each of the first three stages.
+- `test/rally.test.ts` holds each rally's stages as they are driven (worlds, weather, hours, surfaces, ways, lengths; each
+  world's own road in FIVE WORLDS), one car through all, and the keys with their revisions; it failed with the revision
+  left out of the key.
+- Limits: as before. Not driven by a person.
 
 ## Practice
 

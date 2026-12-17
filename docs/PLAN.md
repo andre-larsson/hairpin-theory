@@ -71,8 +71,10 @@ until the user asks for more.
   place of 6; the layout. To decide: whether the reference speeds should know the drag of a car's body, which on Titan
   ends its speed; the rivals are harder to beat there for it, most in the fan car.
 - Chosen without the user on 2026-12-17, in NANEDI CANYON and ICE COAST (`stages.md`): the places, the layouts, five and four
-  jumps, and calls about 1.5 s or more before the braking on the four roads laid for a world. To decide: whether the rallies and
-  WORLD LINE should use them (Mars is FROST LINE and MILL RACE there, LHS 1140 b RIDGE ROAD), and whether every road should have those calls.
+  jumps, and calls about 1.5 s or more before the braking on the four roads laid for a world. The user answered the same day:
+  the rallies and WORLD LINE use them, with "fewer rallies but ... more varied, themed and fun", and every road has those
+  calls. Chosen without the user then: four rallies in place of eight, their stages, weather and hours (`game.md`, Four
+  rallies), WORLD LINE's Mars and LHS 1140 b parts (`portals.md`), and a rally's revision in its best time's key.
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
 - Chosen without the user on 2026-12-17, in the setup's preview (`menu.md`, The setup's preview); each can be changed:
@@ -179,6 +181,8 @@ until the user asks for more.
 ## Still to test
 
 - NANEDI CANYON on Mars and ICE COAST on LHS 1140 b by hand, in each car (`stages.md`).
+- The four rallies and WORLD LINE's new parts by hand; the earlier calls on the courses made for Earth, most on the Moon
+  and Titan, where they now come 5 to 7 s before the braking in the median (`stages.md`, The calls on every road).
 - DUNE CORRIDOR by hand with the stronger motors now recommended there (`menu-recommend.md`); the motors' softer whine on Titan, by ear
   (`picture-and-sound.md`).
 - The Moon rover with more power, and the first portal of WORLD LINE at its new place.
@@ -220,6 +224,8 @@ car's power per tonne: 411 s on it, where it took 450 and the electric car takes
 Then DUNE CORRIDOR for Titan, as the user asked: over the dune's flank, 425 s where it was 702 (`stages.md`).
 Then two new ones, as the user asked: NANEDI CANYON for Mars and ICE COAST for LHS 1140 b (`stages.md`).
 After driving it the user asked for a stronger motor recommended there, and less of the electric cars' piercing whine on Titan: both done.
+Then, as the user asked, the rallies and WORLD LINE on the new roads, four rallies in place of eight (`game.md`), and the
+earlier calls on every road (`stages.md`).
 
 ### The setup's preview, asked for on 2026-12-17 [look]
 

@@ -16,7 +16,7 @@
 // that the lab changes, while the car drives: I K (▴ ▾) go through it, U O (◂ ▸) change what it is on, and Tab (B) puts
 // it away and brings it back.
 //
-//   ?rally=forest-hills  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
+//   ?rally=round-the-clock  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
 //   ?rally=world-line  the portal track (src/game/portals.ts): five worlds in one run, through portals. ?at starts it along
 //                   its first stage
