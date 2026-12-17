@@ -9,8 +9,8 @@ the pointer shows a card before a click, and the words were written again (A row
 pointer and the words, the last section): where an earlier passage tells of a struck row, a Rally, Mode or Event row,
 the lab on the home, or the whole choice at every screen's foot, read it with that. The choice itself, its address and its rows are in
 `game.md` (The choice and its address) and `cars-and-worlds.md` (A stage, a world and a car of the driver's own); the
-chart of the worlds and a stage's route have parts of their own (`src/game/atlas.ts`, `src/game/route.ts`), and so has
-the recommended setup (`src/game/recommend.ts`).
+chart of the worlds and a stage's route have parts of their own (`src/game/atlas.ts`, `src/game/route.ts`), and so have
+the recommended setup (`src/game/recommend.ts`) and the setup's preview (`src/game/preview.ts`).
 
 ## The frame
 
@@ -688,6 +688,70 @@ column of 5.5rem cut "tarmac and gravel" under SWITCHBACKS; at 4.5rem it is whol
 (as the tools draw since the next change, `testing.md`); its first run counted each tile's road lines and not the
 tiles, and SWITCHBACKS has two.
 
+## The setup's preview (2026-12-17)
+
+As the user asked ("when changing car setup, can you add a live preview that shows how car parameters are updated as a
+result of changing the setup, showing how the parameters change in a constant view"): the setup's screen has a panel of
+its own beside the rows, THE CAR, "On Titan", the same whatever row the keys are on (`Screen.preview`, `previewOf` in
+`menu.ts`; the figures in `src/game/preview.ts`; drawn by `src/ui/menu.ts`). For each figure, what it is now and how
+far it is from the car as built: the Stock preset, for the gravity the car is built for as the Built for row has it.
+The difference is that of what is shown, in the unit of the cell beside it (with its unit the table did not fit beside
+the rows at 1280×720). A row that is not stock's is lime, and a row that a step changed flashes lime and fades in
+1.2 s, also as the keys go on to another row (its cells are written again in place); with less motion asked for, no
+flash. The rows are those of the car and the world, never of a setting, so none comes or goes as the setup changes.
+The pause's setup, in practice and in the lab, is the same screen and has it too.
+
+The figures, each read from the car as the run makes it (`resolve`, so with the fans' force held to the air and the
+lab's parts off):
+
+- Mass; power (the engine's most, or the motors' together, as the cars' card has it); power to weight; Geared for, the
+  speed at which the last gear or the motors reach their limit (`limitSpeed`).
+- Downforce and drag, as shares of the car's weight, from the lift and drag areas of the body, the wing (with the drag
+  its lift brings) and the floor with all four wheels on the ground, as `physics.ts` has them; given at 100 km/h on
+  Earth and elsewhere at that times the root of the gravity's share (41 km/h on the Moon, 61 on Mars, 37 on Titan, 140
+  on LHS 1140 b), the same corner as `setUpFor` makes the car for each gravity. The speed is chosen. With no air, None.
+  Where there is air, the share of the downforce on the front axle, which the wing moves.
+- A fan car's fans, what they press with as a share of the weight.
+- The centre of mass where it rests (`restsAt`, as the gravity's table had it), the springs front and rear, the front
+  dampers, the front brakes' share and the brake torque, the differentials' couplings, the load the tyres are made for.
+- An electric car's pack, kWh, and how long it feeds the motors flat out (as the Motors card says it).
+- The anti-lag, for a car with a turbo: the race's setting, not the car's, so it is read from the choice.
+
+No top speed: the one the recommendation says ("the 169 km/h the car reaches here") is the pace's (`paceTop`, chosen),
+below where the drag would hold the four-wheel-drive car on Earth, so neither the kit nor the gearing would move it;
+the drag's share and Geared for say what they do. Each figure is given to the decimals that the stock car's needs for
+three digits (two for the shares of the weight), whole for the mass, the speeds, the centre of mass and the shares in
+%, with no zeros at the end.
+
+The gravity's card (the Built for row) takes its figures from the same place since: its springs, dampers,
+differentials and tyres to three digits where they had two, its power to three ("14.8 kW" where it said "15 kW"), and
+its front brakes' torque is the brake torque of both axles, which moves by the same share.
+
+The layout: a column of 23rem between the rows and the card, the picture between it and the card (at 1280×720 the
+panel covers the middle of the car behind the menu). Where the four do not fit side by side, about 79rem (narrower than
+7:5, or under 940 px wide, where the type is at its least), the preview stands over the card beside the rows, and the
+card scrolls under it. On a phone it is under the rows, before the card: not in view as a row at the top changes.
+
+What each row moves (every car on every world in the open and under a dome, `test/preview.test.ts`): every row moves
+at least one figure, with two exceptions that the panel shows as they are. The preset moves nothing where the preset it
+steps to sets the car alike (the recommendation is Stock in many places). On a world with no air the aero kit's
+setting moves nothing but between Off and the others, its mass; the panel says that the air presses with None.
+
+Tests: `test/preview.test.ts` holds the figures to the setup's steps written out again (ride 2 cm, springs and anti-roll
+bars 15% and the dampers its root, the front's share of the braking 3 points and the total as it was, the
+differentials 60%, the gearing 6%, the kit 18 kg) for every car everywhere; the downforce and the drag of the
+four-wheel-drive car on Earth to the body's, the wing's and the floor's areas written out, the downforce shared as the
+weight is as built, None on the Moon; the table's decimals, differences and marks to a table written out; and on the
+setup's screen that the preview is the same on every row, nothing is marked on Stock, no cell holds NaN, and every row
+that steps moves it. With an error put in on purpose (the floor's lift area 10% less; the centre of mass 1 mm higher),
+a test failed. The smoke checks the preview under the Moon's dome: nothing marked on the recommendation, and a step of
+the springs 15% stiffer, with the springs and the front dampers marked and their differences signed. Seen in headless
+Chrome at 1280×720: the four-wheel-drive car on Earth with the springs at Stiffest and the gearing shorter (Geared for
+206 km/h, −13; the springs 27.5 and 24.1 N/mm, +6.7 and +5.9), and the fan car under Titan's dome on the preset, on the Built for row
+set to Earth (every figure flashing, 1014% of weight for the fans), and with the kit at High (the downforce +1.3, the
+drag +0.2, the front's share −9); at 1366×768, 1440×1000 and 1920×1080 the table fits its column; at 1024×768 and
+900×600 the preview over the card; at 390×844 under the rows.
+
 ## Not done
 
 - Safari, a real gamepad and a finger on a real phone were not seen.
@@ -696,3 +760,6 @@ tiles, and SWITCHBACKS has two.
 - A rally of another world than its own (FOREST AND HILLS on Mars) can no longer be driven; the user chose so.
 - At 2560×1080 the hub's card has room for about three lines of note under a stage's route; the other rows' notes
   were not looked at there.
+- The setup's preview is on the setup's screen only: the lab's panel while driving and a lesson of the setup, which
+  change the setup too, have none. On a phone it is under the rows, out of view as a row at the top changes; and at
+  4:3 the card under it has little room. A figure's flash was seen in pictures, not by eye as the keys step.

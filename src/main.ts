@@ -441,7 +441,7 @@ function boot(query: URLSearchParams): void {
         { key: 'Enter', does: enter }, ...(enter === 'menu' ? [] : [{ key: 'Esc', does: 'menu' }])];
       return {
         id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
-        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', pointed: false, wide: kind === 'result', path: rallyPath(r.def, r),
+        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', pointed: false, wide: kind === 'result', path: rallyPath(r.def, r), preview: null,
       };
     };
     if (kind === 'tyres') {
@@ -492,7 +492,7 @@ function boot(query: URLSearchParams): void {
         card: { title: r.figures ? 'The result' : 'Stopped', sub: benchHeadline(r), route: null, facts: [], lines: [], table,
           note: r.figures ? 'The run is the same on every machine: compare its figures with another\'s, or with this one\'s after a change. The 1% low is the frames a second that 99% of the frames reach. What held the frames back is a guess from the figures.' : '' },
         tiles: false, chart: null, footer: r.run, keys: [{ key: '↑ ↓', does: 'move' }, { key: 'Enter', does: 'choose' }, { key: 'Esc', does: 'menu' }],
-        back: true, confirm: '', pointed: false, wide: true, path: [],
+        back: true, confirm: '', pointed: false, wide: true, path: [], preview: null,
       },
       step: () => {},
       act: i => { if (i === 0) location.reload(); else if (i === 1) copyBench(); else leaveBench(); },
@@ -1061,12 +1061,13 @@ function boot(query: URLSearchParams): void {
   // for tools/smoke.mjs: that a stage that is replaced frees what it held on the graphics card, the picture's field of
   // view, which the driver's setting widens, and the car, to break its parts as a hit would and see that a rally
   // carries them and its service repairs them; and the screen that is open, as data (null with none): its id, its
-  // title, the focused row's id, each row, the card and the foot
+  // title, the focused row's id, each row, the card, the foot and the setup's preview (its rows marked by their names)
   const menuData = (s: Screen) => ({
     id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, tiles: s.tiles, focus: s.rows[s.focus]?.id ?? '', running: behind(),
     rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size, route: !!r.route })),
     card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
+    preview: s.preview && { title: s.preview.title, sub: s.preview.sub, table: s.preview.table.map(t => t.cells), marked: s.preview.table.filter(t => t.mark).map(t => t.cells[0]) },
   });
   Object.assign(window, { hairpin: {
     memory: () => view.memory(), draws: () => draws, portalBrightness: () => view.portalBrightness(),

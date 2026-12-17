@@ -350,19 +350,36 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu .card .share { position: relative; grid-column: 1 / -1; height: 0.25rem; margin-top: 0.25rem; background: var(--slate3); }
 #menu .card .share::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: var(--lime); }
 #menu .card .lines { display: grid; gap: 0.5rem; margin-top: 1rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-#menu .card .table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-#menu .card .table td, #menu .card .table th { padding: 0.25rem 0.5rem 0.25rem 0; white-space: nowrap; font-weight: inherit; text-align: left; }
-#menu .card .table td:last-child, #menu .card .table th:last-child { padding-right: 0; text-align: right; }
+#menu :is(.card, .preview) .table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+#menu :is(.card, .preview) .table td, #menu :is(.card, .preview) .table th { padding: 0.25rem 0.5rem 0.25rem 0; white-space: nowrap; font-weight: inherit; text-align: left; }
+#menu :is(.card, .preview) .table td:last-child, #menu :is(.card, .preview) .table th:last-child { padding-right: 0; text-align: right; }
 /* a table whose head names its columns: the figures after the first column line up on their right */
-#menu .card .table.columns :is(td, th):not(:first-child) { text-align: right; }
-#menu .card .table tr.head th { padding-bottom: 0.5rem; font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
+#menu :is(.card, .preview) .table.columns :is(td, th):not(:first-child) { text-align: right; }
+#menu :is(.card, .preview) .table tr.head th { padding-bottom: 0.5rem; font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
 /* times and gaps line up on their right */
-#menu .card .table td:nth-child(n + 3) { text-align: right; }
+#menu :is(.card, .preview) .table td:nth-child(n + 3) { text-align: right; }
 /* the first column (a place, a name of a setting) as narrow as it can be: the space goes to those after it */
-#menu .card .table tr:not(.heading) td:first-child { width: 1.5rem; }
-#menu .card .table tr.heading td { padding-top: 1rem; font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; text-align: left; }
-#menu .card .table tr.heading:first-child td { padding-top: 0; }
-#menu .card .table tr.mark td { color: var(--lime); }
+#menu :is(.card, .preview) .table tr:not(.heading) td:first-child { width: 1.5rem; }
+#menu :is(.card, .preview) .table tr.heading td { padding-top: 1rem; font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; text-align: left; }
+#menu :is(.card, .preview) .table tr.heading:first-child td { padding-top: 0; }
+#menu :is(.card, .preview) .table tr.mark td { color: var(--lime); }
+/* the setup's preview: a column of its own beside the rows, in the card's look, the picture between it and the card;
+   a figure that a step changed flashes lime and fades */
+#menu.previewing > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 23rem) minmax(0, 1fr) 22rem; }
+#menu.previewing .card { grid-area: 1 / 4; }
+#menu .preview { grid-area: 1 / 2; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 1.5rem; background: color-mix(in srgb, var(--slate) 88%, transparent); }
+#menu .preview .table td { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+#menu .preview tr.moved td { animation: moved 1.2s ease-out; }
+@keyframes moved { from { background: color-mix(in srgb, var(--lime) 35%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { #menu .preview tr.moved td { animation: none; } }
+/* where the screen is too narrow for the rows, the preview and the card side by side (4:3, or a small window, where
+   the type is at its least: the list and the three need about 79rem), the preview over the card, beside the rows */
+@media (min-width: 701px) and (max-aspect-ratio: 7/5), (min-width: 701px) and (max-width: 940px) {
+  #menu.previewing > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 1fr) 22rem; grid-template-rows: auto minmax(0, 1fr); row-gap: 1rem; }
+  #menu.previewing .list { grid-area: 1 / 1 / 3 / 2; }
+  #menu.previewing .preview { grid-area: 1 / 3; }
+  #menu.previewing .card { grid-area: 2 / 3; }
+}
 #menu .card .note { margin-top: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--slate3); font-size: 0.85rem; color: var(--quiet); }
 /* the chart of the worlds takes the space beside the card, from the page's left edge, at its own 16:9 in the middle of
    the height (the chart's own look: atlas.css); its rows are not drawn on a wide screen, where the chart names the
@@ -383,8 +400,8 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
   /* the game's name is left to the hub */
   #menu > .head, #menu:is([data-screen="home"], [data-screen="first"]) > .head { padding: 1.5rem 1rem 1rem; }
   #menu > .body { display: block; overflow-y: auto; padding: 0 1rem 1rem; }
-  #menu .list, #menu .card { max-height: none; overflow: visible; }
-  #menu .card { margin-top: 1rem; }
+  #menu .list, #menu .card, #menu .preview { max-height: none; overflow: visible; }
+  #menu .card, #menu .preview { margin-top: 1rem; }
   /* on a narrow screen the chart is small: the rows are drawn under it, to read and to tap */
   #menu > .body > .chart { display: block; margin: 0 -1rem; }
   #menu > .body > .chart > svg { max-height: none; }

@@ -405,6 +405,12 @@ try {
     if (setup.rows.map(r => r.id).join() !== 'preset,gravity,wing,tune:ride,tune:springs,tune:brakes,tune:diff,tune:gearing,antilag,done' || tunes.some(r => r.gauge?.steps !== 5 || (r.id === 'tune:brakes' ? !/^\d+%$/.test(r.value) : r.value !== 'Stock'))
       || !/^Recommended for the Moon$/.test(row(setup, 'preset').value) || row(stiff, 'preset').value !== 'Your own' || row(stiff, 'tune:springs').value !== 'Stiff' || !/stiffer|Stiffer/.test(stiff.card.note))
       problems.push('the setup\'s screen is not as it should be: ' + JSON.stringify(stiff));
+    // its preview: the car's figures beside the rows, stock on the recommendation under the dome, and the springs
+    // stiffer by a step, 15%, marked, with nothing else (src/game/preview.ts)
+    const figureOf = (m, label) => m.preview?.table.find(t => t[0] === label);
+    const springsWas = parseFloat(figureOf(setup, 'Springs, front')?.[1] ?? ''), springsNow = parseFloat(figureOf(stiff, 'Springs, front')?.[1] ?? '');
+    if (setup.preview?.title !== 'The car' || setup.preview.marked.length || !(Math.abs(springsNow / springsWas - 1.15) < 0.01) || stiff.preview.marked.join() !== 'Springs, front,Springs, rear,Dampers, front' || !/^\+/.test(figureOf(stiff, 'Springs, front')[2]))
+      problems.push('the setup\'s preview is not as it should be: ' + JSON.stringify([setup.preview, stiff.preview]));
     if (setupShot) await picture(setupShot);
     await snap('setup');
     await keysIn('Escape');
@@ -412,7 +418,7 @@ try {
     if (back.id !== 'hub' || back.focus !== 'setup' || row(back, 'setup').value !== 'Your own') problems.push('back from the setup, the hub is not on its own setup: ' + JSON.stringify(back));
     await focusOn('start'); await keysIn('Enter');
     await until('the run with the setup', async () => !(await menu()) && /springs=1/.test(await evaluate('location.search')), 100);
-    console.log(`setup  ${setup.rows.map(r => r.label).join(', ')}; springs ${row(stiff, 'tune:springs').value}: "${stiff.card.note}"; the address ${await evaluate('location.search')}`);
+    console.log(`setup  ${setup.rows.map(r => r.label).join(', ')}; springs ${row(stiff, 'tune:springs').value}: "${stiff.card.note}"; the preview's springs ${figureOf(setup, 'Springs, front')?.[1]} to ${figureOf(stiff, 'Springs, front')?.slice(1).join(' ')}; the address ${await evaluate('location.search')}`);
   }
   // a rally, from the address, each stage driven by the autopilot from 10 m before its finish: the tyres for the first
   // loop, two stages, the service, the tyres for the second, two stages and the result, all with the keys

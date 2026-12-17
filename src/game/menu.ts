@@ -32,7 +32,7 @@
 import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
-import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, limitSpeed, setUpFor, withBuild, withDrive, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, setUpFor, withBuild, withDrive, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
@@ -52,6 +52,7 @@ import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
 import { legTimes, portalTrack } from './portals.ts';
+import { carFigures, flatOutFor, powerOf, previewTable, valueText } from './preview.ts';
 
 export type ScreenId = 'home' | 'first' | 'pause' | 'result' | 'options' | 'hub' | 'event' | 'map' | 'custom' | 'stage' | 'own' | 'car' | 'setup' | 'assists' | 'lab' | 'school' | 'lesson';
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
@@ -201,6 +202,9 @@ export interface Screen {
   /** A button on the card that does what Enter does, in words ("Choose Mars"): where a pointer has no other clear
    *  way to keep what is shown; else ''. */
   confirm: string;
+  /** Beside the rows, whatever row the keys are on: the setup's preview, the car's figures as set and how far each is
+   *  from stock (preview.ts); or none. */
+  preview: Pick<Card, 'title' | 'sub' | 'table'> | null;
 }
 export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson': the lesson of the driving school to drive, and the one setting it opens. */ lesson?: string; setting?: number }
 
@@ -260,10 +264,6 @@ const whereOf = (x: RallyDef): string => { const w = worldsOf(x); return w.lengt
 /** A rally's length, km, to a tenth. */
 const kmOf = (c: Choice, x: RallyDef): number => Math.round(rallyRuns(c, x).flat().reduce((n, q) => n + q.def.km, 0) * 10) / 10;
 
-/** The power of a car, W: its engine's most, from its torque's points, or its motors' together. */
-function powerOf(v: Vehicle): number {
-  return v.powertrain === 'electric' ? (v.front?.power ?? 0) + (v.rear?.power ?? 0) : Math.max(...v.torque.map(([rpm, nm]) => nm * rpm * Math.PI / 30));
-}
 /** A car as it runs in a choice's world: in the driver's build, and set up for the gravity if the choice says so, with
  *  the motors and the battery for it (stock: the setup's own are the setup's); its aero kit as built. */
 function carHere(c: Choice, r: Run, v: Vehicle): Vehicle {
@@ -337,9 +337,11 @@ function settle(s: MenuState): MenuState {
 const withChoice = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice: c });
 /** A change to the wing or the setup: the setup is the driver's own from then on. */
 const ownSetup = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice: c, preset: 'own', own: ownOf(c) });
+/** The wing and the setup of the Stock preset: the car as built. */
+const STOCK: OwnSetup = Object.freeze({ wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1 });
 function withPreset(s: MenuState, p: Preset): MenuState {
   if (p === 'recommended') return settle({ ...s, preset: p });
-  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1 } });
+  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, ...STOCK } });
   return settle({ ...s, preset: p, choice: { ...s.choice, ...(s.own ?? ownOf(s.choice)) } });
 }
 
@@ -992,10 +994,10 @@ function motorsLine(s: MenuState, r: Run, done: () => MenuResult): Line {
 function motorsFacts(r: Run): Fact[] {
   const v = r.vehicle;
   if (v.powertrain !== 'electric' || !v.battery) return [];
-  const motors = [v.front, v.rear].flatMap(m => m ? [m] : []), power = motors.reduce((p, m) => p + m.power, 0), drawn = motors.reduce((p, m) => p + m.power / m.efficiency, 0);
+  const power = powerOf(v);
   return [
     { label: 'Motors', value: `${n3(power / 1000)} kW` },
-    { label: 'Battery', value: `${n3(v.battery.capacity / 3.6e6)} kWh, flat out for ${Math.round(v.battery.capacity / drawn / 60)} min` },
+    { label: 'Battery', value: `${n3(v.battery.capacity / 3.6e6)} kWh, flat out for ${Math.round(flatOutFor(v) / 60)} min` },
     { label: 'Car', value: `${Math.round(v.mass)} kg, ${Math.round(power / v.mass)} W/kg` },
   ];
 }
@@ -1027,33 +1029,29 @@ function fansFacts(c: Choice, r: Run): Fact[] {
     : [{ label: 'Presses with', value: kN(press) }, { label: 'Most in this air', value: kN(all) }];
 }
 /** What setting the car up for the world's gravity (vehicle.ts: setUpFor) changes on it, in its build and with the
- *  driver's setup: a row for each thing, as on Earth and as set up, under a row that names the columns. The numbers
- *  are the front's where the rear changes alike; the centre of mass rests where makeCar (physics.ts) puts it, as the
- *  springs press in under the weight here. */
+ *  driver's setup: a row for each thing, as on Earth and as set up, under a row that names the columns. The figures are
+ *  the setup's preview's (preview.ts: carFigures), each car's to its own digits; the centre of mass rests where makeCar
+ *  (physics.ts) puts it, as the springs press in under the weight here. */
+const SET_UP_ROWS = ['Springs, front', 'Springs, rear', 'Dampers, front', 'Centre of mass', 'Brake torque', 'Differentials', 'Power', 'Battery', 'Mass', 'Geared for', 'Tyres made for'];
 function setUpTable(c: Choice, r: Run): Card['table'] {
   const g = r.env.gravity, built = withBuild(r.base, buildOf(c)), surface = r.onLand.surface;
   const cars = [withTune(withKit(withDrive(built, c.drive, built.setupGravity), c.wing), tuneOf(c)), withTune(withKit(setUpFor(withDrive(built, c.drive, g), g), c.wing), tuneOf(c))];
-  const rests = (v: Vehicle): number => {
-    const su = v.setups[surface], L = v.a + v.b, k = (v.setupGravity - g) * v.mass / 2 / L;
-    return su.cgH + (v.b * k * v.b / su.kf + v.a * k * v.a / su.kr) / L;
-  };
-  // the most that the differentials' couplings pass, of the one that passes most
-  const coupling = (v: Vehicle): number => Math.max(v.diffFMax, v.diffRMax, v.powertrain === 'combustion' ? v.diffCMax : 0);
-  const row = (label: string, f: (v: Vehicle) => string): Card['table'][number] => ({ cells: [label, ...cars.map(f)], mark: false });
+  const figures = cars.map(v => carFigures(v, r.env, surface));
   return [
     { cells: ['', 'As on Earth', `For ${placeOf(r)}`], mark: false, head: true },
-    row('Springs, front', v => `${n2(v.setups[surface].kf / 1000)} N/mm`),
-    row('Springs, rear', v => `${n2(v.setups[surface].kr / 1000)} N/mm`),
-    row('Dampers, front', v => `${n2(v.setups[surface].cb / 1000)} kN·s/m`),
-    row('Centre of mass', v => `${Math.round(rests(v) * 100)} cm up`),
-    row('Brakes, front', v => `${n2(v.brakeF)} N·m`),
-    row('Differentials', v => `${n2(coupling(v))} N·m`),
-    row('Power', v => `${Math.round(powerOf(v) / 1000)} kW`),
-    ...(built.powertrain === 'electric' && built.battery ? [row('Battery', v => v.powertrain === 'electric' && v.battery ? `${n3(v.battery.capacity / 3.6e6)} kWh` : '')] : []),
-    row('Mass', v => `${Math.round(v.mass)} kg`),
-    row('Geared for', v => `${Math.round(limitSpeed(v) * 3.6)} km/h`),
-    row('Tyres made for', v => `${n2(v.tyres[surface].load / 1000)} kN`),
+    ...SET_UP_ROWS.flatMap(label => {
+      const [a, b] = figures.map(fs => fs.find(f => f.label === label));
+      return a && b ? [{ cells: [label, valueText(a), valueText(b)], mark: false }] : [];
+    }),
   ];
+}
+
+/** The setup's preview (preview.ts), which its screen shows whatever row the keys are on: the car as the choice runs it,
+ *  and how far each of its figures is from the car as built (the Stock preset), both as resolve makes them. */
+function previewOf(s: MenuState): Pick<Card, 'title' | 'sub' | 'table'> {
+  const c = s.choice, r = resolve(c), stock = resolve({ ...c, ...STOCK }), turbo = hasTurbo(r.base);
+  const figures = (q: Run): ReturnType<typeof carFigures> => carFigures(q.vehicle, q.env, q.onLand.surface, turbo ? q.choice.antilag : undefined);
+  return { title: 'The car', sub: `On ${placeOf(r)}`, table: previewTable(figures(stock), figures(r)) };
 }
 
 function setupCard(s: MenuState, l: Line): Card {
@@ -1320,6 +1318,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     // on the chart always; in the other lists to choose one from it is drawn for a finger only (ui/menu.ts)
     confirm: s.screen === 'map' ? l.id === CUSTOM ? 'Set the custom world' : `Choose ${l.label}` : l.pick ? l.id === 'own' ? 'Set up your stage' : `Choose ${l.size ? l.value : l.label}` : '',
     pointed: s.screen === 'map',
+    preview: s.screen === 'setup' ? previewOf(s) : null,
   };
 }
 

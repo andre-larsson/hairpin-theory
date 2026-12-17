@@ -425,7 +425,7 @@ test('the setup\'s cards: what being set up for the gravity changes on the car, 
   near(num(row('Springs, front')[1]!), ev.setups.gravel.kf / 1000, 'springs as on Earth');
   near(num(row('Springs, front')[2]!), ev.setups.gravel.kf / 1000 * r * M, 'springs set up');
   near(num(row('Dampers, front')[2]!) / num(row('Dampers, front')[1]!), Math.sqrt(r) * M, 'dampers');
-  near(num(row('Brakes, front')[2]!) / num(row('Brakes, front')[1]!), r * M, 'brakes');
+  near(num(row('Brake torque')[2]!) / num(row('Brake torque')[1]!), r * M, 'brakes');
   assert.deepEqual(row('Battery'), ['Battery', '40 kWh', '6.61 kWh']);
   assert.deepEqual(row('Mass'), ['Mass', `${ev.mass + 18} kg`, `${Math.round(mass + 18)} kg`]);
   near(num(row('Power')[2]!) / num(row('Power')[1]!), r * Math.sqrt(r), 'power');

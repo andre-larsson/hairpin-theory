@@ -1,6 +1,7 @@
 // The menu's screens, drawn: a header with the game's name and the screen's title; the list of rows on the left, the
 // row that the keys are on lit by a bar that moves to it (on the home the rows are tiles, and the tile is lit); the card on the right, with a stage's route or the chart of
-// the worlds where the screen has one; and a line at the foot with the whole choice and the screen's keys. It is handed
+// the worlds where the screen has one; on the setup's screen its preview beside the rows; and a line at the foot with
+// the whole choice and the screen's keys. It is handed
 // a screen (src/game/menu.ts: Screen) and says what the driver clicked: it knows nothing of choices, and the keys and
 // the gamepad are read by the page.
 
@@ -39,6 +40,9 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   // the parts that stay from screen to screen: the bar keeps its place, so that it can move to the next row
   const head = make('header', 'head'), title = make('h2', 'title'), sub = make('p', 'sub'), back = make('button', 'back', '◂ Back');
   const body = make('div', 'body'), list = make('div', 'list'), bar = make('div', 'bar'), rows = make('div', 'rows'), chart = make('div', 'chart'), card = make('aside', 'card');
+  // the setup's preview: beside the rows, in a place of its own, so that it stays where it is whatever the card holds
+  const preview = make('aside', 'preview'), previewTitle = make('h3', 'card-title'), previewSub = make('p', 'card-sub'), previewTable = make('table', 'table columns');
+  preview.append(previewTitle, previewSub, previewTable);
   const foot = make('footer', 'foot'), choice = make('p', 'choice'), keys = make('p', 'keys');
   back.type = 'button';
   back.addEventListener('click', () => { back.blur(); on.back(); });
@@ -47,7 +51,7 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   // the home's title, and is not said again beside every other screen's
   head.append(back, title, sub, path);
   list.append(bar, rows);
-  body.append(chart, list, card);
+  body.append(chart, list, preview, card);
   foot.append(choice, keys);
   el.replaceChildren(head, body, foot);
   const atlas = createAtlas(chart, { pick: id => on.pick(id), over: id => on.over(id) });
@@ -140,6 +144,39 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
     return b;
   };
 
+  // a row of one cell is a heading over those under it, as wide as the table; a row that names the columns is the
+  // table's head, and then the columns after the first are figures, set to the right
+  const tableRow = (r: Card['table'][number], columns: number): HTMLTableRowElement => {
+    const head = r.cells.length === 1, tr = make('tr', [r.mark ? 'mark' : '', head ? 'heading' : '', r.head ? 'head' : ''].filter(Boolean).join(' '));
+    tr.append(...r.cells.map(t => { const td = make(r.head ? 'th' : 'td', '', t); if (head) td.colSpan = columns; return td; }));
+    return tr;
+  };
+  // The preview's rows are kept from one screen to the next while they are the same rows, and their cells written
+  // again: a figure that a step changed flashes, and goes on flashing as the keys move to another row.
+  let shownPreview: string[][] = [];
+  const showPreview = (p: Screen['preview'], fresh: boolean): void => {
+    preview.hidden = !p;
+    el.classList.toggle('previewing', !!p);
+    if (!p) { shownPreview = []; return; }
+    previewTitle.textContent = p.title; previewSub.textContent = p.sub; previewSub.hidden = !p.sub;
+    const cells = p.table.map(r => r.cells), same = !fresh && cells.length === shownPreview.length && cells.every((c, i) => c[0] === shownPreview[i]?.[0]);
+    if (!same) {
+      const columns = Math.max(1, ...p.table.map(r => r.cells.length));
+      previewTable.replaceChildren(...p.table.map(r => tableRow(r, columns)));
+    } else {
+      p.table.forEach((r, i) => {
+        const tr = previewTable.rows[i];
+        if (!tr) return;
+        tr.classList.toggle('mark', r.mark);
+        const moved = r.cells.some((t, j) => t !== shownPreview[i]?.[j]);
+        r.cells.forEach((t, j) => { const td = tr.cells[j]; if (td && td.textContent !== t) td.textContent = t; });
+        // (taken off and put on again, so that a second step while it flashes flashes again)
+        if (moved) { tr.classList.remove('moved'); void tr.offsetWidth; tr.classList.add('moved'); }
+      });
+    }
+    shownPreview = cells;
+  };
+
   const showCard = (c: Card): void => {
     if (c.route !== shownRoute) { drawRoute(figure, c.route); shownRoute = c.route; }
     figure.hidden = !c.route;
@@ -151,14 +188,8 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       return d;
     }));
     lines.replaceChildren(...c.lines.map(t => make('p', '', t)));
-    // a row of one cell is a heading over those under it, as wide as the table; a row that names the columns is the
-    // table's head, and then the columns after the first are figures, set to the right
     const columns = Math.max(1, ...c.table.map(r => r.cells.length));
-    table.replaceChildren(...c.table.map(r => {
-      const head = r.cells.length === 1, tr = make('tr', [r.mark ? 'mark' : '', head ? 'heading' : '', r.head ? 'head' : ''].filter(Boolean).join(' '));
-      tr.append(...r.cells.map(t => { const td = make(r.head ? 'th' : 'td', '', t); if (head) td.colSpan = columns; return td; }));
-      return tr;
-    }));
+    table.replaceChildren(...c.table.map(r => tableRow(r, columns)));
     table.classList.toggle('columns', c.table.some(r => r.head));
     table.hidden = !c.table.length;
     note.textContent = c.note; note.hidden = !c.note;
@@ -182,6 +213,7 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       if (s.chart) atlas.show(s.chart);
       showCard(s.card);
       card.hidden = !s.card.title;
+      showPreview(s.preview, fresh);
       confirm.textContent = s.confirm; confirm.hidden = !s.confirm;
       confirm.classList.toggle('finger', !s.pointed);
       shown = s.focus;

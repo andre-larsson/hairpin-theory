@@ -64,6 +64,15 @@ until the user asks for more.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
+- Chosen without the user on 2026-12-17, in the setup's preview (`menu.md`, The setup's preview); each can be changed:
+  - The figures: mass, power, power to weight, the speed the gearing reaches, downforce and drag as shares of the
+    weight, the front's share of the downforce, the fans, the centre of mass, springs, front dampers, the front brakes'
+    share, brake torque, differentials, the tyres' load, an electric car's pack and how long it lasts, the anti-lag.
+    No top speed, as the one the game has is a chosen pace.
+  - The air's figures at 100 km/h on Earth, and elsewhere at the speed of the same corner (41 km/h on the Moon).
+  - Against Stock, as a difference, and not against the setup as the screen opened or the recommendation.
+  - Where it stands: between the rows and the card, over the middle of the car behind the menu; over the card at 4:3;
+    under the rows on a phone. Only on the setup's screen: not on the lab's panel while driving, nor a lesson's screen.
 - Chosen without the user on 2026-12-17, in the motors and the battery (`cars-and-worlds.md`, The motors and the
   battery as a setting); each can be changed:
   - The steps (a quarter to four times the power), the pack with the power's square root, 2.3 kW/kg and 160 Wh/kg.
@@ -183,6 +192,12 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The setup's preview, asked for on 2026-12-17 [look]
+
+The setup's screen has a panel of the car's figures beside its rows, the same whatever row the keys are on: each
+figure now and how far it is from Stock, lime where it differs, flashing as a step changes it (`menu.md`, The setup's
+preview). The driving, the reference and the best times are unchanged.
 
 ### The aero kit's mass, and the electric cars' motors and battery, asked for on 2026-12-17 [driving]
 
