@@ -20,9 +20,11 @@ export interface ChunkedMesh { mesh: MeshData; chunks: Chunk[] }
  *  the 95th percentile, and the land comes up through the ribbon at fewer than 1 in 200 of its points (measured on
  *  five courses, docs/notes/picture-and-sound.md: The road's edge). The 6 m are chosen from those measured.
  *  Where the road is wider than `SUNK_HW` to each side its ditch lies further out, and the land goes down the whole
- *  metre by as much further out, and half as much again (2026-12-15: else it came up through the ditch). */
-const SUNK_HW = 3.1, SUNK_MORE = 1.5;
-export const sunk = (dm: number, hw = SUNK_HW): number => smooth(RIB, RIB - 6 + SUNK_MORE * Math.max(0, hw - SUNK_HW), dm);
+ *  metre by as much further out, and half as much again (2026-12-15: else it came up through the ditch); but a road wider than SUNK_MOST,
+ *  the crater rim's alone, as one of that width: with more the step past the ribbon's edge was 0.37 m at the 95th
+ *  percentile where that road is widest, and is 0.28 m. */
+const SUNK_HW = 3.1, SUNK_MORE = 1.5, SUNK_MOST = 4;
+export const sunk = (dm: number, hw = SUNK_HW): number => smooth(RIB, RIB - 6 + SUNK_MORE * Math.max(0, Math.min(hw, SUNK_MOST) - SUNK_HW), dm);
 
 function terrainTint(st: Stage, x: number, z: number): number { return 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, st.seed + 41)) - 0.14 * smooth(0.1, 0.7, noise2(x / 7, z / 7, st.seed + 42)); }
 

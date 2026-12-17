@@ -110,8 +110,9 @@ test('past the portal\'s posts a car has missed it: the penalty, and standing on
   const wide = atLine(0, 12, 5); toOut(wide);
   assert.equal(wide.out, 'missed'); assert.equal(wide.penalty, PENALTY['off-road']); near(wide.splits[0]!, wide.time + wide.penalty, 1e-9, 'the penalty is in the time');
   const b = legRace(track, 1, OPT); goThrough(wide, b); assert.equal(vlen(b.car.vel), 0); assert.equal(b.car.d, 0); assert.equal(b.phase, 'run'); assert.equal(b.car.hold, false);
-  const edge = atLine(0, 12, 3.5); toOut(edge); assert.equal(edge.out, 'through');
-  const c = legRace(track, 1, OPT); goThrough(edge, c); near(c.car.d, roadAt(c.st, c.car.s).hw - PORTAL_EDGE, 1e-9, 'on the road');
+  // (from the Moon's wide road onto Mars's, which is narrower)
+  const edge = atLine(1, 12, 3.5); toOut(edge); assert.equal(edge.out, 'through');
+  const c = legRace(track, 2, OPT); goThrough(edge, c); near(c.car.d, roadAt(c.st, c.car.s).hw - PORTAL_EDGE, 1e-9, 'on the road');
   // the event is said once, however long the race is stepped on
   const n = edge.splits.length; raceStep(edge, IDLE, STEP); assert.equal(edge.splits.length, n); assert.equal(edge.events.filter(e => e.type === 'portal').length, 1);
 });
@@ -138,18 +139,18 @@ test('each stage is left no faster than a car can brake from for what is past th
 
 test('the HUD shows the portal ahead from SIGN_FROM m before it: the world past it, its gravity, and the speed called where the road past it asks for less', () => {
   const { legs } = track.plan;
-  // the electric car: the speed is called onto the Moon alone (docs/notes/portals.md), and that is 42 km/h, called as 40
-  assert.deepEqual(legs.map(l => l.slow?.kmh ?? null), [40, null, null, null, null]);
+  // the electric car: the speed is called onto the Moon alone (docs/notes/portals.md), and that is 73.7 km/h, called as 70
+  assert.deepEqual(legs.map(l => l.slow?.kmh ?? null), [70, null, null, null, null]);
   legs.forEach((l, k) => assert.deepEqual(l.next, k + 1 < runs.length ? { name: runs[k + 1]!.home.name, gravity: runs[k + 1]!.env.gravity } : undefined));
   // the most the car can go to be down to it at the line: the speed called from the line on, and before it, braking at
   // 0.72 of the tyres' grip with the aero kit's downforce, and its drag (pace.ts: BRAKING; this road has no surface map)
   const st = track.stages[0]!, { vehicle, env } = runs[0]!, most = legs[0]!.slow!.most, end = Math.round(st.finishS / DS);
   const mu = vehicle.tyres[st.def.surface].pace, kit = kitAir(vehicle, env)!;
-  assert.ok(!st.patch && kit); for (let i = end; i < end + 5; i++) near(most[i]!, 40 / 3.6, 1e-5, 'the speed called');
+  assert.ok(!st.patch && kit); for (let i = end; i < end + 5; i++) near(most[i]!, 70 / 3.6, 1e-5, 'the speed called');
   for (let i = end - 200; i < end; i++) { const u = most[i + 1]!, a = (most[i]! ** 2 - u * u) / 2 / DS; near(a / (0.72 * mu * (env.gravity + kit.kD * u * u) + kit.kX * u * u), 1, 1e-4, `braking at ${i}`); }
   const sign = (k: number, back: number, v = 10) => hudOf(moving(k, v, back), '', false, null).portal;
   assert.equal(sign(0, SIGN_FROM + 2), null); assert.equal(sign(4, 50), null, 'none before the finish');
-  assert.deepEqual(sign(0, SIGN_FROM - 2), { world: 'Moon', gravity: '1.6 m/s²', speed: '40', metres: '400 m', tone: 'ok' });
+  assert.deepEqual(sign(0, SIGN_FROM - 2), { world: 'Moon', gravity: '1.6 m/s²', speed: '70', metres: '400 m', tone: 'ok' });
   assert.deepEqual(sign(1, 101), { world: 'Mars', gravity: '3.7 m/s²', speed: '', metres: '110 m', tone: '' });
   assert.equal(sign(0, 200, 30)!.tone, '', 'faster than the portal, with the time to brake'); assert.equal(sign(0, 60, 30)!.tone, 'brake');
   // once through, none: the next stage's race shows its own

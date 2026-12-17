@@ -27,6 +27,8 @@ export interface StageDef {
   /** More in the road (see RoadDef): dips, bumps, narrow places, bridges, drops, junctions, corners to cut and not to,
    *  and hairpins up a slope. With none, the road is as the layout and its crests make it. */
   road?: RoadDef;
+  /** A road laid for another gravity than Earth's (see Laying). With none, it is laid with the numbers of every other road. */
+  laying?: Laying;
   /** The stage driven the other way (otherWay): the road of the stage it reverses, turned. */
   reverse?: boolean;
   /** A sprint (sprintOf): the stage that it is the first part of. Its road is that stage's, with the finish sooner. */
@@ -107,6 +109,24 @@ export function zonesOf(def: StageDef): ZoneDef[] {
 export type LandForm =
   | { kind: 'crater'; diameter: number; rim: number; depth: number; band: [inner: number, outer: number] }
   | { kind: 'dunes'; height: number; width: number; spacing: number; wander: number; band: number };
+/** A road laid for another gravity than Earth's. In a corner v² = μ g r, so on the Moon a corner of Earth's radius is
+ *  taken at 0.41 of Earth's speed. Wider corners alone are faster but each lasts longer, so the angles shrink as the
+ *  radii grow; and the faster car goes light over hills that a slower one rolls over (on crater-rim the road's bending
+ *  down would take 0.64 of the car's weight with the other roads' shortest hills, and takes 0.07), so those are longer too.
+ *  Read by layoutBand, buildStage, buildNotes and the pace; every number of it is chosen, by the stage that has it.
+ *  corners: the seven grades, in place of CORNER: each one's radius, m, and its angles, degrees.
+ *  jumps: straights laid for a jump, `len` m long, each after the first corner that ends past a share `at` of the stage's
+ *  length, with a crest `h` m high and `w` m to each side at its middle, so that it is as good the other way. They are
+ *  the road's only crests on straights (StageDef.crests is not read).
+ *  corner: the half-length of a crest over a corner, m.  swell: the wavelength of the shortest of the road's hills, m.
+ *  widest: the most the road runs to each side, m, in place of WIDTH_ENDS'.  long: how long a corner is called LONG
+ *  from, m.  over: what the pace's speeds over jumps and crests are multiplied by (pace.ts). */
+export interface Laying {
+  corners: readonly CornerGrade[];
+  jumps: { at: readonly number[]; len: number; h: readonly [least: number, most: number]; w: readonly [least: number, most: number] };
+  corner: number; swell: number; widest: number; long: number; over: number;
+}
+export interface CornerGrade { r: number; a0: number; a1: number }
 /** How many of each part a road has (the plan's step 9). They are placed from a random stream of their own, after the
  *  road's own, so a stage without them is as it was.
  *  dips: dips on the straights, which the pace takes at a speed where the dip adds no more than the gravity to the load.
@@ -248,7 +268,7 @@ export function valleyWall(v: { grade: number; height: number }, d: number): num
   const u = Math.max(0, d - 30);
   return v.height * (1 - Math.exp(-v.grade * u * u / (u + 30) / v.height));
 }
-export interface Straight { type: 's'; len: number; s0: number; s1: number }
+export interface Straight { type: 's'; len: number; s0: number; s1: number; /** Laid for a jump (Laying). */ jump?: boolean }
 export interface Corner {
   type: 'c'; sev: number; dir: number; ang: number; rad: number; k0: number; k1: number; shape: '' | 't' | 'o'; len: number; s0: number; s1: number; crest?: boolean;
   /** The parts of a road (RoadDef): called "cut" or "don't cut", at a junction, with a drop on the outside. */
@@ -584,12 +604,23 @@ export const ROAD_STAGES: StageDef[] = [
     zones: [{ at: 0, kind: 'farmland' }, { at: 0.13, kind: 'village' }, { at: 0.21, kind: 'forest' }, { at: 0.66, kind: 'moor' }],
     sprint: 0.5 },      // so that its sprint has the hairpins, which begin at 0.3 of it
 ];
+/** The Moon's road (crater-rim's): corners about 3.2 times as wide as Earth's that turn half to two thirds as far, and
+ *  five jumps. A crest of 2.2 m over 30 m to each side throws a car from 41 km/h there (liftSpeed), and the pace takes it at
+ *  59: a flight of about 30 m. Chosen from what was driven (docs/notes/stages.md: CRATER RIM for the Moon). */
+const MOON_LAYING: Laying = {
+  corners: [
+    { r: 46, a0: 150, a1: 178 }, { r: 64, a0: 50, a1: 80 }, { r: 100, a0: 32, a1: 60 }, { r: 155, a0: 20, a1: 45 },
+    { r: 235, a0: 14, a1: 34 }, { r: 360, a0: 10, a1: 24 }, { r: 560, a0: 7, a1: 16 },
+  ],
+  jumps: { at: [0.08, 0.27, 0.48, 0.7, 0.87], len: 250, h: [1.8, 2.5], w: [28, 33] },
+  corner: 60, swell: 90, widest: 5, long: 115, over: 1.35,
+};
 /** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
  *  Not in COURSES, whose order the address numbers.
  *  `crater-rim`: round a crater on the Moon, 2 km across (chosen), on the outer flank of its rim. A fresh simple crater
  *  on the Moon is about 0.2 as deep as it is wide (an abstract of Pike's of 1977, as a search gave it: the apparent depth
  *  over the apparent diameter about 0.2 below 15 km, measured from the land around, not from the rim). Its depth, from the rim's crest to the floor, 0.196 D^1.010 km, and the rim's height,
- *  0.036 D^1.014 km, are Pike's fits, quoted from memory: 394 m and 73 m. The road keeps 0 to 180 m outside the crest
+ *  0.036 D^1.014 km, are Pike's fits, quoted from memory: 394 m and 73 m. The road keeps 0 to 240 m outside the crest
  *  (chosen), so the bowl is beside it, and the wall falls into it at 38° where it meets the rim (steeper than the 30 to
  *  35° that loose ground stands at; the shape is chosen).
  *  `dune-corridor`: along the corridor between two of Titan's linear dunes. They are 1 to 2 km wide, hundreds of
@@ -598,10 +629,10 @@ export const ROAD_STAGES: StageDef[] = [
  *  1.3 km and 2.7 km, and between two dunes 1.4 km of flat sand, where the road keeps within 250 m of the middle
  *  (chosen). The crests wander 150 m to either side (chosen). */
 export const LAND_STAGES: readonly StageDef[] = [
-  { id: 'crater-rim', name: 'CRATER RIM', surface: 'gravel', label: 'GRAVEL', km: 5.2, seed: 97, hw: 3.1,
-    relief: 6, A1: 5, L1: 520, A2: 1.4, L2: 95, climb: 0,
-    sev: [0.4, 1, 2.2, 3, 2.8, 2, 1.2], straight: 150, crests: 3, trees: 0, birch: 0, rocks: 1.4,
-    form: { kind: 'crater', diameter: 2000, rim: 73, depth: 394, band: [0, 180] }, world: 'moon' },
+  { id: 'crater-rim', name: 'CRATER RIM', surface: 'gravel', label: 'GRAVEL', km: 5.2, seed: 435, hw: 3.8,
+    relief: 6, A1: 6, L1: 900, A2: 1.6, L2: 260, climb: 0,
+    sev: [0.1, 0.8, 1.8, 3, 3, 2.2, 1], straight: 120, crests: 0, trees: 0, birch: 0, rocks: 1.4,
+    form: { kind: 'crater', diameter: 2000, rim: 73, depth: 394, band: [0, 240] }, world: 'moon', laying: MOON_LAYING },
   { id: 'dune-corridor', name: 'DUNE CORRIDOR', surface: 'gravel', label: 'GRAVEL', km: 6, seed: 101, hw: 3.2,
     relief: 4, A1: 3, L1: 600, A2: 1.2, L2: 110, climb: 0,
     sev: [0.2, 0.5, 1.2, 2.4, 3, 3, 2.6], straight: 220, crests: 4, trees: 0, birch: 0, rocks: 0.4,
@@ -618,7 +649,7 @@ const DOME_APART = 28;     // two parts of the road under a dome keep this far a
 const DOME_RUN_OFF = 120;  // road after the finish line: the car brakes by itself for 3 s there
 
 // Corner grades: 0 is a hairpin, then 1 (slowest) to 6 (fastest). Radius in metres, angle range in degrees.
-const CORNER = [
+const CORNER: readonly CornerGrade[] = [
   { r: 15.5, a0: 150, a1: 178 }, { r: 20, a0: 75, a1: 118 }, { r: 30, a0: 50, a1: 108 }, { r: 45, a0: 35, a1: 95 },
   { r: 70, a0: 25, a1: 75 }, { r: 110, a0: 18, a1: 55 }, { r: 180, a0: 12, a1: 38 },
 ];
@@ -789,7 +820,7 @@ function guideOf(form: LandForm): Guide {
 }
 const turned = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 function layoutBand(def: StageDef, form: LandForm, seed: number): Layout | null {
-  const R = rng(seed), g = guideOf(form), startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF;
+  const R = rng(seed), g = guideOf(form), grades = def.laying?.corners ?? CORNER, jumpAt = def.laying?.jumps.at ?? [], startS = LEAD_IN, finishS = startS + def.km * 1000, total = finishS + RUN_OFF;
   const cell = 32, cells = new Map<number, number[]>(), laid: number[] = [];
   const key = (x: number, z: number): number => (Math.floor(x / cell) + 1024) + 2048 * (Math.floor(z / cell) + 1024);
   const ok = (x: number, z: number, h: number, s: number): boolean => Math.abs(g.right(x, z)) <= g.half && Math.abs(turned(h - g.along(x, z))) <= BAND_TURN
@@ -821,33 +852,36 @@ function layoutBand(def: StageDef, form: LandForm, seed: number): Layout | null 
   if (!start) return null;
   let at: Walk = keep(start); push(first);
   const wsum = def.sev.reduce((a, b) => a + b, 0);
-  let lastDir = R() < 0.5 ? -1 : 1, misses = 0;
+  let lastDir = R() < 0.5 ? -1 : 1, misses = 0, jumps = 0;
   for (let guard = 0; guard < 1500 && misses < 40; guard++) {
     let x = R() * wsum, sev = 0;
     while (sev < 6 && (x -= def.sev[sev]!) > 0) sev++;
-    const c = CORNER[sev]!, ang = (c.a0 + R() * (c.a1 - c.a0)) * DEG;
+    const c = grades[sev]!, ang = (c.a0 + R() * (c.a1 - c.a0)) * DEG;
     const rad = c.r * (sev === 0 ? 0.96 + R() * 0.12 : 0.9 + R() * 0.22);
     let k0 = 1, k1 = 1, shape: Corner['shape'] = '';
     const q = R();
     if (sev >= 2 && sev <= 5 && q < 0.14) { k0 = 0.6; shape = 't'; } else if (sev >= 2 && sev <= 5 && q < 0.24) { k1 = 0.6; shape = 'o'; }
     const clen = ang * rad / ((k0 + k1) / 2);
     let sl = R() < 0.26 ? 6 : 18 + Math.pow(R(), 1.8) * def.straight;
+    // a straight for a jump, where the next one is due: whole, or not at all
+    const jump = jumps < jumpAt.length && len + clen > startS + jumpAt[jumps]! * def.km * 1000;
+    if (jump) sl = def.laying!.jumps.len;
     if (len + clen + sl > finishS - 60) { if (finishS - 60 - len < 90) break; sl = finishS - 60 - len - clen; if (sl < 6) continue; }
     // off the middle of the band or heading away from along it: back toward the middle; else mostly the other way
     // from the last corner
     const off = g.right(at.x, at.z) / g.half, dev = turned(at.h - g.along(at.x, at.z)), want = -40 * DEG * clamp(off, -1, 1);
     const dir = Math.abs(off) > 0.4 || Math.abs(dev) > 45 * DEG ? (want - dev > 0 ? 1 : -1) : R() < 0.6 ? -lastDir : lastDir;
     let done = false;
-    for (const [d, l] of [[dir, sl], [dir, 6], [-dir, sl], [-dir, 6]] as const) {
-      const corner: Unplaced = { type: 'c', sev, dir: d, ang, rad, k0, k1, shape, len: clen }, straight: Unplaced = { type: 's', len: l };
+    for (const [d, l] of (jump ? [[dir, sl], [-dir, sl]] : [[dir, sl], [dir, 6], [-dir, sl], [-dir, 6]]) as [dir: number, len: number][]) {
+      const corner: Unplaced = { type: 'c', sev, dir: d, ang, rad, k0, k1, shape, len: clen }, straight: Unplaced = { type: 's', len: l, ...(jump ? { jump } : {}) };
       const a = walk(at, corner), b: Walk | null = a && walk(a, straight);
       if (!a || !b) continue;
-      keep(a); keep(b); push(corner); push(straight); at = b; lastDir = d; done = true;
+      keep(a); keep(b); push(corner); push(straight); at = b; lastDir = d; done = true; if (jump) jumps++;
       break;
     }
     misses = done ? 0 : misses + 1;
   }
-  if (finishS - 60 - len >= 90) return null;      // it ran into a corner before the stage was long enough
+  if (finishS - 60 - len >= 90 || jumps < jumpAt.length) return null;      // it ran into a corner before the stage was long enough, or has no room for its jumps
   const last: Unplaced = { type: 's', len: total - len };
   if (!walk(at, last)) return null;
   push(last);
@@ -992,14 +1026,15 @@ export function buildStage(def: StageDef): Road {
   } as Road;
 
   // crests: on the longer straights, and over a few fast corners
-  const crests: Crest[] = [];
+  const crests: Crest[] = [], laying = def.laying;
+  for (const g of laying ? lay.segs : []) if (g.type === 's' && g.jump) crests.push({ s: (g.s0 + g.s1) / 2, h: lerp(laying!.jumps.h[0], laying!.jumps.h[1], R()), w: lerp(laying!.jumps.w[0], laying!.jumps.w[1], R()) });
   const straights = lay.segs.filter((g, i) => g.type === 's' && g.len >= 120 && i > 0 && i < lay.segs.length - 1);
   for (let i = straights.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = straights[i]!; straights[i] = straights[j]!; straights[j] = t; }
-  for (const g of straights.slice(0, def.crests)) {
+  for (const g of laying ? [] : straights.slice(0, def.crests)) {
     const h = 0.9 + R() * 0.7, w = 17 + R() * 6;
     crests.push({ s: g.s0 + g.len * (0.4 + R() * 0.25), h, w });
   }
-  for (const g of lay.segs) if (g.type === 'c' && g.sev >= 4 && R() < 0.16) { crests.push({ s: (g.s0 + g.s1) / 2, h: 0.55 + R() * 0.35, w: 18, corner: g }); g.crest = true; }
+  for (const g of lay.segs) if (g.type === 'c' && g.sev >= 4 && R() < 0.16) { crests.push({ s: (g.s0 + g.s1) / 2, h: 0.55 + R() * 0.35, w: laying?.corner ?? 18, corner: g }); g.crest = true; }
   for (const c of def.test?.crests ?? []) crests.push({ s: lay.startS + c.at, h: c.h, w: c.w });
   crests.sort((a, b) => a.s - b.s);
   st.crests = crests;
@@ -1007,7 +1042,7 @@ export function buildStage(def: StageDef): Road {
   const parts = def.road ? buildParts(def.road, lay, crests, seed) : undefined;
   const elev = (s: number): number => {
     // (a test track is level but for its jumps)
-    let y = def.test ? 0 : def.A1 * noise1(s / def.L1, seed + 11) + def.A2 * noise1(s / def.L2, seed + 12) + 0.45 * noise1(s / 31, seed + 13) + def.climb * s;
+    let y = def.test ? 0 : def.A1 * noise1(s / def.L1, seed + 11) + def.A2 * noise1(s / def.L2, seed + 12) + 0.45 * noise1(s / (laying?.swell ?? 31), seed + 13) + def.climb * s;
     for (const c of crests) { const u = (s - c.s) / c.w; if (u > -1 && u < 1) { const q = Math.cos(u * Math.PI / 2); y += c.h * q * q; } }
     if (parts) y += partsHeight(parts, s);
     return y;
@@ -1020,7 +1055,7 @@ export function buildStage(def: StageDef): Road {
     st.tx[i] = Math.sin(tr.phi[j]!); st.tz[i] = -Math.cos(tr.phi[j]!);
     st.kap[i] = tr.k[j]!;
     st.bank[i] = clamp(tr.k[j]! * 1.8, -0.07, 0.07) + 0.012 * noise1(s / 40, seed + 14);
-    st.hw[i] = wide ? clamp(wide(s) + 0.3 * noise1(s / 70, seed + 15), WIDTH_ENDS[0], WIDTH_ENDS[1]) : def.hw;
+    st.hw[i] = wide ? clamp(wide(s) + 0.3 * noise1(s / 70, seed + 15), WIDTH_ENDS[0], laying?.widest ?? WIDTH_ENDS[1]) : def.hw;
     const a = clamp(0.5 + 0.9 * noise1(s / 55, seed + 16), 0, 1), b = clamp(0.5 + 0.9 * noise1(s / 55, seed + 17), 0, 1);
     if (snow) { st.dl[i] = -(0.3 + 0.4 * a); st.dr[i] = -(0.3 + 0.4 * b); }
     else { const k = def.surface === 'tarmac' ? 0.36 : 0.5; st.dl[i] = k * a; st.dr[i] = k * b; }
@@ -1092,9 +1127,10 @@ export function sprintOf(def: StageDef): StageDef {
  *  past it as it did, the run-off after the finish. The notes are made again, to the finish. */
 function shortRoad(f: Road, def: StageDef): Road {
   // the finish goes to the middle of the straight nearest to where the sprint's length ends, if one of 25 m or more is
-  // within SPRINT_SNAP m of it: so that the line is not in a corner, nor the start of the sprint driven the other way
+  // within SPRINT_SNAP m of it (not one laid for a jump, whose middle is the jump's top): so that the line is not in a
+  // corner, nor the start of the sprint driven the other way
   const nominal = f.startS + def.km * 1000, mid = (g: Seg): number => (g.s0 + g.s1) / 2;
-  const near = f.segs.filter(g => g.type === 's' && g.len >= 25 && Math.abs(mid(g) - nominal) <= SPRINT_SNAP).sort((x, y) => Math.abs(mid(x) - nominal) - Math.abs(mid(y) - nominal))[0];
+  const near = f.segs.filter(g => g.type === 's' && !g.jump && g.len >= 25 && Math.abs(mid(g) - nominal) <= SPRINT_SNAP).sort((x, y) => Math.abs(mid(x) - nominal) - Math.abs(mid(y) - nominal))[0];
   const finishS = near ? Math.round(mid(near)) : nominal, p = f.parts;
   const st: Road = { ...f, def, finishS };
   // a change of surface past the finish is not this stage's: the road stays as it began
@@ -1280,7 +1316,7 @@ function buildNotes(st: Road): void {
     else if (g.sev === 1 && Math.abs(deg - 90) < 13) { text = 'SQUARE ' + dirN; spoken = 'square ' + dirN.toLowerCase(); }
     const sub: string[] = [];
     if (g.shape === 't') sub.push('TIGHTENS'); else if (g.shape === 'o') sub.push('OPENS');
-    if (g.len > 85 && g.sev >= 2) sub.push('LONG');
+    if (g.len > (st.def.laying?.long ?? 85) && g.sev >= 2) sub.push('LONG');
     const crest = g.crest ? st.crests.findIndex(c => c.corner === g) : -1;
     if (g.crest) sub.push('OVER CREST');
     if (g.cut) sub.push(g.cut === 'cut' ? 'CUT' : 'DON\'T CUT');

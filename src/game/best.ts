@@ -108,7 +108,9 @@ export interface BestTimes {
 // its load, weigh 38 kg more (2026-12-17, as the user asked: vehicle.ts, LOAD_PARTS), 1416 kg in all: it is 0.7% slower
 // on Earth, 0.85% on Titan, 0.5% on LHS 1140 b, 0.3% on Mars and the same on the Moon's airless courses (the median).
 // No other car drives otherwise.
-export const BEST_VERSION = 'v38';
+// v39: CRATER RIM is laid for the Moon's gravity (2026-12-17, as the user asked: stage.ts, Laying), another road under the
+// same name. No other course drives otherwise.
+export const BEST_VERSION = 'v39';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

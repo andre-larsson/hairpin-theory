@@ -98,7 +98,8 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through:
   const { mu, f, g, aLat, aBrake, kD, kX, airy, G, kF, kJ } = gripOf(st, vehicle, env);
   const n = st.n, v = new Float32Array(n), power = vehicle.pacePower * breath(vehicle, env.oxygen) * packPace(vehicle, env.temperature), vmax = vehicle.paceTop;
   // A car that takes a crest slower by the square root of the gravity ratio flies the same path over it.
-  const crest = Math.sqrt(g / CALIBRATION_GRAVITY);
+  // (a road laid for the gravity, stage.ts: Laying, has longer crests, which are taken faster)
+  const crest = Math.sqrt(g / CALIBRATION_GRAVITY), over = crest * (st.def.laying?.over ?? 1);
   if (airy) for (let i = 0; i < n; i++) { const a = mu * LATERAL * (f ? f[i]! : 1), den = Math.max(Math.abs(st.kap[i]!), 1e-4) - a * kD; v[i] = den > 0 ? Math.min(vmax, Math.sqrt(a * G / den)) : vmax; }
   else for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt((f ? aLat * f[i]! : aLat) / Math.max(Math.abs(st.kap[i]!), 1e-4)));
   // A crest is a jump where the car leaves the ground at the speed the pace takes jumps, as the corner there allows:
@@ -109,9 +110,9 @@ export function buildPace(st: Road, vehicle: Vehicle, env: Environment, through:
   // car's braking or its power (below), sets the speed, which the car and the world do. A crest that the braking
   // before a corner, or the getting up to speed out of one, keeps below the speed at which the car would leave the
   // ground is no jump at the pace: it is called as a crest, and its speed stays as the passes left it, below that.
-  const jumps = st.crests.map(c => Math.min(v[Math.round(c.s / DS)]!, JUMP_SPEED * crest) > liftSpeed(c, g));
+  const jumps = st.crests.map(c => Math.min(v[Math.round(c.s / DS)]!, JUMP_SPEED * over) > liftSpeed(c, g));
   st.crests.forEach((c, k) => {
-    const i = Math.round(c.s / DS), most = jumps[k] ? JUMP_SPEED * crest : Math.min(CREST_SPEED * crest, liftSpeed(c, g));
+    const i = Math.round(c.s / DS), most = jumps[k] ? JUMP_SPEED * over : Math.min(CREST_SPEED * over, liftSpeed(c, g));
     for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
   });
   // a dip, whose bottom bends the road up by κ = h π² / 2w²: no faster than adds DIP_LOAD times the gravity to the load

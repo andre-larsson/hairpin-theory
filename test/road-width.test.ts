@@ -11,11 +11,11 @@ const ALL = [...COURSES, ...LAND_STAGES, dayStage('2026-12-15')];
 const atNarrows = (st: Road, s: number): boolean => !!st.parts?.narrows.some(w => s > w.s0 - 14 && s < w.s1 + 14);
 
 for (const def of ALL) test(`${def.id}: the road is narrow here and wide there`, () => {
-  const st = buildStage(def), from = Math.round(st.startS / DS), to = Math.round(st.finishS / DS), free: number[] = [];
+  const st = buildStage(def), most = def.laying?.widest ?? WIDTH_ENDS[1], from = Math.round(st.startS / DS), to = Math.round(st.finishS / DS), free: number[] = [];
   for (let i = from; i <= to; i++) {
     const s = i * DS, hw = st.hw[i]!;
     if (atNarrows(st, s)) continue;
-    assert.ok(hw >= Math.fround(WIDTH_ENDS[0]) && hw <= Math.fround(WIDTH_ENDS[1]), `${hw} m to each side at ${s}`);
+    assert.ok(hw >= Math.fround(WIDTH_ENDS[0]) && hw <= Math.fround(most), `${hw} m to each side at ${s}`);
     // no edge runs out or in by more than 1 m in 10
     if (!atNarrows(st, s + DS)) assert.ok(Math.abs(st.hw[i + 1]! - hw) < 0.1 * DS, `a step at ${s}`);
     free.push(hw);
@@ -27,7 +27,7 @@ for (const def of ALL) test(`${def.id}: the road is narrow here and wide there`,
   for (const g of st.segs.filter((x): x is Corner => x.type === 'c')) {
     const s = (g.s0 + g.s1) / 2;
     if (s < st.startS || s > st.finishS || atNarrows(st, s)) continue;
-    assert.ok(st.hw[Math.round(s / DS)]! > Math.min(def.hw + 0.35, WIDTH_ENDS[1]) - 0.3 - 1e-6, `the bend at ${s.toFixed(0)} is ${(2 * st.hw[Math.round(s / DS)]!).toFixed(2)} m wide`);
+    assert.ok(st.hw[Math.round(s / DS)]! > Math.min(def.hw + 0.35, most) - 0.3 - 1e-6, `the bend at ${s.toFixed(0)} is ${(2 * st.hw[Math.round(s / DS)]!).toFixed(2)} m wide`);
   }
 });
 

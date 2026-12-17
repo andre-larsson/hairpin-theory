@@ -266,7 +266,8 @@ stage, so the pace knows all of its rise and fall. The land beyond the verges ta
 (`formHeight`), measured from the road's place on it: from 8 to 30 m off the road (`FORM_VERGE` in `world.ts`, chosen)
 the land adds the landform's height there less its height under the road nearby (weighted as the road's heights are),
 and the far land alike, with no hills in a crater's bowl and none among dunes (`formHills`). `crater-rim`, on the
-Moon: 5.2 km of regolith round a crater 2 km across (chosen), the road between the rim's crest and 180 m outside it; a
+Moon: 5.2 km of regolith round a crater 2 km across (chosen), the road between the rim's crest and 180 m outside it (240 m
+since 2026-12-17, and another road: the next section; what was measured and seen here is of the old one); a
 fresh crater on the Moon below 15 km is about 0.2 as deep as it is wide (an abstract of Pike's of 1977, as a search
 gave it, measured as apparent depth, from the land around); the depth below the rim's crest, 394 m, and the rim's
 height, 73 m, are Pike's fits, quoted from memory (0.196 D^1.010 and 0.036 D^1.014 km), and were not checked against
@@ -296,6 +297,53 @@ corridor (a dune, 450 m and more from the road, is a broad rise across the view 
 faint along it), and the menu on the Moon at 1280 by 720 and 390 by 844, where the stage row now takes two or three
 lines (`--land-shot`). A day's stage is built the other way (400 days) and on every world's land (a sample), and
 `test/daily.test.ts` holds sixty days both ways and a few on every world.
+
+## CRATER RIM for the Moon
+
+Since 2026-12-17. The user found most corners too tight for the worlds with a low gravity, and asked for a track that
+suits each world; CRATER RIM was laid again for the Moon as the first. Titan's, Mars's and LHS 1140 b's are not done,
+nor is a dome over any track: the user drives this one first.
+
+- Why: in a corner v² = μ g r, so a corner of Earth's radius is taken at 0.41 of Earth's speed on the Moon. At the
+  electric car's pace, the time below 40 km/h on the courses that every world has was 0 to 8% on Earth, 0 to 3% on LHS
+  1140 b, 16 to 43% on Mars, 61 to 89% on the Moon and 74 to 96% on Titan; on CRATER RIM as it was, 81%.
+- What: a `StageDef` may have a `laying` (`Laying` in `stage.ts`), the numbers of the road that are else the same for every
+  road. CRATER RIM alone has one (`MOON_LAYING`). Its corners have about 3.2 times the radii of Earth's and half to two
+  thirds of the angles: with the radii alone the car was faster, but there were fewer corners a minute and it was in them for
+  longer. Its hills are longer, as the faster car went light over the short ones (0.64 of its weight, now 0.07). The
+  road is 7.6 m wide as a rule and 10 m at most. The band outside the crest is 240 m wide, where it was 180.
+- Five jumps, each in the middle of a straight of 250 m laid for it, so that each is as good the other way. They throw a
+  car from about 41 km/h, and the pace takes them at 59 (`Laying.over`: 1.35 times the speed over a jump elsewhere). A
+  flight is 25 to 40 m; it was 12 to 19 m over the two jumps before. A sprint's finish goes to another straight.
+- The co-driver calls earlier on it (`race.ts`): the lead goes by the speed over the gravity's scale. With the lead of
+  the other roads a call came from 0.3 s before the pace brakes for the corner; now from 1.8 s, and on NORTH CUT on Earth
+  it is from 1.3 s. LONG is called from 115 m, not 85.
+- Chosen by a search in a copy of the code: three tables of radii, 2.2 to 3.4 times Earth's, and some 200 seeds, each driven both
+  ways by the autopilot and the driver with keys in the three cars that run there. Of those with few resets the one with
+  many linked corners and a good part of its way near the crest was taken.
+
+| the electric car, autopilot at 0.9 | before | now |
+| --- | --- | --- |
+| time | 659 s | 409 s |
+| of it below 40 km/h | 94% | 24% |
+| the pace's median speed | 32 km/h | 55 km/h |
+| corners a minute, at the pace | 5.5 | 5.0 |
+
+- Measured with `tools/drive.ts`, both ways: the autopilot has no reset and no damage in any of the three cars. The
+  driver with keys has none forward and 2 the other way in the electric and the fan car (damage to 0.37), and none in
+  the Moon rover; it had none on the old road. For scale, over four skills both ways the electric car with keys had 30
+  resets on NORTH CUT on Earth, and here the electric car and the rover together 6 in twice as many runs.
+- The Moon rover gains least: its pace ends at 53 km/h, and it is at that for half of the stage (450 s; it was 676).
+- The step in the land past the ribbon's edge is a little higher on so wide a road: 0.10 m in the median and 0.26 m at the
+  95th percentile (0.08 and 0.23 before). `SUNK_MOST` in `stage-mesh.ts` keeps it from being 0.31 (and where the road
+  is widest, 0.28 and not 0.37).
+- `BEST_VERSION` is v39. The reference is unchanged: no other course has a `laying`. WORLD LINE's parts and its first
+  portal moved with it (`portals.md`).
+- `test/land-stages.test.ts` holds the corners' speeds and times against the old road's by √(μ g r), the five jumps and
+  the finishes off them, the share under 40 km/h and the five flights in every car both ways, and the calls before the
+  braking. With the calls as on other roads, or the jumps at the old speed, it failed.
+- Seen in headless Chrome at 1280×720, in the electric car: the start, the way to the first jump with JUMP called, 2.3
+  km along, and from the bonnet at 3.7 km. Not driven by a person yet, and no jump was looked at in the air.
 
 ## Sprints
 

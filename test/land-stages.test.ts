@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { createRace } from '../src/game/race.ts';
 import { MOON, TITAN } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
-import { DS, LAND_STAGES, buildStage, formHeight, otherWay } from '../src/sim/stage.ts';
-import { ELECTRIC, setUpFor } from '../src/sim/vehicle.ts';
+import { DS, LAND_STAGES, buildStage, formHeight, otherWay, sprintOf, type Corner, type StageDef } from '../src/sim/stage.ts';
+import { ELECTRIC, FAN_CAR, MOON_ROVER, setUpFor } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { buildFarLand } from '../src/render/far-land.ts';
-import { autopilot, runRace } from './support.ts';
+import { autopilot, keysDriver, runRace } from './support.ts';
 
 const [RIM, DUNES] = LAND_STAGES as [typeof LAND_STAGES[0], typeof LAND_STAGES[0]];
 const envOf = (id: string) => id === 'moon' ? MOON : TITAN;
@@ -83,7 +83,7 @@ test('the autopilot drives both, each way, on its own world; the pace knows the 
     const env = envOf(base.world!), v = setUpFor(ELECTRIC, env.gravity), st = generateStage(def, env.land), pace = buildPace(st, v, env);
     // nowhere but at a crest does the road bend down so that the car at the pace would leave the ground
     for (let i = 2; i < st.n - 2; i++) {
-      const s = i * DS; if (st.crests.some(c => s > c.s - 26 && s < c.s + 10)) continue;
+      const s = i * DS; if (st.crests.some(c => s > c.s - 26 && s < c.s + Math.max(10, 0.6 * c.w))) continue;      // (a crest bends down over half its w to each side)
       const k = -(st.py[i + 2]! - 2 * st.py[i]! + st.py[i - 2]!) / (4 * DS * DS);
       assert.ok(pace.vref[i]! ** 2 * k < 0.9 * env.gravity, `${def.id} at ${s} m`);
     }
@@ -92,4 +92,79 @@ test('the autopilot drives both, each way, on its own world; the pace knows the 
     const k = race.result!.time / race.pace.refTime;
     assert.ok(k > 1.08 && k < 1.2, `${def.id}: ${k.toFixed(3)} times the pace`);
   }
+});
+
+// ---- CRATER RIM's road, laid for the Moon's gravity (stage.ts: Laying) ----
+
+/** The road as it would be with Earth's numbers: the same stage without its laying, as it was until 2026-12-17. */
+const EARTHS: StageDef = (({ laying: _, ...d }) => ({ ...d, seed: 97, hw: 3.1, A1: 5, L1: 520, A2: 1.4, L2: 95, sev: [0.4, 1, 2.2, 3, 2.8, 2, 1.2], straight: 150, crests: 3,
+  form: { ...d.form as Extract<typeof d.form, { kind: 'crater' }>, band: [0, 180] } }))(RIM);
+
+test('the crater rim\'s corners are wider and turn less, so that the Moon\'s grip takes them faster and not for longer', () => {
+  const was = buildStage(EARTHS), is = buildStage(RIM), turns = (st: typeof is): Corner[] => st.segs.filter((g): g is Corner => g.type === 'c');
+  const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
+  // v = √(μ g r) in each corner, with μ 0.6 for both: the time in it is its length over that
+  const v = (c: Corner): number => Math.sqrt(0.6 * MOON.gravity * c.rad), T = (c: Corner): number => c.ang * c.rad / v(c);
+  assert.ok(mean(turns(is).map(v)) > 1.6 * mean(turns(was).map(v)), 'faster'); assert.ok(mean(turns(is).map(T)) < 1.1 * mean(turns(was).map(T)), 'and no longer');
+  // and each corner is within its grade's numbers, with the spread that the layout gives a radius
+  for (const c of turns(is)) { const g = RIM.laying!.corners[c.sev]!, deg = c.ang * 180 / Math.PI; assert.ok(c.rad > 0.89 * g.r && c.rad < 1.13 * g.r && deg > g.a0 - 0.01 && deg < g.a1 + 0.01, `grade ${c.sev}: ${deg.toFixed(0)}° at ${c.rad.toFixed(0)} m`); }
+});
+
+test('its five jumps stand at the middle of straights of their own, and no finish is on one', () => {
+  for (const def of [RIM, otherWay(RIM)]) {
+    const st = buildStage(def), jumps = st.crests.filter(c => !c.corner);
+    assert.equal(jumps.length, 5, def.id);
+    for (const c of jumps) assert.ok(st.segs.some(g => g.type === 's' && g.len >= 250 - 1e-6 && Math.abs((g.s0 + g.s1) / 2 - c.s) < DS), `${def.id}: the jump at ${c.s.toFixed(0)}`);
+  }
+  // the sprint's line (the portal track's too), and that of a sprint of a fifth, whose end is nearest the first jump
+  for (const def of [sprintOf(RIM), sprintOf({ ...RIM, sprint: 0.2 })]) { const st = buildStage(def); assert.ok(st.crests.every(c => Math.abs(c.s - st.finishS) > 100), `${def.km} km`); assert.ok(st.crests.some(c => !c.corner && c.s < st.finishS), 'with a jump before it'); }
+  // nor that of a sprint of any other length, where another straight is within the 250 m that a finish may move
+  const whole = buildStage(RIM), jumps = whole.crests.filter(c => !c.corner);
+  let nearer = 0;
+  for (let km = 0.5; km < 4.9; km += 0.1) {
+    const end = whole.startS + Math.round(km * 10) * 100, away = whole.segs.filter(g => g.type === 's' && g.len >= 25 && g.len < 250).map(g => Math.abs((g.s0 + g.s1) / 2 - end)), least = Math.min(...away);
+    if (least > 250) continue;
+    if (jumps.some(c => Math.abs(c.s - end) < least)) nearer++;
+    const st = buildStage(sprintOf({ ...RIM, sprint: km / RIM.km })); assert.ok(jumps.every(c => Math.abs(c.s - st.finishS) > 100), `${km.toFixed(1)} km: the finish at ${st.finishS} m`);
+  }
+  assert.ok(nearer >= 5, `${nearer} lengths end nearer a jump than another straight`);
+});
+
+/** Drives a race and says how much of it was under 40 km/h, and how far the car flew off each jump. */
+function ride(def: StageDef, v: typeof MOON_ROVER, driver: ReturnType<typeof autopilot>) {
+  const st = generateStage(def, MOON.land), race = createRace(st, v, MOON, { aids: true, auto: true }), flights: number[] = [];
+  let slow = 0, ticks = 0, from = -1;
+  const { resets } = runRace(race, q => {
+    const c = race.car, up = c.wheel.every(w => !w.contact);
+    ticks++; if (c.speed < 40 / 3.6) slow++;
+    if (up && from < 0) from = c.s; else if (!up && from >= 0) { if (st.crests.some(k => !k.corner && Math.abs(k.s - from) < 30) && c.s - from > 10) flights.push(c.s - from); from = -1; }
+    return driver(q);
+  });
+  return { race, resets, slow: slow / ticks, flights };
+}
+test('every car that runs on the Moon drives it both ways, mostly over 40 km/h, and flies off each jump', () => {
+  const was = ride(EARTHS, setUpFor(ELECTRIC, MOON.gravity), autopilot(0.9));
+  assert.ok(was.slow > 0.9, `with Earth's numbers ${(was.slow * 100).toFixed(0)}% of it is under 40 km/h`);
+  for (const def of [RIM, otherWay(RIM)]) for (const v of [setUpFor(ELECTRIC, MOON.gravity), setUpFor(FAN_CAR, MOON.gravity), MOON_ROVER]) {
+    const r = ride(def, v, autopilot(0.9)), name = `${def.id} in the ${v.id}`;
+    assert.ok(r.race.result, name); assert.equal(r.resets, 0, name); assert.equal(r.race.car.damage, 0, name);
+    assert.ok(r.slow < 0.3, `${name}: ${(r.slow * 100).toFixed(0)}% of it under 40 km/h`);
+    assert.equal(r.flights.length, 5, `${name}: ${r.flights.map(x => x.toFixed(0))}`); assert.ok(r.flights.every(x => x > 20 && x < 50), `${name}: ${r.flights.map(x => x.toFixed(0))} m`);
+  }
+  const keys = ride(RIM, MOON_ROVER, keysDriver(0.85)); assert.ok(keys.race.result && keys.resets <= 2, `the driver with keys: ${keys.resets} resets`);
+});
+
+test('its corners are called before a car at the pace must brake for them, by a second at least', () => {
+  const v = setUpFor(ELECTRIC, MOON.gravity), st = generateStage(RIM, MOON.land), race = createRace(st, v, MOON, { aids: true, auto: true }), pace = race.pace.vref, calls = new Map<number, number>();
+  const drive = autopilot(1);
+  runRace(race, q => { for (const n of race.called) if (!calls.has(n.s)) calls.set(n.s, race.car.s); return drive(q); });
+  let braked = 0;
+  for (const n of race.notes) {
+    if (n.kind !== 'turn' || n.s < st.startS + 100) continue;
+    let b = Math.round(n.s / DS); const at = pace[b]!; while (b > 0 && pace[b - 1]! > pace[b]!) b--;
+    if (pace[b]! - at < 1) continue;      // the pace does not brake for it
+    let t = 0; for (let i = Math.round(calls.get(n.s)! / DS); i < b; i++) t += DS / pace[i]!;
+    braked++; assert.ok(t > 1, `${n.text} at ${n.s.toFixed(0)} m: ${t.toFixed(1)} s`);
+  }
+  assert.ok(braked >= 8, `${braked} corners braked for`);
 });

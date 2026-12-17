@@ -6,15 +6,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROAD_TILE, buildRoadMesh, buildTerrainMesh } from '../src/render/stage-mesh.ts';
 import { L } from '../src/render/theme.ts';
-import { COURSES, RIB, groundAt, gridH, type Ground } from '../src/sim/stage.ts';
+import { COURSES, LAND_STAGES, RIB, groundAt, gridH, type Ground } from '../src/sim/stage.ts';
+import { EARTH, MOON } from '../src/sim/environment.ts';
 import { GRID, generateStage } from '../src/sim/world.ts';
 
 const share = (a: number[], f: (x: number) => boolean): number => a.filter(f).length / a.length;
 const at = (a: number[], p: number): number => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))]!;
 
-for (const id of ['north-cut', 'ridge-road']) {
+for (const [id, ground, high] of [['north-cut', EARTH.land, 0.25], ['ridge-road', EARTH.land, 0.25], ['crater-rim', MOON.land, 0.28]] as const) {      // (the crater rim's road is the widest, to 10 m)
   test(`${id}: past the ribbon's edge the land is drawn at the ground's height, and inside it under the ribbon`, () => {
-    const st = generateStage(COURSES.find(c => c.id === id)!), g = st.grid, nx = g.nx, mesh = buildTerrainMesh(st).mesh;
+    const st = generateStage([...COURSES, ...LAND_STAGES].find(c => c.id === id)!, ground), g = st.grid, nx = g.nx, mesh = buildTerrainMesh(st).mesh;
     // the drawn height of each of the grid's points, from the mesh's vertices
     const f = new Float32Array(mesh.verts.buffer, mesh.verts.byteOffset, mesh.nv * 8), drawn = new Float64Array(nx * g.nz).fill(NaN);
     for (let i = 0; i < mesh.nv; i++) drawn[Math.round(f[i * 8]! / GRID) + Math.round(f[i * 8 + 2]! / GRID) * nx] = f[i * 8 + 1]!;
@@ -44,7 +45,7 @@ for (const id of ['north-cut', 'ridge-road']) {
       }
     }
     // until 2026-12-12: a median of 0.6 m and 0.99 m at the 95th percentile, on both
-    assert.ok(at(step, 0.5) < 0.1 && at(step, 0.95) < 0.25, `the step past the edge: median ${at(step, 0.5).toFixed(3)} m, 95th percentile ${at(step, 0.95).toFixed(3)} m`);
+    assert.ok(at(step, 0.5) < 0.1 && at(step, 0.95) < high, `the step past the edge: median ${at(step, 0.5).toFixed(3)} m, 95th percentile ${at(step, 0.95).toFixed(3)} m`);
     const through = share(over, p => p > 0.01);
     assert.ok(through < 0.01, `the land over the ribbon by more than 1 cm at ${(through * 100).toFixed(2)}% of its points`);
   });

@@ -233,7 +233,10 @@ function run(r: Race, input: Input, dt: number): void {
   r.time += dt;
   if (st.open !== undefined) { roam(r, st.open, dt); return; }
   // pacenotes: called earlier the faster the car goes, and as early as the driver asks
-  const notes = r.notes, lead = clamp(car.speed * 3.3 + 28, 45, 175) * r.callAt;
+  // (on a road laid for a low gravity, stage.ts: Laying, a car is nearly as fast as on Earth and brakes much longer, so
+  // the lead grows as its speed does against the speeds that the gravity allows: without it the Moon's corners were called
+  // 0.3 to 1 s before the braking for them, where Earth's are from 1.3 s before it)
+  const notes = r.notes, lead = clamp((st.def.laying ? car.speed / car.speedScale : car.speed) * 3.3 + 28, 45, 175) * r.callAt;
   while (r.noteI < notes.length && notes[r.noteI]!.s - car.s < lead) { const n = notes[r.noteI++]!; if (n.s1 > car.s) { r.called.push(n); r.events.push({ type: 'note', note: n }); } }
   while (r.called.length && (r.called[0]!.s + r.called[0]!.s1) / 2 < car.s) r.called.shift();
   // splits

@@ -51,7 +51,7 @@ export const RALLIES: readonly RallyDef[] = [
   // car that needs no oxygen runs them all
   { id: 'five-worlds', name: 'FIVE WORLDS', about: 'A stage on each world, from Earth\'s forest to a world of another star. Only a car that needs no air runs them all.', service: 30, loops: [
     [{ course: 'north-cut', world: 'earth', weather: 'rain' }, { course: 'crater-rim', world: 'moon', short: true }, { course: 'mill-race', world: 'mars', weather: 'dust' }],
-    // (the Moon's and Titan's stages are their sprints: at those worlds' speeds the whole stages take 12 and 13 minutes)
+    // (the Moon's and Titan's stages are their sprints: at those worlds' speeds the whole stages take 7 and 13 minutes)
     [{ course: 'dune-corridor', world: 'titan', short: true }, { course: 'ridge-road', world: 'lhs1140b' }],
   ] },
   // the domes: Earth's air under each world's gravity, so that every car runs, on four short courses
@@ -80,11 +80,13 @@ export const RALLIES: readonly RallyDef[] = [
 ];
 /** The portal tracks (portals.ts): one run and one clock over stages on different worlds, at speed from each to the
  *  next. They are chosen where a rally is (Choice.rally, ?rally=world-line) and fix their stages as one does. The courses,
- *  their order and how much of each is driven are chosen: each world's part takes about a minute and a half to two
- *  at the electric car's pace there, and the roads differ in their surface. */
+ *  their order and how much of each is driven are chosen: each world's part takes about a minute and three quarters
+ *  to two and a quarter at the electric car's pace there, and the roads differ in their surface. Earth's share also sets
+ *  where its portal stands: at the end of a straight, so that a car has the room to slow down for the Moon once the sign
+ *  says so (docs/notes/portals.md). */
 export const PORTAL_TRACKS: readonly RallyDef[] = [
   { id: 'world-line', name: 'WORLD LINE', about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
-    { course: 'north-cut', world: 'earth', share: 0.35 }, { course: 'crater-rim', world: 'moon', share: 0.2 }, { course: 'frost-line', world: 'mars', share: 0.3 },
+    { course: 'north-cut', world: 'earth', share: 0.52 }, { course: 'crater-rim', world: 'moon', share: 0.35 }, { course: 'frost-line', world: 'mars', share: 0.3 },
     { course: 'dune-corridor', world: 'titan', share: 0.2 }, { course: 'ridge-road', world: 'lhs1140b', share: 0.45 },
   ]] },
 ];

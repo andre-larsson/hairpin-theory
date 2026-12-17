@@ -51,7 +51,8 @@ import { AS_BUILT, CARS, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, WING_E, breath, pa
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
-/** The reference speeds of src/sim/pace.ts (buildPace, as it was on 2026-12-08: it does not follow a change there), with
+/** The reference speeds of src/sim/pace.ts (buildPace, as it was on 2026-12-08: it does not follow a change there, but for the speeds over the
+ *  crests of a road laid for its gravity), with
  *  the car's air in them: in a corner the downforce adds to the weight that the tyres grip with (v² κ = μ 0.86 (g + kD
  *  v²), kD = ½ ρ (clA + the wing's area × cl + the kit's floor's) / m); under the brakes it adds grip and the drag slows
  *  the car; under power it adds traction and the drag takes from the push (kX = ½ ρ (cdA + the wing's and the floor's
@@ -66,7 +67,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   const fl = vehicle.floor;
   const kD = 0.5 * rho * (vehicle.clA + (w ? w.area * w.cl : 0) + (fl ? fl.clA : 0)) / m;
   const kX = 0.5 * rho * (vehicle.cdA + (w ? w.area * (w.cd0 + w.cl * w.cl / (Math.PI * WING_E * w.aspect)) : 0) + (fl ? fl.cdA : 0)) / m;
-  const vmax = vehicle.paceTop, crest = Math.sqrt(g / CALIBRATION_GRAVITY), p = st.patch;
+  const vmax = vehicle.paceTop, crest = Math.sqrt(g / CALIBRATION_GRAVITY), over = crest * (st.def.laying?.over ?? 1), p = st.patch;
   let f: Float32Array | null = p ? Float32Array.from({ length: n }, (_, i) => lineGrip(p, i, mu, wet)) : null;
   const change = st.parts?.change;
   if (change) {
@@ -77,9 +78,9 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   }
   const F = (i: number): number => f ? f[i]! : 1;
   for (let i = 0; i < n; i++) { const k = Math.max(Math.abs(st.kap[i]!), 1e-4), a = mu * LATERAL * F(i), den = k - a * kD; v[i] = den > 0 ? Math.min(vmax, Math.sqrt(a * g / den)) : vmax; }
-  const jumps = st.crests.map(c => Math.min(v[Math.round(c.s / DS)]!, JUMP_SPEED * crest) > liftSpeed(c, g));
+  const jumps = st.crests.map(c => Math.min(v[Math.round(c.s / DS)]!, JUMP_SPEED * over) > liftSpeed(c, g));
   st.crests.forEach((c, k) => {
-    const i = Math.round(c.s / DS), most = jumps[k] ? JUMP_SPEED * crest : Math.min(CREST_SPEED * crest, liftSpeed(c, g));
+    const i = Math.round(c.s / DS), most = jumps[k] ? JUMP_SPEED * over : Math.min(CREST_SPEED * over, liftSpeed(c, g));
     for (let j = i - 12; j <= i + 4; j++) if (j >= 0 && j < n) v[j] = Math.min(v[j]!, most);
   });
   if (st.parts) for (const d of st.parts.dips) {
