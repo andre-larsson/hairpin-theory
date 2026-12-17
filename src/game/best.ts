@@ -100,7 +100,11 @@ export interface BestTimes {
 // lighter and 0.4% to 3.1% quicker, on LHS 1140 b 360 kg heavier and 1.5% slower (the fan car 5.8%); the cars made
 // for one world keep their mass, with their packs sized alike, and drive as before to 0.05%. On Earth as built, the
 // same to the last bit. A run with other motors is kept under a key of its own (choice.ts: carKey).
-export const BEST_VERSION = 'v36';
+// v37: the fan car weighs 27.8 kg more than the electric car, its fans, their motors and the skirts, with their moments
+// of inertia, and is built for that weight (2026-12-17, as the user asked: vehicle.ts, FAN_PARTS): it is 0.4% to 0.6%
+// slower on Earth, Titan and LHS 1140 b, 0.2% on Mars and the same to 0.04% on the Moon (the median). No other car
+// drives otherwise.
+export const BEST_VERSION = 'v37';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

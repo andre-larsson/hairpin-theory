@@ -167,8 +167,8 @@ and its downforce did not fall at low speed; the Brabham BT46B's one fan was dri
 No page gives a fan's power.
 
 The model (`Fan`, `fanPress`, `fanPower`). The fans press with `force` at the centre of mass, whatever the speed, by
-the share of the wheels on the ground (skirts seal only there): the Spéirling's 2,000 kg, which on the electric car's
-1350 kg is 1.48 times its weight on Earth, within the 2J's. In other air: at full speed a fan makes a pressure that goes
+the share of the wheels on the ground (skirts seal only there): the Spéirling's 2,000 kg, which on the fan car's
+1378 kg is 1.45 times its weight on Earth, within the 2J's. In other air: at full speed a fan makes a pressure that goes
 with the air's density, and draws a power that does too (a fan's law, from memory), so in thinner air they press with
 `most` ρ / 1.2; in thicker air they reach their power first, and since the air they move leaks in under the skirts at
 √(2 Δp / ρ), the power Q Δp goes as Δp^1.5 / √ρ and the pressure at full power as ρ^⅓. Their power is chosen from
@@ -179,12 +179,14 @@ same share of the car's weight under the other gravity: so set up, the fan car p
 weight that it does on Earth, on Titan (where the air would allow far more), under every dome and on LHS 1140 b; on
 Mars its fans at full speed press with a sixtieth of Earth's force, 327 N against its 5 kN of weight; on the Moon they
 do nothing and draw nothing. Built for Earth's gravity on another world (the setup's "Built for"), they press with
-Earth's force there, as the air allows. With its fans pressing, the car carries about 2.5 times its weight, so it is
-the electric car made by `setUpFor` for a gravity 2.48 times Earth's, but for its motors and its speeds (chosen): its
-springs and anti-roll bars 2.48 times as stiff, its dampers √2.48, its brakes and its differentials' most 2.48 times as
-strong and their locking √2.48, its tyres rated for that load and their heat's window as wide; its springs are as long
-as rests it at its ride height with the fans at their force (`makeCar`), so in thin air, and on the Moon, it stands
-higher. The fans, their motors and the skirts, some 30 kg (chosen), are left out. The pace knows the fans: the gravity
+Earth's force there, as the air allows. With its fans pressing, the car carries 2.5 times the electric car's weight,
+so it is the electric car made by `setUpFor` for a gravity 2.50 times Earth's, but for its motors and its speeds
+(chosen): its springs and anti-roll bars 2.50 times as stiff, its dampers √2.50 and by the square root of its mass
+over the electric car's, its brakes and its differentials' most 2.50 times as strong and their locking √2.50, its
+tyres rated for that load and their heat's window as wide; its springs are as long as rests it at its ride height
+with the fans at their force (`makeCar`), so in thin air, and on the Moon, it stands higher. Until 2026-12-17 the fans,
+their motors and the skirts were left out, and it weighed what the electric car does (see The fan car's mass, below).
+The pace knows the fans: the gravity
 in its corners, its brakes and its traction is g + F / m. So do the numbers that a car takes from its world's gravity
 (`makeCar`): the speeds at which the aids, the steering's rate and the drivers do what they do on Earth (`speedScale`),
 the lock (`lockAcc`), and the share of the brake that the anti-lock keeps (`brakeRelease`, by the load over the load
@@ -210,6 +212,30 @@ the Moon; and the speed scale, the lock and the brakes' release by g + F / m on 
 the fans pressing in the air, a pace that knows them not, or the speed scale by g alone, a test failed. Not done: the
 skirts do not leak more over rough ground. Since 2026-12-15 the fans are heard, have a button and a force in the setup
 (below).
+
+### The fan car's mass (2026-12-17)
+
+As the user asked ("electric and fan car has the exact same weight, shouldnt they be slightly different?"): the fan
+car carries 27.8 kg that the electric car does not (`FAN_PARTS`, `FAN_MASS`, `FAN_INERTIA` in `vehicle.ts`), 1378 kg
+in all, 1396 kg with the aero kit. Two searches, of the Spéirling's and the Chaparral 2J's fans, gave no figure for a
+fan car's fans. The fans' two motors with their inverters are by `MOTOR_KG`'s rule, 25 kW at 2.3 kW/kg, 10.8 kg; the
+rest is chosen: the two rotors 0.55 m across with their hubs 2 kg each, the ducts and the frame that holds them on
+the tail 6 kg, the skirts and their runners 1 kg a metre along the 7 m that the leak counts. The motors, the rotors
+and the ducts sit at the fans' middles as `car-body.ts` draws them, 1.95 m behind the centre of mass and 0.15 m above
+it, so they add 4.7% to the moment in pitch and 4.6% in yaw; the skirts are two rods along the sills. Where they move
+the centre of mass (2.9 cm back) and how far the springs settle is left out, as a spare wheel's is. What is sized for
+the load is sized for the heavier car with the fans (above), and the dampers by its mass too, as `withDrive` has
+them. What the stronger brakes, springs and tyres weigh more than the electric car's is left out. Its motors and
+battery in the setup (`withDrive`) start from its mass, so on every world it weighs 27.8 kg more than the electric car.
+
+Measured with `tools/drive.ts`, every course of each world, the autopilot at 0.9 and the driver with keys at 0.85,
+against the car before (the median): 0.58% slower on Earth and on Titan, 0.37% on LHS 1140 b, 0.21% on Mars and 0.04%
+to nothing on the Moon, where on its airless courses the fans press nothing. The electric car is unchanged. The driver
+with keys was put back on the road twice on Mars's MILL RACE where it had been none; at 0.83 to 0.87 of the pace it
+was put back 6 times there in five runs before and 6 after, so that is its noise. `test/fan.test.ts` holds the parts
+summed again, the moments over 2000 points on each skirt, and the brakes, springs and dampers against the electric
+car's for the load; it failed with the fans 0.1 m further back, the ducts 0.5 kg heavier and the dampers not made for
+the mass. `BEST_VERSION` v37. The reference is unchanged.
 
 ### The fans' button, their speed and their force in the setup (2026-12-15)
 

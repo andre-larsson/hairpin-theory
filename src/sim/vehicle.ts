@@ -477,6 +477,15 @@ export const FRONT_DRIVE: CombustionVehicle = {
  *  nothing at −15 °C (charging cold cells plates their lithium); above 45 °C it is held back, to nothing at 60 °C. */
 export const PACK: BatteryHeat = Object.freeze<BatteryHeat>({ cap: 250e3, hA: 6, still: 2, eA: 0.2, loss: 0.03, heater: 5000, hold: [263, 313], give: [223, 283], take: [258, 288], hot: 318, limit: 333 });
 
+/** What a motor with its inverter weighs, kg for each W of its most power. Looked up, through a search's summary of
+ *  2026-12-17: production motors of 2004 to 2017 gave 1.1 to 3 kW/kg at their peak (the BMW i3's 3), and their
+ *  inverters 3.8 to 14.1 kW/kg (a review's table in a report of the US Department of Energy, OSTI). Chosen from those: a
+ *  motor of 3 kW/kg with an inverter of 10 kW/kg, 2.3 kW/kg together: the electric car's 220 kW weigh 96 kg. */
+export const MOTOR_KG = 1 / 3000 + 1 / 10000;
+/** What a battery's pack weighs, kg for each J it holds: 160 Wh/kg, as PACK has it. Looked up, through a search's
+ *  summary of 2026-12-17: road cars' packs hold 130 to 170 Wh/kg (the median of a database of packs, BatteryDesign,
+ *  about 167 Wh/kg in 2024; the IEA's outlook of 2025). The electric car's 40 kWh weigh 250 kg. */
+export const PACK_KG = 1 / (160 * 3600);
 /** An electric rally car with a motor on each axle, 95 kW in front and 125 kW at the back, about the power of the four-wheel-drive car. Its battery makes it
  *  heavier than the others and puts its weight low and in the middle. It needs no air, so it can be driven on any world. */
 export const ELECTRIC: ElectricVehicle = {
@@ -591,19 +600,52 @@ export const FAN: Fan = {
   floor: 3, leak: 0.6 * 0.005 * 7, ducts: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08),
 };
 
-/** Of the electric car's weight under its gravity, what it carries with the fans pressing too: about 2.5 times. */
-const FAN_LOAD = 1 + FAN.most / (ELECTRIC.mass * ELECTRIC.setupGravity);
-/** The electric car made, as setUpFor makes a car for a heavier gravity, for its weight and the fans' force together. */
+/** What the fan car carries that the electric car does not, kg (since 2026-12-17, as the user asked: until then it was
+ *  left out, and the two cars weighed the same). No figure was found for a fan car's fans (two searches, of the
+ *  Spéirling's and the Chaparral 2J's, gave none). The fans' two motors with their inverters by MOTOR_KG's rule, 25 kW
+ *  at 2.3 kW/kg, 10.8 kg; the rest chosen: the two rotors 0.55 m across with their hubs 2 kg each, the ducts and the
+ *  frame that holds them on the tail 6 kg, the skirts and their runners 1 kg a metre along the 7 m that the leak
+ *  counts (FAN). Where they are, from the electric car's centre of mass (the fans as render/car-body.ts draws them): the
+ *  motors, the rotors and the ducts at the two fans' middles, 0.375 m either side, 0.15 m above it and 1.95 m behind
+ *  it (0.69 m behind the rear axle); the skirts as two rods 3.5 m long along the sills, 0.79 m either side and 0.3 m
+ *  below it. 27.8 kg in all. */
+export const FAN_PARTS = { motors: FAN.power * MOTOR_KG, rotors: 4, ducts: 6, skirts: 7, x: 0.375, up: 0.15, behind: 1.95, side: 0.79, low: 0.3, length: 3.5 } as const;
+/** The fans' and the skirts' mass, kg. */
+export const FAN_MASS = FAN_PARTS.motors + FAN_PARTS.rotors + FAN_PARTS.ducts + FAN_PARTS.skirts;
+/** What they add to the moments of inertia (pitch, yaw, roll, as Body.I): the parts on the tail as masses at the fans'
+ *  middles, and the skirts as rods. On the tail, they add 4.7% in pitch and 4.6% in yaw to the electric car's. Where
+ *  they move the centre of mass, 2.9 cm back, and how far the springs settle under them, is left out, as a spare
+ *  wheel's is (withSpares). */
+export const FAN_INERTIA: Vec3 = ((): Vec3 => {
+  const k = FAN_PARTS, tail = k.motors + k.rotors + k.ducts, rod = k.length * k.length / 12;
+  return [
+    tail * (k.up * k.up + k.behind * k.behind) + k.skirts * (k.low * k.low + rod),
+    tail * (k.x * k.x + k.behind * k.behind) + k.skirts * (k.side * k.side + rod),
+    tail * (k.x * k.x + k.up * k.up) + k.skirts * (k.side * k.side + k.low * k.low),
+  ];
+})();
+/** The fan car's mass, kg: the electric car's and the fans'. */
+const FAN_CAR_MASS = ELECTRIC.mass + FAN_MASS;
+/** Of the electric car's weight under its gravity, what the fan car carries with the fans pressing too: its own
+ *  weight and the fans' force, about 2.5 times. */
+const FAN_LOAD = (FAN_CAR_MASS * ELECTRIC.setupGravity + FAN.most) / (ELECTRIC.mass * ELECTRIC.setupGravity);
+/** The electric car made, as setUpFor makes a car for a heavier gravity, for the fan car's weight and the fans' force
+ *  together. */
 const LOADED = setUpFor(ELECTRIC, ELECTRIC.setupGravity * FAN_LOAD);
-/** The fan car: the electric car with the fans and skirts, and what holds it up and stops it made for its weight and
- *  the fans' force together, as setUpFor makes a car for a heavier gravity (chosen): its springs and anti-roll bars
- *  FAN_LOAD times as stiff and its dampers √FAN_LOAD, its brakes and its differentials' most FAN_LOAD times as strong
- *  and their locking √FAN_LOAD, its tyres rated for that load and their heat's window as wide. Its motors, its speeds
- *  and the pace's power stay the electric car's. The fans, their motors and the skirts, some 30 kg (chosen), are left
- *  out (the aero kit's mass, which was left out with them, is in since 2026-12-17: KIT_PARTS). */
+/** The dampers by the square root of the mass too, as withDrive has them, so that a bounce dies as quickly in the
+ *  heavier car on springs FAN_LOAD times as stiff. */
+const FAN_DAMP = Math.sqrt(FAN_CAR_MASS / ELECTRIC.mass);
+/** The fan car: the electric car with the fans and skirts and their mass (FAN_PARTS), and what holds it up and stops
+ *  it made for its weight and the fans' force together, as setUpFor makes a car for a heavier gravity (chosen): its
+ *  springs and anti-roll bars FAN_LOAD times as stiff and its dampers √FAN_LOAD and FAN_DAMP times, its brakes and its
+ *  differentials' most FAN_LOAD times as strong and their locking √FAN_LOAD, its tyres rated for that load and their
+ *  heat's window as wide. Its motors, its speeds and the pace's power stay the electric car's. What the stronger
+ *  brakes, springs and tyres weigh more than the electric car's is left out. */
 export const FAN_CAR: ElectricVehicle = {
   ...ELECTRIC, id: 'fan', name: 'Fan car', fan: FAN,
-  setups: LOADED.setups, brakeF: LOADED.brakeF, brakeR: LOADED.brakeR, handbrake: LOADED.handbrake,
+  mass: FAN_CAR_MASS, I: [ELECTRIC.I[0] + FAN_INERTIA[0], ELECTRIC.I[1] + FAN_INERTIA[1], ELECTRIC.I[2] + FAN_INERTIA[2]],
+  setups: Object.fromEntries((Object.entries(LOADED.setups) as [Surface, Setup][]).map(([surface, su]) => [surface, { ...su, cb: su.cb * FAN_DAMP, cr: su.cr * FAN_DAMP }])) as Record<Surface, Setup>,
+  brakeF: LOADED.brakeF, brakeR: LOADED.brakeR, handbrake: LOADED.handbrake,
   diffF: LOADED.diffF, diffFMax: LOADED.diffFMax, diffR: LOADED.diffR, diffRMax: LOADED.diffRMax,
   tyres: LOADED.tyres, ...(LOADED.tyreHeat ? { tyreHeat: LOADED.tyreHeat } : {}),
 };
@@ -880,16 +922,8 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
 }
 
 // ---- the motors and the battery as one setting (since 2026-12-17, as the user asked) ----
+// (What a motor and a pack weigh, MOTOR_KG and PACK_KG, are by the electric car, as the fan car's fans read MOTOR_KG.)
 
-/** What a motor with its inverter weighs, kg for each W of its most power. Looked up, through a search's summary of
- *  2026-12-17: production motors of 2004 to 2017 gave 1.1 to 3 kW/kg at their peak (the BMW i3's 3), and their
- *  inverters 3.8 to 14.1 kW/kg (a review's table in a report of the US Department of Energy, OSTI). Chosen from those: a
- *  motor of 3 kW/kg with an inverter of 10 kW/kg, 2.3 kW/kg together: the electric car's 220 kW weigh 96 kg. */
-export const MOTOR_KG = 1 / 3000 + 1 / 10000;
-/** What a battery's pack weighs, kg for each J it holds: 160 Wh/kg, as PACK has it. Looked up, through a search's
- *  summary of 2026-12-17: road cars' packs hold 130 to 170 Wh/kg (the median of a database of packs, BatteryDesign,
- *  about 167 Wh/kg in 2024; the IEA's outlook of 2025). The electric car's 40 kWh weigh 250 kg. */
-export const PACK_KG = 1 / (160 * 3600);
 /** The steps of the motors and the battery (the setup's "Motors and battery"), as a share of the power that the car has
  *  for the world as it is built: each step doubles both (chosen). */
 export const DRIVE_STEPS: readonly number[] = [0.25, 0.5, 1, 2, 4];

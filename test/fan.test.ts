@@ -7,7 +7,7 @@ import { EARTH, MARS, MOON, TITAN, underDome, type Environment } from '../src/si
 import { brakeTo, buildPace, kitAir } from '../src/sim/pace.ts';
 import { carFans, carryCar, makeCar, setFans, type Car } from '../src/sim/physics.ts';
 import { COURSES, DOME_STAGES, DS, type Road } from '../src/sim/stage.ts';
-import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_LEVELS, FAN_SPOOL, fanFlow, fanJet, fanPower, fanPress, fanReach, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
+import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_MASS, FAN_LEVELS, FAN_SPOOL, fanFlow, fanJet, fanPower, fanPress, fanReach, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { FIRST_CHOICE, choiceOf, fansIn, fansMost, paramsOf, resolve } from '../src/game/choice.ts';
 import { createRace, raceFans, raceStep } from '../src/game/race.ts';
@@ -46,6 +46,30 @@ test('the fans: the Spéirling\'s 2,000 kg in Earth\'s air; in thinner air a fan
   within(fanPress(titan.fan!, TITAN.airDensity) / (titan.mass * TITAN.gravity), FAN.most / (FAN_CAR.mass * 9.81), 1e-12, 'on Titan');
   within(fanPress(mars.fan!, MARS.airDensity), FAN.most * MARS.airDensity / 1.2, 1e-12, 'on Mars, at full speed and far less');
   within(fanPress(mars.fan!, underDome(MARS).airDensity) / (mars.mass * MARS.gravity), FAN.most / (FAN_CAR.mass * 9.81), 1e-12, 'under its dome');
+});
+
+test('the fan car weighs what the electric car does with the fans, their motors and the skirts, and is built for that weight with the fans\' force', () => {
+  // the parts written out again (vehicle.ts: FAN_PARTS): the fans' motors, 25 kW at 3 kW/kg with inverters at 10 kW/kg;
+  // two rotors of 2 kg; the ducts 6 kg; 7 m of skirt at 1 kg a metre. The motors, the rotors and the ducts at the two
+  // fans' middles (each half), 0.375 m either side, 0.15 m above the centre of mass and 1.95 m behind it; the skirts as
+  // two rods 3.5 m long, 0.79 m either side and 0.3 m below it, summed over 2000 points each
+  const motors = 25000 / 3000 + 25000 / 10000, tail = motors + 2 * 2 + 6, skirts = 7 * 1;
+  within(FAN_MASS, tail + skirts, 1e-12, 'the parts');
+  within(FAN_CAR.mass, 1350 + 27.83, 1e-4, 'the car');
+  const pts: [number, number, number, number][] = [[tail / 2, -0.375, 0.15, 1.95], [tail / 2, 0.375, 0.15, 1.95]], n = 2000;
+  for (const x of [-0.79, 0.79]) for (let i = 0; i < n; i++) pts.push([skirts / 2 / n, x, -0.3, ((i + 0.5) / n - 0.5) * 3.5]);
+  let pitch = 0, yaw = 0, roll = 0;
+  for (const [m, x, y, z] of pts) { pitch += m * (y * y + z * z); yaw += m * (x * x + z * z); roll += m * (x * x + y * y); }
+  [pitch, yaw, roll].forEach((add, k) => within(FAN_CAR.I[k]! - ELECTRIC.I[k]!, add, 1e-5, `moment ${k}`));
+  // built for its weight and the fans' force: the brakes and the springs as much stronger than the electric car's as the
+  // load is greater, and the dampers so that a bounce dies as it does in the electric car, c / √(k m) as the electric's
+  const g = 9.81, r = (FAN_CAR.mass * g + FAN.most) / (ELECTRIC.mass * g);
+  within(FAN_CAR.brakeF / ELECTRIC.brakeF, r, 1e-12, 'the front brakes');
+  for (const surface of ['gravel', 'snow', 'tarmac'] as const) {
+    const f = FAN_CAR.setups[surface], e = ELECTRIC.setups[surface];
+    within(f.kf / e.kf, r, 1e-12, surface + ': the springs');
+    within(f.cb / Math.sqrt(f.kf * FAN_CAR.mass), e.cb / Math.sqrt(e.kf * ELECTRIC.mass), 1e-12, surface + ': the dampers');
+  }
 });
 
 /** The fan car standing on the pad for four seconds, with the electric car beside it: their wheels' loads and charge. */

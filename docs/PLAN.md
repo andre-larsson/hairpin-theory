@@ -73,7 +73,8 @@ until the user asks for more.
     they pressed 2.7 (with 2.7, the fan car there was 6.1% quicker than before, with 2.1, 3.1%).
   - The cars made for one world keep their chosen masses: the Titan rover's 1350 kg is now 300 kg more than the
     electric car's there, and the two are within 0.2%. The high-gravity car keeps its 60 kWh (the rule would give 79).
-  - The fan car's fans and their motors, some 30 kg, are still left out of its mass.
+  - The fan car's fans, their motors and the skirts are in its mass since 2026-12-17, 27.8 kg, as the user asked
+    (`driving.md`, The fan car's mass); where they move its centre of mass, 2.9 cm back, is left out.
 - Chosen without the user on 2026-12-15, in the cars' look (`docs/notes/cars-and-worlds.md`): what kind of car each is
   drawn as, its second colours, the Moon rover open with its crew in suits, and the fan car's card from behind.
 - Chosen without the user on 2026-12-15, in the portal track (`docs/notes/portals.md`): its name, WORLD LINE; the courses,
