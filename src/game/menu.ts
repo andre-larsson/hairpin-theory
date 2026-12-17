@@ -32,7 +32,7 @@
 import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, SPRINT, STAGES, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
-import { FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, limitSpeed, setUpFor, withBuild, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, limitSpeed, setUpFor, withBuild, withDrive, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
@@ -60,7 +60,7 @@ export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 export type MenuAct = 'none' | 'drive' | 'resume' | 'back' | 'lesson' | 'restart' | 'replay';
 
 /** The driver's own rear wing and setup, kept while a preset is chosen, so that it can be chosen again. */
-export type OwnSetup = Pick<Choice, 'wing' | keyof Tune | 'antilag' | 'fans'>;
+export type OwnSetup = Pick<Choice, 'wing' | keyof Tune | 'antilag' | 'fans' | 'drive'>;
 /** The world of the driver's own: the world it is based on, and its gravity, air and temperature as the choice has them. */
 export type Custom = Pick<Choice, 'world' | 'gravity' | 'air' | 'temperature'>;
 /** The stage of a time trial, kept while a rally or the stage of the day is chosen. */
@@ -214,7 +214,7 @@ const placeOf = (r: Run): string => r.world === r.home ? the(r.home) : 'this wor
 const changed = (c: Custom): boolean => !!c.gravity || !!c.temperature || c.air !== 1 && (WORLDS.find(w => w.id === c.world) ?? EARTH).airDensity > 0;
 const customOf = (c: Choice): Custom => ({ world: c.world, gravity: c.gravity, air: c.air, temperature: c.temperature });
 const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.track, reverse: c.reverse });
-const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing, antilag: c.antilag, fans: c.fans });
+const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing, antilag: c.antilag, fans: c.fans, drive: c.drive });
 const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.own, custom: s.custom, trial: s.trial });
 const rallyOf = (c: Choice): RallyDef | undefined => EVENTS.find(x => x.id === c.rally);
 const firstOf = (x: RallyDef): number => firstCourse(x);
@@ -264,11 +264,11 @@ const kmOf = (c: Choice, x: RallyDef): number => Math.round(rallyRuns(c, x).flat
 function powerOf(v: Vehicle): number {
   return v.powertrain === 'electric' ? (v.front?.power ?? 0) + (v.rear?.power ?? 0) : Math.max(...v.torque.map(([rpm, nm]) => nm * rpm * Math.PI / 30));
 }
-/** A car as it runs in a choice's world: in the driver's build, and set up for the gravity if the choice says so; its
- *  aero kit as built. */
+/** A car as it runs in a choice's world: in the driver's build, and set up for the gravity if the choice says so, with
+ *  the motors and the battery for it (stock: the setup's own are the setup's); its aero kit as built. */
 function carHere(c: Choice, r: Run, v: Vehicle): Vehicle {
   const built = withBuild(v, { mass: c.mass, power: c.power, grip: c.grip });
-  return withKit(c.setUp ? setUpFor(built, r.env.gravity) : built, KIT_BUILT);
+  return withKit(c.setUp ? setUpFor(withDrive(built, 1, r.env.gravity), r.env.gravity) : built, KIT_BUILT);
 }
 
 /** One line for each world, of what driving there is like, from what environment.ts says of it. */
@@ -339,7 +339,7 @@ const withChoice = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice
 const ownSetup = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice: c, preset: 'own', own: ownOf(c) });
 function withPreset(s: MenuState, p: Preset): MenuState {
   if (p === 'recommended') return settle({ ...s, preset: p });
-  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1 } });
+  if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1 } });
   return settle({ ...s, preset: p, choice: { ...s.choice, ...(s.own ?? ownOf(s.choice)) } });
 }
 
@@ -637,8 +637,8 @@ const presetName = (p: Preset, r: Run, rally = false): string => p === 'recommen
 /** The presets that the setup row steps through: your own only while there is one that is neither of the others. */
 function presets(s: MenuState): Preset[] {
   const rec = recommendedChoice(s.choice), own = s.preset === 'own' ? ownOf(s.choice) : s.own;
-  const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]) && a.antilag === b.antilag && a.fans === b.fans;
-  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1 });
+  const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]) && a.antilag === b.antilag && a.fans === b.fans && a.drive === b.drive;
+  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1 });
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
@@ -959,9 +959,44 @@ function setupLines(s: MenuState): Line[] {
       id: 'antilag', label: 'Anti-lag', value: c.antilag ? 'On' : 'Off', group: 'Engine', gauge: { steps: 2, at: c.antilag ? 1 : 0, built: 1 }, enter: done, note: ANTILAG_NOTE,
       step: d => d > 0 === c.antilag ? null : ownSetup(s, { ...c, antilag: !c.antilag }),
     })] : []),
+    // an electric car's motors and battery (vehicle.ts: withDrive), since 2026-12-17 as the user asked
+    ...(r.vehicle.powertrain === 'electric' && r.vehicle.battery ? [motorsLine(s, r, done)] : []),
     // a fan car's fans' force (vehicle.ts: withFans), since 2026-12-15 as the user asked
     ...(r.base.fan ? [fansLine(s, r, done)] : []),
     line({ id: 'done', label: 'Done', action: true, enter: done }),
+  ];
+}
+/** Under the setup's title, the car and what it weighs as set up: its build, the gravity's setup, the motors and the
+ *  battery, the aero kit and the fans (since 2026-12-17, as the user asked). */
+function weighs(c: Choice): string {
+  const r = resolve(c);
+  return `${r.base.name} · ${Math.round(r.vehicle.mass)} kg`;
+}
+const MOTORS_WHY = 'The motors and the battery together: more power needs a bigger pack, and both weigh. Each step doubles the power and makes the pack 1.4 times as big. Stock is sized for the gravity here. More power pays most in thick air, as on Titan; elsewhere the tyres can use little more of it, and the weight costs grip.';
+/** An electric car's motors' power and its pack's energy: "11 kW · 5.5 kWh". */
+const motorsName = (v: Vehicle): string => v.powertrain === 'electric' && v.battery ? `${n3(((v.front?.power ?? 0) + (v.rear?.power ?? 0)) / 1000)} kW · ${n3(v.battery.capacity / 3.6e6)} kWh` : '';
+/** The setup's row of the motors and the battery: its steps (DRIVE_STEPS), each named by what it is here. */
+function motorsLine(s: MenuState, r: Run, done: () => MenuResult): Line {
+  const c = s.choice, at = DRIVE_STEPS.indexOf(c.drive);
+  return line({
+    id: 'motors', label: 'Motors', value: motorsName(r.vehicle), group: 'Power', enter: done, note: MOTORS_WHY,
+    gauge: { steps: DRIVE_STEPS.length, at, built: DRIVE_STEPS.indexOf(1) },
+    // from a share between the steps (an address's ?drive=1.5), to the step past it that way
+    step: d => {
+      const i = at >= 0 ? at + d : d > 0 ? DRIVE_STEPS.findIndex(x => x > c.drive) : DRIVE_STEPS.findLastIndex(x => x < c.drive);
+      return i < 0 || i >= DRIVE_STEPS.length ? null : ownSetup(s, { ...c, drive: DRIVE_STEPS[i]! });
+    },
+  });
+}
+/** What the motors and the battery are as the choice has them: for the row's card. */
+function motorsFacts(r: Run): Fact[] {
+  const v = r.vehicle;
+  if (v.powertrain !== 'electric' || !v.battery) return [];
+  const motors = [v.front, v.rear].flatMap(m => m ? [m] : []), power = motors.reduce((p, m) => p + m.power, 0), drawn = motors.reduce((p, m) => p + m.power / m.efficiency, 0);
+  return [
+    { label: 'Motors', value: `${n3(power / 1000)} kW` },
+    { label: 'Battery', value: `${n3(v.battery.capacity / 3.6e6)} kWh, flat out for ${Math.round(v.battery.capacity / drawn / 60)} min` },
+    { label: 'Car', value: `${Math.round(v.mass)} kg, ${Math.round(power / v.mass)} W/kg` },
   ];
 }
 const FANS_WHY = 'How hard the fans press the car down, at any speed. The car is built for it: its springs, brakes and tyres. More grips more and draws more from the battery. While driving, a button sets the fans to all of it, off or half.';
@@ -997,7 +1032,7 @@ function fansFacts(c: Choice, r: Run): Fact[] {
  *  springs press in under the weight here. */
 function setUpTable(c: Choice, r: Run): Card['table'] {
   const g = r.env.gravity, built = withBuild(r.base, buildOf(c)), surface = r.onLand.surface;
-  const cars = [withTune(built, tuneOf(c)), withTune(setUpFor(built, g), tuneOf(c))];
+  const cars = [withTune(withKit(withDrive(built, c.drive, built.setupGravity), c.wing), tuneOf(c)), withTune(withKit(setUpFor(withDrive(built, c.drive, g), g), c.wing), tuneOf(c))];
   const rests = (v: Vehicle): number => {
     const su = v.setups[surface], L = v.a + v.b, k = (v.setupGravity - g) * v.mass / 2 / L;
     return su.cgH + (v.b * k * v.b / su.kf + v.a * k * v.a / su.kr) / L;
@@ -1014,6 +1049,8 @@ function setUpTable(c: Choice, r: Run): Card['table'] {
     row('Brakes, front', v => `${n2(v.brakeF)} N·m`),
     row('Differentials', v => `${n2(coupling(v))} N·m`),
     row('Power', v => `${Math.round(powerOf(v) / 1000)} kW`),
+    ...(built.powertrain === 'electric' && built.battery ? [row('Battery', v => v.powertrain === 'electric' && v.battery ? `${n3(v.battery.capacity / 3.6e6)} kWh` : '')] : []),
+    row('Mass', v => `${Math.round(v.mass)} kg`),
     row('Geared for', v => `${Math.round(limitSpeed(v) * 3.6)} km/h`),
     row('Tyres made for', v => `${n2(v.tyres[surface].load / 1000)} kN`),
   ];
@@ -1025,7 +1062,8 @@ function setupCard(s: MenuState, l: Line): Card {
   const k = l.id === 'wing' ? 'wing' : l.id.startsWith('tune:') ? l.id.slice(5) as keyof Tune : null;
   // the preset's row: what is recommended here, each with its reason; each setting's row: what is recommended for it,
   // with its reason while the preset is the recommendation
-  if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: ([...(r.base.bare ? [] : ['wing'] as const), ...TUNE_KEYS, ...(r.base.fan ? ['fans'] as const : [])] as const).map(q => rec.why[q] ?? '') };
+  if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: ([...(r.base.bare ? [] : ['wing'] as const), ...TUNE_KEYS, ...(rec.why.drive ? ['drive'] as const : []), ...(r.base.fan ? ['fans'] as const : [])] as const).map(q => rec.why[q] ?? '') };
+  if (l.id === 'motors') return { ...card, facts: [...motorsFacts(r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: 'Stock' }])], lines: s.preset === 'recommended' && rec.why.drive ? [rec.why.drive] : [] };
   if (l.id === 'fans') return { ...card, facts: [...fansFacts(c, r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: fansName(rec.fans) }])], lines: s.preset === 'recommended' && rec.why.fans ? [rec.why.fans] : [] };
   if (k && s.preset === 'recommended') return { ...card, lines: [rec.why[k]] };
   if (k) return { ...card, facts: [{ label: 'Recommended', value: k === 'wing' ? WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%` : recName(k) }] };
@@ -1273,7 +1311,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   const brief = s.screen === 'lesson' ? briefOf(s) : null;
   const title = judged ? (judged.passed ? 'Passed' : 'Not yet') : f ? f.clock(f.time) : s.screen === 'hub' ? eventName(s.choice).split(' · ')[0]! : brief ? brief.name : TITLES[s.screen];
   return {
-    id: s.screen, title, sub: s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `${SCHOOL_GROUPS.find(g => g.id === groupOf(brief))!.name} · lesson ${lessonsIn(groupOf(brief)).indexOf(brief) + 1} of ${lessonsIn(groupOf(brief)).length}` : '', rows, focus, tiles: tiled(s), card,
+    id: s.screen, title, sub: s.screen === 'setup' ? weighs(s.choice) : s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `${SCHOOL_GROUPS.find(g => g.id === groupOf(brief))!.name} · lesson ${lessonsIn(groupOf(brief)).indexOf(brief) + 1} of ${lessonsIn(groupOf(brief)).length}` : '', rows, focus, tiles: tiled(s), card,
     chart: s.screen === 'map' ? { focus: l.id, chosen: changed(s.choice) ? CUSTOM : s.choice.world, custom: customText(s.custom) } : null,
     footer: s.screen === 'home' ? l.note : FOOTED.includes(s.screen) ? choiceLine(s.choice) : '', keys: keysOf(s, ctx), back: s.opened.length > 0 || ctx.running && (s.screen === 'home' || s.screen === 'pause') || s.screen === 'result',
     // a rally's path, on the pause, as the rally under way has it (what is driven has its stages on its card)

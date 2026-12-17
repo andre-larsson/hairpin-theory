@@ -17,7 +17,7 @@
 
 import type { Environment } from '../sim/environment.ts';
 import type { Surface } from '../sim/stage.ts';
-import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withKit, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withKit, type ElectricVehicle, type Tune, type Vehicle } from '../sim/vehicle.ts';
 
 export interface Recommended {
   /** The aero kit's setting (choice.ts: Choice.wing): as built, KIT_BUILT, everywhere. */
@@ -30,8 +30,12 @@ export interface Recommended {
   /** A fan car's fans' force (choice.ts: Choice.fans): as built, 1, everywhere (chosen on 2026-12-15, when the user asked
    *  for the setting: see docs/notes/menu-recommend.md). Nothing for a car with no fans. */
   fans: number;
-  /** Why, for each: one line; for the fans' force, only for a car with fans. */
-  why: Record<'wing' | keyof Tune, string> & { fans?: string };
+  /** An electric car's motors and battery (choice.ts: Choice.drive): as built for the gravity, 1, everywhere (chosen on
+   *  2026-12-17, when the user asked for the setting: see docs/notes/menu-recommend.md). */
+  drive: number;
+  /** Why, for each: one line; for the fans' force, only for a car with fans; for the motors and battery, only for an
+   *  electric car. */
+  why: Record<'wing' | keyof Tune, string> & { fans?: string; drive?: string };
 }
 
 /** What the recommendation goes by, for a car in an air, with its aero kit as built.
@@ -87,9 +91,10 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
   const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans)} at any speed.`);
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
-    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: 1,
+    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: 1, drive: 1,
     why: {
       wing,
+      ...(vehicle.powertrain !== 'electric' || !vehicle.battery ? {} : { drive: driveWhy(vehicle, g) }),
       ...(!vehicle.fan ? {} : { fans: !(env.airDensity > 0) ? 'Stock fan force: with no air the fans press with nothing.'
         : `Stock fan force: the fans press with ${pc(fans)} of the car's weight` + (fanMost(vehicle, env.airDensity) > 1.01 ? `, and in this air could press with up to ${pc(fans * fanMost(vehicle, env.airDensity))}.` : ', all they can in this air.') }),
       ride: 'Stock ride height: change it for a stage with many crests, or none.',
@@ -104,3 +109,10 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
 }
 
 const kmh = (ms: number): number => Math.round(ms * 3.6);
+
+/** Why the stock motors and battery: what they are, and for how long the pack feeds the motors flat out. */
+function driveWhy(v: ElectricVehicle, g: number): string {
+  const motors = [v.front, v.rear].flatMap(m => m ? [m] : []), power = motors.reduce((p, m) => p + m.power, 0), drawn = motors.reduce((p, m) => p + m.power / m.efficiency, 0);
+  const minutes = Math.round(v.battery!.capacity / drawn / 60);
+  return `Stock motors and battery, ${n3(power / 1000)} kW and ${n3(v.battery!.capacity / 3.6e6)} kWh: ${v.setupGravity === g ? 'sized for the gravity here' : `sized for ${n3(v.setupGravity)} m/s², not the ${n3(g)} here`}, and flat out for ${minutes} minutes.`;
+}

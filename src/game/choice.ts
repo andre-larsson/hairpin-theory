@@ -11,7 +11,7 @@ import { labOf, labParts, labText } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, testStage, type TestKind } from './proving.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, sprintOf, sprintable, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, FAN_FORCES, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, fanReach, setUpFor, withBuild, withFans, withKit, withLab, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, DRIVE_STEPS, FAN_FORCES, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, fanReach, setUpFor, withBuild, withDrive, withFans, withKit, withLab, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
@@ -64,6 +64,10 @@ export interface Choice {
    *  times (FAN_FORCES): the car is built for that load. Part of the setup since 2026-12-15, as the user asked; nothing
    *  for a car with no fans. More than the fans can press with in the air of the run is held to that (fansIn). */
   fans: number;
+  /** An electric car's motors and battery together (vehicle.ts: withDrive), as a share of the power it has for the
+   *  world as built, 1, with a pack to match: from a quarter to four times (DRIVE_STEPS). Part of the setup since
+   *  2026-12-17, as the user asked; nothing for a car with an engine. */
+  drive: number;
   /** A stage of the driver's own (own.ts), in place of `stage`: its surface, or '' for none; and its numbers (Track),
    *  which are kept while it is not chosen. A rally drives its own courses. */
   track: Surface | '';
@@ -77,11 +81,11 @@ export interface Choice {
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: KIT_BUILT, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, fans: 1, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: KIT_BUILT, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, fans: 1, drive: 1, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'antilag', 'fans', 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'antilag', 'fans', 'drive', 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -113,6 +117,7 @@ export function choiceOf(q: Params): Choice {
     // on unless ?antilag=0
     antilag: q.get('antilag') !== '0',
     fans: clamp(num('fans', 1), FAN_FORCES[0]!, FAN_FORCES[FAN_FORCES.length - 1]!),
+    drive: clamp(num('drive', 1), DRIVE_STEPS[0]!, DRIVE_STEPS[DRIVE_STEPS.length - 1]!),
     track: surface, ...track,
     gravity: num('gravity', 0) > 0 ? clamp(num('gravity', 0), OWN_GRAVITY[0], OWN_GRAVITY[1]) : 0, air: clamp(num('air', 1), 0, OWN_AIR_MOST),
     temperature: num('temperature', 0) > 0 ? clamp(num('temperature', 0), OWN_TEMPERATURE[0], OWN_TEMPERATURE[1]) : 0,
@@ -143,6 +148,7 @@ const asBuilt = (c: Tune): boolean => TUNE_KEYS.every(k => !c[k]);
  *  kit), its setup and its build, where they are not as built ("+mass120": 1.2 times the mass). */
 const carKey = (v: Vehicle, c: Choice): string => v.id + (c.wing === KIT_BUILT || v.bare ? '' : c.wing < 0 ? '+kitoff' : `+kit${Math.round(c.wing * 100)}`) + TUNE_KEYS.filter(k => c[k]).map(k => `+${k}${c[k]}`).join('')
   + (v.fan && c.fans !== 1 ? `+fans${Math.round(c.fans * 100)}` : '')
+  + (v.powertrain === 'electric' && c.drive !== 1 ? `+drive${Math.round(c.drive * 100)}` : '')
   + BUILD_KEYS.filter(k => c[k] !== 1).map(k => `+${k}${Math.round(c[k] * 100)}`).join('');
 
 /** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
@@ -167,6 +173,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   for (const k of TUNE_KEYS) if (c[k]) p.push([k, String(c[k])]);
   if (!c.antilag) p.push(['antilag', '0']);
   if (c.fans !== 1) p.push(['fans', String(c.fans)]);
+  if (c.drive !== 1) p.push(['drive', String(c.drive)]);
   // the numbers of a stage of the driver's own are written only while it is chosen
   if (c.track) {
     p.push(['track', c.track]);
@@ -275,7 +282,9 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const build = buildOf(c), off = labParts(c.lab).off, built = (v: Vehicle): Vehicle => withBuild(v, build);
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
   // (a fan car's fans' force comes after the gravity's, as its own share of the force set up for it, held to the air)
-  const upOf = (v: Vehicle): Vehicle => c.setUp ? setUpFor(built(v), env.gravity) : built(v), fansOf = (v: Vehicle): number => fansIn(c.fans, upOf(v), env.airDensity);
+  // (an electric car's motors and battery, sized for the gravity it is set up for, before it is set up for it)
+  const upOf = (v: Vehicle): Vehicle => { const b = built(v); return c.setUp ? setUpFor(withDrive(b, c.drive, env.gravity), env.gravity) : withDrive(b, c.drive, b.setupGravity); };
+  const fansOf = (v: Vehicle): number => fansIn(c.fans, upOf(v), env.airDensity);
   const setUp = (v: Vehicle): Vehicle => withLab(withKit(withFans(upOf(v), fansOf(v)), c.wing), off);
   // a car made for one world is offered on that world as it is, in its open air and under its domes (AL)
   // (but on a portal track, which leads through every world, on all of them)
@@ -305,21 +314,21 @@ export function rallyKeyOf(c: Choice): string {
  *  world if the choice says so, with no wing and as built; in the air it is driven in; on the ground of its stage on
  *  the world's land. For a rally, on the ground of its first stage, and that holds for the whole rally. */
 export function recommendationOf(c: Choice): Recommended {
-  const r = resolve({ ...c, wing: -1, ...AS_BUILT, fans: 1 });
+  const r = resolve({ ...c, wing: -1, ...AS_BUILT, fans: 1, drive: 1 });
   return recommendedFor(r.vehicle, r.env, r.onLand.surface);
 }
 /** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
 export function recommendedChoice(c: Choice): Choice {
   const r = recommendationOf(c);
-  return { ...c, wing: r.wing, ...tuneOf(r.tune), antilag: r.antilag, fans: r.fans };
+  return { ...c, wing: r.wing, ...tuneOf(r.tune), antilag: r.antilag, fans: r.fans, drive: r.drive };
 }
 /** What the wing and the setup of a choice are: the recommendation, the car as built, or the driver's own. Where the
  *  recommendation is the car as built, it is the recommendation. */
 export type Preset = 'recommended' | 'built' | 'own';
 export function presetOf(c: Choice): Preset {
   const r = recommendationOf(c);
-  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k]) && c.antilag === r.antilag && c.fans === r.fans) return 'recommended';
-  return c.wing === KIT_BUILT && asBuilt(c) && c.antilag && c.fans === 1 ? 'built' : 'own';
+  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k]) && c.antilag === r.antilag && c.fans === r.fans && c.drive === r.drive) return 'recommended';
+  return c.wing === KIT_BUILT && asBuilt(c) && c.antilag && c.fans === 1 && c.drive === 1 ? 'built' : 'own';
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */

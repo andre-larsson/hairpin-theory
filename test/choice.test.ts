@@ -9,12 +9,12 @@ import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome } f
 import { engineRuns } from '../src/sim/physics.ts';
 import { COURSES, LAND_STAGES } from '../src/sim/stage.ts';
 import { clamp } from '../src/sim/util.ts';
-import { KIT_BUILT, VEHICLES, WORLD_CARS, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
+import { KIT_BUILT, VEHICLES, WORLD_CARS, setUpFor, withDrive, withKit, type Vehicle } from '../src/sim/vehicle.ts';
 
 /** How the page read an address before the menu (src/main.ts at 31f5ccb), word for word but for the aero kit, which
  *  took the rear wing's place on 2026-12-15 (src/sim/vehicle.ts: withKit): with no ?wing the kit is as built, with
  *  ?wing=off there is none, and a setting is the kit's; its key is "+kitoff" or "+kit" and the setting where it is not
- *  as built. */
+ *  as built; and the electric cars' motors and battery, sized for the gravity since 2026-12-17 (withDrive). */
 function before(query: URLSearchParams) {
   const world = WORLDS.find(w => w.id === query.get('world')) ?? EARTH;
   const def = COURSES[clamp(Math.round(+(query.get('stage') ?? 0)) || 0, 0, COURSES.length - 1)]!;
@@ -23,7 +23,7 @@ function before(query: URLSearchParams) {
   const conditions = unoffered ? { weather: 'clear', hour: 'day' } as const : { weather: askedWeather, hour: askedHour };
   const env = def.dome ? underDome(world) : inConditions(world, conditions);
   const wing = !query.has('wing') ? KIT_BUILT : query.get('wing') === 'off' ? -1 : clamp(+(query.get('wing') || 1) || 0, 0, 1);
-  const setUp = (v: Vehicle): Vehicle => withKit(query.get('setup') === 'earth' ? v : setUpFor(v, env.gravity), wing);
+  const setUp = (v: Vehicle): Vehicle => withKit(query.get('setup') === 'earth' ? v : setUpFor(withDrive(v, 1, env.gravity), env.gravity), wing);
   const runs = (v: Vehicle): boolean => engineRuns(setUp(v), env);
   const asked = VEHICLES.find(v => v.id === query.get('car')) ?? VEHICLES[0]!, base = runs(asked) ? asked : VEHICLES.find(runs)!;
   const key = bestKey(def.id, env.id, base.id + (wing === KIT_BUILT ? '' : wing < 0 ? '+kitoff' : `+kit${Math.round(wing * 100)}`), query.get('setup') !== 'earth');

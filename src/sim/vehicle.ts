@@ -879,14 +879,89 @@ export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
   };
 }
 
+// ---- the motors and the battery as one setting (since 2026-12-17, as the user asked) ----
+
+/** What a motor with its inverter weighs, kg for each W of its most power. Looked up, through a search's summary of
+ *  2026-12-17: production motors of 2004 to 2017 gave 1.1 to 3 kW/kg at their peak (the BMW i3's 3), and their
+ *  inverters 3.8 to 14.1 kW/kg (a review's table in a report of the US Department of Energy, OSTI). Chosen from those: a
+ *  motor of 3 kW/kg with an inverter of 10 kW/kg, 2.3 kW/kg together: the electric car's 220 kW weigh 96 kg. */
+export const MOTOR_KG = 1 / 3000 + 1 / 10000;
+/** What a battery's pack weighs, kg for each J it holds: 160 Wh/kg, as PACK has it. Looked up, through a search's
+ *  summary of 2026-12-17: road cars' packs hold 130 to 170 Wh/kg (the median of a database of packs, BatteryDesign,
+ *  about 167 Wh/kg in 2024; the IEA's outlook of 2025). The electric car's 40 kWh weigh 250 kg. */
+export const PACK_KG = 1 / (160 * 3600);
+/** The steps of the motors and the battery (the setup's "Motors and battery"), as a share of the power that the car has
+ *  for the world as it is built: each step doubles both (chosen). */
+export const DRIVE_STEPS: readonly number[] = [0.25, 0.5, 1, 2, 4];
+/** The electric car's motors and battery, as its setup has them, after setUpFor has made the car for `gravity`: the
+ *  motors' power, W, and what the pack holds, J. Their mass is the car's, as withDrive makes it. */
+export interface Drive { power: number; energy: number }
+/** The motors' power and the pack's energy that an electric car has for `gravity` at a step `share` of DRIVE_STEPS: the
+ *  power that setUpFor gives it there, times the share; a pack that holds what it is built with as many times over as
+ *  the gravity is its own, times the share's square root. A stage takes energy as the work against the forces that
+ *  hold the car, which go with the gravity, over the same road (set up, every force on the car goes with the gravity):
+ *  a pack in proportion holds as many stages on every world, which the electric car's 40 kWh on Earth do some five
+ *  times over (5.75 kWh on COL DESCENT, the autopilot, with tools/drive.ts on 2026-12-17; on Titan, whose air takes all
+ *  the power on the straights, 2.82 kWh of the 5.5). With more power or less a stage takes more energy or less, but
+ *  not in proportion, as the car is not flat out all the way: with tools/drive.ts, every world, the electric and the
+ *  fan car, a pack in proportion to the power, a quarter of it took 0.45 to 0.52 of the energy and four times 1.4 to
+ *  2.7 (the heaviest car the most), so that the quarter's pack was too small for the fan car's two stages between
+ *  services on Earth, Titan and LHS 1140 b, and the largest pack 4 to 24 times what they took. As the square root
+ *  (chosen from that), the two stages take some half to three quarters of the pack at every step. The motors draw
+ *  their power from it at 5.5 times what it holds an hour on Earth as built, 11 times at four times the power (chosen,
+ *  as possible: cells built for power give that and more, from memory). For a car with an engine, null. */
+export function driveFor(vehicle: Vehicle, share: number, gravity: number): Drive | null {
+  if (vehicle.powertrain !== 'electric' || !vehicle.battery) return null;
+  const r = gravity / vehicle.setupGravity, power = (vehicle.front?.power ?? 0) + (vehicle.rear?.power ?? 0);
+  return { power: power * share * r * Math.sqrt(r), energy: vehicle.battery.capacity * Math.sqrt(share) * r };
+}
+/** A pack like `b` that holds `energy` J: the heat its cells take and its heater by what it holds, and its case's area,
+ *  through which it loses heat, by that to the power of 2/3 (each chosen). */
+export function packOf(b: Battery, energy: number): Battery {
+  const e = energy / b.capacity, area = Math.cbrt(e * e);
+  return { ...b, capacity: energy, ...(b.heat ? { heat: { ...b.heat, cap: b.heat.cap * e, hA: b.heat.hA * area, still: b.heat.still * area, eA: b.heat.eA * area, heater: b.heat.heater * e } } : {}) };
+}
+/** The vehicle with motors and a battery of a step `share` of DRIVE_STEPS for `gravity` (driveFor), to be set up for
+ *  that gravity next (setUpFor, which then gives the motors that power): their mass in place of what it was
+ *  (MOTOR_KG, PACK_KG), and what is sized for the car's weight made for it, as setUpFor makes a car for a heavier load
+ *  (forLoad, for its weight and the fans' force together) and the dampers by the mass too, so that the car rests as
+ *  high and settles as it did; a fan car's fans made to press with the share of its weight they did, as setUpFor makes
+ *  them for a gravity, but never with more than their most in the air they were built for (Fan.most: as built, the fan
+ *  car's are at it, so a heavier car's press with the force they had, a smaller share of its weight). On Titan, where
+ *  the fans have force to spare, the fan car set up with the fans' force as it was, 300 kg lighter, was 6.1% quicker
+ *  than before, and with it made smaller with the mass 3.1% (tools/drive.ts); its moments of inertia with its mass (chosen, as withBuild does: the pack lies low in the middle, so a
+ *  lighter one takes less from them than that, and raises the centre of mass a little, which is left out). Each motor's
+ *  torque, power, what it takes back and its rotor by the share; as a part that its losses heat, as large as its power
+ *  set up, so that a motor at all its power heats as it does on Earth. The pack as packOf makes it. The pace's power by
+ *  the share and its top speed by the share's cube root, as withBuild's power. An engine's car, or an electric car's at
+ *  its own step and gravity, is the vehicle itself. */
+export function withDrive<V extends Vehicle>(vehicle: V, share: number, gravity: number): V {
+  const drive = driveFor(vehicle, share, gravity);
+  if (!drive || vehicle.powertrain !== 'electric' || (share === 1 && gravity === vehicle.setupGravity)) return vehicle;
+  const b = vehicle.battery!, power = (vehicle.front?.power ?? 0) + (vehicle.rear?.power ?? 0), r = gravity / vehicle.setupGravity, size = share * r * Math.sqrt(r);
+  const mass = vehicle.mass + (drive.power - power) * MOTOR_KG + (drive.energy - b.capacity) * PACK_KG, M = mass / vehicle.mass, damp = Math.sqrt(M);
+  const fan = vehicle.fan && { ...vehicle.fan, force: Math.min(vehicle.fan.force * M, Math.max(vehicle.fan.force, vehicle.fan.most)) };
+  const W = vehicle.mass * vehicle.setupGravity, F = vehicle.fan?.force ?? 0, loaded = forLoad(vehicle, (mass * vehicle.setupGravity + (fan?.force ?? 0)) / (W + F));
+  const setups = Object.fromEntries((Object.entries(loaded.setups) as [Surface, Setup][]).map(([surface, su]) => [surface, { ...su, cb: su.cb * damp, cr: su.cr * damp }])) as Record<Surface, Setup>;
+  const heat = (t: Thermal, k: number, area: number): Thermal => ({ ...t, cap: t.cap * k, hA: t.hA * area, still: t.still * area, eA: t.eA * area });
+  const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * share, power: m.power * share, regenTorque: m.regenTorque * share, regenPower: m.regenPower * share, inertia: m.inertia * share, heat: heat(m.heat, size, size) };
+  return {
+    ...vehicle, ...loaded, setups, mass, I: vehicle.I.map(i => i * M) as Vec3, front: motor(vehicle.front), rear: motor(vehicle.rear), battery: packOf(b, drive.energy),
+    ...(fan ? { fan } : {}),
+    pacePower: vehicle.pacePower * share, paceTop: share > 1 ? Math.max(vehicle.paceTop, Math.min(vehicle.paceTop * Math.cbrt(share), 0.97 * limitSpeed(vehicle))) : vehicle.paceTop * Math.cbrt(share),
+  };
+}
+
 // ---- the cars made for one world each (AL of docs/PLAN.md); here, after what withBuild and setUpFor read ----
 
 /** The electric car made for another mass and another world's gravity (withBuild, setUpFor), with its power a share
- *  of what that would give it, and on wheels of radius `R`, its motors geared to reach the same speeds on them. */
+ *  of what that would give it, and on wheels of radius `R`, its motors geared to reach the same speeds on them; its
+ *  pack sized as withDrive would size it there for that power (driveFor: since 2026-12-17; until then each had the
+ *  electric car's 40 kWh). Its mass is the one chosen for it, whatever its pack. */
 function madeFor(home: { id: string; gravity: number }, mass: number, power: number, R: number): ElectricVehicle {
   const m = mass / ELECTRIC.mass, built = setUpFor(withBuild(ELECTRIC, { mass: m, power: m * power, grip: 1 }), home.gravity), k = R / ELECTRIC.R;
   const motor = (x: Motor | null): Motor | null => x && { ...x, ratio: x.ratio * k };
-  return { ...built, home: home.id, R, front: motor(built.front), rear: motor(built.rear) };
+  return { ...built, home: home.id, R, front: motor(built.front), rear: motor(built.rear), battery: packOf(ELECTRIC.battery!, driveFor(ELECTRIC, m * power, home.gravity)!.energy) };
 }
 
 /** Setups with the centre of mass `up` higher and `travel` more to the springs' stops than the car they are made
@@ -949,14 +1024,15 @@ export const TITAN_ROVER: ElectricVehicle = {
 /** The high-gravity car (AL of docs/PLAN.md: the user's "special rally car for high gravity", for LHS 1140 b at 1.87
  *  g): made against what holds the electric car back there, its brakes, whose discs reach 630 to 730 °C on the long
  *  descents, past their fade at 650 °C, and its battery, of which a stage takes up to 12 kWh of 40. Its discs are
- *  1.75 times as heavy with 1.4 times the area in front and 1.8 and 1.7 behind, its battery 60 kWh (150 kg more),
+ *  1.75 times as heavy with 1.4 times the area in front and 1.8 and 1.7 behind, its battery 60 kWh (150 kg more, as
+ *  chosen then; 125 kg at PACK_KG's 160 Wh/kg; withDrive's rule would give it 79 kWh, and its 60 are kept as chosen),
  *  and its track 8 cm wider for the load (all chosen); 1500 kg, the electric car's power per tonne made for the
  *  gravity there, the aero kit; deep green. With its centre of mass 5 cm lower too, it struck the ground on landing. */
 const HIGH_BUILT = madeFor(LHS_1140_B, 1500, 1, ELECTRIC.R);
 export const HIGH_G: ElectricVehicle = {
   ...HIGH_BUILT, id: 'high-g', name: 'High-gravity car', track: ELECTRIC.track + 0.04,
   brakeHeatF: disc(14, 0.31, true), brakeHeatR: disc(8, 0.2, true),
-  battery: { ...HIGH_BUILT.battery!, capacity: 60 * 3.6e6 },
+  battery: packOf(ELECTRIC.battery!, 60 * 3.6e6),
 };
 
 /** The cars made for one world each (AL of docs/PLAN.md), offered only there. */

@@ -7,7 +7,7 @@
 //                       [--cars rally-car,electric] [--stages north-cut,crater-ring] [--drivers auto,keys]
 //                       [--auto 0.9] [--keys 0.85] [--wing 0.6|off] [--weather clear|rain|fog|dust] [--hour day|low|night]
 //                       [--reverse] [--ride 1] [--springs -2] [--brakes 2] [--diff -1] [--gearing 1] [--air-pace]
-//                       [--aids 0] [--aid 0.2] [--antilag] [--fans 2] [--fan-level 0.5] [--hits] [--trace out/run.csv]
+//                       [--aids 0] [--aid 0.2] [--antilag] [--fans 2] [--fan-level 0.5] [--drive 2] [--hits] [--trace out/run.csv]
 //
 // --gravity, --air and --temperature change the world's (in m/s², kg/m³ and K; src/sim/environment.ts: ownWorld, as the page's own
 // world): air of another density than the world's is taken to be the same gas, with its oxygen in proportion. A
@@ -28,7 +28,9 @@
 // no aids (no steering aid, no brake aid, no traction control), and --aid the steering aid's share for an analog
 // driver, the autopilot, in place of AID_PAD (src/sim/physics.ts), as the page's ?aids=0 and ?aid do; --antilag drives a car that has a turbo with its anti-lag on. --fans builds the fan car for its fans
 // pressing with that share of their force, held to what the air allows, as the setup's Fan force does (src/game/choice.ts: fansIn); --fan-level drives it with its fans at that
-// setting from the start (0, 0.5 or 1: the driver's button), which the drivers' reference speeds do not know. --hits lists
+// setting from the start (0, 0.5 or 1: the driver's button), which the drivers' reference speeds do not know. --drive gives an
+// electric car's motors that share of the power it has for the gravity, and a pack to match, as the setup's Motors does
+// (src/sim/vehicle.ts: withDrive). --hits lists
 // after each race the hits that broke something, as the testing mode does (src/ui/telemetry.ts: hitText); a time the car
 // was put back for coming at the spectators is always listed, and counted among the resets. --trace
 // writes one race, tick by tick, as a table (src/game/trace.ts: the car's states, never its inputs), for drawing beside
@@ -45,7 +47,7 @@ import { CALIBRATION_GRAVITY, HOURS, WEATHERS, WORLDS, inConditions, offered, ow
 import { CREST_SPEED, JUMP_SPEED, type Pace } from '../src/sim/pace.ts';
 import { packGive, setFans } from '../src/sim/physics.ts';
 import { COURSES, DIP_LOAD, DS, GROUND, LAND_STAGES, WET, liftSpeed, lineGrip, otherWay, type Road } from '../src/sim/stage.ts';
-import { AS_BUILT, CARS, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, WING_E, breath, packPace, setUpFor, withFans, withKit, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
+import { AS_BUILT, CARS, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, WING_E, breath, packPace, setUpFor, withDrive, withFans, withKit, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
@@ -95,7 +97,7 @@ function airPace(st: Road, vehicle: Vehicle, env: Environment): Pace {
   return { vref: v, refTime: t, jumps };
 }
 
-interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; antilag?: boolean; aid?: number; trace?: string; fans: number; fanLevel: number }
+interface Job { world: Environment; conditions: Conditions; car: string; stage: string; driver: 'auto' | 'keys'; skill: number; setup: boolean; wing: number; tune: Tune; pack: boolean; airPace: boolean; aids: boolean; antilag?: boolean; aid?: number; trace?: string; fans: number; fanLevel: number; drive: number }
 interface Result { job: Job; hitLines: string[]; crowd: number; crowdLines: string[]; refused?: string; pace: number; time: number | null; resets: number; hits: number; damage: number; brake: number; motor: number; top: number; tyre: number; used: number; pack: [start: number, end: number]; give: number; seconds: number; tread: number; km: number }
 
 
@@ -105,7 +107,7 @@ function drive(job: Job): Result {
     base = job.pack || found.powertrain !== 'electric' || !found.battery ? found : { ...found, battery: { ...found.battery, heat: undefined } };
   const c = job.conditions, env = def.dome ? underDome(job.world)
     : inConditions(job.world, offered(job.world, def.surface, false, c));
-  const up = job.setup ? setUpFor(base, job.world.gravity) : base, vehicle = withTune(withKit(withFans(up, fansIn(job.fans, up, env.airDensity)), job.wing), job.tune);
+  const up = job.setup ? setUpFor(withDrive(base, job.drive, job.world.gravity), job.world.gravity) : withDrive(base, job.drive, base.setupGravity), vehicle = withTune(withKit(withFans(up, fansIn(job.fans, up, env.airDensity)), job.wing), job.tune);
   let race;
   try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }), ...(job.antilag ? { antilag: true } : {}) }); }
   catch (e) { return { job, hitLines: [], crowd: 0, crowdLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, tread: 0, km: 0, seconds: 0 }; }
@@ -170,7 +172,7 @@ if (!isMainThread) {
     for (const driver of list('--drivers', ['auto', 'keys']) as ('auto' | 'keys')[])
       jobs.push({ world, conditions, car, stage, driver, skill: Number(arg('--' + driver) ?? (driver === 'auto' ? 0.9 : 0.85)), setup: arg('--setup') !== 'earth', wing: arg('--wing') === 'off' ? -1 : Number(arg('--wing') ?? KIT_BUILT), tune, pack: arg('--pack') !== 'none', airPace: args.includes('--air-pace'),
         aids: arg('--aids') !== '0', ...(args.includes('--antilag') ? { antilag: true } : {}), ...(aid === undefined ? {} : { aid }), ...(trace ? { trace } : {}),
-        fans: Number(arg('--fans') ?? 1), fanLevel: Number(arg('--fan-level') ?? 1) });
+        fans: Number(arg('--fans') ?? 1), fanLevel: Number(arg('--fan-level') ?? 1), drive: Number(arg('--drive') ?? 1) });
   if (trace && jobs.length !== 1) throw new Error(`--trace takes one race, not ${jobs.length}: name one car (--cars), one course (--stages) and one driver (--drivers)`);
 
   console.log(`${inConditions(world, conditions).id}: gravity ${world.gravity} m/s², air ${world.airDensity} kg/m³, oxygen ${world.oxygen.toPrecision(3)} kg/m³, ${inConditions(world, conditions).temperature} K; `

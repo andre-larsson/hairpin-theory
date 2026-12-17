@@ -313,6 +313,76 @@ every Moon, the kit fitted to the Moon rover, the high-gravity car's discs the e
 pack the electric car's, a test failed. Their look: The cars' look, below. Not done: the Roving Vehicle steered its rear wheels too (from memory), and its wheels were
 of wire mesh (BA).
 
+## The motors and the battery as a setting (2026-12-17)
+
+The user asked for "a setting to set the motor size/battery (measured in kW and kWh) for all electric vehicles, with
+reasonable defaults for the world", each step "one reasonable combination of motor/battery", and the car's weight on
+the setup's screen. Until then `setUpFor` gave an electric car on another world its motors' power by the gravity to
+the power 1.5 and left its 40 kWh pack and its mass as on Earth: on Titan 11.2 kW in a car of 1350 kg, of which some
+250 kg was a pack of which a stage took 3 kWh.
+
+- **The rule** (`driveFor`, `withDrive` in `vehicle.ts`): a step `share` of `DRIVE_STEPS` (0.25, 0.5, 1, 2, 4) gives
+  the motors that share of the power `setUpFor` gives them for the gravity, and the pack its share's square root times
+  what it is built with, times the gravity's ratio. The pack goes with the gravity as a stage's energy does (set up,
+  every force on the car goes with it, over the same road); with the power not in proportion, as the car is not flat
+  out all the way: with a pack in proportion to the power (the first try), a quarter of the power took 0.45 to 0.52 of
+  the energy and four times 1.4 to 2.7, so the smallest pack was too small for the fan car's two stages between
+  services on Earth, Titan and LHS 1140 b, and the largest 4 to 24 times what they took. With the square root, the
+  most that two stages between services take (the rallies' loops, each stage as `tools/drive.ts` drove it on that
+  world) is about the same share of what the pack gives at every step, and never more than 58% for the electric car
+  and 76% for the fan car (both on Titan). Each step's name is what it is there: "11.2 kW · 5.5 kWh" on Titan as built.
+- **The mass**: the motors and their inverters at 2.3 kW/kg (`MOTOR_KG`: a motor of 3 kW/kg and an inverter of 10,
+  chosen from the US DOE's targets for 2025 as an OSTI review gives them, through a search's summary) and the pack at
+  160 Wh/kg (`PACK_KG`: a car's pack with its case, from BatteryDesign's and the IEA's figures, through a search's
+  summary), in place of what the car had, so that the electric car of 1350 kg keeps it on Earth as built. Its springs,
+  anti-roll bars, brakes, differentials and tyres are made for the weight (`forLoad`, as `setUpFor` makes them for a
+  gravity) and the dampers by the mass too, so the car rests as high and settles as it did; its moments of inertia
+  with the mass (chosen: the pack lies low in the middle, so less goes from them, and the centre of mass rises a little
+  in a lighter car, both left out). A fan car's fans press with the share of the weight they did, as `setUpFor` makes
+  them, but never with more than their most in the air they were built for (`Fan.most`): as built they are at it, so a
+  heavier fan car's press as they did, a smaller share of it. The motors' heat as parts by their power, the pack's
+  cells and heater by what it holds and its case by that to the 2/3 (`packOf`). The pace knows the power and the mass.
+- **As built on each world** (the electric and the fan car; with the aero kit's 18 kg more):
+
+  | world | motors | pack | car | against before |
+  | --- | --- | --- | --- | --- |
+  | Earth | 220 kW | 40 kWh | 1350 kg | the same car, to the last bit |
+  | the Moon | 14.8 kW | 6.6 kWh | 1052 kg | 0.4% quicker |
+  | Mars | 51 kW | 15.1 kWh | 1121 kg | 0.9% quicker, the fan car 1.6% |
+  | Titan | 11.2 kW | 5.5 kWh | 1044 kg | 2.9% quicker, the fan car 3.1% |
+  | LHS 1140 b | 562 kW | 75 kWh | 1715 kg | 1.5% slower, the fan car 5.8% |
+
+  (`tools/drive.ts` on every course, the autopilot at 0.9 of the pace, the median.) The driver with keys was put back
+  on the road as often but on Titan, 3 times in nine stages where it had been none. The fan car on LHS 1140 b presses
+  with the 20 kN its fans can there, as before, now 0.63 of its weight where it was 0.81. A stage takes 0.68 kWh at
+  most on the Moon, 2.3 on Mars, 1.4 on Titan (the fan car 1.9) and 13.7 on LHS 1140 b (18.4).
+- **The steps**, against as built, the autopilot: a quarter of the power 9.5% (the Moon) to 23% (Titan) slower, the
+  fan car on Titan 39%; half of it 2.4 to 8.3%, the fan car on Titan 13%. Twice the power: 0.2 (the Moon) to 3.1%
+  (Titan) quicker, the fan car on Titan 9.8% and on Earth 3.4%; four times 0 to 3.6%, the fan car on Titan 16% and
+  on LHS 1140 b 1.5% slower, its 2.2 MW in a car of 2.9 t. The power pays where the air holds the car back, as
+  Titan's does on the straights; elsewhere the tyres can use little more of it. The driver with keys, which drives
+  by the same reference speeds, left the road far more with more power: on Earth 2, 31 and 43 times in eight stages
+  at 1, 2 and 4 times the electric car's power, on Titan 3, 13 and 22.
+- **The cars made for one world** keep the masses chosen for them, and their packs are sized by the rule for their
+  power (`madeFor`): the Moon rover 3.8 kWh, the Mars rover 12.4, the Titan rover 5.5; the high-gravity car keeps the
+  60 kWh chosen for it (the rule would give 79). They drive as before to 0.05%. The Titan rover was 2.6% quicker than
+  the electric car on Titan; now they are within 0.2% of each other. The setting moves them from there as it moves the
+  electric car: at home a step is the share of their own power and pack.
+- **A charge that goes from one pack to another**, as through a portal, a change in the lab or a rally's stage on
+  another world, goes as full as it was (`carryCar` in `physics.ts`, `chargeIn` in `rally.ts`; `Carried.full`).
+- **In the choice**: `Choice.drive`, `?drive=2` (0.25 to 4; between the steps, ← → go to the next), part of a best
+  time's key for an electric car (`+drive200`), of the preset (Stock and the recommendation are 1), of the lab's panel.
+  The setup's screen has its row, Motors, under Power, and the car's mass under its title (`menu.md`).
+  `tools/drive.ts --drive 2`.
+- **Tests**: `test/powertrain.test.ts` holds each step's power, pack and mass on each world to the rule written out
+  again, what is sized for the weight and the fans' force, the rest height at every step (the fan car where its fans
+  can press what they are set up for), the heat of the motors and the pack, the charge into a pack of another size,
+  and the setting's address, key and row with the mass under the title. With the pack at 170 Wh/kg, or the rally's
+  charge carried as it was, a test failed. The school's lessons on the other worlds were measured again (`game.md`).
+- **Not done**: the centre of mass moved by the pack; a pack that gives less power than the motors draw (a pack's
+  C rate: at four times the power on Earth, 880 kW from 80 kWh, 11 times what it holds an hour, chosen as possible:
+  cells built for power give that and more, from memory); the fans' own mass, some 30 kg, still left out.
+
 ## The cars' look
 
 Since 2026-12-15, as the user asked ("make the different types of vehicles also look more different. Maybe make the

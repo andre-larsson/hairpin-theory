@@ -126,6 +126,11 @@ of each with no reset in 1.05 to 1.25 of the pace; on the Moon's north-cut the e
 in 1.135 to 1.136 of the pace with no reset. `npm run smoke` opens the setup from the menu, makes the springs stiffer,
 goes back and drives (`--setup-shot` takes its picture).
 
+Since 2026-12-17 an electric car's setup has its motors and battery, as one setting of five steps, each a share of the
+power it has for the gravity with a pack to match, and the car's mass with them; as built (Stock) they are sized for
+the world's gravity, and the car is 300 kg lighter on the Moon, Mars and Titan and 360 kg heavier on LHS 1140 b than
+it was (`cars-and-worlds.md`, The motors and the battery as a setting). The recommendation keeps Stock.
+
 ## The driver's aids at their levels
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, C): the aids that a driver can turn in a real car, set in the
@@ -442,8 +447,21 @@ leaves them to decide).
   21.95, 37.12 and 10.32 s, and the bars of the Moon, Mars and Titan are 31.8, 23.2 and 39.1 s, 0.1 s more, so that the
   rule passes them with 5% to spare; the jumps take 33.55, 48.58 and 32.92 s.
 
-  Three quarters of the throttle fails each box (13.48, 32.50, 24.03, 41.08, 11.13 s), and braking 30 m late is past
-  it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air. The jumps are
+  Since the motors and the pack are sized for each world (2026-12-17, `cars-and-worlds.md`, The motors and the
+  battery as a setting), the car on the Moon, Mars and Titan is some 300 kg lighter and on LHS 1140 b 360 kg heavier,
+  and the lessons there were measured again. Its stops: the Moon 1.36 m/s² (from 60 km/h in 101 m), Mars 3.05 (from
+  79 km/h in 78 m), Titan 1.47 (from 42 km/h in 47 m), LHS 1140 b 12.92 (from 152 km/h in 70 m). The boxes by the rule
+  take 29.30, 20.98, 34.88 and 10.83 s, and their bars are 31.0, 22.2, 36.8 and 11.5 s (31.8, 23.2, 39.1 and 10.9
+  before). Three quarters of the throttle no longer fails every box: the Moon's lighter car is held by its grip, and
+  with three quarters came within 5.4% of flat out (30.93 s), where the bar must be 5% over it. Two thirds is the slow
+  rule now: 13.93, 14.20, 32.02, 23.80, 40.15 and 12.55 s, each past its bar. On Mars the jumps held to 60 km/h took
+  47.3 s and flat out 48.2 s, within the bar of 51.5 s: held to 75 to 90 km/h they take 36 to 39 s (at 80, 37.57 s,
+  the `par`), at 70 the car was put back on the road once (54.5 s), and flat out it is put back once too, so the bar
+  is 40 s, the speed that passes 80 and the one too slow 60, as on Earth and LHS 1140 b. LHS 1140 b's jumps take
+  33.07 s, and flat out bend the car (0.63). THE WING's bar is 49 s (below).
+
+  Three quarters of the throttle failed each box (13.48, 32.50, 24.03, 41.08, 11.13 s; two thirds since 2026-12-17,
+  above), and braking 30 m late is past it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air. The jumps are
   not on the Moon nor on Titan: the car does not reach on 0.7 km a speed that hurts it, and every speed held above
   70 km/h (the Moon) or 60 (Titan) crossed them in the same time, 67.4 s and 73.9 s, so there was nothing to choose.
   The plan's table of 2026-12-14 (a stop from 100 km/h on the 1.2 km strip) was measured before the aero kit, the
@@ -508,6 +526,10 @@ the gearing on Earth, and the aero kit on Titan.
   With the kit at Low and Medium it stays on the road flat out, in 48.47 and 48.40 s (the lesson's `par`); at High,
   whose wing presses the rear more, flat out it runs wide, and held to 40 km/h it finishes in 48.53 s. So the bar
   leaves about 2.5% each way. The Titan rover, not the lesson's car: 50.58 s with no kit, 46.77 to 47.28 s with it.
+  Since 2026-12-17 the electric car on Titan is 300 kg lighter (its motors and pack sized for Titan): with no kit it
+  keeps to the road at 35.0 km/h at most (35.1 runs off) and finishes in 50.98 s, on the inside line about 49.7 s;
+  with the kit at Low and Medium flat out 46.4 and 45.8 s, at High held to 40 km/h 47.0 s. The bar is 49 s, and the
+  task says so.
   On Earth every step finishes in 20.95 s. Seen in headless Chrome: not yet (Still to test, `docs/PLAN.md`).
 - **The circle** that found it (measured in Node on 2026-12-15; the scripts were not kept): the highest speed held
   for 15 s within 3 m of a circle of 60 m and of 40 m on the open ground (`test-open-*`), its centre 80 m from the

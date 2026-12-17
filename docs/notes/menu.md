@@ -374,6 +374,16 @@ the fans press with, in kN and as the car's weight, and the most they could in t
 It is part of the preset (Stock and the recommendation are Stock) and of the lab's panel. Seen in headless Chrome: the
 row at 200% under Titan's dome, "5.4 kN, 3 × its weight", "19.6 kN, 11 × its weight" the most.
 
+Since 2026-12-17 the setup's screen says under its title the car and what it weighs as set up, with its kit, its
+motors and battery and its build ("Electric · 1062 kg" on Titan), and an electric car's setup has a row more, under
+Power: "Motors", with the battery (as "Motors, battery" the label was cut short beside its value), five steps named
+by what they are there ("11.2 kW · 5.5 kWh" as built on Titan), Stock in the middle (`cars-and-worlds.md`, The
+motors and the battery as a setting). Its card says the motors' power, the pack
+and how long it feeds them flat out, and the car's mass and power per kilogram, and its note what a step does. The row
+of the gravity's setup has two rows more in its table, Battery and Mass (with the kit), as on Earth and for the world.
+The recommendation's card has a line for it ("Stock motors and battery, 14.8 kW and 6.61 kWh: sized for the gravity
+here, and flat out for 25 minutes." on the Moon). It is part of the preset and of the lab's panel.
+
 ## Tests and what was seen
 
 `test/menu.test.ts`: the hub's rows and what Enter and Esc do with and without a run behind; stepping the worlds,

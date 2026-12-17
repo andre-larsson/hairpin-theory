@@ -55,6 +55,8 @@
 //   ?fans=2         a fan car's fans at twice their force, and the car built for it (0.5 to 4; held to what the air
 //                   allows: src/game/choice.ts, fansIn). Driving, H (or the gamepad's right stick, pressed) sets the
 //                   fans to all of that, off, or half
+//   ?drive=2        an electric car's motors at twice the power it has for the world's gravity, with a pack 1.4 times
+//                   the size (0.25 to 4; src/sim/vehicle.ts: withDrive): the setup's Motors
 //   ?camera=cockpit start in the driver's seat, or bonnet, over the bonnet (C changes it)
 //   ?look=90        look that many degrees to the right of straight ahead (180: behind), for a picture
 //   ?at=1200        start 1200 m along the stage, to look at a place: no best time is kept

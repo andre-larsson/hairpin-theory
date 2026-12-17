@@ -111,13 +111,21 @@ export const CHARGER = 50e3;
 
 /** What a stage leaves on the car for the next: the bodywork, the steering's pull, the broken parts and the battery's
  *  charge, with its pack's temperature (the pack is heavy and in a case: it keeps what a stage left it, within what it
- *  is held at while the car stands). The brakes and the tyres cool on the road between stages, to the air's temperature. */
-export interface Carried { damage: number; pull: number; parts: Parts; charge: number; pack: number }
+ *  is held at while the car stands). The brakes and the tyres cool on the road between stages, to the air's temperature.
+ *  `full`: what the pack that holds `charge` holds when full, J (0 with none): a stage on another world has the car
+ *  set up for it, with a pack of another size (vehicle.ts: withDrive), which starts as full as this one was. */
+export interface Carried { damage: number; pull: number; parts: Parts; charge: number; full: number; pack: number }
+/** The charge that a car with vehicle `v` starts with after `k`: as full as the pack it came from (the same, in a
+ *  pack of the same size). */
+export const chargeIn = (k: Pick<Carried, 'charge' | 'full'>, v: Vehicle): number => {
+  const b = v.powertrain === 'electric' ? v.battery : undefined;
+  return !b ? 0 : k.full > 0 && k.full !== b.capacity ? k.charge / k.full * b.capacity : k.charge;
+};
 
 const copyParts = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread] });
-export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull, parts: copyParts(c.parts), charge: c.charge, pack: c.packTemp });
+export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull, parts: copyParts(c.parts), charge: c.charge, full: c.spec.powertrain === 'electric' ? c.spec.battery?.capacity ?? 0 : 0, pack: c.packTemp });
 /** Puts what a stage left on the car into a car that is about to start the next. */
-export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = k.charge;
+export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = chargeIn(k, c.spec);
   const h = c.spec.powertrain === 'electric' ? c.spec.battery?.heat : undefined;
   if (h) c.packTemp = packStart(h, k.pack);
 }
@@ -233,8 +241,8 @@ export function repairsOf(k: Carried, v: Vehicle): Repair[] {
   if (p.radiator > 0 || p.coolant < 1) out.push({ id: 'radiator', name: 'radiator', minutes: 10 });
   if (p.gearbox > 0 || p.lost) out.push({ id: 'gearbox', name: 'gearbox', minutes: 20 });
   if (k.damage > 0 || k.pull !== 0) out.push({ id: 'body', name: 'bodywork and steering', minutes: 15 });
-  if (v.powertrain === 'electric' && v.battery && k.charge < v.battery.capacity * v.battery.start) {
-    out.push({ id: 'charge', name: 'battery', minutes: Math.ceil((v.battery.capacity * v.battery.start - k.charge) / CHARGER / 60) });
+  if (v.powertrain === 'electric' && v.battery && chargeIn(k, v) < v.battery.capacity * v.battery.start) {
+    out.push({ id: 'charge', name: 'battery', minutes: Math.ceil((v.battery.capacity * v.battery.start - chargeIn(k, v)) / CHARGER / 60) });
   }
   return out;
 }
@@ -246,7 +254,7 @@ function repair(k: Carried, id: string, v: Vehicle): void {
   else if (id === 'radiator') { p.radiator = 0; p.coolant = 1; }
   else if (id === 'gearbox') { p.gearbox = 0; p.lost = 0; }
   else if (id === 'body') { k.damage = 0; k.pull = 0; }
-  else if (id === 'charge' && v.powertrain === 'electric' && v.battery) k.charge = v.battery.capacity * v.battery.start;
+  else if (id === 'charge' && v.powertrain === 'electric' && v.battery) { k.charge = v.battery.capacity * v.battery.start; k.full = v.battery.capacity; }
 }
 
 /** The service: the repairs chosen are made, and the minutes past the budget are a penalty. The rally then chooses

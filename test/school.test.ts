@@ -14,7 +14,7 @@ import { projectStage, roadAt, type Projection } from '../src/sim/stage.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { paceTime } from '../src/sim/pace.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { AS_BUILT, KIT_BUILT, VEHICLES, WING_KIT, setUpFor, withKit, withTune } from '../src/sim/vehicle.ts';
+import { AS_BUILT, KIT_BUILT, VEHICLES, WING_KIT, setUpFor, withDrive, withKit, withTune } from '../src/sim/vehicle.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { autopilot, runRace } from './support.ts';
 
@@ -37,14 +37,14 @@ test('the lessons: each on a track that is there, on its world in its car as bui
     const r = resolveLesson(other, l), world = l.world ?? 'earth';
     assert.equal(r.choice, other, l.id); assert.equal(r.home.id, world, l.id); assert.equal(r.env.id, world, l.id); assert.equal(r.base.id, l.car ?? 'rally-car', l.id);
     assert.equal(r.conditions.weather, 'clear', l.id); assert.equal(r.conditions.hour, 'day', l.id);
-    // as built, and built for its world's gravity as the first choice is
+    // as built, and built for its world's gravity as the first choice is, with the motors and the pack sized for it
     // (THE WING's car comes with no kit: no wing and no floor)
     if (l.setup?.key === 'wing') assert.ok(!r.vehicle.wing && !r.vehicle.floor, 'no aero kit');
     else { assert.equal(r.vehicle.wing?.cl, KIT_BUILT * WING_KIT.clMax, 'the aero kit as built'); assert.ok(r.vehicle.floor, 'its floor'); }
     assert.ok(r.vehicle.cdA > 0, 'no lab');
     // (a lesson of the setup with its one setting as it comes)
     const kit = l.setup?.key === 'wing' ? l.setup.start : KIT_BUILT, tune = l.setup && l.setup.key !== 'wing' ? { [l.setup.key]: l.setup.start } : {};
-    assert.deepEqual(r.vehicle, withTune(setUpFor(withKit(r.base, kit), r.env.gravity), { ...AS_BUILT, ...tune }), l.id);
+    assert.deepEqual(r.vehicle, withTune(withKit(setUpFor(withDrive(r.base, 1, r.env.gravity), r.env.gravity), kit), { ...AS_BUILT, ...tune }), l.id);
     assert.equal(!!l.setup, groupOf(l) === 'setup', l.id);
     assert.equal(r.def.id, (l.leg.course) + (l.leg.short ? '-sprint' : ''), l.id); assert.ok(r.def.km < 2.7, `${l.id}: ${r.def.km} km`);
     assert.ok(l.task.length > 15 && l.tip.length > 40 && l.name === l.name.toUpperCase(), l.id);

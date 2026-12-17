@@ -467,7 +467,9 @@ export function carryCar(from: Car, to: Car, keep: Kept): void {
   }
   if (keep.parts) {
     to.damage = from.damage; to.pull = from.pull; to.parts = copyPartsOf(from.parts);
-    to.charge = b.powertrain === 'electric' && b.battery ? Math.min(from.charge, b.battery.capacity) : 0;
+    // (into a pack of another size, as a car set up for another world has: as full as the one it came from)
+    const was = a.powertrain === 'electric' ? a.battery : undefined;
+    to.charge = b.powertrain !== 'electric' || !b.battery ? 0 : was && was.capacity !== b.battery.capacity ? from.charge / was.capacity * b.battery.capacity : Math.min(from.charge, b.battery.capacity);
   }
   if (keep.heat) { to.motorTemp = [...from.motorTemp]; to.packTemp = from.packTemp; }
   to.broken = new Set(from.broken); to.events = [];

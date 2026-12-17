@@ -370,3 +370,12 @@ Titan 5, 4, 4, 11, 11; LHS 1140 b 6, 3, 2, 4, 5. The autopilot had none at any s
 (89 resets against 63) is gone, and on Titan it stands: there the electric car on RIDGE ROAD takes 960 s at High and goes
 5.7 m off the road, 951 s as built and stays on it, which the test now holds in place of the same on Earth. The
 recommendation was left as built everywhere. Not done: the rest of the setup measured again on these roads.
+
+## The motors and the battery (2026-12-17)
+
+An electric car's motors and battery (`cars-and-worlds.md`, The motors and the battery as a setting) are recommended
+as built for the world, Stock, everywhere (`Recommended.drive`, 1): with `tools/drive.ts` the autopilot was at most
+3.6% quicker with more power (on Titan; the fan car 16% there), and the driver with keys left the road far more often
+(on Titan 3, 13 and 22 times in nine stages at 1, 2 and 4 times the power); less power was slower everywhere. Its why
+says the power and the pack, that they are sized for the gravity here, and for how many minutes the pack feeds the
+motors flat out.

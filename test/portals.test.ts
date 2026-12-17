@@ -84,7 +84,10 @@ test('a car comes out of a portal as it went in: its speed, slide, lean, spin an
     const high = (x: Car): number => x.pos[1] - groundAt(x.st, x.pos[0], x.pos[2], x.hint, {} as Ground).h - x.rideH;
     near(high(e), high(c), 0.03, what + ' height');
     near(e.d, c.d, 1e-9, what + ' side'); const q = roadAt(b.st, e.s); near(Math.hypot(e.pos[0] - q.x, e.pos[2] - q.z), Math.abs(e.d), 0.06, what + ' place');
-    assert.equal(e.damage, 0.3); assert.deepEqual(e.parts, c.parts); assert.notEqual(e.parts, c.parts); assert.equal(e.charge, c.charge); assert.equal(e.packTemp, c.packTemp); assert.deepEqual(e.motorTemp, c.motorTemp);
+    assert.equal(e.damage, 0.3); assert.deepEqual(e.parts, c.parts); assert.notEqual(e.parts, c.parts); assert.equal(e.packTemp, c.packTemp);
+    // the pack, set up for another world, of another size (vehicle.ts: withDrive): as full as it was
+    const full = (x: Car): number => x.spec.powertrain === 'electric' ? x.spec.battery!.capacity : 0;
+    near(e.charge / full(e), c.charge / full(c), 1e-12, what + ' charge'); assert.notEqual(full(e), full(c), what + ': another pack'); assert.deepEqual(e.motorTemp, c.motorTemp);
     assert.equal(e.wheel[0].brakeTemp, c.wheel[0].brakeTemp); assert.equal(e.env.gravity, runs[k + 1]!.env.gravity); assert.equal(e.spec, runs[k + 1]!.vehicle);
     assert.equal(b.phase, 'run'); assert.equal(b.time, a.time); assert.equal(b.penalty, 10); assert.deepEqual(b.splits, a.splits); near(b.splits.at(-1)!, a.time + 10, 1e-9, what + ' split');
   }

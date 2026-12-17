@@ -171,6 +171,16 @@ until the user asks for more.
 
 What was found and measured in each is in the note named.
 
+### The aero kit's mass, and the electric cars' motors and battery, asked for on 2026-12-17 [driving]
+
+The kit weighs 18 kg, with the moments of its parts (`driving.md`, The kit's mass). An electric car's setup has its
+motors and battery as one setting of five steps, each a share of the power for the world's gravity with a pack to
+match, and as built (Stock) they are sized for the world, so the car is 300 kg lighter on the Moon, Mars and Titan and
+360 kg heavier on LHS 1140 b; the setup's screen shows the car's mass (`cars-and-worlds.md`, The motors and the
+battery as a setting). The school's lessons on the other worlds were measured again, and six bars moved
+(`game.md`). The reference is unchanged; the best times go to v36. Still to judge in play: the steps by hand, above
+all the larger ones, which the driver with keys could not hold.
+
 ### The tools on the graphics card, asked for on 2026-12-17 [tool]
 
 The smoke and `tools/shot.mjs` draw on the graphics card by default, as the film did, and on the processor with `--cpu`
