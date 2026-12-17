@@ -5,13 +5,14 @@
 //
 //   npm run build && node tools/film.mjs [--out out/film.mp4] [--scenes earth,mars,moon,...] [--seconds 2.2]
 //        [--title 6] [--course north-cut] [--from 1750] [--size 1920x1080] [--fps 60] [--skill 0.9]
-//        [--supersample 2] [--crf 16] [--preview 15] [--swiftshader]
+//        [--supersample 2] [--crf 16] [--preview 15] [--cpu]
 //
 // --scenes, --seconds, --title, --course, --from, --size, --fps and --skill are the page's (src/film.ts says what each
 // is). --supersample 2 draws each view at twice the frame's width and height and shrinks it, for smoother edges (2 is
 // the most: the views' pixel ratio is held to 2, as in the game).
 // --preview n draws only every nth frame and writes them as pictures into the folder of --out, with no film, for a
-// quick look. --swiftshader draws on the processor, where there is no graphics card (many times slower).
+// quick look. --cpu (or --swiftshader, as it was first named) draws on the processor, where there is no graphics card
+// (many times slower; tools/chrome.mjs).
 //
 // Needs google-chrome (or CHROME=<binary>) and ffmpeg on the path. No dependencies: it speaks the DevTools protocol.
 import { spawn } from 'node:child_process';
@@ -19,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RENDERER, glFlags, glLine, onCpu } from './chrome.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
@@ -35,8 +37,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const port = 4300 + Math.floor(Math.random() * 500), debugPort = port + 1000, site = `http://127.0.0.1:${port}${base}`;
 const server = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], { cwd: root, stdio: 'ignore' });
 const profile = mkdtempSync(join(tmpdir(), 'ht-film-'));
-const gpu = args.includes('--swiftshader') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist'];
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio', '--no-first-run', ...gpu, '--enable-webgl',
+const cpu = onCpu(args);
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio', '--no-first-run', ...glFlags(cpu),
   '--user-data-dir=' + profile, '--remote-debugging-port=' + debugPort, `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
 
 const problems = [];
@@ -83,7 +85,8 @@ try {
   await send('Page.navigate', { url: site + '?' + page.toString().replace('film=&', 'film&') });
   const film = await until('the film\'s scenes to be built', async () => JSON.parse(await evaluate('window.film ? JSON.stringify({ ...window.film, frame: undefined }) : ""') || 'null'));
   if (film.error) throw new Error(film.error);
-  const renderer = await evaluate(`(() => { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`);
+  const renderer = await evaluate(RENDERER);
+  console.log(glLine(renderer, cpu));
   console.log(`film   ${film.about}`);
   console.log(`film   ${film.count} frames of ${film.width}x${film.height} at ${film.fps} fps${scale > 1 ? `, each view drawn at ${scale} times that` : ''}, on ${renderer}`);
 

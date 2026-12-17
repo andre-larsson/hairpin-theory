@@ -465,3 +465,29 @@ road; a change is taken at once, with no pause, at the speed and on the clock th
 - Not seen: a driver's hand on it, the hitch at a change of world on a real graphics card, the sound across a change
   (the mix reads the car's numbers each frame, so a change of the setup starts no voice again; not heard).
   A replay shows the run since the last change, and a figure measured across one is not kept, as from the pause.
+
+## The tools on the graphics card (2026-12-17)
+
+As the user asked ("switch to use GPU, but make it possible to run CPU as well. Default to GPU"): `tools/smoke.mjs`
+and `tools/shot.mjs` draw on the graphics card, as `tools/film.mjs` already did, and with `--cpu` on the processor
+(SwiftShader), as the first two did until then. The flags are in one place, `tools/chrome.mjs`; film's `--swiftshader`
+is kept as another name for `--cpu`. Each tool prints a `gl` line with the renderer the page has, and says so where
+the card was asked for and Chrome drew on the processor all the same.
+
+What headless Chrome 159 drew WebGL 2 with on this machine (an RTX 3060 Ti, driver 580), by its flags:
+
+| Flags | Renderer |
+| --- | --- |
+| `--use-angle=swiftshader --enable-unsafe-swiftshader` (`--cpu`) | SwiftShader, on Vulkan 1.3 |
+| `--enable-gpu --ignore-gpu-blocklist` (the default, and film's before) | ANGLE on OpenGL 4.5, the RTX 3060 Ti |
+| `--use-angle=gl` | the same |
+| `--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface` | ANGLE on Vulkan 1.4, the RTX 3060 Ti |
+| `--use-gl=egl` | no WebGL 2 |
+
+ANGLE on OpenGL was taken: it is how Chrome on Linux draws in a window, so it is the user's own case. The whole smoke
+took 170 s on the card and 729 s on the processor. On the processor it timed out at the cockpit's run from 10 m before
+CRATER RING's finish, twice, which waited 400 tries for the result: there the result comes 60 to 90 s after the first
+frame, the same before this day's changes (build 6ec5039) and after them, so the wait was too short on this machine and
+not made shorter by them. It waits 1200 tries now, and the whole smoke passed on the processor in 882 s (a film's preview
+was made on the card during part of it), and on the card in 170 s. `tools/film.mjs --preview` drew on the card, and
+with `--swiftshader` said it drew on the processor.

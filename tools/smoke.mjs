@@ -20,7 +20,8 @@
 //                                         [--menu-shots out/menu]      (a folder: a picture of each screen it opens)
 //
 // --query is what the page is loaded with, --wait is how long it runs before the picture is taken, and --size the
-// window's (1280x720 if not given).
+// window's (1280x720 if not given). It draws on the graphics card, and with --cpu on the processor (SwiftShader, as it
+// did until 2026-12-17; tools/chrome.mjs): the `gl` line says which.
 //
 // Needs google-chrome on the path, or CHROME=<binary>. No dependencies: it speaks the DevTools protocol.
 import { spawn } from 'node:child_process';
@@ -28,11 +29,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RENDERER, glFlags, glLine, onCpu } from './chrome.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { base } = (await import('../vite.config.ts')).default;
 const args = process.argv.slice(2), arg = name => args.includes(name) ? args[args.indexOf(name) + 1] : '';
-const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500;
+const shot = arg('--shot'), query = arg('--query'), wait = +arg('--wait') || 500, cpu = onCpu(args);
 const [width, height] = (arg('--size') || '1280x720').split('x').map(Number), serviceShot = arg('--service-shot'), splitShot = arg('--split-shot'), setupShot = arg('--setup-shot'), landShot = arg('--land-shot'), ownShot = arg('--own-shot'), replayShot = arg('--replay-shot'), resultShot = arg('--result-shot'), ghostShot = arg('--ghost-shot'), menuShots = arg('--menu-shots');
 if (!existsSync(join(root, 'dist', 'index.html'))) { console.error('there is no dist/: run `npm run build` first'); process.exit(2); }
 
@@ -40,7 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const port = 4300 + Math.floor(Math.random() * 500), debugPort = port + 1000, site = `http://127.0.0.1:${port}${base}`;
 const server = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' });
 const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--hide-scrollbars', '--mute-audio', '--no-first-run',
-  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl',
+  ...glFlags(cpu),
   '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'ht-')), '--remote-debugging-port=' + debugPort, `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
 
 const problems = [], loaded = [];
@@ -88,6 +90,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: site + (query ? '?' + query : '') });
   await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
+  console.log(glLine(await evaluate(RENDERER), cpu));
   const key = (type, code, vk) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: vk });
   const press = async (code, vk) => { await key('rawKeyDown', code, vk); await key('keyUp', code, vk); };
   const VK = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyF: 70 };
@@ -633,7 +636,8 @@ try {
     // a replay: the autopilot from 10 m before the finish to the result, then V
     // the result screen opens once the run is over: its time as the title, Retry first; Esc puts it away, over the car
     // with its line, and Esc again brings it back
-    const result = await until('the result screen of a run from just before the finish', async () => { const m = await menu(); return m?.id === 'result' && m; }, 400);
+    // (on the processor, --cpu, the result comes 60 to 90 s after the first frame, as measured on 2026-12-17: past 400 tries)
+    const result = await until('the result screen of a run from just before the finish', async () => { const m = await menu(); return m?.id === 'result' && m; }, 1200);
     if (result.rows.map(r => r.id).join() !== 'retry,next,replay,home' || result.focus !== 'retry' || !/^\d\d:\d\d\.\d$/.test(result.title) || result.card.facts[0]?.value !== result.title || !/autopilot/.test(result.card.note)) problems.push('the result screen is not as it should be: ' + JSON.stringify(result));
     if (resultShot) await picture(resultShot);
     await keysIn('Escape');

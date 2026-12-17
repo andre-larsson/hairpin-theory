@@ -171,6 +171,11 @@ until the user asks for more.
 
 What was found and measured in each is in the note named.
 
+### The tools on the graphics card, asked for on 2026-12-17 [tool]
+
+The smoke and `tools/shot.mjs` draw on the graphics card by default, as the film did, and on the processor with `--cpu`
+(`tools/chrome.mjs`; `testing.md`, The tools on the graphics card). The smoke takes about 3 minutes there.
+
 ### The choice drawn live in place of pictures, asked for on 2026-12-17 [look]
 
 The menu's 154 stored pictures and `tools/pictures.mjs` are gone; the user chose the recommendation. The stage, the

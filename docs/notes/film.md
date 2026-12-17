@@ -52,7 +52,7 @@ second, as they still do in the game with `?auto`.
 `--from`, `--skill` (the autopilot's share of the pace, 0.9), `--size`, `--fps`, `--crf` (16 by default),
 `--supersample 2` and `--preview 15` (every 15th frame as pictures, no film; quick, but drawn with steps 15 frames
 long, and it misses the flashes). It needs `google-chrome` and `ffmpeg`;
-with `--swiftshader` it draws without a graphics card. `npm run smoke` makes three frames of a short one.
+with `--cpu` (or `--swiftshader`, its first name) it draws without a graphics card (`tools/chrome.mjs`, `testing.md`). `npm run smoke` makes three frames of a short one.
 
 ## Limits and what was measured
 
