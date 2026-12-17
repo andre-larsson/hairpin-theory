@@ -108,10 +108,10 @@ export function zonesOf(def: StageDef): ZoneDef[] {
  *  `band[0]` and `band[1]` m outside the rim's crest; `rim` is the crest's height above the land around, `depth` the
  *  floor's below the crest. Dunes: linear dunes `height` high and `width` across at their foot, their crests `spacing`
  *  apart and wandering `wander` m to either side; the road runs along the corridor between two of them, within `band` m
- *  of its middle. */
+ *  of a line `mid` m east of its middle, and rides up and down a dune's flank where it comes onto one (buildStage). */
 export type LandForm =
   | { kind: 'crater'; diameter: number; rim: number; depth: number; band: [inner: number, outer: number] }
-  | { kind: 'dunes'; height: number; width: number; spacing: number; wander: number; band: number };
+  | { kind: 'dunes'; height: number; width: number; spacing: number; wander: number; band: number; mid: number };
 /** A road laid for another gravity than Earth's. In a corner v² = μ g r, so on the Moon a corner of Earth's radius is
  *  taken at 0.41 of Earth's speed. Wider corners alone are faster but each lasts longer, so the angles shrink as the
  *  radii grow; and the faster car goes light over hills that a slower one rolls over (on crater-rim the road's bending
@@ -618,6 +618,17 @@ const MOON_LAYING: Laying = {
   jumps: { at: [0.08, 0.27, 0.48, 0.7, 0.87], len: 250, h: [1.8, 2.5], w: [28, 33] },
   corner: 60, swell: 90, widest: 5, long: 115, over: 1.35,
 };
+/** Titan's road (dune-corridor's): the Moon's with radii 0.85 as wide. A car's speed there ends at the air and not at the
+ *  grip: on flat gravel the electric car reaches 54 km/h and the Titan rover 73, so on wider corners they go flat out. Four jumps
+ *  that throw a car from 34 to 41 km/h. Chosen from what was driven (docs/notes/stages.md: DUNE CORRIDOR for Titan). */
+const TITAN_LAYING: Laying = {
+  corners: [
+    { r: 39, a0: 150, a1: 178 }, { r: 54, a0: 50, a1: 80 }, { r: 85, a0: 32, a1: 60 }, { r: 132, a0: 20, a1: 45 },
+    { r: 200, a0: 14, a1: 34 }, { r: 306, a0: 10, a1: 24 }, { r: 476, a0: 7, a1: 16 },
+  ],
+  jumps: { at: [0.1, 0.35, 0.6, 0.84], len: 220, h: [2, 2.6], w: [26, 30] },
+  corner: 60, swell: 90, widest: 5, long: 115, over: 1.35,
+};
 /** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
  *  Not in COURSES, whose order the address numbers.
  *  `crater-rim`: round a crater on the Moon, 2 km across (chosen), on the outer flank of its rim. A fresh simple crater
@@ -626,21 +637,23 @@ const MOON_LAYING: Laying = {
  *  0.036 D^1.014 km, are Pike's fits, quoted from memory: 394 m and 73 m. The road keeps 0 to 240 m outside the crest
  *  (chosen), so the bowl is beside it, and the wall falls into it at 38° where it meets the rim (steeper than the 30 to
  *  35° that loose ground stands at; the shape is chosen).
- *  `dune-corridor`: along the corridor between two of Titan's linear dunes. They are 1 to 2 km wide, hundreds of
+ *  `dune-corridor`: along the foot of one of Titan's linear dunes, up its flank and down to the corridor beside it. They are 1 to 2 km wide, hundreds of
  *  kilometres long and about 100 m high (ESA, from Cassini's radar); over 7,000 measurements give a mean width of
  *  1.3 km and a mean spacing of their crests of 2.7 km (Savage et al. 2014, Icarus, from a summary of it): so 100 m,
- *  1.3 km and 2.7 km, and between two dunes 1.4 km of flat sand, where the road keeps within 250 m of the middle
- *  (chosen). The crests wander 150 m to either side (chosen). */
+ *  1.3 km and 2.7 km, and between two dunes 1.4 km of flat sand. The crests wander 150 m to either side (chosen), and
+ *  so does the dune's foot, 700 m from the corridor's middle; the road keeps within 300 m of a line 800 m from it
+ *  (chosen), so it is now on the flat and now up to 59 m up the dune. */
 export const LAND_STAGES: readonly StageDef[] = [
   { id: 'crater-rim', name: 'CRATER RIM', surface: 'gravel', label: 'GRAVEL', km: 5.2, seed: 435, hw: 3.8,
     relief: 6, A1: 6, L1: 900, A2: 1.6, L2: 260, climb: 0,
     sev: [0.1, 0.8, 1.8, 3, 3, 2.2, 1], straight: 120, crests: 0, trees: 0, birch: 0, rocks: 1.4,
     form: { kind: 'crater', diameter: 2000, rim: 73, depth: 394, band: [0, 240] }, world: 'moon', laying: MOON_LAYING,
     splits: 4 },      // some 80 s apart, as NORTH CUT's are on Earth: with two they were 136 s apart
-  { id: 'dune-corridor', name: 'DUNE CORRIDOR', surface: 'gravel', label: 'GRAVEL', km: 6, seed: 101, hw: 3.2,
-    relief: 4, A1: 3, L1: 600, A2: 1.2, L2: 110, climb: 0,
-    sev: [0.2, 0.5, 1.2, 2.4, 3, 3, 2.6], straight: 220, crests: 4, trees: 0, birch: 0, rocks: 0.4,
-    form: { kind: 'dunes', height: 100, width: 1300, spacing: 2700, wander: 150, band: 250 }, world: 'titan' },
+  { id: 'dune-corridor', name: 'DUNE CORRIDOR', surface: 'gravel', label: 'GRAVEL', km: 4.6, seed: 200, hw: 3.7,
+    relief: 4, A1: 3, L1: 900, A2: 1.4, L2: 260, climb: 0,
+    sev: [0.15, 0.8, 1.8, 3, 3, 2.2, 1], straight: 70, crests: 0, trees: 0, birch: 0, rocks: 0.4,
+    form: { kind: 'dunes', height: 100, width: 1300, spacing: 2700, wander: 150, band: 300, mid: 800 }, world: 'titan', laying: TITAN_LAYING,
+    splits: 4 },
 ];
 /** Every course, in the page's order: the open stages, the courses under a dome, the mountain stage, the stages with
  *  more in the road. */
@@ -814,7 +827,7 @@ function layoutDome(def: StageDef, seed: number): Layout | null {
 const BAND_GAP = 260, BAND_TURN = 100 * DEG;      // chosen
 interface Guide { c: [number, number]; half: number; right: (x: number, z: number) => number; along: (x: number, z: number) => number }
 function guideOf(form: LandForm): Guide {
-  if (form.kind === 'dunes') return { c: [0, 0], half: form.band, right: x => x, along: () => 0 };
+  if (form.kind === 'dunes') return { c: [-form.mid, 0], half: form.band, right: x => x, along: () => 0 };
   const mid = form.diameter / 2 + (form.band[0] + form.band[1]) / 2, c: [number, number] = [mid, 0];
   return {
     c, half: (form.band[1] - form.band[0]) / 2,
@@ -1069,6 +1082,8 @@ export function buildStage(def: StageDef): Road {
   st.heading0 = tr.phi[Math.round(st.startS)]!;
   if (lay.dome && def.dome) st.dome = { x: lay.dome[0] - minX + margin, z: lay.dome[1] - minZ + margin, r: def.dome };
   if (lay.form) st.form = { x: lay.form[0] - minX + margin, z: lay.form[1] - minZ + margin };
+  // among dunes the road rides over their flanks: the dune's height where the road is, from where it begins, is added to its own
+  if (def.form?.kind === 'dunes') { const from = formHeight(st, st.px[0]!, st.pz[0]!); for (let i = 0; i < n; i++) st.py[i] = st.py[i]! + formHeight(st, st.px[i]!, st.pz[i]!) - from; }
 
   hashRoad(st);
   if (def.patches) st.patch = buildPatches(st, def.patches);

@@ -137,8 +137,8 @@ test('the splits are where the race takes them, at even parts of the way, in ord
       along.push(found / total);
     }
     // race.ts takes split n when the car is n/3 of the way from the start line to the finish, for n = 1 and 2; on the
-    // crater rim n/5, for n = 1 to 4
-    const parts = name.startsWith('crater-rim') ? 5 : 3;
+    // crater rim and the dune n/5, for n = 1 to 4
+    const parts = /^(crater-rim|dune-corridor)/.test(name) ? 5 : 3;
     assert.equal(along.length, parts - 1, name);
     assert.ok(along.every((a, i) => !i || a > along[i - 1]!), name);
     along.forEach((a, i) => assert.ok(Math.abs(a - (i + 1) / parts) < 0.003, `${name}: split ${i + 1} at ${a}`));
@@ -216,7 +216,7 @@ test('the strip runs up from the start line at its foot to the finish at its top
     assert.ok(Math.abs(strip.line[0]![0]) < 1e-3 && Math.abs(strip.line[n - 1]![0]) < 1e-3, `${name}: the ends on the middle`);
     assert.ok(strip.line.every(([x]) => Math.abs(x) <= STRIP_WANDER + 1e-9), `${name}: within the wander`);
     // the splits a third and two thirds of the way up (race.ts), or every fifth, and a place at a share of the way at that height
-    assert.deepEqual(strip.splits.map(p => +p[1].toFixed(9)), name.startsWith('crater-rim') ? [80, 60, 40, 20] : [+(200 / 3).toFixed(9), +(100 / 3).toFixed(9)], name);
+    assert.deepEqual(strip.splits.map(p => +p[1].toFixed(9)), /^(crater-rim|dune-corridor)/.test(name) ? [80, 60, 40, 20] : [+(200 / 3).toFixed(9), +(100 / 3).toFixed(9)], name);
     assert.ok(dist(stripAt(strip, 0), strip.line[0]!) < 1e-9 && dist(stripAt(strip, 1), strip.line[n - 1]!) < 1e-9, `${name}: the ends`);
     for (const share of [0.001, 0.25, 0.5, 0.77, 0.999]) assert.ok(Math.abs(stripAt(strip, share)[1] - 100 * (1 - share)) < 1e-9, `${name}: at ${share}`);
   });

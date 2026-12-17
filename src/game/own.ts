@@ -38,7 +38,7 @@ const CORNERS: readonly { sev: number[]; straight: number }[] = [
 ];
 // The road's half-width, m: north-cut's in the middle; the others chosen.
 const WIDTH = [2.6, 3.1, 3.8];
-// The land: flat (as the dune corridor's), north-cut's, ridge-road's with its climb.
+// The land: flat (as the dune corridor's was until 2026-12-17), north-cut's, ridge-road's with its climb.
 const HILLS = [
   { relief: 4, A1: 3, L1: 600, A2: 1.2, L2: 110, climb: 0 },
   { relief: 13, A1: 16, L1: 520, A2: 2.2, L2: 95, climb: 0 },

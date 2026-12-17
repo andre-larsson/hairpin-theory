@@ -193,8 +193,8 @@ test('a car that brakes as the sign says, REACT s after it says so, is through e
       }
     });
   }
-  // the speed is called at the first portal in every car, and at the third in the rovers made for the Moon and Mars
-  assert.equal(called, cars.length + 2);
+  // the speed is called at the first portal in every car, and at no other since DUNE CORRIDOR was laid for Titan
+  assert.equal(called, cars.length);
 });
 
 test('the whole track is driven from the count to the finish on one clock, with no reset', () => {

@@ -289,7 +289,7 @@ test('the event: a rally keeps the time trial\'s stage for when it comes back; t
   // a rally on five worlds says where and in what each stage is, and its car steps between the two that run on each
   const tour = keys(tile(openMenu(trial, false), 'rally'), ['down', 'down', 'enter']).s, tv = screen(tour);
   assert.equal(tour.choice.rally, 'five-worlds'); assert.equal(tv.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.ok(tv.rows.find(r => r.id === 'car')!.steps);
-  assert.deepEqual(tv.card.table.map(t => t.cells[1] ?? ''), ['6.4 km · gravel · Earth · rain', '1.8 km · regolith · Moon', '5.6 km · dust · Mars · dust storm', '', '2.1 km · sand · Titan', '7.2 km · tarmac · LHS 1140 b']);
+  assert.deepEqual(tv.card.table.map(t => t.cells[1] ?? ''), ['6.4 km · gravel · Earth · rain', '1.8 km · regolith · Moon', '5.6 km · dust · Mars · dust storm', '', '1.6 km · sand · Titan', '7.2 km · tarmac · LHS 1140 b']);
   assert.equal(tv.card.facts.find(f => f.label === 'Where')!.value, '5 worlds'); assert.match(choiceLine(tour.choice), /^FIVE WORLDS · 5 stages · 5 worlds · ELECTRIC$/); assert.equal(tv.footer, '', 'what is driven says it in its rows');
   // a rally fixes its world, its weather and its hour: what the time trial had of them does not reach it
   const far = keys(tile(openMenu({ ...trial, world: 'mars', car: 'electric', weather: 'dust', hour: 'night' }, false), 'rally'), ['enter']).s;

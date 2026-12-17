@@ -273,7 +273,7 @@ gave it, measured as apparent depth, from the land around); the depth below the 
 height, 73 m, are Pike's fits, quoted from memory (0.196 D^1.010 and 0.036 D^1.014 km), and were not checked against
 the paper; the bowl is a paraboloid (quoted from memory as near a simple crater's shape; chosen), whose wall meets the
 rim at 38°, and outside it the rim and its ejecta fall as the cube of the distance from the middle (McGetchin et al.
-1973, quoted from memory). `dune-corridor`, on Titan: 6 km of sand along the flat corridor between two linear dunes
+1973, quoted from memory). `dune-corridor`, on Titan (as it was until 2026-12-17; now DUNE CORRIDOR for Titan, below): 6 km of sand along the flat corridor between two linear dunes
 (Titan's run roughly west to east, quoted from memory; the corridor runs along the layout's north, as every course
 starts north), within 250 m of its middle (chosen); Titan's dunes are 1 to 2 km wide and about 100 m high (ESA, from
 Cassini's radar), with a mean width of 1.3 km and a mean spacing of 2.7 km over 7,000 measurements (Savage et al.
@@ -301,8 +301,8 @@ lines (`--land-shot`). A day's stage is built the other way (400 days) and on ev
 ## CRATER RIM for the Moon
 
 Since 2026-12-17. The user found most corners too tight for the worlds with a low gravity, and asked for a track that
-suits each world; CRATER RIM was laid again for the Moon as the first. Titan's, Mars's and LHS 1140 b's are not done,
-nor is a dome over any track: the user drives this one first.
+suits each world; CRATER RIM was laid again for the Moon as the first, and then DUNE CORRIDOR for Titan (the next
+section). Mars's and LHS 1140 b's are not done, nor is a dome over any track.
 
 - Why: in a corner v² = μ g r, so a corner of Earth's radius is taken at 0.41 of Earth's speed on the Moon. At the
   electric car's pace, the time below 40 km/h on the courses that every world has was 0 to 8% on Earth, 0 to 3% on LHS
@@ -348,6 +348,47 @@ nor is a dome over any track: the user drives this one first.
 - Seen in headless Chrome at 1280×720, in the electric car: the start, the way to the first jump with JUMP called, 2.3
   km along, and from the bonnet at 3.7 km. No jump was looked at in the air.
 
+## DUNE CORRIDOR for Titan
+
+Since 2026-12-17, as the user asked once CRATER RIM was driven. Chosen in all its numbers.
+
+- Titan is not the Moon with a little less gravity: its air ends a car's speed, not its grip. On flat gravel the electric car
+  reaches 54 km/h, the fan car 52 and the Titan rover, with 0.57 of the drag, 73. On corners as wide as the Moon's the
+  electric car was flat out for about half of the stage, so `TITAN_LAYING` has radii 0.85 of those (2.5 to 2.9 times
+  Earth's), with the same angles. Four jumps on straights of 220 m, 2 to 2.6 m high, throw a car from 34 to 41 km/h.
+- The road rides over the dune. It ran along the flat middle of the corridor, with the dunes 450 m off and faint. Now it
+  keeps within 300 m of a line 800 m east of that middle (`LandForm.mid`), where the dune's foot is at 700 m, and
+  `buildStage` adds the dune's height to the road's: three times up its flank, to 59, 30 and 51 m, and down again (the stage ends at 46), at slopes of
+  up to 0.2. The land near and far needed no change: both measure the landform from its height at the road. The pace
+  takes no account of what a slope does to the brakes and the power, as on every road.
+- 4.6 km, where it was 6, with four splits, some 85 s apart (at most 102: the first, the other way).
+- Chosen by a search in a copy of the code: six tables of radii, then 240 seeds, each driven both ways by the autopilot
+  and the driver with keys in the three cars that run there. Of those with few resets that climb the dune three times,
+  eleven were driven at four more skills, and this one has the highest climbs of the clean ones.
+
+| the electric car, autopilot at 0.9, as the page has it | before | now |
+| --- | --- | --- |
+| time | 702 s | 425 s |
+| mean speed | 31 km/h | 39 km/h |
+| the fan car's and the Titan rover's time | 568 and 706 s | 381 and 412 s |
+| the share of the time below 30 km/h (the car with the kit as built) | 48% | 19% |
+
+- The Titan rover is now quicker than the electric car on it; on the old road they were within 4 s of each other.
+- `tools/drive.ts`, both ways, at five skills: the autopilot has no reset and no damage in any car; the driver with keys 3 resets
+  in 30 runs.
+- Limits. The fan car is at full throttle for some 80% of it, and does not fly off the jumps, though JUMP is called: in that air
+  its fans press it down with 1.4 times its weight. And the rivals are harder to beat there in it: the autopilot at 0.9 comes sixth, where it was
+  fourth, as the reference speeds that the rivals go by know no drag of the body (in the electric car fourth, where it was
+  third; in the rover third, as before).
+- A short second flight of 10 to 15 m comes some 35 m after a jump in the electric car, as on CRATER RIM: the bounce of the
+  landing. Nothing else throws a car.
+- `BEST_VERSION` is v41. The reference is unchanged. WORLD LINE's Titan part is 0.3 of it (`portals.md`).
+- `test/land-stages.test.ts` holds the road's height to the dune's, the three climbs and the land beside them, and, with CRATER
+  RIM's, the corners, the jumps, the finishes, the calls and the splits. With the road flat, at 0.7 of the dune's height, on a
+  band off the dune, or with low jumps, it failed.
+- Seen in headless Chrome at 1280×720, in the Titan rover: the start, seven places along it with the dune beside the road, the
+  first split's arch, the second jump with the second split's arch 48 m past its top, and the pause with the route and its profile. Not driven by a person yet.
+
 ## Sprints
 
 Since 2026-12-11, at the user's request for shorter versions of the stages, for a driver with little time
@@ -356,7 +397,7 @@ on the Stage screen, Full or Sprint.
 
 - A sprint is the stage's own road from its own start, with the finish after 0.35 of its length (`SPRINT`), to a
   tenth of a km: NORTH CUT 2.2 km of 6.4, FROST LINE 1.8, RIDGE ROAD 2.5, COL DESCENT 3.5, MILL RACE 2.0, CRATER RIM
-  1.8, DUNE CORRIDOR 2.1. SWITCHBACKS has 0.5 (`StageDef.sprint`), 2.6 km of 5.2, so that its hairpins, which begin at
+  1.8, DUNE CORRIDOR 1.6. SWITCHBACKS has 0.5 (`StageDef.sprint`), 2.6 km of 5.2, so that its hairpins, which begin at
   0.3 of it, are in its sprint; its change to gravel at 3.1 km is not, so its sprint is on tarmac only and says so.
   The share is chosen: a stage of three to five minutes becomes one of about one to two.
 - For the stages of 4 km or more that are not under a dome (the domes' courses are 2.2 and 2.6 km as they are). Not
@@ -812,7 +853,7 @@ Earth is a run of forest, fields, villages and moor. `landZonesOf` in `src/sim/s
 
 As the user asked on 2026-12-14 ("add checkpoint markers to track"): an arch over the road where the race takes each
 of its two splits, a third and two thirds of the way from the start line to the finish (`race.ts`: `run`; since 2026-12-17 a stage may
-have more, `StageDef.splits`: CRATER RIM four), so the
+have more, `StageDef.splits`: CRATER RIM and DUNE CORRIDOR four), so the
 driver sees a split coming. `buildArchMesh` in `render/stage-mesh.ts` (`splitsOf` gives where, from
 `splitShares` in `stage.ts`, as the HUD's ticks and the route's): a tube of lime cloth blown up, 0.45 m thick
 (`ARCH_TUBE`), its legs 1.2 m beyond the road's edges (`ARCH_OUT`) on the ground and 0.3 m into it, round at the

@@ -7,8 +7,9 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
 ## What is driven
 
 - WORLD LINE (`PORTAL_TRACKS` in `src/game/rally.ts`): the first part of NORTH CUT on Earth (gravel, 3.3 km), CRATER
-  RIM on the Moon (1.8 km), FROST LINE on Mars (frost, 1.5 km), DUNE CORRIDOR on Titan (1.2 km) and RIDGE ROAD on LHS
-  1140 b (tarmac, 3.2 km): 11 km (9.1 until 2026-12-17). One countdown, one clock. The courses, their order and their shares (`LegDef.share`)
+  RIM on the Moon (1.8 km), FROST LINE on Mars (frost, 1.5 km), DUNE CORRIDOR on Titan (1.4 km) and RIDGE ROAD on LHS
+  1140 b (tarmac, 3.2 km): 11.2 km (9.1 until 2026-12-17), as the menu says it; a line goes to the nearest
+  straight, so Titan's part is 1.56 km on the road and the whole 11.6. One countdown, one clock. The courses, their order and their shares (`LegDef.share`)
   are chosen.
 - It is chosen where a rally is: `Choice.rally` holds its id (`?rally=world-line`), and `EVENTS` is the rallies and the
   portal tracks. So it fixes its stages, refuses a car and keys its best time as a rally does (`rallyKeyOf`). It is not
@@ -29,7 +30,8 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
 - **The speed.** At Earth's speed a car never makes the Moon's first corner: its brakes have a sixth of the grip there. So
   `planLegs` works back from the last stage what each road lets a car come in with, and the pace (and the autopilot)
   comes to the portal no faster (`buildPace`'s `through`). The co-driver calls it where it is less than the road
-  before allows: "PORTAL · 70 KM/H". The electric car: 73.7 km/h onto the Moon, 52 from Mars onto Titan. Until CRATER
+  before allows: "PORTAL · 70 KM/H". The electric car may come onto the Moon at 73.7 km/h and onto Titan at 69 (at the pace it comes
+  there at 52). Until CRATER
   RIM was laid again it was 42 onto the Moon, called as 40 (the next section).
 - With no `through`, `buildPace` is as it was, to the last bit: the reference is unchanged, and `BEST_VERSION` too.
 
@@ -49,6 +51,12 @@ Mars rover at 66).
 - The autopilot at 0.9 has no reset in any car: the electric car 11 min 38 s (154, 146, 131, 146 and 122 s), the fan
   car 10:16, the high-gravity car 11:31, the Titan rover 11:40, the Mars rover 12:02, the Moon rover
   12:00 (with the power it has since later that day).
+
+Later that day DUNE CORRIDOR was laid again for Titan (`stages.md`). Its part is 0.3 of it, where it was 0.2, which would
+have been 80 s: 1.56 km, up the dune to 57 m, 140 s in the electric car. A car may come onto it at 61 to 72 km/h, so no
+speed is called there any more, in the rovers either; the Moon's is the only one called. The whole run, the autopilot at 0.9, no
+reset in any car: the electric car 11 min 32 s (154, 146, 131, 140 and 122 s), the fan car 10:14, the high-gravity car
+11:22, the Titan rover 11:33, the Moon rover 11:55, the Mars rover 11:58.
 
 The figures in the rest of this note are from before, with the Moon entered at 40 km/h.
 

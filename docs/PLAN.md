@@ -63,11 +63,14 @@ until the user asks for more.
 ## Decisions for the user
 
 - To decide, now that the user has driven CRATER RIM ("good overall", 2026-12-17; `stages.md`, CRATER RIM for the Moon): a road laid for each other
-  world (Titan's DUNE CORRIDOR again, a new one for Mars, one for LHS 1140 b for variety); and a dome as a setting over
+  world (Titan's DUNE CORRIDOR is done; a new one for Mars, one for LHS 1140 b for variety); and a dome as a setting over
   any track that fits under it, so that the combustion cars can drive a world's own road. A dome changes the air and not
   the gravity; a whole stage needs one of 1.2 to 3.4 km radius, a sprint 0.7 to 1.2.
 - Chosen without the user on 2026-12-17, in CRATER RIM: five jumps of 25 to 40 m; a road of 10 m at most; the layout; calls
   that come earlier there; and WORLD LINE's Earth and Moon parts, longer, for a run of 11 min 38 s in place of 10:37.
+- Chosen without the user on 2026-12-17, in DUNE CORRIDOR (`stages.md`): the road over the dune's flank; four jumps; 4.6 km in
+  place of 6; the layout. To decide: whether the reference speeds should know the drag of a car's body, which on Titan
+  ends its speed; the rivals are harder to beat there for it, most in the fan car.
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
 - Chosen without the user on 2026-12-17, in the setup's preview (`menu.md`, The setup's preview); each can be changed:
@@ -173,6 +176,7 @@ until the user asks for more.
 
 ## Still to test
 
+- DUNE CORRIDOR as laid for Titan, by hand: the climbs, the jumps, the speed.
 - The Moon rover with more power, and the first portal of WORLD LINE at its new place.
 - To judge in play: the HUD (1), the steering chain with a gamepad (9), the rumble on a real gamepad (B), the aids'
   levels (C), anti-lag by ear (D).
@@ -209,6 +213,7 @@ The user found the corners too tight for worlds with a low gravity. CRATER RIM h
 jumps: the electric car is below 40 km/h for 24% of it, where it was 94% (`stages.md`, CRATER RIM for the Moon).
 After driving it the user asked for splits closer together (four, 82 s apart) and a quicker Moon rover (1.3 times the electric
 car's power per tonne: 411 s on it, where it took 450 and the electric car takes 409).
+Then DUNE CORRIDOR for Titan, as the user asked: over the dune's flank, 425 s where it was 702 (`stages.md`).
 
 ### The setup's preview, asked for on 2026-12-17 [look]
 
