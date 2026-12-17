@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS } from '../src/sim/environment.ts';
 import { carryCar, makeCar } from '../src/sim/physics.ts';
 import { CARS, DRIVE_STEPS, ELECTRIC, FAN_CAR, RALLY_CAR, TITAN_ROVER, VEHICLES, WORLD_CARS, fanPress, setUpFor, withDrive, type ElectricVehicle, type Vehicle } from '../src/sim/vehicle.ts';
-import { FIRST_CHOICE, choiceOf, paramsOf, resolve, type Choice } from '../src/game/choice.ts';
+import { FIRST_CHOICE, choiceOf, paramsOf, rallyKeyOf, resolve, type Choice } from '../src/game/choice.ts';
+import { configOf } from '../src/game/figures.ts';
 import { openMenu, pressMenu, screenOf, type MenuContext, type MenuState } from '../src/game/menu.ts';
 import { carriedOf, chargeIn } from '../src/game/rally.ts';
 import { makePad } from './pad.ts';
@@ -99,4 +100,7 @@ test('the setting: in the address as ?drive, in a best time\'s key for an electr
   const rally: MenuState = { ...openMenu({ ...FIRST_CHOICE, car: 'rally-car' }, false, true), screen: 'setup', opened: [] };
   assert.equal(screenOf(rally, ctx).rows.find(r => r.id === 'motors'), undefined);
   assert.equal(RALLY_CAR.powertrain, 'combustion');
+  // the lab names it in the way the car was, so that runs with other motors are not compared as one; a rally keys it
+  assert.match(configOf({ ...c, drive: 2 }), /motors 200%/); assert.doesNotMatch(configOf(c), /motors/); assert.doesNotMatch(configOf({ ...FIRST_CHOICE, drive: 2 }), /motors/);
+  assert.notEqual(rallyKeyOf({ ...c, rally: 'forest-hills', drive: 2 }), rallyKeyOf({ ...c, rally: 'forest-hills' }));
 });

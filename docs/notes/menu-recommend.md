@@ -374,8 +374,11 @@ recommendation was left as built everywhere. Not done: the rest of the setup mea
 ## The motors and the battery (2026-12-17)
 
 An electric car's motors and battery (`cars-and-worlds.md`, The motors and the battery as a setting) are recommended
-as built for the world, Stock, everywhere (`Recommended.drive`, 1): with `tools/drive.ts` the autopilot was at most
-3.6% quicker with more power (on Titan; the fan car 16% there), and the driver with keys left the road far more often
-(on Titan 3, 13 and 22 times in nine stages at 1, 2 and 4 times the power); less power was slower everywhere. Its why
+as built for the world, Stock, everywhere (`Recommended.drive`, 1). With `tools/drive.ts` the electric car was at most
+3.6% quicker with more power (on Titan), and the driver with keys left the road far more often (on Titan 3, 13 and 22
+times in nine stages at 1, 2 and 4 times the power); less power was slower everywhere. The fan car is not so: on
+Titan it was 9.8% and 16% quicker at twice and four times the power, and the driver with keys left the road no more
+often (none at any step); Stock is recommended for it too, as chosen, and left to the user (`docs/PLAN.md`,
+Decisions for the user). Its why
 says the power and the pack, that they are sized for the gravity here, and for how many minutes the pack feeds the
 motors flat out.

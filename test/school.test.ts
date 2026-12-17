@@ -32,7 +32,7 @@ test('the lessons: each on a track that is there, on its world in its car as bui
   assert.deepEqual(lessonsIn('worlds').filter(l => l.goal.kind === 'whole').map(l => l.world), ['earth', 'mars', 'lhs1140b']);
   for (const w of WORLDS) assert.deepEqual(lessonsIn('worlds').filter(l => l.world === w.id).map(l => l.goal.kind).filter(k => k !== 'whole'), ['box', 'pace'], w.id);
   assert.deepEqual(lessonsIn('cars').filter(l => l.leg.course === 'school-snow').map(l => l.car), VEHICLES.slice(1).map(v => v.id), 'the snow in every other car');
-  const other = { ...FIRST_CHOICE, world: 'moon', car: 'electric', weather: 'rain' as const, lab: 'damage', wing: 0.8, rally: 'five-worlds' };
+  const other = { ...FIRST_CHOICE, world: 'moon', car: 'electric', weather: 'rain' as const, lab: 'damage', wing: 0.8, rally: 'five-worlds', drive: 4 };
   for (const l of LESSONS) {
     const r = resolveLesson(other, l), world = l.world ?? 'earth';
     assert.equal(r.choice, other, l.id); assert.equal(r.home.id, world, l.id); assert.equal(r.env.id, world, l.id); assert.equal(r.base.id, l.car ?? 'rally-car', l.id);

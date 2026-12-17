@@ -64,6 +64,16 @@ until the user asks for more.
 
 - The decisions listed here until 2026-12-14 were answered by the user that day: Z and AV to BD are their steps, and
   AL, AP, AR, AS and AU say what was chosen within them. What each step leaves to decide is said in it.
+- Chosen without the user on 2026-12-17, in the motors and the battery (`cars-and-worlds.md`, The motors and the
+  battery as a setting); each can be changed:
+  - The steps (a quarter to four times the power), the pack with the power's square root, 2.3 kW/kg and 160 Wh/kg.
+  - The recommendation is Stock everywhere, though the fan car on Titan is 9.8% and 16% quicker at twice and four
+    times the power, with no more resets for the driver with keys (`menu-recommend.md`).
+  - A fan car's fans press with the same share of a lighter or heavier car's weight: on Titan as built 2.1 kN where
+    they pressed 2.7 (with 2.7, the fan car there was 6.1% quicker than before, with 2.1, 3.1%).
+  - The cars made for one world keep their chosen masses: the Titan rover's 1350 kg is now 300 kg more than the
+    electric car's there, and the two are within 0.2%. The high-gravity car keeps its 60 kWh (the rule would give 79).
+  - The fan car's fans and their motors, some 30 kg, are still left out of its mass.
 - Chosen without the user on 2026-12-15, in the cars' look (`docs/notes/cars-and-worlds.md`): what kind of car each is
   drawn as, its second colours, the Moon rover open with its crew in suits, and the fan car's card from behind.
 - Chosen without the user on 2026-12-15, in the portal track (`docs/notes/portals.md`): its name, WORLD LINE; the courses,

@@ -972,7 +972,7 @@ function weighs(c: Choice): string {
   const r = resolve(c);
   return `${r.base.name} · ${Math.round(r.vehicle.mass)} kg`;
 }
-const MOTORS_WHY = 'The motors and the battery together: more power needs a bigger pack, and both weigh. Each step doubles the power and makes the pack 1.4 times as big. Stock is sized for the gravity here. More power pays most in thick air, as on Titan; elsewhere the tyres can use little more of it, and the weight costs grip.';
+const MOTORS_WHY = 'The motors and the battery together: more power needs a bigger pack, and both weigh. Each step doubles the power and makes the pack 1.4 times as big. Stock is sized for the gravity here. More power pays most in thick air, as on Titan; elsewhere the tyres can use little more of it.';
 /** An electric car's motors' power and its pack's energy: "11 kW · 5.5 kWh". */
 const motorsName = (v: Vehicle): string => v.powertrain === 'electric' && v.battery ? `${n3(((v.front?.power ?? 0) + (v.rear?.power ?? 0)) / 1000)} kW · ${n3(v.battery.capacity / 3.6e6)} kWh` : '';
 /** The setup's row of the motors and the battery: its steps (DRIVE_STEPS), each named by what it is here. */

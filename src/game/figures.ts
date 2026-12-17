@@ -23,6 +23,8 @@ export function configOf(c: Choice): string {
     ...(c.wing === KIT_BUILT ? [] : [`aero kit ${(KIT_STEPS.find(([, x]) => x === c.wing)?.[0] ?? `${Math.round(c.wing * 100)}%`).toLowerCase()}`]),
     // a fan car's fans' force, as the run's air holds it
     ...(r.vehicle.fan && r.vehicle.fan.force !== resolve({ ...c, fans: 1 }).vehicle.fan?.force ? [`fan force ${Math.round(r.vehicle.fan.force / resolve({ ...c, fans: 1 }).vehicle.fan!.force * 100)}%`] : []),
+    // an electric car's motors and battery, where they are not stock (vehicle.ts: withDrive)
+    ...(r.vehicle.powertrain === 'electric' && c.drive !== 1 ? [`motors ${Math.round(c.drive * 100)}%`] : []),
   ];
   return [r.base.name, r.home.name, setup.join(', '), labWords(c.lab)].filter(Boolean).join(' · ');
 }
