@@ -48,7 +48,8 @@ warning, cold for what is too cold to give all it can.
   there is any. The brakes' and the motors' heat in between are no longer shown.
 - In the lab, beside the stage's progress, its panel of what can be changed while driving (`Hud.live`; `testing.md`, The
   lab's panel while driving), on a plate of ink as the testing mode's: bare on the picture its words were lost over
-  the start's arch. In a low or a narrow window its rows scroll to the one the keys are on. Away while paused.
+  the start's arch. In a low or a narrow window its rows scroll to the one the keys are on. Away while paused. Since
+  2026-12-17, right under the clock, the car's figures beside it (`Hud.live.figures`; `menu.md`, The setup's preview).
 - Right, centred on the picture's height, from 400 m before a portal on a portal track (since 2026-12-16): its sign
   (`Hud.portal`, `portalSign`; `portals.md`, The sign before a portal): "PORTAL · 180 M", the world past it and its
   gravity, and the speed to be down to at the line in a ring, frost while the car is faster, lime once it is down to it,

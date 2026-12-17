@@ -4,6 +4,7 @@
 import type { Environment } from '../sim/environment.ts';
 import type { KeyHint } from '../game/menu.ts';
 import { STRIP_BOX, type Point, type Strip } from '../game/route.ts';
+import { createFigures } from './figures.ts';
 import { degrees, wreckTone, type Hud, type Lamps, type Live, type PortalSign, type Revs, type StatusLine, type Wreck } from './hud.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
@@ -53,7 +54,7 @@ export function createHud(el: HTMLElement): HudView {
   const bestRow = add('div', 'best', time); label(bestRow, 'Best'); const best = add('b', '', bestRow);
   const message = add('div', 'message');
   const aids = add('div', 'aids'), aidRow = add('div', 'row', aids), aidHint = add('div', 'hint', aids);
-  const live = createLive(add('div', 'live'));
+  const live = createLive(add('div', 'live')), figures = createLiveFigures(add('div', 'figures'));
   const dial = createDial(add('div', 'dial'));
   const speedBox = add('div', 'speed'), speed = add('b', 'kmh', speedBox), gear = add('b', 'gear', speedBox); label(speedBox, 'km/h', 'unit');
   const wreck = createWreck(add('div', 'wreck'));
@@ -95,7 +96,7 @@ export function createHud(el: HTMLElement): HudView {
         aidRow.replaceChildren(...h.aids.map(a => { const d = document.createElement('div'); if (a.on) d.className = 'on'; label(d, a.label); add('b', '', d).textContent = a.value; return d; }));
       }
       set(aidHint, h.aidHint);
-      live.show(h.live);
+      live.show(h.live); figures.show(h.live?.figures ?? null);
       set(speed, h.speed); set(gear, h.gear);
       dial.show(h.revs, h.lamps);
       wreck.show(h.wreck);
@@ -152,6 +153,20 @@ function createLive(el: HTMLElement): { show(live: Live | null): void } {
       }));
       const row = at as HTMLElement | null;
       if (row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+    },
+  };
+}
+
+/** Beside the lab's panel, on the right under the clock: the setup's preview of the car as it drives, a row that a
+ *  change on the panel moved flashing (src/ui/figures.ts). */
+function createLiveFigures(el: HTMLElement): { show(p: Live['figures']): void } {
+  const title = document.createElement('i'), table = document.createElement('table'), rows = createFigures(table);
+  table.className = 'table'; el.append(title, table); el.hidden = true;
+  return {
+    show(p) {
+      el.hidden = !p;
+      rows.show(p ? p.table : null);
+      if (p && title.textContent !== p.title) title.textContent = p.title;
     },
   };
 }

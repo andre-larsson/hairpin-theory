@@ -452,6 +452,9 @@ road; a change is taken at once, with no pause, at the speed and on the clock th
   held stay held. Where the road, the world, the weather and the hour are the same, only the car's picture is built
   again (`swapCar` in `view.ts`): the land, the dust, the wheels' marks and the eye's adaptation stay. The old car is
   freed after the next picture, as the shaders are kept while one car still uses them.
+- **The car's figures** (since 2026-12-17, as the user asked): beside the panel on the right, the setup's preview of the
+  car as it drives against Stock, its changed rows flashing (`menu.md`, The setup's preview). None on a phone, nor
+  with the testing mode's panel, which stands there.
 - **The figures' log** drops a way the car was as it is left with nothing measured (`logFigure`): stepping through a
   setting pushed the measured ways out of its five rows.
 - **Measured** in headless Chrome, the key's own time on the processor, not what the graphics card does after it: a

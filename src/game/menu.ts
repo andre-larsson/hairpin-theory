@@ -38,7 +38,7 @@ import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
   buildOf, celsius, fansIn, fansMost, planetRows, planetWhy, presetOf, rallyKeyOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Row, type Run,
-  FIRST_CHOICE, KIT_STEPS, firstCourse, inLab, legLine, legMore, rallyRuns, practises, sprints, tuneRowOf,
+  FIRST_CHOICE, KIT_STEPS, firstCourse, inLab, legLine, legMore, rallyRuns, practises, resolveLesson, sprints, tuneRowOf,
 } from './choice.ts';
 import { dayStage } from './daily.ts';
 import { DAMAGE_NAMES, DAMAGE_NOTE, ANTILAG_NOTE, ASSIST_KEYS, ASSIST_LABELS, ASSIST_LEVELS, ASSIST_NOTES, ASSIST_STEPS, STANDARD, assistText, type AssistKey } from './assists.ts';
@@ -203,7 +203,7 @@ export interface Screen {
    *  way to keep what is shown; else ''. */
   confirm: string;
   /** Beside the rows, whatever row the keys are on: the setup's preview, the car's figures as set and how far each is
-   *  from stock (preview.ts); or none. */
+   *  from stock (preview.ts), on the setup's screen and a lesson of the setup's; or none. */
   preview: Pick<Card, 'title' | 'sub' | 'table'> | null;
 }
 export interface MenuResult { state: MenuState; act: MenuAct; /** With 'lesson': the lesson of the driving school to drive, and the one setting it opens. */ lesson?: string; setting?: number }
@@ -1046,12 +1046,27 @@ function setUpTable(c: Choice, r: Run): Card['table'] {
   ];
 }
 
-/** The setup's preview (preview.ts), which its screen shows whatever row the keys are on: the car as the choice runs it,
- *  and how far each of its figures is from the car as built (the Stock preset), both as resolve makes them. */
-function previewOf(s: MenuState): Pick<Card, 'title' | 'sub' | 'table'> {
-  const c = s.choice, r = resolve(c), stock = resolve({ ...c, ...STOCK }), turbo = hasTurbo(r.base);
-  const figures = (q: Run): ReturnType<typeof carFigures> => carFigures(q.vehicle, q.env, q.onLand.surface, turbo ? q.choice.antilag : undefined);
-  return { title: 'The car', sub: `On ${placeOf(r)}`, table: previewTable(figures(stock), figures(r)) };
+/** The setup's preview (preview.ts): the car as a run has it, and how far each of its figures is from the car as built
+ *  in the same run (`stock`); with `antilag`, the anti-lag's setting in each, for a car with a turbo. */
+export type Preview = Pick<Card, 'title' | 'sub' | 'table'>;
+function previewFrom(stock: Run, now: Run, antilag?: readonly [boolean, boolean]): Preview {
+  const figures = (q: Run, lag?: boolean): ReturnType<typeof carFigures> => carFigures(q.vehicle, q.env, q.onLand.surface, lag);
+  return { title: 'The car', sub: `On ${placeOf(now)}`, table: previewTable(figures(stock, antilag?.[0]), figures(now, antilag?.[1])) };
+}
+/** The setup's preview of a choice, which the setup's screen shows whatever row the keys are on, and the lab's panel
+ *  beside its rows while the car drives (since 2026-12-17, as the user asked): the car as the choice runs it against
+ *  the Stock preset, both as resolve makes them (in the lab, with its parts of the physics off). */
+export function previewOf(s: Pick<MenuState, 'choice'>): Preview {
+  const c = s.choice, r = resolve(c), stock = resolve({ ...c, ...STOCK });
+  return previewFrom(stock, r, hasTurbo(r.base) ? [stock.choice.antilag, c.antilag] : undefined);
+}
+/** A lesson of the setup's preview, on its screen (since 2026-12-17, as the user asked): the lesson's car with its one
+ *  setting as set there, against the same car with that setting as built (school.ts: Lesson.setup). Its anti-lag is the
+ *  lesson's, not to be set, and has no row. None for another lesson. */
+function lessonPreview(s: MenuState): Preview | null {
+  const q = briefOf(s);
+  if (!q.setup) return null;
+  return previewFrom(resolveLesson(s.choice, q, q.setup.key === 'wing' ? KIT_BUILT : 0), resolveLesson(s.choice, q, settingOf(s, q)));
 }
 
 function setupCard(s: MenuState, l: Line): Card {
@@ -1318,7 +1333,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
     // on the chart always; in the other lists to choose one from it is drawn for a finger only (ui/menu.ts)
     confirm: s.screen === 'map' ? l.id === CUSTOM ? 'Set the custom world' : `Choose ${l.label}` : l.pick ? l.id === 'own' ? 'Set up your stage' : `Choose ${l.size ? l.value : l.label}` : '',
     pointed: s.screen === 'map',
-    preview: s.screen === 'setup' ? previewOf(s) : null,
+    preview: s.screen === 'setup' ? previewOf(s) : s.screen === 'lesson' ? lessonPreview(s) : null,
   };
 }
 

@@ -7,6 +7,7 @@
 
 import type { Card, MenuRow, Screen } from '../game/menu.ts';
 import { createAtlas } from './atlas.ts';
+import { createFigures } from './figures.ts';
 import { drawRoute, routeMap } from './route.ts';
 
 export interface MenuActions {
@@ -151,30 +152,14 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
     tr.append(...r.cells.map(t => { const td = make(r.head ? 'th' : 'td', '', t); if (head) td.colSpan = columns; return td; }));
     return tr;
   };
-  // The preview's rows are kept from one screen to the next while they are the same rows, and their cells written
-  // again: a figure that a step changed flashes, and goes on flashing as the keys move to another row.
-  let shownPreview: string[][] = [];
+  // the preview's rows flash where a step changed them (src/ui/figures.ts)
+  const figures = createFigures(previewTable);
   const showPreview = (p: Screen['preview'], fresh: boolean): void => {
     preview.hidden = !p;
     el.classList.toggle('previewing', !!p);
-    if (!p) { shownPreview = []; return; }
+    figures.show(p ? p.table : null, fresh);
+    if (!p) return;
     previewTitle.textContent = p.title; previewSub.textContent = p.sub; previewSub.hidden = !p.sub;
-    const cells = p.table.map(r => r.cells), same = !fresh && cells.length === shownPreview.length && cells.every((c, i) => c[0] === shownPreview[i]?.[0]);
-    if (!same) {
-      const columns = Math.max(1, ...p.table.map(r => r.cells.length));
-      previewTable.replaceChildren(...p.table.map(r => tableRow(r, columns)));
-    } else {
-      p.table.forEach((r, i) => {
-        const tr = previewTable.rows[i];
-        if (!tr) return;
-        tr.classList.toggle('mark', r.mark);
-        const moved = r.cells.some((t, j) => t !== shownPreview[i]?.[j]);
-        r.cells.forEach((t, j) => { const td = tr.cells[j]; if (td && td.textContent !== t) td.textContent = t; });
-        // (taken off and put on again, so that a second step while it flashes flashes again)
-        if (moved) { tr.classList.remove('moved'); void tr.offsetWidth; tr.classList.add('moved'); }
-      });
-    }
-    shownPreview = cells;
   };
 
   const showCard = (c: Card): void => {

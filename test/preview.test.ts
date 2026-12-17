@@ -3,8 +3,9 @@
 // the open and under a dome, that it is the same whatever row the keys are on and that every row that steps moves it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST_CHOICE, resolve, type Choice } from '../src/game/choice.ts';
-import { openMenu, pressMenu, screenOf, type MenuContext, type MenuState } from '../src/game/menu.ts';
+import { FIRST_CHOICE, resolve, resolveLesson, type Choice } from '../src/game/choice.ts';
+import { clickMenu, liveRows, openMenu, pressLive, pressMenu, previewOf, screenOf, type MenuContext, type MenuState } from '../src/game/menu.ts';
+import { LESSONS } from '../src/game/school.ts';
 import { airSpeed, carFigures, previewTable, type Figure } from '../src/game/preview.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 
@@ -121,4 +122,42 @@ test('the setup\'s screen: the preview is the same on every row, nothing marked 
       else assert.ok(changed, `${where}: ${row.id} moves the preview`);
     }
   }
+});
+
+test('a lesson of the setup\'s screen has the preview: the lesson\'s car with its one setting against that setting as built, moved by the setting\'s row, and none on another lesson', () => {
+  const list = clickMenu(openMenu(FIRST_CHOICE, false), screenOf(openMenu(FIRST_CHOICE, false), idle).rows.findIndex(r => r.id === 'school'), 0, idle).state;
+  for (const q of LESSONS) {
+    const s = pressMenu({ ...list, focus: q.id }, 'enter', idle).state, v = screenOf(s, idle);
+    assert.equal(v.id, 'lesson', q.id);
+    if (!q.setup) { assert.equal(v.preview, null, q.id); continue; }
+    const p = v.preview!, row = (label: string): string[] => p.table.find(t => t.cells[0] === label)!.cells;
+    // as the lesson starts: its car with the setting at the lesson's start, against the same car as built
+    const at = resolveLesson(FIRST_CHOICE, q, q.setup.start), now = carFigures(at.vehicle, at.env, at.onLand.surface);
+    assert.ok(p.table.some(t => t.mark), `${q.id}: its start is not stock`);
+    assert.equal(p.sub, `On ${at.home.name === 'Moon' ? 'the Moon' : at.home.name}`);
+    if (q.setup.key === 'gearing') assert.equal(row('Geared for')[1], `${Math.round(value(now, 'Geared for'))} km/h`);
+    // the setting's row moves it, the other rows not; at stock nothing is marked
+    const set = { ...s, focus: 'setting' }, left = pressMenu(set, 'left', idle).state, step = left.setting !== set.setting ? left : pressMenu(set, 'right', idle).state;
+    assert.notEqual(step.setting, set.setting);
+    assert.notDeepEqual(screenOf(step, idle).preview, p, `${q.id}: the setting moves the preview`);
+    for (const r of v.rows) assert.deepEqual(screenOf({ ...s, focus: r.id }, idle).preview, p, `${q.id}: the same on ${r.id}`);
+    const stock = { ...s, setting: q.setup.key === 'wing' ? 0.5 : 0 };
+    assert.ok(screenOf(stock, idle).preview!.table.slice(1).every(t => !t.mark && t.cells[2] === ''), `${q.id}: stock is stock`);
+  }
+});
+
+test('the lab\'s panel while driving has the preview of the car as it drives, which a step on the panel moves', () => {
+  const lab: Choice = { ...FIRST_CHOICE, practice: true, test: 'strip', car: 'classic' };
+  let s: MenuState = { ...openMenu(lab, true), focus: '' };
+  const was = previewOf(s);
+  assert.ok(was.table.slice(1).every(t => !t.mark), 'the lab starts on the recommendation, stock here');
+  // to the springs on the panel, and a step stiffer: the springs and the dampers marked, by 15%
+  for (let i = 0; i < 40 && liveRows(s).find(r => r.on)?.id !== 'setup:tune:springs'; i++) s = pressLive(s, 'down');
+  s = pressLive(s, 'right');
+  const now = previewOf(s), springs = (p: typeof was): number => parseFloat(p.table.find(t => t.cells[0] === 'Springs, front')!.cells[1]!);
+  assert.deepEqual(now.table.filter(t => t.mark).map(t => t.cells[0]), ['Springs, front', 'Springs, rear', 'Dampers, front']);
+  assert.ok(Math.abs(springs(now) / springs(was) - 1.15) < 0.01);
+  // the lab's air switched off: no downforce, as the run has none
+  const still = previewOf({ choice: { ...lab, lab: 'air' } });
+  assert.equal(still.table.find(t => t.cells[0] === 'Downforce, 100 km/h')?.cells[1], 'None');
 });

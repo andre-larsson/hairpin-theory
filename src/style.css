@@ -84,6 +84,21 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .live b.on { color: var(--lime); }
 #hud .live .hint { flex: none; margin: 0.6rem 0 0 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; }
 @media (max-width: 700px) { #hud .live { left: 5.5rem; top: 6rem; max-height: min(16rem, calc(100% - 20.5rem)); } }
+/* beside the lab's panel, on the right under the clock: the setup's preview of the car as it drives (menu.md, The setup's
+   preview), on the same plate; its figures keep their case, so that their units are right. On a phone there is no room
+   for it beside the panel. */
+#hud .figures { position: absolute; right: 2rem; top: 4.5rem; max-height: calc(100% - 13rem); overflow: hidden; padding: 0.6rem 0.9rem; background: color-mix(in srgb, var(--ink) 72%, transparent); }
+#hud .figures i { display: block; margin-bottom: 0.3rem; font-size: 0.75rem; font-style: normal; font-weight: 600; letter-spacing: 0.08em; color: var(--quiet); }
+#hud .figures .table { border-collapse: collapse; font-size: 0.85rem; text-transform: none; }
+#hud .figures :is(td, th) { padding: 0.08rem 0 0.08rem 0.9rem; white-space: nowrap; text-align: right; font-weight: inherit; }
+#hud .figures :is(td, th):first-child { padding-left: 0; text-align: left; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+#hud .figures tr.head th { font-size: 0.75rem; color: var(--quiet); text-transform: uppercase; letter-spacing: 0.08em; }
+#hud .figures tr.mark td { color: var(--lime); }
+#hud .figures tr.moved td { animation: moved 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { #hud .figures tr.moved td { animation: none; } }
+@media (max-width: 700px) { #hud .figures { display: none; } }
+/* the testing mode's panel (T) stands where it would, and takes its place */
+main:has(> #probe:not([hidden])) #hud .figures { display: none; }
 #hud.replay .message { font-size: 1rem; text-transform: none; }      /* a replay's keys, which are many */
 #hud .speed { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: grid; grid-template: "kmh gear" auto "unit ." auto / auto auto; column-gap: 0.75rem; align-items: baseline; }
 #hud .kmh { grid-area: kmh; font-size: 3.4rem; line-height: 1; }

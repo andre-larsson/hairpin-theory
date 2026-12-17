@@ -8,7 +8,7 @@ import type { AidRow } from '../game/assists.ts';
 import type { Note, Road } from '../sim/stage.ts';
 import type { Car, Options, Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
-import type { KeyHint, LiveRow } from '../game/menu.ts';
+import type { KeyHint, LiveRow, Preview } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
 import { raceProgress, raceTime, type Race } from '../game/race.ts';
 import { portalAhead, type Ahead } from '../game/portals.ts';
@@ -123,7 +123,8 @@ export function portalSign(a: Ahead | null): PortalSign | null {
   return { world: a.world, gravity: `${+a.gravity.toFixed(1)} m/s²`, speed: a.kmh === null ? '' : String(a.kmh), metres: `${Math.ceil(a.metres / 10) * 10} m`, tone: a.state };
 }
 
-export interface Live { rows: readonly LiveRow[]; hint: string }
+/** The lab's panel: its rows, its keys, and beside it the setup's preview of the car as it drives (menu.ts: previewOf). */
+export interface Live { rows: readonly LiveRow[]; hint: string; figures: Preview | null }
 
 /** The rev counter: the revs as a share of the dial, the redline's place on it (none in the electric car, whose motors
  *  give nothing more at their top speed and need no line), the ticks, each a thousand revs (two thousand on a dial past
