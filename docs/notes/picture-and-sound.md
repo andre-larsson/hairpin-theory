@@ -432,6 +432,17 @@ or click). `test/audio.test.ts` holds this. Checked in headless Chrome by offlin
 with the sound wired in. The user listened on 2026-12-09: the electric car is fine; for the engine see below. Not
 made: overrun crackle, a countdown sound, Doppler.
 
+In dense air the motors are made softer than they would be (`motorTop` in `mix.ts`), since 2026-12-17, when the user heard
+"a piercing highfrequency sound from electric car" on Titan and asked for less of it, real or not. It was the motors'
+whine and not the inverter, which is 16 dB(A) under it. On Titan the air carries a source 1.6 times as loud as
+on Earth (4 dB); the gearing made for its low speeds has the motors turn faster, 568 Hz electrical on average against 415 on
+NORTH CUT on Earth, so the whine's orders 6 to 24 are at 3 to 14 kHz; and the road and the wind, which hide it, are 5 dB
+quieter. Now in air that carries more than Earth's the motors and the inverter are no louder through the air than
+on Earth, and go through a low-pass, 1200 Hz on Titan (chosen). The way through the car is as it was, and so is
+every other world: on Earth the filter stands at half the sample rate, where it passes all. Rendered offline in
+headless Chrome, all of the sound of the electric car on DUNE CORRIDOR at 50 km/h, and at 62 with twice the power: above 2.5 kHz
+23 and 26 dB(A) less, from 1 to 2.5 kHz 2 and 6 less; on Earth at 90 km/h the same to 0.1 dB. Not heard by the user yet.
+
 The engine's sound was measured by offline renders in headless Chrome: the rally car with the keys driver on NORTH
 CUT and RIDGE ROAD, each source alone, A-weighted. In first gear the combustion noise is 6.2 to 6.5 dB(A) under the
 note and pulses at the firing; the note's A-weighted centroid is about 500 Hz. As the turbo spins up, its whistle is

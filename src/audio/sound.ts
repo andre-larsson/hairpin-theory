@@ -247,8 +247,8 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       set(level.gain, 1 - k); set(share.gain, k);
     };
   };
-  const tone = (wave?: PeriodicWave): { osc: OscillatorNode; w: Ways; apply: (t: Tone) => void } => {
-    const osc = ctx.createOscillator(), w = ways();
+  const tone = (wave?: PeriodicWave, air: AudioNode = shelf): { osc: OscillatorNode; w: Ways; apply: (t: Tone) => void } => {
+    const osc = ctx.createOscillator(), w = ways(air);
     if (wave) osc.setPeriodicWave(wave);
     osc.connect(w.input); play(osc);
     return { osc, w, apply: t => { set(osc.frequency, hz(t.freq), 0.02); setWays(w, t); } };
@@ -313,8 +313,10 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
 
   const turbo = tone();
   // ---- the electric car: a whine for each motor, the inverter's tone and its two sidebands ----
-  const whine = motorWave(ctx), motors = [tone(whine), tone(whine)];
-  const inverter = ways(), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
+  // ---- their way through the air is softer in dense air (mix.ts: motorTop): at half the sample rate the filter passes all ----
+  const motorSoft = filter('lowpass', TOP); motorSoft.frequency.value = nyquist; motorSoft.connect(shelf);
+  const whine = motorWave(ctx), motors = [tone(whine, motorSoft), tone(whine, motorSoft)];
+  const inverter = ways(motorSoft), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
   const squeal = band(cabin), scrub = band(), grit = sprayed(cabin), roar = sprayed(road), rumble = band(), wind = band(road);
   // ---- a fan car's fans: their blades' tone with its orders, and the rush of their air ----
@@ -391,6 +393,7 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       turbo.apply(mix.turbo);
       motors[0]!.apply({ freq: mix.motors[0].whine, body: mix.motors[0].body, air: mix.motors[0].air });
       motors[1]!.apply({ freq: mix.motors[1].whine, body: mix.motors[1].body, air: mix.motors[1].air });
+      set(motorSoft.frequency, Math.min(mix.air.motorTop, nyquist));
       const inv = mix.inverter;
       set(carrier.frequency, hz(inv.carrier)); set(below.frequency, hz(inv.carrier - inv.spread)); set(above.frequency, hz(inv.carrier + inv.spread));
       setWays(inverter, inv);

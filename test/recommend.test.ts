@@ -2,19 +2,21 @@
 // does not come from its formula: the kit as built everywhere, and a why that says what it does there (nothing with no
 // air); every setting one that the menu offers; the same answer for the same car, gravity and air whatever the world
 // is called; the basis's numbers written out again from the laws; and what was measured with tools/drive.ts
-// (docs/notes/menu-recommend.md): the setup as built on every world, the kit at Medium against off, Low and High, and
+// (docs/notes/menu-recommend.md): the setup as built on every world, but for stronger motors on Titan, the kit at Medium against off, Low and High, and
 // a race driven again here where High is slower than as built.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { basisOf, recommendedFor } from '../src/game/recommend.ts';
+import { FIRST_CHOICE, presetOf, recommendationOf, recommendedChoice, resolve, type Choice } from '../src/game/choice.ts';
+import { basisOf, kitAreas, recommendedFor } from '../src/game/recommend.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
+import { EVENTS } from '../src/game/rally.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS, ownWorld, underDome, type Environment } from '../src/sim/environment.ts';
 import { engineRuns } from '../src/sim/physics.ts';
-import { COURSES, DS, type Surface } from '../src/sim/stage.ts';
-import { ELECTRIC, FAN, FAN_CAR, KIT_BUILT, KIT_FLOOR, RALLY_CAR, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_KIT, setUpFor, withBuild, withKit, withTune, type Vehicle } from '../src/sim/vehicle.ts';
+import { COURSES, DS, LAND_STAGES, type Surface } from '../src/sim/stage.ts';
+import { ELECTRIC, FAN, FAN_CAR, KIT_BUILT, KIT_FLOOR, RALLY_CAR, TUNE_KEYS, TUNE_MOST, VEHICLES, WING_KIT, packPace, setUpFor, withBuild, withKit, withTune, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { keysDriver } from './support.ts';
+import { autopilot, keysDriver, runRace } from './support.ts';
 
 const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
 
@@ -44,7 +46,7 @@ test('every setting is one that the menu offers, and each has one line of why th
     assert.deepEqual(Object.keys(r.tune).sort(), [...TUNE_KEYS].sort(), at);
     for (const k of TUNE_KEYS) assert.ok(Number.isInteger(r.tune[k]) && Math.abs(r.tune[k]) <= TUNE_MOST, `${at}: ${k} ${r.tune[k]}`);
     assert.deepEqual(Object.keys(r.why).sort(), ['wing', ...TUNE_KEYS, ...(v.fan ? ['fans'] : []), ...(v.powertrain === 'electric' ? ['drive'] : [])].sort(), at);
-    assert.equal(r.fans, 1, at); assert.equal(r.drive, 1, at);
+    assert.equal(r.fans, 1, at);
     for (const [k, why] of Object.entries(r.why)) {
       assert.ok(why.length > 20 && why.length < 140 && !why.includes('\n'), `${at}: ${k}: "${why}"`);
       // a line is for the driver: what is recommended, not the runs it was found by (the user, 2026-12-14)
@@ -55,6 +57,26 @@ test('every setting is one that the menu offers, and each has one line of why th
       assert.doesNotMatch(why, /NaN|Infinity|undefined/, `${at}: ${k}: "${why}"`);
     }
   }
+});
+
+test('stronger motors where the air ends the car\'s speed and it can use them: on Titan\'s own road, and for the fan car on all of Titan\'s', () => {
+  // the air's drag at the top speed against the motors' power there, worked out again: ½ ρ v³ (the body's and the kit's drag area)
+  const held = (c: Choice): boolean => { const r = resolve({ ...c, drive: 1 }), v = r.vehicle; return 0.5 * r.env.airDensity * v.paceTop ** 3 * (v.cdA + kitAreas(v).drag) > v.pacePower * packPace(v, r.env.temperature); };
+  for (const car of ['electric', 'fan', 'moon-rover', 'mars-rover', 'titan-rover', 'high-g']) for (const w of WORLDS) for (const land of ['', ...LAND_STAGES.map(d => d.id)]) for (const way of [{}, { reverse: true }, { short: true }]) {
+    const c: Choice = { ...FIRST_CHOICE, car, world: w.id, land, ...way }, r = resolve(c), laid = r.onLand.id.startsWith('dune-corridor');
+    if (r.base.id !== car) continue;
+    const want = w.id === 'titan' && (laid || car === 'fan') ? 2 : 1, rec = recommendedChoice(c), at = `${car} on ${w.id} ${r.onLand.id}`;
+    assert.equal(rec.drive, want, at); assert.equal(held(c), w.id === 'titan', at); assert.equal(presetOf(rec), 'recommended', at);
+    assert.match(recommendationOf(c).why.drive!, want === 2 ? /^Motors and battery: 22\.5 kW and 7\.78 kWh, twice the stock power/ : /^Stock motors/);
+  }
+  const titan: Choice = { ...FIRST_CHOICE, car: 'fan', world: 'titan' };
+  // under a dome, in Earth's air, not; as set up on Earth, with twenty times the power, not; in a rally, whose setup is one for all of its stages, not
+  assert.equal(recommendedChoice({ ...titan, stage: COURSES.findIndex(d => d.dome) }).drive, 1); assert.equal(recommendedChoice({ ...titan, land: 'dune-corridor', setUp: false }).drive, 1);
+  for (const x of EVENTS) assert.equal(recommendedChoice({ ...titan, land: 'dune-corridor', rally: x.id }).drive, 1, x.id);
+  // and it is worth it there: the autopilot in the electric car, as the page has it, is faster and stays on the road
+  const run = (drive: number) => { const r = resolve({ ...titan, car: 'electric', land: 'dune-corridor', drive }), race = createRace(generateStage(r.onLand, r.env.land), r.vehicle, r.env, { aids: true, auto: true }); let top = 0; const drive9 = autopilot(0.9), { resets } = runRace(race, q => { top = Math.max(top, race.car.speed); return drive9(q); }); return { time: race.result!.time, resets, top: top * 3.6 }; };
+  const stock = run(1), strong = run(2);
+  assert.equal(strong.resets, 0); assert.ok(strong.time < 0.95 * stock.time, `${strong.time} s against ${stock.time}`); assert.ok(strong.top > stock.top + 7, `${strong.top} km/h against ${stock.top}`);
 });
 
 test('it is a function of its arguments alone: a world of the driver\'s own with a world\'s gravity and air gets that world\'s', () => {

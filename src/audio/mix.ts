@@ -17,7 +17,7 @@ import { EARTH, type Environment } from '../sim/environment.ts';
 import { POST_HURT, batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Seen } from '../sim/physics.ts';
 import { TAU, clamp, smooth } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
-import { airFilter, airOf, type Air, type AirFilter } from './air.ts';
+import { TOP, airFilter, airOf, type Air, type AirFilter } from './air.ts';
 import type { EngineVoice } from './engine-model.ts';
 import { cylindersOf, groundSound, engineVoiceOf, motorSoundOf, type MotorSound } from './voices.ts';
 
@@ -72,8 +72,9 @@ export type ImpactKind = 'hit' | 'scrape' | 'land' | 'shift' | 'click' | 'pop';
 export interface Impact extends Paths { kind: ImpactKind; strength: number }
 
 export interface Mix {
-  /** What the air outside does to everything that comes through it. */
-  air: AirFilter;
+  /** What the air outside does to everything that comes through it; and the frequency, Hz, of a low-pass that the motors
+   *  and the inverter go through before it (motorTop). */
+  air: AirFilter & { motorTop: number };
   engine: EngineSound;
   /** The whistle of the turbocharger's compressor, its blade-pass tone, which rises with the shaft's speed: within
    *  hearing only while the shaft spins up, and then so weak that it is in effect silent (see TURBO_BLADE_PASS).
@@ -103,6 +104,14 @@ export interface Mix {
 // ---- how loud each source is at its loudest, through the car (BODY) and through the air on Earth (AIR) ----
 const ENGINE_BODY = 0.3, ENGINE_AIR = 0.5, TURBO_AIR = 0.05;
 const MOTOR_BODY = 0.25, MOTOR_AIR = 0.3, INVERTER_BODY = 0.01, INVERTER_AIR = 0.04;
+/** In air denser than Earth's the motors are made softer than they would be, as the user asked on 2026-12-17 ("a
+ *  piercing highfrequency sound from electric car ... reduce it even if its due to realism"): not real, and chosen. On
+ *  Titan the air carries them 1.6 times as loud as on Earth (air.ts: Air.level), the gearing made for its low speeds
+ *  makes them whine higher, with the orders at 3 to 14 kHz, and at those speeds the road and the wind hide less of
+ *  it. So through the air they are no louder than on Earth, and go through a low-pass, which comes down from TOP
+ *  to MOTOR_SOFT as the air gets from 1.05 times as loud to Titan's, and no lower. In air no louder than that, none: MOTOR_OPEN, past half of any sample rate. */
+export const MOTOR_SOFT = 1200, MOTOR_OPEN = 1e6;
+export const motorTop = (level: number): number => level <= 1.05 ? MOTOR_OPEN : Math.max(MOTOR_SOFT, TOP * (1.05 / level) ** 7);
 const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, RUMBLE_BODY = 0.12;
 /** Cabin B. The first fit to Solberg on gravel gave 0.13 for the grit through the floor, 0.052 for both airborne
  *  grit and roar, and 0.0564 for wind. With ROAD_TOP softening the roar and wind, bring only airborne grit up to
@@ -249,8 +258,8 @@ export function heardOutside(mix: Mix, distance: number): Mix {
 export function voicesOf(car: Seen, env: Environment): Omit<Mix, 'impacts' | 'calls'> {
   const air = airOf(env), filter = airFilter(air), level = air.level;
   const { engine, turbo } = engineSound(car, env, level);
-  const { motors, inverter } = motorSound(car, level);
-  return { air: filter, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(car, air), ...fanSound(car, air) };
+  const { motors, inverter } = motorSound(car, Math.min(1, level));
+  return { air: { ...filter, motorTop: motorTop(level) }, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(car, air), ...fanSound(car, air) };
 }
 
 const runsCache = new WeakMap<Vehicle, WeakMap<Environment, boolean>>();

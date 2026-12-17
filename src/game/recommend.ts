@@ -14,10 +14,13 @@
 // changing from one setting to the next by more than any trend; as built its downforce is shared between the axles as
 // the weight is, and High puts more of it on the rear. The why says what it does there. What was measured, with the
 // tables: docs/notes/menu-recommend.md.
+//
+// The motors and the battery are the one setting recommended away from as built (since 2026-12-17, as the user asked): a
+// step more where the air ends the car's speed before its gears and tyres do, as on Titan (driveOf).
 
 import type { Environment } from '../sim/environment.ts';
 import type { Surface } from '../sim/stage.ts';
-import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withKit, type ElectricVehicle, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withDrive, withKit, type ElectricVehicle, type Tune, type Vehicle } from '../sim/vehicle.ts';
 
 export interface Recommended {
   /** The aero kit's setting (choice.ts: Choice.wing): as built, KIT_BUILT, everywhere. */
@@ -30,8 +33,8 @@ export interface Recommended {
   /** A fan car's fans' force (choice.ts: Choice.fans): as built, 1, everywhere (chosen on 2026-12-15, when the user asked
    *  for the setting: see docs/notes/menu-recommend.md). Nothing for a car with no fans. */
   fans: number;
-  /** An electric car's motors and battery (choice.ts: Choice.drive): as built for the gravity, 1, everywhere (chosen on
-   *  2026-12-17, when the user asked for the setting: see docs/notes/menu-recommend.md). */
+  /** An electric car's motors and battery (choice.ts: Choice.drive): as built for the gravity, 1, or twice as strong
+   *  where the air ends its speed and it can use them (driveOf). */
   drive: number;
   /** Why, for each: one line; for the fans' force, only for a car with fans; for the motors and battery, only for an
    *  electric car. */
@@ -72,29 +75,38 @@ const THIN = 0.01;
 
 /** The most a fan car's fans can press with in air of `rho`, as a share of the force they are built with. */
 const fanMost = (v: Vehicle, rho: number): number => v.fan ? fanReach(v.fan, rho) / v.fan.force : 1;
+/** How strong the motors are recommended, as a share of the stock ones. In air so thick that its drag takes all of the
+ *  stock motors' power below the car's top speed (Titan's), twice as strong, as the user asked on 2026-12-17, where the car
+ *  can use them: on a road laid for the world's gravity (`laid`, stage.ts: Laying), whose corners are wide enough for the
+ *  speed, and on any road for a car that its fans hold down. On Titan's narrower roads the driver with keys left the road three
+ *  times as often with them in a car with no fans (docs/notes/menu-recommend.md). Elsewhere the stock ones, and for a car
+ *  that is not set up for the gravity, whose motors are far too strong there already. */
+export const driveOf = (v: Vehicle, env: Environment, laid: boolean): 1 | 2 =>
+  v.powertrain === 'electric' && !!v.battery && v.setupGravity === env.gravity && (laid || !!v.fan) && basisOf(v, env).reach < v.paceTop ? 2 : 1;
 const pc = (x: number): string => `${+(x * 100).toPrecision(2)}%`;
 const n3 = (x: number): string => String(+x.toPrecision(3));
 
 /** What is recommended for `vehicle` (the car as it runs, with no kit and as built: in the driver's build, and set
- *  up for the gravity if the choice says so) in the air of `env` (a dome's, under a dome) on a road of `surface`. */
-export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Surface): Recommended {
-  const b = basisOf(vehicle, env), g = env.gravity, setUp = vehicle.setupGravity === g;
+ *  up for the gravity if the choice says so) in the air of `env` (a dome's, under a dome) on a road of `surface`, and whether the road is `laid` for the world. */
+export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Surface, laid = false): Recommended {
+  // (the kit and the gearing are weighed for the car with the motors recommended)
+  const drive = driveOf(vehicle, env, laid), driven = withDrive(vehicle, drive, vehicle.setupGravity), b = basisOf(driven, env), g = env.gravity, setUp = vehicle.setupGravity === g;
   const share = Math.round(vehicle.brakeF / (vehicle.brakeF + vehicle.brakeR) * 100);
   // each why is a sentence of its own, which names the setting and what is recommended for it, so that it can be read
   // apart from the others (the menu's setup card lists them); it says what the setting does here, not how that was
   // found (recommend.ts's header and docs/notes/menu-recommend.md have the runs behind each)
   // a fan car's fans press it whatever the kit's setting, at any speed: the card says with how much (vehicle.ts: Fan)
-  const fans = vehicle.fan ? fanPress(vehicle.fan, env.airDensity) / (vehicle.mass * g) : 0;
+  const fans = vehicle.fan ? fanPress(driven.fan!, env.airDensity) / (driven.mass * g) : 0;
   const kit = !(env.airDensity > 0) ? 'with no air it does nothing, at any setting'
     : b.grip < THIN ? 'the air here is too thin for any setting to matter'
     : `flat out it presses the car down with ${pc(b.grip)} of its weight` + (vehicle.fan ? '' : ', shared as the weight is');
   const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans)} at any speed.`);
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
-    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: 1, drive: 1,
+    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: 1, drive,
     why: {
       wing,
-      ...(vehicle.powertrain !== 'electric' || !vehicle.battery ? {} : { drive: driveWhy(vehicle, g) }),
+      ...(vehicle.powertrain !== 'electric' || !vehicle.battery ? {} : { drive: driveWhy(driven as ElectricVehicle, g, drive) }),
       ...(!vehicle.fan ? {} : { fans: !(env.airDensity > 0) ? 'Stock fan force: with no air the fans press with nothing.'
         : `Stock fan force: the fans press with ${pc(fans)} of the car's weight` + (fanMost(vehicle, env.airDensity) > 1.01 ? `, and in this air could press with up to ${pc(fans * fanMost(vehicle, env.airDensity))}.` : ', all they can in this air.') }),
       ride: 'Stock ride height: change it for a stage with many crests, or none.',
@@ -110,9 +122,11 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
 
 const kmh = (ms: number): number => Math.round(ms * 3.6);
 
-/** Why the stock motors and battery: what they are, and for how long the pack feeds the motors flat out. */
-function driveWhy(v: ElectricVehicle, g: number): string {
+/** Why the motors and battery recommended, `drive` times the stock ones: what they are, and for how long the pack feeds
+ *  the motors flat out; or what the stronger ones are for. */
+function driveWhy(v: ElectricVehicle, g: number, drive: 1 | 2): string {
   const motors = [v.front, v.rear].flatMap(m => m ? [m] : []), power = motors.reduce((p, m) => p + m.power, 0), drawn = motors.reduce((p, m) => p + m.power / m.efficiency, 0);
   const minutes = Math.round(v.battery!.capacity / drawn / 60);
+  if (drive === 2) return `Motors and battery: ${n3(power / 1000)} kW and ${n3(v.battery!.capacity / 3.6e6)} kWh, twice the stock power, as the thick air here holds the car back.`;
   return `Stock motors and battery, ${n3(power / 1000)} kW and ${n3(v.battery!.capacity / 3.6e6)} kWh: ${v.setupGravity === g ? 'sized for the gravity here' : `sized for ${n3(v.setupGravity)} m/s², not the ${n3(g)} here`}, and flat out for ${minutes} minutes.`;
 }

@@ -176,7 +176,8 @@ until the user asks for more.
 
 ## Still to test
 
-- DUNE CORRIDOR as laid for Titan, by hand: the climbs, the jumps, the speed.
+- DUNE CORRIDOR by hand with the stronger motors now recommended there (`menu-recommend.md`); the motors' softer whine on Titan, by ear
+  (`picture-and-sound.md`).
 - The Moon rover with more power, and the first portal of WORLD LINE at its new place.
 - To judge in play: the HUD (1), the steering chain with a gamepad (9), the rumble on a real gamepad (B), the aids'
   levels (C), anti-lag by ear (D).
@@ -214,6 +215,7 @@ jumps: the electric car is below 40 km/h for 24% of it, where it was 94% (`stage
 After driving it the user asked for splits closer together (four, 82 s apart) and a quicker Moon rover (1.3 times the electric
 car's power per tonne: 411 s on it, where it took 450 and the electric car takes 409).
 Then DUNE CORRIDOR for Titan, as the user asked: over the dune's flank, 425 s where it was 702 (`stages.md`).
+After driving it the user asked for a stronger motor recommended there, and less of the electric cars' piercing whine on Titan: both done.
 
 ### The setup's preview, asked for on 2026-12-17 [look]
 

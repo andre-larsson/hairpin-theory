@@ -374,7 +374,27 @@ recommendation was left as built everywhere. Not done: the rest of the setup mea
 
 ## The motors and the battery (2026-12-17)
 
-An electric car's motors and battery (`cars-and-worlds.md`, The motors and the battery as a setting) are recommended
+Since later that day twice the stock power is recommended on Titan (`driveOf` in `recommend.ts`), as the user asked after
+DUNE CORRIDOR was laid for it ("make the engine stronger for recommended for Titan setup, at least for that track"): for
+every electric car on that road, full, sprint and reverse, and for the fan car on every road there. The rule does not name
+the world: the drag takes all of the stock power below the car's top speed, the car is set up for the gravity, and the road is
+laid for its world (`StageDef.laying`) or the car has fans. CRATER RIM, with no air, keeps Stock. A rally has one setup
+for all of its stages, by its first, and none begins on Titan, so each keeps Stock. Measured with `tools/drive.ts --drive`, one run each:
+
+| on DUNE CORRIDOR, 16 runs each (8 skills, both ways) | stock | twice | four times |
+| --- | --- | --- | --- |
+| electric: autopilot, keys; resets with keys | 6677, 7029 s; 2 | 6135, 6774 s; 4 | 6151, 7306 s; 36 |
+| Titan rover | 6454, 7046 s; 3 | 6252, 6908 s; 11 | 6507, 7261 s; 23 |
+| fan car | 6027, 6117 s; 0 | 5119, 5268 s; 0 | 4631, 5017 s; 5 |
+
+The top speed at the autopilot's 0.9 goes from 51 to 62 km/h in the electric and the fan car and from 59 to 66 in the rover.
+The rover gains least, 2 to 3%, for more resets; it is recommended there too since the user asked for it. On Titan's
+eight other courses both ways, twice the power made the electric car 2.7% quicker with the autopilot and 1.9% slower with
+keys, with 19 resets in place of 6, and the rover alike (24 for 5), so Stock stays there; the fan car was 9% and 8% quicker
+with none. The rivals drive the same build, so they are quicker too. A best time is kept for each step. What
+follows is how it was until then.
+
+An electric car's motors and battery (`cars-and-worlds.md`, The motors and the battery as a setting) were recommended
 as built for the world, Stock, everywhere (`Recommended.drive`, 1). With `tools/drive.ts` the electric car was at most
 3.6% quicker with more power (on Titan), and the driver with keys left the road far more often (on Titan 3, 13 and 22
 times in nine stages at 1, 2 and 4 times the power); less power was slower everywhere. The fan car is not so: on

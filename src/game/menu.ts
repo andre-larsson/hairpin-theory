@@ -1076,7 +1076,7 @@ function setupCard(s: MenuState, l: Line): Card {
   // the preset's row: what is recommended here, each with its reason; each setting's row: what is recommended for it,
   // with its reason while the preset is the recommendation
   if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: ([...(r.base.bare ? [] : ['wing'] as const), ...TUNE_KEYS, ...(rec.why.drive ? ['drive'] as const : []), ...(r.base.fan ? ['fans'] as const : [])] as const).map(q => rec.why[q] ?? '') };
-  if (l.id === 'motors') return { ...card, facts: [...motorsFacts(r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: 'Stock' }])], lines: s.preset === 'recommended' && rec.why.drive ? [rec.why.drive] : [] };
+  if (l.id === 'motors') return { ...card, facts: [...motorsFacts(r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: rec.drive === 1 ? 'Stock' : motorsName(resolve({ ...c, drive: rec.drive }).vehicle) }])], lines: s.preset === 'recommended' && rec.why.drive ? [rec.why.drive] : [] };
   if (l.id === 'fans') return { ...card, facts: [...fansFacts(c, r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: fansName(rec.fans) }])], lines: s.preset === 'recommended' && rec.why.fans ? [rec.why.fans] : [] };
   if (k && s.preset === 'recommended') return { ...card, lines: [rec.why[k]] };
   if (k) return { ...card, facts: [{ label: 'Recommended', value: k === 'wing' ? WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%` : recName(k) }] };

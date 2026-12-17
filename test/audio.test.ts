@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { createRace, raceStep, type RaceEvent } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { AIR_PATH, DB_PER_NEPER, EARTH_AIR, MARS_AIR, TITAN_AIR, absorption, airFilter, airOf, classical, lossDb, speedIn } from '../src/audio/air.ts';
-import { CABIN_TOP, OUTSIDE_AT, ROAD_TOP, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, heardOutside, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
+import { CABIN_TOP, MOTOR_OPEN, MOTOR_SOFT, OUTSIDE_AT, ROAD_TOP, REFRACTORY, SPRAY, TURBO_BLADE_PASS, createMixer, firingPulses, heardOutside, motorTop, onePole, sprayGains, turboWhistle, voicesOf, windLevel, type Mix, type Paths } from '../src/audio/mix.ts';
 import { CYLINDERS, DEFAULT_CYLINDERS, ENGINE_VOICES, GROUND_SOUNDS, MOTOR_SOUNDS, SOIL_KINDS, SOIL_SOUNDS, SQUEAK, groundSound } from '../src/audio/voices.ts';
 import * as land from '../src/sim/land.ts';
 import type { Soil } from '../src/sim/soil.ts';
-import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
+import { DOME_TEMPERATURE, EARTH, LHS_1140_B, MARS, MOON, TITAN, WORLDS, underDome, type Environment } from '../src/sim/environment.ts';
 import { autoDrive, carStep, engineRuns, makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { FIELD_GROUND, GROUND, MOOR_GROUND, STAGES, type GroundZone, type Note, type Surface } from '../src/sim/stage.ts';
 import { TAU } from '../src/sim/util.ts';
@@ -94,12 +94,14 @@ test('through the air a source is as loud as the square root of ρc: about 20 dB
   // the electric car, which runs everywhere, driving hard and sliding on tarmac: every source but the wind
   const earth = voicesOf(carIn(ELECTRIC, EARTH, { surface: 'tarmac', slip: 1.3, rpm: 0, throttle: 0.7 }), EARTH);
   for (const env of [MARS, TITAN, underDome(MARS)]) {
-    const here = voicesOf(carIn(ELECTRIC, EARTH, { surface: 'tarmac', slip: 1.3, rpm: 0, throttle: 0.7 }), env), k = airOf(env).level;
+    const here = voicesOf(carIn(ELECTRIC, EARTH, { surface: 'tarmac', slip: 1.3, rpm: 0, throttle: 0.7 }), env), level = airOf(env).level;
     const a = new Map(sources({ ...earth, impacts: [], calls: [] })), b = new Map(sources({ ...here, impacts: [], calls: [] }));
     for (const [name, p] of a) {
       const q = b.get(name)!;
       assert.equal(q.body, p.body, `${name} on ${env.id}: the way through the car does not know the air`);
       if (name === 'wind') continue;
+      // (the motors are kept down in denser air than Earth's: the test of motorTop)
+      const k = /^motors|^inverter/.test(name) ? Math.min(1, level) : level;
       assert.ok(Math.abs(q.air - p.air * k) <= 1e-12 * Math.max(1, p.air), `${name} on ${env.id}: ${q.air} against ${p.air} · ${k}`);
     }
     assert.ok(here.motors[1].air > 0 && here.squeal.air > 0 && here.texture.every(b => b.air > 0));
@@ -249,6 +251,20 @@ test('an electric car has no firing frequency: its motors whine at rpm/60 · pol
   assert.deepEqual([still.motors[0].air, still.motors[1].air, still.inverter.air], [0, 0, 0]);
 });
 
+test('in air denser than Earth\'s the motors outside the car are no louder than on Earth, through a low-pass, down to MOTOR_SOFT; in no other', () => {
+  const at = (env: Environment) => voicesOf(carIn(ELECTRIC, EARTH, { rpm: 0, throttle: 0.7 }), env), earth = at(EARTH), titan = at(TITAN);
+  assert.ok(earth.motors[1].air > 0 && earth.motors[1].whine > 0); assert.ok(airOf(TITAN).level > 1.5, 'the air itself carries more');
+  for (const i of [0, 1] as const) { assert.equal(titan.motors[i].air, earth.motors[i].air); assert.equal(titan.motors[i].body, earth.motors[i].body); assert.equal(titan.motors[i].whine, earth.motors[i].whine); }
+  assert.equal(titan.inverter.air, earth.inverter.air); assert.equal(titan.air.motorTop, MOTOR_SOFT);
+  for (const env of [EARTH, MARS, MOON, LHS_1140_B, underDome(TITAN)]) assert.equal(at(env).air.motorTop, MOTOR_OPEN, env.id);
+  // a world of the driver's own with four times Titan's air is no softer than Titan: its motors are still heard
+  const deep = at({ ...TITAN, airDensity: 4 * TITAN.airDensity }); assert.equal(deep.air.motorTop, MOTOR_SOFT); assert.equal(deep.motors[1].air, earth.motors[1].air);
+  // in between it comes down, and never rises
+  let last = MOTOR_OPEN; for (let l = 1; l < 2; l += 0.01) { const f = motorTop(l); assert.ok(f <= last && f >= MOTOR_SOFT); last = f; }
+  // and what is heard outside the car is as soft
+  assert.equal(heardOutside({ ...titan, impacts: [], calls: [] }, 6).air.motorTop, MOTOR_SOFT);
+});
+
 test('Mars takes the high frequencies: the absorption that Perseverance measured, over the two metres to the driver', () => {
   const mars = airOf(MARS), earth = airOf(EARTH), mid = (a: number, b: number): number => Math.sqrt(a * b);
   // Maurice et al. 2022: 0.21 ± 0.04, 0.34 ± 0.05 and 0.43 ± 0.05 Np/m in three bands; on Earth 0.01 at 8 kHz
@@ -273,7 +289,7 @@ test('Mars takes the high frequencies: the absorption that Perseverance measured
     assert.ok(f.cutoff === 20000 && f.shelfDb > -0.05, `${env.id}: ${f.shelfDb} dB, ${f.cutoff} Hz`);
   }
   // and the mix carries it
-  assert.deepEqual(voicesOf(carIn(ELECTRIC, MARS), MARS).air, m);
+  assert.deepEqual(voicesOf(carIn(ELECTRIC, MARS), MARS).air, { ...m, motorTop: MOTOR_OPEN });
 });
 
 test('the wind grows with the cube of the speed and with the density of the air, and goes against its speed of sound', () => {

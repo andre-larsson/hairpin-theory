@@ -312,10 +312,11 @@ export function rallyKeyOf(c: Choice): string {
 
 /** What is recommended for a choice (recommend.ts): for the car that it runs, in the driver's build and set up for the
  *  world if the choice says so, with no wing and as built; in the air it is driven in; on the ground of its stage on
- *  the world's land. For a rally, on the ground of its first stage, and that holds for the whole rally. */
+ *  the world's land, and whether that stage is laid for its world. For a rally, on the ground of its first stage, and
+ *  that holds for the whole rally, whose stages are on roads of every kind. */
 export function recommendationOf(c: Choice): Recommended {
   const r = resolve({ ...c, wing: -1, ...AS_BUILT, fans: 1, drive: 1 });
-  return recommendedFor(r.vehicle, r.env, r.onLand.surface);
+  return recommendedFor(r.vehicle, r.env, r.onLand.surface, !c.rally && !!r.onLand.laying);
 }
 /** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
 export function recommendedChoice(c: Choice): Choice {
