@@ -6,7 +6,7 @@ import { EARTH } from '../src/sim/environment.ts';
 import { makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { STAGES, groundAt, roadAt, type Ground, type Stage } from '../src/sim/stage.ts';
 import type { Vec3 } from '../src/sim/util.ts';
-import { ELECTRIC, RALLY_CAR, CARS } from '../src/sim/vehicle.ts';
+import { ELECTRIC, FAN, RALLY_CAR, CARS } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { AHEAD, ARM, CALM_ARM, armShare, CAMERAS, NECK, REPLAY_CAMERAS, SEAT, SHAKE, WIDE, createChaser, easeLook, groundFacing, jolt, mountAt, postOf, shakeAngles, shakeAt, shakeForWidth, spring, sway, swayAlong, turned, type Look, type Shot } from '../src/render/camera.ts';
 import type { MeshData } from '../src/render/mesh.ts';
@@ -565,7 +565,7 @@ test('above Earth\'s gravity the chase arm swings as far for a load in the world
   // braking at a for 4 s, from 50 m/s: a/ω² nearer on Earth and on the Moon, and a/ω² · 9.81/g on a world of g = 2 · 9.81
   const nearer = (gravity: number | null, a: number): number => {
     const c = moving(), chaser = createChaser();
-    if (gravity !== null) chaser.world(gravity);
+    if (gravity !== null) chaser.world(gravity, 0);
     setVel(c, vscale3(c.fwd, 50)); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
     let shot!: Shot;
     for (let i = 1; i <= 240; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
@@ -577,4 +577,30 @@ test('above Earth\'s gravity the chase arm swings as far for a load in the world
     assert.ok(Math.abs(got - want) < 0.01 * want, `g ${g}, braking at ${a} m/s²: ${got} m nearer, ${want} wanted`);
   }
   assert.equal(armShare(9.81), 1); assert.equal(armShare(1.62), 1); assert.equal(armShare(18.35), 9.81 / 18.35);
+});
+
+test('a fan car\'s chase arm swings as far for a load in the pull of its gravity and its fans as on Earth, as the fans turn now', () => {
+  // braking at 16 m/s² for 4 s, from 50 m/s, in a car of 1500 kg with the fans (FAN: 2,000 kg of force at full speed
+  // in air of 1.2 kg/m³, and the pressure as the square of their speed): a/ω² · 9.81 / (9.81 + force spin² (ρ / 1.2) / m)
+  const m = 1500, a = 16, w = ARM.omega[2] ** 2, force = 2000 * 9.81;
+  const nearer = (gravity: number, rho: number, spin: number): number => {
+    const c = moving(), chaser = createChaser();
+    c.spec = { ...c.spec, mass: m, fan: FAN }; c.fanSpin = spin; chaser.world(gravity, rho);
+    setVel(c, vscale3(c.fwd, 50)); chaser.follow(c, 'chase', AHEAD, 1 / 60, true);
+    let shot!: Shot;
+    for (let i = 1; i <= 240; i++) { setVel(c, vscale3(c.fwd, 50 - a * i / 60)); shot = chaser.follow(c, 'chase', AHEAD, 1 / 60, false); }
+    return dot(sub(shot.eye, rested(c, 'chase').eye), c.fwd);
+  };
+  const cases: [g: number, rho: number, spin: number, pull: number][] = [
+    [9.81, 1.2, 1, 9.81 + force / m],                // all of their force
+    [9.81, 1.2, Math.SQRT1_2, 9.81 + force / 2 / m], // half of it: the speed √½
+    [9.81, 1.2, 0, 9.81],                            // off: as any car
+    [9.81, 0, 1, 9.81],                              // no air: they press with nothing
+    [9.81, 2.4, Math.SQRT1_2, 9.81 + force / m],     // twice the air at √½ the speed
+    [1.62, 1.2, 0.2, 1.62 + force * 0.04 / m],       // less than Earth's pull in all: as before
+  ];
+  for (const [g, rho, spin, pull] of cases) {
+    const got = nearer(g, rho, spin), want = a / w * Math.min(1, 9.81 / pull);
+    assert.ok(Math.abs(got - want) < 0.01 * want, `g ${g}, air ${rho}, spin ${spin}: ${got} m nearer, ${want} wanted`);
+  }
 });

@@ -70,6 +70,17 @@ export const CALM_ARM: Spring = { omega: [5, 8, 5], zeta: [1, 1, 1], most: ARM.m
  *  on the Moon and Mars, where it swings far less, they found it right, and it is kept there. Chosen. The neck, the
  *  driver's own, feels the world's pull as it is. */
 export const armShare = (gravity: number): number => gravity > EARTH.gravity ? EARTH.gravity / gravity : 1;
+/** The pull that a car's tyres hold it to, m/s²: the world's `gravity`, and a fan car's fans pressing as they turn now
+ *  in air of `rho` kg/m³, most spin² (rho / air) (vehicle.ts: fanSpinOf, as physics.ts's fanNow: the pressure a fan
+ *  makes goes as ρ n²), over its mass, as physics.ts's `felt`; with every wheel on the ground, so that a jump does not
+ *  change it. The fans press the fan car down with about one and a half times its weight on Earth, and it brakes and
+ *  turns about as much harder as a car under that gravity would: so the arm takes `armShare` of this pull (since
+ *  2026-12-18, as the user asked: "camera for fan car is a bit to springy/back-and-forth"), and as the fans spin up or
+ *  down with the driver's button, or stop in a world with no air, the arm follows. Chosen, as armShare. */
+export function pullOn(car: Pick<Seen, 'spec' | 'fanSpin'>, gravity: number, rho: number): number {
+  const fan = car.spec.fan;
+  return fan && rho > 0 ? gravity + fan.most * car.fanSpin * car.fanSpin * (rho / fan.air) / car.spec.mass : gravity;
+}
 /** The driver's head on the neck, along the car's right, up and back. A seated body shakes most at 4 to 6 Hz up and
  *  down (from memory: Griffin, Handbook of Human Vibration, 1990); across and along the car, held by the seat and the
  *  harness, the head is taken to swing at 3 Hz (chosen): braking at 1 g moves it 2.8 cm forward. It stops 6 cm from
@@ -260,15 +271,16 @@ export interface Chaser {
    *  the driver's setting too: degrees more (or fewer) of view from top to bottom, from the chase camera, the cockpit
    *  and the bonnet, 0 if not given; a camera beside the road keeps the lens that holds the car at one size. */
   follow(car: Seen, mode: CameraMode, look: Look, dt: number, snap: boolean, calm?: boolean, shake?: number, aspect?: number, wider?: number): Shot;
-  /** The world's gravity, m/s², for the chase camera's arm (armShare): Earth's until it is told. */
-  world(gravity: number): void;
+  /** The world's gravity, m/s², and its air's density, kg/m³, for the chase camera's arm (armShare of pullOn): Earth's
+   *  gravity and no air until it is told. */
+  world(gravity: number, rho: number): void;
 }
 
 export function createChaser(): Chaser {
   const g = {} as Ground;
-  let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]), share = 1;
+  let yaw = 0, last: CameraMode | '' = '', m = mountAt([0, 0, 0]), sh = shakeAt([0, 0, 0]), gravity = EARTH.gravity, rho = 0;
   return {
-    world(gravity) { share = armShare(gravity); },
+    world(g, air) { gravity = g; rho = air; },
     follow(car, mode, look, dt, snap, calm = false, setting = 1, aspect = WIDE, wider = 0) {
       const P = car.pos;
       if (snap || last !== mode) { m = mountAt(car.vel); sh = shakeAt(car.vel); }
@@ -287,7 +299,7 @@ export function createChaser(): Chaser {
         yaw += angDiff(target, yaw) * Math.min(1, dt * 7);
         // the arm's axes: across the camera's heading, up, and along it, back
         const cy = Math.cos(yaw), sy = Math.sin(yaw);
-        swayAlong(m, car.vel, [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], calm ? CALM_ARM : ARM, dt, share);
+        swayAlong(m, car.vel, [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], calm ? CALM_ARM : ARM, dt, armShare(pullOn(car, gravity, rho)));
         // the look turns the camera around the car, and tilts it: a look down lifts the eye over the car. The arm
         // moves the camera and what it looks at alike: it swings, and does not turn.
         const r = m.x, a = yaw + look.yaw, tilt = clamp(look.pitch, -1.2, 0.3), dx = Math.sin(a), dz = -Math.cos(a);

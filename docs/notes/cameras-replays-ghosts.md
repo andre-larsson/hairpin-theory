@@ -78,6 +78,24 @@ go, as it would otherwise come out at once when the race went on. `snap` and a c
   up and down with the car, which on LHS 1140 b bounces faster (1.08 m/s rms against Earth's 0.97). Below Earth's
   gravity nothing changes, as it was found right there; the neck feels the world's pull as it is. Chosen. Not seen
   in the page by eye.
+- A fan car's fans press it onto its tyres as a stronger gravity would (`felt` in `physics.ts`), and it brakes and turns
+  the harder: so since 2026-12-18 the arm takes `armShare` of the pull of the gravity and the fans together (`pullOn`:
+  the world's gravity and the fans' press as they turn now, most spin² (ρ / air), over the car's mass, with every
+  wheel on the ground), as the user asked: "camera for fan car is a bit to springy/back-and-forth". The view tells
+  the chaser the world's air too (`Chaser.world(gravity, rho)`), and the fans' speed is the car's (`Seen.fanSpin`,
+  which a replay keeps), so the arm follows the driver's button as the fans spin up or down, and in no air, where
+  they stop, it is as before. On Earth the fans press with 1.41 times the car's weight: a pull of 2.41 g and a share
+  of 0.41; on LHS 1140 b 3.31 g and 0.30 (0.53 before); on the Moon, Mars and Titan the pull stays under Earth's and
+  nothing changes. Measured with a scratch script (autopilot 0.9, 120 s, 60 frames a second, the arm's offset read
+  back from the shot, along and across the camera's look), Earth, fan car before and after, the electric car beside:
+  NORTH CUT along rms 0.181 → 0.075 m (electric 0.135), most forward (1st percentile) 0.47 → 0.20 m (0.20), across
+  rms 0.361 → 0.150 m (0.177), up and down 99th percentile 0.36 → 0.15 m (0.34); RIDGE ROAD along 0.201 → 0.083
+  (0.163), most forward 0.59 → 0.25 (0.27), across 0.537 → 0.222 (0.263), up 0.26 → 0.11 (0.20). So the fan car's arm
+  now swings as far forward as the other cars' at its most and somewhat less on the whole (the autopilot brakes and
+  speeds up at 1.2 to 1.6 g at the 99th percentile, against the electric car's 0.7 to 0.8 g: less than the 2.4 times
+  of the pull); the up and down goes by the same share, and a landing dips it less. Only how far it swings changes:
+  how fast, and how much it swings past, are the arm's as before; if it still bounces, its damping is next. The advisor (gpt-6.3-astra) agreed with the load's share over a stiffer `ARM`,
+  and said it might calm the fan car more than needed. Chosen. Not seen in the page by eye.
 - The neck (`NECK`), along the car's right, up and back: up and down at 5 Hz, ζ 0.35, as a seated body shakes most
   at 4 to 6 Hz (from memory: Griffin, Handbook of Human Vibration, 1990; not looked up); across and along at 3 Hz,
   ζ 0.4 (chosen: braking at 1 g moves the eye 2.8 cm forward). It moves the eye and not the gaze: the head is not
