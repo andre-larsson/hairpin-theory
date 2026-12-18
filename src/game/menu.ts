@@ -5,7 +5,8 @@
 //
 //   home    where the menu opens with nothing behind it: tiles, each a thing to drive (the choice as it is, the stage
 //           of the day, a rally, any stage, the driving school), and under them the options and the lab
-//   pause   where it opens over a run: go on, start the stage again, the assists, the options, and the home
+//   pause   where it opens over a run: go on, start the stage again, what is driven (the hub, to start again with
+//           another car or stage), the assists, the options, and the home
 //   hub     what is driven, before it is: the choice, a row for each part of it, and START
 //   options the cameras' field of view and shake and the gamepad's rumble, which are the page's and not the choice's
 //           (prefs.ts)
@@ -514,6 +515,11 @@ function pauseLines(s: MenuState, ctx: MenuContext): Line[] {
   return [
     line({ id: 'resume', label: 'Resume', action: true, enter: () => ({ state: s, act: 'resume' }), note: '' }),
     ...(ctx.norestart ? [] : [line({ id: 'restart', label: portalTrack(s.choice.rally) ? 'Restart run' : 'Restart stage', enter: () => ({ state: s, act: 'restart' }), note: portalTrack(s.choice.rally) ? 'From the first world\'s start line. This run ends.' : 'From the start line. This run ends.' })]),
+    // what is driven, over the run (the user, 2026-12-18: "an option to be able to go back to run setup and e.g. change
+    // car, when sensible. even if it would restart the track"): the hub, on its Car row, so that a second Enter does
+    // not end the run; its START drives the choice from the start, and Esc comes back here, the choice the run's again.
+    // Not in a rally, whose car is the rally's and whose stage is driven once, nor in a lesson, which fixes its car.
+    ...(ctx.norestart || ctx.taught ? [] : [line({ id: 'change', label: 'Run setup', enter: () => open(s, 'hub', 'car'), note: RUN_SETUP_NOTE })]),
     // in the lab, the car and the world step in place (← →), so that a change is Start, ← →, Start with a gamepad
     ...(ctx.retune && inLab(s.choice) ? driveOnLines(s, r) : []),
     ...(ctx.retune ? [line({ id: 'setup', label: 'Setup', value: presetName(s.preset, r), enter: () => open(s, 'setup', 'preset'), note: 'Change the setup and drive on from where the car is.' })] : []),
@@ -662,6 +668,7 @@ function presets(s: MenuState): Preset[] {
 const FOV_NOTE = `How wide the chase camera sees, from top to bottom: ${fovName(0)} as standard. The cockpit sees 8° more and the bonnet 4° more.`;
 const ADAPT_NOTE = 'How far the picture takes out the colour of a world\'s light, as an eye adapts to it. None: as a camera set for sunlight shows it (Titan\'s noon orange, snow under LHS 1140 b\'s star tan). Full: a white surface in full light is white. Partial: half the way. Over time: as an eye does, from the start of a stage, most of the way in a minute.';
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture. Off while your system asks for less motion.';
+const RUN_SETUP_NOTE = 'Change the car, or anything else this run lets you set. Start ends this run and starts again from the start line; Back returns here.';
 const ASSISTS_NOTE = 'Anti-lock brakes, traction control and steering help, each at its own level. A best time says which it was set with.';
 const SCHOOL_NOTE = 'Short lessons, each with one thing to do and a target to beat: the basics, then the other cars, then the five worlds.';
 const LAB_NOTE = 'Switch off damage, heat, the aerodynamics or the boost pressure\'s build-up, to feel what each does to the car.';

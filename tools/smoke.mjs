@@ -3,7 +3,8 @@
 // the site's path.
 // The bare address opens on the menu's home, whose Time trial tile (its id is free) is the hub: the picture behind it follows the choice, the chart of the worlds chooses
 // along it and Esc puts back what was, and Enter on START drives the first choice. Then the keys and a gamepad; the
-// menu over the run (the pause), where RESUME goes on with it; the Moon and a course under a dome, chosen with the keys; the stage
+// menu over the run (the pause), where RESUME goes on with it; the Moon, chosen on what is driven as the pause's Run
+// setup opens it, and a course under a dome, chosen with the keys; the stage
 // changed ten times to see that what a stage holds on the graphics card is freed; and the setup. It reads the menu
 // from window.hairpin.menu() and the HUD from window.hairpin.hud(), as data. Then a rally, driven by the autopilot from just before each
 // stage's finish (?at): its tyres, its service and its result. Then the cockpit and a look behind, and a replay: a run
@@ -264,7 +265,7 @@ try {
     const clock = () => cell('clock');
     const opened = await until('Esc to open the menu', menu, 20), stood = await place(), read = await clock();
     await evaluate('void (window.__car = window.hairpin.car())');
-    if (opened.id !== 'pause' || opened.focus !== 'resume' || !opened.running || opened.rows.map(r => r.id).join() !== 'resume,restart,assists,options,home') problems.push('the menu over a run is not the pause, on RESUME: ' + JSON.stringify(opened));
+    if (opened.id !== 'pause' || opened.focus !== 'resume' || !opened.running || opened.rows.map(r => r.id).join() !== 'resume,restart,change,assists,options,home') problems.push('the menu over a run is not the pause, on RESUME: ' + JSON.stringify(opened));
     if (await evaluate(`getComputedStyle(document.querySelector('#hud')).display`) !== 'none') problems.push('the race\'s numbers show under the menu');
     await keysIn('Enter');
     await until('RESUME to close the menu', async () => !(await menu()), 20);
@@ -352,8 +353,13 @@ try {
     await keysIn('ArrowRight', 'Escape', 'Escape');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
     await toRun();
-    // a choice with a run behind the menu changes nothing in the picture until it is driven
+    // a choice with a run behind the menu changes nothing in the picture until it is driven; it is made on what is
+    // driven, opened from the pause by Run setup (since 2026-12-18) on its Car row, and START drives it from the start
+    await evaluate('void (window.__car = window.hairpin.car())');
     await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
+    await focusOn('change'); await keysIn('Enter');
+    const setupOver = await until('Run setup to open what is driven', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
+    if (setupOver.focus !== 'car' || !setupOver.running || !setupOver.keys.includes('Esc back')) problems.push('Run setup did not open what is driven over the run, on its Car row: ' + JSON.stringify(setupOver));
     await focusOn('world'); await keysIn('ArrowRight');
     await focusOn('car'); await keysIn('Enter');
     // (the cars that cannot run there are left out, and the card says why: since 2026-12-14; until then three struck rows; since 2026-12-15 the fan car is listed with the electric car)
@@ -362,10 +368,12 @@ try {
     await snap('car');
     await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()) && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
+    const moonCount = await until('the Moon\'s run to count down', async () => { const t = await cell('count'); return /^(ready|\d|go)$/.test(t) && t; }, 100);
+    if (await evaluate('window.__car === window.hairpin.car()')) problems.push('START on Run setup went on with the car that was behind the menu');
     const address = await evaluate('location.search'), status = await text('status');
     // (a stage made for the world left goes to the new world's own, since 2026-12-18: NORTH CUT on Earth to CRATER RIM)
     if (address !== '?world=moon&land=crater-rim' || !/only the electric car, the fan car and the Moon rover run here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
-    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, with the fan car and the Moon rover the three listed: "${moon.card.note}"; the address ${address}`);
+    console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; Run setup opened what is driven on "${setupOver.focus}"; the Moon: "${world}" ("${moonCount}"), in the ${row(moon, moon.focus).label} car, with the fan car and the Moon rover the three listed: "${moon.card.note}"; the address ${address}`);
     // a stage from its shelf: it is chosen as the keys move, Enter keeps it, and START drives it
     const choose = async (shelf, id) => {
       await keysIn('Escape'); await until('Esc to open the menu', menu, 20);

@@ -56,7 +56,7 @@ drive, how the car is, and the page's settings.
 - The hub keeps START, Event, World, Stage, Car, Setup, Assists, Weather and Time of day. The school and the lab are
   the home's; the field of view, the shake and the rumble are the Options screen's, which has a Done row.
 - The pause, where the menu opens over a run or over a rally's screen: Resume, Restart stage, Assists, Options and
-  Main menu, with the stage's card. Restart is what Enter does on a paused run (`again` in `src/main.ts`); in a rally
+  Main menu (since 2026-12-18 also Run setup: see Run setup on the pause), with the stage's card. Restart is what Enter does on a paused run (`again` in `src/main.ts`); in a rally
   it is struck, with "A stage of a rally is driven once." Main menu opens the home over the run, which stays paused
   behind it until another starts (the wide tile then says "The paused run ends"); Esc there is the pause again, and
   on the pause the choice is the run's again, whatever was set on the way.
@@ -866,6 +866,39 @@ tracks and your own stage, and that the narrow screen's tile had no place for it
 a real phone, and a person choosing.
 
 **Not done.** Which of Earth's six to keep is the user's ("not sure if we need all of them? but maybe"): all six stay.
+
+## Run setup on the pause (2026-12-18)
+
+The user asked: "when in a race, I want an option to be able to go back to run setup and e.g. change car, when
+sensible. even if it would restart the track." Until then the way was the pause's Main menu, a tile of the home, and
+what is driven from there.
+
+- The pause has a row Run setup, under Restart stage. It opens what is driven (the hub) over the run, with the run's
+  choice, on its Car row rather than on START, so that a second Enter steps into the cars and does not end the run
+  (Astra's advice). Everything on the hub is there: the world, the stage, the car, the setup, the assists, the
+  weather and the hour, each where the run's event has it (the stage of the day keeps its stage, a portal track its
+  worlds).
+- START drives the choice from the start line, as the home's tiles do over a paused run (`drive` in `src/main.ts`):
+  the paused run ends then, and START's note says so. The same choice unchanged is Restart.
+- Esc comes back to the pause, on Run setup, and the choice is the run's again (`leave`): what was set on the hub is
+  dropped. What the pause itself had set and not yet driven (practice's setup, the lab's physics) stays, and the
+  assists, which are the page's, stay as set.
+- Not in a rally (a rally's car is the rally's, and a stage is driven once: the row is left out where Restart is) nor
+  in a lesson (it fixes its car and its aids). The result screen after a finish does not have it: Main menu and a
+  tile are the way there.
+- The label is the user's words. In practice the pause also has Setup, which changes the setup and drives on from
+  where the car is; Run setup's note says that it starts again.
+
+Tested in `test/menu.test.ts` (its rows on the pause in a time trial, practice and the lab, and none in a rally or a
+lesson; the hub on Car with the run's choice; another car and START is `drive` with it; the car's list and another
+world, then Esc, is the pause with the run's choice on Run setup; the lab's physics set on the pause kept through
+it; a portal track's hub). Leaving out the lesson's exclusion, or opening on START, each fails a test. The smoke now
+reaches the Moon this way (pause, Run setup, World, Car, START) and checks that the hub opened over the run on Car
+and that START began another car, counting down.
+Seen (`tools/shot.mjs`, RTX 3060 Ti, 1280×720): the pause over the first visit's sprint with Run setup under Restart
+stage and its note on the card, and the hub over the run on Car, ← → stepping it to the rear-wheel drive car. The
+picture behind stays the paused run's car until START, as it does when the home is reached through Main menu. Not
+seen: a phone's size, a gamepad's buttons on these screens.
 
 ## Not done
 
