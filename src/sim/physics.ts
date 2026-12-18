@@ -59,6 +59,9 @@ export interface Parts {
    *  landed: at most MOST_DENTS. The list is replaced, never changed in place, so a copy of the parts may share it.
    *  The step writes it and reads nothing of it. */
   dents: readonly Dent[];
+  /** Of the bodywork, the share that each of its faces took (FACES: the nose, the tail, the left side, the right side
+   *  and the underside), each at most 1: a blow's share split between the faces it pushed in (hitFaces). */
+  faces: [number, number, number, number, number];
 }
 /** A blow that hurt the bodywork, in the car's axes (x to its right, y up, z behind, from its centre of mass): where it
  *  landed on the car's outline (the circles that meet things, at the bumper's height, or a point of its hull); the way
@@ -69,7 +72,7 @@ export interface Dent { x: number; y: number; z: number; nx: number; ny: number;
 /** The most blows that the parts keep (chosen): past it a new one takes the place of the least. */
 export const MOST_DENTS = 64;
 /** A car with nothing broken. */
-export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0, tread: [0, 0, 0, 0], dents: [] });
+export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0, tread: [0, 0, 0, 0], dents: [], faces: [0, 0, 0, 0, 0] });
 
 /** What a hit did, for the testing mode's list of hits (src/ui/telemetry.ts): where it was, how fast, and what each
  *  part took from it. The step writes it beside the damage and reads nothing of it. */
@@ -577,7 +580,7 @@ export function throughPortal(from: Car, to: Car, out: number, into: number): vo
   }
 }
 /** A copy of a car's parts, to keep apart from the car's own. */
-const copyPartsOf = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread] });
+const copyPartsOf = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread], faces: [...p.faces] });
 /** Puts back, from `made`, every number of `o` that is not finite, and in the arrays and objects of `o` the same; those
  *  that `made` shares with it (the stage, the vehicle, the world) are not the car's own, and are left. */
 function mend(o: object, made: object): void {
@@ -1278,6 +1281,32 @@ const FLAT_RR = 0.1;         // the rolling resistance that a flat tyre adds, of
 const BODY_DRAG = 0.3;       // of the drag, the share that a body battered to 1 adds
 /** Of the bodywork, the share that a hit takes for each m/s it comes at over 2.5 m/s (at most half of it in one hit). */
 export const BODY_HIT = 0.035;
+/** b1 of Campbell's model of crush, v = b0 + b1 C, s⁻¹: Batista 2005 ("A Note on Linear Force Model in Car Accident
+ *  Reconstruction", arXiv physics/0511127), for the BMW 325i of NHTSA's test 4248; b0 is the 2.5 m/s under which a
+ *  hit hurts nothing here (the paper's table gives 2.2 to 4.3 m/s). */
+export const CRUSH_B1 = 21.6;
+/** The crush of a blow that took all of the bodywork, m: the crush of a blow is its share times this (1.32 m). */
+export const CRUSH_PER_SHARE = 1 / (BODY_HIT * CRUSH_B1);
+/** The faces of the bodywork (Parts.faces), in order. */
+export const FACES = ['nose', 'tail', 'left', 'right', 'under'] as const;
+/** A face crushed by less than FACE_SPARED, m, has lost nothing of what is on it; one crushed by FACE_WRECKED has lost
+ *  all of it, and in between the share grows with the crush (faceLoss). Chosen: a dent of a few centimetres leaves a
+ *  splitter or a wing where it was; one of 40 cm, a hit at 11 m/s (40 km/h) on one face, has torn it away. */
+export const FACE_SPARED = 0.05, FACE_WRECKED = 0.4;
+/** Of what is on a face (a part of the aero kit, a fan car's skirt), the share that is lost when the face took `share`
+ *  of the bodywork: by its crush, share × CRUSH_PER_SHARE, from none at FACE_SPARED to all of it at FACE_WRECKED. */
+export const faceLoss = (share: number): number => clamp((share * CRUSH_PER_SHARE - FACE_SPARED) / (FACE_WRECKED - FACE_SPARED), 0, 1);
+/** Adds a blow's `share` of the bodywork to the faces it pushed in, `faces` in FACES' order: split by the squares of
+ *  the way it pushed the car (nx, ny, nz, in the car's axes, a unit vector), so that the shares add up to the blow's.
+ *  Pushed back, the nose took it, and forward the tail; to the right the left side, and to the left the right side; up,
+ *  the underside. A blow from above (a roll onto the roof) is on no face, but behind the rear axle, `b` behind the
+ *  centre of mass, where the wing stands as high as the roof, it is the tail's. Each face is held to 1. */
+export function hitFaces(faces: number[], nx: number, ny: number, nz: number, z: number, b: number, share: number): void {
+  const add = (i: number, k: number): void => { faces[i] = Math.min(1, faces[i]! + share * k); };
+  if (nz > 0) add(0, nz * nz); else if (nz < 0) add(1, nz * nz);
+  if (nx > 0) add(2, nx * nx); else if (nx < 0) add(3, nx * nx);
+  if (ny > 0) add(4, ny * ny); else if (ny < 0 && z > b) add(1, ny * ny);
+}
 export const COOLANT_TIME = 40;     // s in which an engine loses all its coolant through a radiator holed to 1
 const CORNER = 0.6;          // m from a wheel along the car within which a hit lands on that wheel
 /** Of its power, the share that an engine with `coolant` left gives: all of it down to half its coolant, and as it
@@ -1495,6 +1524,7 @@ function dentOf(c: Car, x: number, y: number, z: number, nx: number, ny: number,
   const R = c.right, U = c.up, F = c.fwd;
   const dent: Dent = { x, y, z, nx, ny, nz, ax: R[1], ay: U[1], az: -F[1], wide, share };
   c.parts.dents = withDent(c.parts.dents, dent);
+  hitFaces(c.parts.faces, nx, ny, nz, z, c.spec.b, share);
   return dent;
 }
 /** The list of blows with one more: at the end, or once it holds MOST_DENTS in the place of the least, if it is more

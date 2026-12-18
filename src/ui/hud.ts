@@ -6,7 +6,7 @@
 
 import type { AidRow } from '../game/assists.ts';
 import { splitShares, type Note, type Road } from '../sim/stage.ts';
-import { hurtParts, type Car, type Options, type Seen } from '../sim/physics.ts';
+import { faceLoss, hurtParts, type Car, type Options, type Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
 import type { KeyHint, LiveRow, Preview } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
@@ -153,17 +153,23 @@ export function lampsOf(car: Pick<Car, 'absOn' | 'tcOn'>, opt: Pick<Options, 'ai
   return { abs: lamp(!opt.aids || opt.abs === 0, car.absOn), tc: lamp(!opt.aids || opt.tc === 0, car.tcOn) };
 }
 
-/** The car's parts as broken as they are, each 0 (whole) to 1: the body; each tyre (1 when flat) and damper, front
+/** The car's parts as broken as they are, each 0 (whole) to 1: each face of the body (physics.ts: FACES), by faceOf;
+ *  each tyre (1 when flat) and damper, front
  *  left, front right, rear left, rear right; the radiator; the gearbox (1 once a gear is gone); the steering, by how
  *  far a bent arm turns the front wheels, and each rear wheel, by its toe, both full at 3° (chosen: a pull that a driver
  *  holds the wheel against all the time). */
-export interface Wreck { body: number; tyres: number[]; dampers: number[]; radiator: number; gearbox: number; steering: number; toe: number[] }
+export interface Wreck { faces: number[]; tyres: number[]; dampers: number[]; radiator: number; gearbox: number; steering: number; toe: number[] }
 const BENT = 3 * Math.PI / 180;
+/** How broken a face of the body is shown, from the share of the bodywork that it took (Parts.faces): what is lost of
+ *  the parts on it (physics.ts: faceLoss), and below the crush at which anything is lost, the share itself, so that a
+ *  dent shows as faintly as it did when the body was one part (2% a fifteenth of the amber): the larger of the two, which
+ *  cross at a share of 5.1%, so the tint grows without a step. */
+export const faceOf = (x: number): number => share(Math.max(x, faceLoss(x)));
 export function wreckOf(car: Pick<Car, 'damage' | 'pull' | 'parts'>): Wreck | null {
   if (!car.damage && !car.pull && !hurtParts(car.parts)) return null;      // a service can mend the body and leave the rest
   const p = car.parts;
   return {
-    body: share(car.damage), tyres: p.flat.map(f => f ? 1 : 0), dampers: p.damper.map(share), radiator: share(p.radiator),
+    faces: p.faces.map(faceOf), tyres: p.flat.map(f => f ? 1 : 0), dampers: p.damper.map(share), radiator: share(p.radiator),
     gearbox: p.lost ? 1 : share(p.gearbox), steering: share(Math.abs(car.pull) / BENT), toe: p.rearToe.map(t => share(Math.abs(t) / BENT)),
   };
 }

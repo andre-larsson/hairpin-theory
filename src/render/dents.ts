@@ -23,16 +23,14 @@
 // is cut into a power of two of pieces no longer than DENT_EDGE, by its own length alone, at points worked out the same
 // way from whichever triangle has it, so that two triangles that meet along an edge still meet there when it is bent.
 
-import { BODY_HIT, type Dent } from '../sim/physics.ts';
+import { CRUSH_PER_SHARE, type Dent } from '../sim/physics.ts';
 import type { MeshData } from './mesh.ts';
 import { GLASS } from './glass.ts';
 
 /** The longest edge of the cut body, m (chosen: a dent's reach is 0.28 m and more; at 0.1 the four-wheel-drive car's body had 78,000 points, at 0.12 51,000). */
 export const DENT_EDGE = 0.12;
-/** b1 of Campbell's model, s⁻¹ (Batista 2005: the BMW 325i of NHTSA's test 4248). */
-export const CRUSH_B1 = 21.6;
-/** The crush of a blow that took all of the bodywork, m: the crush of a blow is its share times this. */
-export const CRUSH_PER_SHARE = 1 / (BODY_HIT * CRUSH_B1);
+/** The crush of a blow (sim/physics.ts: CRUSH_PER_SHARE, by Campbell's model). */
+export { CRUSH_PER_SHARE };
 /** A press's core, where it pushes the whole crush: half its width, and at least this, m; and the reach round it over
  *  which the panels are drawn in, m, from REACH at no crush, more by REACH_K of the crush. All chosen. */
 export const CORE = 0.08, REACH = 0.2, REACH_K = 0.8;

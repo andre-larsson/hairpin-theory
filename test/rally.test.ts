@@ -153,6 +153,18 @@ test('a loop driven by the autopilot: what the first stage leaves on the car sta
   assert.equal(rallyVehicle(r, CLASSIC).mass, CLASSIC.mass);
 });
 
+test('service of the bodywork beats out its dents and its faces with the damage, and leaves the rest', () => {
+  const r = createRally(RALLIES[0]!, 'gravel');
+  r.phase = 'service';
+  const car = makeCar(generateStage(STAGES[0]!), CLASSIC, EARTH);
+  car.parts.faces = [0.2, 0.05, 0, 0.1, 0.01]; car.parts.radiator = 0.3;
+  car.parts.dents = [{ x: 0, y: 0, z: -2, nx: 0, ny: 0, nz: 1, ax: 0, ay: 1, az: 0, wide: 0.15, share: 0.2 }];
+  r.carried = { damage: 0.36, pull: 0, parts: car.parts, charge: car.charge, full: 0, pack: car.packTemp };
+  serve(r, ['body'], CLASSIC);
+  assert.equal(r.carried.damage, 0); assert.deepEqual(r.carried.parts.faces, [0, 0, 0, 0, 0]); assert.deepEqual(r.carried.parts.dents, []);
+  assert.equal(r.carried.parts.radiator, 0.3);
+});
+
 test('service: the minutes past the budget are a penalty, a minute or part of one at a time; the battery charges by the charger\'s power', () => {
   const r = createRally({ ...RALLIES[0]!, service: 20 }, 'gravel');
   r.phase = 'service';

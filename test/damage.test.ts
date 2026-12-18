@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, type Environment } from '../src/sim/environment.ts';
-import { carStep, coolantShare, nextGear, wholeParts, type Car } from '../src/sim/physics.ts';
+import { carStep, coolantShare, faceLoss, hitFaces, nextGear, wholeParts, type Car } from '../src/sim/physics.ts';
 import type { Stage } from '../src/sim/stage.ts';
 import { ELECTRIC, RALLY_CAR, type Vehicle } from '../src/sim/vehicle.ts';
 import { damageText } from '../src/ui/damage.ts';
@@ -158,6 +158,37 @@ test('a hit breaks what is near where it lands, by how fast it lands', () => {
   // backing into a post with the rear-left wheel: its arm bends
   ({ c } = withPost(-4, -0.82)); drive(c, -16);
   assert.ok(c.parts.rearToe[0] !== 0 && c.parts.flat[2] === 1 && c.parts.rearToe[1] === 0, JSON.stringify(c.parts));
+});
+
+test('the bodywork is hurt by face: a blow split between the faces it pushed in by the squares of its way, which add up to the damage', () => {
+  const near = (a: number[], b: number[], what: string): void => assert.ok(a.every((x, i) => Math.abs(x - b[i]!) < 1e-12), `${what}: ${a} against ${b}`);
+  // the law, written out again: (nose, tail, left, right, under); x to the right, y up, z behind; the rear axle 1.3 m behind
+  const f = [0, 0, 0, 0, 0];
+  hitFaces(f, 0.6, 0, 0.8, -2, 1.3, 0.1); near(f, [0.064, 0, 0.036, 0, 0], 'pushed back and to the right: the nose and the left side');
+  hitFaces(f, -0.8, 0, -0.6, 2, 1.3, 0.1); near(f, [0.064, 0.036, 0.036, 0.064, 0], 'forward and to the left: the tail and the right side');
+  hitFaces(f, 0, 1, 0, 0, 1.3, 0.02); near(f, [0.064, 0.036, 0.036, 0.064, 0.02], 'up: the underside');
+  hitFaces(f, 0, -1, 0, 1.2, 1.3, 0.3); near(f, [0.064, 0.036, 0.036, 0.064, 0.02], 'from above ahead of the rear axle: no face');
+  hitFaces(f, 0, -1, 0, 1.4, 1.3, 0.05); near(f, [0.064, 0.086, 0.036, 0.064, 0.02], 'from above behind it: the tail, where the wing is');
+  hitFaces(f, 1, 0, 0, 0, 1.3, 0.5); hitFaces(f, 1, 0, 0, 0, 1.3, 0.5); assert.equal(f[2], 1, 'a face is held to 1');
+  // into a post on the nose, backing into one, and sliding sideways into one on the right: the faces as they met it, and
+  // all of the damage on them but for the little that pushed down as the car pitched or rolled (a post pushes level)
+  const sum = (c: Car): number => c.parts.faces.reduce((a, b) => a + b, 0);
+  let { c } = withPost(4, 0); drive(c, 9);
+  within(c.parts.faces[0], c.damage, 1e-3, 'on the nose'); within(sum(c), c.damage, 1e-3, 'all of it on the faces');
+  ({ c } = withPost(-4, 0)); drive(c, -9);
+  within(c.parts.faces[1], c.damage, 1e-3, 'on the tail'); within(sum(c), c.damage, 1e-3, 'all of it on the faces');
+  ({ c } = withPost(0, 3));
+  c.vel = [c.right[0] * 12, c.right[1] * 12, c.right[2] * 12]; c.speed = 12;
+  for (let i = 0; i < 2 / H; i++) step(c, NOTHING, RAW, H);
+  assert.ok(c.damage > 0, 'the side took it');
+  within(c.parts.faces[3], c.damage, 0.02, 'on the right side'); within(sum(c), c.damage, 1e-3, 'all of it on the faces');
+});
+
+test('a face loses what is on it by its crush (Campbell\'s b1 of 21.6 s⁻¹): nothing under 5 cm, all of it at 40 cm', () => {
+  const law = (share: number): number => Math.min(1, Math.max(0, (share / (0.035 * 21.6) - 0.05) / 0.35));
+  for (const s of [0, 0.02, 0.0378, 0.05, 0.1, 0.2, 0.3, 0.5, 1]) assert.ok(Math.abs(faceLoss(s) - law(s)) < 1e-12, `${s}: ${faceLoss(s)}`);
+  assert.equal(faceLoss((3 - 2.5) * 0.035), 0, 'a knock at 3 m/s breaks nothing');
+  assert.equal(faceLoss((11.4 - 2.5) * 0.035), 1, 'a hit at 41 km/h on one face breaks all of it');
 });
 
 test('the readout names what is broken', () => {

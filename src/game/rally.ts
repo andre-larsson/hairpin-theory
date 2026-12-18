@@ -118,7 +118,7 @@ export const chargeIn = (k: Pick<Carried, 'charge' | 'full'>, v: Vehicle): numbe
   return !b ? 0 : k.full > 0 && k.full !== b.capacity ? k.charge / k.full * b.capacity : k.charge;
 };
 
-const copyParts = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread] });
+const copyParts = (p: Parts): Parts => ({ ...p, flat: [...p.flat], damper: [...p.damper], rearToe: [...p.rearToe], tread: [...p.tread], faces: [...p.faces] });
 export const carriedOf = (c: Car): Carried => ({ damage: c.damage, pull: c.pull, parts: copyParts(c.parts), charge: c.charge, full: c.spec.powertrain === 'electric' ? c.spec.battery?.capacity ?? 0 : 0, pack: c.packTemp });
 /** Puts what a stage left on the car into a car that is about to start the next. */
 export function carryInto(c: Car, k: Carried): void { c.damage = k.damage; c.pull = k.pull; c.parts = copyParts(k.parts); c.charge = chargeIn(k, c.spec);
@@ -249,7 +249,7 @@ function repair(k: Carried, id: string, v: Vehicle): void {
   else if (id.startsWith('arm')) p.rearToe[+id.slice(3)] = 0;
   else if (id === 'radiator') { p.radiator = 0; p.coolant = 1; }
   else if (id === 'gearbox') { p.gearbox = 0; p.lost = 0; }
-  else if (id === 'body') { k.damage = 0; k.pull = 0; k.parts.dents = []; }      // the panels beaten out or new
+  else if (id === 'body') { k.damage = 0; k.pull = 0; k.parts.dents = []; k.parts.faces = [0, 0, 0, 0, 0]; }      // the panels beaten out or new
   else if (id === 'charge' && v.powertrain === 'electric' && v.battery) { k.charge = v.battery.capacity * v.battery.start; k.full = v.battery.capacity; }
 }
 

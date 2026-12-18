@@ -169,17 +169,20 @@ test('the lamps: an aid that is off, or all aids off, has none; one that is on i
   assert.deepEqual(lampsOf({ absOn: false, tcOn: true }, { aids: true }), { abs: 'idle', tc: 'on' });
 });
 
-test('the car from above: none while whole; a flat tyre broken, a bent arm by its angle, the body by its damage', () => {
+test('the car from above: none while whole; a flat tyre broken, a bent arm by its angle, the body\'s faces by what they took', () => {
   const car = makeCar(generateStage(STAGES[0]!), RALLY_CAR, EARTH);
   assert.equal(wreckOf(car), null);
-  car.damage = 0.2; car.parts.flat[3] = 1; car.parts.damper[0] = 0.4; car.pull = -1.5 * Math.PI / 180; car.parts.rearToe[0] = 6 * Math.PI / 180;
+  car.damage = 0.22; car.parts.faces = [0.2, 0, 0, 0, 0.02]; car.parts.flat[3] = 1; car.parts.damper[0] = 0.4; car.pull = -1.5 * Math.PI / 180; car.parts.rearToe[0] = 6 * Math.PI / 180;
   const w = wreckOf(car)!;
-  assert.deepEqual(w.tyres, [0, 0, 0, 1]); assert.equal(w.body, 0.2); assert.equal(w.dampers[0], 0.4);
+  // each face by what it lost of its parts (a crush of 26 cm: 61%), and below that by its share (2%)
+  assert.ok(Math.abs(w.faces[0]! - (0.2 / (0.035 * 21.6) - 0.05) / 0.35) < 1e-12, 'the nose: ' + w.faces[0]);
+  assert.deepEqual(w.faces.slice(1), [0, 0, 0, 0.02]);
+  assert.deepEqual(w.tyres, [0, 0, 0, 1]); assert.equal(w.dampers[0], 0.4);
   assert.ok(Math.abs(w.steering - 0.5) < 1e-12); assert.deepEqual(w.toe, [1, 0]); assert.equal(w.gearbox, 0);
   car.parts.lost = 0b100; assert.equal(wreckOf(car)!.gearbox, 1);
   // a service that mends the body and leaves the radiator: the car from above stays, with the body whole
-  car.damage = 0; car.pull = 0; car.parts = { ...car.parts, radiator: 0.4 };
-  assert.equal(wreckOf(car)!.body, 0); assert.equal(wreckOf(car)!.radiator, 0.4);
+  car.damage = 0; car.pull = 0; car.parts = { ...car.parts, radiator: 0.4, faces: [0, 0, 0, 0, 0] };
+  assert.deepEqual(wreckOf(car)!.faces, [0, 0, 0, 0, 0]); assert.equal(wreckOf(car)!.radiator, 0.4);
 });
 
 test('the car from above is tinted by how broken a part is: barely at 2%, amber at a third, red when it is gone', () => {

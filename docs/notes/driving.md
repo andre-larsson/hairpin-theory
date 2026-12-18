@@ -514,6 +514,21 @@ Since 2026-12-18 the picture shows the damage: each blow that hurts the bodywork
 radiator steams and an engine held back for want of coolant smokes, and a hard blow cracks the screen
 (`picture-and-sound.md`, Damage in the picture). The step reads none of it: the reference is the same to the last bit.
 
+### Damage by face (2026-12-18)
+
+As the user asked ("Split the HUD body into zones, and make body damage directional in the physics"), the bodywork
+is also kept by face (`Parts.faces`, `FACES`): the nose, the tail, the left side, the right side and the underside.
+Each blow's share is split between the faces it pushed in by the squares of the way it pushed the car (`hitFaces`), so
+a blow square on the nose is all the nose's and one at 37° off it (0.6, 0.8) is 64% the nose's and 36% a side's, and
+the faces add up to the blow. Pushed back is the nose, forward the tail, to the right the left side, up the underside
+(the ground bottoming the hull, a landing). A blow from above, a roll onto the roof, is on no face ahead of the rear
+axle and the tail's behind it, where the wing stands as high as the roof; so the faces add up to `damage` but for
+those (and for what pushed down as the car pitched or rolled against a post: under 0.1% in the tests). Each face is
+held to 1. `damage` stays the whole and its drag, as before. A face loses what is on it by its crush, its share times
+1.32 m (Campbell's b1 of 21.6 s⁻¹, as the picture crushes the body): nothing under 5 cm, all of it at 40 cm, a hit at
+11 m/s (40 km/h) on one face (`faceLoss`, `FACE_SPARED` and `FACE_WRECKED`, chosen). The HUD's car from above shows
+each face (`hud.md`). A rally's service of the bodywork mends the faces with it.
+
 ### Damage as a setting (2026-12-14)
 
 The user chose on 2026-12-14 (`docs/PLAN.md`, AY): Realistic, as above, or Gentle. At Gentle a hit hurts the car as

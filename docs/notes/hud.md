@@ -39,13 +39,20 @@ warning, cold for what is too cold to give all it can.
   holds). A lamp stays lit for 250 ms after its aid last acted (chosen), as an aid acts in bursts of a few ticks.
   None in a replay.
 - Right of the dial, once anything on the car is hurt (the body, the steering or a part: a service can mend the body
-  and leave the rest): the car from above in lines (`wreckOf`), its nose up: the body, the four tyres (red when flat)
+  and leave the rest): the car from above in lines (`wreckOf`), its nose up: the body's faces, the four tyres (red when flat)
   and dampers, the radiator, the gearbox (red once a gear is gone), the steering across the front axle and the arms at
   the back, by their angle (full at 3°, chosen). Each part is tinted by how broken it is, x of 1 (`wreckTint`, both
   numbers chosen): its whole colour, frost, mixed toward amber by x / 0.3 and that toward red by (x − 0.3) / 0.5, so
   2% of the body is a fifteenth of the amber and barely shows, a third is amber, and red is kept for what is nearly
   gone (0.8 and more, a flat tyre, a lost gear). Until 2026-12-18 any hurt was the whole amber and 0.3 and more red, so
   that the user saw 2% of the body as plainly as 29% ("2% body damage results in very visible yellow/orange color").
+  Since later that day, as the user asked ("Split the HUD body into zones"), the body is its faces (`Parts.faces`,
+  `driving.md`, Damage by face): the nose, the tail and the two sides are the four edges of its outline, parted at the
+  middle of each corner, and the underside is the floor inside them, filled in the tint at most a quarter of the way
+  (`FLOOR_FILL`, chosen: the other parts lie on it). A face is tinted by what it has lost of the parts on it
+  (`faceLoss`: none under 5 cm of crush, all at 40 cm), and below that by its share of the bodywork, so that a small
+  dent is as faint as it was (`faceOf`, the larger of the two). A blow from above ahead of the rear axle is on no face
+  and shows only in the body's percentage in the words, which is still the whole bodywork and its drag.
   The damage's words likewise name the parts that are still broken after the body is mended. On the wide picture the
   damage's words stay in the car's state as well.
 - Bottom left, each only while it matters (`statusOf`): the tyres while cold (blue) or too hot, a brake that fades, a
@@ -153,7 +160,10 @@ flat front right, a bent steering arm, a hurt radiator and two dampers; the elec
 traction control lit, no boost and no redline. The car from above is hidden until there is damage (at first it showed
 on a whole car). The tint, on 2026-12-18 (`tools/shot.mjs` with `hairpin.car()` set): at 2% of the body the outline
 is frost to the eye; at 30% with a front damper at 0.3 the body is amber; at 100% with a flat front right tyre and the
-radiator at 0.5 the body and the tyre are red and the radiator between the two. Also seen: paused (the message above the dial), the aids' panel at 390×844 (top left), the cockpit
+radiator at 0.5 the body and the tyre are red and the radiator between the two. The faces, the same day: the nose at
+0.2 (26 cm, 61% lost) orange with the floor at 0.02 a shade darker than the ground under it; the tail at 0.3 red, the
+left side at 0.1 amber and the floor at 0.15 filled brown-amber (at 35%, which was heavy; at 25% it is lighter and
+still plain); the right side alone at 0.02 not to be told from whole. Also seen: paused (the message above the dial), the aids' panel at 390×844 (top left), the cockpit
 (the dial over the steering wheel, beside the car's own dials) and the bonnet. Not seen: the lamps and the boost
 moving in a race, a gamepad's driver, a real graphics card. The smoke's step for the gamepad's trigger missed its
 budget with the dial: at headless Chrome's frame or so a second the countdown took 57 s of its 60. No cost of the

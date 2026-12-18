@@ -226,18 +226,27 @@ function createDial(el: HTMLElement): { show(revs: Revs, lamps: Lamps): void } {
   };
 }
 
-/** The car from above in lines, in a box of 60 by 100, its nose up: the body, the wheels with their tyres and dampers,
+/** The car from above in lines, in a box of 60 by 100, its nose up: the body's faces (its nose, its tail and its two
+ *  sides as the four edges of its outline, parted at the middle of each corner, and its underside as the floor inside
+ *  them, filled, faint), the wheels with their tyres and dampers,
  *  the radiator at the front, the gearbox in the middle, the steering across the front axle and the arms at the back,
  *  each part tinted by how broken it is. Up only once anything is. */
+/** The most that the floor of the car from above is filled, of its tint (chosen: it lies under the other parts). */
+const FLOOR_FILL = 0.25;
 function createWreck(el: HTMLElement): { show(w: Wreck | null): void } {
   const map = svg('svg', 'car', { viewBox: '0 0 60 100', 'aria-hidden': 'true' });
-  const body = svg('rect', 'part', { x: 14, y: 8, width: 32, height: 84, rx: 7 });
+  const floor = svg('rect', 'part', { x: 14, y: 8, width: 32, height: 84, rx: 7 });
+  floor.style.stroke = 'none';
+  // the outline x 14 to 46, y 8 to 92, its corners round by 7 about (21, 15), (39, 15), (21, 85), (39, 85); 4.95 = 7 / √2
+  const faces = ['M16.05 10.05A7 7 0 0 1 21 8H39A7 7 0 0 1 43.95 10.05', 'M43.95 89.95A7 7 0 0 1 39 92H21A7 7 0 0 1 16.05 89.95',
+    'M16.05 89.95A7 7 0 0 1 14 85V15A7 7 0 0 1 16.05 10.05', 'M43.95 10.05A7 7 0 0 1 46 15V85A7 7 0 0 1 43.95 89.95']
+    .map(d => svg('path', 'part', { d }));
   const radiator = svg('line', 'part', { x1: 20, y1: 14, x2: 40, y2: 14 }), gearbox = svg('rect', 'part', { x: 25, y: 44, width: 10, height: 14 });
   const steering = svg('line', 'part', { x1: 12, y1: 26, x2: 48, y2: 26 }), toeL = svg('line', 'part', { x1: 12, y1: 76, x2: 26, y2: 76 }), toeR = svg('line', 'part', { x1: 34, y1: 76, x2: 48, y2: 76 });
   const at = [[4, 18], [48, 18], [4, 68], [48, 68]] as const;
   const tyres = at.map(([x, y]) => svg('rect', 'part tyre', { x, y, width: 8, height: 16, rx: 1.5 }));
   const dampers = at.map(([x, y]) => svg('line', 'part', { x1: x < 30 ? x + 10 : x - 2, y1: y + 3, x2: x < 30 ? x + 10 : x - 2, y2: y + 13 }));
-  map.append(body, radiator, gearbox, steering, toeL, toeR, ...tyres, ...dampers);
+  map.append(floor, ...faces, radiator, gearbox, steering, toeL, toeR, ...tyres, ...dampers);
   el.append(map); el.hidden = true;
   let drawn = '';
   // each part's line (and a tyre's fill) mixed from its whole colour toward amber and then red (hud.ts: wreckTint)
@@ -247,6 +256,12 @@ function createWreck(el: HTMLElement): { show(w: Wreck | null): void } {
     x.style.stroke = mix('color-mix(in srgb, var(--frost) 55%, transparent)');
     if (x.classList.contains('tyre')) x.style.fill = mix('color-mix(in srgb, var(--frost) 25%, transparent)');
   };
+  // the floor: its fill in the tint, as faint as the tint's amber is of all of it, at most FLOOR_FILL
+  const toneFloor = (v: number): void => {
+    const { amber, hot } = wreckTint(v);
+    floor.style.fill = `color-mix(in oklab, var(--amber), var(--hot) ${(hot * 100).toFixed(1)}%)`;
+    floor.style.fillOpacity = (FLOOR_FILL * amber).toFixed(3);
+  };
   return {
     show(w) {
       // drawn again when a part's share moves by a hundredth
@@ -254,7 +269,7 @@ function createWreck(el: HTMLElement): { show(w: Wreck | null): void } {
       if (key === drawn) return;
       drawn = key; el.hidden = !w;
       if (!w) return;
-      tone(body, w.body); tone(radiator, w.radiator); tone(gearbox, w.gearbox); tone(steering, w.steering);
+      faces.forEach((f, i) => tone(f, w.faces[i] ?? 0)); toneFloor(w.faces[4] ?? 0); tone(radiator, w.radiator); tone(gearbox, w.gearbox); tone(steering, w.steering);
       tone(toeL, w.toe[0] ?? 0); tone(toeR, w.toe[1] ?? 0);
       tyres.forEach((t, i) => tone(t, w.tyres[i] ?? 0)); dampers.forEach((d, i) => tone(d, w.dampers[i] ?? 0));
     },
