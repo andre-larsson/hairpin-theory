@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { choiceOf, paramsOf } from '../src/game/choice.ts';
 import { EARTH, MOON, TITAN, type Environment } from '../src/sim/environment.ts';
 import { buildPace } from '../src/sim/pace.ts';
-import type { Car } from '../src/sim/physics.ts';
+import { faceLoss, floorParts, type Car } from '../src/sim/physics.ts';
 import { DS, type Road } from '../src/sim/stage.ts';
 import { CARS, ELECTRIC, KIT_BUILT, KIT_MASS, RALLY_CAR, VEHICLES, WING_E, WING_KIT, setUpFor, withKit, type Vehicle } from '../src/sim/vehicle.ts';
 import { launch, makePad, padCar, padVehicle, step, straight } from './pad.ts';
@@ -56,20 +56,23 @@ test('as built, the downforce of the body, the wing and the floor is shared betw
   }
 });
 
-/** A car held at `speed` on the pad, its loads averaged over two seconds once it is steady (as test/aero.test.ts). */
-function cruise(vehicle: Vehicle, env: Environment, speed: number): { front: number; rear: number; H: number; c: Car } {
+/** A car held at `speed` on the pad, its loads averaged over two seconds once it is steady (as test/aero.test.ts), its
+ *  bodywork's faces as `faces` says (Parts.faces). */
+function cruise(vehicle: Vehicle, env: Environment, speed: number, faces?: [number, number, number, number, number]): { front: number; rear: number; left: number; right: number; H: number; c: Car } {
   const c = padCar(PAD, padVehicle(vehicle, 'tarmac', { road: { rr: 0 } }), env);
+  if (faces) c.parts.faces = faces;
   c.hold = true;
   for (let i = 0; i < 480; i++) step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, RAW, H);
   c.hold = false; launch(c, speed);
-  let front = 0, rear = 0, height = 0, n = 0;
+  let front = 0, rear = 0, left = 0, right = 0, height = 0, n = 0;
   const k = Math.sqrt(env.gravity / 9.81);
   for (let i = 0; i < 8 / H; i++) {
     step(c, { steer: straight(c), throttle: Math.max(0, Math.min(1, 0.4 + (speed - c.speedF) * 2 / k)), brake: 0, analog: true }, { aids: true, auto: true }, H);
     if (i < 6 / H) continue;
     front += c.wheel[0].load + c.wheel[1].load; rear += c.wheel[2].load + c.wheel[3].load; height += c.pos[1]; n++;
+    left += c.wheel[0].load + c.wheel[2].load; right += c.wheel[1].load + c.wheel[3].load;
   }
-  return { front: front / n, rear: rear / n, H: height / n, c };
+  return { front: front / n, rear: rear / n, left: left / n, right: right / n, H: height / n, c };
 }
 
 test('on its wheels the floor presses down where it acts, by the air: N_f a − N_r b + D H + the air\'s moment = 0', () => {
@@ -81,6 +84,54 @@ test('on its wheels the floor presses down where it acts, by the air: N_f a − 
     within(r.front + r.rear, W, 0.003, what + ': the weight and the downforce');
     within(r.front, (W * vehicle.b - (a.drag * r.H + a.moment)) / L, 0.01, what + ': on the front axle');
   }
+});
+
+// ---- the kit's parts broken with the faces they are on (physics.ts: Damage by face, since 2026-12-18) ----
+
+/** The air as `air` has it, on a car whose faces have lost `loss` (nose, tail, left, right, under) of what is on them,
+ *  written out again: the wing's lift coefficient by what the tail left of it, and its induced drag with it; the
+ *  floor's downforce less, where each part pressed: the underside's share of all of it, then of the rest the
+ *  splitter's 0.3 on the nose, 0.75 m ahead of the front axle, the diffuser's 0.3 on the tail, at the rear axle, and
+ *  each side's 0.2, where the floor's two halves put its downforce at its z with the other two. */
+function hurtAir(v: Vehicle, env: Environment, speed: number, loss: number[]): { moment: number; drag: number; down: number; floor: number } {
+  const whole = air({ ...v, wing: { ...v.wing!, cl: v.wing!.cl * (1 - loss[1]!) } }, env, speed, true);
+  const f = v.floor!, press = 0.5 * env.airDensity * speed * speed * f.clA, under = press * loss[4]!, rest = press - under;
+  const zs = -(v.a + 0.75), zd = v.b, zm = (f.z - 0.3 * zs - 0.3 * zd) / 0.4;
+  const lost = [[0.3, zs], [0.3, zd], [0.2, zm], [0.2, zm]].map(([share, z], k) => ({ force: rest * share! * loss[k]!, z: z! }));
+  const all = under + lost.reduce((a, l) => a + l.force, 0);
+  return { moment: whole.moment - under * f.z - lost.reduce((a, l) => a + l.force * l.z, 0), drag: whole.drag, down: whole.down - all, floor: press - all };
+}
+
+test('the floor\'s parts: the splitter, the diffuser and the two halves between them press where the whole floor does, and all of it is the underside\'s', () => {
+  for (const car of VEHICLES) {
+    const v = withKit(car, KIT_BUILT), f = v.floor!, parts = floorParts(v.a, v.b, f.z), four = parts.slice(0, 4);
+    assert.ok(Math.abs(four.reduce((a, p) => a + p.share, 0) - 1) < 1e-12, car.id + ': all of the floor');
+    assert.ok(Math.abs(four.reduce((a, p) => a + p.share * p.z, 0) - f.z) < 1e-12, car.id + ': at its z');
+    assert.ok(Math.abs(four.reduce((a, p) => a + p.share * p.x, 0)) < 1e-12 && parts[2]!.x < 0 && parts[3]!.x > 0, car.id + ': the left half on the left');
+    // the halves under the floor, which is as long as the wheelbase and 0.8 m more (the front-wheel-drive car's at its front axle)
+    assert.ok(parts[0]!.z < -v.a && Math.abs(parts[1]!.z - v.b) < 1e-12 && parts[2]!.z > -v.a - 0.4 && parts[2]!.z < v.b + 0.4, car.id + ': the splitter ahead, the diffuser at the rear axle, the halves under the floor: ' + parts[2]!.z);
+    assert.deepEqual(parts[4], { share: 1, x: 0, z: f.z });
+  }
+});
+
+test('a crushed face takes away the kit\'s parts on it: on its wheels the car is pressed and turned by what is left, N_f a − N_r b + D H + the air\'s moment = 0', () => {
+  const at = (loss: number): number => (loss * 0.35 + 0.05) * 0.035 * 21.6;      // the share of the bodywork for a loss: its crush over 1.32 m
+  const v = withKit(ELECTRIC, KIT_BUILT), speed = 35;
+  for (const [faces, what] of [[[at(1), 0, 0, 0, 0], 'the nose wrecked'], [[0, at(0.5), 0, 0, at(0.25)], 'the tail half wrecked and the underside a quarter'], [[0, 0, 0, 0, at(1)], 'the underside wrecked']] as const) {
+    const r = cruise(v, EARTH, speed, [...faces]), loss = faces.map(faceLoss), a = hurtAir(v, EARTH, r.c.speedF, loss), L = v.a + v.b, W = v.mass * EARTH.gravity + a.down;
+    assert.ok(Math.abs(r.c.speedF - speed) < 0.3, what + ': it holds its speed (' + r.c.speedF + ')');
+    within(r.c.floorDown, a.floor, 0.01, what + ': the floor\'s downforce');
+    within(r.c.wingDown, 0.5 * EARTH.airDensity * v.wing!.area * v.wing!.cl * (1 - loss[1]!) * r.c.speedF ** 2, 0.01, what + ': the wing\'s');
+    within(r.front + r.rear, W, 0.003, what + ': the weight and the downforce');
+    within(r.front, (W * v.b - (a.drag * r.H + a.moment)) / L, 0.01, what + ': on the front axle');
+  }
+  // the nose wrecked takes load off the front, the tail off the rear: at 35 m/s, of the electric car's
+  const whole = cruise(v, EARTH, speed), nose = cruise(v, EARTH, speed, [at(1), 0, 0, 0, 0]), tail = cruise(v, EARTH, speed, [0, at(1), 0, 0, 0]);
+  assert.ok(nose.front < whole.front - 100 && tail.rear < whole.rear - 300, `front ${whole.front} to ${nose.front}, rear ${whole.rear} to ${tail.rear}`);
+  // a side: the wheels on that side lose what its half of the floor pressed with, and the other side as a mirror
+  const left = cruise(v, EARTH, speed, [0, 0, at(1), 0, 0]), right = cruise(v, EARTH, speed, [0, 0, 0, at(1), 0]);
+  assert.ok(left.left < left.right && right.right < right.left, `left ${left.left} ${left.right}, right ${right.left} ${right.right}`);
+  within(left.left, right.right, 0.002, 'the left as the right');
 });
 
 test('off the ground the floor presses nothing and the wing still does; both drag', () => {

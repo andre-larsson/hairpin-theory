@@ -121,7 +121,12 @@ export interface BestTimes {
 // v43: a fan car's skirts give, following the ground down to 15 mm below the line through its wheels (2026-12-18, as
 // the user asked: "add flexible skirts"; vehicle.ts, Fan: reach): 0.14% faster on Earth than v42 (the median, at most
 // 1.0%), 0.1% on LHS 1140 b, 0.04% on Titan, the same on Mars and the Moon. No other car drives otherwise.
-export const BEST_VERSION = 'v43';
+// v44: the aero kit's splitter, wing, diffuser and floor, and a fan car's skirts, break with the faces of the bodywork
+// that they are on (2026-12-18, as the user asked: "make body damage directional in the physics"; physics.ts: faceLoss,
+// floorParts, skirtLeak). A car that hits nothing drives as before (the autopilot's 40 races on Earth the same); of
+// the driver with keys' 40, the 7 whose car was hurt went otherwise, from 4.5 s quicker to 11.8 s slower, the hits
+// after the first being others.
+export const BEST_VERSION = 'v44';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

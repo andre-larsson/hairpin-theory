@@ -9,7 +9,7 @@ import { FAN_GAUGE, SKIRT_OPEN, carFans, carryCar, makeCar, setFans, type Car } 
 import { COURSES, DOME_STAGES, DS, type Road } from '../src/sim/stage.ts';
 import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_MASS, LOAD_MASS, FAN_LEVELS, FAN_SPOOL, fanDraw, fanFlow, fanFlowAt, fanJet, fanPower, fanPress, fanReach, fanSealed, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { noise2 } from '../src/sim/util.ts';
+import { noise2, qFromHeading } from '../src/sim/util.ts';
 import type { GroundZone } from '../src/sim/stage.ts';
 import { FIRST_CHOICE, choiceOf, fansIn, fansMost, paramsOf, resolve } from '../src/game/choice.ts';
 import { createRace, raceFans, raceStep } from '../src/game/race.ts';
@@ -119,6 +119,37 @@ test('high in the air the fans press with next to nothing: the skirts leak as wi
   within(c.fanLeak, SKIRT_OPEN / FAN.gap, 1e-12, 'the leak');
   assert.equal(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, c.fanLeak));
   assert.ok(c.fanDown > 0 && c.fanDown < 1, `${c.fanDown} N`);
+});
+
+test('a skirt torn away with its side, or with the underside, leaks along its torn share under the body\'s lowest edge', () => {
+  const at = (loss: number): number => (loss * 0.35 + 0.05) * 0.035 * 21.6;      // the share of the bodywork for a loss: its crush over 1.32 m
+  for (const [faces, torn, what] of [[[0, 0, at(0.5), 0, 0], 0.5, 'the left side half wrecked'], [[0, 0, 0, at(1), 0], 1, 'the right side wrecked'], [[0, 0, at(0.5), 0, at(0.5)], 1.25, 'the left side and the underside half wrecked: three quarters of the left, half of the right']] as const) {
+    const { fan } = standing(EARTH, false);
+    fan.parts.faces = [...faces];
+    step(fan, IDLE, { aids: true, auto: true }, H);
+    // on level ground each skirt seals but where it is torn: there the air comes in under the edge, its height at rest
+    const edge = fan.rideH + Math.min(...fan.spec.hull.map(p => p[1])) - FAN.gap;
+    within(fan.fanLeak, 1 + torn * edge / (2 * FAN.gap), 1e-9, what + ': the leak');
+    assert.equal(fan.fanDown, fanSealed(FAN, EARTH.airDensity, fan.fanPress, fan.fanLeak), what + ': what the fans press with');
+  }
+  const { fan } = standing(EARTH, false), whole = fan.fanDown;
+  fan.parts.faces = [0, 0, at(0.2), 0, 0]; step(fan, IDLE, { aids: true, auto: true }, H);
+  assert.ok(fan.fanDown < whole * 0.8, `a fifth of a skirt: ${fan.fanDown} N of ${whole}`);
+  // lifted off the ground and rolled to the right, its left side higher: half of a skirt torn adds half of the edge's
+  // height less what that side leaked already, so tearing the left adds less than tearing the right; together, half
+  // of the edge's height along both less half of what both leaked
+  const world: Environment = { ...EARTH, id: 'no gravity', gravity: 0 };
+  const leakOf = (faces: number[]): { leak: number; edge: number } => {
+    const c = padCar(PAD, FAN_CAR, world), f = c.fwd, r = c.right;
+    c.q = qFromHeading(Math.atan2(f[0], -f[2]), [c.up[0] + r[0] * 0.05, c.up[1] + r[1] * 0.05, c.up[2] + r[2] * 0.05]);
+    c.pos[1] += 0.06; c.parts.faces = [...faces] as Car['parts']['faces'];
+    step(c, IDLE, { aids: false, auto: true }, H);
+    assert.equal(c.onGround, 0);
+    return { leak: c.fanLeak, edge: c.rideH + Math.min(...c.spec.hull.map(p => p[1])) - FAN.gap };
+  };
+  const { leak: none, edge } = leakOf([0, 0, 0, 0, 0]), left = leakOf([0, 0, at(0.5), 0, 0]).leak, right = leakOf([0, 0, 0, at(0.5), 0]).leak;
+  assert.ok(none > 1 && left > none && right > left, `whole ${none}, the left torn ${left}, the right ${right}`);
+  within(left + right - 2 * none, 0.5 * edge / FAN.gap - 0.5 * (none - 1), 1e-9, 'both together');
 });
 
 // ---- the skirts (2026-12-18, as the user asked: "simulate the decrease suction force if underside of car leaves the

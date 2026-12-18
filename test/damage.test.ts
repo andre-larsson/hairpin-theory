@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { EARTH, type Environment } from '../src/sim/environment.ts';
 import { carStep, coolantShare, faceLoss, hitFaces, nextGear, wholeParts, type Car } from '../src/sim/physics.ts';
 import type { Stage } from '../src/sim/stage.ts';
-import { ELECTRIC, RALLY_CAR, type Vehicle } from '../src/sim/vehicle.ts';
+import { ELECTRIC, FAN_CAR, KIT_BUILT, RALLY_CAR, withKit, type Vehicle } from '../src/sim/vehicle.ts';
 import { damageText } from '../src/ui/damage.ts';
 import { makePad, padCar, padVehicle, step } from './pad.ts';
 
@@ -199,6 +199,18 @@ test('the readout names what is broken', () => {
   // a service that mends the bodywork and the steering and leaves the rest: the rest is still named
   c.damage = 0; c.pull = 0;
   assert.equal(damageText(c), 'flat FR · 4th, 5th gone · arm RR · radiator · hot · damper RL');
+  // the aero kit's parts and a fan car's skirts that a face has lost a third of or more: only on a car that has them
+  const at = (loss: number): number => (loss * 0.35 + 0.05) * 0.035 * 21.6, kit = settled(withKit(RALLY_CAR, KIT_BUILT), EARTH), fan = settled(FAN_CAR, EARTH);
+  for (const k of [c, kit, fan]) { k.damage = 0.5; k.parts = { ...wholeParts(), faces: [at(0.31), at(0.29), at(0.5), 0, at(0.2)] }; }
+  assert.equal(damageText(c), 'body 50%');
+  assert.equal(damageText(kit), 'body 50% · splitter');
+  kit.parts.faces = [0, at(0.4), 0, 0, at(0.31)]; assert.equal(damageText(kit), 'body 50% · wing · floor');
+  kit.spec = withKit(RALLY_CAR, -1); assert.equal(damageText(kit), 'body 50%', 'no kit');
+  // the fan car as built, with no kit: the left skirt torn by 1 - 0.5 x 0.8 = 0.6, the right by the underside's 0.2;
+  // a skirt is named from a tenth torn
+  assert.equal(damageText(fan), 'body 50% · skirt L · skirt R');
+  fan.parts.faces = [0, 0, 0, at(0.11), 0]; assert.equal(damageText(fan), 'body 50% · skirt R');
+  fan.parts.faces = [0, 0, 0, at(0.09), 0]; assert.equal(damageText(fan), 'body 50%');
 });
 
 test('damage at Gentle (AY of docs/PLAN.md): a hit hurts the car as one at half its speed, by the same closed form; Realistic is all of it', () => {

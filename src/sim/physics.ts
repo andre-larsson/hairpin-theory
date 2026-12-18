@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, OTHER_SURFACE, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -343,7 +343,8 @@ const _bottom = new Float64Array(12);
  *  the ground falling away past a crest and a jump open it. It follows at once: how fast a skirt can drop, which its
  *  mass and springs would say, is not known here. As the 2J's, it does not move with the body on its springs. Read at
  *  SKIRT_READS points along each side, the reach taken at each, and summed as a trapezoid; 1 exactly where the ground
- *  is nowhere further below the lines than the reach. */
+ *  is nowhere further below the lines than the reach. Since later that day a skirt is torn away with its side, or with
+ *  the underside (Damage by face): along the share of it that is gone, the air comes in under the body's lowest edge. */
 function skirtLeak(c: Car, rx: number, ry: number, rz: number, ux: number, uy: number, uz: number, fx: number, fy: number, fz: number): number {
   const sp = c.spec, fan = sp.fan!, P = c.pos, wh = c.wheel;
   if (uy <= 0.25) return SKIRT_OPEN / fan.gap;      // as far over as the wheels meet no ground (carSub's pass 1)
@@ -354,13 +355,19 @@ function skirtLeak(c: Car, rx: number, ry: number, rz: number, ux: number, uy: n
     _bottom[b] = P[0] + rx * w.lx + ux * down - fx * w.lz; _bottom[b + 1] = P[1] + ry * w.lx + uy * down - fy * w.lz; _bottom[b + 2] = P[2] + rz * w.lx + uz * down - fz * w.lz;
   }
   let deep = 0;
+  const pf = c.parts.faces;
   for (let i = 0; i < 2; i++) {
     const j = Math.sign(wh[2]!.lx) === Math.sign(wh[i]!.lx) ? 2 : 3, wf = wh[i]!, wr = wh[j]!, f = 3 * i, r = 3 * j;
+    // the share of this side's skirt that is torn away (Damage by face): by a blow on this side or from below; there
+    // the air comes in under the body's lowest edge, at its height at rest, or where the ground is further, by that
+    const face = pf[wf.lx < 0 ? 2 : 3], torn = face || pf[4] ? 1 - (1 - faceLoss(face)) * (1 - faceLoss(pf[4])) : 0;
+    const edge = torn ? Math.min(SKIRT_OPEN, c.rideH + Math.min(...sp.hull.map(p => p[1]))) - fan.gap : 0;
     for (let k = 0; k < SKIRT_READS; k++) {
       // along the line from the front wheel's bottom (at its lz) to the back one's, the body's z growing backwards
       const z = fan.skirt * (k / (SKIRT_READS - 1) - 0.5), t = (z - wf.lz) / (wr.lz - wf.lz);
       const x = _bottom[f]! + t * (_bottom[r]! - _bottom[f]!), y = _bottom[f + 1]! + t * (_bottom[r + 1]! - _bottom[f + 1]!), zz = _bottom[f + 2]! + t * (_bottom[r + 2]! - _bottom[f + 2]!);
-      const felt = feltAt(c, x, zz, t < 0.5 ? wf.hint : wr.hint, 0), below = felt === felt ? Math.min(SKIRT_OPEN - fan.gap, Math.max(0, y - felt - fan.reach)) : SKIRT_OPEN - fan.gap;
+      const felt = feltAt(c, x, zz, t < 0.5 ? wf.hint : wr.hint, 0), held = felt === felt ? Math.min(SKIRT_OPEN - fan.gap, Math.max(0, y - felt - fan.reach)) : SKIRT_OPEN - fan.gap;
+      const below = torn ? (1 - torn) * held + torn * Math.max(held, edge) : held;
       deep += k === 0 || k === SKIRT_READS - 1 ? below / 2 : below;
     }
   }
@@ -1146,9 +1153,12 @@ function carSub(c: Car, dt: number, opt: Options): void {
     addForce(-fx * dz, -fy * dz, -fz * dz, -ux * down, -uy * down, -uz * down);
     const wg = sp.wing;
     if (wg) {
-      // the wing's downforce comes from the air that comes at it from in front; its drag from the air as it comes
-      const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), lift = 0.5 * env.airDensity * wg.area * wg.cl * vf * vf;
-      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + wg.cl * wg.cl / (Math.PI * WING_E * wg.aspect)) * speed;
+      // the wing's downforce comes from the air that comes at it from in front; its drag from the air as it comes. It
+      // stands on the tail deck: as the tail is crushed it is bent and torn away (Damage by face), and lifts by what is
+      // left of its lift coefficient, which its induced drag follows; its profile drag stays.
+      const cl = c.parts.faces[1] ? wg.cl * (1 - faceLoss(c.parts.faces[1])) : wg.cl;
+      const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), lift = 0.5 * env.airDensity * wg.area * cl * vf * vf;
+      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + cl * cl / (Math.PI * WING_E * wg.aspect)) * speed;
       addForce(ux * wg.y - fx * wg.z, uy * wg.y - fy * wg.z, uz * wg.y - fz * wg.z, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
       c.wingDown = lift; c.airDrag += kw * speed;
     }
@@ -1160,6 +1170,18 @@ function carSub(c: Car, dt: number, opt: Options): void {
       const kf = 0.5 * env.airDensity * fl.cdA * speed;
       addForce(-fx * fl.z, -fy * fl.z, -fz * fl.z, -kf * V[0] - ux * press, -kf * V[1] - uy * press, -kf * V[2] - uz * press);
       c.floorDown = press; c.airDrag += kf * speed;
+      // its parts break with the faces they are on (Damage by face, floorParts): each part's share of the downforce that
+      // is lost is taken back where that part pressed, the underside's first, which carries all of them
+      const pf = c.parts.faces;
+      if (press > 0 && (pf[0] || pf[1] || pf[2] || pf[3] || pf[4])) {
+        const parts = floorParts(sp.a, sp.b, fl.z), under = press * faceLoss(pf[4]), rest = press - under;
+        for (let k = 0; k < 5; k++) {
+          const part = parts[k]!, lost = k === 4 ? under : rest * part.share * faceLoss(pf[k]!);
+          if (!lost) continue;
+          addForce(rx * part.x - fx * part.z, ry * part.x - fy * part.z, rz * part.x - fz * part.z, ux * lost, uy * lost, uz * lost);
+          c.floorDown -= lost;
+        }
+      }
     }
   }
   // a fan car's fans: they press the car down at its centre of mass whatever its speed, as much as its skirts seal
@@ -1306,6 +1328,20 @@ export function hitFaces(faces: number[], nx: number, ny: number, nz: number, z:
   if (nz > 0) add(0, nz * nz); else if (nz < 0) add(1, nz * nz);
   if (nx > 0) add(2, nx * nx); else if (nx < 0) add(3, nx * nx);
   if (ny > 0) add(4, ny * ny); else if (ny < 0 && z > b) add(1, ny * ny);
+}
+/** Of the aero kit's floor (vehicle.ts: Floor), the shares of its downforce that the splitter and the diffuser make.
+ *  Chosen (no figure was looked for): the flat floor between them makes the rest. */
+export const FLOOR_SPLITTER = 0.3, FLOOR_DIFFUSER = 0.3;
+/** The aero kit floor's parts, in FACES' order, each with its share of the floor's downforce and where it presses (x to
+ *  the right of and z behind the centre of mass), on a car `a` and `b` from its axles whose floor presses at `z`: the
+ *  splitter on the nose, KIT_PARTS.nose ahead of the front axle, where it stands out; the diffuser on the tail, at its
+ *  throat over the rear axle (chosen); the flat floor's two halves on the two sides, a quarter of its width out from
+ *  the middle, along the car where they put the floor's downforce at z with the other two (Σ share z = z: so a car
+ *  whose floor is all lost is pressed by none of it, and turned by none); and the whole floor on the underside, at z,
+ *  which a blow from below breaks all of. */
+export function floorParts(a: number, b: number, z: number): { share: number; x: number; z: number }[] {
+  const zs = -(a + KIT_PARTS.nose), zd = b, flat = 1 - FLOOR_SPLITTER - FLOOR_DIFFUSER, zm = (z - FLOOR_SPLITTER * zs - FLOOR_DIFFUSER * zd) / flat, x = KIT_PARTS.width / 4;
+  return [{ share: FLOOR_SPLITTER, x: 0, z: zs }, { share: FLOOR_DIFFUSER, x: 0, z: zd }, { share: flat / 2, x: -x, z: zm }, { share: flat / 2, x, z: zm }, { share: 1, x: 0, z }];
 }
 export const COOLANT_TIME = 40;     // s in which an engine loses all its coolant through a radiator holed to 1
 const CORNER = 0.6;          // m from a wheel along the car within which a hit lands on that wheel

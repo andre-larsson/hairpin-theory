@@ -524,10 +524,42 @@ the faces add up to the blow. Pushed back is the nose, forward the tail, to the 
 (the ground bottoming the hull, a landing). A blow from above, a roll onto the roof, is on no face ahead of the rear
 axle and the tail's behind it, where the wing stands as high as the roof; so the faces add up to `damage` but for
 those (and for what pushed down as the car pitched or rolled against a post: under 0.1% in the tests). Each face is
-held to 1. `damage` stays the whole and its drag, as before. A face loses what is on it by its crush, its share times
+held to 1 on its own, so once `damage` is held at 1 the faces can add up to more. `damage` stays the whole and its drag, as before. A face loses what is on it by its crush, its share times
 1.32 m (Campbell's b1 of 21.6 s⁻¹, as the picture crushes the body): nothing under 5 cm, all of it at 40 cm, a hit at
 11 m/s (40 km/h) on one face (`faceLoss`, `FACE_SPARED` and `FACE_WRECKED`, chosen). The HUD's car from above shows
 each face (`hud.md`). A rally's service of the bodywork mends the faces with it.
+
+What a face breaks, since the same day (`BEST_VERSION` v44): the parts of the aero kit and a fan car's skirts that
+are on it, each by that face's loss, so that where a blow lands says how the car will handle at speed.
+- The wing stands on the tail deck: its lift coefficient is what the tail's loss leaves of it, and its induced drag
+  follows (its profile drag stays: a bent wing still drags).
+- The floor (`floorParts`): the underside's loss takes that share of all of it; of the rest, the splitter makes 0.3
+  of its downforce, on the nose, 0.75 m ahead of the front axle; the diffuser 0.3, on the tail, at its throat over
+  the rear axle; and the flat floor's two halves 0.2 each, on the sides, a quarter of its width out from the middle
+  and along the car where they put the floor's downforce at its own z with the other two (Σ share z = z, as Astra
+  advised before the work: so a floor all lost presses and turns the car by nothing). Each lost share is taken back
+  where its part pressed. The shares and places are chosen; no figure was looked for. The front-wheel-drive car's
+  halves come at its front axle, its floor's z being far ahead of its centre of mass.
+- A fan car's skirt is torn with its side, or with the underside (1 − (1 − side)(1 − under) of it), and along the
+  torn share the air comes in under the body's lowest edge at rest, 0.23 m up (`skirtLeak`). On Earth a tenth of one
+  side torn leaves the fans 45% of their force, half of it 16%, all of it 7%: a skirt is what a fan car lives by.
+- The body's own lift and drag stay, and `damage` still adds its drag. On a car with no kit (the reference's, the
+  rovers) and in no air, the faces change nothing in the driving; the HUD still shows them, as they are crushed.
+
+Measured on 2026-12-18 (`test/kit.test.ts`, the electric car with its kit as built, at 35 m/s on the flat pad): the
+nose wrecked takes 334 N (4.6%) off the front axle, the floor's downforce from 847 N to 593 N; the tail wrecked
+532 N (7.1%) off the rear axle, the wing's 239 N and the diffuser's; the underside wrecked 591 N off the front and 256
+N off the rear. So a crushed nose pushes wide in fast corners and a crushed tail lets the rear go, both more the
+faster the car goes, and the axle loads hold to N_f a − N_r b + D H + the air's moment = 0 to 1%. A fan car's skirt
+torn on one side is told from one torn on the other on a car rolled with one side higher, where that side already
+leaks (`test/fan.test.ts`; with the sides swapped it failed). The words name a
+part from 30% lost ('splitter', 'wing', 'diffuser' with no wing, 'floor') and a skirt from a tenth (`hud.md`).
+`node tools/drive.ts --world earth`: the autopilot's 40 races, which hit nothing, are the same; of the driver with
+keys' 40, the 7 whose car was hurt went otherwise, from 4.5 s quicker to 11.8 s slower, the hits after the first
+being others. The reference is the same to the last bit (its car has no kit). Not done: the wing drawn bent or gone
+(the picture crushes it only where a blow's press reaches it), drag that is more on a crushed side and turns the car,
+a shell bent by a side blow that crabs the car, a crushed wheel arch that rubs its tyre or stops the steering's lock,
+and the pace and the rivals knowing any of it.
 
 ### Damage as a setting (2026-12-14)
 

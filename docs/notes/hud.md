@@ -52,7 +52,10 @@ warning, cold for what is too cold to give all it can.
   (`FLOOR_FILL`, chosen: the other parts lie on it). A face is tinted by what it has lost of the parts on it
   (`faceLoss`: none under 5 cm of crush, all at 40 cm), and below that by its share of the bodywork, so that a small
   dent is as faint as it was (`faceOf`, the larger of the two). A blow from above ahead of the rear axle is on no face
-  and shows only in the body's percentage in the words, which is still the whole bodywork and its drag.
+  and shows only in the body's percentage in the words, which is still the whole bodywork and its drag. The words
+  name what the faces have broken on a car that has it (`driving.md`, Damage by face): 'splitter', 'wing' (or
+  'diffuser' with no wing) and 'floor' from 30% lost, as a damper is, and a fan car's 'skirt L' or 'skirt R' from a tenth torn,
+  which on Earth takes more than half of the fans' force.
   The damage's words likewise name the parts that are still broken after the body is mended. On the wide picture the
   damage's words stay in the car's state as well.
 - Bottom left, each only while it matters (`statusOf`): the tyres while cold (blue) or too hot, a brake that fades, a
