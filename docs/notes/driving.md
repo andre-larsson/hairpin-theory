@@ -376,7 +376,8 @@ downforce away at once, and its drivers had a gauge of the suction (Hackaday, F1
 along the line through the bottoms of that side's two wheels, where they meet the ground or, off it, at the end of
 their travel; 3.5 m long (the leak's 7 m), centred on the centre of mass, at the wheels' track (chosen); its gap of
 5 mm held over that line. Where the ground as the wheels feel it (`feltAt`, with its bumps) stands above the line the
-skirt rides over it and seals; where it falls below, the air comes in through the gap and that depth. So a wheel off
+skirt rides over it and seals; where it falls below, the air comes in through the gap and that depth (since the
+flexible skirts, below, the depth beyond their reach of 15 mm). So a wheel off
 the ground lifts its end of the skirt, a hollow under the car, the ground falling away past a crest and a jump open
 it, and the bumps of rough ground leak. The body moving on its springs does not, as with the 2J's linkage. Read at 9
 points along each side (chosen: three or so to each of the felt ground's bumps, some 1.25 m across) and summed as a
@@ -429,7 +430,42 @@ by its compression, the curve not through the level ground's pressure, the power
 r^−⅓, a gauge of the force over level ground, a force not sealed, no leak, and a skirt that leaks where the ground
 stands above it each failed a test.
 
-Not done: a skirt that bends to the ground (rubber or brushes), and so keeps its seal over small bumps; the skirts'
+**Flexible skirts** (later the same day, as the user asked: "add flexible skirts"). Looked up (a web search, read in
+its summary on 2026-12-18): the BT46B's skirts were of polythene with a PTFE rubbing strip, pressed to the ground by
+adjustable leaf springs, and wore fast (Gordon Murray in Motorsport Magazine); the Lotus 79's slid down between the
+sidepods' walls on springs, against the low pressure under the floor that pulls them up; the Williams FW07's sliding
+skirts had a useful range of some 75 mm, its flexible skirts after the ban some 15 mm (Motorsport Magazine's X-ray of
+the FW07). Here each skirt's edge gives: it follows the ground down to 15 mm below the line through the wheels
+(`SKIRT_REACH`, vehicle.ts; the flexible skirts' range), and seals there as over level ground; ground further below
+leaks by the rest of its depth, taken at each read before the trapezoid. Level ground is as before, so what the
+speeds and the pace take from the fans is too. It follows at once (the advisor's point: a bump of 10 mm at 24 Hz, 1.25
+m across at 30 m/s, asks 227 m/s² of the skirt; how fast one drops, which its mass and springs would say, is not known
+here, so this is the best a skirt can do).
+
+Measured (the fan car, the autopilot at 0.9, on Earth; the share of the fans' force over the stage, its median, its
+least, and the time under 75%):
+
+| Reach | NORTH CUT | FROST LINE | COL DESCENT | CRATER RING | BASALT YARD |
+|---|---|---|---|---|---|
+| none (rigid) | 0.869 · 0.883 · 0.44 · 9.5% | 0.899 · 0.911 · 0.47 · 3.3% | 0.899 · 0.941 · 0.13 · 10% | 0.895 · 0.940 · 0.17 · 11% | 0.853 · 0.883 · 0.31 · 15% |
+| 15 mm | 0.999 · 1 · 0.70 · <0.05% | 1.000 · 1 · 0.74 · <0.05% | 0.982 · 1 · 0.15 · 2.7% | 0.974 · 1 · 0.17 · 4.5% | 0.983 · 1 · 0.35 · 2.8% |
+| 25 mm | 1.000 · 1 · 0.91 · 0% | 1.000 · 1 · 0.96 · 0% | 0.989 · 1 · 0.17 · 1.7% | 0.983 · 1 · 0.19 · 3.0% | 0.990 · 1 · 0.40 · 1.6% |
+| 50 mm | 1 · 1 · 1 · 0% | 1 · 1 · 1 · 0% | 0.997 · 1 · 0.24 · 0.5% | 0.994 · 1 · 0.26 · 0.9% | 0.998 · 1 · 0.55 · 0.3% |
+
+RIDGE ROAD, MILL RACE and SWITCHBACKS are as NORTH CUT (at 15 mm 0.995 to 1.000, under 75% at most 0.1% of the time).
+So at 15 mm the bumps of the roads leak nothing to speak of, and what is left is the stages' crests and dips (COL
+DESCENT, CRATER RING, BASALT YARD), down to 15% of the force. The times against the rigid skirts (both drivers, every
+stage of each world): on Earth 0.14% faster (the median; at most 1.0%, the autopilot on CRATER RING), on LHS 1140 b
+0.10%, on Titan 0.04%, on Mars and the Moon the same; no reset more but one, the driver with keys on MILL RACE on
+Mars, 7 resets in place of none after a landing at 1132 m. That stage is at the edge for that driver: with the rigid
+skirts it had 20 resets at a skill of 0.9 in place of 0.85, and with a reach of 14 mm or 16 mm one reset; the same at
+0.8, 0.83 and 0.87 with or without the reach. `test/fan.test.ts` holds the car lifted 2 cm (within the reach all
+along: sealed), 3 cm (beyond it at one end only) and higher, and on ground as rough as grass the hollows within the
+reach and beyond it, each written out again; the reach not taken, taken twice, taken on the sum and a hollow within it
+sealing more each failed a test.
+
+Not done: how fast a skirt drops, by its mass and springs (it follows at once); the rubbing of the skirts on the
+ground (a drag of the springs' force and the rubbing strip's friction) and their wear; skirts that stick; the skirts'
 front and back; the pressure under the floor as a chamber that takes time to fill; the force where the floor leaks,
 at the centre of mass still; the fans' sound as they unload; the drivers and the pace knowing the leak.
 

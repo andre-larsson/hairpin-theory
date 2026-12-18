@@ -154,42 +154,54 @@ test('where the skirts leak more, the fans press with what their curve and their
   assert.equal(fanSealed(FAN, 0, FAN.most, 2), 0, 'no air'); assert.equal(fanSealed(FAN, 1.2, 0, 2), 0, 'stopped');
 });
 
-test('lifted off the ground, the skirts hang with the wheels at the end of their travel, and leak by the height of that', () => {
+test('lifted off the ground, the skirts hang with the wheels at the end of their travel, give by their reach, and leak by the rest of the height', () => {
   const world: Environment = { ...EARTH, id: 'no gravity', gravity: 0 };
-  for (const lift of [0.1, 0.2, 0.5]) {
+  // from 2 cm (within their reach all along), 3 cm (beyond it at one end only) to half a metre
+  for (const lift of [0.02, 0.03, 0.1, 0.2, 0.5]) {
     const c = padCar(PAD, FAN_CAR, world), sp = c.spec;
     c.pos[1] += lift;
-    // each axle's wheels hang as far as their springs let them; the skirts, centred on the centre of mass, between
-    const front = c.pos[1] + sp.top - (c.wheel[0].free + sp.R), back = c.pos[1] + sp.top - (c.wheel[2].free + sp.R);
-    const deep = front + (back - front) * sp.a / (sp.a + sp.b);
+    // each axle's wheels hang as far as their springs let them; along each skirt, centred on the centre of mass, the
+    // height over the ground runs straight from the front wheels' to the back ones', read at 9 points over its 3.5 m
+    const front = c.pos[1] + sp.top - (c.wheel[0].free + sp.R), back = c.pos[1] + sp.top - (c.wheel[2].free + sp.R), n = 9;
+    let over = 0, given = 0;
+    for (let k = 0; k < n; k++) {
+      const z = FAN.skirt * (k / (n - 1) - 0.5), d = front + (back - front) * (z + sp.a) / (sp.a + sp.b);
+      over += (k === 0 || k === n - 1 ? 0.5 : 1) * Math.max(0, d - FAN.reach);
+      if (d > 0 && d <= FAN.reach) given++;
+    }
+    const leak = 1 + over / ((n - 1) * FAN.gap);
     assert.ok(front > 0 && back > 0, `${lift}: the wheels hang off the ground`);
     step(c, IDLE, { aids: false, auto: true }, H);
     assert.equal(c.onGround, 0);
-    within(c.fanLeak, 1 + deep / FAN.gap, 1e-9, `${lift} m up: the leak`);
-    within(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, 1 + deep / FAN.gap), 1e-9, `${lift} m up: what they press with`);
+    within(c.fanLeak, leak, 1e-9, `${lift} m up: the leak`);
+    within(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, leak), 1e-9, `${lift} m up: what they press with`);
+    if (lift === 0.02) { assert.equal(given, n, 'all within the reach'); assert.equal(c.fanLeak, 1); assert.equal(c.fanDown, c.fanPress, 'sealed'); }
+    if (lift === 0.03) assert.ok(given > 0 && given < n && c.fanLeak > 1, `partly within the reach: ${given} reads`);
+    // high enough, beyond the reach all along: the height at the centre of mass less the reach
+    if (lift >= 0.1) within(c.fanLeak, 1 + (front + (back - front) * sp.a / (sp.a + sp.b) - FAN.reach) / FAN.gap, 1e-9, `${lift} m up: as the mean height`);
   }
 });
 
-test('on rough ground, the skirts ride over the bumps that stand above the line through the wheels, and leak over the hollows below it', () => {
-  // the ground as a wheel feels it, on the pad: its bumps alone (physics.ts: feltAt)
-  const rough: GroundZone = { kind: 'tarmac', rough: 0.02, heap: 0 }, felt = (x: number, z: number): number => rough.rough * noise2(x * 0.8, z * 0.8, 9);
+test('on rough ground, the skirts ride over the bumps that stand above the line through the wheels, give into the hollows below it by their reach, and leak over the deeper ones', () => {
+  // the ground as a wheel feels it, on the pad: its bumps alone (physics.ts: feltAt), as rough as grass
+  const rough: GroundZone = { kind: 'tarmac', rough: 0.05, heap: 0 }, felt = (x: number, z: number): number => rough.rough * noise2(x * 0.8, z * 0.8, 9);
   const c = padCar(PAD, FAN_CAR, EARTH);
   c.ground = [rough, rough, rough]; c.hold = true;
   for (let i = 0; i < 2 / H; i++) step(c, IDLE, { aids: true, auto: true }, H);
   assert.equal(c.onGround, 4);
   // along each side's line from its front wheel's contact to its back one's, 9 reads over the skirt's 3.5 m, centred
   const w = c.wheel, n = 9;
-  let deep = 0, over = 0;
+  let deep = 0, over = 0, given = 0, beyond = 0;
   for (const [f, b] of [[w[0], w[2]], [w[1], w[3]]] as const) {
     for (let k = 0; k < n; k++) {
       const z = FAN.skirt * (k / (n - 1) - 0.5), t = (z - f.lz) / (b.lz - f.lz);
       const x = f.cpx + t * (b.cpx - f.cpx), y = f.cpy + t * (b.cpy - f.cpy), zz = f.cpz + t * (b.cpz - f.cpz), d = y - felt(x, zz);
-      deep += (k === 0 || k === n - 1 ? 0.5 : 1) * Math.max(0, d);
-      if (d < 0) over++;
+      deep += (k === 0 || k === n - 1 ? 0.5 : 1) * Math.max(0, d - FAN.reach);
+      if (d < 0) over++; else if (d <= FAN.reach) given++; else beyond++;
     }
   }
   const leak = 1 + deep / (2 * (n - 1) * FAN.gap);
-  assert.ok(leak > 1.2 && over > 0, `the leak ${leak}, over ${over} bumps`);
+  assert.ok(leak > 1.2 && over > 0 && given > 0 && beyond > 0, `the leak ${leak}: over ${over} bumps, within the reach over ${given} hollows, beyond it over ${beyond}`);
   within(c.fanLeak, leak, 1e-6, 'the leak');
   within(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, leak), 1e-5, 'what they press with');
 });

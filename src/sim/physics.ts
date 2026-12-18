@@ -321,10 +321,13 @@ const _bottom = new Float64Array(12);
  *  on 2026-12-18): each side's runs straight along the line through the bottoms of that side's wheels, where they meet
  *  the ground or, off it, at the end of their travel, centred on the centre of mass and the wheels' track (chosen), and
  *  holds its gap over that line. Where the ground as the wheels feel it (feltAt) stands above the line, the skirt rides
- *  over it and seals; where the ground falls below it, the air comes in through its gap and the depth: a wheel off the
- *  ground lifts its end, a hollow and a jump open it, and the bumps of rough ground leak. As the 2J's, it does not move
- *  with the body on its springs. Read at SKIRT_READS points along each side and summed as a trapezoid; 1 exactly where
- *  the ground is nowhere below the lines. */
+ *  over it and seals; since a later change the same day ("add flexible skirts"), its edge gives, and follows the ground
+ *  down to `reach` below the line and seals there too (vehicle.ts: SKIRT_REACH); where the ground falls further, the
+ *  air comes in through its gap and the rest of the depth: a wheel off the ground by more lifts its end, a deep hollow,
+ *  the ground falling away past a crest and a jump open it. It follows at once: how fast a skirt can drop, which its
+ *  mass and springs would say, is not known here. As the 2J's, it does not move with the body on its springs. Read at
+ *  SKIRT_READS points along each side, the reach taken at each, and summed as a trapezoid; 1 exactly where the ground
+ *  is nowhere further below the lines than the reach. */
 function skirtLeak(c: Car, rx: number, ry: number, rz: number, ux: number, uy: number, uz: number, fx: number, fy: number, fz: number): number {
   const sp = c.spec, fan = sp.fan!, P = c.pos, wh = c.wheel;
   if (uy <= 0.25) return SKIRT_OPEN / fan.gap;      // as far over as the wheels meet no ground (carSub's pass 1)
@@ -341,7 +344,7 @@ function skirtLeak(c: Car, rx: number, ry: number, rz: number, ux: number, uy: n
       // along the line from the front wheel's bottom (at its lz) to the back one's, the body's z growing backwards
       const z = fan.skirt * (k / (SKIRT_READS - 1) - 0.5), t = (z - wf.lz) / (wr.lz - wf.lz);
       const x = _bottom[f]! + t * (_bottom[r]! - _bottom[f]!), y = _bottom[f + 1]! + t * (_bottom[r + 1]! - _bottom[f + 1]!), zz = _bottom[f + 2]! + t * (_bottom[r + 2]! - _bottom[f + 2]!);
-      const felt = feltAt(c, x, zz, t < 0.5 ? wf.hint : wr.hint, 0), below = felt === felt ? Math.min(SKIRT_OPEN - fan.gap, Math.max(0, y - felt)) : SKIRT_OPEN - fan.gap;
+      const felt = feltAt(c, x, zz, t < 0.5 ? wf.hint : wr.hint, 0), below = felt === felt ? Math.min(SKIRT_OPEN - fan.gap, Math.max(0, y - felt - fan.reach)) : SKIRT_OPEN - fan.gap;
       deep += k === 0 || k === SKIRT_READS - 1 ? below / 2 : below;
     }
   }

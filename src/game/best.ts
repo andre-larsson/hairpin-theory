@@ -118,7 +118,10 @@ export interface BestTimes {
 // v42: a fan car's fans press with less where its skirts leave the ground (2026-12-18, as the user asked: physics.ts,
 // skirtLeak; vehicle.ts, fanSealed), in place of the share of its wheels on the ground: it is 0.13% slower on Earth
 // (the median, at most 1.2%), 0.1% on Titan and LHS 1140 b, the same on Mars and the Moon. No other car drives otherwise.
-export const BEST_VERSION = 'v42';
+// v43: a fan car's skirts give, following the ground down to 15 mm below the line through its wheels (2026-12-18, as
+// the user asked: "add flexible skirts"; vehicle.ts, Fan: reach): 0.14% faster on Earth than v42 (the median, at most
+// 1.0%), 0.1% on LHS 1140 b, 0.04% on Titan, the same on Mars and the Moon. No other car drives otherwise.
+export const BEST_VERSION = 'v43';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

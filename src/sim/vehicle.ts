@@ -542,6 +542,10 @@ export interface Fan {
   /** The skirts (since 2026-12-18): the gap they hold over level ground, m, which `leak` is along both of them; and the
    *  length of each, m, along the car's sides (physics.ts: skirtLeak). */
   gap: number; skirt: number;
+  /** How far below the line through the wheels each skirt's edge follows the ground, m (since 2026-12-18): the
+   *  skirts give, so that ground that far below the line leaks no more than level ground does, and ground further
+   *  below it leaks by the rest of its depth (physics.ts: skirtLeak). */
+  reach: number;
   /** The leak, m² as `leak` is, at which the fans at any speed press with half of what they would with the skirts
    *  sealed: the fans' curve (fanSealed). */
   free: number;
@@ -619,6 +623,15 @@ export const FAN_SPOOL = 0.5;
 
 /** The skirts' gap over level ground, m, and each skirt's length along a side, m (FAN). */
 const SKIRT_GAP = 0.005, SKIRT_LENGTH = 3.5;
+/** How far the skirts' edges give below the line through the wheels, m (Fan: reach; since 2026-12-18, as the user
+ *  asked: "add flexible skirts"). The Brabham BT46B's skirts were of polythene with a rubbing strip of PTFE, pressed
+ *  to the ground by leaf springs (Gordon Murray in Motorsport Magazine); the Lotus 79's slid down between the
+ *  sidepods' walls on springs, against the low pressure under the floor that pulls them up; the Williams FW07's
+ *  sliding skirts had a useful range of some 75 mm, its flexible skirts after the ban of some 15 mm (Motorsport
+ *  Magazine's X-ray of it): all read in a search's summary on 2026-12-18. Taken as the flexible skirts' 15 mm: on
+ *  Earth's roads the skirts then seal over the bumps, and leak through hollows and past crests deeper than that and
+ *  where a wheel is off the ground by more. 15 mm, 25 mm and 50 mm were measured (docs/notes/driving.md). */
+const SKIRT_REACH = 0.015;
 /** The air a fan moves into the open, over the area of its duct and its blades' tip speed (its flow coefficient there).
  *  Chosen: an axial fan's, at the end of its curve; no figure was found for a fan car's. With the pressure coefficient
  *  of FAN_RPM (0.5), the leak at which the fans' pressure halves (Fan: free) is the ducts' area times 0.4 / √0.5. */
@@ -639,7 +652,7 @@ export const FAN_RPM = 5000;
 export const FAN: Fan = {
   most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000, rpm: FAN_RPM, blades: 9,
   floor: 3, leak: 0.6 * SKIRT_GAP * 2 * SKIRT_LENGTH, ducts: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08),
-  gap: SKIRT_GAP, skirt: SKIRT_LENGTH, free: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08) * FAN_OPEN / Math.sqrt(0.5),
+  gap: SKIRT_GAP, skirt: SKIRT_LENGTH, reach: SKIRT_REACH, free: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08) * FAN_OPEN / Math.sqrt(0.5),
 };
 
 /** What the fan car carries that the electric car does not, kg (since 2026-12-17, as the user asked: until then it was
