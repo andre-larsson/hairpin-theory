@@ -337,13 +337,19 @@ try {
     if (standard !== '{"aids":true,"auto":true,"antilag":true}') problems.push('at Standard, with the anti-lag on, the step is given other than that: ' + standard);
     console.log(`aids   ${aidRows.rows.slice(0, 3).map(r => r.label).join(', ')}; the traction control off over the run: the step given ${given}, the pause "${onHub}"; back at Standard: ${standard}`);
     // a sprint: Length on the Stage screen; the footer and the stage's row say its name and its length; put back
+    // (since 2026-12-18 on shelves: the Stage screen has them, and Enter on one opens its stages)
     await focusOn('stage'); await keysIn('Enter');
-    await until('the stages', async () => (await menu())?.id === 'stage', 20);
+    const shelves = await until('the shelves', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
+    if (shelves.rows.map(r => r.id).join() !== 'shelf:here,shelf:dome,shelf:away,own,shelf:test' || shelves.focus !== 'shelf:here' || row(shelves, 'shelf:here').value !== 'Made for Earth' || row(shelves, 'shelf:here').tag !== 'NORTH CUT')
+      problems.push('the shelves of stages are not as they should be: ' + JSON.stringify(shelves));
+    await snap('shelves');
+    await keysIn('Enter');
+    await until('the stages made for Earth', async () => { const m = await menu(); return m?.id === 'shelf' && m.title === 'Made for Earth' && m; }, 20);
     await focusOn('length'); await keysIn('Enter');      // over the stages' tiles, small: Enter changes it
     const sprint = await until('Length at Sprint', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'length')?.value === 'Sprint' && m; }, 20);
     if (!/NORTH CUT SPRINT · 2\.2 km/.test(sprint.footer) || !/^2\.2 km/.test(sprint.rows.find(r => r.id === 'course:north-cut').detail)) problems.push('the sprint is not as it should be: ' + JSON.stringify(sprint));
     console.log('sprint "' + sprint.footer + '"');
-    await keysIn('ArrowRight', 'Escape');
+    await keysIn('ArrowRight', 'Escape', 'Escape');
     await until('the hub', async () => (await menu())?.id === 'hub', 20);
     await toRun();
     // a choice with a run behind the menu changes nothing in the picture until it is driven
@@ -357,14 +363,15 @@ try {
     await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
     const world = await until('the Moon after Enter', async () => { const t = !(await menu()) && await text('env'); return /^Moon gravity/.test(t) && t; }, 100);
     const address = await evaluate('location.search'), status = await text('status');
-    if (address !== '?world=moon' || !/only the electric car, the fan car and the Moon rover run here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
+    // (a stage made for the world left goes to the new world's own, since 2026-12-18: NORTH CUT on Earth to CRATER RIM)
+    if (address !== '?world=moon&land=crater-rim' || !/only the electric car, the fan car and the Moon rover run here/.test(status)) problems.push('on the Moon the address or the panel is not as it should be: ' + address + ' ' + status);
     console.log(`menu   Esc opened it on "${opened.focus}", which went on with the run; the Moon: "${world}", in the ${row(moon, moon.focus).label} car, with the fan car and the Moon rover the three listed: "${moon.card.note}"; the address ${address}`);
-    // a stage from the list of stages: it is chosen as the keys move, Enter keeps it, and START drives it
-    const choose = async id => {
+    // a stage from its shelf: it is chosen as the keys move, Enter keeps it, and START drives it
+    const choose = async (shelf, id) => {
       await keysIn('Escape'); await until('Esc to open the menu', menu, 20);
-      await focusOn('stage'); await keysIn('Enter'); await focusOn(id); await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
+      await focusOn('stage'); await keysIn('Enter'); await focusOn(shelf); await keysIn('Enter'); await focusOn(id); await keysIn('Enter'); await focusOn('start'); await keysIn('Enter');
     };
-    await choose('course:crater-ring');
+    await choose('shelf:dome', 'course:crater-ring');
     const dome = await until('the dome after Enter', async () => { const t = !(await menu()) && await text('env'); return /under a dome/.test(t) && t; }, 100);
     await keysIn('Escape');
     await until('Esc to open the menu again', menu, 20);
@@ -383,7 +390,7 @@ try {
     await sleep(500);
     const held = await memory();
     for (let i = 0; i < 10; i++) {
-      await choose(i % 2 ? 'course:crater-ring' : 'course:basalt-yard');
+      await choose('shelf:dome', i % 2 ? 'course:crater-ring' : 'course:basalt-yard');
       const name = i % 2 ? 'CRATER RING' : 'BASALT YARD';
       await until(name + ' after Enter', async () => !(await menu()) && (await text('status')).includes(name), 100);
     }
@@ -533,7 +540,9 @@ try {
     await keysIn('Escape');
     await until('the menu on the other way', menu, 20);
     await focusOn('stage'); await keysIn('Enter');
-    const way = await until('the stage screen', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
+    await until('the shelves', async () => (await menu())?.id === 'stage', 20);
+    await keysIn('Enter');
+    const way = await until('the stages made for Earth', async () => { const m = await menu(); return m?.id === 'shelf' && m; }, 20);
     if (row(way, 'direction')?.value !== 'Reverse' || !/NORTH CUT REVERSE/.test(way.footer)) problems.push('the way is not in the menu: ' + JSON.stringify(way));
     console.log(`way    "${way.footer}"`);
     // the lab (AM of docs/PLAN.md): practice on a test track; paused over 40 km/h, the car and the world step in place, and
@@ -588,15 +597,18 @@ try {
     const dayMenu = await until('the stage of the day, before it is driven', async () => { const m = await menu(); return m?.id === 'hub' && m; }, 20);
     if (row(dayMenu, 'event') || dayMenu.title !== 'Stage of the day' || !daily.startsWith(row(dayHome, 'drive').value) || row(dayMenu, 'stage') || !daily.startsWith(dayMenu.card.title)) problems.push('the stage of the day is not in the menu: ' + JSON.stringify(dayHome) + JSON.stringify(dayMenu));
     console.log(`day    "${daily.split(' · the autopilot')[0]}"; the hub's title: ${dayMenu.title}`);
-    // a course on a landform, on its own world: the Moon's crater rim, current in the list of stages
+    // a course on a landform, on its own world: the Moon's crater rim, on the shelf of those made for the Moon
     await send('Page.navigate', { url: site + '?world=moon&land=crater-rim&auto=0.9' });
     await until('the crater rim', async () => (await text('status')).includes('CRATER RIM · 5.2 km of regolith'), 100);
     await keysIn('Escape');
     await until('the menu on the crater rim', menu, 20);
     await focusOn('stage'); await keysIn('Enter');
-    const rimMenu = await until('the stage screen on the Moon', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
-    if (rimMenu.focus !== 'land:crater-rim' || !row(rimMenu, 'land:crater-rim')?.current) problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimMenu));
-    console.log(`land   the stages on the Moon: on "${row(rimMenu, rimMenu.focus)?.value}" of ${rimMenu.rows.length - 1}`);
+    const rimShelves = await until('the shelves on the Moon', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
+    await keysIn('Enter');
+    const rimMenu = await until('the stages made for the Moon', async () => { const m = await menu(); return m?.id === 'shelf' && m; }, 20);
+    if (rimShelves.focus !== 'shelf:here' || row(rimShelves, 'shelf:here').value !== 'Made for the Moon' || rimMenu.focus !== 'land:crater-rim' || !row(rimMenu, 'land:crater-rim')?.current || rimMenu.card.facts[0]?.value !== 'The Moon')
+      problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimShelves) + JSON.stringify(rimMenu));
+    console.log(`land   the stages made for the Moon: on "${row(rimMenu, rimMenu.focus)?.value}" of ${rimMenu.rows.filter(r => r.size === 'tile').length}; ${row(rimShelves, 'shelf:away').label} from other worlds`);
     if (landShot) await picture(landShot);
     // what the driver makes, from the address: a stage, a world and a build of the driver's own; the menu is on them;
     // then the stage's screen with the keys: a longer stage, back to the hub and drive
@@ -614,7 +626,7 @@ try {
     const track = await until('the own stage\'s screen', async () => { const m = await menu(); return m?.id === 'own' && m; }, 20);
     await focusOn(track.rows.find(r => r.label === 'Length').id); await keysIn('ArrowRight');
     const longer = await menu();
-    if (track.rows.map(r => r.label).join() !== 'Surface,Length,Layout,Corners,Width,Hills,Crests,In the road,Trees,Villages,Done' || track.rows.slice(0, 10).map(r => r.value).join() !== 'Tarmac,3 km,1,Tightest,Ordinary,Rolling,Some,Nothing more,Forest,None'
+    if (track.rows.map(r => r.label).join() !== 'Surface,Length,Layout,Corners,Width,Hills,Crests,In the road,Trees,Villages,Direction,Done' || track.rows.slice(0, 10).map(r => r.value).join() !== 'Tarmac,3 km,1,Tightest,Ordinary,Rolling,Some,Nothing more,Forest,None'
       || longer.rows.find(r => r.label === 'Length').value !== '4 km' || !/OWN STAGE · 4 km of tarmac/.test(longer.footer)) problems.push('the own stage\'s screen is not as it should be: ' + JSON.stringify(longer));
     if (ownShot) await picture(ownShot);
     await keysIn('Enter');
@@ -700,12 +712,19 @@ try {
     await until('the pause in fog', async () => (await menu())?.id === 'pause', 40);
     await focusOn('home'); await keysIn('Enter');
     await until('the home in fog', async () => (await menu())?.id === 'home', 20);
+    // the shelves' tiles and those of the stages made for Earth, each with its route drawn
+    const routes = async (id, least) => {
+      const m = await until(`the ${id} in fog`, async () => { const t = await menu(); return t?.id === id && t; }, 20);
+      const tiles = m.rows.filter(r => r.size === 'tile' || r.size === 'wide'), routed = tiles.filter(r => r.route).length, drawn = await evaluate(`[...document.querySelectorAll('#menu .row.tile.routed .tile-route svg.route-map')].filter(m => [...m.querySelectorAll('polyline.road')].some(p => p.getTotalLength() > 0)).length`);
+      if (tiles.length < least || routed !== tiles.length || drawn !== tiles.length) problems.push(`the ${id}'s tiles do not each have their route: ${routed} of ${tiles.length} with one, ${drawn} drawn`);
+      return `${tiles.length} ${id === 'stage' ? 'shelves' : 'stages'}, ${drawn} with their route drawn`;
+    };
     await focusOn('stage'); await keysIn('Enter');
-    const foggy = await until('the stages in fog', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
-    const tiles = foggy.rows.filter(r => r.size === 'tile'), routed = tiles.filter(r => r.route).length, drawn = await evaluate(`[...document.querySelectorAll('#menu .row.tile.routed .tile-route svg.route-map')].filter(m => [...m.querySelectorAll('polyline.road')].some(p => p.getTotalLength() > 0)).length`);
-    if (tiles.length < 10 || routed !== tiles.length || drawn !== tiles.length) problems.push(`the stages' tiles do not each have their route: ${routed} of ${tiles.length} with one, ${drawn} drawn`);
+    const shelfRoutes = await routes('stage', 5);
+    await keysIn('Enter');
+    const stageRoutes = await routes('shelf', 6);
     await snap('stages-fog');
-    console.log(`later  the last drive kept: ${lastKept}; ${tiles.length} stages' tiles, ${drawn} with their route drawn`);
+    console.log(`later  the last drive kept: ${lastKept}; ${shelfRoutes}; ${stageRoutes}`);
     // a lesson of the school, the start from rest to 100 km/h, driven by the autopilot: its result screen, with the verdict
     await send('Page.navigate', { url: site + '?lesson=launch&auto=1' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));

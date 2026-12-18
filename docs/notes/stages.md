@@ -278,10 +278,12 @@ rim at 38°, and outside it the rim and its ejecta fall as the cube of the dista
 starts north), within 250 m of its middle (chosen); Titan's dunes are 1 to 2 km wide and about 100 m high (ESA, from
 Cassini's radar), with a mean width of 1.3 km and a mean spacing of 2.7 km over 7,000 measurements (Savage et al.
 2014, Icarus, from a summary of it); each is a ridge of the shape cos² across its foot (chosen: they are seen from
-orbit, not in profile), wandering 150 m to either side, between 0.9 and 1 of its height along it (chosen). The page
-offers a world's courses after the courses in the stage row, on that world only; `?world=moon&land=crater-rim` names
-one, a best time on one is its own, it can be driven the other way, and choosing another world leaves it (the choice's
-`land`; a rally and a day's stage run in its place); `tools/drive.ts --world moon` drives the Moon's with the rest.
+orbit, not in profile), wandering 150 m to either side, between 0.9 and 1 of its height along it (chosen). Until 2026-12-18 the page
+offered a world's courses after the courses in the stage row, on that world only, and choosing another world left it;
+since then each is offered on every world, among the stages made for other worlds elsewhere, and choosing another
+world in the menu takes it to that world's own (`menu.md`, The stages on shelves). `?world=moon&land=crater-rim` names
+one, a best time on one is its own on each world, and it can be driven the other way (the choice's `land`; a rally and
+a day's stage run in its place); `tools/drive.ts --world moon` drives the Moon's with the rest.
 `test/land-stages.test.ts` holds that each road keeps to its band, that the far land has the crater's floor more than
 300 m below the road and a dune more than 80 m above it either side of the corridor all along it, and round the crater
 does not come back to its start, the landforms' shapes (the bowl's floor, the rim, the wall's slope at it, the flank

@@ -313,8 +313,8 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu .row.tile { grid-column: span 3; }
 /* the home's small ones start a line of their own, as the keys go (menu.ts: gridOf), after a tile alone on its line */
 #menu[data-screen="home"] .row.tile:not(.small) + .row.tile.small { grid-column: 1 / span 3; }
-/* over the stages' tiles, three small ones on a line */
-#menu[data-screen="stage"] .row.tile.small { grid-column: span 2; padding: 0.5rem; }
+/* over a shelf's stages, the small ones two on a line */
+#menu[data-screen="shelf"] .row.tile.small { grid-column: span 3; padding: 0.5rem; }
 #menu .row.tile { display: grid; grid-template: "label tag" auto "value value" auto "detail detail" auto / minmax(0, 1fr) auto; align-content: start; gap: 0.25rem 1rem; height: auto; min-height: 6.5rem; padding: 1rem;
   background: color-mix(in srgb, var(--slate) 88%, transparent); }
 #menu .row.tile.wide { grid-column: 1 / -1; min-height: 7.5rem; }
@@ -434,11 +434,11 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
   /* a tile's figure under its lines, so that its label has the tile's width */
   #menu .row.tile:not(.small) { grid-template: "label" auto "value" auto "detail" auto "tag" auto / minmax(0, 1fr); }
   /* and a stage's route over its words */
-  #menu .row.tile.routed { grid-template: "route" 3rem "label" auto "value" auto "detail" auto / minmax(0, 1fr); }
+  #menu .row.tile.routed { grid-template: "route" 3rem "label" auto "value" auto "detail" auto "tag" auto / minmax(0, 1fr); }
   #menu .row.tile .tile-route { justify-content: flex-start; }
   #menu .row.tile .tile-route svg { width: auto; max-width: 100%; }
-  /* the three over the stages: a third of a narrow screen each, so the value goes under its label */
-  #menu[data-screen="stage"] .row.tile.small { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+  /* the two over a shelf's stages: half a narrow screen each, so the value goes under its label */
+  #menu[data-screen="shelf"] .row.tile.small { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
   #menu > .foot > .keys { display: none; }
   /* the options: a setting's name over its gauge, so that none is cut beside it */
   #menu[data-screen="options"] .row { flex-wrap: wrap; height: auto; padding-top: 0.35rem; row-gap: 0; }

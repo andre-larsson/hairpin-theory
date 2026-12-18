@@ -178,8 +178,16 @@ until the user asks for more.
   kit on Titan in the electric car; the track that turns as one bend of 180° at a radius of 100 m, its bar of 50 s
   about 2.5% each way from the best with no kit and with it, and its rule that the car's middle stays on the road.
 
+- Chosen without the user on 2026-12-18, in the stages on shelves (`menu.md`): two levels (the shelves, then a shelf's
+  stages) and not tabs; the shelves' names and order; every world's own stages offered on every world, on the shelf
+  Other worlds, with a note on how wide their corners are against this world's; and a world chosen in the menu taking
+  a stage made for the world it leaves to the new world's own (Earth → Moon now gives CRATER RIM, where NORTH CUT
+  stayed). To decide: which of Earth's six to keep ("not sure if we need all of them? but maybe"); all six stay.
+
 ## Still to test
 
+- The stages on shelves by hand, with the keys, a gamepad and a mouse, and whether the world's following is what a
+  driver expects (`menu.md`, The stages on shelves); a stage of another world driven by hand.
 - NANEDI CANYON on Mars and ICE COAST on LHS 1140 b by hand, in each car (`stages.md`).
 - The four rallies and WORLD LINE's new parts by hand; the earlier calls on the courses made for Earth, most on the Moon
   and Titan, where they now come 5 to 7 s before the braking in the median (`stages.md`, The calls on every road).
@@ -226,6 +234,8 @@ Then two new ones, as the user asked: NANEDI CANYON for Mars and ICE COAST for L
 After driving it the user asked for a stronger motor recommended there, and less of the electric cars' piercing whine on Titan: both done.
 Then, as the user asked, the rallies and WORLD LINE on the new roads, four rallies in place of eight (`game.md`), and the
 earlier calls on every road (`stages.md`).
+Then, as the user asked on 2026-12-18, the stages on shelves: made for this world, under a dome, other worlds, your own and
+the test tracks, each stage saying the world it is made for, and every world's own stage on every world (`menu.md`).
 
 ### The setup's preview, asked for on 2026-12-17 [look]
 

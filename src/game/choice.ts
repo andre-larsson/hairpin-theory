@@ -39,8 +39,8 @@ export interface Choice {
   rally: string;
   /** The stage of a day (daily.ts), YYYY-MM-DD, in place of `stage`; or ''. */
   day: string;
-  /** A course on a landform of one world's land (stage.ts: LAND_STAGES), its id, in place of `stage` on that world;
-   *  elsewhere `stage` runs; or ''. */
+  /** A course on a landform of one world's land (stage.ts: LAND_STAGES), its id, in place of `stage`; or ''. Since
+   *  2026-12-18 on any world (until then only on its own, and elsewhere `stage` ran). */
   land: string;
   /** Whether the stage is driven the other way (stage.ts: otherWay). A rally drives its stages as they are. */
   reverse: boolean;
@@ -213,8 +213,25 @@ export interface Run {
   key: string;
 }
 
-/** The course on a landform that a choice runs: only on its own world, and not in a rally or on a day's stage. */
-const landOf = (c: Choice, world: string): StageDef | undefined => c.rally || c.day ? undefined : LAND_STAGES.find(d => d.id === c.land && d.world === world);
+/** The course on a landform that a choice runs, on any world; not in a rally or on a day's stage. */
+const landOf = (c: Choice): StageDef | undefined => c.rally || c.day ? undefined : LAND_STAGES.find(d => d.id === c.land);
+
+/** The courses laid for a world (StageDef.world): Earth's, or the courses on its landforms. */
+export const ownCourses = (world: string): StageDef[] => [...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES, ...LAND_STAGES].filter(d => d.world === world);
+/** A choice on another world, as it is (with no gravity, air or temperature of the driver's own). With `follow` (the
+ *  menu's choice of a world), a course laid for the world it leaves goes to the new world's own: on Earth the course
+ *  of Earth's that `stage` holds (or the first), elsewhere that world's first; a course from another world, one under
+ *  a dome, the driver's own, a test track, a rally and the stage of the day stay as they are, and so does a course on
+ *  a world with none of its own. Without it (the lab's world, changed at speed) the course stays. Since 2026-12-18:
+ *  until then a course on a landform was dropped on another world, and `stage` ran there. */
+export function onWorld(c: Choice, world: string, follow = true): Choice {
+  const to: Choice = { ...c, world, gravity: 0, air: 1, temperature: 0 };
+  if (!follow || world === c.world || c.rally || c.day || c.track || c.test) return to;
+  const def = landOf(c) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!, own = ownCourses(world);
+  if (def.world !== c.world || !own.length) return to;
+  if (world !== EARTH.id) return { ...to, land: own.find(d => d.form)?.id ?? '' };
+  return { ...to, land: '', stage: own.includes(COURSES[c.stage]!) ? c.stage : COURSES.indexOf(own[0]!) };
+}
 
 /** The place in COURSES of a rally's first course (0 where it is a course on a world's land): what `stage` holds while
  *  the rally is chosen. */
@@ -272,7 +289,7 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   // a stage that names its world is on that world as it is
   const c: Choice = leg ? { ...choice, ...(leg.world ? { world: leg.world, gravity: 0, air: 1, temperature: 0 } : {}), weather: leg.weather ?? choice.weather, hour: leg.hour ?? choice.hour } : choice;
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
-  const course = leg ? courseById(leg.course) ?? COURSES[0]! : c.test && !c.rally ? testStage(c.test, c.ground) : c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c, home.id) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
+  const course = leg ? courseById(leg.course) ?? COURSES[0]! : c.test && !c.rally ? testStage(c.test, c.ground) : c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
   // (a stage of a portal track is the course's first part, under the course's own name)
   const sized = leg?.share ? { ...sprintOf({ ...course, sprint: leg.share }), id: course.id + '-portal', name: course.name } : (leg ? !!leg.short : sprints(c)) && sprintable(course) ? sprintOf(course) : course;
   const def = (leg ? !!leg.reverse : c.reverse && !c.rally) ? otherWay(sized) : sized;
@@ -316,7 +333,8 @@ export function rallyKeyOf(c: Choice): string {
  *  that holds for the whole rally, whose stages are on roads of every kind. */
 export function recommendationOf(c: Choice): Recommended {
   const r = resolve({ ...c, wing: -1, ...AS_BUILT, fans: 1, drive: 1 });
-  return recommendedFor(r.vehicle, r.env, r.onLand.surface, !c.rally && !!r.onLand.laying);
+  // (a road laid for another world is driven as any other road: the recommendation for a laid road was made on its own)
+  return recommendedFor(r.vehicle, r.env, r.onLand.surface, !c.rally && !!r.onLand.laying && r.def.world === r.home.id);
 }
 /** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
 export function recommendedChoice(c: Choice): Choice {
@@ -353,10 +371,10 @@ export function rowsOf(c: Choice, today = ''): Row[] {
   const r = resolve(c), surface = r.def.surface, dome = !!r.def.dome, w = r.conditions;
   const course = COURSES[clamp(c.stage, 0, COURSES.length - 1)]!, day = c.day || today;
   // a stage of the driver's own runs in place of every other, but in a rally
-  const own = !!c.track && !c.rally, land = own ? undefined : landOf(c, r.home.id), changed = r.world !== r.home;
+  const own = !!c.track && !c.rally, land = own ? undefined : landOf(c), changed = r.world !== r.home;
   const stage = (s: StageDef): Item => ({ name: s.name, choice: { ...c, stage: COURSES.indexOf(s), rally: '', day: '', land: '', track: '', test: '' }, current: !c.rally && !own && !c.day && !land && !c.test && s === course, off: '' });
-  // the courses on this world's landforms, after the courses
-  const forms = LAND_STAGES.filter(d => d.world === r.home.id).map((d): Item => ({ name: d.name, choice: { ...c, land: d.id, rally: '', day: '', track: '', test: '' }, current: d === land && !c.test, off: '' }));
+  // the courses on this world's landforms, after the courses (those of other worlds are the menu's: menu.ts, shelves)
+  const forms = LAND_STAGES.filter(d => d.world === r.home.id || d === land).map((d): Item => ({ name: d.name, choice: { ...c, land: d.id, rally: '', day: '', track: '', test: '' }, current: d === land && !c.test, off: '' }));
   return [
     { label: 'stage', items: [...[...STAGES, ...MOUNTAIN_STAGES, ...ROAD_STAGES].map(stage), ...forms, ...(day ? [{ name: dayStage(day).name, choice: { ...c, day, rally: '', land: '', track: '' as const, test: '' as const }, current: !c.rally && !own && !!c.day && !c.test, off: '' }] : [])] },
     { label: 'dome', items: DOME_STAGES.map(stage) },
@@ -366,8 +384,9 @@ export function rowsOf(c: Choice, today = ''): Row[] {
     { label: 'way', items: [['Forward', false], ['Reverse', true]].map(([name, x]) => ({ name: name as string, choice: { ...c, reverse: x as boolean }, current: !c.rally && c.reverse === x, off: c.rally ? 'A rally drives its stages as they are.' : '' })) },
     // a rally starts at its first course
     { label: 'rally', items: RALLIES.map(x => ({ name: x.name, choice: { ...c, rally: x.id, reverse: false, day: '', land: '', track: '', test: '', stage: firstCourse(x) }, current: c.rally === x.id, off: '' })) },
-    // a course on a landform stays chosen only on its own world
-    { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...c, world: x.id, land: LAND_STAGES.some(d => d.id === c.land && d.world === x.id) ? c.land : '' }, current: x === r.home, off: '' })) },
+    // a course laid for the world it leaves goes to the new world's own (onWorld); the driver's own gravity, air and
+    // temperature stay (planet)
+    { label: 'world', items: WORLDS.map(x => ({ name: x.name, choice: { ...onWorld(c, x.id), gravity: c.gravity, air: c.air, temperature: c.temperature }, current: x === r.home, off: '' })) },
     // the world with a gravity and an air of the driver's own (planetRows)
     { label: 'planet', items: [{ name: 'As it is', choice: { ...c, gravity: 0, air: 1, temperature: 0 }, current: !changed, off: '' }, { name: changed ? 'Own' : 'Change', choice: c, current: changed, off: '' }] },
     { label: 'car', items: r.cars.map(v => ({ name: v.name, choice: { ...c, car: v.id }, current: v === r.base, off: r.refused.get(v.id) ?? '' })) },

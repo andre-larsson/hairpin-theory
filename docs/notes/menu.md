@@ -308,7 +308,7 @@ Not done:
 - Custom world: the world it is based on, gravity, air, temperature, Reset and Done.
 - Stage: the direction, the stages, those under a dome, and the stage of your own (which opens its screen). The
   card has the route, the length, the ground, the climb and the descent, and the best time. In a rally its stages,
-  by section, to read.
+  by section, to read. Since 2026-12-18 the stages are on shelves (The stages on shelves, below).
 - Own stage: its surface, length, layout, corners, width, hills, crests, what is in the road and the trees.
 - Car: the four cars with their power. The card has power, mass and power per tonne as the car runs here (in the
   driver's build, and set up for the gravity when the choice says so), each with a bar against the largest of the
@@ -546,7 +546,7 @@ it.
   of its own again, as below.
 - The stages' tiles: Direction and Length over them; the test tracks last, under "Test tracks on" (their ground),
   which was over the stages, far from what it sets. A stage's tile has no label over its name; the others say what
-  they are (Only on the Moon, Under a dome, Your own, Test track).
+  they are (Only on the Moon, Under a dome, Your own, Test track). Since 2026-12-18 on shelves (The stages on shelves).
 
 **The pointer** (`hoverMenu`, `hoverBody`, `clickMenu`'s `touch`; `ui/menu.ts`, `ui/atlas.ts`).
 
@@ -787,6 +787,82 @@ set to Earth (every figure flashing, 1000% of weight for the fans), and with the
 drag +0.2, the front's share −9); at 1366×768 and 1920×1080 the same, the table fitting its column (and measured so at
 1440×1000); at 1024×768, 900×600 and 720×540 the preview over the card; at 844×390 the preview scrolling, the list
 down to DONE in sight; at 390×844 under the rows.
+
+## The stages on shelves (2026-12-18)
+
+The user asked for it on 2026-12-18: "Shown clearly in-game which world each track is designed for", world-specific
+tracks "only playable on that world, or could be playable in other worlds as well, but then not certain they are
+'fun'", and "submenus for test tracks, world-specific track, dome tracks, custom etc instead of showing all tracks at
+once. maybe have mismatched tracks in separate category". Before it the Stage screen was one grid of fifteen tiles
+(the six of Earth's, the world's own, the two domes, your own, the test tracks' ground and three test tracks), which
+at 1280×720 scrolled and cut the last one off.
+
+**Two levels** (`stageLines`, `shelfLines`, `stageItems` in `menu.ts`). The Stage screen has the shelves as tiles:
+"Made for Earth" (or the Moon, and so on: the stages laid for the world chosen, `ownCourses` in `choice.ts`), wide and
+first; then "Under a dome", "Other worlds" (the stages laid for the other worlds, which run here), "Own stage" (made by
+you) and "Test tracks". Each says how many it holds, its names where the tile is wide and a short line where it is not
+(a half tile holds about 22 letters beside its route at 1280×720), the stage chosen in its corner, and the route of
+that stage or of its first; the shelf of what is chosen is lime. Its card lists the shelf's stages with the one chosen
+marked, and on Other worlds the world each is made for. The keys move over the shelves and choose nothing, as on the
+home; Enter opens one (`openShelf`) on the stage chosen, or on its first, which is then chosen; Enter on Own stage
+chooses it and opens its screen, as before. A shelf (`'shelf'`, the state's `shelf`) is a list to choose one from as
+the Stage screen was: Direction and Length over its stages (on the test tracks Direction and "Made of", two on a
+line as the keys go over them; your own stage has its Direction on its own screen), moving chooses, Enter
+keeps the stage and goes back to what is driven, Esc puts back what was chosen and goes back to the shelves. Its
+title is the shelf's name and the line under it says what it holds. Each stage's tile has its best time with this car
+in its corner; on Other worlds each says the world it is made for. Tabs on one screen were weighed against two levels
+and not taken: ← → move between tiles there, and a tab row would take them over. The advisor (gpt-6.3-astra) agreed.
+
+**Made for.** `StageDef.world` names the world a course is laid for: Earth's six have `'earth'` since 2026-12-18 (the
+simulation does not read it, and the reference is unchanged); the courses on a landform their world's; the domes,
+the test tracks, the stage of the day and your own none. A stage's card says "Made for" first (Earth, The Moon, "A
+dome, on any world"), on its shelf, on what is driven and in a rally's stages; the chart's card of each world says what
+is made for it ("Made for Mars: NANEDI CANYON."). A stage made for another world has a note on its card, from the
+corner tables the two roads are laid from (`cornerScale` in `stage.ts`: the geometric mean over the seven grades of a
+table's radius over Earth's; Moon 3.2, Titan 2.8, Mars 2.3, LHS 1140 b 0.9): "Laid for Earth. Those laid for the Moon
+have corners 3.2 times as wide: this one is tight here", or "Laid for the Moon, with corners 3.2 times as wide as those
+laid for Earth: open here"; between 0.8 and 1.25 of each other "about as wide" (the bounds chosen). It is a figure of
+the tables, not of a road as built, whose corners are fitted to its land.
+
+**Every stage on every world.** A course on a landform runs on any world since 2026-12-18 (`landOf` in `choice.ts`),
+built on that world's land: the landform's shape does not depend on the world. Seen in pictures at 1.5 km: CRATER RIM
+and DUNE CORRIDOR on Earth (grass), ICE COAST on the Moon (a hill of regolith) and on Mars (frost), NANEDI CANYON and
+CRATER RIM on LHS 1140 b (snow, the sea beside). The recommendation for a road laid for its world (the electric car's
+motors doubled, `driveOf`) is made on that world only. Driven with `tools/drive.ts`, the electric car, each of the four
+on each world, the autopilot at 0.9 and the keys at 0.85, all 40 runs to the finish with at most 2 resets:
+
+| Stage | Earth | Moon | Mars | Titan | LHS 1140 b |
+|---|---|---|---|---|---|
+| CRATER RIM (Moon) | 164 s | 409 s | 274 s | 435 s | 140 s |
+| DUNE CORRIDOR (Titan) | 161 s | 400 s | 268 s | 425 s | 138 s |
+| NANEDI CANYON (Mars) | 203 s | 504 s | 335 s | 534 s | 172 s |
+| ICE COAST (LHS 1140 b) | 309 s | 663 s | 503 s | 687 s | 227 s |
+
+(the autopilot's times). ICE COAST, the tightest, takes 11 minutes on the Moon for 5 km.
+
+**The world follows** (`onWorld` in `choice.ts`). A world chosen in the menu takes a stage made for the world it leaves
+to the new world's own: from Earth's NORTH CUT, the Moon gives CRATER RIM, and back on Earth the Earth stage the choice
+held (`stage`; its first where that is a dome). A stage from another world, one under a dome, your own, a test track, a
+rally and the stage of the day stay. Until 2026-12-18 Earth's stages stayed on every world, and a course on a landform
+was dropped for the Earth stage. On the chart, where the keys passing a world choose it, where a stage goes is worked
+out from the choice as the chart opened, so that passing a stage's own world on the way changes nothing (the advisor
+found that otherwise DUNE CORRIDOR chosen on the Moon would turn into ICE COAST past Titan). The World row of what is
+driven steps a world at a time, each step a choice; the custom world's "Based on" likewise. The lab's world, changed
+at speed, keeps the track. What is driven steps ← → through the shelf of the stage chosen (until 2026-12-18 through
+every stage and the test tracks), and not where the shelf has one; Next stage after a result is the next on its shelf.
+
+**Tests**: `menu.test.ts` (the shelves, their keys, cards and counts; every tile's route on every shelf, world and way,
+5 × 4 × 15; the chart's paths; the World row), `choice.test.ts` (`onWorld`, `ownCourses`, a course on a landform on
+another world, the recommendation). Planted errors: the chart following the keys and not its first choice, no following,
+the domes on the shelf of this world's, and the recommendation for a laid road on any world each fail a test. **Seen** in headless Chrome at 1280×720 (`tools/shot.mjs`): the shelves on
+Earth and on the Moon, Made for Earth, Other worlds on Earth and on the Moon, the hub on the Moon after → from Earth
+(CRATER RIM, "Made for: The Moon"), the test tracks' shelf; at 390×844 the shelves and the test tracks' shelf, a
+tile's corner (the stage chosen, a best time) under its lines as on the home. The advisor found, before it was seen,
+that the test tracks' one small row stood beside a tile the keys did not go to, that Direction was gone for the test
+tracks and your own stage, and that the narrow screen's tile had no place for its corner: all three fixed. Not seen:
+a real phone, and a person choosing.
+
+**Not done.** Which of Earth's six to keep is the user's ("not sure if we need all of them? but maybe"): all six stay.
 
 ## Not done
 

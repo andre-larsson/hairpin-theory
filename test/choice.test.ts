@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RALLIES } from '../src/game/rally.ts';
-import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, rallyKeyOf, paramsOf, reasonsOf, resolve, rowsOf, sameChoice, stepRow, type Choice } from '../src/game/choice.ts';
+import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, choiceOf, onWorld, ownCourses, rallyKeyOf, paramsOf, reasonsOf, recommendationOf, resolve, rowsOf, sameChoice, stepRow, type Choice } from '../src/game/choice.ts';
 import { bestKey } from '../src/game/best.ts';
 import { EARTH, HOURS, WEATHERS, WORLDS, inConditions, notOffered, underDome } from '../src/sim/environment.ts';
 import { engineRuns } from '../src/sim/physics.ts';
@@ -119,24 +119,65 @@ test('the rows: what runs is current, a car that cannot run is struck with the r
   assert.equal(aboutRun(resolve({ ...FIRST_CHOICE, stage: 1, world: 'moon' })), 'FROST LINE · 5.1 km of regolith');
 });
 
-test('a course on a landform runs on its own world only, from the row or the address, and leaves with the world', () => {
+test('a course on a landform runs on any world, from the row or the address, and the world row takes it to the next world\'s own', () => {
   const rim: Choice = { ...FIRST_CHOICE, world: 'moon', land: 'crater-rim', stage: 2 };
   assert.equal(resolve(rim).def.id, 'crater-rim'); assert.equal(resolve(rim).key, 'crater-rim/moon/electric/own');
   assert.equal(aboutRun(resolve(rim)), 'CRATER RIM · 5.2 km of regolith');
   assert.deepEqual(paramsOf(rim), [['stage', '2'], ['world', 'moon'], ['land', 'crater-rim']]);
   assert.ok(sameChoice(choiceOf(new URLSearchParams(paramsOf(rim))), rim));
   assert.equal(choiceOf(new URLSearchParams('land=nowhere')).land, '');
-  // elsewhere the stage it would run; in a rally, the rally's; the other way, its own other way
-  assert.equal(resolve({ ...rim, world: 'earth' }).def.id, 'ridge-road');
+  // on another world it runs there, on that world's land and under its own best time (until 2026-12-18 the stage the
+  // choice held ran there); in a rally, the rally's; the other way, its own other way
+  assert.equal(resolve({ ...rim, world: 'earth' }).def.id, 'crater-rim'); assert.equal(aboutRun(resolve({ ...rim, world: 'earth' })), 'CRATER RIM · 5.2 km of gravel');
+  assert.match(resolve({ ...rim, world: 'earth' }).key, /^crater-rim\/earth\//);
   assert.equal(resolve({ ...rim, rally: RALLIES[0]!.id }).def.id, 'north-cut', 'a rally\'s choice runs its first stage, whatever stage or landform the choice holds');
   assert.equal(resolve({ ...rim, reverse: true }).def.id, 'crater-rim-reverse');
-  // the rows: current on the Moon, absent on Titan, which has its own; the world row leaves it for another world
+  // the rows: current on the Moon; on Titan its own and the one chosen from the Moon
   const stages = (c: Choice) => rowsOf(c).find(r => r.label === 'stage')!.items;
   assert.deepEqual(stages(rim).filter(i => i.current).map(i => i.name), ['CRATER RIM']);
-  assert.deepEqual(stages({ ...rim, world: 'titan' }).filter(i => i.choice.land).map(i => i.name), ['DUNE CORRIDOR']);
-  assert.ok(stages({ ...rim, world: 'titan' }).every(i => i.name !== 'CRATER RIM'));
-  const worlds = rowsOf(rim).find(r => r.label === 'world')!.items;
-  assert.equal(worlds.find(i => i.choice.world === 'titan')!.choice.land, ''); assert.equal(worlds.find(i => i.choice.world === 'moon')!.choice.land, 'crater-rim');
+  assert.deepEqual(stages({ ...rim, world: 'titan' }).filter(i => i.choice.land).map(i => i.name), ['CRATER RIM', 'DUNE CORRIDOR']);
+  assert.deepEqual(stages({ ...rim, world: 'titan', land: '' }).filter(i => i.choice.land).map(i => i.name), ['DUNE CORRIDOR']);
+  // the world row: made for the Moon, it goes to each world's own, and on Earth to the Earth's course the choice holds
+  const worlds = rowsOf(rim).find(r => r.label === 'world')!.items, on = (w: string) => worlds.find(i => i.choice.world === w)!.choice;
+  assert.equal(on('titan').land, 'dune-corridor'); assert.equal(on('moon').land, 'crater-rim'); assert.equal(on('earth').land, ''); assert.equal(resolve(on('earth')).def.id, 'ridge-road');
   assert.equal(stages(rim)[0]!.choice.land, '', 'a course in the row leaves it');
-  for (const c of COURSES) assert.ok(!c.form && !c.world, c.id);
+  // what each course is made for: Earth's are Earth's, a dome's none (it is for any world)
+  for (const c of COURSES) assert.equal(c.world, c.dome ? undefined : 'earth', c.id);
+});
+
+test('a world chosen in the menu takes a course made for the world it leaves to its own, and leaves the rest as they are', () => {
+  const at = (c: Choice): string => resolve(c).def.id, cut: Choice = { ...FIRST_CHOICE, car: 'electric' };
+  // every world has a course of its own, and each world's are laid for it
+  for (const w of WORLDS) { const own = ownCourses(w.id); assert.ok(own.length >= 1, w.id); assert.ok(own.every(d => d.world === w.id)); }
+  assert.deepEqual(ownCourses('earth').map(d => d.id), ['north-cut', 'frost-line', 'ridge-road', 'col-descent', 'mill-race', 'switchbacks']);
+  // from Earth's own to each world's own, and back to the Earth's course it was
+  const own: Record<string, string> = { earth: 'north-cut', moon: 'crater-rim', mars: 'nanedi-canyon', titan: 'dune-corridor', lhs1140b: 'ice-coast' };
+  for (const w of WORLDS) assert.equal(at(onWorld(cut, w.id)), own[w.id], w.id);
+  const mill = { ...cut, stage: COURSES.findIndex(d => d.id === 'mill-race') };
+  assert.equal(at(onWorld(onWorld(mill, 'moon'), 'earth')), 'mill-race');
+  assert.equal(at(onWorld(onWorld(onWorld(mill, 'moon'), 'mars'), 'earth')), 'mill-race', 'through other worlds, Earth\'s course is kept');
+  // the driver's own gravity, air and temperature are left behind
+  assert.deepEqual([onWorld({ ...cut, gravity: 4 }, 'mars').gravity, onWorld({ ...cut, air: 2 }, 'mars').air], [0, 1]);
+  // a course from another world stays, until the world left is its own
+  const dunes: Choice = { ...cut, world: 'moon', land: 'dune-corridor' };
+  assert.equal(at(onWorld(dunes, 'mars')), 'dune-corridor'); assert.equal(at(onWorld(dunes, 'earth')), 'dune-corridor');
+  assert.equal(at(onWorld({ ...dunes, world: 'titan' }, 'mars')), 'nanedi-canyon');
+  assert.equal(at(onWorld({ ...cut, world: 'moon' }, 'mars')), 'north-cut', 'Earth\'s, on the Moon, stays');
+  // on Earth a course under a dome is none of Earth's own: from the Moon's own, Earth's first
+  const ring = COURSES.findIndex(d => d.id === 'crater-ring');
+  assert.equal(at(onWorld({ ...cut, stage: ring }, 'moon')), 'crater-ring', 'a dome stays');
+  assert.equal(at(onWorld({ ...cut, world: 'moon', land: 'crater-rim', stage: ring }, 'earth')), 'north-cut');
+  // the driver's own stage, a test track, a rally and the stage of the day stay; and without following, everything
+  for (const c of [{ ...cut, track: 'gravel' as const }, { ...cut, test: 'strip' as const }, { ...cut, rally: RALLIES[0]!.id }, { ...cut, day: '2026-12-09' }]) {
+    assert.deepEqual({ ...onWorld(c, 'moon'), world: c.world }, c);
+  }
+  assert.equal(at(onWorld({ ...cut, world: 'moon', land: 'crater-rim' }, 'mars', false)), 'crater-rim');
+});
+
+test('the recommendation for a road laid for its world is made on that world only', () => {
+  // DUNE CORRIDOR on Titan has the electric car's motors doubled (recommend.ts: driveOf); laid for Titan, on the Moon
+  // it is driven as any other road there
+  const rec = (c: Partial<Choice>) => recommendationOf({ ...FIRST_CHOICE, car: 'electric', ...c }).drive;
+  assert.equal(rec({ world: 'titan', land: 'dune-corridor' }), 2);
+  assert.equal(rec({ world: 'titan', land: 'crater-rim' }), 1);
 });

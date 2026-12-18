@@ -45,9 +45,13 @@ export interface StageDef {
   /** The share of this stage that its sprint is, in place of SPRINT.share: for a stage whose sprint would end before
    *  what the stage is named for. Read by sprintOf only. */
   sprint?: number;
-  /** A course laid on a landform of one world's land (LAND_STAGES): the landform, and the world (its id) where it is
-   *  offered. The road keeps to a band of it (layoutBand), and the land beyond the road takes its shape (formHeight). */
+  /** A course laid on a landform of one world's land (LAND_STAGES): the landform. The road keeps to a band of it
+   *  (layoutBand), and the land beyond the road takes its shape (formHeight). */
   form?: LandForm;
+  /** The world (its id) that the course is laid for: Earth's courses 'earth', a course on a landform its world's.
+   *  None for the courses under a dome, the test tracks, the stage of the day and a stage of the driver's own, which
+   *  are for any world. Not read by the simulation: the menu sorts by it (since 2026-12-18; until then only the courses
+   *  on a landform had it, and were offered only on their world). */
   world?: string;
   /** What stands along the stage (docs/PLAN.md, X): from `at` of its length on, to the next, one ZoneKind. With none,
    *  drawn from its seed (zonesFrom). Read on Earth's land where things grow; elsewhere it is all as the land has it. */
@@ -560,15 +564,15 @@ function groundBesides(st: { def: StageDef; land: Land }): [road: GroundZone, ve
 // fields, villages and moor as the other stages on Earth (AX of docs/PLAN.md), each in its first fifth forest, where the
 // driving school's lessons on NORTH CUT and FROST LINE drive (proving.ts: SCHOOL_TRACKS). The zones are chosen.
 export const STAGES: StageDef[] = [
-  { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1,
+  { id: 'north-cut', name: 'NORTH CUT', surface: 'gravel', label: 'GRAVEL', km: 6.4, seed: 7, hw: 3.1, world: 'earth',
     relief: 13, A1: 16, L1: 520, A2: 2.2, L2: 95, climb: 0,
     sev: [0.5, 1, 2.2, 3, 3, 2.4, 1.6], straight: 150, crests: 6, trees: 1, birch: 0.3, rocks: 1,
     zones: [{ at: 0, kind: 'forest' }, { at: 0.3, kind: 'farmland' }, { at: 0.42, kind: 'village' }, { at: 0.48, kind: 'farmland' }, { at: 0.6, kind: 'forest' }, { at: 0.84, kind: 'moor' }] },
-  { id: 'frost-line', name: 'FROST LINE', surface: 'snow', label: 'SNOW', km: 5.1, seed: 19, hw: 2.9,
+  { id: 'frost-line', name: 'FROST LINE', surface: 'snow', label: 'SNOW', km: 5.1, seed: 19, hw: 2.9, world: 'earth',
     relief: 9, A1: 10, L1: 600, A2: 1.6, L2: 110, climb: 0,
     sev: [0.15, 0.5, 1.4, 2.6, 3.2, 3, 2.4], straight: 210, crests: 5, trees: 0.9, birch: 0.1, rocks: 0.5,
     zones: [{ at: 0, kind: 'forest' }, { at: 0.28, kind: 'farmland' }, { at: 0.46, kind: 'village' }, { at: 0.53, kind: 'forest' }, { at: 0.78, kind: 'moor' }] },
-  { id: 'ridge-road', name: 'RIDGE ROAD', surface: 'tarmac', label: 'TARMAC', km: 7.2, seed: 31, hw: 3.3,
+  { id: 'ridge-road', name: 'RIDGE ROAD', surface: 'tarmac', label: 'TARMAC', km: 7.2, seed: 31, hw: 3.3, world: 'earth',
     relief: 22, A1: 24, L1: 640, A2: 2, L2: 120, climb: 0.012,
     sev: [1.3, 1.6, 2.6, 3, 2.4, 1.6, 1], straight: 120, crests: 3, trees: 0.75, birch: 0.2, rocks: 2.2,
     zones: [{ at: 0, kind: 'forest' }, { at: 0.22, kind: 'village' }, { at: 0.28, kind: 'farmland' }, { at: 0.45, kind: 'forest' }, { at: 0.72, kind: 'moor' }, { at: 0.9, kind: 'forest' }] },
@@ -597,7 +601,7 @@ export const DOME_STAGES: StageDef[] = [
  *  the line that the cars sweep; basalt-yard's is worn into ruts, and its dips hold mud, as the dome's floor is watered
  *  for its plants. */
 export const MOUNTAIN_STAGES: StageDef[] = [
-  { id: 'col-descent', name: 'COL DESCENT', surface: 'tarmac', label: 'TARMAC', km: 10, seed: 61, hw: 3.0,
+  { id: 'col-descent', name: 'COL DESCENT', surface: 'tarmac', label: 'TARMAC', km: 10, seed: 61, hw: 3.0, world: 'earth',
     relief: 26, A1: 4, L1: 600, A2: 0.8, L2: 110, climb: -0.072,
     sev: [1.6, 1.5, 2.2, 2.4, 1.8, 1.1, 0.5], straight: 110, crests: 1, trees: 0.5, birch: 0.05, rocks: 2.6,
     valley: { grade: 0.45, height: 700 }, patches: { ice: 0.05, damp: 0.15 },
@@ -608,12 +612,12 @@ export const MOUNTAIN_STAGES: StageDef[] = [
  *  tarmac up a hillside: a stack of eight hairpins climbing at 9%, drops beside its corners, a narrow place, dips, a
  *  bridge, and corners to cut and not to; past the hairpins the tarmac ends, and the rest is gravel on tarmac's tyres. Not in STAGES; the page numbers them after the mountain stage. */
 export const ROAD_STAGES: StageDef[] = [
-  { id: 'mill-race', name: 'MILL RACE', surface: 'gravel', label: 'GRAVEL', km: 5.6, seed: 71, hw: 3.0,
+  { id: 'mill-race', name: 'MILL RACE', surface: 'gravel', label: 'GRAVEL', km: 5.6, seed: 71, hw: 3.0, world: 'earth',
     relief: 11, A1: 12, L1: 520, A2: 2, L2: 95, climb: 0,
     sev: [0.4, 1, 2.2, 3, 3, 2.2, 1.4], straight: 160, crests: 3, trees: 1, birch: 0.35, rocks: 1,
     road: { dips: 4, bumps: 3, narrows: 2, bridges: 3, junctions: 3, cuts: 0.35 },
     zones: [{ at: 0, kind: 'forest' }, { at: 0.28, kind: 'farmland' }, { at: 0.44, kind: 'village' }, { at: 0.52, kind: 'farmland' }, { at: 0.68, kind: 'forest' }] },
-  { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC AND GRAVEL', km: 5.2, seed: 83, hw: 3.1,
+  { id: 'switchbacks', name: 'SWITCHBACKS', surface: 'tarmac', label: 'TARMAC AND GRAVEL', km: 5.2, seed: 83, hw: 3.1, world: 'earth',
     relief: 18, A1: 14, L1: 600, A2: 1.6, L2: 110, climb: 0.008,
     sev: [0.8, 1.4, 2.4, 2.8, 2.2, 1.4, 0.8], straight: 120, crests: 2, trees: 0.6, birch: 0.1, rocks: 2,
     road: { dips: 2, narrows: 1, bridges: 1, drops: 5, cuts: 0.3, lacets: { at: 0.3, hairpins: 8, leg: 55, grade: 0.09 }, change: { at: 0.6, surface: 'gravel' } },
@@ -664,8 +668,9 @@ const HIGH_LAYING: Laying = {
   jumps: { at: [0.14, 0.38, 0.62, 0.85], len: 150, h: [1.2, 1.5], w: [16, 18] },
   corner: 18, swell: 31, widest: 4, long: 85, over: 0.87,
 };
-/** Courses laid on a landform of one world's land (StageDef.form), offered only on that world (choice.ts: `land`).
- *  Not in COURSES, whose order the address numbers.
+/** Courses laid on a landform of one world's land (StageDef.form), for that world: since 2026-12-18 offered on every
+ *  world (choice.ts: `land`), elsewhere among the courses from other worlds. Not in COURSES, whose order the address
+ *  numbers.
  *  `crater-rim`: round a crater on the Moon, 2 km across (chosen), on the outer flank of its rim. A fresh simple crater
  *  on the Moon is about 0.2 as deep as it is wide (an abstract of Pike's of 1977, as a search gave it: the apparent depth
  *  over the apparent diameter about 0.2 below 15 km, measured from the land around, not from the rim). Its depth, from the rim's crest to the floor, 0.196 D^1.010 km, and the rim's height,
@@ -721,6 +726,15 @@ const CORNER: readonly CornerGrade[] = [
   { r: 15.5, a0: 150, a1: 178 }, { r: 20, a0: 75, a1: 118 }, { r: 30, a0: 50, a1: 108 }, { r: 45, a0: 35, a1: 95 },
   { r: 70, a0: 25, a1: 75 }, { r: 110, a0: 18, a1: 55 }, { r: 180, a0: 12, a1: 38 },
 ];
+/** How wide a course's corners are laid against Earth's: the geometric mean over the grades of its table's radius over
+ *  CORNER's, 1 for a course laid with Earth's. A figure of the table the road is laid from, not of the road as built,
+ *  whose corners are fitted to the land (layoutBand, layoutDome). The menu compares two courses by it. */
+export function cornerScale(def: StageDef): number {
+  const grades = def.laying?.corners ?? CORNER;
+  let sum = 0;
+  for (let i = 0; i < CORNER.length; i++) sum += Math.log(grades[i]!.r / CORNER[i]!.r);
+  return Math.exp(sum / CORNER.length);
+}
 
 /** The road before the start line and after the finish of an open stage, m (layoutStage); under a dome, the road after
  *  the finish is DOME_RUN_OFF. */
