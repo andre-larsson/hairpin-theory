@@ -219,8 +219,9 @@ export function statusOf(car: Car): StatusLine[] {
   if (car.wearLost && worn >= WORN_SHOWN) out.push({ label: 'Tread', value: Math.round(100 * worn) + ' % worn', tone: worn >= 0.75 ? 'hot' : '' });
   if (h.fading) out.push({ label: 'Brakes', value: degrees(h.brake) + ' °C', tone: 'hot' });
   if (h.held && h.motor !== null) out.push({ label: 'Motors', value: degrees(h.motor) + ' °C', tone: 'hot' });
-  // a fan car's fans, at their setting (the driver's button: physics.ts, carFans), always: they are the car
-  if (car.spec.fan) out.push({ label: 'Fans', value: fansName(car.fanSet) + (car.fanSet > 0 && car.fanPress > 0 ? ' · ' + (car.fanPress / 1000).toFixed(1) + ' kN' : ''), tone: '' });
+  // a fan car's fans, at their setting (the driver's button: physics.ts, carFans), always: they are the car. Their
+  // force as a gauge of the pressure under the floor shows it (physics.ts: fanGauge), less where the skirts leak
+  if (car.spec.fan) out.push({ label: 'Fans', value: fansName(car.fanSet) + (car.fanSet > 0 && car.fanPress > 0 ? ' · ' + (car.fanGauge / 1000).toFixed(1) + ' kN' : ''), tone: '' });
   if (h.charge !== null) {
     out.push({ label: 'Battery', value: Math.round(100 * h.charge) + ' %' + (h.pack === null ? '' : ' · ' + degrees(h.pack) + ' °C'),
       tone: h.low || h.packHot ? 'hot' : h.packCold ? 'cold' : '' });

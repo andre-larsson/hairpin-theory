@@ -99,7 +99,9 @@ whether the brief is up, and `tools/smoke.mjs` reads it there.
 
 Since 2026-12-15 the fan car's brief has its fans' button (H, or R3 on a gamepad: `driving.md`, The fans' button), and
 its HUD a line "Fans" always, with the setting (Max, 50%, Off) and what they press with while they press: seen in
-headless Chrome on BASALT YARD under Titan's dome, "FANS OFF" over the car and "Fans · Off" in the status after H.
+headless Chrome on BASALT YARD under Titan's dome, "FANS OFF" over the car and "Fans · Off" in the status after H. Since
+2026-12-18 what they press with is a gauge of the pressure under the floor, less where the skirts leak, behind it by
+0.25 s (`driving.md`, The skirts).
 
 ## Tests and what was seen
 

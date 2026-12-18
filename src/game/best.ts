@@ -115,7 +115,10 @@ export interface BestTimes {
 // has four splits.
 // v41: DUNE CORRIDOR is laid for Titan, and over its dune (2026-12-17, as the user asked: stage.ts, TITAN_LAYING), another
 // road under the same name. No other course drives otherwise.
-export const BEST_VERSION = 'v41';
+// v42: a fan car's fans press with less where its skirts leave the ground (2026-12-18, as the user asked: physics.ts,
+// skirtLeak; vehicle.ts, fanSealed), in place of the share of its wheels on the ground: it is 0.13% slower on Earth
+// (the median, at most 1.2%), 0.1% on Titan and LHS 1140 b, the same on Mars and the Moon. No other car drives otherwise.
+export const BEST_VERSION = 'v42';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

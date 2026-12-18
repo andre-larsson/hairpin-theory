@@ -5,10 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EARTH, MARS, MOON, TITAN, underDome, type Environment } from '../src/sim/environment.ts';
 import { brakeTo, buildPace, kitAir } from '../src/sim/pace.ts';
-import { carFans, carryCar, makeCar, setFans, type Car } from '../src/sim/physics.ts';
+import { FAN_GAUGE, SKIRT_OPEN, carFans, carryCar, makeCar, setFans, type Car } from '../src/sim/physics.ts';
 import { COURSES, DOME_STAGES, DS, type Road } from '../src/sim/stage.ts';
-import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_MASS, LOAD_MASS, FAN_LEVELS, FAN_SPOOL, fanFlow, fanJet, fanPower, fanPress, fanReach, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
+import { ELECTRIC, FAN, FAN_CAR, FAN_FORCES, FAN_MASS, LOAD_MASS, FAN_LEVELS, FAN_SPOOL, fanDraw, fanFlow, fanFlowAt, fanJet, fanPower, fanPress, fanReach, fanSealed, fanSpinOf, setUpFor, withFans } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
+import { noise2 } from '../src/sim/util.ts';
+import type { GroundZone } from '../src/sim/stage.ts';
 import { FIRST_CHOICE, choiceOf, fansIn, fansMost, paramsOf, resolve } from '../src/game/choice.ts';
 import { createRace, raceFans, raceStep } from '../src/game/race.ts';
 import { configOf } from '../src/game/figures.ts';
@@ -109,11 +111,110 @@ test('standing, the fans press the car onto its wheels at its centre of mass, at
   }
 });
 
-test('in the air the fans press nothing', () => {
+test('high in the air the fans press with next to nothing: the skirts leak as with their most gap', () => {
   const world: Environment = { ...EARTH, id: 'no gravity', gravity: 0 }, c = padCar(PAD, FAN_CAR, world);
   c.pos[1] += 30; launch(c, 20);
   step(c, IDLE, { aids: false, auto: true }, H);
-  assert.equal(c.onGround, 0); assert.equal(c.fanDown, 0);
+  assert.equal(c.onGround, 0);
+  within(c.fanLeak, SKIRT_OPEN / FAN.gap, 1e-12, 'the leak');
+  assert.equal(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, c.fanLeak));
+  assert.ok(c.fanDown > 0 && c.fanDown < 1, `${c.fanDown} N`);
+});
+
+// ---- the skirts (2026-12-18, as the user asked: "simulate the decrease suction force if underside of car leaves the
+// track") ----
+
+/** What the fans press with where the skirts leak `A` m², solved as the fans' curve and their power say, by halving:
+ *  the curve Δp = Δp₀ (1 − (Q / Q₀)²) through the pressure `level` over level ground, with Q₀ = free √(2 Δp₀ / ρ); the
+ *  power Q (Δp + ½ ρ (Q / ducts)²) at most what it is pressing with `top` over level ground; Q = A √(2 Δp / ρ). */
+function solved(rho: number, level: number, top: number, A: number): number {
+  const Q = (dp: number, a: number): number => a * Math.sqrt(2 * dp / rho), P = (dp: number, a: number): number => Q(dp, a) * (dp + 0.5 * rho * (Q(dp, a) / DUCTS) ** 2);
+  const dp0 = level / FLOOR * (1 + (GAP / FAN.free) ** 2), q0 = FAN.free * Math.sqrt(2 * dp0 / rho), most = P(top / FLOOR, GAP);
+  const halve = (f: (dp: number) => number): number => { let a = 0, b = dp0; for (let i = 0; i < 200; i++) { const m = (a + b) / 2; if (f(m) > 0) b = m; else a = m; } return (a + b) / 2; };
+  return FLOOR * Math.min(halve(dp => dp - dp0 * (1 - (Q(dp, A) / q0) ** 2)), halve(dp => P(dp, A) - most));
+}
+
+test('where the skirts leak more, the fans press with what their curve and their power allow, and draw at most their power', () => {
+  // Earth at full force (held by their power), at half, Mars (their speed: the curve alone), Titan (their force)
+  for (const [rho, want, at] of [[1.2, FAN.most, 'Earth, all'], [1.2, FAN.most / 2, 'Earth, half'], [0.02, fanPress(FAN, 0.02), 'Mars'], [5.4, FAN.most / 3, 'Titan']] as const) {
+    const top = FAN.most * Math.cbrt(rho / 1.2);      // what they press with at all of their power over level ground
+    assert.equal(fanSealed(FAN, rho, want, 1), want, at + ': over level ground, what they press with');
+    for (const r of [1.2, 2, 4, 10, 100, 2000]) {
+      const press = fanSealed(FAN, rho, want, r);
+      within(press, solved(rho, want, top, r * GAP), 1e-6, `${at} at ${r} times the leak`);
+      assert.ok(fanDraw(FAN, rho, press, r) <= FAN.power * (1 + 1e-9), `${at} at ${r}: no more than their power`);
+      within(fanFlowAt(FAN, rho, press, r), leak(rho, press) * r, 1e-12, `${at} at ${r}: the air through the gap`);
+    }
+  }
+  // held by their power on Earth: they draw all of it; the halving and the 1 / r² far from the ground
+  for (const r of [1.5, 3, 30]) within(fanDraw(FAN, 1.2, fanSealed(FAN, 1.2, FAN.most, r), r), FAN.power, 1e-9, `all of their power at ${r}`);
+  within(fanSealed(FAN, 0.02, 1000, FAN.free / GAP), 1000 * (1 + (GAP / FAN.free) ** 2) / 2, 1e-12, 'half, where the leak is `free`');
+  within(fanSealed(FAN, 1.2, FAN.most, 2e4) / fanSealed(FAN, 1.2, FAN.most, 1e4), 1 / 4, 1e-3, 'as 1 / r²');
+  within(fanFlowAt(FAN, 1.2, FAN.most / 4, 1), fanFlow(FAN, 1.2, 0.5), 1e-12, 'fanFlow at the speed for that force');
+  assert.equal(fanSealed(FAN, 0, FAN.most, 2), 0, 'no air'); assert.equal(fanSealed(FAN, 1.2, 0, 2), 0, 'stopped');
+});
+
+test('lifted off the ground, the skirts hang with the wheels at the end of their travel, and leak by the height of that', () => {
+  const world: Environment = { ...EARTH, id: 'no gravity', gravity: 0 };
+  for (const lift of [0.1, 0.2, 0.5]) {
+    const c = padCar(PAD, FAN_CAR, world), sp = c.spec;
+    c.pos[1] += lift;
+    // each axle's wheels hang as far as their springs let them; the skirts, centred on the centre of mass, between
+    const front = c.pos[1] + sp.top - (c.wheel[0].free + sp.R), back = c.pos[1] + sp.top - (c.wheel[2].free + sp.R);
+    const deep = front + (back - front) * sp.a / (sp.a + sp.b);
+    assert.ok(front > 0 && back > 0, `${lift}: the wheels hang off the ground`);
+    step(c, IDLE, { aids: false, auto: true }, H);
+    assert.equal(c.onGround, 0);
+    within(c.fanLeak, 1 + deep / FAN.gap, 1e-9, `${lift} m up: the leak`);
+    within(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, 1 + deep / FAN.gap), 1e-9, `${lift} m up: what they press with`);
+  }
+});
+
+test('on rough ground, the skirts ride over the bumps that stand above the line through the wheels, and leak over the hollows below it', () => {
+  // the ground as a wheel feels it, on the pad: its bumps alone (physics.ts: feltAt)
+  const rough: GroundZone = { kind: 'tarmac', rough: 0.02, heap: 0 }, felt = (x: number, z: number): number => rough.rough * noise2(x * 0.8, z * 0.8, 9);
+  const c = padCar(PAD, FAN_CAR, EARTH);
+  c.ground = [rough, rough, rough]; c.hold = true;
+  for (let i = 0; i < 2 / H; i++) step(c, IDLE, { aids: true, auto: true }, H);
+  assert.equal(c.onGround, 4);
+  // along each side's line from its front wheel's contact to its back one's, 9 reads over the skirt's 3.5 m, centred
+  const w = c.wheel, n = 9;
+  let deep = 0, over = 0;
+  for (const [f, b] of [[w[0], w[2]], [w[1], w[3]]] as const) {
+    for (let k = 0; k < n; k++) {
+      const z = FAN.skirt * (k / (n - 1) - 0.5), t = (z - f.lz) / (b.lz - f.lz);
+      const x = f.cpx + t * (b.cpx - f.cpx), y = f.cpy + t * (b.cpy - f.cpy), zz = f.cpz + t * (b.cpz - f.cpz), d = y - felt(x, zz);
+      deep += (k === 0 || k === n - 1 ? 0.5 : 1) * Math.max(0, d);
+      if (d < 0) over++;
+    }
+  }
+  const leak = 1 + deep / (2 * (n - 1) * FAN.gap);
+  assert.ok(leak > 1.2 && over > 0, `the leak ${leak}, over ${over} bumps`);
+  within(c.fanLeak, leak, 1e-6, 'the leak');
+  within(c.fanDown, fanSealed(FAN, EARTH.airDensity, c.fanPress, leak), 1e-5, 'what they press with');
+});
+
+test('on its springs, the body moves and the skirts, linked to the wheels, keep their gap: all of the fans\' force', () => {
+  const { fan: c } = standing(EARTH, false);
+  c.vel[1] = -0.4; c.w[2] = 0.3;      // pressed down and rolled
+  let most = 0;
+  for (let i = 0; i < 0.5 / H; i++) {
+    step(c, IDLE, { aids: true, auto: true }, H);
+    assert.equal(c.onGround, 4);
+    most = Math.max(most, c.fanLeak - 1);
+    within(c.fanDown, c.fanPress, 1e-4, `step ${i}`);
+  }
+  assert.ok(most < 1e-4, `the most the leak grew: ${most}`);
+});
+
+test('the gauge of the pressure under the floor follows what the fans press with, as a lag of FAN_GAUGE', () => {
+  const world: Environment = { ...EARTH, id: 'no gravity', gravity: 0 }, c = padCar(PAD, FAN_CAR, world), g0 = c.fanGauge;
+  c.pos[1] += 1;
+  let g = g0;
+  for (let i = 0; i < 0.3 / H; i++) { step(c, IDLE, { aids: false, auto: true }, H); g += (c.fanDown - g) * H / FAN_GAUGE; }
+  assert.equal(g0, fanPress(FAN, EARTH.airDensity));
+  assert.ok(c.fanDown < 0.5 * g0, 'the fans press with less');
+  within(c.fanGauge, g, 1e-12, 'after 0.3 s');
 });
 
 test('the pace takes a long corner as fast as the fans let the tyres: v² κ = μ 0.86 (g + F / m), on Earth and on a Moon with Earth\'s air', () => {
@@ -178,11 +279,13 @@ test('the air the fans move drags the car by the speed it is given, less the jet
     const built = setUp ? setUpFor(FAN_CAR, env.gravity) : FAN_CAR, v = { ...built, cdA: 0, clA: 0 }, sealed = { ...v, fan: { ...v.fan!, leak: 0 } };
     const world: Environment = { ...env, gravity: 0 }, fan = padCar(PAD, v, world), shut = padCar(PAD, sealed, world), at = env.id;
     for (const c of [fan, shut]) { c.pos[1] += 30; launch(c, 30); }
-    const T = 0.5, n = Math.round(T / H), press = fanPress(v.fan!, env.airDensity);
+    const T = 0.5, n = Math.round(T / H);
     let mean = 0;
     for (let i = 0; i < n; i++) { for (const c of [fan, shut]) step(c, IDLE, { aids: true, auto: true }, H); mean += fan.speed / n; }
     assert.equal(fan.onGround, 0, at);
-    const flow = leak(env.airDensity, press), jet = flow / env.airDensity / DUCTS;
+    // so high, the skirts leak as with their most gap, and the fans move the air they move into the open
+    const flow = fanFlowAt(v.fan!, env.airDensity, fan.fanDown, fan.fanLeak), jet = flow / env.airDensity / DUCTS;
+    assert.ok(fan.fanLeak > 1000 && flow > leak(env.airDensity, fanPress(v.fan!, env.airDensity)), at + ': more air than through the skirts');
     within(v.mass * (shut.speed - fan.speed) / T, flow * (mean - jet), 0.01, at + ': the drag of the air taken in');
     within(fan.airDrag - shut.airDrag, flow * (fan.speed - jet), 0.02, at + ': in the drag the testing mode shows');
   }

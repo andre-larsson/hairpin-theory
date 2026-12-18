@@ -524,7 +524,7 @@ export const ELECTRIC: ElectricVehicle = {
 
 /** A fan car's fans (AZ of docs/PLAN.md, as the user chose on 2026-12-14): fans at the tail draw the air out from under
  *  a floor that skirts seal against the ground, and the air above presses the car down with `force` N, at its centre
- *  of mass, whatever its speed, by the share of its wheels on the ground (skirts seal only there). `most` is what
+ *  of mass, whatever its speed, as much as the skirts seal (fanSealed; physics.ts: skirtLeak). `most` is what
  *  they press with at full speed in air of `air` kg/m³, drawing `power` W from the battery. In other air a fan at a
  *  speed makes a pressure that goes with the air's density (a fan's law, from memory), so in thinner air they press
  *  with most ρ / air at full speed; in thicker air they reach `power` first, and since the air they move leaks in under
@@ -539,6 +539,12 @@ export interface Fan {
    *  leaks in through, m², its area times its discharge coefficient; and the ducts that the fans blow it out of behind,
    *  m², their area round the hubs (fanFlow). */
   floor: number; leak: number; ducts: number;
+  /** The skirts (since 2026-12-18): the gap they hold over level ground, m, which `leak` is along both of them; and the
+   *  length of each, m, along the car's sides (physics.ts: skirtLeak). */
+  gap: number; skirt: number;
+  /** The leak, m² as `leak` is, at which the fans at any speed press with half of what they would with the skirts
+   *  sealed: the fans' curve (fanSealed). */
+  free: number;
 }
 
 /** What the fans press with in air of `rho` kg/m³, N. */
@@ -558,15 +564,44 @@ export function fanPower(fan: Fan, rho: number, press: number): number {
 }
 /** The air that the fans move, kg/s, turning at `spin` of their full speed (fanSpinOf) in air of `rho` kg/m³: what leaks
  *  in under the skirts at the pressure under the floor, Δp = most spin² (ρ / air) / floor, at √(2 Δp / ρ) through the
- *  gap, so ρ leak spin √(2 most / (air floor)). The same while the fans spin up or down, and with the wheels off the
- *  ground, where the skirts seal nothing and a fan at that speed would move more air against less pressure (not
- *  modelled). 0 in no air. */
+ *  gap, so ρ leak spin √(2 most / (air floor)): over level ground (where the skirts leak more: fanFlowAt). The same
+ *  while the fans spin up or down. 0 in no air. */
 export function fanFlow(fan: Fan, rho: number, spin: number): number {
   return rho > 0 && spin > 0 ? rho * fan.leak * spin * Math.sqrt(2 * fan.most / (fan.air * fan.floor)) : 0;
 }
 /** How fast that air leaves the ducts behind, m/s: its volume over their area, whatever the air's density. */
 export function fanJet(fan: Fan, spin: number): number {
   return spin > 0 ? fan.leak * spin * Math.sqrt(2 * fan.most / (fan.air * fan.floor)) / fan.ducts : 0;
+}
+/** The share by which the jet's energy adds to the power the fans draw, as the leak is `r` times the leak of the
+ *  skirts' gap on level ground, over that share at r = 1: the air leaves the ducts at its volume over their area, so
+ *  its energy ½ ρ v² over the pressure under the floor is (r leak / ducts)²; 1 at r = 1. */
+const jetShare = (fan: Fan, r: number): number => (1 + (r * fan.leak / fan.ducts) ** 2) / (1 + (fan.leak / fan.ducts) ** 2);
+/** What the fans press with, N, where the skirts leak `r` times what they leak over level ground (physics.ts:
+ *  skirtLeak), turning at the speed at which they press with `want` N over level ground, in air of `rho` kg/m³. The
+ *  less of the two (since 2026-12-18, as the user asked: "simulate the decrease suction force if underside of car
+ *  leaves the track"):
+ *  - The fans' curve at that speed: a fan makes less pressure as it moves more air, here as Δp = Δp₀ (1 − (Q / Q₀)²),
+ *    with Q₀ the air it moves into the open, both as its speed (a fan's law); with the leak's Q = leak r √(2 Δp / ρ),
+ *    Δp = Δp₀ / (1 + (r leak / free)²), whatever the speed and the air, so that `free` is the leak at which it halves.
+ *  - Their power: Q (Δp + ½ ρ v_jet²) at most `power` (fanPower, fanDraw), so Δp^1.5 r jetShare(r) at most what it is
+ *    at full power over level ground: they press with most (ρ / air)^⅓ (r jetShare(r))^−⅔ at most.
+ *  At r = 1, `want` exactly. Far from the ground both go as 1 / r², to nothing. 0 in no air. */
+export function fanSealed(fan: Fan, rho: number, want: number, r: number): number {
+  if (!(want > 0) || !(rho > 0)) return 0;
+  const q = fan.leak / fan.free, curve = (1 + q * q) / (1 + (r * q) ** 2);
+  return Math.min(want * curve, fan.most * Math.cbrt(rho / fan.air) / Math.cbrt((r * jetShare(fan, r)) ** 2));
+}
+/** The power the fans draw to press with `press` N where the skirts leak `r` times what they do over level ground,
+ *  W: the air they move, as r √press, times the pressure and the jet's energy (jetShare); fanPower at r = 1. */
+export function fanDraw(fan: Fan, rho: number, press: number, r: number): number {
+  return fanPower(fan, rho, press) * r * jetShare(fan, r);
+}
+/** The air that the fans move, kg/s, pressing with `press` N where the skirts leak `r` times what they do over level
+ *  ground: what leaks in at the pressure under the floor, ρ r leak √(2 press / (ρ floor)); fanFlow's at r = 1 at the
+ *  speed at which they press with `press`. 0 in no air. */
+export function fanFlowAt(fan: Fan, rho: number, press: number, r: number): number {
+  return rho > 0 && press > 0 ? rho * r * fan.leak * Math.sqrt(2 * press / (rho * fan.floor)) : 0;
 }
 /** How fast the fans turn to press with `press` N in air of `rho` kg/m³, as a share of the speed at which they press
  *  with `most` in air of `air`: the pressure a fan makes goes as ρ n² (the fan's law above), so n goes as √(press / ρ).
@@ -582,6 +617,12 @@ export const FAN_LEVELS: readonly number[] = [0, 0.5, 1];
  *  figure was found for a fan car's fans; a fan of half a metre on a motor of some 12 kW. */
 export const FAN_SPOOL = 0.5;
 
+/** The skirts' gap over level ground, m, and each skirt's length along a side, m (FAN). */
+const SKIRT_GAP = 0.005, SKIRT_LENGTH = 3.5;
+/** The air a fan moves into the open, over the area of its duct and its blades' tip speed (its flow coefficient there).
+ *  Chosen: an axial fan's, at the end of its curve; no figure was found for a fan car's. With the pressure coefficient
+ *  of FAN_RPM (0.5), the leak at which the fans' pressure halves (Fan: free) is the ducts' area times 0.4 / √0.5. */
+const FAN_OPEN = 0.4;
 /** The fans' full speed, rpm: what the 6.5 kPa under the floor asks of a rotor of 0.275 m (as render/car-body.ts draws
  *  it), at a pressure coefficient Δp / (½ ρ U²) of 0.5 (chosen, as an axial fan's), a tip speed U of √(2 × 6.5 kPa /
  *  (0.5 × 1.2 kg/m³)) = 147 m/s, 5100 rpm; taken as 5000. With nine blades they sound at 750 Hz. */
@@ -597,7 +638,8 @@ export const FAN_RPM = 5000;
  *  So on Earth at full speed the fans move 2.6 kg/s, which leaves the ducts at 5.0 m/s (fanJet). */
 export const FAN: Fan = {
   most: 2000 * 9.81, force: 2000 * 9.81, air: 1.2, power: 25000, rpm: FAN_RPM, blades: 9,
-  floor: 3, leak: 0.6 * 0.005 * 7, ducts: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08),
+  floor: 3, leak: 0.6 * SKIRT_GAP * 2 * SKIRT_LENGTH, ducts: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08),
+  gap: SKIRT_GAP, skirt: SKIRT_LENGTH, free: 2 * Math.PI * (0.275 * 0.275 - 0.08 * 0.08) * FAN_OPEN / Math.sqrt(0.5),
 };
 
 /** What the fan car carries that the electric car does not, kg (since 2026-12-17, as the user asked: until then it was

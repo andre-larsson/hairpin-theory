@@ -173,7 +173,7 @@ export function forceLines(car: Car): Line[] {
     { label: 'Down', value: kN(car.airDown) + share(car.airDown) },
     ...(car.spec.wing ? [{ label: 'Wing', value: kN(car.wingDown) + share(car.wingDown) }] : []),
     ...(car.spec.floor ? [{ label: 'Floor', value: kN(car.floorDown) + share(car.floorDown) }] : []),
-    ...(car.spec.fan ? [{ label: 'Fans', value: kN(car.fanDown) + share(car.fanDown) }] : []),
+    ...(car.spec.fan ? [{ label: 'Fans', value: kN(car.fanDown) + share(car.fanDown) + (car.fanLeak > 1 ? ` · skirts leak ×${car.fanLeak < 10 ? car.fanLeak.toFixed(1) : Math.round(car.fanLeak)}` : '') }] : []),
     { label: 'Drag', value: kN(car.airDrag) },
   ];
 }

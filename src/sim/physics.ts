@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, OTHER_SURFACE, WING_E, breath, fanFlow, fanJet, fanPower, fanPress, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, OTHER_SURFACE, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -104,8 +104,12 @@ export interface Car {
   floorDown: number; fanDown: number;
   /** A fan car's fans (vehicle.ts: Fan): the driver's setting, one of FAN_LEVELS (1, all of their force, as the car
    *  starts); how fast they turn, as a share of their full speed (fanSpinOf), which comes to the setting's in FAN_SPOOL;
-   *  and what they press with at that speed, N, with every wheel on the ground. 1, 0 and 0 for a car with no fans. */
+   *  and what they press with at that speed, N, over level ground. 1, 0 and 0 for a car with no fans. */
   fanSet: number; fanSpin: number; fanPress: number;
+  /** A fan car's skirts: how much they leak, as a share of their leak over level ground (skirtLeak; 1 for a car with no
+   *  fans); and what a gauge of the pressure under the floor shows of the fans' force, N, behind it by FAN_GAUGE. The
+   *  step does not read them. */
+  fanLeak: number; fanGauge: number;
   /** For the HUD's lamps: whether in the last step the anti-lock brakes let go of a wheel that was locking, and the
    *  traction control held the drive back. The step does not read them. */
   absOn: boolean; tcOn: boolean;
@@ -275,6 +279,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, fanDown: 0, airDrag: 0, absOn: false, tcOn: false,
     fanSet: 1, fanSpin: sp.fan ? fanSpinOf(sp.fan, env.airDensity, fanPress(sp.fan, env.airDensity)) : 0, fanPress: sp.fan ? fanPress(sp.fan, env.airDensity) : 0,
+    fanLeak: 1, fanGauge: sp.fan ? fanPress(sp.fan, env.airDensity) : 0,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
@@ -298,6 +303,50 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
   return c;
 }
 
+/** The reads of the ground under each of a fan car's skirts, from its front end to its back. Chosen: 0.44 m apart along
+ *  3.5 m, three or so to each of the bumps of the ground as a wheel feels it, which are some 1.25 m across (feltAt). */
+const SKIRT_READS = 9;
+/** The most a skirt's gap is taken to be, m: where the ground under it is not there, or the car is on its side or its
+ *  roof and its floor faces no ground. Chosen: on Earth the fans press with some 0.3 N there (vehicle.ts: fanSealed). */
+export const SKIRT_OPEN = 10;
+/** The time in which the gauge of the pressure under a fan car's floor has 1/e of the way to it left, s: what the HUD
+ *  shows of the fans' force (Car: fanGauge), as the Brabham BT46B's drivers had a gauge of its suction (F1 Racing, read
+ *  in a search's summary on 2026-12-18). Chosen, so that the figure can be read over rough ground. */
+export const FAN_GAUGE = 0.25;
+const _bottom = new Float64Array(12);
+/** How much a fan car's skirts leak, as a share of their leak over level ground (vehicle.ts: Fan, fanSealed); since
+ *  2026-12-18, as the user asked ("simulate the decrease suction force if underside of car leaves the track"). The
+ *  skirts are linked to the wheels, as the Chaparral 2J's were (hung from levers and tied to its suspension by cables,
+ *  to hold about an inch off the ground whatever the car did: its Wikipedia page and others, read in a search's summary
+ *  on 2026-12-18): each side's runs straight along the line through the bottoms of that side's wheels, where they meet
+ *  the ground or, off it, at the end of their travel, centred on the centre of mass and the wheels' track (chosen), and
+ *  holds its gap over that line. Where the ground as the wheels feel it (feltAt) stands above the line, the skirt rides
+ *  over it and seals; where the ground falls below it, the air comes in through its gap and the depth: a wheel off the
+ *  ground lifts its end, a hollow and a jump open it, and the bumps of rough ground leak. As the 2J's, it does not move
+ *  with the body on its springs. Read at SKIRT_READS points along each side and summed as a trapezoid; 1 exactly where
+ *  the ground is nowhere below the lines. */
+function skirtLeak(c: Car, rx: number, ry: number, rz: number, ux: number, uy: number, uz: number, fx: number, fy: number, fz: number): number {
+  const sp = c.spec, fan = sp.fan!, P = c.pos, wh = c.wheel;
+  if (uy <= 0.25) return SKIRT_OPEN / fan.gap;      // as far over as the wheels meet no ground (carSub's pass 1)
+  for (let i = 0; i < 4; i++) {
+    const w = wh[i]!, ct = _ct[i]!, b = 3 * i;
+    if (ct.on) { _bottom[b] = P[0] + ct.px; _bottom[b + 1] = P[1] + ct.py; _bottom[b + 2] = P[2] + ct.pz; continue; }
+    const down = sp.top - (w.free + sp.R - FLAT_DROP * c.parts.flat[i]!);
+    _bottom[b] = P[0] + rx * w.lx + ux * down - fx * w.lz; _bottom[b + 1] = P[1] + ry * w.lx + uy * down - fy * w.lz; _bottom[b + 2] = P[2] + rz * w.lx + uz * down - fz * w.lz;
+  }
+  let deep = 0;
+  for (let i = 0; i < 2; i++) {
+    const j = Math.sign(wh[2]!.lx) === Math.sign(wh[i]!.lx) ? 2 : 3, wf = wh[i]!, wr = wh[j]!, f = 3 * i, r = 3 * j;
+    for (let k = 0; k < SKIRT_READS; k++) {
+      // along the line from the front wheel's bottom (at its lz) to the back one's, the body's z growing backwards
+      const z = fan.skirt * (k / (SKIRT_READS - 1) - 0.5), t = (z - wf.lz) / (wr.lz - wf.lz);
+      const x = _bottom[f]! + t * (_bottom[r]! - _bottom[f]!), y = _bottom[f + 1]! + t * (_bottom[r + 1]! - _bottom[f + 1]!), zz = _bottom[f + 2]! + t * (_bottom[r + 2]! - _bottom[f + 2]!);
+      const felt = feltAt(c, x, zz, t < 0.5 ? wf.hint : wr.hint, 0), below = felt === felt ? Math.min(SKIRT_OPEN - fan.gap, Math.max(0, y - felt)) : SKIRT_OPEN - fan.gap;
+      deep += k === 0 || k === SKIRT_READS - 1 ? below / 2 : below;
+    }
+  }
+  return 1 + deep / (2 * (SKIRT_READS - 1) * fan.gap);
+}
 /** Where the fans of a fan car aim to turn at their setting, as a share of their full speed (vehicle.ts: fanSpinOf). */
 function fanAim(c: Car): number {
   const fan = c.spec.fan!, rho = c.env.airDensity, full = fanPress(fan, rho);
@@ -444,7 +493,8 @@ export function carryCar(from: Car, to: Car, keep: Kept): void {
   to.q = [...from.q]; to.vel = [...from.vel]; to.w = [...from.w]; to.right = [...from.right]; to.up = [...from.up]; to.fwd = [...from.fwd];
   if (b.hull.length === a.hull.length) to.hullHint = [...from.hullHint];
   to.steer = from.steer; to.steerAngle = from.steerAngle; to.throttle = from.throttle; to.brake = from.brake; to.handbrake = from.handbrake; to.aid = from.aid;
-  to.airDown = from.airDown; to.wingDown = from.wingDown; to.floorDown = from.floorDown; to.fanDown = from.fanDown; to.airDrag = from.airDrag; to.absOn = from.absOn; to.tcOn = from.tcOn;
+  to.airDown = from.airDown; to.wingDown = from.wingDown; to.floorDown = from.floorDown; to.fanDown = from.fanDown; to.airDrag = from.airDrag;
+  to.fanLeak = from.fanLeak; to.fanGauge = from.fanGauge; to.absOn = from.absOn; to.tcOn = from.tcOn;
   to.s = from.s; to.d = from.d; to.hint = from.hint; to.zone = from.zone; to.speed = from.speed; to.speedF = from.speedF; to.slide = from.slide; to.spin = from.spin;
   to.air = from.air; to.onGround = from.onGround; to.bodyOnGround = from.bodyOnGround; to.bodyInSnow = from.bodyInSnow;
   to.hold = from.hold; to.lagT = from.lagT; to.boost = a.powertrain === 'combustion' && b.powertrain === 'combustion' ? from.boost : 0;
@@ -1093,10 +1143,11 @@ function carSub(c: Car, dt: number, opt: Options): void {
       c.floorDown = press; c.airDrag += kf * speed;
     }
   }
-  // a fan car's fans: they press the car down at its centre of mass whatever its speed, by the share of its wheels on
-  // the ground, and draw on the battery while it has charge (vehicle.ts: Fan)
+  // a fan car's fans: they press the car down at its centre of mass whatever its speed, as much as its skirts seal
+  // (skirtLeak, vehicle.ts: fanSealed), and draw on the battery while it has charge (vehicle.ts: Fan)
   // at the speed they turn, which comes to their setting's (FAN_SPOOL); they draw nothing as they slow, and stop with
-  // no charge. What the car's gravity and the fans make of it is made again as they change (fanTrim).
+  // no charge. What the car's gravity and the fans make of it is made again as their speed changes (fanTrim), by what
+  // they press with over level ground: the speeds the car goes by do not follow every bump under the skirts.
   c.fanDown = 0;
   if (sp.fan) {
     const aim = c.charge > 0 ? fanAim(c) : 0;
@@ -1105,18 +1156,20 @@ function carSub(c: Car, dt: number, opt: Options): void {
     else if (c.fanSpin !== aim) c.fanSpin = Math.abs(aim - c.fanSpin) < 1e-6 ? aim : c.fanSpin + (aim - c.fanSpin) * Math.min(1, dt / FAN_SPOOL);
     const now = fanNow(c);
     if (now !== c.fanPress) { c.fanPress = now; fanTrim(c, now); }
+    const leak = now > 0 ? skirtLeak(c, rx, ry, rz, ux, uy, uz, fx, fy, fz) : 1, press = fanSealed(sp.fan, env.airDensity, now, leak);
+    c.fanLeak = leak;
     if (c.charge > 0) {
-      const press = now * c.onGround / 4;
       Fx -= ux * press; Fy -= uy * press; Fz -= uz * press;
-      if (c.fanSpin <= aim) c.charge -= fanPower(sp.fan, env.airDensity, now) * dt;
+      if (c.fanSpin <= aim) c.charge -= fanDraw(sp.fan, env.airDensity, press, leak) * dt;
       c.fanDown = press;
     }
-    // the air they move (vehicle.ts: fanFlow) comes in under the skirts from the air at rest and leaves the ducts
-    // behind at the jet's speed: the car gives it its own speed less the jet's along its line, a drag of the air taken
-    // in and a push of the jet, at the centre of mass, while the fans turn
-    const flow = fanFlow(sp.fan, env.airDensity, c.fanSpin);
+    c.fanGauge += (c.fanDown - c.fanGauge) * Math.min(1, dt / FAN_GAUGE);
+    // the air they move (vehicle.ts: fanFlowAt) comes in under the skirts from the air at rest and leaves the ducts
+    // behind at the jet's speed, its volume over their area: the car gives it its own speed less the jet's along its
+    // line, a drag of the air taken in and a push of the jet, at the centre of mass, while the fans turn
+    const flow = fanFlowAt(sp.fan, env.airDensity, press, leak);
     if (flow > 0) {
-      const push = flow * fanJet(sp.fan, c.fanSpin);
+      const push = flow * flow / (env.airDensity * sp.fan.ducts);
       Fx += fx * push - flow * V[0]; Fy += fy * push - flow * V[1]; Fz += fz * push - flow * V[2];
       if (speed > 0) c.airDrag += flow * speed - push * (V[0] * fx + V[1] * fy + V[2] * fz) / speed;
     }

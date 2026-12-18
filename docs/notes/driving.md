@@ -209,9 +209,9 @@ weight and the fans' force, each axle its share, the car at its ride height wher
 where they press less, and the energy drawn beside the electric car's, to 1%; nothing pressed in the air; the pace
 through a long corner to √(μ 0.86 (g + F / m) / κ) on Earth and under the Moon's dome, and the electric car's pace on
 the Moon; and the speed scale, the lock and the brakes' release by g + F / m on Earth, Titan, Mars and the Moon. With
-the fans pressing in the air, a pace that knows them not, or the speed scale by g alone, a test failed. Not done: the
-skirts do not leak more over rough ground. Since 2026-12-15 the fans are heard, have a button and a force in the setup
-(below).
+the fans pressing in the air, a pace that knows them not, or the speed scale by g alone, a test failed. Until
+2026-12-18 the skirts did not leak more over rough ground, and the fans pressed by the share of the wheels on the
+ground (see The skirts, below). Since 2026-12-15 the fans are heard, have a button and a force in the setup (below).
 
 ### The fan car's mass (2026-12-17)
 
@@ -361,6 +361,77 @@ the flow and the jet to the leak written out again; the force, two fan cars flyi
 drag of their own, the one sealed (no gap), to m Δv = ṁ (v − v_jet) t within 1% on Earth, under the Moon's dome and on
 Titan; and the pace's braking to its sum, the fans' term written out. With the jet left out of the force, or the term
 out of the pace, a test failed. The dust that the air carries out of the ducts is in `picture-and-sound.md` (Conditions).
+
+### The skirts (2026-12-18)
+
+As the user asked ("for fan cars, can we simulate the decrease suction force if underside of car leaves the track?"):
+the fans press with less where the skirts leave the ground, in place of the share of the wheels on the ground.
+
+Looked up (a web search, read in its summary on 2026-12-18): the Chaparral 2J's Lexan side skirts hung from levers and
+were tied to its suspension by Bowden cables, to hold about an inch off the ground whatever the car did (its Wikipedia
+page, the Revs Institute, supercars.net); on the Brabham BT46B a bump could break the skirts' seal and take the
+downforce away at once, and its drivers had a gauge of the suction (Hackaday, F1 Racing).
+
+**Where the skirts are** (`skirtLeak`, physics.ts). Linked to the wheels as the 2J's: each side's skirt is straight,
+along the line through the bottoms of that side's two wheels, where they meet the ground or, off it, at the end of
+their travel; 3.5 m long (the leak's 7 m), centred on the centre of mass, at the wheels' track (chosen); its gap of
+5 mm held over that line. Where the ground as the wheels feel it (`feltAt`, with its bumps) stands above the line the
+skirt rides over it and seals; where it falls below, the air comes in through the gap and that depth. So a wheel off
+the ground lifts its end of the skirt, a hollow under the car, the ground falling away past a crest and a jump open
+it, and the bumps of rough ground leak. The body moving on its springs does not, as with the 2J's linkage. Read at 9
+points along each side (chosen: three or so to each of the felt ground's bumps, some 1.25 m across) and summed as a
+trapezoid: the leak as a share r of the leak over level ground, exactly 1 where the ground is nowhere below the lines.
+On its side or its roof (the car's up less than 0.25 up, where the wheels meet no ground) and where there is no ground,
+a gap of 10 m (chosen).
+
+**What the fans press with** (`fanSealed`, vehicle.ts), the less of two:
+
+- The fans' curve at their speed: a fan makes less pressure as it moves more air, here Δp = Δp₀ (1 − (Q / Q₀)²) (a
+  parabola, chosen), with the leak's Q = A √(2 Δp / ρ): Δp = Δp₀ / (1 + (A / A_free)²), whatever the fan's speed and
+  the air, where A_free = ducts φ / √ψ, ψ = 0.5 the pressure coefficient of `FAN_RPM` and φ = 0.4 the flow coefficient
+  into the open (chosen: an axial fan's at the end of its curve), 0.25 m², a gap of 59 mm. Drawn through the pressure
+  over level ground, so that the fans press there as before.
+- Their power: Q (Δp + ½ ρ v_jet²), the jet's energy too (the advisor's point: the curve alone would have the fans blow
+  more than their 25 kW into the open), at most what it is at full power over level ground. On Earth at all of their
+  force they are held by their power over level ground already, so any leak costs them pressure: Δp as r^−⅔ while the
+  jet's energy is small (a gap of 10 mm, 63%; 20 mm, 40%), then as 1 / r². High in the air they press with 0.3 N and
+  blow 20 kg/s out of the ducts at 38 m/s, all of their power.
+
+The power they draw is the leak's (`fanDraw`), and the air they move goes through the leak (`fanFlowAt`), so the air
+taken in under the skirts drags the car and the jet pushes it by that air. What the speeds the car goes by take from
+the fans (`fanTrim`: the speed scale, the lock, the brakes' release, its ride height) and the pace stay with what the
+fans press with over level ground, so they do not follow every bump.
+
+**Seen.** The HUD's "Fans · Max · 19.6 kN" shows a gauge of the pressure under the floor (`fanGauge`), as the BT46B's
+drivers had: what the fans press with, behind it by 0.25 s (chosen, so that the figure can be read over rough ground).
+The testing mode's Fans line shows what they press with in the step and "skirts leak ×1.8" while they leak.
+
+**Measured** with `tools/drive.ts`, the fan car, the autopilot at 0.9 and the driver with keys at 0.85 (`--trace` for
+the force), on Earth: the fans press with 87% of their force on NORTH CUT (gravel; the median 88%, a tenth of the time
+under 75%), 90% on FROST LINE and COL DESCENT (tarmac; the median 94%) and on CRATER RING under its dome, at the least
+13% of it; before, by the share of the wheels on the ground, 99% to 100%. The car was never off the ground on all
+four wheels in those runs: what it loses is the ground falling below the skirts, over bumps, through dips and past
+crests, more than a wheel off it. Its times: on Earth 0.13% slower (the median of the stages, both drivers; at most
+1.2%, the autopilot on CRATER RING), on Titan and LHS 1140 b 0.1%, on Mars and the Moon the same (the median; there the
+fans are not held by their power, and the curve is flat near the gap of level ground); no reset more (on Mars the
+driver with keys had one before and none after). The drivers go
+by the pace, which they do not reach the grip of: a driver at the grip's limit loses more. The fan car's step costs
+some 20% to 30% more in Node (18 reads of the ground).
+
+`test/fan.test.ts` holds: what the fans press with where the skirts leak, against the curve and the power solved by
+halving, on Earth at all and half of their force, on Mars and on Titan, from 1.2 to 2000 times the leak, and at the
+leak `free` half; never more than their power, all of it where it holds them; the air through the leak; lifted off
+the pad, the skirts at the wheels' bottoms at the end of their travel, front and back, and the force; on rough ground,
+the leak as the line through the wheels' contacts and the bumps under it say, written out again; the body pressed down
+and rolled on its springs with the leak 1 and all of the force; high in the air next to nothing; the gauge's lag; and
+the drag of the air in flight with the air the fans move into the open. A skirt read off its centre, a wheel's bottom
+by its compression, the curve not through the level ground's pressure, the power without the jet's energy or as
+r^−⅓, a gauge of the force over level ground, a force not sealed, no leak, and a skirt that leaks where the ground
+stands above it each failed a test.
+
+Not done: a skirt that bends to the ground (rubber or brushes), and so keeps its seal over small bumps; the skirts'
+front and back; the pressure under the floor as a chamber that takes time to fill; the force where the floor leaks,
+at the centre of mass still; the fans' sound as they unload; the drivers and the pace knowing the leak.
 
 ## Damage by part
 
