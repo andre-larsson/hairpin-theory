@@ -6,7 +6,7 @@
 
 import type { AidRow } from '../game/assists.ts';
 import { splitShares, type Note, type Road } from '../sim/stage.ts';
-import type { Car, Options, Seen } from '../sim/physics.ts';
+import { hurtParts, type Car, type Options, type Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
 import type { KeyHint, LiveRow, Preview } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
@@ -160,15 +160,22 @@ export function lampsOf(car: Pick<Car, 'absOn' | 'tcOn'>, opt: Pick<Options, 'ai
 export interface Wreck { body: number; tyres: number[]; dampers: number[]; radiator: number; gearbox: number; steering: number; toe: number[] }
 const BENT = 3 * Math.PI / 180;
 export function wreckOf(car: Pick<Car, 'damage' | 'pull' | 'parts'>): Wreck | null {
-  if (!car.damage) return null;
+  if (!car.damage && !car.pull && !hurtParts(car.parts)) return null;      // a service can mend the body and leave the rest
   const p = car.parts;
   return {
     body: share(car.damage), tyres: p.flat.map(f => f ? 1 : 0), dampers: p.damper.map(share), radiator: share(p.radiator),
     gearbox: p.lost ? 1 : share(p.gearbox), steering: share(Math.abs(car.pull) / BENT), toe: p.rearToe.map(t => share(Math.abs(t) / BENT)),
   };
 }
-/** How a part looks by how broken it is: whole, hurt, or broken (from a third: as the damage's words name a damper). */
-export const wreckTone = (x: number): '' | 'hurt' | 'broken' => x <= 0 ? '' : x < 0.3 ? 'hurt' : 'broken';
+/** How a part is tinted by how broken it is, `x` of 1: of amber over its whole colour, then of red over that. The
+ *  amber grows with x to all of it at WRECK_AMBER, and the red from there to all of it at WRECK_HOT, so that a part
+ *  hurt a little is barely tinted (2% of the body, a fifteenth of the amber) and one that is broken as the damage's
+ *  words name a damper (a third) is amber; red is kept for what is nearly gone, as a flat tyre is. Both chosen. Until
+ *  2026-12-18 any hurt at all was the whole amber, so that 2% of the body looked as bad as 29%. */
+export const WRECK_AMBER = 0.3, WRECK_HOT = 0.8;
+export function wreckTint(x: number): { amber: number; hot: number } {
+  return { amber: share(x / WRECK_AMBER), hot: share((x - WRECK_AMBER) / (WRECK_HOT - WRECK_AMBER)) };
+}
 
 /** How long "go" stays up after GO, s. Chosen. */
 const GO_SHOWN = 0.9;

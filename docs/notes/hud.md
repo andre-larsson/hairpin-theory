@@ -38,11 +38,16 @@ warning, cold for what is too cold to give all it can.
   let go of a locking wheel or held the drive back in any of its substeps (it does not read them, so the reference
   holds). A lamp stays lit for 250 ms after its aid last acted (chosen), as an aid acts in bursts of a few ticks.
   None in a replay.
-- Right of the dial, once there is any damage: the car from above in lines (`wreckOf`), its nose up: the body, the
-  four tyres (red when flat) and dampers, the radiator, the gearbox (red once a gear is gone), the steering across the
-  front axle and the arms at the back, by their angle (full at 3°, chosen). Each part is frost while whole, amber while
-  hurt and red from 0.3 broken (as the damage's words name a damper). On the wide picture the damage's words stay in
-  the car's state as well.
+- Right of the dial, once anything on the car is hurt (the body, the steering or a part: a service can mend the body
+  and leave the rest): the car from above in lines (`wreckOf`), its nose up: the body, the four tyres (red when flat)
+  and dampers, the radiator, the gearbox (red once a gear is gone), the steering across the front axle and the arms at
+  the back, by their angle (full at 3°, chosen). Each part is tinted by how broken it is, x of 1 (`wreckTint`, both
+  numbers chosen): its whole colour, frost, mixed toward amber by x / 0.3 and that toward red by (x − 0.3) / 0.5, so
+  2% of the body is a fifteenth of the amber and barely shows, a third is amber, and red is kept for what is nearly
+  gone (0.8 and more, a flat tyre, a lost gear). Until 2026-12-18 any hurt was the whole amber and 0.3 and more red, so
+  that the user saw 2% of the body as plainly as 29% ("2% body damage results in very visible yellow/orange color").
+  The damage's words likewise name the parts that are still broken after the body is mended. On the wide picture the
+  damage's words stay in the car's state as well.
 - Bottom left, each only while it matters (`statusOf`): the tyres while cold (blue) or too hot, a brake that fades, a
   motor that is held back, the battery always in the electric car (it runs down as fuel does), and the damage once
   there is any. The brakes' and the motors' heat in between are no longer shown.
@@ -146,7 +151,9 @@ north-cut, with the revs, the boost and the lamps' flags held for the picture (a
 going): the four-wheel-drive car at 7,200 rpm with 0.62 of boost, the anti-lock lit and the traction control dim, a
 flat front right, a bent steering arm, a hurt radiator and two dampers; the electric car at 9,800 rpm with the
 traction control lit, no boost and no redline. The car from above is hidden until there is damage (at first it showed
-on a whole car). Also seen: paused (the message above the dial), the aids' panel at 390×844 (top left), the cockpit
+on a whole car). The tint, on 2026-12-18 (`tools/shot.mjs` with `hairpin.car()` set): at 2% of the body the outline
+is frost to the eye; at 30% with a front damper at 0.3 the body is amber; at 100% with a flat front right tyre and the
+radiator at 0.5 the body and the tyre are red and the radiator between the two. Also seen: paused (the message above the dial), the aids' panel at 390×844 (top left), the cockpit
 (the dial over the steering wheel, beside the car's own dials) and the bonnet. Not seen: the lamps and the boost
 moving in a race, a gamepad's driver, a real graphics card. The smoke's step for the gamepad's trigger missed its
 budget with the dial: at headless Chrome's frame or so a second the countdown took 57 s of its 60. No cost of the

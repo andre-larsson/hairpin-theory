@@ -10,7 +10,7 @@ import { generateStage } from '../src/sim/world.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { makeCar } from '../src/sim/physics.ts';
 import { autopilot } from './support.ts';
-import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, wreckOf, wreckTone } from '../src/ui/hud.ts';
+import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, wreckOf, wreckTint } from '../src/ui/hud.ts';
 import { stripAt } from '../src/game/route.ts';
 import { createRecording, createReplay, record } from '../src/game/replay.ts';
 
@@ -177,7 +177,20 @@ test('the car from above: none while whole; a flat tyre broken, a bent arm by it
   assert.deepEqual(w.tyres, [0, 0, 0, 1]); assert.equal(w.body, 0.2); assert.equal(w.dampers[0], 0.4);
   assert.ok(Math.abs(w.steering - 0.5) < 1e-12); assert.deepEqual(w.toe, [1, 0]); assert.equal(w.gearbox, 0);
   car.parts.lost = 0b100; assert.equal(wreckOf(car)!.gearbox, 1);
-  assert.deepEqual([0, 0.1, 0.3, 1].map(wreckTone), ['', 'hurt', 'broken', 'broken']);
+  // a service that mends the body and leaves the radiator: the car from above stays, with the body whole
+  car.damage = 0; car.pull = 0; car.parts = { ...car.parts, radiator: 0.4 };
+  assert.equal(wreckOf(car)!.body, 0); assert.equal(wreckOf(car)!.radiator, 0.4);
+});
+
+test('the car from above is tinted by how broken a part is: barely at 2%, amber at a third, red when it is gone', () => {
+  // amber over the whole colour by x / 0.3, and red over that by (x - 0.3) / 0.5, each at most all of it
+  const law = (x: number): { amber: number; hot: number } => ({ amber: Math.min(1, Math.max(0, x / 0.3)), hot: Math.min(1, Math.max(0, (x - 0.3) / 0.5)) });
+  for (const x of [0, 0.02, 0.1, 0.29, 0.3, 0.55, 0.8, 1]) {
+    const t = wreckTint(x), l = law(x);
+    assert.ok(Math.abs(t.amber - l.amber) < 1e-12 && Math.abs(t.hot - l.hot) < 1e-12, `${x}: ${JSON.stringify(t)}`);
+  }
+  assert.ok(wreckTint(0.02).amber < 0.07 && wreckTint(0.02).hot === 0);      // 2% of the body: a fifteenth of the amber
+  assert.deepEqual(wreckTint(1), { amber: 1, hot: 1 });      // a flat tyre
 });
 
 test('at the finish the place among the rivals, and none where there are none (practice)', () => {

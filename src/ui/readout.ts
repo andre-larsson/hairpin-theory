@@ -5,7 +5,7 @@ import type { Environment } from '../sim/environment.ts';
 import type { KeyHint } from '../game/menu.ts';
 import { STRIP_BOX, type Point, type Strip } from '../game/route.ts';
 import { createPreviewRows } from './preview.ts';
-import { degrees, wreckTone, type Hud, type Lamps, type Live, type PortalSign, type Revs, type StatusLine, type Wreck } from './hud.ts';
+import { degrees, wreckTint, type Hud, type Lamps, type Live, type PortalSign, type Revs, type StatusLine, type Wreck } from './hud.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
@@ -228,7 +228,7 @@ function createDial(el: HTMLElement): { show(revs: Revs, lamps: Lamps): void } {
 
 /** The car from above in lines, in a box of 60 by 100, its nose up: the body, the wheels with their tyres and dampers,
  *  the radiator at the front, the gearbox in the middle, the steering across the front axle and the arms at the back,
- *  each part in the tone of how broken it is. Up only once anything is. */
+ *  each part tinted by how broken it is. Up only once anything is. */
 function createWreck(el: HTMLElement): { show(w: Wreck | null): void } {
   const map = svg('svg', 'car', { viewBox: '0 0 60 100', 'aria-hidden': 'true' });
   const body = svg('rect', 'part', { x: 14, y: 8, width: 32, height: 84, rx: 7 });
@@ -240,10 +240,17 @@ function createWreck(el: HTMLElement): { show(w: Wreck | null): void } {
   map.append(body, radiator, gearbox, steering, toeL, toeR, ...tyres, ...dampers);
   el.append(map); el.hidden = true;
   let drawn = '';
-  const tone = (x: SVGElement, v: number): void => { x.setAttribute('class', x.getAttribute('class')!.replace(/ (hurt|broken)$/, '') + (wreckTone(v) ? ' ' + wreckTone(v) : '')); };
+  // each part's line (and a tyre's fill) mixed from its whole colour toward amber and then red (hud.ts: wreckTint)
+  const tone = (x: SVGElement, v: number): void => {
+    const { amber, hot } = wreckTint(v), mix = (whole: string): string =>
+      `color-mix(in oklab, color-mix(in oklab, ${whole}, var(--amber) ${(amber * 100).toFixed(1)}%), var(--hot) ${(hot * 100).toFixed(1)}%)`;
+    x.style.stroke = mix('color-mix(in srgb, var(--frost) 55%, transparent)');
+    if (x.classList.contains('tyre')) x.style.fill = mix('color-mix(in srgb, var(--frost) 25%, transparent)');
+  };
   return {
     show(w) {
-      const key = w ? JSON.stringify(w, (_, v: unknown) => typeof v === 'number' ? wreckTone(v) : v) : '';
+      // drawn again when a part's share moves by a hundredth
+      const key = w ? JSON.stringify(w, (_, v: unknown) => typeof v === 'number' ? Math.round(v * 100) : v) : '';
       if (key === drawn) return;
       drawn = key; el.hidden = !w;
       if (!w) return;

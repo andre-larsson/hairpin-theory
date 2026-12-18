@@ -638,8 +638,8 @@ function tyreOn(sp: Vehicle, st: Stage, wet: readonly (number | undefined)[]): T
 const roadGrip = (c: Car): TyreGrip => { const ch = c.st.parts?.change; return ch && c.s >= ch.s ? c.tyre.grip[3]! : c.tyre.grip[0]; };
 export function steerLock(c: Car, v: number): number { const sp = c.spec; return Math.min(sp.maxLock, Math.atan((sp.a + sp.b) * c.lockAcc / Math.max(v * v, 1)) + LOCK_SLIP * Math.atan(roadGrip(c).tanAp)); }
 
-/** Whether any part is not as new. */
-function hurtParts(p: Parts): boolean {
+/** Whether any part is not as new (the tyres' tread aside, which wears as they are driven). */
+export function hurtParts(p: Parts): boolean {
   return p.radiator !== 0 || p.coolant !== 1 || p.gearbox !== 0 || p.lost !== 0 || p.flat.some(x => x !== 0) || p.damper.some(x => x !== 0) || p.rearToe.some(x => x !== 0);
 }
 

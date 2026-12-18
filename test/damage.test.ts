@@ -165,6 +165,9 @@ test('the readout names what is broken', () => {
   assert.equal(damageText(c), '');
   c.damage = 0.234; c.pull = 0.01; c.parts.flat[1] = 1; c.parts.lost = 0b11000; c.parts.radiator = 0.5; c.parts.coolant = 0.3; c.parts.damper[2] = 0.5; c.parts.rearToe[1] = 0.02;
   assert.equal(damageText(c), 'body 23% · flat FR · 4th, 5th gone · steering · arm RR · radiator · hot · damper RL');
+  // a service that mends the bodywork and the steering and leaves the rest: the rest is still named
+  c.damage = 0; c.pull = 0;
+  assert.equal(damageText(c), 'flat FR · 4th, 5th gone · arm RR · radiator · hot · damper RL');
 });
 
 test('damage at Gentle (AY of docs/PLAN.md): a hit hurts the car as one at half its speed, by the same closed form; Realistic is all of it', () => {
