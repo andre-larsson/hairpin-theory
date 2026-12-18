@@ -798,8 +798,8 @@ once. maybe have mismatched tracks in separate category". Before it the Stage sc
 at 1280×720 scrolled and cut the last one off.
 
 **Two levels** (`stageLines`, `shelfLines`, `stageItems` in `menu.ts`). The Stage screen has the shelves as tiles:
-"Made for Earth" (or the Moon, and so on: the stages laid for the world chosen, `ownCourses` in `choice.ts`), wide and
-first; then "Under a dome", "Other worlds" (the stages laid for the other worlds, which run here), "Own stage" (made by
+"Earth" (or Moon, and so on: the stages laid for the world chosen, `ownCourses` in `choice.ts`), wide and
+first; then "Dome", "Other worlds" (the stages laid for the other worlds, which run here), "Own stage" (made by
 you) and "Test tracks". Each says how many it holds, its names where the tile is wide and a short line where it is not
 (a half tile holds about 22 letters beside its route at 1280×720), the stage chosen in its corner, and the route of
 that stage or of its first; the shelf of what is chosen is lime. Its card lists the shelf's stages with the one chosen
@@ -810,7 +810,10 @@ the Stage screen was: Direction and Length over its stages (on the test tracks D
 line as the keys go over them; your own stage has its Direction on its own screen), moving chooses, Enter
 keeps the stage and goes back to what is driven, Esc puts back what was chosen and goes back to the shelves. Its
 title is the shelf's name and the line under it says what it holds. Each stage's tile has its best time with this car
-in its corner; on Other worlds each says the world it is made for. Tabs on one screen were weighed against two levels
+in its corner; on Other worlds each says the world it is made for ("Mars" over NANEDI CANYON). The shelves were
+first named "Made for Earth" and "Under a dome"; since 2026-12-18 the world's name alone and "Dome", as the user asked
+("rename Made for [World] to just [World] or Native Track/s. [Under a Dome] -> [Dome]"): the world's name as the World
+row says it, beside "Other worlds", and the line under the title says what the shelf holds. Tabs on one screen were weighed against two levels
 and not taken: ← → move between tiles there, and a tab row would take them over. The advisor (gpt-6.3-astra) agreed.
 
 **Made for.** `StageDef.world` names the world a course is laid for: Earth's six have `'earth'` since 2026-12-18 (the
@@ -855,7 +858,7 @@ every stage and the test tracks), and not where the shelf has one; Next stage af
 5 × 4 × 15; the chart's paths; the World row), `choice.test.ts` (`onWorld`, `ownCourses`, a course on a landform on
 another world, the recommendation). Planted errors: the chart following the keys and not its first choice, no following,
 the domes on the shelf of this world's, and the recommendation for a laid road on any world each fail a test. **Seen** in headless Chrome at 1280×720 (`tools/shot.mjs`): the shelves on
-Earth and on the Moon, Made for Earth, Other worlds on Earth and on the Moon, the hub on the Moon after → from Earth
+Earth and on the Moon, Earth's shelf, Other worlds on Earth and on the Moon, the hub on the Moon after → from Earth
 (CRATER RIM, "Made for: The Moon"), the test tracks' shelf; at 390×844 the shelves and the test tracks' shelf, a
 tile's corner (the stage chosen, a best time) under its lines as on the home. The advisor found, before it was seen,
 that the test tracks' one small row stood beside a tile the keys did not go to, that Direction was gone for the test

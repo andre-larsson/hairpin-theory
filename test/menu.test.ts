@@ -212,14 +212,14 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(v.id, 'stage'); assert.ok(v.tiles);
   assert.deepEqual(v.rows.map(r => r.id), ['shelf:here', 'shelf:dome', 'shelf:away', 'own', 'shelf:test']);
   assert.deepEqual(v.rows.map(r => r.size), ['wide', 'tile', 'tile', 'tile', 'tile']);
-  assert.deepEqual(v.rows.map(r => r.value), ['Made for the Moon', 'Under a dome', 'Other worlds', 'Own stage', 'Test tracks']);
+  assert.deepEqual(v.rows.map(r => r.value), ['Moon', 'Dome', 'Other worlds', 'Own stage', 'Test tracks']);
   assert.deepEqual(v.rows.map(r => r.label), ['1 stage', `${DOME_STAGES.length} stages`, `${earths.length + others.length} stages`, 'Made by you', '3 tracks']);
   assert.equal(v.rows[0]!.detail, 'CRATER RIM'); assert.equal(v.rows[2]!.detail, 'From 4 worlds');
   assert.equal(focused(s).id, 'shelf:away', 'the keys are on the shelf of what is chosen'); assert.ok(focused(s).current); assert.equal(focused(s).tag, 'NORTH CUT');
   assert.deepEqual(v.rows.filter(r => r.current).map(r => r.id), ['shelf:away']);
   // its card lists its stages, each with the world it is made for, and marks the one chosen
   assert.equal(v.card.title, 'Other worlds'); assert.deepEqual(v.card.table.filter(t => t.mark).map(t => t.cells[0]), ['NORTH CUT']);
-  assert.deepEqual(v.card.table.map(t => t.cells[1]), [...earths.map(() => 'Made for Earth'), 'Made for Mars', 'Made for Titan', 'Made for LHS 1140 b']);
+  assert.deepEqual(v.card.table.map(t => t.cells[1]), [...earths.map(() => 'Earth'), 'Mars', 'Titan', 'LHS 1140 b']);
   // the keys move over the shelves and choose nothing; Esc goes back with the choice as it was
   const moved = keys(s, ['up', 'down', 'right', 'down']).s;
   assert.equal(focused(moved).id, 'shelf:test'); assert.ok(sameChoice(moved.choice, s.choice));
@@ -229,7 +229,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   const away = screen(s);
   assert.equal(away.id, 'shelf'); assert.equal(away.title, 'Other worlds'); assert.match(away.sub, /^Laid for other worlds/);
   assert.equal(focused(s).id, 'course:north-cut'); assert.ok(focused(s).current);
-  assert.deepEqual(away.rows.filter(r => r.size === 'tile').map(r => r.label), [...earths.map(() => 'Made for Earth'), 'Made for Mars', 'Made for Titan', 'Made for LHS 1140 b']);
+  assert.deepEqual(away.rows.filter(r => r.size === 'tile').map(r => r.label), [...earths.map(() => 'Earth'), 'Mars', 'Titan', 'LHS 1140 b']);
   assert.match(away.card.note, /^Laid for Earth\. Those laid for the Moon have corners 3\.2 times as wide: this one is tight here\.$/);
   assert.deepEqual(away.card.facts[0], { label: 'Made for', value: 'Earth' });
   // (the tiles stand two by two: down from the first is the third)
@@ -243,7 +243,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.equal(keys(kept, ['back']).s.screen, 'home', 'past the shelves, which were left');
   // a shelf opened that does not hold the stage chosen: on its first, chosen; Esc puts back what was
   const own = keys(hub, ['enter', 'up', 'enter']).s;
-  assert.equal(screen(own).title, 'Made for the Moon'); assert.equal(focused(own).id, 'land:crater-rim'); assert.equal(resolve(own.choice).def.id, 'crater-rim');
+  assert.equal(screen(own).title, 'Moon'); assert.equal(focused(own).id, 'land:crater-rim'); assert.equal(resolve(own.choice).def.id, 'crater-rim');
   assert.equal(focused(own).label, '', 'a stage made for this world says nothing of it on its tile');
   assert.equal(screen(own).card.note, '');
   assert.equal(resolve(keys(own, ['back']).s.choice).def.id, 'north-cut');
@@ -263,7 +263,7 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.match(screen(sprint).footer, /NORTH CUT SPRINT · 2\.2 km/);
   assert.equal(keys(sprint, ['back']).s.choice.short, false);
   const domes = keys(hub, ['enter', 'up', 'down', 'enter']).s;
-  assert.equal(screen(domes).title, 'Under a dome'); assert.deepEqual(screen(domes).rows.filter(r => r.size === 'tile').map(r => r.value), DOME_STAGES.map(d => d.name));
+  assert.equal(screen(domes).title, 'Dome'); assert.deepEqual(screen(domes).rows.filter(r => r.size === 'tile').map(r => r.value), DOME_STAGES.map(d => d.name));
   assert.match(screen(domes).card.note, /^Short courses wound to fit under a dome/); assert.deepEqual(screen(domes).card.facts[0], { label: 'Made for', value: 'A dome, on any world' });
   // the test tracks, on the ground that the row over them steps through
   const tests = keys(hub, ['enter', 'down', 'enter']).s;
@@ -1137,7 +1137,7 @@ test('the pointer: coming to a row moves the keys there and no more; a click is 
   assert.equal(car.screen, 'car'); assert.equal(car.choice.car, VEHICLES[1]!.id); assert.equal(screen(car).confirm, `Choose ${VEHICLES[1]!.name}`); assert.equal(clickMenu(car, 1, 0, idle, true).state.screen, 'hub');
   // (the shelves are not: a tap on one opens it)
   const shelves = keys(to(home, 'stage'), ['enter']).s, dome = clickMenu(shelves, 1, 0, idle, true).state;
-  assert.equal(screen(shelves).confirm, ''); assert.equal(dome.screen, 'shelf'); assert.equal(screen(dome).title, 'Under a dome');
+  assert.equal(screen(shelves).confirm, ''); assert.equal(dome.screen, 'shelf'); assert.equal(screen(dome).title, 'Dome');
   const stages = keys(to(home, 'stage'), ['enter', 'enter']).s, mill = screen(stages).rows.findIndex(r => r.id === 'course:mill-race'), tapped = clickMenu(stages, mill, 0, idle, true).state;
   assert.equal(tapped.screen, 'shelf'); assert.equal(resolve(tapped.choice).def.id, 'mill-race'); assert.equal(screen(tapped).confirm, 'Choose MILL RACE');
   assert.equal(clickMenu(stages, 0, 0, idle, true).state.choice.reverse, true, 'a tap on Direction turns it at once'); assert.equal(screen({ ...stages, focus: 'direction' }).confirm, '');

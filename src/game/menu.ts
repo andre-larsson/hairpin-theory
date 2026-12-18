@@ -828,11 +828,12 @@ function customCard(s: MenuState, l: Line): Card {
 
 // Stage.
 
-/** A shelf's name: "Made for the Moon", "Under a dome". */
-const shelfName = (sh: Shelf, home: Environment): string => sh === 'here' ? `Made for ${the(home)}` : SHELF_NAMES[sh];
-const SHELF_NAMES: Record<Exclude<Shelf, 'here'>, string> = { dome: 'Under a dome', away: 'Other worlds', own: 'Your own', test: 'Test tracks' };
-/** The world a course is made for, as a tile's label: "Made for the Moon"; or ''. */
-const madeLabel = (def: StageDef): string => { const w = WORLDS.find(x => x.id === def.world); return w ? `Made for ${the(w)}` : ''; };
+/** A shelf's name: the world's own, as the World row says it ("Moon"), beside "Dome" and "Other worlds" (since
+ *  2026-12-18, as the user asked: "rename Made for [World] to just [World]"; "[Under a Dome] -> [Dome]"). */
+const shelfName = (sh: Shelf, home: Environment): string => sh === 'here' ? home.name : SHELF_NAMES[sh];
+const SHELF_NAMES: Record<Exclude<Shelf, 'here'>, string> = { dome: 'Dome', away: 'Other worlds', own: 'Your own', test: 'Test tracks' };
+/** The world a course is made for, as a tile's label on Other worlds: "Moon"; or ''. */
+const madeLabel = (def: StageDef): string => WORLDS.find(x => x.id === def.world)?.name ?? '';
 /** What is on a shelf, in a line. */
 function shelfAbout(sh: Shelf, home: Environment): string {
   switch (sh) {

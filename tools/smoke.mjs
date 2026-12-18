@@ -340,11 +340,11 @@ try {
     // (since 2026-12-18 on shelves: the Stage screen has them, and Enter on one opens its stages)
     await focusOn('stage'); await keysIn('Enter');
     const shelves = await until('the shelves', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
-    if (shelves.rows.map(r => r.id).join() !== 'shelf:here,shelf:dome,shelf:away,own,shelf:test' || shelves.focus !== 'shelf:here' || row(shelves, 'shelf:here').value !== 'Made for Earth' || row(shelves, 'shelf:here').tag !== 'NORTH CUT')
+    if (shelves.rows.map(r => r.id).join() !== 'shelf:here,shelf:dome,shelf:away,own,shelf:test' || shelves.focus !== 'shelf:here' || row(shelves, 'shelf:here').value !== 'Earth' || row(shelves, 'shelf:here').tag !== 'NORTH CUT')
       problems.push('the shelves of stages are not as they should be: ' + JSON.stringify(shelves));
     await snap('shelves');
     await keysIn('Enter');
-    await until('the stages made for Earth', async () => { const m = await menu(); return m?.id === 'shelf' && m.title === 'Made for Earth' && m; }, 20);
+    await until('the stages made for Earth', async () => { const m = await menu(); return m?.id === 'shelf' && m.title === 'Earth' && m; }, 20);
     await focusOn('length'); await keysIn('Enter');      // over the stages' tiles, small: Enter changes it
     const sprint = await until('Length at Sprint', async () => { const m = await menu(); return m?.rows.find(r => r.id === 'length')?.value === 'Sprint' && m; }, 20);
     if (!/NORTH CUT SPRINT · 2\.2 km/.test(sprint.footer) || !/^2\.2 km/.test(sprint.rows.find(r => r.id === 'course:north-cut').detail)) problems.push('the sprint is not as it should be: ' + JSON.stringify(sprint));
@@ -606,7 +606,7 @@ try {
     const rimShelves = await until('the shelves on the Moon', async () => { const m = await menu(); return m?.id === 'stage' && m; }, 20);
     await keysIn('Enter');
     const rimMenu = await until('the stages made for the Moon', async () => { const m = await menu(); return m?.id === 'shelf' && m; }, 20);
-    if (rimShelves.focus !== 'shelf:here' || row(rimShelves, 'shelf:here').value !== 'Made for the Moon' || rimMenu.focus !== 'land:crater-rim' || !row(rimMenu, 'land:crater-rim')?.current || rimMenu.card.facts[0]?.value !== 'The Moon')
+    if (rimShelves.focus !== 'shelf:here' || row(rimShelves, 'shelf:here').value !== 'Moon' || rimMenu.focus !== 'land:crater-rim' || !row(rimMenu, 'land:crater-rim')?.current || rimMenu.card.facts[0]?.value !== 'The Moon')
       problems.push('the crater rim is not in the menu: ' + JSON.stringify(rimShelves) + JSON.stringify(rimMenu));
     console.log(`land   the stages made for the Moon: on "${row(rimMenu, rimMenu.focus)?.value}" of ${rimMenu.rows.filter(r => r.size === 'tile').length}; ${row(rimShelves, 'shelf:away').label} from other worlds`);
     if (landShot) await picture(landShot);
