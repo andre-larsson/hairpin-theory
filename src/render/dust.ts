@@ -26,7 +26,7 @@
 // puff's grains spread by their own velocities and land as stones do.
 
 import type { Environment } from '../sim/environment.ts';
-import type { Seen } from '../sim/physics.ts';
+import { COOLANT_TIME, coolantShare, type Seen } from '../sim/physics.ts';
 import { groundAt, type Ground, type Stage } from '../sim/stage.ts';
 import { rng, type Vec3 } from '../sim/util.ts';
 import { fanFlow, fanJet } from '../sim/vehicle.ts';
@@ -154,6 +154,8 @@ export interface Dust {
   /** What a fan car's fans have drawn in since their last puff, kg, the time since it, s, and the duct the next puff
    *  comes out of (raiseFanDust). */
   fanRaised: number; fanWait: number; fanNext: number;
+  /** What a hurt engine has let out since its last puff, kg, and the time since it, s (raiseFumes). */
+  fume: number; fumeWait: number;
   next: () => number;
 }
 
@@ -162,10 +164,10 @@ export function createDust(seed = 1): Dust {
     puff: new Float32Array(MAX_PUFFS * 6), wake: new Float32Array(MAX_PUFFS * 3), mass: new Float32Array(MAX_PUFFS), age: new Float32Array(MAX_PUFFS), thrown: new Float32Array(MAX_PUFFS), start: new Float32Array(MAX_PUFFS), puffs: 0,
     stone: new Float32Array(MAX_STONES * 6), stoneAge: new Float32Array(MAX_STONES), stones: 0,
     draw: new Float32Array((MAX_PUFFS + MAX_STONES) * 4), tau: new Float32Array(MAX_PUFFS + MAX_STONES), drawn: 0,
-    raised: new Float64Array(4), moved: new Float64Array(4), fanRaised: 0, fanWait: 0, fanNext: 0, next: rng(seed),
+    raised: new Float64Array(4), moved: new Float64Array(4), fanRaised: 0, fanWait: 0, fanNext: 0, fume: 0, fumeWait: 0, next: rng(seed),
   };
 }
-export function clearDust(d: Dust): void { d.puffs = 0; d.stones = 0; d.drawn = 0; d.raised.fill(0); d.moved.fill(0); d.fanRaised = 0; d.fanWait = 0; d.fanNext = 0; }
+export function clearDust(d: Dust): void { d.puffs = 0; d.stones = 0; d.drawn = 0; d.raised.fill(0); d.moved.fill(0); d.fanRaised = 0; d.fanWait = 0; d.fanNext = 0; d.fume = 0; d.fumeWait = 0; }
 
 /** A puff's size, σ (m), at an age, from `start` across (σ). */
 export function puffSize(a: DustAir, age: number, thrown: number, start = PUFF_SIZE): number {
@@ -251,8 +253,9 @@ export function raiseFanDust(d: Dust, car: Seen, a: DustAir, wet: boolean, dt: n
   d.fanRaised = 0; d.fanNext = (d.fanNext + 1) % FANS.length;
 }
 
-/** Moves the dust and the stones on by dt, lets go of what has faded or landed, and fills `draw` and `tau`. */
-export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number): void {
+/** Moves the dust and the stones on by dt, lets go of what has faded or landed, and fills `draw` and `tau`. `fade`, s:
+ *  a puff's grains go, as steam's droplets evaporate, by e every so many seconds (none if not given). */
+export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number, fade = Infinity): void {
   const u: Vec3 = [0, 0, 0];
   let n = 0;
   for (let k = 0; k < d.puffs; k++) {
@@ -262,6 +265,7 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
       u[0] = d.wake[k * 3]! * w; u[1] = d.wake[k * 3 + 1]! * w + RISE * Math.exp(-age / RISE_TIME); u[2] = d.wake[k * 3 + 2]! * w;
     }
     if (dt > 0) moveGrain(d.puff, o, grain, a, u, dt);
+    if (fade < Infinity && dt > 0) d.mass[k] = d.mass[k]! * Math.exp(-dt / fade);
     const sigma = puffSize(a, age, d.thrown[k]!, d.start[k]!), tau = puffDepth(grain, d.mass[k]!, sigma);
     const landed = !(a.density > 0) && d.puff[o + 4]! < 0 && d.puff[o + 1]! < groundAt(st, d.puff[o]!, d.puff[o + 2]!, -1, _g).h;
     if (age > PUFF_LIFE || tau < FAINT || landed) {
@@ -290,3 +294,53 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
   }
   d.drawn = n;
 }
+
+// ---- steam and smoke from a hurt engine ----
+// What a car shows of a holed radiator (physics.ts: Parts.radiator), for the picture only, as the dust is: a
+// combustion engine's coolant leaks out through it (all of it in COOLANT_TIME s at 1), and as it comes out, hot and
+// under pressure, a share of it boils and its vapour condenses in the air into a white plume. An electric car's
+// coolant is not followed out of it (it cools the motors less), so it lets none out. Once the coolant is so low that
+// the engine is held back (coolantShare under 1), it runs hot and burns its oil: blue-grey smoke, more as the power
+// goes. Both go out of the engine bay, behind the nose and up through the bonnet's gaps, into the car's wake.
+//
+// How much steam: COOLANT_MASS kg of coolant (chosen: 7 litres, a two-litre engine's, from memory), of which FLASH
+// shows as steam. Water that falls from 110 °C to 100 °C boils off c ΔT / L of itself, 4.19 kJ/kg K × 10 K / 2257
+// kJ/kg = 1.9% (worked out, from the textbook figures as remembered), and more of it boils on the hot engine: FLASH is
+// chosen. Fog's droplets (STEAM: 10 µm, chosen), which evaporate as the plume mixes with air that is not saturated:
+// a puff fades by e every STEAM_FADE s (chosen). How much smoke: SMOKE_RATE kg/s with no coolant left (chosen), oil's
+// droplets of 1 µm (SMOKE, chosen). A puff every FUME_PUFF s, starting FUME_SIZE across (σ). All chosen; nothing here
+// was measured.
+export const STEAM: Grain = { d: 10e-6, rho: 1000, albedo: [0.9, 0.91, 0.93] };
+export const SMOKE: Grain = { d: 1e-6, rho: 900, albedo: [0.3, 0.32, 0.36] };
+export const COOLANT_MASS = 7, FLASH = 0.1, STEAM_FADE = 1.2, SMOKE_RATE = 0.003, FUME_PUFF = 0.06, FUME_SIZE = 0.15;
+
+/** The steam that a car lets out, kg/s: while a combustion engine's radiator is holed and it has coolant left. */
+export const steamRate = (car: Pick<Seen, 'spec' | 'parts'>): number =>
+  car.spec.powertrain === 'combustion' && car.parts.radiator > 0 && car.parts.coolant > 0 ? COOLANT_MASS * car.parts.radiator / COOLANT_TIME * FLASH : 0;
+/** The smoke that a car lets out, kg/s: as a combustion engine is held back for want of coolant, to SMOKE_RATE with
+ *  none (coolantShare: power from half the coolant down to half the power with none). */
+export const smokeRate = (car: Pick<Seen, 'spec' | 'parts'>): number =>
+  car.spec.powertrain === 'combustion' ? SMOKE_RATE * (1 - coolantShare(car.parts.coolant)) * 2 : 0;
+
+/** Lets `rate` kg/s out of the car's engine bay into `d`, `back` m behind its nose: a puff every FUME_PUFF s of what
+ *  came out since the last, over the bonnet, into the car's wake. Nothing in no air (no engine burns there). */
+export function raiseFumes(d: Dust, car: Seen, rate: number, back: number, a: DustAir, dt: number): void {
+  if (dt <= 0 || !(a.density > 0)) return;
+  d.fume += rate * dt; d.fumeWait += dt;
+  if (d.fumeWait < FUME_PUFF * (1 - 1e-9)) return;
+  d.fumeWait = Math.min(FUME_PUFF, Math.max(0, d.fumeWait - FUME_PUFF));
+  if (!(d.fume > 0) || d.puffs >= MAX_PUFFS) return;
+  // the nose and the bonnet: the hull's foremost points, and the highest of those
+  let nose = Infinity, top = -Infinity;
+  for (const p of car.spec.hull) nose = Math.min(nose, p[2]);
+  for (const p of car.spec.hull) if (p[2] < nose + 0.3) top = Math.max(top, p[1]);
+  const P = car.pos, R = car.right, U = car.up, F = car.fwd, V = car.vel, r = d.next, k = d.puffs++, o = k * 6, x = (r() - 0.5) * 0.6;
+  for (let c = 0; c < 3; c++) {
+    d.puff[o + c] = P[c]! + R[c]! * x + U[c]! * (top + 0.05) + F[c]! * (-nose - back);
+    d.puff[o + 3 + c] = V[c]! * (0.6 + 0.2 * r()) + U[c]! * (0.6 + 0.6 * r()) + (r() - 0.5) * 0.4;
+  }
+  d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
+  d.mass[k] = d.fume; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = FUME_SIZE;
+  d.fume = 0;
+}
+

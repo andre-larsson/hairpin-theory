@@ -7,14 +7,14 @@
 // A record is in ticks, the simulation's own clock. The race's clock is kept beside it, since a penalty moves that
 // clock and not the ticks. The ghost (ghost.ts) is made from a record, by the race's clock.
 
-import type { Car, Seen, SeenWheel } from '../sim/physics.ts';
+import type { Car, Dent, Seen, SeenWheel } from '../sim/physics.ts';
 import { vdot, type Quat, type Vec3 } from '../sim/util.ts';
 import type { Race, RaceEvent, RacePhase } from './race.ts';
 import { STEP } from './stepper.ts';
 
 // One tick's row of numbers (the race's clock is kept beside it, exactly).
 const POS = 0, Q = 3, VEL = 7, STEER = 10, THROTTLE = 11, BRAKE = 12, RPM = 13, BOOST = 14, GEAR = 15, SHIFT = 16, DAMAGE = 17, COOLANT = 18, CHARGE = 19, PACK = 20,
-  MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, HANDS = 31, FAN = 32, WHEELS = 33;
+  MOTOR = 21, TOE = 23, AIR = 25, ON_GROUND = 26, HINT = 27, S = 28, FLAGS = 29, YAW = 30, HANDS = 31, FAN = 32, RADIATOR = 33, WHEELS = 34;
 // for each wheel
 const COMP = 0, ANGLE = 1, LOAD = 2, SLIP = 3, SLIP_X = 4, SLIP_Y = 5, SINK = 6, ZONE = 7, PER_WHEEL = 8;
 const ROW = WHEELS + 4 * PER_WHEEL;
@@ -23,7 +23,7 @@ const ROW = WHEELS + 4 * PER_WHEEL;
 // under each wheel is a number of its own: there are six, ZONE_ROAD to ZONE_MOOR in stage.ts.)
 const F_CONTACT = 0, F_FLAT = 4, F_HOLD = 8, F_HANDBRAKE = 9, F_CUT = 10, F_PHASE = 11;
 const PHASES: readonly RacePhase[] = ['countdown', 'run', 'finish', 'done'];
-/** The ticks in one block of the record, and the most a record holds: twenty minutes (19 MB). A longer run's replay
+/** The ticks in one block of the record, and the most a record holds: twenty minutes (20 MB). A longer run's replay
  *  ends there. */
 const BLOCK = 3600, MOST = 72000;
 
@@ -43,9 +43,14 @@ export interface Recording {
   goTick: number; finishTick: number;
   /** The record is full: the run went on, and the record did not. */
   full: boolean;
+  /** The car's blows on the bodywork (Parts.dents) each time they changed, with the tick from which it had them: the
+   *  first, from before the first tick, those it began with (a rally's earlier stages). The list itself, which the car
+   *  replaces and never changes, so the record keeps it as it is; and the car's own, so that what mends it (a lab
+   *  with damage off, physics.ts: Options.whole) is kept as well as what bends it. */
+  dents: { tick: number; dents: readonly Dent[] }[];
 }
 
-export const createRecording = (car: Car): Recording => ({ car, blocks: [], clocks: [], ticks: 0, events: [], goTick: -1, finishTick: -1, full: false });
+export const createRecording = (car: Car): Recording => ({ car, blocks: [], clocks: [], ticks: 0, events: [], goTick: -1, finishTick: -1, full: false, dents: [{ tick: -1, dents: car.parts.dents }] });
 
 /** Keeps the tick that the race has just stepped. Call it after `raceStep` and before the race's events are emptied:
  *  it reads them and leaves them. A reset that the driver asked for between two ticks is among them. */
@@ -54,6 +59,7 @@ export function record(rec: Recording, race: Race): void {
   const tick = rec.ticks++, at = tick % BLOCK;
   if (!at) { rec.blocks.push(new Float32Array(BLOCK * ROW)); rec.clocks.push(new Float64Array(BLOCK)); }
   const r = rec.blocks[rec.blocks.length - 1]!, o = at * ROW, c = race.car;
+  if (c.parts.dents !== rec.dents[rec.dents.length - 1]!.dents) rec.dents.push({ tick, dents: c.parts.dents });
   let flags = PHASES.indexOf(race.phase) << F_PHASE | (c.hold ? 1 << F_HOLD : 0) | (c.handbrake ? 1 << F_HANDBRAKE : 0);
   for (const e of race.events) {
     rec.events.push({ tick, event: e });
@@ -64,7 +70,7 @@ export function record(rec: Recording, race: Race): void {
   for (let k = 0; k < 3; k++) { r[o + POS + k] = c.pos[k]!; r[o + VEL + k] = c.vel[k]!; }
   for (let k = 0; k < 4; k++) r[o + Q + k] = c.q[k]!;
   r[o + STEER] = c.steerAngle; r[o + THROTTLE] = c.throttle; r[o + BRAKE] = c.brake; r[o + RPM] = c.rpm; r[o + BOOST] = c.boost; r[o + GEAR] = c.gear; r[o + SHIFT] = c.shiftT;
-  r[o + DAMAGE] = c.damage; r[o + COOLANT] = c.parts.coolant; r[o + CHARGE] = c.charge; r[o + PACK] = c.packTemp;
+  r[o + DAMAGE] = c.damage; r[o + COOLANT] = c.parts.coolant; r[o + RADIATOR] = c.parts.radiator; r[o + CHARGE] = c.charge; r[o + PACK] = c.packTemp;
   r[o + MOTOR] = c.motorTemp[0]; r[o + MOTOR + 1] = c.motorTemp[1]; r[o + TOE] = c.parts.rearToe[0]; r[o + TOE + 1] = c.parts.rearToe[1];
   r[o + AIR] = c.air; r[o + ON_GROUND] = c.onGround; r[o + HINT] = c.hint; r[o + S] = c.s; r[o + YAW] = vdot(c.w, c.up); r[o + HANDS] = c.steer; r[o + FAN] = c.fanSpin;
   // the clock as the driver sees it: before GO the seconds to it, below zero; from the finish line on, the result
@@ -147,7 +153,14 @@ export function createReplay(rec: Recording): Replay {
     steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, gear: 1, shiftT: 0, rpm: 0, boost: 0, hold: false, damage: 0, hint: 0, s: 0, speed: 0, speedF: 0, air: 0, onGround: 0,
     motorTemp: [0, 0], charge: 0, packTemp: 0, fanSpin: 0,
     wheel: [wheel(from.wheel[0]), wheel(from.wheel[1]), wheel(from.wheel[2]), wheel(from.wheel[3])],
-    parts: { flat: [0, 0, 0, 0], rearToe: [0, 0], coolant: 1 },
+    parts: { flat: [0, 0, 0, 0], rearToe: [0, 0], coolant: 1, radiator: 0, dents: rec.dents[0]!.dents },
+  };
+  // the blows on the bodywork that the car had at a tick: the last list that the record kept by then
+  const dentsBy = (i: number): readonly Dent[] => {
+    const all = rec.dents;
+    let lo = 0, hi = all.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (all[m]!.tick <= i) lo = m; else hi = m - 1; }
+    return all[lo]!.dents;
   };
   const len = from.st.finishS - from.st.startS, a = { pos: [0, 0, 0] as Vec3, q: [0, 0, 0, 1] as Quat };
   /** Writes the car as it was at `t`: between two ticks, part of the way from one to the next. */
@@ -168,7 +181,7 @@ export function createReplay(rec: Recording): Replay {
     // what is one thing or another is the earlier tick's
     car.gear = num(rec, i, GEAR); car.onGround = num(rec, i, ON_GROUND); car.hint = num(rec, i, HINT);
     car.hold = flag(rec, i, F_HOLD) === 1; car.handbrake = flag(rec, i, F_HANDBRAKE) === 1;
-    car.parts = { flat: [0, 1, 2, 3].map(k => flag(rec, i, F_FLAT + k)) as [number, number, number, number], rearToe: [num(rec, i, TOE), num(rec, i, TOE + 1)], coolant: num(rec, i, COOLANT) };
+    car.parts = { flat: [0, 1, 2, 3].map(k => flag(rec, i, F_FLAT + k)) as [number, number, number, number], rearToe: [num(rec, i, TOE), num(rec, i, TOE + 1)], coolant: num(rec, i, COOLANT), radiator: num(rec, i, RADIATOR), dents: dentsBy(i) };
     // a wheel turns as fast as its angle changes from this tick to the next (at the record's end, from the one before)
     const w0 = j > i ? i : Math.max(0, i - 1), w1 = j > i ? j : i, R = car.spec.R;
     car.wheel.forEach((wh, k) => {

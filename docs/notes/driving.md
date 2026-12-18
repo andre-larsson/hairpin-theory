@@ -509,6 +509,11 @@ at 129 m (body +22%, flat front right); that blow-up came 9 km into the stage. S
 had guessed it might be. Whether the damage is too harsh is left to the user: a hit into a tree at 55 km/h ends a
 real rally car's stage, and every number of the damage is chosen. It was not changed.
 
+Since 2026-12-18 the picture shows the damage: each blow that hurts the bodywork is kept where it landed
+(`Parts.dents`), and the body is crushed there by Campbell's line, a flat tyre is drawn flat on its rim, a holed
+radiator steams and an engine held back for want of coolant smokes, and a hard blow cracks the screen
+(`picture-and-sound.md`, Damage in the picture). The step reads none of it: the reference is the same to the last bit.
+
 ### Damage as a setting (2026-12-14)
 
 The user chose on 2026-12-14 (`docs/PLAN.md`, AY): Realistic, as above, or Gentle. At Gentle a hit hurts the car as

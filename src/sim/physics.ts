@@ -55,9 +55,21 @@ export interface Parts {
   lost: number;
   /** How far each tyre's tread is worn, from 0, new, to 1, at its wear bars (Vehicle.wear). */
   tread: [number, number, number, number];
+  /** The blows that hurt the bodywork, in the order they came (Dent), for the picture to crush the body where they
+   *  landed: at most MOST_DENTS. The list is replaced, never changed in place, so a copy of the parts may share it.
+   *  The step writes it and reads nothing of it. */
+  dents: readonly Dent[];
 }
+/** A blow that hurt the bodywork, in the car's axes (x to its right, y up, z behind, from its centre of mass): where it
+ *  landed on the car's outline (the circles that meet things, at the bumper's height, or a point of its hull); the way
+ *  it pushed the car (n, a unit vector, into the car); the way up of the world then (a, a unit vector: a tree, a post or
+ *  a wall stands along it); how wide the thing was, m (a tree's or a post's radius; Infinity for the ground and a wall,
+ *  which are flat); and the share of the bodywork that the blow took, as `damage` takes it before it is held to 1. */
+export interface Dent { x: number; y: number; z: number; nx: number; ny: number; nz: number; ax: number; ay: number; az: number; wide: number; share: number }
+/** The most blows that the parts keep (chosen): past it a new one takes the place of the least. */
+export const MOST_DENTS = 64;
 /** A car with nothing broken. */
-export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0, tread: [0, 0, 0, 0] });
+export const wholeParts = (): Parts => ({ flat: [0, 0, 0, 0], damper: [0, 0, 0, 0], rearToe: [0, 0], radiator: 0, coolant: 1, gearbox: 0, lost: 0, tread: [0, 0, 0, 0], dents: [] });
 
 /** What a hit did, for the testing mode's list of hits (src/ui/telemetry.ts): where it was, how fast, and what each
  *  part took from it. The step writes it beside the damage and reads nothing of it. */
@@ -76,7 +88,8 @@ export interface Hurt {
 }
 /** `v` is how loud a hit is heard; `hurt` what it did, on every hit that the step makes. */
 /** broke: a fence's post that the car broke (`at`: its place in Obstacles.list), struck at `v` m/s. */
-export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean; hurt?: Hurt } | { type: 'broke'; at: number; v: number };
+/** `dent`: the blow that the hit left on the bodywork, if it hurt it (Parts.dents). */
+export type CarEvent = { type: 'shift' } | { type: 'hit'; v: number; ground?: boolean; hurt?: Hurt; dent?: Dent } | { type: 'broke'; at: number; v: number };
 export interface Car {
   st: Stage; spec: Vehicle; env: Environment;
   /** The setup and the tyre for the stage's surface, and the ground of its three zones. */
@@ -154,7 +167,7 @@ export interface Car {
 export type SeenWheel = Pick<Wheel, 'lx' | 'lz' | 'front' | 'free' | 'rest' | 'comp' | 'angle' | 'omega' | 'load' | 'contact' | 'zone' | 'slip' | 'slipX' | 'slipY' | 'cpx' | 'cpy' | 'cpz' | 'sink'>;
 export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos' | 'q' | 'vel' | 'right' | 'up' | 'fwd' | 'steer' | 'steerAngle' | 'throttle' | 'brake' | 'handbrake'
   | 'gear' | 'shiftT' | 'rpm' | 'boost' | 'hold' | 'damage' | 'hint' | 's' | 'speed' | 'speedF' | 'air' | 'onGround' | 'motorTemp' | 'charge' | 'packTemp' | 'fanSpin'>
-  & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant'> };
+  & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant' | 'radiator' | 'dents'> };
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
 /** `aid`: the steering aid's share with a gamepad, in place of AID_PAD (the driver's setting, or ?aid in the address
@@ -1200,10 +1213,14 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const Fn = Math.max(0, sp.hullK * Math.min(pen, 0.5) - sp.hullC * vy), vt = Math.hypot(vx, vz), k = sp.hullMu * Fn / (vt + 0.4);
     addForce(px, py, pz, -k * vx, Fn, -k * vz);
     if (vy < -3 && pen < 0.06) {      // bottoming out: loud, and it only hurts when it is hard
-      const hurt = partsNow(c, -vy);
-      c.events.push({ type: 'hit', v: -vy * 0.6, ground: true, hurt });
+      const hurt = partsNow(c, -vy), hit: CarEvent = { type: 'hit', v: -vy * 0.6, ground: true, hurt };
+      c.events.push(hit);
       const sink = -vy * (opt.harm ?? 1);
-      if (sink > 6) { c.damage = Math.min(1, c.damage + clamp((sink - 6) * 0.004, 0, 0.03)); landed(c, sink - 6, p[2] < 0); }
+      if (sink > 6) {
+        c.damage = Math.min(1, c.damage + clamp((sink - 6) * 0.004, 0, 0.03)); landed(c, sink - 6, p[2] < 0);
+        // the ground pushed this point of the hull up, flat
+        hit.dent = dentOf(c, p[0], p[1], p[2], ry, uy, -fy, Infinity, clamp((sink - 6) * 0.004, 0, 0.03));
+      }
       hurtSince(c, hurt);
     }
   }
@@ -1259,7 +1276,9 @@ export const FLAT_DROP = 0.05;      // m that a corner sits lower on a flat tyre
 const FLAT_GRIP = 0.5;       // of a tyre's grip, the share that it loses when it is flat
 const FLAT_RR = 0.1;         // the rolling resistance that a flat tyre adds, of its load (whole, it is 0.01 to 0.07)
 const BODY_DRAG = 0.3;       // of the drag, the share that a body battered to 1 adds
-const COOLANT_TIME = 40;     // s in which an engine loses all its coolant through a radiator holed to 1
+/** Of the bodywork, the share that a hit takes for each m/s it comes at over 2.5 m/s (at most half of it in one hit). */
+export const BODY_HIT = 0.035;
+export const COOLANT_TIME = 40;     // s in which an engine loses all its coolant through a radiator holed to 1
 const CORNER = 0.6;          // m from a wheel along the car within which a hit lands on that wheel
 /** Of its power, the share that an engine with `coolant` left gives: all of it down to half its coolant, and as it
  *  runs hot its management takes power away, to half of it when the coolant is gone. Exactly 1 with half or more. */
@@ -1333,7 +1352,7 @@ function collideObstacles(c: Car, harm: number, dt: number): void {
         if (d2 < 1e-6) continue;
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = rr - d;
         if (post && breaks(c, o, ox, oz, nx, nz, harm)) continue;
-        meet(c, ox, oz, nx, nz, pen, harm);
+        meet(c, ox, oz, nx, nz, pen, harm, ob.list[o + 2]!);
       }
     }
   }
@@ -1393,7 +1412,7 @@ function land(c: Car, px: number, py: number, pz: number, pen: number, harm: num
   const d1 = vdot(tq, c.right) / I[0], d2 = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
   W[0] += c.right[0] * d1 + c.up[0] * d2 - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2 - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2 - c.fwd[2] * d3;
   const side = vdot([px, py, pz], c.right);
-  hitAt(c, -vy, harm, side, -vdot([px, py, pz], c.fwd), side > 0 ? 1 : -1);
+  hitAt(c, -vy, harm, side, -vdot([px, py, pz], c.fwd), side > 0 ? 1 : -1, vdot([px, py, pz], c.up), 0, 1, 0, Infinity);
 }
 
 // A fence's post that gives way (the plan's Z, 2026-12-15): of the things beside the road the user chose the fences'
@@ -1427,14 +1446,14 @@ function breaks(c: Car, o: number, ox: number, oz: number, nx: number, nz: numbe
   W[0] += c.right[0] * d1 + c.up[0] * d2 - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2 - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2 - c.fwd[2] * d3;
   c.broken.add(o);
   c.events.push({ type: 'broke', at: o, v: -vn });
-  hitAt(c, -vn * POST_HURT, harm, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+  hitAt(c, -vn * POST_HURT, harm, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1, vdot([px, py, pz], c.up), nx, 0, nz, c.st.obst.list[o + 2]!);
   return true;
 }
 
 /** A car's circle (ox, oz from its centre of mass) against something that does not move, which it is `pen` m into
  *  along the way (nx, nz) out of it: the car is pushed out, and if it was going in, struck; `harm` of the hit's speed
  *  hurts it (Options.harm). */
-function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: number, harm: number): void {
+function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: number, harm: number, wide: number): void {
   const sp = c.spec, P = c.pos, V = c.vel, W = c.w, I = sp.I, RC = sp.bumperR;
   // contact point from the centre of mass, at about bumper height
   const px = ox - nx * RC, py = sp.bumperY, pz = oz - nz * RC;
@@ -1451,20 +1470,40 @@ function meet(c: Car, ox: number, oz: number, nx: number, nz: number, pen: numbe
   const tq: Vec3 = [py * iz, pz * ix - px * iz, -py * ix];
   const d1 = vdot(tq, c.right) / I[0], d2b = vdot(tq, c.up) / I[1], d3 = -vdot(tq, c.fwd) / I[2];
   W[0] += c.right[0] * d1 + c.up[0] * d2b - c.fwd[0] * d3; W[1] += c.right[1] * d1 + c.up[1] * d2b - c.fwd[1] * d3; W[2] += c.right[2] * d1 + c.up[2] * d2b - c.fwd[2] * d3;
-  hitAt(c, -vn, harm, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1);
+  hitAt(c, -vn, harm, vdot([px, py, pz], c.right), -vdot([px, py, pz], c.fwd), px * nz - pz * nx > 0 ? 1 : -1, vdot([px, py, pz], c.up), nx, 0, nz, wide);
 }
 
-/** A hit at `hit` m/s, at x to the right of and z behind the centre of mass, turning the car the way `turn` says: an
- *  event, and `harm` of it (Options.harm) hurts the car. */
-function hitAt(c: Car, hit: number, harm: number, x: number, z: number, turn: number): void {
-  const hurt = hit > 1 ? partsNow(c, hit) : null;
-  if (hurt) c.events.push({ type: 'hit', v: hit, hurt });
+/** A hit at `hit` m/s, at x to the right of, y over and z behind the centre of mass, turning the car the way `turn`
+ *  says: an event, and `harm` of it (Options.harm) hurts the car. (nx, ny, nz), in the world, is the way it pushes the
+ *  car, and `wide` how wide the thing it met is (Dent). */
+function hitAt(c: Car, hit: number, harm: number, x: number, z: number, turn: number, y: number, nx: number, ny: number, nz: number, wide: number): void {
+  const hurt = hit > 1 ? partsNow(c, hit) : null, ev: CarEvent | null = hurt ? { type: 'hit', v: hit, hurt } : null;
+  if (ev) c.events.push(ev);
   const hurts = hit * harm;
   if (hurts > 2.5) {
-    c.damage = Math.min(1, c.damage + clamp((hurts - 2.5) * 0.035, 0, 0.5));
+    c.damage = Math.min(1, c.damage + clamp((hurts - 2.5) * BODY_HIT, 0, 0.5));
     struck(c, hurts, x, z, turn);
+    const R = c.right, U = c.up, F = c.fwd, dent = dentOf(c, x, y, z, nx * R[0] + ny * R[1] + nz * R[2], nx * U[0] + ny * U[1] + nz * U[2], -(nx * F[0] + ny * F[1] + nz * F[2]), wide, clamp((hurts - 2.5) * BODY_HIT, 0, 0.5));
+    if (ev?.type === 'hit') ev.dent = dent;
   }
   if (hurt) hurtSince(c, hurt);
+}
+
+/** Keeps a blow on the bodywork (Parts.dents) at (x, y, z) of the car, pushing it along (nx, ny, nz) of its axes, and
+ *  returns it. The list is replaced; when it is full the blow takes the place of the least, if it is more. */
+function dentOf(c: Car, x: number, y: number, z: number, nx: number, ny: number, nz: number, wide: number, share: number): Dent {
+  const R = c.right, U = c.up, F = c.fwd;
+  const dent: Dent = { x, y, z, nx, ny, nz, ax: R[1], ay: U[1], az: -F[1], wide, share };
+  c.parts.dents = withDent(c.parts.dents, dent);
+  return dent;
+}
+/** The list of blows with one more: at the end, or once it holds MOST_DENTS in the place of the least, if it is more
+ *  (else the list as it was). A new list: the one given is not changed. */
+export function withDent(was: readonly Dent[], dent: Dent): readonly Dent[] {
+  if (was.length < MOST_DENTS) return [...was, dent];
+  let least = 0;
+  for (let i = 1; i < was.length; i++) if (was[i]!.share < was[least]!.share) least = i;
+  return was[least]!.share < dent.share ? [...was.slice(0, least), ...was.slice(least + 1), dent] : was;
 }
 
 /** A car's three circles (as collideObstacles has them) against the walls (stage.ts: Walls): each wall is met as a
@@ -1494,7 +1533,7 @@ function collideWalls(c: Car, harm: number, dt: number): void {
       }
       if (d2 < 1e-6) continue;
       const d = Math.sqrt(d2);
-      meet(c, ox, oz, dx / d, dz / d, rr - d, harm);
+      meet(c, ox, oz, dx / d, dz / d, rr - d, harm, Infinity);
     }
   }
 }

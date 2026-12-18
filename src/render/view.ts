@@ -16,7 +16,7 @@ import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
-import { STONE, clearDust, createDust, dustAir, dustOf, raiseDust, raiseFanDust, sprayOf, stepDust, type DustAir, type Grain } from './dust.ts';
+import { SMOKE, STEAM, STEAM_FADE, STONE, clearDust, createDust, dustAir, dustOf, raiseDust, raiseFanDust, raiseFumes, smokeRate, sprayOf, steamRate, stepDust, type DustAir, type Grain } from './dust.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
@@ -148,6 +148,13 @@ export function createView(canvas: HTMLCanvasElement): View {
   const dustMat = dustMaterial(world, dustAlbedo, stoneAlbedo), dustMesh = new Mesh(dustGeo, dustMat);
   dustMesh.frustumCulled = false; dustMesh.renderOrder = 3; dustMesh.layers.set(NO_SHADOW_LAYER);
   scene.add(dustMesh);
+  // steam and smoke from a hurt engine (dust.ts: raiseFumes), each drawn as the dust is, in its own colour
+  const fumes = ([STEAM, SMOKE] as const).map((g, i) => {
+    const d = createDust(2 + i), geo = dustGeometry(d.draw, d.tau), mat = dustMaterial(world, new Vector3().fromArray(g.albedo), new Vector3()), mesh = new Mesh(geo, mat);
+    mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.layers.set(NO_SHADOW_LAYER); scene.add(mesh);
+    return { d, geo, mat, grain: g };
+  });
+  const [steam, smoke] = fumes as [typeof fumes[0], typeof fumes[0]];
   // the wheels' marks on the ground
   const tracks = createTracks(), trackGeo = trackGeometry(tracks.pos, tracks.shade), trackMesh = new Mesh(trackGeo, trackMaterial(world));
   trackMesh.frustumCulled = false; trackMesh.renderOrder = 1; trackMesh.layers.set(NO_SHADOW_LAYER);
@@ -267,7 +274,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       const conditions = env.conditions;
       // in the rain the wheels throw spray, not dust (dust.ts: SPRAY)
       wet = !st.dome && conditions?.weather === 'rain';
-      shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks);
+      shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks); for (const f of fumes) clearDust(f.d);
       chaser.world(env.gravity, env.airDensity);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
       if (stage) { scene.remove(stage.group); if (!isReady(stage)) stage.dispose(); }
@@ -306,6 +313,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       stage.breakPosts(f.broken ?? NONE_BROKEN);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
       dustMat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
+      for (const x of fumes) x.mat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
       ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down
@@ -326,6 +334,13 @@ export function createView(canvas: HTMLCanvasElement): View {
         raiseDust(dust, f.car, wet, f.dt); raiseFanDust(dust, f.car, air, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
         dustGeo.instanceCount = dust.drawn;
         dustGeo.getAttribute('inst').needsUpdate = true; dustGeo.getAttribute('depth').needsUpdate = true;
+        // (a replay that jumps, or a car put back on the road: what its engine let out before is not where it is now)
+        if (f.snap) for (const x of fumes) clearDust(x.d);
+        raiseFumes(steam.d, f.car, steamRate(f.car), 0.35, air, f.dt); raiseFumes(smoke.d, f.car, smokeRate(f.car), 0.8, air, f.dt);
+        for (const x of fumes) {
+          stepDust(x.d, shown, x.grain, air, f.dt, x.grain === STEAM ? STEAM_FADE : Infinity);
+          x.geo.instanceCount = x.d.drawn; x.geo.getAttribute('inst').needsUpdate = true; x.geo.getAttribute('depth').needsUpdate = true;
+        }
         // (a car put back on the road, however near: its marks do not join those from before)
         if (f.snap) tracks.state.fill(0);
         if (f.dt > 0) layTracks(tracks, f.car, wet);

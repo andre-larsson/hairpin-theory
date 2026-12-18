@@ -6,10 +6,10 @@ import { RESET_PENALTY, createRace, passSplits, raceReset, raceStep, raceTime, t
 import { clockAt, createRecording, createReplay, cutAt, record, type Recording } from '../src/game/replay.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH } from '../src/sim/environment.ts';
-import { placeCar, type Car, type Input, type Seen } from '../src/sim/physics.ts';
+import { placeCar, type Car, type Dent, type Input, type Seen } from '../src/sim/physics.ts';
 import type { Quat } from '../src/sim/util.ts';
-import { DOME_STAGES, type Stage } from '../src/sim/stage.ts';
-import { ELECTRIC } from '../src/sim/vehicle.ts';
+import { DOME_STAGES, STAGES, type Stage } from '../src/sim/stage.ts';
+import { ELECTRIC, RALLY_CAR } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot } from './support.ts';
 
@@ -21,7 +21,7 @@ const stage = (): Stage => ring ??= generateStage(DOME_STAGES.find(d => d.id ===
 const seen = (c: Car): Seen => structuredClone({
   pos: c.pos, q: c.q, vel: c.vel, right: c.right, up: c.up, fwd: c.fwd, steer: c.steer, steerAngle: c.steerAngle, throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, gear: c.gear, shiftT: c.shiftT,
   rpm: c.rpm, boost: c.boost, hold: c.hold, damage: c.damage, hint: c.hint, s: c.s, speed: c.speed, speedF: c.speedF, air: c.air, onGround: c.onGround, motorTemp: c.motorTemp, charge: c.charge,
-  packTemp: c.packTemp, rideH: c.rideH, parts: { flat: c.parts.flat, rearToe: c.parts.rearToe, coolant: c.parts.coolant },
+  packTemp: c.packTemp, rideH: c.rideH, parts: { flat: c.parts.flat, rearToe: c.parts.rearToe, coolant: c.parts.coolant, radiator: c.parts.radiator, dents: c.parts.dents },
   wheel: c.wheel.map(w => ({ lx: w.lx, lz: w.lz, front: w.front, free: w.free, rest: w.rest, comp: w.comp, angle: w.angle, omega: w.omega, load: w.load, contact: w.contact, zone: w.zone, slip: w.slip,
     slipX: w.slipX, slipY: w.slipY, cpx: w.cpx, cpy: w.cpy, cpz: w.cpz, sink: w.sink })),
 }) as unknown as Seen;
@@ -175,3 +175,45 @@ test('a run placed past split 1 replays its split 2 as split 2', () => {
   const splits = createReplay(rec).seek(rec.ticks - 1).splits;
   assert.equal(splits.length, 2); assert.ok(Number.isNaN(splits[0])); assert.equal(splits[1], race.result!.splits[1]);
 });
+
+test('a replay shows the blows on the bodywork that the car had by each tick, those it began with among them', () => {
+  // the car starts with a blow from an earlier stage, and is driven off the road into the forest of north-cut
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: false, auto: false });
+  const before: Dent = { x: 0, y: -0.1, z: 2, nx: 0, ny: 0, nz: -1, ax: 0, ay: 1, az: 0, wide: 0.2, share: 0.1 };
+  race.car.parts.dents = [before];
+  const rec = createRecording(race.car), had = new Map<number, readonly Dent[]>();
+  for (let tick = 0; tick < 6000 && race.car.parts.dents.length < 4; tick++) {
+    raceStep(race, race.phase === 'run' ? { steer: tick % 240 < 120 ? 0.6 : -0.2, throttle: 1, brake: 0, analog: false } : IDLE, STEP);
+    record(rec, race); race.events.length = 0;
+    had.set(tick, race.car.parts.dents);
+  }
+  const last = race.car.parts.dents;
+  assert.ok(last.length >= 3, `blows: ${last.length}`);
+  const replay = createReplay(rec);
+  let changes = 0, was: readonly Dent[] | null = null;
+  for (const [tick, dents] of had) {
+    replay.seek(tick);
+    assert.deepEqual(replay.car.parts.dents, dents, `tick ${tick}`);
+    if (replay.car.parts.dents !== was) { changes++; was = replay.car.parts.dents; }
+  }
+  assert.equal(replay.car.parts.dents[0], before);
+  // the same list for the same blows: the picture is pressed again only when they change
+  assert.equal(changes, last.length);
+});
+
+test('a replay of a car mended after every step (a lab with damage off) shows it whole, though it was hit', () => {
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: false, auto: false, whole: true });
+  const rec = createRecording(race.car);
+  let hits = 0;
+  for (let tick = 0; tick < 6000 && hits < 3; tick++) {
+    raceStep(race, race.phase === 'run' ? { steer: tick % 240 < 120 ? 0.6 : -0.2, throttle: 1, brake: 0, analog: false } : IDLE, STEP);
+    record(rec, race);
+    for (const e of race.events) if (e.type === 'hit' && e.dent) hits++;
+    race.events.length = 0;
+    assert.equal(race.car.parts.dents.length, 0);
+  }
+  assert.ok(hits >= 3, `hits that would have hurt it: ${hits}`);
+  const replay = createReplay(rec);
+  for (let t = 0; t < rec.ticks; t += 7) { replay.seek(t); assert.equal(replay.car.parts.dents.length, 0, `tick ${t}`); }
+});
+

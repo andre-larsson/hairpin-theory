@@ -362,17 +362,21 @@ every world and stage.
 
 ## The record of a run
 
-`src/game/replay.ts`. `record(rec, race)` keeps a row of 55 floats after every tick (60 a second): the place, the
-quaternion, the velocity, the steering angle, the pedals, the revs, the boost, the gear, the damage, the coolant,
+`src/game/replay.ts`. `record(rec, race)` keeps a row of 66 floats after every tick (60 a second): the place, the
+quaternion, the velocity, the steering angle, the pedals, the revs, the boost, the gear, the damage, the coolant, the
+radiator (since 2026-12-18, for the steam: `picture-and-sound.md`, Damage in the picture),
 the battery's charge and temperatures, the rear wheels' toe, the time in the air, the hint and the place along the
 road, the yaw rate (for the testing mode, `docs/notes/testing.md`: `replay.yaw`, not the car's), and for each wheel its compression, its angle, its load and its slips; and in one number
 the bits: which wheels touch, which tyres are flat, the zone under each wheel, the hold, the handbrake, the race's
 phase, and a cut. The race's clock is kept beside the row as the race has it, in 64 bits: as a float of half the
 size, a result of 64.1 s is 64.09999, which the HUD shows as a tenth less than the split beside it. The page
 calls it after `raceStep` and before it empties the race's events, which the record
-keeps with their ticks. A reset is a cut: the row of the tick in which the race said "reset" (the driver's own
+keeps with their ticks; beside them the car's list of blows on the bodywork each time it changes, from the one it
+began with (a rally's earlier stages), with the tick (`Recording.dents`): the car's own, so that a lab with damage off,
+which mends the car after every step, is shown whole, as it was (it was first taken from the hits' events, which
+showed such a car wrecked; Astra's review found it). A reset is a cut: the row of the tick in which the race said "reset" (the driver's own
 comes between two ticks and is read in the next) is marked, and nothing joins it to the row before. A record holds
-20 minutes (17 MB since each wheel's sinkage into a soil joined the row, 2026-12-12) and then stops; it ends at the result, since the parked car after it is not kept.
+20 minutes (20 MB since the radiator joined the row, 2026-12-18) and then stops; it ends at the result, since the parked car after it is not kept.
 
 Why places and not inputs: see Determinism in AGENTS.md. A record made from inputs would also be lost with every
 change to the driving.

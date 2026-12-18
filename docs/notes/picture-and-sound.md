@@ -394,6 +394,69 @@ in the picture by the rev counter's right end. Anti-lag is on as the page starts
 (4, or the assists' Turbo row, turns it off and on). Not
 seen: at night, in a replay, in a race with anti-lag set from the menu.
 
+## Damage in the picture (2026-12-18)
+
+The user, on 2026-12-18: the damage is "pretty harsh (but likely realistic)", but "there is not much damage visually,
+and wrecking the car does not feel very bad, although the stats show it being very compromised"; and "the important
+thing is that damage looks nice and gives correct feedback back to player about how they could expect about the car
+handling to be affected". Until then the picture showed a flat tyre (the wheel drawn smaller) and a bent rear arm's
+toe, and nothing of the bodywork or the radiator. The simulation is as it was (the reference to the last bit,
+`BEST_VERSION` kept): what changed is what it keeps for the picture and what the picture makes of it.
+
+- **The blows.** Each hit that hurts the bodywork is kept (`Parts.dents`, `Dent` in `physics.ts`, written by the step
+  and read by nothing in it): where it landed on the car's outline (the circles that meet things, at the bumper's
+  height, or a point of the hull for a landing), the way it pushed, the world's up then, how wide the thing was (a
+  tree's or a post's radius; a wall and the ground flat), and the share of the bodywork it took, before the bodywork
+  is held to 1. At most 64 (`MOST_DENTS`); past that a new one takes the place of the least, if it is more. The list
+  is replaced and never changed, and the record of a run keeps it each time it changes (`Recording.dents`), so a
+  replay shows the blows the car had at each tick; a rally's service of the bodywork takes them out; a reset keeps
+  them; and a replay that jumps, or a car put back on the road, clears the steam and the smoke.
+- **The crush** (`src/render/dents.ts`). A blow's depth is Campbell's line, v = b0 + b1 C: b1 = 21.6 s⁻¹ from M.
+  Batista, "A Note on Linear Force Model in Car Accident Reconstruction" (arXiv physics/0511127, 2005), the average
+  stiffness of NHTSA's test 4248 (a BMW 325i into a barrier), read in its text, and b0 the step's own 2.5 m/s (the
+  paper's table: 2.2 to 4.3 m/s by CRASH3's classes). As the bodywork takes 3.5% (`BODY_HIT`) for each m/s over 2.5,
+  a blow's crush is its share over (0.035 × 21.6): 0.3 m at 9 m/s, 0.66 m for the most one blow takes (half the
+  bodywork, at 16.8 m/s or more); a landing's share is at most 3%, 4 cm. At Gentle a blow hurts and is drawn as one at
+  half its speed. Each blow presses the thing it met into the car by its crush from where it first met the body: a
+  tree or a post across its core (half its width, 8 cm at least), less across a reach round it (0.2 m more 0.8 of the
+  crush) by a smooth step, as panels pull on what they are joined to; a wall and the ground flat. What the press
+  passes is pushed ahead of it to where it stops; the blows go in turn, each on the body as the ones before left it.
+  The pushed points are then folded, by up to 0.3 of how far they moved, by a smooth noise of 0.14 m, and their paint
+  scraped toward a grey of bare steel and primer (all chosen). The body's mesh is cut first (`subdivide`), as its
+  triangles are up to 3 m long: each cut in two through the middle of its longest edge until no edge is over 0.12 m,
+  which cuts an edge only by its own length and always at its middle, so two triangles that share an edge still share
+  it bent (51,000 points for the four-wheel-drive car's body, from 1,600; at 0.1 m it was 78,000, and with a grid laid
+  on each triangle 200,000). A whole car keeps its own mesh: the cut one is made at the first blow, and a new blow is
+  pressed on the body as it was (a few ms; the whole list again after a jump in a replay or a service). The brake
+  lamps' glow is pressed with the body.
+- **A flat tyre** is drawn at its full size, its tread flat where it meets the ground, 5 cm (`FLAT_DROP`, as the step
+  has the corner sit) less than its radius below its hub, and its sidewalls bulging there by up to 3.5 cm (chosen), on
+  a wheel of 40 faces round so that the flat stays smooth as it turns.
+- **Steam and smoke** (`dust.ts`: `raiseFumes`). While a combustion engine's radiator is holed and it has coolant, a
+  share of what leaks (all of 7 kg in 40 s at 1, the step's `COOLANT_TIME`; `FLASH` 10% of it) goes up over the bonnet
+  as a white plume of 10 µm droplets that evaporate by e every 1.2 s; once the engine is held back for want of
+  coolant (under half of it, `coolantShare`), blue-grey smoke, up to 3 g/s with none. Drawn as the dust is, each in
+  its own colour. All chosen; water from 110 °C to 100 °C boils off 1.9% of itself, worked out from textbook figures as
+  remembered. An electric car's coolant is not followed out of it, so it lets none out.
+- **The screen's cracks**, from the seat (`cracks`): a laminated screen cracks in stars and stays. A blow ahead of the
+  centre of mass that crushed 0.3 m or more (a tree at 9 m/s, 32 km/h) cracks it low down on its side, where the frame
+  twists; one that pushed the car down from above (a roll onto the roof) at its top. Rays that wander out from the
+  star, 5 to 11 as it grows, up to 0.55 m long, and rings across them; four stars at most. Thin lines lit by the light
+  they scatter, over the glass and the drops. Chosen.
+
+Seen in headless Chrome on the graphics card (`tools/shot.mjs` with `hairpin.car()` set, and the car thrown into the
+forest of north-cut at 18 m/s): a hit at 7.7 m/s (body +18%, radiator +31%) crushed the nose where the tree was, some
+0.24 m, folded and scraped, with a white haze rising off it; a nose crushed 0.58 m by a tree and the front-right arch
+pushed in round its wheel, from in front, behind and both sides; steam and smoke over the road ahead of the car from
+the chase camera, and over the bonnet from the seat; two flat tyres on the right, flat at the ground; from the seat, a
+star of cracks low on the right of the screen. Not seen: a roof crushed by a roll, the cracks from a roll, at night,
+in the rain, the other cars and the rovers dented, in a replay in the browser (the tests hold the replay's blows), a
+weak graphics card (the cut body is drawn again into the sun's depth map), and by the user.
+
+Not done: the sounds of a wrecked car (panels that rattle, a rim on the road, steam's hiss), parts that come off
+(a bumper, a mirror, the wing), broken lamps at night, glass that breaks out of a side window, debris thrown at a hit,
+the dents on the ghost, and the bodywork's look on the HUD's car from above.
+
 ## Sound
 
 Sound (`src/audio/`), as the user asked on 2026-12-07: made with WebAudio alone, with no files. The listener is the

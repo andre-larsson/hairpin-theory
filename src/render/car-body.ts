@@ -98,6 +98,8 @@ const LOOKS: Readonly<Record<string, Look>> = {
 const lookOf = (car: Vehicle): Look => LOOKS[car.id] ?? LOOKS['rally-car']!;
 /** Whether the car has no cabin: no glass, no wiper, and its crew seen from outside. */
 export const isOpen = (car: Vehicle): boolean => !!lookOf(car).open;
+/** Half the width of the car's tyres, m. */
+export const tyreHalf = (car: Vehicle): number => lookOf(car).tyre;
 /** Where the exhaust's pipe ends, from the ground as the models are: null for a car with no engine. */
 export const exhaustOf = (car: Vehicle): Vec3 | null => car.powertrain === 'combustion' ? lookOf(car).pipe ?? LOOKS['rally-car']!.pipe! : null;
 
@@ -558,9 +560,10 @@ export function buildBrakeGlow(car: Vehicle): MeshData {
 /** Of the wheel's radius, the share that its rim fills on the wheel's texture (textures.ts: L.WHEEL, 41 of 64). */
 const RIM = 41 / 64;
 // Axis along X, centred. The rim texture is on both faces. The tread is rubber's, or a spring tyre's (TyreMaterial),
-// whose sidewall is its springs too.
-export function buildWheel(car: Vehicle, material: TyreMaterial['id'] = 'rubber'): MeshData {
-  const look = lookOf(car), mb = new MeshB(512), R = car.R, w = look.tyre, n = R > 0.35 ? 16 : 12;
+// whose sidewall is its springs too. `segments` round it: 12, or 16 for a wheel over 0.35 m, unless given (a flat tyre
+// is drawn with more, dents.ts: FLAT_SEGMENTS).
+export function buildWheel(car: Vehicle, material: TyreMaterial['id'] = 'rubber', segments?: number): MeshData {
+  const look = lookOf(car), mb = new MeshB(512), R = car.R, w = look.tyre, n = segments ?? (R > 0.35 ? 16 : 12);
   for (let j = 0; j < n; j++) {
     const a0 = j / n * TAU, a1 = (j + 1) / n * TAU, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), am = (a0 + a1) / 2;
     mb.layer = material === 'spring' ? L.SPRING : L.TREAD; mb.col = [1, 1, 1];

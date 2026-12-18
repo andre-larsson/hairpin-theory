@@ -249,7 +249,7 @@ function repair(k: Carried, id: string, v: Vehicle): void {
   else if (id.startsWith('arm')) p.rearToe[+id.slice(3)] = 0;
   else if (id === 'radiator') { p.radiator = 0; p.coolant = 1; }
   else if (id === 'gearbox') { p.gearbox = 0; p.lost = 0; }
-  else if (id === 'body') { k.damage = 0; k.pull = 0; }
+  else if (id === 'body') { k.damage = 0; k.pull = 0; k.parts.dents = []; }      // the panels beaten out or new
   else if (id === 'charge' && v.powertrain === 'electric' && v.battery) { k.charge = v.battery.capacity * v.battery.start; k.full = v.battery.capacity; }
 }
 

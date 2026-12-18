@@ -8,7 +8,7 @@
 // shows its crew, its steering wheel and its dials from outside too.
 
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
-import { FLAT_DROP, type Seen } from '../sim/physics.ts';
+import { FLAT_DROP, type Dent, type Seen } from '../sim/physics.ts';
 import { groundAt, type Ground } from '../sim/stage.ts';
 import { TAU, clamp, type Quat, type Vec3 } from '../sim/util.ts';
 import type { TyreMaterial, Vehicle } from '../sim/vehicle.ts';
@@ -16,15 +16,18 @@ import { NO_SHADOW_LAYER, dropGeometry, dropMaterial, glassMaterial, meshGeometr
 import { PAINT_GLOSS } from './brdf.ts';
 import { OUTER, SCREEN, WIPER, dropQuads, onScreen, wiperAngle } from './glass.ts';
 import {
-  ARM_AT, FANS, FAN_TURN, SPRING_AT, buildArm, buildBrakeGlow, buildCarBody, buildCrew, buildFan, buildFender, buildStrut, buildWheel, exhaustOf, isOpen, onArms,
+  ARM_AT, FANS, FAN_TURN, SPRING_AT, tyreHalf, buildArm, buildBrakeGlow, buildCarBody, buildCrew, buildFan, buildFender, buildStrut, buildWheel, exhaustOf, isOpen, onArms,
 } from './car-body.ts';
-import type { MeshData } from './mesh.ts';
+import { MeshB, type MeshData } from './mesh.ts';
 import {
   CG, DIALS, DIAL_SPEED, FLAME, PANEL_AT, PANEL_LEAN, SEGMENTS, WHEEL_HUB, WHEEL_LEAN, buildFlame, flameSize, buildCockpit, buildDials, buildGlass, buildNeedle, buildSegments, buildSteeringWheel,
   buildWiper, gearSign, needleAngle,
 } from './models.ts';
 import { L } from './theme.ts';
+import { FLAT_SEGMENTS, cracks, crush, dress, flatten, fold, pressWith, subdivide, type Press } from './dents.ts';
 
+/** How wide a crack in the screen is drawn, m (chosen: a few pixels from the seat). */
+const CRACK_WIDTH = 0.0015;
 /** How far the steering wheel turns to each side with the steering full over, rad: it is drawn from the steering as
  *  the driver asks for it (`Seen.steer`, the stick or the keys after their smoothing), not from the front wheels,
  *  whose angle has the steering aid's correction in it and less lock at speed (docs/PLAN.md, 8). Chosen: as far as
@@ -88,15 +91,44 @@ function wheelGear(vehicle: Vehicle, part: (d: MeshData) => Mesh): (i: number, x
   };
 }
 
+/** What lays the blows on the bodywork (physics.ts: Dent) on the body's mesh `shell` and its brake lamps' `glow`
+ *  (dents.ts): given the car's list of blows each frame, it does nothing while the list is the one it last laid. A
+ *  whole car keeps its body's own mesh; at the first blow the body is cut (subdivide) into a mesh of its own, and a
+ *  list that only adds blows to the last is pressed onto the body as it was, the rest from the whole body again. */
+function denter(shell: Mesh, glow: Mesh, plain: MeshData, keep: <T extends BufferGeometry>(o: T) => T): (dents: readonly Dent[]) => void {
+  const whole = shell.geometry, glowBase = (glow.geometry.getAttribute('position').array as Float32Array).slice();
+  let shown: readonly Dent[] = [], cut: { geo: BufferGeometry; base: Float32Array; pressed: Float32Array; nrm: Int8Array; col: Uint8Array; presses: Press[] } | null = null;
+  return dents => {
+    if (dents === shown) return;
+    const glowAt = glow.geometry.getAttribute('position'), gp = glowAt.array as Float32Array;
+    if (!dents.length) { shell.geometry = whole; gp.set(glowBase); glowAt.needsUpdate = true; shown = dents; return; }
+    if (!cut) {
+      const geo = keep(meshGeometry(subdivide(plain))), base = (geo.getAttribute('position').array as Float32Array).slice();
+      cut = { geo, base, pressed: base.slice(), nrm: (geo.getAttribute('normal').array as Int8Array).slice(), col: (geo.getAttribute('color').array as Uint8Array).slice(), presses: [] };
+    }
+    const more = shell.geometry === cut.geo && shown.length > 0 && dents.length > shown.length && shown.every((d, i) => dents[i] === d);
+    if (!more) { cut.pressed.set(cut.base); cut.presses = []; }
+    cut.presses.push(...crush(cut.pressed, more ? dents.slice(shown.length) : dents));
+    const g = cut.geo, at = g.getAttribute('position'), pos = at.array as Float32Array;
+    pos.set(cut.pressed);
+    dress(pos, fold(cut.base, pos), cut.nrm, cut.col, g.getAttribute('normal').array as Int8Array, g.getAttribute('color').array as Uint8Array);
+    at.needsUpdate = true; g.getAttribute('normal').needsUpdate = true; g.getAttribute('color').needsUpdate = true; g.computeBoundingSphere();
+    gp.set(glowBase); pressWith(gp, cut.presses); fold(glowBase, gp); glowAt.needsUpdate = true;
+    shell.geometry = g; shown = dents;
+  };
+}
+
 /** `skyShare`: the share of the light on level ground that comes from the sky, not the sun's beam. `rain`: it rains
  *  on the car, so the wiper sweeps and drops stand on the screen. */
 export function createCarView(vehicle: Vehicle, world: World, skyShare: number, rain: boolean, tyres: TyreMaterial['id'] = 'rubber'): CarView {
   const group = new Group(), body = new Group(), owned: (BufferGeometry | Material)[] = [];
   const keep = <T extends BufferGeometry | Material>(o: T): T => { owned.push(o); return o; };
-  body.add(new Mesh(keep(meshGeometry(buildCarBody(vehicle))), keep(worldMaterial(world, { gloss: PAINT_GLOSS }))));
+  const bodyData = buildCarBody(vehicle), shell = new Mesh(keep(meshGeometry(bodyData)), keep(worldMaterial(world, { gloss: PAINT_GLOSS })));
+  body.add(shell);
   const lit = (k: number, dry = false): Material => keep(worldMaterial(world, { amb: new Vector3(k, k, k), sunCol: new Vector3(0, 0, 0), dry }));
   const glow = new Mesh(keep(meshGeometry(buildBrakeGlow(vehicle))), lit(1.5));
   glow.layers.set(NO_SHADOW_LAYER); body.add(glow);
+  const dent = denter(shell, glow, bodyData, keep);
   const open = isOpen(vehicle), pipe = exhaustOf(vehicle);
   // anti-lag's flame at the pipe, lit by itself and laid over what is behind it
   const flame = new Mesh(keep(meshGeometry(buildFlame())), keep(worldMaterial(world, { amb: new Vector3(2.5, 2.5, 2.5), sunCol: new Vector3(0, 0, 0), blend: true })));
@@ -104,6 +136,14 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   let bangAt = -1e9, bangPower = 0;
   const wheelG = keep(meshGeometry(buildWheel(vehicle, tyres))), wheelM = keep(worldMaterial(world));      // one of each, for the four wheels
   const wheels = [0, 1, 2, 3].map(() => { const w = new Mesh(wheelG, wheelM); w.rotation.order = 'YXZ'; body.add(w); return w; });
+  // a flat tyre's wheel: a mesh of its own, flattened where it meets the ground as it turns (dents.ts: flatten)
+  const flatData = buildWheel(vehicle, tyres, FLAT_SEGMENTS), flats: (BufferGeometry | null)[] = [null, null, null, null];
+  let flatBase: Float32Array | null = null;
+  const flatFor = (i: number): BufferGeometry => {
+    let g = flats[i];
+    if (!g) { g = flats[i] = keep(meshGeometry(flatData)); flatBase ??= (g.getAttribute('position').array as Float32Array).slice(); }
+    return g;
+  };
   const onBody = (d: MeshData): Mesh => { const m = new Mesh(keep(meshGeometry(d)), wheelM); body.add(m); return m; };
   const gear = wheelGear(vehicle, onBody);
   const rotorG = vehicle.fan ? keep(meshGeometry(buildFan())) : null;
@@ -142,6 +182,25 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
   const dropMesh = new Mesh(dropG, keep(dropMaterial(world)));
   dropMesh.layers.set(NO_SHADOW_LAYER); dropMesh.renderOrder = 9; dropMesh.frustumCulled = false; dropMesh.visible = rain && !open; cabin.add(dropMesh);
   cabin.visible = open; body.add(cabin);
+  // the screen's cracks, from the seat (dents.ts: cracks): thin lines in the glass, lit by the light they scatter, over
+  // the glass and the drops; laid again when the blows change
+  const crackM = keep(worldMaterial(world, { amb: new Vector3(1.1, 1.1, 1.1), sunCol: new Vector3(0, 0, 0), dry: true, blend: true }));
+  let crackMesh: Mesh | null = null, crackedBy: readonly Dent[] = [];
+  const crack = (dents: readonly Dent[]): void => {
+    if (dents === crackedBy || open) return;
+    crackedBy = dents;
+    if (crackMesh) { cabin.remove(crackMesh); crackMesh.geometry.dispose(); crackMesh = null; }
+    const lines = cracks(dents);
+    if (!lines.length) return;
+    const mb = new MeshB(), half = CRACK_WIDTH / 2, inside = -0.001, at = (x: number, w: number): Vec3 => { const p = onScreen(x, w, inside); return [p[0], p[1] - CG, p[2]]; };
+    mb.layer = L.WHITE; mb.col = [0.9, 0.92, 0.95]; mb.alpha = 0.6;
+    for (let i = 0; i < lines.length; i += 4) {
+      const x0 = lines[i]!, w0 = lines[i + 1]!, x1 = lines[i + 2]!, w1 = lines[i + 3]!, l = Math.hypot(x1 - x0, w1 - w0) || 1, px = -(w1 - w0) / l * half, pw = (x1 - x0) / l * half;
+      mb.quad(at(x0 - px, w0 - pw), at(x1 - px, w1 - pw), at(x1 + px, w1 + pw), at(x0 + px, w0 + pw));
+    }
+    crackMesh = new Mesh(meshGeometry(mb.data()), crackM);
+    crackMesh.layers.set(NO_SHADOW_LAYER); crackMesh.renderOrder = 12; crackMesh.frustumCulled = false; cabin.add(crackMesh);
+  };
 
   // the shadow: nine points laid on the ground, darker the nearer the car is to it
   const sg = keep(new BufferGeometry()), pos = new Float32Array(27), col = new Uint8Array(36), uv = new Float32Array(18), nrm = new Int8Array(27), misc = new Uint8Array(36), idx: number[] = [];
@@ -163,6 +222,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
       group.visible = shown;
       if (!shown) return;
       const sp = car.spec;
+      dent(car.parts.dents); crack(car.parts.dents);
       body.position.set(car.pos[0], car.pos[1], car.pos[2]); body.quaternion.set(car.q[0], car.q[1], car.q[2], car.q[3]);
       glow.visible = brake;
       if (bang > 0) { bangAt = time; bangPower = bang; }
@@ -180,9 +240,12 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
         const turn = w.front ? -car.steerAngle : -car.parts.rearToe[i - 2]!;
         m.rotation.set(-w.angle, turn, 0);
         gear(i, w.lx, m.position.y, w.lz, turn);
-        // a flat tyre: the wheel on its rim, as much smaller as its corner sits lower
-        const r = 1 - FLAT_DROP * car.parts.flat[i]! / sp.R;
-        m.scale.set(1, r, r);
+        // a flat tyre: the wheel on its rim, its tread flat on the ground and its sidewalls bulging there
+        if (car.parts.flat[i]! > 0) {
+          const g = flatFor(i), at = g.getAttribute('position');
+          flatten(flatBase!, w.angle, sp.R, FLAT_DROP * car.parts.flat[i]!, tyreHalf(vehicle), at.array as Float32Array);
+          at.needsUpdate = true; m.geometry = g;
+        } else m.geometry = wheelG;
       });
       cabin.visible = inside || open;
       if (cabin.visible) {
@@ -211,7 +274,7 @@ export function createCarView(vehicle: Vehicle, world: World, skyShare: number, 
       shadow.visible = ok;
       posA.needsUpdate = true; colA.needsUpdate = true;
     },
-    dispose() { for (const o of owned) o.dispose(); },
+    dispose() { for (const o of owned) o.dispose(); crackMesh?.geometry.dispose(); },
   };
 }
 
