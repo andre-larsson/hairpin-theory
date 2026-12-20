@@ -1,4 +1,4 @@
-# The portal track
+# The portal tracks
 
 Asked for on 2026-12-15: "a special track, where different worlds are chained together continuously using portals
 between worlds/existing tracks". The user chose from what was proposed: open worlds, so that only a car that needs no air
@@ -12,9 +12,14 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
   3.37, 1.96, 2.12, 1.56 and 2.74 km, 11.75 in all. Until 2026-12-17 Mars's part was FROST LINE (frost, 1.5 km) and LHS
   1140 b's RIDGE ROAD (tarmac, 3.2 km), and before that day the whole was 9.1 km. One countdown, one clock. The courses,
   their order and their shares (`LegDef.share`) are chosen.
+- WORLD HOPS, since 2026-12-20: the same five worlds in short parts (the next section).
 - It is chosen where a rally is: `Choice.rally` holds its id (`?rally=world-line`), and `EVENTS` is the rallies and the
   portal tracks. So it fixes its stages, refuses a car and keys its best time as a rally does (`rallyKeyOf`). It is not
-  in `RALLIES`: no tyres to choose, no service, no rivals, not in the Rally list. The home has a tile, Portals.
+  in `RALLIES`: no tyres to choose, no service, no rivals, not in the Rally list. The home has a tile, Portals, which
+  opens the list of the portal tracks as the Rally tile opens the rallies' (since 2026-12-20; until then it opened
+  WORLD LINE's hub).
+- A stage of a portal track is named for its course and its share: `crater-rim-portal-35` (`resolve` in `choice.ts`).
+  Until 2026-12-20 it was `crater-rim-portal`, the same on both tracks, and the menu keeps a stage's route by its id.
 - The cars: the electric, the fan car, and those made for one world (the three rovers and the high-gravity car), which
   elsewhere are offered on their own world alone. Each is set up for each world's gravity, as in a rally.
 
@@ -119,6 +124,55 @@ finished, the Moon rover 948 of eight, the Mars rover 917): their motors never c
 electric car's at most 101 °C, the rovers' at most 26 °C), and the rovers' resets on LHS 1140 b are not heat.
 
 The figures in the rest of this note are from before, with the Moon entered at 40 km/h.
+
+## WORLD HOPS (2026-12-20)
+
+The user asked for "another portal stage, with shorter stretches between portals". Built as the default, for the user to
+change:
+
+- **Five worlds once, in short parts.** The other reading, more portals with each world visited twice, was not built:
+  each world but Earth has one road of its own, a stage cannot start partway along a course (`startS` is `LEAD_IN`
+  everywhere), so a second visit would drive the same first part again or the other way; and all the stages are built
+  before the count, so more of them load for longer. Asked of the advisor (Astra, `gpt-6.3-astra`), which said the same.
+- **Another order**, so that no portal leads from a world to the one it does on WORLD LINE: Earth, LHS 1140 b, the
+  Moon, Titan, Mars. From twice Earth's gravity straight onto the Moon is the one where a speed is called.
+- **The roads.** Earth's part is RIDGE ROAD (tarmac), which WORLD LINE does not drive; the others are the first parts of
+  each world's own road, as on WORLD LINE. Shares 0.14, 0.2, 0.12, 0.11 and 0.1 (chosen): 3.7 km as the menu says it, on
+  the road 0.97, 1.07, 0.60, 0.50 and 0.52 km. On Mars 0.12 and 0.13 also go to the straight at 0.52 km and 0.14 to the
+  one at 0.99 km (63 s): 0.52 was taken, the nearer to the other parts' times.
+- **The plan** (`planLegs`), in the electric car: from Earth the road on LHS 1140 b allows 165 km/h, so nothing is
+  called; from LHS 1140 b onto the Moon 74 km/h, called as 70 (the Mars rover 66, called as 60); onto Titan 69 and onto
+  Mars 96, not called, as the road before keeps the car under them. The autopilot comes through at 73, 66, 53 and 33
+  km/h.
+
+Driven once in each car, as `test/portals.test.ts` drives (the autopilot at 0.9 of the pace and the test's driver with
+keys at 0.85, aids on), with a script that was not kept: the time on each world, s, and the whole. No reset in any run,
+no portal missed.
+
+| car | autopilot: Earth, LHS 1140 b, Moon, Titan, Mars | whole | keys: whole |
+| --- | --- | --- | --- |
+| fan car | 38, 37, 49, 36, 33 | 192.4 | 198.2 |
+| high-gravity car | 49, 44, 49, 42, 34 | 217.6 | 232.1 |
+| electric | 49, 44, 49, 43, 35 | 220.3 | 228.9 |
+| Titan rover | 50, 44, 49, 44, 34 | 221.2 | 231.6 |
+| Moon rover | 50, 45, 49, 50, 35 | 228.6 | 238.2 |
+| Mars rover | 51, 45, 49, 50, 35 | 229.5 | 238.9 |
+
+WORLD LINE's parts take 122 to 154 s in the electric car. `test/portals.test.ts` holds WORLD HOPS: the order, no portal
+of WORLD LINE's, each part less than half as long on the road as WORLD LINE's on that world (with Mars's share at 0.3 it
+failed, 1656 m against 2117, and so did the next), every car through every portal and the whole track with no reset and
+no part of a minute or more, and the speed called onto the Moon in every car and nowhere else. The tests that a car comes
+out of a portal as it went in, and at rest is not thrown, and the plan's, run over both tracks. The smoke goes through
+the first portal of each.
+
+Seen in headless Chrome on the graphics card at 1280×720: the Portals list with both tracks and WORLD HOPS's card (its
+five parts, 3.7 km); with the autopilot at 0.9, the sign on LHS 1140 b 360 m before the portal (the Moon, 1.6 m/s², 70
+in its ring) by the ocean at 86 km/h, and the car 83 m into CRATER RIM at 59 km/h with "Portal 2" at 45.9 s. The smoke's
+pictures of the five worlds past the portals were 77, 105, 51, 92 and 99 bright. Not seen: a hand on it, the portals
+onto Titan and Mars in the page, a phone.
+
+Not decided by the user: the order, the roads and the length of each part; the name; whether to have more portals
+(each world twice) in place of shorter parts.
 
 ## The sign before a portal
 

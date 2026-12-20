@@ -18,8 +18,8 @@
 //
 //   ?rally=round-the-clock  the rally: its first loop's tyres to choose. With ?at, each of its stages starts there
 //
-//   ?rally=world-line  the portal track (src/game/portals.ts): five worlds in one run, through portals. ?at starts it along
-//                   its first stage
+//   ?rally=world-line  a portal track (src/game/portals.ts): five worlds in one run, through portals. ?at starts it along
+//                   its first stage. ?rally=world-hops the other, with shorter stretches between the portals
 //
 //   ?stage=1        the second stage (0 to 2); 3 and 4 are the courses under a dome, which hold Earth's air; 5 the
 //                   mountain stage

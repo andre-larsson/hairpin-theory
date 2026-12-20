@@ -290,8 +290,9 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   const c: Choice = leg ? { ...choice, ...(leg.world ? { world: leg.world, gravity: 0, air: 1, temperature: 0 } : {}), weather: leg.weather ?? choice.weather, hour: leg.hour ?? choice.hour } : choice;
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
   const course = leg ? courseById(leg.course) ?? COURSES[0]! : c.test && !c.rally ? testStage(c.test, c.ground) : c.track && !c.rally ? ownStage(trackIn(c)) : c.day && !c.rally ? dayStage(c.day) : landOf(c) ?? COURSES[clamp(c.stage, 0, COURSES.length - 1)]!;
-  // (a stage of a portal track is the course's first part, under the course's own name)
-  const sized = leg?.share ? { ...sprintOf({ ...course, sprint: leg.share }), id: course.id + '-portal', name: course.name } : (leg ? !!leg.short : sprints(c)) && sprintable(course) ? sprintOf(course) : course;
+  // (a stage of a portal track is the course's first part, under the course's own name, and its id says how much of
+  // it, so that two tracks that drive the same course to other lengths name two stages: the menu's routes are kept by it)
+  const sized = leg?.share ? { ...sprintOf({ ...course, sprint: leg.share }), id: `${course.id}-portal-${Math.round(leg.share * 100)}`, name: course.name } : (leg ? !!leg.short : sprints(c)) && sprintable(course) ? sprintOf(course) : course;
   const def = (leg ? !!leg.reverse : c.reverse && !c.rally) ? otherWay(sized) : sized;
   const unoffered = notOffered(world, def.surface, !!def.dome, c.weather, c.hour);
   const conditions = offered(world, def.surface, !!def.dome, c);

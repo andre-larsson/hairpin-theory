@@ -74,14 +74,23 @@ export const RALLIES: readonly RallyDef[] = [
 ];
 /** The portal tracks (portals.ts): one run and one clock over stages on different worlds, at speed from each to the
  *  next. They are chosen where a rally is (Choice.rally, ?rally=world-line) and fix their stages as one does. The courses,
- *  their order and how much of each is driven are chosen: each world's part takes about a minute and three quarters
- *  to two and a quarter at the electric car's pace there, and the roads differ in their surface. Earth's share also sets
- *  where its portal stands: at the end of a straight, so that a car has the room to slow down for the Moon once the sign
- *  says so (docs/notes/portals.md). */
+ *  their order and how much of each is driven are chosen. On WORLD LINE each world's part takes about a minute and three
+ *  quarters to two and a quarter at the electric car's pace there, and the roads differ in their surface; Earth's share
+ *  also sets where its portal stands: at the end of a straight, so that a car has the room to slow down for the Moon
+ *  once the sign says so (docs/notes/portals.md). On WORLD HOPS each takes well under a minute. */
 export const PORTAL_TRACKS: readonly RallyDef[] = [
   { id: 'world-line', name: 'WORLD LINE', revision: 2, about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
     { course: 'north-cut', world: 'earth', share: 0.52 }, { course: 'crater-rim', world: 'moon', share: 0.35 }, { course: 'nanedi-canyon', world: 'mars', share: 0.38 },
     { course: 'dune-corridor', world: 'titan', share: 0.3 }, { course: 'ice-coast', world: 'lhs1140b', share: 0.54 },
+  ]] },
+  // shorter stretches between the portals, as the user asked on 2026-12-20: about 35 to 50 s on each world at the
+  // electric car's pace where WORLD LINE's take 122 to 154, and the worlds in another order, so that each portal is
+  // one that WORLD LINE has not (from twice Earth's gravity onto the Moon). Earth's part is RIDGE ROAD's tarmac, which
+  // WORLD LINE does not drive. A share's finish goes to the nearest straight: on the road the parts are 0.97, 1.07,
+  // 0.60, 0.50 and 0.52 km (docs/notes/portals.md: WORLD HOPS)
+  { id: 'world-hops', name: 'WORLD HOPS', about: 'Five worlds in under four minutes, a portal every forty seconds or so: from twice Earth\'s gravity straight onto the Moon.', portals: true, service: 0, loops: [[
+    { course: 'ridge-road', world: 'earth', share: 0.14 }, { course: 'ice-coast', world: 'lhs1140b', share: 0.2 }, { course: 'crater-rim', world: 'moon', share: 0.12 },
+    { course: 'dune-corridor', world: 'titan', share: 0.11 }, { course: 'nanedi-canyon', world: 'mars', share: 0.1 },
   ]] },
 ];
 /** Everything that a choice's `rally` can name. */

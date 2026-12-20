@@ -646,6 +646,11 @@ An eighth tile, Portals, after School and alone on its line, with Options below 
 Portals: Start, Stages, Car, Setup, Assists. Its pause has Restart run, and its result no Next stage and no Watch replay
 (`portals.md`).
 
+Since 2026-12-20, with a second portal track (WORLD HOPS, `portals.md`), the tile opens the list of the portal tracks,
+titled Portals, as the Rally tile opens the rallies': each with its worlds and its length, the one chosen marked; Enter
+goes on to what is driven, Esc from there back to the list on it, and Esc again to the home with the track Enter kept.
+The tile names the track chosen, or "2 tracks". The event rows are `portals:` and the track's id.
+
 ## The choice drawn live in place of pictures (2026-12-17)
 
 As the user asked ("instead of having/maintaining screenshots of each track, could we just have a live preview of the

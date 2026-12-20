@@ -469,21 +469,21 @@ try {
     if (!/^\d\d:\d\d\.\d · \d+\w\w of 13$/.test(result.card.sub) || standings.length !== 13 || standings.some(t => !/^(\d\d:\d\d\.\d|out)$/.test(t[2]) || !/^[–\d]/.test(t[0]))) problems.push('the rally\'s result is not as it should be: ' + JSON.stringify(result.card));
     console.log(`rally  ${tyres.card.title}, ${tyres.card.sub}, two spares; the service, the menu and back; ${second.card.sub}, tarmac; the result: "${result.card.sub}": ${table.map(t => t.join(' ')).join(' | ')}`);
   }
-  // a portal track, from 10 m before its first portal: the car comes out on the next world, moving, on the same clock,
-  // and Restart is the first world again
-  if (!query) {
-    await send('Page.navigate', { url: site + '?rally=world-line&auto=0.9&at=99999' });
+  // each portal track, from 10 m before its first portal: the car comes out on the next world, moving, on the same
+  // clock, and Restart is the first world again
+  if (!query) for (const [id, next] of [['world-line', 'moon'], ['world-hops', 'lhs1140b']]) {
+    await send('Page.navigate', { url: site + `?rally=${id}&auto=0.9&at=99999` });
     // each portal's picture of the world past it, drawn by the page (render/view.ts: portalPicture), is not black: the
     // mean of its pixels, out of 255, was 94, 51, 163, 88 and 85 on the graphics card and on the processor on 2026-12-17,
     // and 82, 56, 102, 87 and 107 on the graphics card with NANEDI CANYON and ICE COAST in the track, later that day
-    const lit = JSON.parse(await until('the portals\' pictures', () => evaluate('window.hairpin?.portalBrightness?.().length ? JSON.stringify(window.hairpin.portalBrightness()) : ""')));
-    if (lit.length !== 5 || lit.some(b => !(b > 20 && b < 235))) problems.push('the portals\' pictures are not as they should be: their brightness ' + lit.map(b => b.toFixed(1)).join(', '));
-    const through = await until('the first portal', () => evaluate('window.hairpin?.portals()?.at === 1 && window.hairpin.hud() && JSON.stringify([window.hairpin.car().env.id, window.hairpin.car().speed, window.hairpin.race().phase, window.hairpin.race().time, window.hairpin.hud().split?.label, window.hairpin.hud().message])'), 400);
+    const lit = JSON.parse(await until(`${id}: the portals' pictures`, () => evaluate('window.hairpin?.portalBrightness?.().length ? JSON.stringify(window.hairpin.portalBrightness()) : ""')));
+    if (lit.length !== 5 || lit.some(b => !(b > 20 && b < 235))) problems.push(`${id}: the portals' pictures are not as they should be: their brightness ` + lit.map(b => b.toFixed(1)).join(', '));
+    const through = await until(`${id}: the first portal`, () => evaluate('window.hairpin?.portals()?.at === 1 && window.hairpin.hud() && JSON.stringify([window.hairpin.car().env.id, window.hairpin.car().speed, window.hairpin.race().phase, window.hairpin.race().time, window.hairpin.hud().split?.label, window.hairpin.hud().message])'), 400);
     const [world, speed, phase, time, label] = JSON.parse(through);
-    if (world !== 'moon' || label !== 'Portal 1' || !(speed > 1) || phase !== 'run' || !(time > 0)) problems.push('the car did not come out of the portal as it should: ' + through);
+    if (world !== next || label !== 'Portal 1' || !(speed > 1) || phase !== 'run' || !(time > 0)) problems.push(`${id}: the car did not come out of the portal as it should: ` + through);
     await keysIn('Escape'); await until('the pause', async () => (await menu())?.id === 'pause'); await keysIn('ArrowDown', 'Enter');
-    await until('the first world again', () => evaluate('window.hairpin.portals()?.at === 0 && window.hairpin.car().env.id === "earth" && window.hairpin.race().time === 0 || undefined'));
-    console.log(`portal from Earth to the Moon: ${through}; Restart is on Earth again; the pictures' brightness ${lit.map(b => b.toFixed(0)).join(', ')}`);
+    await until(`${id}: the first world again`, () => evaluate('window.hairpin.portals()?.at === 0 && window.hairpin.car().env.id === "earth" && window.hairpin.race().time === 0 || undefined'));
+    console.log(`portal on ${id} from Earth to ${next}: ${through}; Restart is on Earth again; the pictures' brightness ${lit.map(b => b.toFixed(0)).join(', ')}`);
   }
   // a rally driven with the keys from 10 m before each finish: before GO a flat, which F mends with the spare; a damper
   // broken on the first stage that the second still has, and that the service repairs in 8 of its 30 minutes

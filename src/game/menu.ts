@@ -232,7 +232,7 @@ const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.
 const rallyOf = (c: Choice): RallyDef | undefined => EVENTS.find(x => x.id === c.rally);
 const firstOf = (x: RallyDef): number => firstCourse(x);
 /** The event of a choice: a time trial, a rally by its id, a portal track, or the stage of the day. */
-const eventOf = (c: Choice): string => portalTrack(c.rally) ? 'portals' : c.rally ? 'rally:' + c.rally : c.day && !c.track && !c.test ? 'day' : 'trial';
+const eventOf = (c: Choice): string => portalTrack(c.rally) ? 'portals:' + c.rally : c.rally ? 'rally:' + c.rally : c.day && !c.track && !c.test ? 'day' : 'trial';
 const stagesIn = (x: RallyDef): number => x.loops.reduce((n, l) => n + l.length, 0);
 /** A course as it is on a land: under a dome, on the dome's floor. */
 const onLand = (def: StageDef, land: Land): StageDef => landStage(def, def.dome ? DOME_FLOOR : land);
@@ -428,6 +428,8 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
   };
   const day = events.find(e => e.id === 'day'), trial = events.find(e => e.id === 'trial'), rallies = events.filter(e => e.id.startsWith('rally:'));
   const rally = rallies.find(e => e.id === eventOf(c)) ?? rallies[0];
+  // the portal tracks, as the rallies: the tile names the one chosen, and opens their list on it
+  const hops = events.filter(e => e.id.startsWith('portals:')), hop = hops.find(e => e.id === eventOf(c)) ?? hops[0], through = x?.portals ? x : undefined;
   const dayRun = day ? resolve(day.choice) : null, dayBest = dayRun ? ctx.best(dayRun.key) : '';
   const passed = LESSONS.filter(q => ctx.figure?.(q) != null).length, next = LESSONS.find(q => ctx.figure?.(q) == null);
   const stages = COURSES.length + LAND_STAGES.length;
@@ -464,8 +466,9 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
       enter: () => open({ ...s, focus: 'school' }, 'school', (next ?? LESSONS[0]!).id), note: SCHOOL_NOTE,
     }),
     line({
-      id: 'portals', size: 'tile', label: 'Portals', value: PORTAL_TRACKS[0]!.name, detail: `${worldsOf(PORTAL_TRACKS[0]!).length} worlds in one run`,
-      enter: () => to('portals', 'hub', 'start', events.find(e => e.id === 'portals')), note: EVENT_NOTES.portals,
+      id: 'portals', size: 'tile', label: 'Portals', value: through ? through.name : `${PORTAL_TRACKS.length} tracks`,
+      detail: through ? `${worldsOf(through).length} worlds · ${kmOf(c, through)} km` : `${worldsOf(PORTAL_TRACKS[0]!).length} worlds in one run`,
+      enter: () => to('portals', 'event', hop?.id ?? '', hop), note: EVENT_NOTES.portals,
     }),
     line({ id: 'options', size: 'small', label: 'Options', enter: () => open({ ...s, focus: 'options' }, 'options', 'fov'), note: 'Camera, gamepad and sound.' }),
   ];
@@ -614,7 +617,7 @@ const EVENT_NOTES = {
   trial: 'One stage against the clock, on any world, with your best run beside you as a ghost.',
   rally: `Several stages for one time, against ${RIVALS.length} rivals. Choose tyres for each section and repair the car at the service: damage stays with it.`,
   day: 'A stage made for today alone, the same for everyone. It is not among the other stages, and tomorrow brings a new one.',
-  portals: 'One run through five worlds, from each to the next through a portal, at speed. Only a car that needs no air runs it.',
+  portals: 'Five worlds in one run, from each to the next through a portal, at speed. Only a car that needs no air runs them.',
   practice: 'One stage with no clock and no rivals. Pause to change the setup, and drive on.',
   lab: 'A test track with no clock. Pause to change the car, the world, the setup or the physics, and drive on at the same speed; what each does is measured side by side.',
 };
@@ -626,7 +629,7 @@ function eventItems(s: MenuState, ctx: MenuContext): EventItem[] {
     { id: 'trial', name: 'Time trial', value: 'One stage', choice: eventOf(c) === 'trial' ? c : { ...c, rally: '', day: '', ...s.trial }, group: '' },
     // (the lab is practice's: a rally and the stage of the day are driven with everything on)
     ...RALLIES.map((x, i): EventItem => ({ id: 'rally:' + x.id, name: x.name, value: `${stagesIn(x)} stages`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, lab: '', stage: firstOf(x) }, group: i ? '' : 'Rallies' })),
-    { id: 'portals', name: 'Portals', value: PORTAL_TRACKS[0]!.name, choice: { ...c, rally: PORTAL_TRACKS[0]!.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, lab: '', stage: firstOf(PORTAL_TRACKS[0]!) }, group: '' },
+    ...PORTAL_TRACKS.map((x, i): EventItem => ({ id: 'portals:' + x.id, name: x.name, value: `${worldsOf(x).length} worlds`, choice: { ...c, rally: x.id, day: '', land: '', track: '', test: '', reverse: false, practice: false, lab: '', stage: firstOf(x) }, group: i ? '' : 'Portals' })),
     ...(day ? [{ id: 'day', name: 'Stage of the day', value: dayStage(day).name, choice: { ...c, rally: '', day, land: '', track: '' as const, test: '' as const, reverse: false, practice: false, lab: '' }, group: 'Today' }] : []),
   ];
 }
@@ -763,13 +766,14 @@ function hubCard(s: MenuState, ctx: MenuContext): Card {
 
 // Event.
 
-/** The rallies. Enter goes on to what is driven, from which Esc comes back here; Esc here goes back to the home and
- *  puts back what was chosen, or the rally that Enter last kept. */
+/** The rallies, or the portal tracks when one of them is chosen. Enter goes on to what is driven, from which Esc comes
+ *  back here; Esc here goes back to the home and puts back what was chosen, or the one that Enter last kept. */
 function eventLines(s: MenuState, ctx: MenuContext): Line[] {
-  const now = eventOf(s.choice);
-  return eventItems(s, ctx).filter(e => e.id.startsWith('rally:')).map(e => {
-    const x = RALLIES.find(q => 'rally:' + q.id === e.id)!;
-    return line({ id: e.id, label: e.name, value: `${stagesIn(x)} stages · ${whereOf(x)}`, current: e.id === now, pick: t => chooseEvent(t, e), enter: () => open(commit(s), 'hub', 'start') });
+  const now = eventOf(s.choice), kind = now.startsWith('portals:') ? 'portals:' : 'rally:';
+  return eventItems(s, ctx).filter(e => e.id.startsWith(kind)).map(e => {
+    const x = EVENTS.find(q => kind + q.id === e.id)!;
+    const value = x.portals ? `${worldsOf(x).length} worlds · ${kmOf(s.choice, x)} km` : `${stagesIn(x)} stages · ${whereOf(x)}`;
+    return line({ id: e.id, label: e.name, value, current: e.id === now, pick: t => chooseEvent(t, e), enter: () => open(commit(s), 'hub', 'start') });
   });
 }
 function eventCard(s: MenuState, ctx: MenuContext): Card {
@@ -1442,7 +1446,7 @@ export function screenOf(s: MenuState, ctx: MenuContext): Screen {
   const f = s.screen === 'result' && !ctx.verdict ? ctx.finish : null, judged = s.screen === 'result' ? ctx.verdict : null;
   const brief = s.screen === 'lesson' ? briefOf(s) : null;
   const shelf = s.screen === 'shelf' ? s.shelf ?? 'here' : null, home = resolve(s.choice).home;
-  const title = judged ? (judged.passed ? 'Passed' : 'Not yet') : f ? f.clock(f.time) : s.screen === 'hub' ? eventName(s.choice).split(' · ')[0]! : brief ? brief.name : shelf ? shelfName(shelf, home) : TITLES[s.screen];
+  const title = judged ? (judged.passed ? 'Passed' : 'Not yet') : f ? f.clock(f.time) : s.screen === 'hub' || s.screen === 'event' && portalTrack(s.choice.rally) ? eventName(s.choice).split(' · ')[0]! : brief ? brief.name : shelf ? shelfName(shelf, home) : TITLES[s.screen];
   return {
     id: s.screen, title, sub: s.screen === 'setup' ? weighs(s.choice) : shelf ? shelfAbout(shelf, home) : s.screen === 'home' || s.screen === 'first' ? 'Rally stages on five worlds.' : judged ? judged.text.replace(/^(Passed|Not yet) · /, '') : f ? resultWords(f) : brief ? `${SCHOOL_GROUPS.find(g => g.id === groupOf(brief))!.name} · lesson ${lessonsIn(groupOf(brief)).indexOf(brief) + 1} of ${lessonsIn(groupOf(brief)).length}` : '', rows, focus, tiles: tiled(s), card,
     chart: s.screen === 'map' ? { focus: l.id, chosen: changed(s.choice) ? CUSTOM : s.choice.world, custom: customText(s.custom) } : null,

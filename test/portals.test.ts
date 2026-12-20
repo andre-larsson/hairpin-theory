@@ -1,6 +1,7 @@
 // A portal track (src/game/portals.ts): the car that comes out of a portal is the car that went in, turned to the new
 // road (physics.ts: throughPortal); the clock, the penalties and the times at the portals go on; each stage is left no
-// faster than the next can be entered; and the whole of WORLD LINE is driven from the count to the finish.
+// faster than the next can be entered; and the whole of WORLD LINE and of WORLD HOPS is driven from the count to the
+// finish.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST_CHOICE, choiceOf, paramsOf, rallyKeyOf, rallyRuns, resolve } from '../src/game/choice.ts';
@@ -21,10 +22,17 @@ import { autopilot } from './support.ts';
 
 const LINE = PORTAL_TRACKS[0]!, OPT = { aids: true, auto: true }, IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
 const choice = { ...FIRST_CHOICE, rally: LINE.id, car: 'electric' }, runs = rallyRuns(choice, LINE).flat(), track = buildTrack(runs);
+/** Each portal track, in the electric car: WORLD LINE's as above, then WORLD HOPS's. */
+const TRACKS = PORTAL_TRACKS.map(def => {
+  if (def === LINE) return { def, runs, track };
+  const q = rallyRuns({ ...choice, rally: def.id }, def).flat();
+  return { def, runs: q, track: buildTrack(q) };
+});
+const HOPS = TRACKS.find(t => t.def.id === 'world-hops')!;
 const near = (a: number, b: number, by: number, what: string): void => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b} (by ${by})`);
 
 /** A race on stage `k` with its car `back` m before the finish line at `v` m/s along the road, `d` m to its side. */
-function atLine(k: number, v: number, d = 0, back = 1): Race { return place(legRace(track, k, OPT), v, d, back); }
+function atLine(k: number, v: number, d = 0, back = 1, t = track): Race { return place(legRace(t, k, OPT), v, d, back); }
 /** The same in a race of any track. */
 function place(r: Race, v: number, d: number, back: number): Race {
   const c = r.car;
@@ -60,16 +68,26 @@ test('a portal track is chosen as a rally is, is not one of the rallies, and onl
   // and elsewhere they are still their own world's alone
   assert.ok(!resolve({ ...FIRST_CHOICE, world: 'mars' }).cars.some(v => v.id === 'moon-rover'));
   assert.deepEqual(runs.map(q => q.home.id), ['earth', 'moon', 'mars', 'titan', 'lhs1140b']);
-  // each world's own road but Earth's (since 2026-12-17 on Mars and LHS 1140 b too)
-  assert.deepEqual(runs.map(q => q.def.id), ['north-cut-portal', 'crater-rim-portal', 'nanedi-canyon-portal', 'dune-corridor-portal', 'ice-coast-portal']);
+  // each world's own road but Earth's (since 2026-12-17 on Mars and LHS 1140 b too), its share in its id
+  assert.deepEqual(runs.map(q => q.def.id), ['north-cut-portal-52', 'crater-rim-portal-35', 'nanedi-canyon-portal-38', 'dune-corridor-portal-30', 'ice-coast-portal-54']);
   assert.ok(runs.slice(1).every(q => q.onLand.laying), 'laid for their worlds');
+  // WORLD HOPS: the same worlds in another order, so that no portal leads from a world to the one WORLD LINE's does,
+  // and each part less than half as long on the road as WORLD LINE's on that world (the user, 2026-12-20: "shorter
+  // stretches between portals"); its own ids, so that the menu's routes of the two tracks' stages are not one
+  const h = HOPS.runs, pairs = (q: typeof runs): string[] => q.slice(1).map((r, k) => q[k]!.home.id + '>' + r.home.id);
+  assert.deepEqual(h.map(q => q.home.id), ['earth', 'lhs1140b', 'moon', 'titan', 'mars']);
+  assert.ok(!pairs(h).some(p => pairs(runs).includes(p)), pairs(h).join(' '));
+  assert.ok(h.slice(1).every(q => q.onLand.laying)); assert.equal(h[0]!.def.surface, 'tarmac', 'Earth\'s part on RIDGE ROAD');
+  const long = (t: typeof HOPS.track, k: number): number => t.stages[k]!.finishS - t.stages[k]!.startS;
+  h.forEach((q, k) => { const w = runs.findIndex(r => r.home === q.home); assert.ok(long(HOPS.track, k) < 0.5 * long(track, w), `${q.home.id}: ${long(HOPS.track, k)} m against ${long(track, w)}`); });
+  assert.ok(!h.some(q => runs.some(r => r.def.id === q.def.id)));
   // one key for the whole, whichever stage is asked, and another for another car
   assert.equal(rallyKeyOf(choice), rallyKeyOf({ ...choice, world: 'mars', weather: 'rain' })); assert.notEqual(rallyKeyOf(choice), rallyKeyOf({ ...choice, car: 'fan' }));
 });
 
 test('a car comes out of a portal as it went in: its speed, slide, lean, spin and height by the new road, and what it has suffered and used', () => {
-  for (let k = 0; k + 1 < runs.length; k++) {
-    const what = `${runs[k]!.home.id} to ${runs[k + 1]!.home.id}`, a = atLine(k, 12, 0.8), c = a.car;
+  for (const { runs, track } of TRACKS) for (let k = 0; k + 1 < runs.length; k++) {
+    const what = `${runs[k]!.home.id} to ${runs[k + 1]!.home.id}`, a = atLine(k, 12, 0.8, 1, track), c = a.car;
     // sliding, turning and a little off the ground
     const { along, right } = ways(c); c.vel = [along[0] * 12 + right[0] * 2, 0.5, along[2] * 12 + right[2] * 2]; c.w = [0.1, 0.4, -0.2]; c.pos[1] += 0.3;
     c.damage = 0.3; c.parts.tread = [0.1, 0.2, 0.3, 0.4]; c.charge *= 0.5; c.wheel[0].brakeTemp = 600; c.motorTemp = [350, 360]; c.packTemp = 301; a.penalty = 10; a.time = 50;
@@ -97,8 +115,8 @@ test('a car comes out of a portal as it went in: its speed, slide, lean, spin an
 });
 
 test('a car at rest on its springs at the portal is not struck or thrown on the other side', () => {
-  for (let k = 0; k + 1 < runs.length; k++) {
-    const a = atLine(k, 9); toOut(a);
+  for (const { runs, track } of TRACKS) for (let k = 0; k + 1 < runs.length; k++) {
+    const a = atLine(k, 9, 0, 1, track); toOut(a);
     const b = legRace(track, k + 1, OPT); goThrough(a, b);
     for (let i = 0; i < 90; i++) {
       const was = [...b.car.vel]; carStep(b.car, IDLE, STEP, OPT);
@@ -121,6 +139,7 @@ test('past the portal\'s posts a car has missed it: the penalty, and standing on
 });
 
 test('each stage is left no faster than a car can brake from for what is past the portal, and the co-driver calls it', () => {
+  for (const { runs, track } of TRACKS) {
   const { legs } = track.plan;
   assert.deepEqual(planLegs(runs), track.plan, 'the roads alone give the same plan as the stages');
   runs.forEach((q, k) => {
@@ -135,9 +154,14 @@ test('each stage is left no faster than a car can brake from for what is past th
     assert.ok(call && !r.notes.some(x => x.text === 'FINISH')); if (call.sub) assert.equal(call.sub, `${portalSpeed(legs[k]!.exit!)} KM/H`);
     assert.equal(r.rivals.length, 0);
   });
-  // from Earth to the Moon the brakes are needed: without the Moon past it, the car would come far faster
-  const free = planLegs(runs.slice(0, 1)), onEarth = legRace({ ...track, plan: free }, 0, OPT), end = Math.round(onEarth.st.finishS / DS);
-  assert.ok(onEarth.pace.vref[end]! > 1.5 * legs[0]!.exit!); assert.match(legRace(track, 0, OPT).notes.find(n => n.text === 'PORTAL')!.sub, /^\d+ KM\/H$/);
+  }
+  // onto the Moon the brakes are needed: without the Moon past it, the car would come far faster from Earth on WORLD
+  // LINE, and from LHS 1140 b on WORLD HOPS
+  for (const [{ runs, track }, k] of [[TRACKS[0]!, 0], [HOPS, 1]] as const) {
+    assert.equal(runs[k + 1]!.home.id, 'moon');
+    const alone = { runs: [runs[k]!], stages: [track.stages[k]!], plan: planLegs([runs[k]!]) }, before = legRace(alone, 0, OPT), end = Math.round(before.st.finishS / DS);
+    assert.ok(before.pace.vref[end]! > 1.5 * track.plan.legs[k]!.exit!, runs[k]!.home.id); assert.match(legRace(track, k, OPT).notes.find(n => n.text === 'PORTAL')!.sub, /^\d+ KM\/H$/);
+  }
 });
 
 test('the HUD shows the portal ahead from SIGN_FROM m before it: the world past it, its gravity, and the speed called where the road past it asks for less', () => {
@@ -167,13 +191,14 @@ test('a car that brakes as the sign says, REACT s after it says so, is through e
   // throttle. At the whole pace the car is on the limit in the tightening right before the first portal, and braking
   // hard there takes it off the road (docs/notes/portals.md)
   const r0 = resolve(choice), cars = r0.cars.filter(v => !r0.refused.has(v.id)).map(v => v.id);
-  let called = 0;
+  for (const { def, runs: electric, track: et } of TRACKS) {
+  const called: number[] = [];
   for (const id of cars) {
-    const q = rallyRuns({ ...choice, car: id }, LINE).flat(), t = id === choice.car ? track : buildTrack(q);
+    const q = id === choice.car ? electric : rallyRuns({ ...choice, rally: def.id, car: id }, def).flat(), t = id === choice.car ? et : buildTrack(q);
     t.plan.legs.forEach((leg, k) => {
       const kmh = leg.slow?.kmh, { vehicle, env } = q[k]!;
       if (kmh === undefined) return;
-      called++;
+      called.push(k);
       for (const fans of vehicle.fan ? FAN_LEVELS : [1]) {
         const free = buildPace(t.stages[k]!, fans === 1 ? vehicle : { ...vehicle, fan: undefined }, env, { entry: leg.entry });
         for (const skill of [0.8, 0.85, 0.9]) {
@@ -196,18 +221,27 @@ test('a car that brakes as the sign says, REACT s after it says so, is through e
       }
     });
   }
-  // the speed is called at the first portal in every car, and at no other since DUNE CORRIDOR was laid for Titan
-  assert.equal(called, cars.length);
+  // the speed is called onto the Moon in every car, and at no other portal: on WORLD LINE from Earth, at the first
+  // (since DUNE CORRIDOR was laid for Titan), and on WORLD HOPS from LHS 1140 b, at the second
+  assert.deepEqual(called, cars.map(() => def === LINE ? 0 : 1), def.id);
+  }
 });
 
-test('the whole track is driven from the count to the finish on one clock, with no reset', () => {
-  let r = legRace(track, 0, OPT), k = 0, ticks = 0, counted = 0; const drive = autopilot(0.9);
+/** Drives a whole portal track with the autopilot at 0.9, from the count to the finish, and holds that it was never put
+ *  back: the race at its finish, the ticks that ran, and the stages entered. */
+function wholeRun(t: typeof track, what: string): { r: Race; counted: number; k: number } {
+  let r = legRace(t, 0, OPT), k = 0, ticks = 0, counted = 0; const drive = autopilot(0.9);
   while (r.phase !== 'done' && ticks++ < 80000) {
     raceStep(r, r.phase === 'run' ? drive(r) : IDLE, STEP);
     if (r.phase === 'run') counted++;
-    assert.ok(!r.events.some(e => e.type === 'reset'), `${runs[k]!.home.id} at ${r.car.s}`); r.events.length = 0;
-    if (r.out) { const on = legRace(track, ++k, OPT); goThrough(r, on); r = on; }
+    assert.ok(!r.events.some(e => e.type === 'reset'), `${what}: ${t.runs[k]!.home.id} at ${r.car.s}`); r.events.length = 0;
+    if (r.out) { assert.equal(r.out, 'through', what); const on = legRace(t, ++k, OPT); goThrough(r, on); r = on; }
   }
+  return { r, counted, k };
+}
+
+test('the whole track is driven from the count to the finish on one clock, with no reset', () => {
+  const { r, counted, k } = wholeRun(track, LINE.id);
   assert.equal(k, runs.length - 1); assert.ok(r.result); assert.equal(r.result.splits.length, runs.length - 1); assert.equal(r.result.penalty, 0);
   near(r.result.time, counted * STEP, 3 * STEP, 'one clock over all the stages');
   // a run placed along the first stage (?at) has no splits behind it
@@ -216,6 +250,17 @@ test('the whole track is driven from the count to the finish on one clock, with 
   const h = hudOf(legRace(track, 1, OPT), '', false, null); assert.deepEqual(h.ticks, []); assert.deepEqual(h.strip.splits, []);
   const each = legTimes(r.result.splits, r.result.time); assert.equal(each.length, runs.length); near(each.reduce((a, b) => a + b, 0), r.result.time, 1e-9, 'the parts are the whole');
   assert.ok(r.result.time > track.plan.refTime && r.result.time < 1.25 * track.plan.refTime, `${r.result.time} against ${track.plan.refTime}`);
+});
+
+test('WORLD HOPS is driven whole in every car that runs it, with no reset, and no part of it takes a minute', () => {
+  const r0 = resolve({ ...choice, rally: HOPS.def.id }), cars = r0.cars.filter(v => !r0.refused.has(v.id)).map(v => v.id);
+  assert.equal(cars.length, 6);
+  for (const id of cars) {
+    const t = id === choice.car ? HOPS.track : buildTrack(rallyRuns({ ...choice, rally: HOPS.def.id, car: id }, HOPS.def).flat()), { r, k } = wholeRun(t, id);
+    assert.equal(k, t.runs.length - 1, id); assert.ok(r.result, id); assert.equal(r.result.penalty, 0, id);
+    const each = legTimes(r.result.splits, r.result.time);
+    assert.ok(each.every(x => x < 60), `${id}: ${each.map(x => x.toFixed(1)).join(', ')}`);
+  }
 });
 
 test('a portal\'s picture of a stage is taken where the chase camera would be over a car 1200 m along it, or 40% along a shorter one (render/portal.ts: portalEye)', () => {
