@@ -4,6 +4,9 @@
 // the road as it goes by under them, and a tyre past the slip at which it grips best, sliding or spinning. So a driver
 // feels a wheel leave the road for the verge, and feels the grip go before the car has turned far. On the road itself
 // the texture is not felt: a buzz there said nothing (the user, 2026-12-12, felt it all through a stage on tarmac).
+// The texture goes by the car's own speed on every world, as the bumps go by under the tyres as fast whatever the
+// gravity: until 2026-12-20 it went by the speed over the car's speedScale, so on the Moon it was full from 36 km/h
+// and buzzed nearly all the time off the road (the user: "rumbles constantly when offroad, which is too much").
 //
 // Every number here is chosen, to be judged in the hand: nothing is measured. Nothing here touches the browser
 // (haptics.ts does), so the tests run it.
@@ -20,7 +23,7 @@ export const STILL: Rumble = { strong: 0, weak: 0 };
 export const RUMBLE = {
   /** The ground's roughness (GroundZone.rough, m) that buzzes fully at speed, off the road: the gravel verge's. */
   rough: 0.022,
-  /** The speed, m/s on Earth, from which the texture buzzes as much as it will. */
+  /** The speed, m/s, from which the texture buzzes as much as it will, on any world. */
   speed: 25,
   /** The most the texture buzzes, so that a slide is felt over it. */
   texture: 0.3,
@@ -47,14 +50,14 @@ export interface Rumbler {
 }
 
 /** What the tyres say, 0 to 1, before the kicks: the texture under the wheels that touch the verge or the ground off
- *  the road (a road, of any surface, gives none), and the slip past the peak of every wheel that touches.
- *  `g` is the car's speedScale: the speeds here were chosen on Earth, where it is 1. */
+ *  the road (a road, of any surface, gives none), by the car's speed, and the slip past the peak of every wheel that
+ *  touches. `g` is the car's speedScale: the speed below which a slide is not felt was chosen on Earth, where it is 1. */
 export function tyreBuzz(car: Seen, g = 1): number {
   let texture = 0, slide = 0;
   for (const w of car.wheel) {
     if (!w.contact) continue;
     const zone = car.ground[w.zone] ?? car.ground[0];
-    if (w.zone !== ZONE_ROAD && w.zone !== ZONE_OTHER) texture += Math.min(1.5, zone.rough / RUMBLE.rough) * Math.min(1, car.speed / (RUMBLE.speed * g));
+    if (w.zone !== ZONE_ROAD && w.zone !== ZONE_OTHER) texture += Math.min(1.5, zone.rough / RUMBLE.rough) * Math.min(1, car.speed / RUMBLE.speed);
     slide += smooth(RUMBLE.slipFrom, RUMBLE.slipFull, w.slip) * Math.min(1, car.speed / (3 * g));
   }
   return clamp(RUMBLE.texture * texture / 4 + RUMBLE.slide * slide / 4, 0, 1);

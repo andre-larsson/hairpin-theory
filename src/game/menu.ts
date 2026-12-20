@@ -613,7 +613,7 @@ function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
 const EVENT_NOTES = {
   trial: 'One stage against the clock, on any world, with your best run beside you as a ghost.',
   rally: `Several stages for one time, against ${RIVALS.length} rivals. Choose tyres for each section and repair the car at the service: damage stays with it.`,
-  day: 'One stage, new every day and the same for everyone.',
+  day: 'A stage made for today alone, the same for everyone. It is not among the other stages, and tomorrow brings a new one.',
   portals: 'One run through five worlds, from each to the next through a portal, at speed. Only a car that needs no air runs it.',
   practice: 'One stage with no clock and no rivals. Pause to change the setup, and drive on.',
   lab: 'A test track with no clock. Pause to change the car, the world, the setup or the physics, and drive on at the same speed; what each does is measured side by side.',

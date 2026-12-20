@@ -242,7 +242,9 @@ tarmac, loose stones and ruts on gravel); a stack of 4 to 8 hairpins on a hilly 
 own, and a road whose tarmac gives way to gravel where there is no map; how often each comes and the names (two words
 from lists of sixteen) are chosen. Its id is `day-` and the day, so its best time is its own, and it can be driven the
 other way. The page offers today's stage, the day in UTC (`dayOf`), as an event (the event row's Stage of the day);
-`?day=2026-12-08` names a day in the address, and the status line says whose stage it is. A rally drives its own
+`?day=2026-12-08` names a day in the address, and the status line says whose stage it is. The home's tile says that the
+stage is made for the day and is not among the other stages (since 2026-12-20: the user looked for ASH SPUR in the
+other modes). A rally drives its own
 stages. `test/daily.test.ts` holds that a day gives the same stage and another day another, the ranges over a year of
 days, that no day asks for a surface map with a change of surface, that sixty days' roads are built to their length,
 the autopilot on three days on Earth and the Moon with no reset, and the choice, the address and the menu's row; `npm

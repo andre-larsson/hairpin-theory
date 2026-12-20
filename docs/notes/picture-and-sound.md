@@ -774,8 +774,8 @@ Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.t
 - The strong motor is for blows: a hit by its speed over 8 m/s (into an obstacle or down onto the ground), a landing
   by the speed of the fall over 6 m/s after at least 0.25 s in the air. A kick dies down in a fifth of a second.
 - The weak motor is for the tyres: the texture of the ground under each wheel that touches the verge or the ground
-  off the road (its `rough` over the verge's 0.022 m, by the speed up to 25 m/s times the car's `speedScale`, at most
-  0.3), and each tyre's slip past its peak (from 0.9 of the peak's slip, fully at 1.8; at most 0.7 with all four). A
+  off the road (its `rough` over the verge's 0.022 m, by the speed up to 25 m/s, at most 0.3; below), and each tyre's
+  slip past its peak (from 0.9 of the peak's slip, fully at 1.8; at most 0.7 with all four). A
   gear going in is a small tick; half of a kick goes to the weak motor too.
 - The road gives no texture, of any surface, since 2026-12-12: the user felt the controller buzz all through
   CRATER RING under the Moon's dome, coasting on tarmac. Before, every road buzzed by its roughness: tarmac at 0.04
@@ -785,6 +785,24 @@ Since 2026-12-11, at the user's request (`docs/PLAN.md`, B). `src/input/rumble.t
   0.07 to 0.08; the strong motor nothing. Now on the road only a slide, a spin, a shift and a blow are felt, and a wheel
   on the verge buzzes (one wheel 0.07); the autopilot, which runs along the road's edges, still has a wheel on the verge
   more than half the time.
+- The texture goes by the car's own speed on every world since 2026-12-20: full from 25 m/s, as the bumps go by
+  under the tyres as fast whatever the gravity. Until then it went by 25 m/s times `speedScale`, so on the Moon it was
+  full from 10 m/s (36 km/h), on Titan from 33 km/h, and the user found that on the Moon "the controller rumbles
+  constantly when offroad, which is too much". Measured in Node with a driver that keeps 4 m beyond the road's edge at
+  0.7 of the pace, the electric car, over the ticks with all four wheels off the road and the verge and the car moving
+  (a script that was not kept): the weak motor's mean and the share of those ticks over 0.3, before and after.
+  | where | speed there | before | after |
+  | --- | --- | --- | --- |
+  | the Moon, CRATER RIM | 32 km/h | 0.43, 92% (texture 0.35, slide 0.08) | 0.23, 14% |
+  | the Moon, NORTH CUT | 24 km/h | 0.33, 55% | 0.16, 7% |
+  | Titan, DUNE CORRIDOR | 31 km/h | 0.41, 89% | 0.17, 3% |
+  | Mars, NANEDI CANYON | 40 km/h | 0.38, 74% | 0.26, 21% |
+  | Earth, NORTH CUT and COL DESCENT | 38 to 40 km/h | 0.48 and 0.27 (unchanged) | |
+  | LHS 1140 b, ICE COAST | 52 km/h | 0.37, 56% | 0.44, 85% |
+  The strong motor was near nothing off the road on every world (a mean of 0.02 at most). On LHS 1140 b, whose
+  `speedScale` is 1.37, the texture is now stronger at a speed than it was, as on Earth at that speed. A wheel on the
+  verge buzzes less on the Moon than it did: one wheel at the Moon's pace on CRATER RIM (48 km/h) 0.04, where it was
+  0.075 above 36 km/h. Not felt in the hand yet.
 - Only while a gamepad drives: not for the autopilot, in a replay, paused or behind a screen. The setting is on the
   Options screen under Gamepad (the hub until 2026-12-11), Off and 25% to 100% (`prefs.ts`), kept with the field of view and the shake.
 - The browser: a gamepad with `vibrationActuator.playEffect` gets `dual-rumble` effects of 120 ms, replaced every

@@ -68,6 +68,33 @@ Mars rover 11:52. Its best time is kept under a revision (`game.md`, Four rallie
 not shown for it. `test/portals.test.ts` passes, every car through every portal with the test's drivers, and holds the
 five roads by name (it failed with FROST LINE on Mars).
 
+### Which car is quickest (2026-12-20)
+
+The user asked whether the fan car is really the best here, as its fans do nothing on the Moon. Each car driven over the
+whole run nine times, the autopilot at 0.8996 to 0.9004 and the test's driver with keys at 0.8496 to 0.8504 (as in
+`test/portals.test.ts`, with a script that was not kept): the median time on each world, s, and the whole.
+
+| car | autopilot: Earth, Moon, Mars, Titan, LHS 1140 b | whole | keys: whole, runs with a reset |
+| --- | --- | --- | --- |
+| fan car | 118, 146, 121, 117, 101 | 603 | 620, none |
+| high-gravity car | 153, 146, 123, 133, 122 | 677 | 3034, all nine |
+| electric | 154, 146, 124, 139, 122 | 686 | 713, four |
+| Titan rover | 155, 147, 124, 140, 123 | 688 | 806 (six that finished), four; three did not finish |
+| Moon rover | 157, 147, 125, 155, 125 | 708 | 948 (eight), eight; one did not finish |
+| Mars rover | 158, 148, 126, 156, 125 | 712 | 917, six |
+
+So yes: the fan car is quickest by 74 s over the next with the autopilot and by 93 s with keys, and the one car that
+the keys driver took through with no reset. On the Moon, with no air, it is as quick as the electric car (146.0 against
+146.1 s): it is that car with fans, and the times show no cost there for carrying them. On
+Mars, where its fans press with a few percent of its weight, it gains 3 s; on Earth, Titan and LHS 1140 b 21 to 36 s each.
+
+The keys driver's resets in the high-gravity car and the rovers are on LHS 1140 b, the last world, after a crash there.
+Traced once (the high-gravity car at 0.8498): the crash holed the radiator to 0.98, the motors stood at 174 °C, held
+back to nothing, and the car stood on the road at 456 to 521 m of ICE COAST and was put back there every 4 s, 156 times.
+With the radiator almost gone they do not cool while the car stands, and a portal track has no service. On ICE COAST
+alone the same driver in the same car had no reset (`tools/drive.ts`). Not done: whether a car with motors too hot to
+move should be able to cool standing, or what a driver in it is told.
+
 The figures in the rest of this note are from before, with the Moon entered at 40 km/h.
 
 ## The sign before a portal

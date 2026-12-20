@@ -41,8 +41,12 @@ test('the tyres buzz by the roughness of the ground off the road and the speed, 
   assert.ok(Math.abs(tyreBuzz(two) - tyreBuzz(road) - RUMBLE.slide / 2) < 1e-12);
   const up = car(40, 0, 5); for (const w of up.wheel) w.contact = false;
   assert.equal(tyreBuzz(up), 0);
-  // where the gravity is less, the speeds are less: the same buzz at the speed times the scale
-  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed * 0.4, 1), 0.4) - tyreBuzz(verge)) < 1e-12);
+  // the texture goes by the speed itself on any world (with the Moon's scale, 0.4, the same at the same speed: it was full
+  // at 0.4 of it until 2026-12-20); a slide is felt from 3 m/s times the scale
+  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed * 0.4, 1), 0.4) - 0.4 * tyreBuzz(verge)) < 1e-12);
+  assert.ok(Math.abs(tyreBuzz(car(RUMBLE.speed / 2, 1), 0.4) - tyreBuzz(car(RUMBLE.speed / 2, 1))) < 1e-12);
+  assert.ok(Math.abs(tyreBuzz(car(0.6, 0, RUMBLE.slipFull), 0.4) - RUMBLE.slide / 2) < 1e-12, 'a slide at 0.6 m/s on the Moon: 0.6 / (3 × 0.4)');
+  assert.ok(Math.abs(tyreBuzz(car(0.6, 0, RUMBLE.slipFull)) - RUMBLE.slide / 5) < 1e-12, 'and on Earth: 0.6 / 3');
 });
 
 test('a hit kicks the strong motor by its speed and dies down at its rate; a landing by its fall; a shift ticks the weak one', () => {
