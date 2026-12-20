@@ -35,7 +35,7 @@
 import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, SPRINT, cornerScale, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
-import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, setUpFor, withBuild, withDrive, withKit, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, setUpFor, withBuild, withDrive, withKit, withSkyPanel, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
@@ -277,7 +277,7 @@ const kmOf = (c: Choice, x: RallyDef): number => Math.round(rallyRuns(c, x).flat
  *  the motors and the battery for it (stock: the setup's own are the setup's); its aero kit as built. */
 function carHere(c: Choice, r: Run, v: Vehicle): Vehicle {
   const built = withBuild(v, { mass: c.mass, power: c.power, grip: c.grip });
-  return withKit(c.setUp ? setUpFor(withDrive(built, 1, r.env.gravity), r.env.gravity) : built, KIT_BUILT);
+  return withSkyPanel(withKit(c.setUp ? setUpFor(withDrive(built, 1, r.env.gravity), r.env.gravity) : built, KIT_BUILT), r.env);
 }
 
 /** One line for each world, of what driving there is like, from what environment.ts says of it. */
@@ -1151,7 +1151,7 @@ function fansFacts(c: Choice, r: Run): Fact[] {
 const SET_UP_ROWS = ['Springs, front', 'Springs, rear', 'Dampers, front', 'Centre of mass', 'Brake torque', 'Differentials', 'Power', 'Battery', 'Mass', 'Geared for', 'Tyres made for'];
 function setUpTable(c: Choice, r: Run): Card['table'] {
   const g = r.env.gravity, built = withBuild(r.base, buildOf(c)), surface = r.onLand.surface;
-  const cars = [withTune(withKit(withDrive(built, c.drive, built.setupGravity), c.wing), tuneOf(c)), withTune(withKit(setUpFor(withDrive(built, c.drive, g), g), c.wing), tuneOf(c))];
+  const cars = [withTune(withSkyPanel(withKit(withDrive(built, c.drive, built.setupGravity), c.wing), r.env), tuneOf(c)), withTune(withSkyPanel(withKit(setUpFor(withDrive(built, c.drive, g), g), c.wing), r.env), tuneOf(c))];
   const figures = cars.map(v => carFigures(v, r.env, surface));
   return [
     { cells: ['', 'As on Earth', `For ${placeOf(r)}`], mark: false, head: true },

@@ -496,6 +496,10 @@ leaves them to decide).
   the `par`), at 70 the car was put back on the road once (54.5 s), and flat out it is put back once too, so the bar
   is 40 s, the speed that passes 80 and the one too slow 60, as on Earth and LHS 1140 b. LHS 1140 b's jumps take
   33.07 s, and flat out bend the car (0.63). THE WING's bar is 49 s (below).
+  Since 2026-12-20 the car carries a panel that faces the sky on the Moon and Mars, 3.8 and 13 kg (`driving.md`, Its
+  mass, its size on the roof and its picture): the box on the Moon takes 29.32 s and on Mars 21.03, the jumps on Mars
+  held to 80 km/h 37.63 s; flat out there lands at the edge of the damage's bar, and is now too bent (0.054, 49.7 s)
+  where it was too slow (0.021). It fails either way.
 
   Three quarters of the throttle failed each box (13.48, 32.50, 24.03, 41.08, 11.13 s; two thirds since 2026-12-17,
   above), and braking 30 m late is past it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air. The jumps are

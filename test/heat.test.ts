@@ -13,7 +13,7 @@ import { DOME_TEMPERATURE, EARTH, MARS, MOON, TITAN, WORLDS, inConditions, under
 import { makeCar, type Car, type Input, type Options } from '../src/sim/physics.ts';
 import { STAGES } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
-import { CARS, ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, type Thermal, type Vehicle } from '../src/sim/vehicle.ts';
+import { CARS, ELECTRIC, RALLY_CAR, VEHICLES, setUpFor, withSkyPanel, type Thermal, type Vehicle } from '../src/sim/vehicle.ts';
 import { DEG } from '../src/sim/util.ts';
 import { launch, makePad, padCar, padVehicle, step } from './pad.ts';
 import { autopilot, fullState, runRace } from './support.ts';
@@ -116,9 +116,8 @@ const RADIATOR_FAN_AIR = 10, RADIATOR_FAN_ON = 333;
 /** The electric car on the pad in `env`, its radiator holed to `radiator`, its motors at T0 (the front's and the
  *  rear's, or both), after `seconds` at `speed` m/s (standing, held, at 0; rolling in neutral else, with nothing that
  *  slows it), with a substep of h. */
-function motorsAfter(env: Environment, radiator: number, T0: number | [number, number], speed: number, seconds: number, h: number, motor: Partial<Thermal> = { eA: 0 }, panel = true): { v: typeof ELECTRIC; c: Car } {
-  const v = heated({ ...ELECTRIC, cdA: 0, clA: 0 }, {}, motor, { rr: 0 }), c = padCar(PAD, v, env);
-  if (!panel) c.panel = [0, 0];
+function motorsAfter(env: Environment, radiator: number, T0: number | [number, number], speed: number, seconds: number, h: number, motor: Partial<Thermal> = { eA: 0 }, panel = true, base: typeof ELECTRIC = ELECTRIC): { v: typeof ELECTRIC; c: Car } {
+  const bare = heated({ ...base, cdA: 0, clA: 0 }, {}, motor, { rr: 0 }), v = panel ? withSkyPanel(bare, env) : bare, c = padCar(PAD, v, env);
   if (speed) { neutral(c); launch(c, speed); } else c.hold = true;
   c.parts.radiator = radiator; c.motorTemp = typeof T0 === 'number' ? [T0, T0] : [...T0];
   for (let i = 0; i < seconds / h; i++) step(c, NOTHING, RAW, h);
@@ -181,15 +180,59 @@ test('in no air the fan blows nothing: with the panel taken off, hot motors cool
 // 250 K, its star's 590 W/m² 51° up), fitted where the air is thinner than 0.12 kg/m³.
 const PANEL_E = 0.8, PANEL_A = 0.08, MARS_DAY_GIVES = PANEL_E * SIGMA * (393 ** 4 - 250 ** 4) - PANEL_A * 590 * Math.sin(51 * DEG);
 const panelArea = (m: { power: number; efficiency: number }): number => 0.5 * m.power * (1 / m.efficiency - 1) / MARS_DAY_GIVES;
+/** The electric car with motors of a fifth of its power, about as it is set up for Mars, their heat as large: its panel
+ *  is all that it asks. */
+const fifth = (m: NonNullable<typeof ELECTRIC.front>): typeof m => ({ ...m, power: m.power / 5, heat: { ...m.heat, cap: m.heat.cap / 5, hA: m.heat.hA / 5, still: m.heat.still / 5, eA: m.heat.eA / 5 } });
+const FIFTH: typeof ELECTRIC = { ...ELECTRIC, front: fifth(ELECTRIC.front!), rear: fifth(ELECTRIC.rear!) };
 
-test('a car on a world whose air cannot carry its motors\' heat has a panel that faces the sky, as large as each motor\'s power asks', () => {
+// It stands over the roof: 6 kg a square metre, 0.95 m over the centre of mass, at most 2.5 m² and 1.5 m wide.
+const PANEL_KG = 6, PANEL_UP = 0.95, PANEL_MOST = 2.5, PANEL_WIDE = 1.5;
+
+test('an electric car on a world whose air cannot carry its motors\' heat has a panel that faces the sky, as large as each motor\'s power asks, with its mass', () => {
   const st = generateStage(STAGES[0]!);
   for (const env of [...WORLDS, ...WORLDS.map(underDome), ...WORLDS.flatMap(w => (['low', 'night'] as const).map(hour => inConditions(w, { weather: 'clear', hour })))]) {
-    const c = makeCar(st, ELECTRIC, env), thin = env.airDensity < 0.12;
+    const thin = env.airDensity < 0.12, v = withSkyPanel(FIFTH, env), c = makeCar(st, v, env);
     assert.equal(thin, env.id.startsWith('moon') && !env.id.endsWith('dome') || env.id.startsWith('mars') && !env.id.endsWith('dome'), env.id);
-    [ELECTRIC.front!, ELECTRIC.rear!].forEach((m, i) => thin ? within(c.panel[i]!, panelArea(m), 1e-12, `${env.id}, motor ${i}`) : assert.equal(c.panel[i], 0, env.id));
-    assert.deepEqual(makeCar(st, RALLY_CAR, env).panel, [0, 0], 'a car with an engine has none');
+    assert.equal(withSkyPanel(RALLY_CAR, env), RALLY_CAR, 'a car with an engine has none');
+    assert.deepEqual(makeCar(st, FIFTH, env).panel, [0, 0], 'nor a car that is not fitted with one');
+    if (!thin) { assert.equal(v, FIFTH, env.id); assert.deepEqual(c.panel, [0, 0], env.id); continue; }
+    const asked = [panelArea(FIFTH.front!), panelArea(FIFTH.rear!)], all = asked[0]! + asked[1]!;
+    assert.ok(all < PANEL_MOST && all > 1, 'the panel is all that it asks: ' + all);
+    asked.forEach((a, i) => within(c.panel[i]!, a, 1e-12, `${env.id}, motor ${i}`));
+    // a square while it is narrower than the roof: its mass a plate's, above the centre of mass
+    const w = Math.sqrt(all), m = PANEL_KG * all, I = FIFTH.I;
+    within(v.skyPanel!.width, w, 1e-12, 'width'); within(v.skyPanel!.length, w, 1e-12, 'length');
+    within(v.mass, FIFTH.mass + m, 1e-9, 'mass');
+    within(v.I[0], I[0] + m * (w * w / 12 + PANEL_UP ** 2), 1e-9, 'pitch'); within(v.I[1], I[1] + m * w * w / 6, 1e-9, 'yaw'); within(v.I[2], I[2] + m * (w * w / 12 + PANEL_UP ** 2), 1e-9, 'roll');
+    assert.equal(withSkyPanel(v, env), v, 'a car with a panel gets no second one');
   }
+  // the electric car's whole power, as on Earth, asks for more than the roof carries: as much as it does, 1.5 m wide,
+  // shared as asked, and the car cools by that
+  const big = ELECTRIC, v = withSkyPanel(big, MARS), p = v.skyPanel!;
+  const asked = [panelArea(big.front!), panelArea(big.rear!)], all = asked[0]! + asked[1]!;
+  assert.ok(all > 3 * PANEL_MOST, 'asked ' + all);
+  assert.deepEqual(makeCar(st, v, MARS).panel, [p.front, p.rear]);
+  within(p.front + p.rear, PANEL_MOST, 1e-12, 'all of the roof'); within(p.front / p.rear, asked[0]! / asked[1]!, 1e-12, 'in the shares asked');
+  within(p.width, PANEL_WIDE, 1e-12, 'as wide as the roof carries'); within(p.length, PANEL_MOST / PANEL_WIDE, 1e-12, 'and as long as that leaves');
+  within(v.mass, big.mass + PANEL_KG * PANEL_MOST, 1e-9, 'its mass');
+  within(v.I[1], big.I[1] + PANEL_KG * PANEL_MOST * (p.length ** 2 + PANEL_WIDE ** 2) / 12, 1e-9, 'yaw');
+});
+
+test('every electric car offered on the Moon and on Mars, set up for it or not, has a panel that faces the sky, and its rivals\' car too; under the domes and on the other worlds none', async () => {
+  const { FIRST_CHOICE, resolve } = await import('../src/game/choice.ts');
+  const { COURSES } = await import('../src/sim/stage.ts');
+  const dome = COURSES.findIndex(d => d.dome && !d.world);
+  assert.ok(dome >= 0, 'a course under a dome');
+  let fitted = 0;
+  for (const w of WORLDS) for (const stage of [0, dome]) for (const setUp of [true, false]) {
+    for (const car of resolve({ ...FIRST_CHOICE, world: w.id, stage, setUp }).cars) {
+      const r = resolve({ ...FIRST_CHOICE, world: w.id, stage, setUp, car: car.id }), wants = r.base.powertrain === 'electric' && r.env.airDensity < 0.12;
+      if (r.base.id !== car.id) continue;
+      for (const v of [r.vehicle, r.rivalCar]) assert.equal(v.powertrain === 'electric' && !!v.skyPanel, wants, `${car.id} on ${r.env.id}, ${setUp ? 'set up' : 'not set up'}`);
+      if (wants) fitted++;
+    }
+  }
+  assert.ok(fitted >= 8, 'the electric car, the fan car and the rover on each of the two worlds, set up or not: ' + fitted);
 });
 
 /** ∫ dT / (T⁴ − b⁴), for T > b: what falls by k t as a part at T gives off k (T⁴ − b⁴) / cap of its heat. */
@@ -200,7 +243,7 @@ for (const [world, hour] of [[MOON, 'day'], [MOON, 'low'], [MARS, 'day'], [MARS,
   const env = inConditions(world, { weather: 'clear', hour }), T0 = 440, seconds = 60, up = { day: Math.sin(51 * DEG), low: Math.sin(7 * DEG), night: 0 }[hour];
   const sky = world.airDensity > 0 ? env.temperature : 0, takes = PANEL_E * SIGMA * sky ** 4 + PANEL_A * world.star! * up, b = (takes / (PANEL_E * SIGMA)) ** 0.25;
   for (const h of STEPS) for (const radiator of [0, 0.98]) {
-    const { v, c } = motorsAfter(env, radiator, T0, 0, seconds, h, { hA: 0, still: 0, eA: 0 });
+    const { v, c } = motorsAfter(env, radiator, T0, 0, seconds, h, { hA: 0, still: 0, eA: 0 }, true, FIFTH);
     [v.front!, v.rear!].forEach((m, i) => {
       const k = panelArea(m) * PANEL_E * SIGMA / m.heat.cap, T = c.motorTemp[i]!;
       assert.ok(T > RADIATOR_FAN_ON && T < T0 - 5, `it cooled and stayed above the loop's temperature: ${T}`);
@@ -208,7 +251,7 @@ for (const [world, hour] of [[MOON, 'day'], [MOON, 'low'], [MARS, 'day'], [MARS,
     });
   }
   // the loop shuts below the temperature where the fan stops: the panel takes nothing more
-  const { c } = motorsAfter(env, 0, RADIATOR_FAN_ON - 1, 0, seconds, STEPS[0], { hA: 0, still: 0, eA: 0 });
+  const { c } = motorsAfter(env, 0, RADIATOR_FAN_ON - 1, 0, seconds, STEPS[0], { hA: 0, still: 0, eA: 0 }, true, FIFTH);
   assert.deepEqual(c.motorTemp, [RADIATOR_FAN_ON - 1, RADIATOR_FAN_ON - 1]);
 });
 
@@ -258,7 +301,7 @@ function flying<V extends Vehicle>(vehicle: V): { v: V; c: Car } {
   const env: Environment = { ...EARTH, id: 'no air', airDensity: 0, oxygen: 0 };
   const v = heated({ ...vehicle, diffC: 0, diffCMax: 0, diffF: 0, diffFMax: 0, diffR: 0, diffRMax: 0 }, { hA: 0, still: 0, eA: 0 }, { hA: 0, still: 0, eA: 0 });
   const c = padCar(PAD, v, env);
-  c.pos[1] += 200; c.panel = [0, 0];      // and no panel that faces the sky, which a world with no air fits
+  c.pos[1] += 200;
   return { v, c };
 }
 

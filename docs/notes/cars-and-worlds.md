@@ -428,6 +428,9 @@ and `BEST_VERSION` stays.
   brakes' air.
 - What moves: a rover's arms, springs and fenders follow each wheel (`wheelGear` in `car-view.ts`), and the front
   fenders steer with it. The ghost has them at rest, and its fans stand still.
+- On the Moon and Mars every electric car has a panel that faces the sky over its roof (since 2026-12-20): silver tiles
+  in a frame on four posts, as large as the panel is, over the open rover's cage too (`driving.md`, Its mass, its size
+  on the roof and its picture). Unlike the rest here the simulation knows it: its mass, and the heat it gives off.
 
 Looked at in headless Chrome on 2026-12-15: every car from the front and the rear quarter, from the cockpit and the
 bonnet, and at night from behind; in rain two on Earth; the ghost of three, put beside the car by a change made for the

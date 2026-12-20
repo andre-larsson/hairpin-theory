@@ -108,15 +108,18 @@ const CAR_LESSONS: readonly Lesson[] = [
 // first kilometre, each measured as the basics' are (and again on 2026-12-17, when its motors and pack were sized for
 // each world and the car became 300 kg lighter on the Moon, Mars and Titan and 360 kg heavier on LHS 1140 b: vehicle.ts,
 // withDrive; on Mars it then took the jumps flat out in 48.2 s and held to 75 to 90 km/h in 36 to 39 s, and at 60 in
-// 47.3 s, where the bar had been 51.5 s). The jumps are not on the Moon nor on Titan: there the car does
+// 47.3 s, where the bar had been 51.5 s; and on 2026-12-20, with the panel that faces the sky and its mass on the Moon
+// and Mars, vehicle.ts: withSkyPanel, the box on the Moon in 29.32 s where 29.30 and on Mars 21.03 where 20.98, the
+// jumps on Mars held to 80 km/h in 37.63 s where 37.57, and flat out in 49.7 s with 0.054 of damage, too bent, where
+// it was too slow with 0.021: flat out fails either way). The jumps are not on the Moon nor on Titan: there the car does
 // not reach on the jumps' track a speed that hurts it, and every speed above 70 km/h (the Moon) or 60 (Titan) crossed
 // them in the same time (67.4 s and 73.9 s), so there was nothing to choose (docs/notes/game.md).
 const WORLD_LESSONS: readonly Lesson[] = ([
   ['earth', 'EARTH', 'Earth', 13.1, 36, 12.42, 33.55, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
     'The electric car is heavier than the four-wheel-drive car and lands harder: flat out the jumps break it.', 'The electric car on Earth, against which the other worlds are measured.'],
-  ['moon', 'THE MOON', 'the Moon', 31, 0, 29.3, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 60 km/h the car needs some 100 m. Brake early, very early.',
+  ['moon', 'THE MOON', 'the Moon', 31, 0, 29.32, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 60 km/h the car needs some 100 m. Brake early, very early.',
     '', 'A sixth of the grip: the corners are taken at some 0.4 of Earth\'s speed. Brake long before them and turn in gently.'],
-  ['mars', 'MARS', 'Mars', 22.2, 40, 20.98, 37.57, 'With 0.38 of Earth\'s gravity the car needs some 80 m to stop from 80 km/h. Brake far sooner than on Earth.',
+  ['mars', 'MARS', 'Mars', 22.2, 40, 21.03, 37.63, 'With 0.38 of Earth\'s gravity the car needs some 80 m to stop from 80 km/h. Brake far sooner than on Earth.',
     'The car flies far here, and its wheels cannot drive it in the air: flat out is slower. Take the crests gently and keep the wheels on the ground.', 'Some 0.38 of Earth\'s grip and air too thin to help: slow down far sooner than you would think.'],
   ['titan', 'TITAN', 'Titan', 36.8, 0, 34.88, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
     '', 'Less grip than on the Moon, and thick air that slows the car as soon as you lift: brake early and let the air help.'],

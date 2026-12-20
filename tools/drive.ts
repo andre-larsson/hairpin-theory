@@ -47,7 +47,7 @@ import { CALIBRATION_GRAVITY, HOURS, WEATHERS, WORLDS, inConditions, offered, ow
 import { CREST_SPEED, JUMP_SPEED, type Pace } from '../src/sim/pace.ts';
 import { packGive, setFans } from '../src/sim/physics.ts';
 import { COURSES, DIP_LOAD, DS, GROUND, LAND_STAGES, WET, liftSpeed, lineGrip, otherWay, type Road } from '../src/sim/stage.ts';
-import { AS_BUILT, CARS, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, WING_E, breath, packPace, setUpFor, withDrive, withFans, withKit, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
+import { AS_BUILT, CARS, OTHER_SURFACE, TUNE_KEYS, TUNE_MOST, WING_E, breath, packPace, setUpFor, withDrive, withFans, withKit, withSkyPanel, withTune, KIT_BUILT, type Tune, type Vehicle } from '../src/sim/vehicle.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { autopilot, keysDriver } from '../test/support.ts';
 
@@ -108,7 +108,7 @@ function drive(job: Job): Result {
     base = job.pack || found.powertrain !== 'electric' || !found.battery ? found : { ...found, battery: { ...found.battery, heat: undefined } };
   const c = job.conditions, env = def.dome ? underDome(job.world)
     : inConditions(job.world, offered(job.world, def.surface, false, c));
-  const up = job.setup ? setUpFor(withDrive(base, job.drive, job.world.gravity), job.world.gravity) : withDrive(base, job.drive, base.setupGravity), vehicle = withTune(withKit(withFans(up, fansIn(job.fans, up, env.airDensity)), job.wing), job.tune);
+  const up = job.setup ? setUpFor(withDrive(base, job.drive, job.world.gravity), job.world.gravity) : withDrive(base, job.drive, base.setupGravity), vehicle = withTune(withSkyPanel(withKit(withFans(up, fansIn(job.fans, up, env.airDensity)), job.wing), env), job.tune);
   let race;
   try { race = createRace(generateStage(def, job.world.land), vehicle, env, { aids: job.aids, auto: true, ...(job.aid === undefined ? {} : { aid: job.aid }), ...(job.antilag ? { antilag: true } : {}) }); }
   catch (e) { return { job, hitLines: [], crowd: 0, crowdLines: [], refused: (e as Error).message, pace: 0, time: null, resets: 0, hits: 0, damage: 0, brake: 0, motor: 0, top: 0, tyre: 0, used: 0, pack: [0, 0], give: 1, tread: 0, km: 0, seconds: 0 }; }

@@ -136,7 +136,11 @@ export interface BestTimes {
 // high-gravity car radiator slow cooling. Can we create a Moon/Mars specific radiator that would actually help?";
 // vehicle.ts: madeFor, SKY_PANEL). Of 248 races of the electric cars on the five worlds, all went in the same time; in
 // 100 the motors' heat differed. A car whose motors get hot drives otherwise.
-export const BEST_VERSION = 'v46';
+// v47: the panel that faces the sky has its mass, 6 kg a square metre, and is held to what the roof carries, 2.5 m²
+// (2026-12-20, as the user asked; vehicle.ts: withSkyPanel). On the Moon the autopilot's times are as they were; on
+// Mars, 13 kg heavier, its median is 0.2 s slower. A car not set up for the world, its panel smaller than its power
+// asks, cools more slowly when its motors are too hot.
+export const BEST_VERSION = 'v47';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

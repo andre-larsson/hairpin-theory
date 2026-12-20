@@ -2,11 +2,12 @@
 // wheels in sight, a pipe only where there is an engine, and the fans where they are seen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FANS, FAN_R, buildBrakeGlow, buildCarBody, buildFan, buildFender, buildWheel, exhaustOf, isOpen, onArms } from '../src/render/car-body.ts';
+import { FANS, FAN_R, PANEL_Y, buildBrakeGlow, buildCarBody, buildFan, buildFender, buildWheel, exhaustOf, isOpen, onArms } from '../src/render/car-body.ts';
 import { CG } from '../src/render/models.ts';
 import type { MeshData } from '../src/render/mesh.ts';
 import type { Vec3 } from '../src/sim/util.ts';
-import { CARS, MOON_ROVER, withKit, type Vehicle } from '../src/sim/vehicle.ts';
+import { MARS, MOON } from '../src/sim/environment.ts';
+import { CARS, MOON_ROVER, withKit, withSkyPanel, type Vehicle } from '../src/sim/vehicle.ts';
 
 /** A mesh's triangles by their corners, from the ground where `lift` is CG. */
 const triangles = (d: MeshData, lift = 0): [Vec3, Vec3, Vec3][] => {
@@ -40,8 +41,8 @@ test('the nine bodies are told apart by their outlines, with no paint and no whe
   }));
 });
 
-test('a body keeps near the hull that the simulation has, with the kit and without', () => {
-  for (const car of CARS) for (const v of [car, withKit(car, 1)]) {
+test('a body keeps near the hull that the simulation has, with the kit and without, and with a panel that faces the sky', () => {
+  for (const car of CARS) for (const v of [car, withKit(car, 1), withSkyPanel(withKit(car, 1), MARS)]) {
     for (const p of triangles(buildCarBody(v), CG).flat()) {
       assert.ok(Math.abs(p[0]) <= 0.95 && Math.abs(p[2]) <= 2.17 && p[1] >= 0.04 && p[1] <= 1.85, `${v.id}: ${p}`);
     }
@@ -49,7 +50,7 @@ test('a body keeps near the hull that the simulation has, with the kit and witho
 });
 
 test('the brake lamps are in sight from behind: nothing of the body is over the middle of one', () => {
-  for (const v of CARS) {
+  for (const v of [...CARS, ...CARS.map(c => withSkyPanel(c, MARS))]) {
     const body = triangles(buildCarBody(v), CG), glow = triangles(buildBrakeGlow(v), CG);
     assert.equal(glow.length, 4, v.id + ': two lamps');
     for (let i = 0; i < glow.length; i += 2) {
@@ -95,3 +96,22 @@ test('the fans are seen from behind: each turns clear in its duct, with nothing 
 });
 
 test('only the Moon rover is open', () => { assert.deepEqual(CARS.filter(isOpen), [MOON_ROVER]); });
+
+test('a panel that faces the sky is drawn as large as it is, in tiles that face up over the roof, on the cars that have one', () => {
+  /** The area of the triangles that lie flat, facing up, at a height y, m². */
+  const flatAt = (d: MeshData, y: number): number => triangles(d, CG).filter(t => t.every(p => Math.abs(p[1] - y) < 1e-4)).reduce((n, [a, b, c]) => {
+    const u = [b[0] - a[0], b[2] - a[2]], w = [c[0] - a[0], c[2] - a[2]];
+    return n + Math.abs(u[0]! * w[1]! - u[1]! * w[0]!) / 2;
+  }, 0);
+  let drawn = 0;
+  for (const car of CARS) for (const env of [MOON, MARS]) {
+    const v = withSkyPanel(car, env), top = (isOpen(v) ? 1.43 : PANEL_Y) + 0.002, area = v.powertrain === 'electric' && v.skyPanel ? v.skyPanel.front + v.skyPanel.rear : 0;
+    // its tiles, with a gap of 8 mm round each of about 20 cm: some 85% of it
+    const tiles = flatAt(buildCarBody(v), top);
+    if (!area) { assert.equal(tiles, 0, car.id + ': no panel, no tiles'); continue; }
+    assert.ok(tiles > 0.8 * area && tiles < area, `${car.id} on ${env.id}: ${tiles.toFixed(3)} m² of tiles on a panel of ${area.toFixed(3)} m²`);
+    assert.equal(flatAt(buildCarBody(car), top), 0, car.id + ': none on the car with none');
+    drawn++;
+  }
+  assert.ok(drawn >= 4, 'the electric car and the fan car on both worlds: ' + drawn);
+});

@@ -1299,8 +1299,8 @@ Moon: the black sky's 3 K left out), and 0.08 of its star's light at the hour's 
   motor gives for long, against its peak) with the coolant at 120 °C (chosen: under the 150 °C where the motors are
   held back), by day on Mars, where it does less than on the Moon. The electric and the fan car have 0.64 m² on the
   Moon (14.8 kW set up there) and 2.22 m² on Mars (51 kW), the Moon rover 0.40 and the Mars rover 1.48.
-- A hole in the radiator does not drain it, and nothing hurts it. Its mass (some kilograms a square metre), the dust
-  that settles on it, what Mars's thin air takes from it, and a picture of it on the car are not there.
+- A hole in the radiator does not drain it, and nothing hurts it. The dust that settles on it, what Mars's thin air
+  takes from it and its drag there are not there. Its mass and its picture: below.
 
 Standing from the windings' limit (180 °C), the cars as the page sets them up, the radiator whole or holed to 0.98: to
 half their current / to all of it.
@@ -1323,6 +1323,53 @@ the sun low, and Mars by day and at night, the closed form of a body that gives 
 and holed, with the panel alone; that the loop shuts below 60 °C; that on the Moon and Mars, standing, the electric car
 as set up gives half its current within a minute and a half and all of it within three; and that each car made for
 one world has its motors' heat by their power. 18 of 18 errors put in on purpose failed a test.
+
+#### Its mass, its size on the roof and its picture (2026-12-20)
+
+As the user asked ("Yes, do that", to drawing the panel on the car and giving it its mass). The panel is now a part of
+the vehicle (`SkyPanel`, `withSkyPanel` in `vehicle.ts`), fitted where the car is made for a world as its kit is
+(`choice.ts`: `resolve`, for the car and its rivals' alike, set up or not; the menu's car card and the setup's table;
+`tools/drive.ts`), and `makeCar` takes its areas from it: a vehicle that is not fitted with one has none.
+- Its mass: 6 kg a square metre with its frame, its lines and its posts (chosen between Space Station Freedom's
+  pumped loop for its solar arrays, 7.8 kg/m², SAE 932151, and a panel of heat pipes, 3.1 to 3.3 kg/m², a NASA
+  report: both through a search's summary). A plate 0.95 m over the centre of mass, over it, in the moments of
+  inertia; where it raises the centre of mass (1 cm on Mars) and how far the springs settle under it are left out,
+  as the kit's are. The electric car carries 3.8 kg of it on the Moon and 13 kg on Mars.
+- Its size: as much as each motor's power asks, square while it is narrower than 1.5 m, and at most 2.5 m² in all, 1.5
+  by 1.67 m (chosen: what the roof carries, as it is drawn). Every car set up for its world, as the setup's Motors
+  has it, fits but the electric and the fan car on Mars with twice or four times their power (4.4, 8.9 m² asked) and
+  on the Moon with four times (2.56); the Mars rover with twice or four times (3.0, 5.9). A car not set up for the
+  world keeps Earth's 220 kW, which asks 9.5 m², where the change before this one gave it all that.
+- Its picture (`render/car-body.ts`: `skyPanel`): tiles of about 20 cm, silver behind glass as an optical solar
+  reflector's, in a dark frame on four posts, 1.45 m from the ground over a closed car's roof, its middle over the
+  roof's or as far forward as what stands behind it asks (the Mars rover's camera mast), and over the cage of the
+  open Moon rover. The tiles face up; seen from the driver's seat it is under the roof. Seen in headless Chrome on the
+  graphics card at the start of NORTH CUT: the electric car on the Moon (0.8 m square) and Mars (1.49 m) from the
+  chase camera and the side, the Mars rover, the Moon rover (its dish behind hides some of it) and the cockpit on
+  Mars. Not on a weak graphics card, Safari or a phone.
+
+Standing from the windings' limit, by day, the radiator whole (holed to 0.98 the same on the Moon and some 15% longer
+on Mars): to half their current / to all of it.
+
+| car | Moon | Mars |
+| --- | --- | --- |
+| set up for the world (all three cars, as before) | 58 s / 2.1 min | 57 s / 2.0 min |
+| not set up, 220 kW, 2.5 m² of the 9.5 asked | 3.2 / 7.0 min (no panel: 17 / 39 min) | 2.5 / 5.5 min (no panel: 6.3 / 13.3 min) |
+| set up, four times the power, 2.5 m² | 60 s / 2.1 min | 2.4 / 5.2 min |
+
+Whole races (`tools/drive.ts`, the electric car, the fan car and the world's rover on the Moon and Mars, set up and
+not, both drivers, nine courses: 216, against the change before): with the autopilot, on the Moon 47 of 54 in the
+same time and the sum of their times the same to the second; on Mars 18 of 54, the median 0.2 s slower and the sum
+21 s more over 23038 s. The driver with keys goes otherwise in many runs as a few kilograms move where it lands and
+resets, both ways (the sum 1.2% less over all four). The hottest motor: the same in every group, 75 °C with the
+autopilot and 86 °C with keys; a car not set up on the Moon 64 °C where it was 60.
+
+`test/heat.test.ts` holds its areas, the roof's limit and its share between the motors, its mass and its moments of
+inertia as a plate's, written out again, and that every electric car offered on the Moon and Mars has it, and its
+rivals' car too, and none under the domes or elsewhere; `test/car-body.test.ts` that its tiles cover 80 to 100% of its
+area, face up, on every car that has one and on no other, and that it keeps within the hull and off the brake lamps;
+`test/menu.test.ts` that the car card and the setup's table give the mass with it. 15 of 15 errors put in on purpose
+failed a test.
 
 ## Cold and the hours
 

@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, skyPanelOf, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -146,8 +146,8 @@ export interface Car {
   /** The temperature of the front motor and of the rear motor, K: the world's where the car has no such motor. */
   motorTemp: [front: number, rear: number];
   /** The area of the panel that faces the sky, m², that the front motor's coolant and the rear motor's go through
-   *  (vehicle.ts: SKY_PANEL), each 0 where the world's air carries their heat or the car has no such motor; and what a
-   *  square metre of it takes in of the sky's and the star's light, W (skyIn). */
+   *  (vehicle.ts: SkyPanel), each 0 where the car has none or no such motor; and what a square metre of it takes in of
+   *  the sky's and the star's light here, W (skyIn). */
   panel: [front: number, rear: number]; panelIn: number;
   /** What the battery holds, J: 0 where the vehicle has none. It stays through a reset, as the parts do. */
   charge: number;
@@ -304,7 +304,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
     motorTemp: [env.temperature, env.temperature],
-    panel: sp.powertrain === 'electric' ? [sp.front ? skyPanelOf(sp.front, env) : 0, sp.rear ? skyPanelOf(sp.rear, env) : 0] : [0, 0], panelIn: skyIn(env),
+    panel: sp.powertrain === 'electric' && sp.skyPanel ? [sp.skyPanel.front, sp.skyPanel.rear] : [0, 0], panelIn: skyIn(env),
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
     tyreWindow: tyreMaterialOf(env).warms ? sp.tyreHeat?.window[sp.fitted ?? st.def.surface] : undefined, tyreBase: env.temperature,

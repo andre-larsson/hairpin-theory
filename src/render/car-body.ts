@@ -9,7 +9,7 @@
 // line says what it was taken from (docs/notes/cars-and-worlds.md, The cars' look).
 
 import { TAU, lerp, vadd, vcross, vdot, vnorm, vscale, vsub, type Vec3 } from '../sim/util.ts';
-import type { TyreMaterial, Vehicle } from '../sim/vehicle.ts';
+import type { SkyPanel, TyreMaterial, Vehicle } from '../sim/vehicle.ts';
 import { GREENHOUSE, OPENINGS, OUTER, PANELS, panelAt } from './glass.ts';
 import { MeshB, type MeshData } from './mesh.ts';
 import { CG, SEAT_X, WHEEL_HUB, quadF, shiftMesh, triF } from './models.ts';
@@ -44,6 +44,8 @@ interface Look {
   mirrors?: boolean; flaps?: boolean;
   /** No cabin: buildOpenRover draws it. */
   open?: boolean;
+  /** How far back a panel that faces the sky may reach over the roof, where something stands behind it. */
+  panelTo?: number;
 }
 
 const yC = GREENHOUSE.A[1], zC = GREENHOUSE.A[2], yH = GREENHOUSE.B[1], zH = GREENHOUSE.B[2], HW = 0.79;
@@ -81,7 +83,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
   // the Mars rover: a cabin that holds its air, high on a frame, with a camera's mast, radiators and stores on the outside
   'mars-rover': {
     paint: [0.92, 0.92, 0.9], nose: [[-1.4, 0.66, 0.62], [-1.28, 0.8, 0.72]], tail: [[1.76, 0.88, 0.74]], sill: 0.5, band: 0.56, arch: 'none',
-    lamps: [[0.62, 0.54, 0.73, 0.72, 1.76]], tyre: 0.125, rim: [1, 0.86, 0.6],
+    lamps: [[0.62, 0.54, 0.73, 0.72, 1.76]], tyre: 0.125, rim: [1, 0.86, 0.6], panelTo: 0.93,
   },
   // the Titan rover: a closed drop of a body for an air 4.5 times as dense as Earth's, with fairings over its tall wheels
   'titan-rover': {
@@ -196,6 +198,29 @@ function buildClosed(mb: MeshB, car: Vehicle, look: Look): void {
   if (pipe) { flat([0.3, 0.3, 0.31]); mb.box(pipe[0] - 0.05, pipe[1] - 0.035, zT - 0.05, pipe[0] + 0.05, pipe[1] + 0.035, pipe[2], 0); }
   (DRESS[car.id] ?? DRESS['rally-car']!)({ mb, paint, flat, both, zN, zT, C });
   kit(mb, car, all, zN, zT, paint, flat);
+  // over the roof, between its front and back edges (D, E), clear of what stands behind it
+  const p = skyPanelOn(car);
+  if (p) skyPanel(mb, p, PANEL_Y, Math.min((D[2] + E[2]) / 2, (look.panelTo ?? Infinity) - p.length / 2), E[1], flat);
+}
+
+/** How high the panel that faces the sky stands over a closed car's roof, m: clear of what is on the roofs. */
+export const PANEL_Y = 1.45;
+/** The car's panel that faces the sky (vehicle.ts: SkyPanel), if it has one. */
+const skyPanelOn = (car: Vehicle): SkyPanel | undefined => car.powertrain === 'electric' ? car.skyPanel : undefined;
+/** Its tiles: silver behind glass, as an optical solar reflector's (they give back the sky), in cells of about 20 cm. */
+const MIRROR: Vec3 = [0.8, 0.83, 0.86], FRAME: Vec3 = [0.2, 0.21, 0.22];
+/** A panel that faces the sky, `p.width` by `p.length`, its face `y` up and its middle `z` back: tiles in a frame, on
+ *  four posts down to `foot`. */
+function skyPanel(mb: MeshB, p: SkyPanel, y: number, z: number, foot: number, flat: (c: Vec3) => void): void {
+  const w = p.width / 2, l = p.length / 2, nx = Math.max(2, Math.round(p.width / 0.2)), nz = Math.max(2, Math.round(p.length / 0.2)), gap = 0.008;
+  flat(STEEL);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mb.bar([sx * (w - 0.1), foot, z + sz * (l - 0.12)], [sx * (w - 0.1), y - 0.03, z + sz * (l - 0.12)], 0.03);
+  flat(FRAME); mb.box(-w, y - 0.035, z - l, w, y, z + l, 0);
+  flat(MIRROR);
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const x0 = -w + (2 * w * i) / nx + gap, x1 = -w + (2 * w * (i + 1)) / nx - gap, z0 = z - l + (2 * l * k) / nz + gap, z1 = z - l + (2 * l * (k + 1)) / nz - gap;
+    quadF(mb, [x0, y + 0.002, z1], [x1, y + 0.002, z1], [x1, y + 0.002, z0], [x0, y + 0.002, z0], UP);
+  }
 }
 
 /** The opening for a wheel at zw in a side that is `w` out, and what stands round it. */
@@ -444,6 +469,9 @@ function buildOpenRover(mb: MeshB, car: Vehicle): void {
     mb.bar([s * 0.68, y, 0.62], [s * 0.6, 1.36, 0.66], 0.045); mb.bar([s * 0.6, 1.36, 0.66], [s * 0.5, y + 0.02, 1.7], 0.045); mb.bar([s * 0.67, 0.62, 0.6], [s * 0.66, 0.62, -0.78], 0.035);
   }
   mb.bar([-0.6, 1.36, -0.3], [0.6, 1.36, -0.3], 0.045); mb.bar([-0.6, 1.36, 0.66], [0.6, 1.36, 0.66], 0.045); mb.bar([-0.6, 1.36, 0.66], [0.67, 0.5, 0.62], 0.035);
+  // on the cage's roof, a panel that faces the sky, where the rover has one (as a sunshade too)
+  const p = skyPanelOn(car);
+  if (p) skyPanel(mb, p, 1.43, 0.18, 1.36, flat);
   // behind: stores, a rack of tools, and the dish on its mast, turned up to Earth
   flat(FOIL); mb.box(-0.46, y + 0.04, 0.78, 0.1, 0.72, 1.5, 0); flat(WHITE); mb.box(0.14, y + 0.04, 0.82, 0.46, 0.6, 1.5, 0);
   flat(ORANGE); for (const z of [0.95, 1.3]) mb.box(-0.465, y + 0.035, z, 0.105, 0.725, z + 0.04, 0);

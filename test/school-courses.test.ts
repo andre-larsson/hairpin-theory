@@ -75,14 +75,16 @@ test('the boxes in the electric car, on tarmac and on each world\'s gravel: brak
   }
 });
 
-test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a speed it passes; flat out it is too bent on Earth and LHS 1140 b and too slow on Mars, and slower still too slow', () => {
+test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a speed it passes; flat out it is too bent on Earth and LHS 1140 b and too bent or too slow on Mars, and slower still too slow', () => {
   const held = (l: Lesson, kmh: number): Verdict => drive(l, race => ({ throttle: race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0 }), () => null);
   // [lesson, a speed that passes, what flat out gives, a speed too slow], measured: on Earth 33.5 s with 0.015 of
   // damage held to 80, 0.29 flat out, 43.4 s at 60; on Mars 37.6 s held to 80 (75 to 90 km/h pass), flat out 48.2 s
   // with 0.021 and the car put back on the road once (longer flights, and no drive in the air), 47.3 s at 60; on LHS
   // 1140 b 33.1 s held to 80, 0.63 flat out, 43.3 s at 60 (on Mars and LHS 1140 b since 2026-12-17, with the motors and
-  // the pack sized for each: vehicle.ts, withDrive; on Mars before, 48.8 s held to 60 and 53.7 s flat out, bar 51.5 s)
-  for (const [id, pass, flat, crawl] of [['jumps-earth', 80, /too bent/, 60], ['jumps-mars', 80, /the bar is 0:40\.0/, 60], ['jumps-lhs1140b', 80, /too bent/, 60]] as const) {
+  // the pack sized for each: vehicle.ts, withDrive; on Mars before, 48.8 s held to 60 and 53.7 s flat out, bar 51.5 s).
+  // On Mars flat out lands at the edge of the damage's bar, 0.03: since 2026-12-20, with the panel that faces the sky
+  // and its 13 kg (vehicle.ts: withSkyPanel), 49.7 s with 0.054, too bent; held to 80 37.63 s, at 60 61.3 s.
+  for (const [id, pass, flat, crawl] of [['jumps-earth', 80, /too bent/, 60], ['jumps-mars', 80, /the bar is 0:40\.0|too bent/, 60], ['jumps-lhs1140b', 80, /too bent/, 60]] as const) {
     const l = L(id), good = held(l, pass);
     assert.ok(Math.abs(good.figure - l.par!) < 0.01, `${id}: the game's figure, ${good.figure}`);
     assert.ok(good.passed && good.figure < (l.goal as { within: number }).within * 0.95, `${id}: ${good.text}`);

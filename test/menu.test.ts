@@ -307,6 +307,10 @@ test('a list to choose one from: moving chooses, Enter keeps, Esc puts back; wha
   assert.deepEqual(cars.rows.map(r => r.id), ['car:electric', 'car:fan', 'car:moon-rover']); assert.ok(cars.rows.every(r => !r.off));
   assert.equal(cars.rows[cars.focus]!.id, 'car:electric');
   assert.match(cars.card.note, /oxygen/); assert.match(cars.card.note, /Under a dome they all run/);
+  // its mass is the car's as it is driven there as built, with its panel that faces the sky
+  const driven = resolve(moon).vehicle;
+  assert.ok(driven.powertrain === 'electric' && driven.skyPanel, 'a panel on the Moon');
+  assert.equal(cars.card.facts.find(f => f.label === 'Mass')!.value, `${Math.round(driven.mass)} kg`);
   // on Earth the four as built, and nothing is said of the air
   assert.deepEqual(screen(keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s).rows.map(r => r.id), VEHICLES.map(x => 'car:' + x.id));
   assert.equal(screen(keys(to(openMenu(FIRST_CHOICE, false), 'car'), ['enter']).s).card.note, '');
@@ -499,12 +503,15 @@ test('the setup\'s cards: what being set up for the gravity changes on the car, 
   near(num(row('Dampers, front')[2]!) / num(row('Dampers, front')[1]!), Math.sqrt(r) * M, 'dampers');
   near(num(row('Brake torque')[2]!) / num(row('Brake torque')[1]!), r * M, 'brakes');
   assert.deepEqual(row('Battery'), ['Battery', '40 kWh', '6.61 kWh']);
-  assert.deepEqual(row('Mass'), ['Mass', `${ev.mass + 18} kg`, `${Math.round(mass + 18)} kg`]);
+  // with the kit's 18 kg and, on the Moon, the panel that faces the sky: 6 kg a square metre, as much as the motors' loss
+  // at half their power asks at 120 °C by day on Mars, at most 2.5 m² (vehicle.ts: SKY_PANEL)
+  const panel = (power: number): number => 6 * Math.min(2.5, 0.5 * power * (1 / 0.93 - 1) / (0.8 * 5.670374419e-8 * (393 ** 4 - 250 ** 4) - 0.08 * 590 * Math.sin(51 * Math.PI / 180)));
+  assert.deepEqual(row('Mass'), ['Mass', `${Math.round(ev.mass + 18 + panel(P))} kg`, `${Math.round(mass + 18 + panel(P * r ** 1.5))} kg`]);
   near(num(row('Power')[2]!) / num(row('Power')[1]!), r * Math.sqrt(r), 'power');
   near(num(row('Geared for')[2]!) / num(row('Geared for')[1]!), Math.sqrt(r), 'gearing');
   // set up, the car rests where it rests on Earth; on Earth's springs it stands higher under the Moon's weight
   assert.equal(row('Centre of mass')[2], `${Math.round(ev.setups.gravel.cgH * 100)} cm up`);
-  const L = ev.a + ev.b, lift = (9.81 - 1.62) * (ev.mass + 18) / 2 / L * (ev.b ** 2 / ev.setups.gravel.kf + ev.a ** 2 / ev.setups.gravel.kr) / L;
+  const L = ev.a + ev.b, lift = (9.81 - 1.62) * (ev.mass + 18 + panel(P)) / 2 / L * (ev.b ** 2 / ev.setups.gravel.kf + ev.a ** 2 / ev.setups.gravel.kr) / L;
   assert.equal(row('Centre of mass')[1], `${Math.round((ev.setups.gravel.cgH + lift) * 100)} cm up`);
   // on a setting's row with the preset the recommendation: its reason, and no figure that says it again
   const ride = keys(s, ['down', 'down', 'down']).s;

@@ -224,7 +224,13 @@ export interface ElectricVehicle extends Body {
    *  search on 2026-12-14 gave it). Racing rules ask only that a car can back (Formula E's technical regulations
    *  2025-26, article 9.4, read). */
   reverseTop: number;
+  /** A panel that faces the sky, where the car is made for a world whose air cannot carry its motors' heat
+   *  (withSkyPanel); with none, none. */
+  skyPanel?: SkyPanel;
 }
+/** A panel that faces the sky (SKY_PANEL): the area, m², that the front motor's coolant goes through and the rear's,
+ *  and its width and length, m, as it stands over the roof. */
+export interface SkyPanel { front: number; rear: number; width: number; length: number }
 /** A battery: what it holds, J; the share of that below which it gives less than all its power, and above which it
  *  takes back less than all the motors offer; and the share it holds at the start. */
 export interface Battery {
@@ -294,9 +300,10 @@ const WINDINGS = { hot: 423, limit: 453, least: 0 };
 /** A radiator for a world whose air cannot carry the motors' heat away: a panel on the car that faces the sky, through
  *  which the motors' coolant goes on a loop of its own while a motor is warm (as the radiator's fan runs: physics.ts,
  *  RADIATOR_FAN_ON), and which gives their heat off as light to the sky, as a spacecraft's radiator does. As the user
- *  asked on 2026-12-20 ("Can we create a Moon/Mars specific radiator that would actually help?"). It is fitted as a
- *  world's tyres are (tyreMaterialOf), to every electric car on a world whose air is thinner than `air` kg/m³ (chosen:
- *  a tenth of Earth's): on the Moon and Mars, not under their domes. A hole in the radiator does not drain it.
+ *  asked on 2026-12-20 ("Can we create a Moon/Mars specific radiator that would actually help?"). It is fitted to
+ *  every electric car made for a world whose air is thinner than `air` kg/m³ (chosen: a tenth of Earth's), whatever it
+ *  is set up for, as the world's tyres are (withSkyPanel; choice.ts: resolve): on the Moon and Mars, not under their
+ *  domes. A hole in the radiator does not drain it.
  *  e, a: what it gives off of its heat, as a share of what a black body does, and what it takes in of the star's light
  *    (its emittance and its solar absorptance): 0.8 and 0.08, an optical solar reflector's, silver behind glass (the
  *    typical values of a patent for one, through a search's summary). The Lunar Roving Vehicle's radiators took in
@@ -306,20 +313,45 @@ const WINDINGS = { hot: 423, limit: 453, least: 0 };
  *    the air's temperature, more than it gives (Perseverance measured less of the sky's light than the models give; no
  *    figure was found), and the star 51° up. share 0.5, chosen: about what a motor gives for long, against its peak.
  *    at 393 K, 120 °C, chosen: well under the 150 °C where the motors are held back (WINDINGS).
- *  The panel is at the coolant's temperature. Its mass, some kilograms a square metre, is left out, as are the dust that
- *  settles on it (the LRV's had covers against it, and the crews brushed them) and what Mars's air takes from it. */
-export const SKY_PANEL = { air: 0.12, e: 0.8, a: 0.08, share: 0.5, at: 393 } as const;
+ *  most, wide: it stands over the roof, on four posts, at most 1.5 m wide (the car's width at its waist is 1.58 m) and
+ *    2.5 m² in all, 1.67 m long (chosen: as much as the roof carries, as it is drawn: render/car-body.ts); square while
+ *    it is narrower. A car with more power has hotter motors, as the driver who asks for it gets (DRIVE_STEPS): four
+ *    times the electric car's on Mars would want 8.9 m².
+ *  kg, up: its mass, 6 kg a square metre with its frame, its lines and its posts (since 2026-12-20, as the user asked:
+ *    chosen between a pumped loop's on a space station, 7.8 kg/m², Space Station Freedom's radiator for its solar
+ *    arrays, and a panel of heat pipes', 3.1 to 3.3 kg/m², a NASA report: both through a search's summary); 3.8 kg on
+ *    the electric car on the Moon, 13 kg on Mars. It is a plate `up` m above the centre of mass (the roof's height,
+ *    1.45 m, less the centre of mass's, about 0.5 m), over it, in the moments of inertia; where it raises the centre of
+ *    mass (1 cm on Mars) and how far the springs settle under it are left out, as the aero kit's are (kitInertia).
+ *  The panel is at the coolant's temperature. Its drag in Mars's air, the dust that settles on it (the LRV's had
+ *  covers against it, and the crews brushed them) and what Mars's air takes from it are left out. */
+export const SKY_PANEL = { air: 0.12, e: 0.8, a: 0.08, share: 0.5, at: 393, most: 2.5, wide: 1.5, kg: 6, up: 0.95 } as const;
 /** What a square metre of the panel takes in, W, on `env` at its hour: the sky's light, as from a black body at the
  *  air's temperature or, where there is no air, none (the black sky's 3 K is left out), and the star's at its height. */
 export function skyIn(env: Pick<Environment, 'airDensity' | 'temperature' | 'star' | 'conditions'>): number {
   const sky = env.airDensity > 0 ? env.temperature : 0;
   return SKY_PANEL.e * SIGMA * sky * sky * sky * sky + SKY_PANEL.a * (env.star ?? 0) * STAR_UP[env.conditions?.hour ?? 'day'];
 }
-/** The panel's area, m², that a motor has on `env` (SKY_PANEL), or 0 where the world's air carries its heat. */
+/** The panel's area, m², that a motor's power asks for on `env` (SKY_PANEL), or 0 where the world's air carries its
+ *  heat; before what the roof holds (withSkyPanel). */
 export function skyPanelOf(m: Motor, env: Pick<Environment, 'airDensity'>): number {
   if (!(env.airDensity < SKY_PANEL.air)) return 0;
   const T = SKY_PANEL.at, gives = SKY_PANEL.e * SIGMA * T * T * T * T - skyIn(MARS);
   return SKY_PANEL.share * m.power * (1 / m.efficiency - 1) / gives;
+}
+/** The vehicle with the panel that faces the sky that `env` asks for (SKY_PANEL): each motor's share as its power asks,
+ *  all of it held to what the roof carries, and its mass and moments of inertia. A car with an engine, a world whose
+ *  air carries the motors' heat and a car that has a panel already: the vehicle itself. */
+export function withSkyPanel<V extends Vehicle>(vehicle: V, env: Pick<Environment, 'airDensity'>): V {
+  if (vehicle.powertrain !== 'electric' || vehicle.skyPanel) return vehicle;
+  const f = vehicle.front ? skyPanelOf(vehicle.front, env) : 0, r = vehicle.rear ? skyPanelOf(vehicle.rear, env) : 0, asked = f + r;
+  if (!(asked > 0)) return vehicle;
+  const k = Math.min(1, SKY_PANEL.most / asked), area = asked * k, width = Math.min(SKY_PANEL.wide, Math.sqrt(area)), length = area / width;
+  const m = area * SKY_PANEL.kg, h = SKY_PANEL.up, I = vehicle.I;
+  return {
+    ...vehicle, skyPanel: { front: f * k, rear: r * k, width, length }, mass: vehicle.mass + m,
+    I: [I[0] + m * (length * length / 12 + h * h), I[1] + m * (length * length + width * width) / 12, I[2] + m * (width * width / 12 + h * h)],
+  };
 }
 /** The tyres' wear (TyreWear). life: chosen so that the driver with keys at 0.85 on Earth's gravel stages, in the
  *  electric car, wears its most worn tread to its bars in about 110 km of stages: Michelin's engineer at Rally GB

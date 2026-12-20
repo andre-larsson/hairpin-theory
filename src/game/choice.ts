@@ -11,7 +11,7 @@ import { labOf, labParts, labText } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, testStage, type TestKind } from './proving.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, sprintOf, sprintable, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, DRIVE_STEPS, FAN_FORCES, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, fanReach, setUpFor, withBuild, withDrive, withFans, withKit, withLab, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, DRIVE_STEPS, FAN_FORCES, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, fanReach, setUpFor, withBuild, withDrive, withFans, withKit, withLab, withSkyPanel, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
@@ -302,7 +302,8 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   // (an electric car's motors and battery, sized for the gravity it is set up for, before it is set up for it)
   const upOf = (v: Vehicle): Vehicle => { const b = built(v); return c.setUp ? setUpFor(withDrive(b, c.drive, env.gravity), env.gravity) : withDrive(b, c.drive, b.setupGravity); };
   const fansOf = (v: Vehicle): number => fansIn(c.fans, upOf(v), env.airDensity);
-  const setUp = (v: Vehicle): Vehicle => withLab(withKit(withFans(upOf(v), fansOf(v)), c.wing), off);
+  // (an electric car on a world whose air cannot carry its motors' heat has a panel that faces the sky, set up or not)
+  const setUp = (v: Vehicle): Vehicle => withLab(withSkyPanel(withKit(withFans(upOf(v), fansOf(v)), c.wing), env), off);
   // a car made for one world is offered on that world as it is, in its open air and under its domes (AL)
   // (but on a portal track, which leads through every world, on all of them)
   const everywhere = !!EVENTS.find(y => y.id === c.rally)?.portals;
