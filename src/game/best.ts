@@ -126,7 +126,12 @@ export interface BestTimes {
 // floorParts, skirtLeak). A car that hits nothing drives as before (the autopilot's 40 races on Earth the same); of
 // the driver with keys' 40, the 7 whose car was hurt went otherwise, from 4.5 s quicker to 11.8 s slower, the hits
 // after the first being others.
-export const BEST_VERSION = 'v44';
+// v45: the motors' radiator has a fan that blows through it while a motor is warm and the car slow, and a hole in it no
+// longer takes the still air from the motors' housings (2026-12-20, as the user asked: "change the game so a car whose
+// motors are too hot to drive can cool down while it stands still"; physics.ts: RADIATOR_FAN_AIR). Of 248 races of the
+// electric cars on the five worlds, both drivers, 246 went the same to the last bit, and two, each with its radiator
+// holed, had a motor 1 °C cooler at its hottest, in the same time. A car whose motors get too hot drives otherwise.
+export const BEST_VERSION = 'v45';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

@@ -22,6 +22,8 @@ export const OFF_ROAD = 38;              // metres from the road where a car is 
  *  when the calls come (game/prefs.ts: calls), from late to early. Normal is exactly as before. Chosen. */
 export const CALL_TIMING: Readonly<Record<-1 | 0 | 1, number>> = { [-1]: 0.7, 0: 1, 1: 1.4 };
 const ROLLED_AFTER = 2.2, WRONG_WAY_AFTER = 1.2, STUCK_AFTER = 3.5, FALLEN = 40;
+/** How far past the road's edge, m, a car that stands is off the road, and stuck there whatever the driver does. */
+export const STUCK_EDGE = 0.8;
 
 export type RacePhase = 'countdown' | 'run' | 'finish' | 'done';
 export type ResetReason = 'driver' | 'rolled' | 'off-road' | 'spectator';
@@ -263,7 +265,7 @@ function run(r: Race, input: Input, dt: number): void {
   const q = roadAt(st, car.s), along = car.fwd[0] * q.tx + car.fwd[2] * q.tz;
   if (along < -0.35 && car.speedF > 3) r.wrongT += dt; else r.wrongT = 0;
   r.flipT = car.up[1] < 0.2 ? r.flipT + dt : 0;
-  r.idleT = car.speed < 0.7 && (Math.abs(car.d) > q.hw + 0.8 || car.throttle > 0.5) ? r.idleT + dt : 0;      // off the road, or pushing against something
+  r.idleT = car.speed < 0.7 && (Math.abs(car.d) > q.hw + STUCK_EDGE || car.throttle > 0.5) ? r.idleT + dt : 0;      // off the road, or pushing against something
   // a car upside down is put back once it lies on the ground: under a low gravity it can fly upside down for longer
   const rolled = r.flipT > ROLLED_AFTER && car.bodyOnGround > 0;
   // past an end of the road its nearest point is that end, and car.d is only the part of the way to it that lies across

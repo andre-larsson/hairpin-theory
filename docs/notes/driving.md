@@ -485,8 +485,8 @@ end and the gearbox: as the wear passes each third, the gear in use loses its te
 next gear down, and the gearboxes, the automatic and the driver's shifts, pass over lost gears; the last forward gear
 is never lost. A holed radiator lets an engine's coolant out (all of it in 40 s at 1), and an engine with less than
 half its coolant gives less power, half with none (`coolantShare`); it cools the electric motors' coolant less, so
-they get hot sooner, and in no air it changes nothing. The engine's sound follows the coolant. Every number of the
-damage is chosen, not measured. The HUD shows the damage once there is any (`src/ui/damage.ts`), and the car is drawn with its
+they get hot sooner (the radiator's air, not their housings': Motors that cool standing), and in no air it changes
+nothing. The engine's sound follows the coolant. Every number of the damage is chosen, not measured. The HUD shows the damage once there is any (`src/ui/damage.ts`), and the car is drawn with its
 flat tyres on their rims and its rear wheels toed. `test/damage.test.ts` holds a closed form for each part (the flat's
 drag to 1%, the blown damper's push to 1%, the toed wheel's slip to 0.2%, the coolant to 1e-9 and the engine's push
 with a quarter of it to 0.5%, the motors in air and in none, the lost gears), which hit breaks what, and the HUD's
@@ -1215,6 +1215,59 @@ pads touch, hotter than the mean in a hard stop, is not modelled, and every car 
 cooling, cooling by (ρv)^0.8, radiation alone as 1/T³, brake heat as the energy of motion lost, a motor's loss by
 its efficiency, the fade, the derating and the page's reading of them; 25 of 25 errors put in on purpose failed a
 test.
+
+### Motors that cool standing (2026-12-20)
+
+As the user asked ("change the game so a car whose motors are too hot to drive can cool down while it stands still"),
+after the run in `portals.md` in which the high-gravity car stood on ICE COAST with its radiator holed to 0.98 and its
+motors at 174 °C, put back 156 times. A car that stood cooled its motors by still air and radiation alone, and the
+hole took its share of the still air too: from the windings' limit (180 °C, where they give no current) a car took
+4.3 minutes standing on Earth to give half its current again and 9.1 to give all of it, with the radiator whole; 14
+and 31 minutes with it holed to 0.98.
+
+- The radiator has an electric fan and the coolant an electric pump, as a road car's have (`RADIATOR_FAN_AIR`,
+  `RADIATOR_FAN_ON` in `physics.ts`): while a motor is warmer than 60 °C (chosen) and the car slower than 10 m/s, the
+  air comes through the radiator as it would at 10 m/s, in the air of the world. That speed is from Verus
+  Engineering's note on radiator fans, read through a search's summary: a car needs its fan up to about 20 to 30 mph,
+  where the air of its speed takes over (10 m/s is 22 mph). One fan for both motors: either warm motor runs it. In
+  vacuum it blows nothing, and on Mars little. What the fan and the pump draw from the battery is left out.
+- A motor's `hA` is the radiator's, and its `still` and `eA` are its housing's, in still air and radiating: a hole
+  in the radiator takes its share of the radiator's air only. The numbers are as they were (all chosen).
+
+Standing, from the windings' limit to half the current / all of it (the electric car held on the first course; the
+cars made for one world have the same motors' heat; before, the old law integrated; after, the car stepped):
+
+| world | whole, before | whole, after | holed 0.5, after | holed 0.98, before | holed 0.98, after |
+| --- | --- | --- | --- | --- | --- |
+| Earth | 4.3 / 9.1 min | 37 / 79 s | 65 / 137 s | 14 / 31 min | 3.8 / 8.1 min |
+| Titan | 1.8 / 3.7 min | 6 / 11 s | 11 / 22 s | 11 / 23 min | 1.3 / 2.7 min |
+| LHS 1140 b | 3.4 / 7.1 min | 31 / 65 s | 54 / 113 s | 13 / 28 min | 3.0 / 6.4 min |
+| Mars | 10.5 / 22.6 min | 6.3 / 13.3 min | 7.9 / 16.8 min | 13 / 29 min | 10.4 / 22.3 min |
+| Moon | 17 / 39 min | as before | as before | as before | as before |
+
+Whole races (`tools/drive.ts`, every electric car offered on each of the five worlds, the autopilot at 0.9 and the
+driver with keys at 0.85): 246 of 248 went the same to the last bit; the other two, each with its radiator holed by a
+crash, had a motor 1 °C cooler at its hottest, in the same time. No motor of a car that hits nothing came near being
+held back but on the Moon, where in vacuum nothing here changes (the electric car to 152 °C on COL DESCENT with keys).
+WORLD LINE: see `portals.md`.
+
+The HUD: a car that has stood stuck on the road (within 0.8 m of its edge, `STUCK_EDGE` in `race.ts`) while a motor is
+held back by its heat is told "The motors are too hot: wait for them to cool", not to press R: a reset keeps their
+heat and costs 10 s (`warningOf` in `src/ui/hud.ts`). Off the road the reset is still what helps.
+
+`test/heat.test.ts` holds Newton's law for the motors standing with the fan, the radiator whole and holed, in
+Earth's air and Titan's, below and just above the fan's temperature, with one motor hot and the other cool; moving
+slower and faster than the fan's air; radiation alone in vacuum; and that on Earth the motors give half their current
+again within a minute and all of it within two. `test/hud.test.ts` holds the warning. 15 of 15 errors put in on
+purpose failed a test (three only once tests for the fan's temperature and for one motor hot were added).
+
+Not done: on the Moon and Mars a car whose motors are too hot to drive still stands for many minutes, as an Earth
+car's radiator does nothing in vacuum and little in Mars's air; a radiator that radiates, for a car made for such a
+world, is not there. The high-gravity car's motors give 2.8 times the electric car's power with the electric car's
+numbers for heat (`portals.md`), so they get hot far sooner. The windings are one with the motor and its coolant
+(`WINDINGS`): a real motor's windings come down to its coolant's temperature far sooner than the whole cools. The
+test's driver with keys still presses R when it has gone nowhere for four seconds (`test/support.ts`), where a player
+is now told to wait.
 
 ## Cold and the hours
 

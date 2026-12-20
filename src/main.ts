@@ -116,9 +116,8 @@ import { createLook } from './input/pointer.ts';
 import { CURVE, createPad, type Button, type PadLike } from './input/pad.ts';
 import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type CameraMode, type Look } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
-import { heatWarning } from './ui/heat.ts';
 import {
-  LIVE_HELP, doneHelp, drivingHelp, fansName, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, resetKey, type Device, type Hud,
+  LIVE_HELP, doneHelp, drivingHelp, fansName, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, warningOf, type Device, type Hud,
 } from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
@@ -1030,7 +1029,7 @@ function boot(query: URLSearchParams): void {
       draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: !bench && calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
-        const warning = race.wrongWay ? 'Wrong way' : race.stuck ? `${resetKey(device)}: back on the road` : heatWarning(race.car);
+        const warning = warningOf(race, device);
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage(), !portals)) : warning);
         const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',

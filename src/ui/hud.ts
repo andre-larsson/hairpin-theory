@@ -5,16 +5,16 @@
 // are here too, by the device that drives. No DOM here, so the tests can run it.
 
 import type { AidRow } from '../game/assists.ts';
-import { splitShares, type Note, type Road } from '../sim/stage.ts';
+import { roadAt, splitShares, type Note, type Road } from '../sim/stage.ts';
 import { faceLoss, hurtParts, type Car, type Options, type Seen } from '../sim/physics.ts';
 import type { Best } from '../game/best.ts';
 import type { KeyHint, LiveRow, Preview } from '../game/menu.ts';
 import type { Moment } from '../game/replay.ts';
-import { raceProgress, raceTime, type Race } from '../game/race.ts';
+import { STUCK_EDGE, raceProgress, raceTime, type Race } from '../game/race.ts';
 import { portalAhead, type Ahead } from '../game/portals.ts';
 import { stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
 import { damageText } from './damage.ts';
-import { heatOf } from './heat.ts';
+import { heatOf, heatWarning } from './heat.ts';
 
 /** "03:12.4" */
 export function formatTime(seconds: number): string {
@@ -339,6 +339,16 @@ export function replayHelp(device: Device, rally: boolean, jump: number): KeyHin
 
 /** The key or the button that puts the car back on the road. */
 export const resetKey = (device: Device): string => device === 'pad' ? 'Back' : 'R';
+
+/** What the driver is warned of while the race runs, or '': the wrong way; a car that has stood stuck, which the reset
+ *  puts back on the road, unless it stands on the road with its motors held back by their heat, which a reset keeps
+ *  and standing cools (sim/physics.ts: RADIATOR_FAN_AIR); else what heat or the charge takes from the car. */
+export function warningOf(race: Race, device: Device): string {
+  if (race.wrongWay) return 'Wrong way';
+  const car = race.car;
+  if (!race.stuck) return heatWarning(car);
+  return heatOf(car).held && Math.abs(car.d) <= roadAt(race.st, car.s).hw + STUCK_EDGE ? 'The motors are too hot: wait for them to cool' : `${resetKey(device)}: back on the road`;
+}
 
 /** "P: go on · Esc: the menu" */
 export const hintText = (hints: readonly KeyHint[]): string => hints.map(x => `${x.key}: ${x.does}`).join(' · ');

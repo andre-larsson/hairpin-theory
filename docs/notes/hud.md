@@ -21,7 +21,9 @@ warning, cold for what is too cold to give all it can.
   the same point, lime when ahead; and the best time.
 - Middle: the count before GO ("ready", 3, 2, 1, and "go" for 0.9 s after it), large.
 - Above the rev counter: the message, what the driver must know now (a reset, a split with the rivals, the finish, the keys
-  after the result, the ghost), or a warning in hot: the heat (`heatWarning`), the wrong way, a car that is stuck.
+  after the result, the ghost), or a warning in hot: the heat (`heatWarning`), the wrong way, a car that is stuck
+  (`warningOf`; since 2026-12-20 a car stuck on the road with its motors held back by their heat is told to wait for
+  them to cool, not to reset: `driving.md`, Motors that cool standing).
 - Bottom centre: the speed in km/h, large, with the gear beside it in lime (D in the electric car, N, R).
 - Round the speed, since 2026-12-12 (the playtest's N), the rev counter (`revsOf`): an arc of 240° open at the foot,
   in lines with the HUD's halo of ink and no panel, so that the car behind it shows. The revs fill it in lime from

@@ -806,6 +806,14 @@ export function hotShare(t: number, th: Thermal): number {
 const SIGMA = 5.670374419e-8;      // the Stefan–Boltzmann constant, W/(m² K⁴)
 // The air and the gravity that a part's cooling is given for (Thermal in vehicle.ts): air of 1.2 kg/m³ at 30 m/s, under 9.81 m/s².
 const COOL_AIR = 1.2, COOL_SPEED = 30, COOL_GRAVITY = 9.81;
+/** The motors' radiator has an electric fan, as a road car's has, and their coolant an electric pump: while a motor is
+ *  warmer than RADIATOR_FAN_ON K and the car is slower than RADIATOR_FAN_AIR m/s, the fan blows the air through the
+ *  radiator that the car's speed would at RADIATOR_FAN_AIR, so that a car that stands still cools through it, in what
+ *  air there is. RADIATOR_FAN_AIR from Verus Engineering's note on radiator fans (read through a search's summary on
+ *  2026-12-20): a car needs its fan up to about 20 to 30 mph, where the air of its speed takes over; 10 m/s is 22 mph.
+ *  RADIATOR_FAN_ON chosen: 60 °C, about where a loop that cools motors is held. What the fan and the pump draw from the
+ *  battery, some hundreds of watts in Earth's air (chosen, not looked up), is left out. */
+export const RADIATOR_FAN_AIR = 10, RADIATOR_FAN_ON = 333;
 
 /** The temperature of a part after dt seconds in which `heat` J went into it. `flow` is what the moving air does
  *  here, and `rise` what still air does, each as a share of what they do in the air that the part's numbers are given
@@ -1117,10 +1125,16 @@ function carSub(c: Car, dt: number, opt: Options): void {
   if (sp.tyreHeat) for (let i = 0; i < 4; i++) { const w = wh[i]!; w.tyreTemp = warm(w.tyreTemp, _tyreHeat[i]!, sp.tyreHeat, flow, rise, env, dt); }
   if (sp.powertrain === 'electric') {
     // the work of each shaft, at the mean of the speeds that its axle turned at in this substep
-    // the motors' coolant goes through the radiator: a holed one carries less of their heat to the air
+    // the motors' coolant goes through the radiator, and the air through that at the car's speed or, while a motor is
+    // warm and the car slower, at its fan's (RADIATOR_FAN_AIR): a holed one carries less of their heat to the air. Their
+    // housings lose heat to still air and radiate as much whatever the radiator. (Until 2026-12-20 a hole took its share
+    // of what still air took too, and there was no fan: a car whose motors were too hot to drive took 9 minutes
+    // standing on Earth to give all its current again, with the radiator whole, and 28 on LHS 1140 b with it holed to 0.98.)
     const cool = 1 - c.parts.radiator;
-    if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, flow * cool, rise * cool, env, dt);
-    if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, flow * cool, rise * cool, env, dt);
+    const fan = speed < RADIATOR_FAN_AIR && ((!!sp.front && c.motorTemp[0] > RADIATOR_FAN_ON) || (!!sp.rear && c.motorTemp[1] > RADIATOR_FAN_ON));
+    const through = (fan ? airFlow(env.airDensity, RADIATOR_FAN_AIR) : flow) * cool;
+    if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, through, rise, env, dt);
+    if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, through, rise, env, dt);
     // the battery: it gives what a driving motor draws, its work over its efficiency, and takes back what a braking one
     // gives, its work times its efficiency, at the same speeds as its heat
     if (sp.battery) {

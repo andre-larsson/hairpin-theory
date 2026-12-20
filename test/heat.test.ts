@@ -107,6 +107,85 @@ test('in no air a hot brake cools by radiation alone: 1/T³ grows in proportion 
   for (const w of c.wheel) assert.ok(w.brakeTemp > 200 && w.brakeTemp < MOON.temperature, 'a cold brake warms toward the Moon\'s surroundings: ' + w.brakeTemp);
 });
 
+// The motors' radiator: the air comes through it at the car's speed or, while a motor is warmer than RADIATOR_FAN_ON, at
+// least at RADIATOR_FAN_AIR, which its fan blows; a holed one passes the share of it that is left. Their housings' still air
+// and radiation are not the radiator's.
+const RADIATOR_FAN_AIR = 10, RADIATOR_FAN_ON = 333;
+
+/** The electric car on the pad in `env`, its radiator holed to `radiator`, its motors at T0 (the front's and the
+ *  rear's, or both), after `seconds` at `speed` m/s (standing, held, at 0; rolling in neutral else, with nothing that
+ *  slows it), with a substep of h. */
+function motorsAfter(env: Environment, radiator: number, T0: number | [number, number], speed: number, seconds: number, h: number, motor: Partial<Thermal> = { eA: 0 }): { v: typeof ELECTRIC; c: Car } {
+  const v = heated({ ...ELECTRIC, cdA: 0, clA: 0 }, {}, motor, { rr: 0 }), c = padCar(PAD, v, env);
+  if (speed) { neutral(c); launch(c, speed); } else c.hold = true;
+  c.parts.radiator = radiator; c.motorTemp = typeof T0 === 'number' ? [T0, T0] : [...T0];
+  for (let i = 0; i < seconds / h; i++) step(c, NOTHING, RAW, h);
+  if (speed) within(c.speed, speed, 1e-3, 'the car rolls on at its speed');
+  return { v, c };
+}
+
+for (const env of [EARTH, { ...EARTH, id: 'Titan\'s air and gravity', airDensity: TITAN.airDensity, gravity: TITAN.gravity }]) test(`warm motors on a car that stands cool through the radiator by the air its fan blows, and a holed one passes its share of it (${env.id})`, () => {
+  const T0 = 440, seconds = 60;
+  for (const h of STEPS) for (const radiator of [0, 0.5, 0.98]) {
+    const { v, c } = motorsAfter(env, radiator, T0, 0, seconds, h);
+    [v.front!, v.rear!].forEach((m, i) => {
+      const k = (m.heat.hA * flow(env.airDensity, RADIATOR_FAN_AIR) * (1 - radiator) + m.heat.still * rise(env.airDensity, env.gravity)) / m.heat.cap;
+      assert.ok(c.motorTemp[i]! > RADIATOR_FAN_ON, 'the fan ran throughout');
+      within(c.motorTemp[i]! - env.temperature, (T0 - env.temperature) * Math.exp(-k * seconds), 1e-4, `motor ${i}, radiator holed to ${radiator}, step ${h}`);
+    });
+  }
+  // below RADIATOR_FAN_ON the fan stands, and the radiator passes no air: still air alone cools the motors, holed or not
+  const still = (m: Thermal): number => m.still * rise(env.airDensity, env.gravity) / m.cap, fanned = (m: Thermal, radiator: number): number => (m.hA * flow(env.airDensity, RADIATOR_FAN_AIR) * (1 - radiator) + m.still * rise(env.airDensity, env.gravity)) / m.cap;
+  for (const radiator of [0, 0.98]) {
+    const T1 = RADIATOR_FAN_ON - 2, { v, c } = motorsAfter(env, radiator, T1, 0, seconds, STEPS[0]);
+    [v.front!, v.rear!].forEach((m, i) => within(c.motorTemp[i]! - env.temperature, (T1 - env.temperature) * Math.exp(-still(m.heat) * seconds), 1e-4, `motor ${i} below the fan's temperature, radiator holed to ${radiator}`));
+  }
+  // just above it the fan runs, for 2 s
+  {
+    const T1 = RADIATOR_FAN_ON + 3, { v, c } = motorsAfter(env, 0, T1, 0, 2, STEPS[0]);
+    [v.front!, v.rear!].forEach((m, i) => {
+      assert.ok(c.motorTemp[i]! > RADIATOR_FAN_ON, 'still above it');
+      within(c.motorTemp[i]! - env.temperature, (T1 - env.temperature) * Math.exp(-fanned(m.heat, 0) * 2), 1e-6, `motor ${i} just above the fan's temperature`);
+    });
+  }
+  // one fan for both: either motor warm enough runs it, and it cools the other too
+  for (const hot of [0, 1]) {
+    const T: [number, number] = hot ? [300, T0] : [T0, 300], { v, c } = motorsAfter(env, 0.5, T, 0, 10, STEPS[0]);
+    [v.front!, v.rear!].forEach((m, i) => within(c.motorTemp[i]! - env.temperature, (T[i]! - env.temperature) * Math.exp(-fanned(m.heat, 0.5) * 10), 1e-5, `motor ${i} with the ${hot ? 'rear' : 'front'} motor hot`));
+  }
+});
+
+test('warm motors on a car that moves cool by the air of its speed through the radiator, or the fan\'s where that is more', () => {
+  const T0 = 440, seconds = 20;
+  for (const speed of [5, 20]) for (const rho of [0.6, 1.2]) for (const radiator of [0, 0.5]) {
+    const env: Environment = { ...EARTH, id: 'air of ' + rho, airDensity: rho }, { v, c } = motorsAfter(env, radiator, T0, speed, seconds, STEPS[0]);
+    [v.front!, v.rear!].forEach((m, i) => {
+      const k = (m.heat.hA * flow(rho, Math.max(speed, RADIATOR_FAN_AIR)) * (1 - radiator) + m.heat.still * rise(rho, env.gravity)) / m.heat.cap;
+      within(c.motorTemp[i]! - env.temperature, (T0 - env.temperature) * Math.exp(-k * seconds), 2e-4, `motor ${i} at ${speed} m/s in air of ${rho} kg/m³, radiator holed to ${radiator}`);
+    });
+  }
+});
+
+test('in no air the fan blows nothing: hot motors cool by radiation alone, the radiator whole or holed', () => {
+  const env: Environment = { name: 'a test', id: 'vacuum, 3 K', gravity: MOON.gravity, airDensity: 0, oxygen: 0, temperature: 3, land: EARTH.land }, T0 = 450, seconds = 300;
+  for (const radiator of [0, 0.98]) {
+    const { v, c } = motorsAfter(env, radiator, T0, 0, seconds, STEPS[0], {});
+    [v.front!, v.rear!].forEach((m, i) => within(c.motorTemp[i]!, (T0 ** -3 + 3 * m.heat.eA * SIGMA * seconds / m.heat.cap) ** (-1 / 3), 1e-4, `motor ${i}, radiator holed to ${radiator}`));
+  }
+});
+
+test('motors too hot to drive come back to all their current on a car that stands on Earth within two minutes, and to half of it within one', () => {
+  // as built, radiation and all: from the temperature at which they give nothing
+  const th = ELECTRIC.rear!.heat, back = (share: number): number => {
+    const { v, c } = motorsAfter(EARTH, 0, th.limit, 0, 0, STEP, {});
+    let t = 0;
+    while (Math.max(...[v.front!, v.rear!].map((m, i) => (c.motorTemp[i]! - m.heat.hot) / (m.heat.limit - m.heat.hot))) > 1 - share && t < 600) { step(c, NOTHING, RAW, STEP); t += STEP; }
+    return t;
+  };
+  const half = back(0.5), all = back(1);
+  assert.ok(half > 10 && half < 60 && all > half && all < 120, `half the current after ${half.toFixed(1)} s, all after ${all.toFixed(1)} s`);
+});
+
 // ---- the energy that goes into the parts ----
 
 /** A car high in the air, where nothing touches its wheels, with no couplings between them, so that each wheel turns

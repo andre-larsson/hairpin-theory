@@ -77,7 +77,7 @@ whole run nine times, the autopilot at 0.8996 to 0.9004 and the test's driver wi
 | car | autopilot: Earth, Moon, Mars, Titan, LHS 1140 b | whole | keys: whole, runs with a reset |
 | --- | --- | --- | --- |
 | fan car | 118, 146, 121, 117, 101 | 603 | 620, none |
-| high-gravity car | 153, 146, 123, 133, 122 | 677 | 3034, all nine |
+| high-gravity car | 153, 146, 123, 133, 122 | 677 | 3034, all nine (since 2026-12-20: 940, all nine; below) |
 | electric | 154, 146, 124, 139, 122 | 686 | 713, four |
 | Titan rover | 155, 147, 124, 140, 123 | 688 | 806 (six that finished), four; three did not finish |
 | Moon rover | 157, 147, 125, 155, 125 | 708 | 948 (eight), eight; one did not finish |
@@ -88,12 +88,28 @@ the keys driver took through with no reset. On the Moon, with no air, it is as q
 146.1 s): it is that car with fans, and the times show no cost there for carrying them. On
 Mars, where its fans press with a few percent of its weight, it gains 3 s; on Earth, Titan and LHS 1140 b 21 to 36 s each.
 
-The keys driver's resets in the high-gravity car and the rovers are on LHS 1140 b, the last world, after a crash there.
-Traced once (the high-gravity car at 0.8498): the crash holed the radiator to 0.98, the motors stood at 174 °C, held
-back to nothing, and the car stood on the road at 456 to 521 m of ICE COAST and was put back there every 4 s, 156 times.
-With the radiator almost gone they do not cool while the car stands, and a portal track has no service. On ICE COAST
-alone the same driver in the same car had no reset (`tools/drive.ts`). Not done: whether a car with motors too hot to
-move should be able to cool standing, or what a driver in it is told.
+The keys driver's resets in the high-gravity car and the rovers are on LHS 1140 b, the last world.
+Traced once (the high-gravity car at 0.8498; traced again on 2026-12-20, which found the crash on Mars, not on LHS 1140
+b): a crash on Mars holed the radiator to 0.98, the motors came to 175 °C over Titan, where they gave 17% of their
+current, and the car stood on a climb at 456 to 521 m of ICE COAST and was put back there every 4 s, 156 times, while
+its motors cooled by 1 °C in 40 s. A portal track has no service. On ICE COAST alone the same driver in the same car
+had no reset (`tools/drive.ts`).
+
+Since 2026-12-20, as the user asked, a car whose motors are too hot to drive cools while it stands (`driving.md`,
+Motors that cool standing: the radiator's fan, and the motors' housings' still air whatever the radiator), and the
+HUD tells a driver stuck on the road with them to wait. The same nine runs of the driver with keys again: the
+high-gravity car's median 940 s, where it was 3034, every run still put back at least once, 1 to 86 times (the median
+11). The run at 0.8498 above took 752 s, put back once, on Titan: its motors came to 171 °C at most, and it limped
+over LHS 1140 b on a third of their current without standing. In five runs its motors came to 173 °C on LHS 1140 b,
+the radiator holed to 0.98 or 1, and the car stood on a climb (at 1830 to 1900 m of ICE COAST in the run at 0.8503,
+the slowest, 2227 s) until they gave it about three quarters of their current, some minutes; the test's driver put
+it back every 4 s meanwhile, 10 s each, which a driver told to wait would not do (82 of that run's 86). With no
+radiator left, the housings alone shed some 2 to 3 kW each at that heat, and the high-gravity car's motors lose 47 kW
+at all their power: they give 625 kW, 2.8 times the electric car's, with the electric car's motors' numbers for heat
+(it is made with `withBuild`, which does not size them; `withDrive` does). Whether to size them is the user's to say. The
+other cars went as before, to the second (the fan car 620 s, the electric car 713, the Titan rover 806 of six that
+finished, the Moon rover 948 of eight, the Mars rover 917): their motors never came near being held back (the
+electric car's at most 101 °C, the rovers' at most 26 °C), and the rovers' resets on LHS 1140 b are not heat.
 
 The figures in the rest of this note are from before, with the Moon entered at 40 km/h.
 

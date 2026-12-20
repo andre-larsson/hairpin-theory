@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { EARTH } from '../src/sim/environment.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
-import { STAGES, type Note } from '../src/sim/stage.ts';
+import { STAGES, roadAt, type Note } from '../src/sim/stage.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { makeCar } from '../src/sim/physics.ts';
 import { autopilot } from './support.ts';
-import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, wreckOf, wreckTint } from '../src/ui/hud.ts';
+import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, warningOf, wreckOf, wreckTint } from '../src/ui/hud.ts';
 import { stripAt } from '../src/game/route.ts';
 import { createRecording, createReplay, record } from '../src/game/replay.ts';
 
@@ -211,4 +211,22 @@ test('a split behind a car placed along the stage shows nothing, and the next sh
   assert.equal(hudOf(r, '', false, best).split, null);
   r.splits.push(150);
   assert.deepEqual(hudOf(r, '', false, best).split, { label: 'Split 2', time: '02:30.0', delta: '−50.0', ahead: true });
+});
+
+test('a car stuck on the road with its motors held back by their heat is told to wait for them to cool, not to reset', () => {
+  const r = createRace(generateStage(STAGES[0]!), ELECTRIC, EARTH, { aids: true, auto: false }), c = r.car, hot = ELECTRIC.rear!.heat.hot;
+  assert.equal(warningOf(r, 'keys'), '');
+  c.motorTemp[1] = hot + 10;
+  assert.match(warningOf(r, 'keys'), /motors are held back/, 'moving, the heat as before');
+  r.stuck = true;
+  assert.equal(warningOf(r, 'keys'), 'The motors are too hot: wait for them to cool');
+  // just inside the edge where a standing car is off the road (race.ts: 0.8 m past it), and just past it
+  const hw = roadAt(r.st, c.s).hw;
+  c.d = hw + 0.79; assert.match(warningOf(r, 'pad'), /wait for them to cool/);
+  c.d = -(hw + 0.81); assert.equal(warningOf(r, 'pad'), 'Back: back on the road', 'off the road a reset is what helps');
+  c.d = 0; c.motorTemp[1] = hot - 1; assert.equal(warningOf(r, 'keys'), 'R: back on the road', 'motors that give all their current do not hold it');
+  r.wrongWay = true; assert.equal(warningOf(r, 'keys'), 'Wrong way');
+  // a car with an engine is put back as before
+  const g = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: false });
+  g.stuck = true; assert.equal(warningOf(g, 'keys'), 'R: back on the road');
 });

@@ -204,7 +204,9 @@ export interface Motor {
   /** Of the power through the motor and its inverter, the share that is not lost as heat in them: of the power drawn
    *  from the battery when it drives, of the power taken from the wheels when it brakes. */
   efficiency: number;
-  /** The motor with its coolant and radiator, as a part that its losses go into. */
+  /** The motor with its coolant and radiator, as a part that its losses go into. `hA` is the radiator's, through which
+   *  the air comes at the car's speed or its fan's (physics.ts: RADIATOR_FAN_AIR), and which a hole in it takes from;
+   *  `still` and `eA` are the motor's housing's, in still air and radiating, whatever the radiator. */
   heat: Thermal;
 }
 
