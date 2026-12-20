@@ -246,7 +246,8 @@ domes, and not on a world of the driver's own based on it, nor in a rally with a
 kept under one key whichever way the choice is set up. A car with `bare` is built with no aero kit (`withKit` leaves
 it as it is), and the setup has no row for the kit. Each is the electric car made for its mass and its world's gravity
 (`madeFor`: `withBuild`, then `setUpFor`), its power a share of what that gives it, on its own wheels with its motors
-geared to the electric car's speeds on them; then its own size and what else was chosen. The status line, the cars'
+geared to the electric car's speeds on them, and since 2026-12-20 its motors' heat sized by their power, as the
+electric car's is on every world (`driving.md`, A panel that faces the sky); then its own size and what else was chosen. The status line, the cars'
 card ("Made for the Moon, and driven only here.") and the chart's "Cars" fact name them.
 
 Each is made against what limits the electric car on its world (`tools/drive.ts`, 2026-12-15, the electric car set up

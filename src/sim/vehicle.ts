@@ -1,8 +1,8 @@
 // A vehicle: every number that describes the car and not the world it drives in. The simulation takes it as an
 // input, next to the environment. Axes: +X right, +Y up, +Z back. Lengths in metres from the centre of mass.
 
-import { DEG, type Vec3 } from './util.ts';
-import { EARTH, LHS_1140_B, MARS, MOON, TITAN } from './environment.ts';
+import { DEG, SIGMA, type Vec3 } from './util.ts';
+import { EARTH, LHS_1140_B, MARS, MOON, STAR_UP, TITAN, type Environment } from './environment.ts';
 import type { Surface, Zoned } from './stage.ts';
 
 /** How one tyre grips one kind of ground.
@@ -290,6 +290,37 @@ const disc = (kg: number, area: number, vented: boolean): Thermal => ({
  *  gives none. Its temperature here is that of the motor and its coolant as one; the windings are hotter at full
  *  power, which this does not show. */
 const WINDINGS = { hot: 423, limit: 453, least: 0 };
+
+/** A radiator for a world whose air cannot carry the motors' heat away: a panel on the car that faces the sky, through
+ *  which the motors' coolant goes on a loop of its own while a motor is warm (as the radiator's fan runs: physics.ts,
+ *  RADIATOR_FAN_ON), and which gives their heat off as light to the sky, as a spacecraft's radiator does. As the user
+ *  asked on 2026-12-20 ("Can we create a Moon/Mars specific radiator that would actually help?"). It is fitted as a
+ *  world's tyres are (tyreMaterialOf), to every electric car on a world whose air is thinner than `air` kg/m³ (chosen:
+ *  a tenth of Earth's): on the Moon and Mars, not under their domes. A hole in the radiator does not drain it.
+ *  e, a: what it gives off of its heat, as a share of what a black body does, and what it takes in of the star's light
+ *    (its emittance and its solar absorptance): 0.8 and 0.08, an optical solar reflector's, silver behind glass (the
+ *    typical values of a patent for one, through a search's summary). The Lunar Roving Vehicle's radiators took in
+ *    about 7% of the sunlight (Creel, TFAWS 2006, through a search's summary).
+ *  share, at: its size, in proportion to each motor's power, so that it gives off what the motor loses at `share` of
+ *    its power with the coolant at `at` K, by day on Mars, where it does the least of the two worlds: its sky taken at
+ *    the air's temperature, more than it gives (Perseverance measured less of the sky's light than the models give; no
+ *    figure was found), and the star 51° up. share 0.5, chosen: about what a motor gives for long, against its peak.
+ *    at 393 K, 120 °C, chosen: well under the 150 °C where the motors are held back (WINDINGS).
+ *  The panel is at the coolant's temperature. Its mass, some kilograms a square metre, is left out, as are the dust that
+ *  settles on it (the LRV's had covers against it, and the crews brushed them) and what Mars's air takes from it. */
+export const SKY_PANEL = { air: 0.12, e: 0.8, a: 0.08, share: 0.5, at: 393 } as const;
+/** What a square metre of the panel takes in, W, on `env` at its hour: the sky's light, as from a black body at the
+ *  air's temperature or, where there is no air, none (the black sky's 3 K is left out), and the star's at its height. */
+export function skyIn(env: Pick<Environment, 'airDensity' | 'temperature' | 'star' | 'conditions'>): number {
+  const sky = env.airDensity > 0 ? env.temperature : 0;
+  return SKY_PANEL.e * SIGMA * sky * sky * sky * sky + SKY_PANEL.a * (env.star ?? 0) * STAR_UP[env.conditions?.hour ?? 'day'];
+}
+/** The panel's area, m², that a motor has on `env` (SKY_PANEL), or 0 where the world's air carries its heat. */
+export function skyPanelOf(m: Motor, env: Pick<Environment, 'airDensity'>): number {
+  if (!(env.airDensity < SKY_PANEL.air)) return 0;
+  const T = SKY_PANEL.at, gives = SKY_PANEL.e * SIGMA * T * T * T * T - skyIn(MARS);
+  return SKY_PANEL.share * m.power * (1 / m.efficiency - 1) / gives;
+}
 /** The tyres' wear (TyreWear). life: chosen so that the driver with keys at 0.85 on Earth's gravel stages, in the
  *  electric car, wears its most worn tread to its bars in about 110 km of stages: Michelin's engineer at Rally GB
  *  told of 68 stage miles in a day without a change of tyres, and Pirelli has its gravel tyres keep their grip through
@@ -1049,6 +1080,9 @@ export function packOf(b: Battery, energy: number): Battery {
   const e = energy / b.capacity, area = Math.cbrt(e * e);
   return { ...b, capacity: energy, ...(b.heat ? { heat: { ...b.heat, cap: b.heat.cap * e, hA: b.heat.hA * area, still: b.heat.still * area, eA: b.heat.eA * area, heater: b.heat.heater * e } } : {}) };
 }
+/** A motor as a part that its losses heat, made `size` times as large: what it holds and what takes its heat away
+ *  alike, so that at `size` times the power it heats as it did (withDrive, madeFor). */
+const sizedHeat = (t: Thermal, size: number): Thermal => ({ ...t, cap: t.cap * size, hA: t.hA * size, still: t.still * size, eA: t.eA * size });
 /** The vehicle with motors and a battery of a step `share` of DRIVE_STEPS for `gravity` (driveFor), to be set up for
  *  that gravity next (setUpFor, which then gives the motors that power): their mass in place of what it was
  *  (MOTOR_KG, PACK_KG), and what is sized for the car's weight made for it, as setUpFor makes a car for a heavier load
@@ -1071,8 +1105,7 @@ export function withDrive<V extends Vehicle>(vehicle: V, share: number, gravity:
   const fan = vehicle.fan && { ...vehicle.fan, force: Math.min(vehicle.fan.force * M, Math.max(vehicle.fan.force, vehicle.fan.most)) };
   const W = vehicle.mass * vehicle.setupGravity, F = vehicle.fan?.force ?? 0, loaded = forLoad(vehicle, (mass * vehicle.setupGravity + (fan?.force ?? 0)) / (W + F));
   const setups = Object.fromEntries((Object.entries(loaded.setups) as [Surface, Setup][]).map(([surface, su]) => [surface, { ...su, cb: su.cb * damp, cr: su.cr * damp }])) as Record<Surface, Setup>;
-  const heat = (t: Thermal, k: number, area: number): Thermal => ({ ...t, cap: t.cap * k, hA: t.hA * area, still: t.still * area, eA: t.eA * area });
-  const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * share, power: m.power * share, regenTorque: m.regenTorque * share, regenPower: m.regenPower * share, inertia: m.inertia * share, heat: heat(m.heat, size, size) };
+  const motor = (m: Motor | null): Motor | null => m && { ...m, torque: m.torque * share, power: m.power * share, regenTorque: m.regenTorque * share, regenPower: m.regenPower * share, inertia: m.inertia * share, heat: sizedHeat(m.heat, size) };
   return {
     ...vehicle, ...loaded, setups, mass, I: vehicle.I.map(i => i * M) as Vec3, front: motor(vehicle.front), rear: motor(vehicle.rear), battery: packOf(b, drive.energy),
     ...(fan ? { fan } : {}),
@@ -1085,10 +1118,13 @@ export function withDrive<V extends Vehicle>(vehicle: V, share: number, gravity:
 /** The electric car made for another mass and another world's gravity (withBuild, setUpFor), with its power a share
  *  of what that would give it, and on wheels of radius `R`, its motors geared to reach the same speeds on them; its
  *  pack sized as withDrive would size it there for that power (driveFor: since 2026-12-17; until then each had the
- *  electric car's 40 kWh). Its mass is the one chosen for it, whatever its pack. */
+ *  electric car's 40 kWh), and its motors as parts that their losses heat sized by their power against the electric
+ *  car's, as withDrive sizes them (since 2026-12-20, as the user asked: until then each had the electric car's, and the
+ *  high-gravity car's 625 kW heated them 2.8 times as fast as the electric car's 220 kW, and the rovers' few kW hardly
+ *  at all). Its mass is the one chosen for it, whatever its pack. */
 function madeFor(home: { id: string; gravity: number }, mass: number, power: number, R: number): ElectricVehicle {
   const m = mass / ELECTRIC.mass, built = setUpFor(withBuild(ELECTRIC, { mass: m, power: m * power, grip: 1 }), home.gravity), k = R / ELECTRIC.R;
-  const motor = (x: Motor | null): Motor | null => x && { ...x, ratio: x.ratio * k };
+  const motor = (x: Motor | null): Motor | null => x && { ...x, ratio: x.ratio * k, heat: sizedHeat(x.heat, x.power / (x === built.front ? ELECTRIC.front! : ELECTRIC.rear!).power) };
   return { ...built, home: home.id, R, front: motor(built.front), rear: motor(built.rear), battery: packOf(ELECTRIC.battery!, driveFor(ELECTRIC, m * power, home.gravity)!.energy) };
 }
 

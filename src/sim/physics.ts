@@ -6,13 +6,13 @@
 //
 // Car axes: +X right, +Y up, +Z back (the nose points to -Z). Wheels: 0 FL, 1 FR, 2 RL, 3 RR.
 
-import { DEG, TAU, clamp, lerp, noise2, qFromHeading, qMul, qNorm, qTurn, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
+import { DEG, SIGMA, TAU, clamp, lerp, noise2, qFromHeading, qMul, qNorm, qTurn, smooth, vdot, vlen, vnorm, type Quat, type Vec3 } from './util.ts';
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, skyPanelOf, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -145,6 +145,10 @@ export interface Car {
   bodyOnGround: number; bodyInSnow: number;
   /** The temperature of the front motor and of the rear motor, K: the world's where the car has no such motor. */
   motorTemp: [front: number, rear: number];
+  /** The area of the panel that faces the sky, m², that the front motor's coolant and the rear motor's go through
+   *  (vehicle.ts: SKY_PANEL), each 0 where the world's air carries their heat or the car has no such motor; and what a
+   *  square metre of it takes in of the sky's and the star's light, W (skyIn). */
+  panel: [front: number, rear: number]; panelIn: number;
   /** What the battery holds, J: 0 where the vehicle has none. It stays through a reset, as the parts do. */
   charge: number;
   /** The temperature of the battery's pack, K: the world's where the car has none, or one whose heat is not followed.
@@ -300,6 +304,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     damage: 0, pull: 0, parts: wholeParts(),
     s: 0, d: 0, hint: -1, zone: 0, speed: 0, speedF: 0, slide: 0, spin: 0, air: 0, onGround: 4, bodyOnGround: 0, bodyInSnow: 0,
     motorTemp: [env.temperature, env.temperature],
+    panel: sp.powertrain === 'electric' ? [sp.front ? skyPanelOf(sp.front, env) : 0, sp.rear ? skyPanelOf(sp.rear, env) : 0] : [0, 0], panelIn: skyIn(env),
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
     tyreWindow: tyreMaterialOf(env).warms ? sp.tyreHeat?.window[sp.fitted ?? st.def.surface] : undefined, tyreBase: env.temperature,
@@ -803,7 +808,6 @@ export function hotShare(t: number, th: Thermal): number {
   return t <= th.hot ? 1 : t >= th.limit ? th.least : 1 - (1 - th.least) * (t - th.hot) / (th.limit - th.hot);
 }
 
-const SIGMA = 5.670374419e-8;      // the Stefan–Boltzmann constant, W/(m² K⁴)
 // The air and the gravity that a part's cooling is given for (Thermal in vehicle.ts): air of 1.2 kg/m³ at 30 m/s, under 9.81 m/s².
 const COOL_AIR = 1.2, COOL_SPEED = 30, COOL_GRAVITY = 9.81;
 /** The motors' radiator has an electric fan, as a road car's has, and their coolant an electric pump: while a motor is
@@ -1131,10 +1135,18 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // of what still air took too, and there was no fan: a car whose motors were too hot to drive took 9 minutes
     // standing on Earth to give all its current again, with the radiator whole, and 28 on LHS 1140 b with it holed to 0.98.)
     const cool = 1 - c.parts.radiator;
-    const fan = speed < RADIATOR_FAN_AIR && ((!!sp.front && c.motorTemp[0] > RADIATOR_FAN_ON) || (!!sp.rear && c.motorTemp[1] > RADIATOR_FAN_ON));
+    const warmLoop = (!!sp.front && c.motorTemp[0] > RADIATOR_FAN_ON) || (!!sp.rear && c.motorTemp[1] > RADIATOR_FAN_ON), fan = speed < RADIATOR_FAN_AIR && warmLoop;
     const through = (fan ? airFlow(env.airDensity, RADIATOR_FAN_AIR) : flow) * cool;
     if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, through, rise, env, dt);
     if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, through, rise, env, dt);
+    // on a world whose air cannot carry their heat, the panel that faces the sky (vehicle.ts: SKY_PANEL), on a loop of
+    // its own that the pump runs as it runs the fan: each motor's coolant gives off through its share of the panel what
+    // that does not take in of the sky's and the star's light, and the loop shuts where the panel would take in more
+    if (warmLoop && (c.panel[0] || c.panel[1])) {
+      const k = SKY_PANEL.e * SIGMA, gives = (t: number): number => Math.max(0, k * t * t * t * t - c.panelIn);
+      if (sp.front && c.panel[0]) c.motorTemp[0] -= dt * c.panel[0] * gives(c.motorTemp[0]) / sp.front.heat.cap;
+      if (sp.rear && c.panel[1]) c.motorTemp[1] -= dt * c.panel[1] * gives(c.motorTemp[1]) / sp.rear.heat.cap;
+    }
     // the battery: it gives what a driving motor draws, its work over its efficiency, and takes back what a braking one
     // gives, its work times its efficiency, at the same speeds as its heat
     if (sp.battery) {

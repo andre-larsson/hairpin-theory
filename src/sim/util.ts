@@ -4,6 +4,8 @@ export type Vec3 = [number, number, number];
 export type Quat = [x: number, y: number, z: number, w: number];
 
 export const TAU = Math.PI * 2, DEG = Math.PI / 180;
+/** The Stefan–Boltzmann constant, W/(m² K⁴). */
+export const SIGMA = 5.670374419e-8;
 export const clamp = (x: number, a: number, b: number): number => x < a ? a : x > b ? b : x;
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

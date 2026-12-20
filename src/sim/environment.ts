@@ -1,4 +1,5 @@
 import { BARE_EARTH_LAND, EARTH_LAND, LHS_1140_B_LAND, MARS_LAND, MOON_LAND, TITAN_LAND, type Land } from './land.ts';
+import { DEG } from './util.ts';
 
 /** The physical world a stage is driven in. The simulation takes it as an input and must not assume Earth. */
 export interface Environment {
@@ -20,6 +21,9 @@ export interface Environment {
   /** The temperature, K, at the world's other hours: with its sun low, and at night. `temperature` is the day's. With
    *  none the world has one hour: its star stands still in its sky. */
   readonly hours?: { readonly low: number; readonly night: number };
+  /** The light of its star where the world is, W/m², on a surface square to it above any air: what a panel that faces
+   *  the sky takes in of it at most (vehicle.ts: SKY_PANEL). With none, none (a world made for a test). */
+  readonly star?: number;
   /** The weather (on Earth as it is) and the hour (the plan's step 8), on open stages; with none, a clear day with the
    *  sun at 51°. */
   readonly conditions?: Conditions;
@@ -32,6 +36,10 @@ export type Weather = 'clear' | 'rain' | 'fog' | 'dust';
 /** The hour: day (the sun at 51°), a low sun (7°), or night (the moon, and the car's lamps). */
 export type Hour = 'day' | 'low' | 'night';
 export interface Conditions { readonly weather: Weather; readonly hour: Hour }
+/** How high the star stands at each hour, as the sine of its height over the horizon: 51° by day and 7° low, as the
+ *  picture has them (render/light.ts: SUN, LOW_SUN), and under the horizon at night. (LHS 1140 b's courses, where it
+ *  stands 79.6° up, are taken at 51° here too: only a panel that faces the sky reads it, and they have none.) */
+export const STAR_UP: Readonly<Record<Hour, number>> = { day: Math.sin(51 * DEG), low: Math.sin(7 * DEG), night: 0 };
 export const WEATHERS: readonly Weather[] = ['clear', 'rain', 'fog', 'dust'];
 export const HOURS: readonly Hour[] = ['day', 'low', 'night'];
 
@@ -78,9 +86,16 @@ export function offered(world: Environment, surface: string, dome: boolean, c: C
   return { weather: notOffered(world, surface, dome, c.weather, 'day') ? 'clear' : c.weather, hour: notOffered(world, surface, dome, 'clear', c.hour) ? 'day' : c.hour };
 }
 
+/** The Sun's light at a mean 1 AU, W/m²: the IAU's nominal total solar irradiance (Resolution B3, 2015, through a
+ *  search's summary). The light of each world's star (Environment.star): the Moon's is the Sun's at 1 AU; Mars's the
+ *  mean 590 W/m² of NASA's TM-103623 (Appelbaum and Flood, Solar radiation on Mars, 1990, through a search's summary);
+ *  Titan's Saturn's mean, 15.04 W/m² (the table of PVEducation from ASTM E-490, through a search's summary);
+ *  LHS 1140 b's 0.43 of what Earth gets (Cadieux et al. 2024a, as below). */
+export const SUN_AT_EARTH = 1361;
+
 /** Gravity and air are the values Loose Gravel has as literals, which `test/reference.test.ts` holds to the
  *  reference. Oxygen is 23.1% of the mass of dry air. */
-export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, hours: { low: 283, night: 278 }, land: EARTH_LAND });
+export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gravity: 9.81, airDensity: 1.2, oxygen: 0.278, temperature: 288, hours: { low: 283, night: 278 }, star: SUN_AT_EARTH, land: EARTH_LAND });
 
 /** Other places to drive: the gravity at the ground and the density of the air there. The Moon has no air, the air
  *  of Mars is a sixtieth of Earth's, and Titan's is four and a half times as thick under a seventh of the gravity.
@@ -98,9 +113,9 @@ export const EARTH: Environment = Object.freeze({ id: 'earth', name: 'Earth', gr
  *  left out) gives 194 K. Mars: Curiosity's air in Gale crater went from about 0 °C by day to −70 °C at night
  *  (NASA's caption of REMS's first half year, PIA16913): 203 K at night, and a morning soon after it, 210 K (chosen).
  *  Titan's thick air holds its 94 K. */
-export const MOON: Environment = Object.freeze({ id: 'moon', name: 'Moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, hours: { low: 194, night: 80 }, land: MOON_LAND });
-export const MARS: Environment = Object.freeze({ id: 'mars', name: 'Mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, hours: { low: 210, night: 203 }, land: MARS_LAND });
-export const TITAN: Environment = Object.freeze({ id: 'titan', name: 'Titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, hours: { low: 94, night: 94 }, land: TITAN_LAND });
+export const MOON: Environment = Object.freeze({ id: 'moon', name: 'Moon', gravity: 1.62, airDensity: 0, oxygen: 0, temperature: 330, hours: { low: 194, night: 80 }, star: SUN_AT_EARTH, land: MOON_LAND });
+export const MARS: Environment = Object.freeze({ id: 'mars', name: 'Mars', gravity: 3.71, airDensity: 0.02, oxygen: 2.4e-5, temperature: 250, hours: { low: 210, night: 203 }, star: 590, land: MARS_LAND });
+export const TITAN: Environment = Object.freeze({ id: 'titan', name: 'Titan', gravity: 1.35, airDensity: 5.4, oxygen: 0, temperature: 94, hours: { low: 94, night: 94 }, star: 15, land: TITAN_LAND });
 
 /** Earth's mass times the constant of gravitation, m³/s², and its equatorial radius, m: the IAU's nominal values
  *  (Resolution B3, 2015), the Earth masses and Earth radii of the papers on planets of other stars. */
@@ -129,7 +144,7 @@ export const GM_EARTH = 3.986004e14, R_EARTH = 6.3781e6;
  *  heat that it carries to the night side is known: 267 K, −6 °C, a little colder than sea water freezes, as it is
  *  at the edge of the ice. Until 2026-12-14, 455 W/m² at 39° gave 252 K, taken as 250 K. */
 export const LHS_1140_B: Environment = Object.freeze({
-  id: 'lhs1140b', name: 'LHS 1140 b', gravity: GM_EARTH * 5.60 / (1.730 * R_EARTH) ** 2, airDensity: 1.26255, oxygen: 0, temperature: 267, land: LHS_1140_B_LAND,
+  id: 'lhs1140b', name: 'LHS 1140 b', gravity: GM_EARTH * 5.60 / (1.730 * R_EARTH) ** 2, airDensity: 1.26255, oxygen: 0, temperature: 267, star: 0.43 * SUN_AT_EARTH, land: LHS_1140_B_LAND,
 });
 export const WORLDS: readonly Environment[] = [EARTH, MOON, MARS, TITAN, LHS_1140_B];
 

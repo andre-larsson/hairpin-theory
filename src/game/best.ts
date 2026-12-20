@@ -131,7 +131,12 @@ export interface BestTimes {
 // motors are too hot to drive can cool down while it stands still"; physics.ts: RADIATOR_FAN_AIR). Of 248 races of the
 // electric cars on the five worlds, both drivers, 246 went the same to the last bit, and two, each with its radiator
 // holed, had a motor 1 °C cooler at its hottest, in the same time. A car whose motors get too hot drives otherwise.
-export const BEST_VERSION = 'v45';
+// v46: the cars made for one world have their motors' heat sized by their power, and on a world whose air cannot carry
+// it (the Moon, Mars) every electric car has a panel that faces the sky (2026-12-20, as the user asked: "Fix
+// high-gravity car radiator slow cooling. Can we create a Moon/Mars specific radiator that would actually help?";
+// vehicle.ts: madeFor, SKY_PANEL). Of 248 races of the electric cars on the five worlds, all went in the same time; in
+// 100 the motors' heat differed. A car whose motors get hot drives otherwise.
+export const BEST_VERSION = 'v46';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

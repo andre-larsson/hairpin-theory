@@ -77,7 +77,7 @@ whole run nine times, the autopilot at 0.8996 to 0.9004 and the test's driver wi
 | car | autopilot: Earth, Moon, Mars, Titan, LHS 1140 b | whole | keys: whole, runs with a reset |
 | --- | --- | --- | --- |
 | fan car | 118, 146, 121, 117, 101 | 603 | 620, none |
-| high-gravity car | 153, 146, 123, 133, 122 | 677 | 3034, all nine (since 2026-12-20: 940, all nine; below) |
+| high-gravity car | 153, 146, 123, 133, 122 | 677 | 3034, all nine (since 2026-12-20: 940, then 802, all nine; below) |
 | electric | 154, 146, 124, 139, 122 | 686 | 713, four |
 | Titan rover | 155, 147, 124, 140, 123 | 688 | 806 (six that finished), four; three did not finish |
 | Moon rover | 157, 147, 125, 155, 125 | 708 | 948 (eight), eight; one did not finish |
@@ -106,7 +106,14 @@ the slowest, 2227 s) until they gave it about three quarters of their current, s
 it back every 4 s meanwhile, 10 s each, which a driver told to wait would not do (82 of that run's 86). With no
 radiator left, the housings alone shed some 2 to 3 kW each at that heat, and the high-gravity car's motors lose 47 kW
 at all their power: they give 625 kW, 2.8 times the electric car's, with the electric car's motors' numbers for heat
-(it is made with `withBuild`, which does not size them; `withDrive` does). Whether to size them is the user's to say. The
+(it is made with `withBuild`, which does not size them; `withDrive` does). Whether to size them is the user's to say: they were, later that day, and on the Moon and Mars a car has
+a panel that faces the sky (`driving.md`, A panel that faces the sky). The nine runs again: the high-gravity car's
+motors at 82 °C at most where they came to 173, its median 802 s where it was 940; every run still put back at least
+once, 1 to 7 times but in one, at 0.8503, put back 110 times in 2632 s: its car wrecked on LHS 1140 b (the bodywork
+all crushed, both left tyres flat, its dampers blown), crawling up the climb at 1790 to 1870 m of ICE COAST at 1 m/s
+with its motors at 75 °C, and put back every 4 s by the test's driver. The other cars' times as before, to the
+tenth: their motors at most 93 °C (the electric car's, where 101 °C), the rovers' 80 to 101 °C where they were 17 to
+26, as small as their power now and set up for each world on the way. The
 other cars went as before, to the second (the fan car 620 s, the electric car 713, the Titan rover 806 of six that
 finished, the Moon rover 948 of eight, the Mars rover 917): their motors never came near being held back (the
 electric car's at most 101 °C, the rovers' at most 26 °C), and the rovers' resets on LHS 1140 b are not heat.

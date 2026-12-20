@@ -1261,13 +1261,68 @@ slower and faster than the fan's air; radiation alone in vacuum; and that on Ear
 again within a minute and all of it within two. `test/hud.test.ts` holds the warning. 15 of 15 errors put in on
 purpose failed a test (three only once tests for the fan's temperature and for one motor hot were added).
 
-Not done: on the Moon and Mars a car whose motors are too hot to drive still stands for many minutes, as an Earth
-car's radiator does nothing in vacuum and little in Mars's air; a radiator that radiates, for a car made for such a
-world, is not there. The high-gravity car's motors give 2.8 times the electric car's power with the electric car's
-numbers for heat (`portals.md`), so they get hot far sooner. The windings are one with the motor and its coolant
-(`WINDINGS`): a real motor's windings come down to its coolant's temperature far sooner than the whole cools. The
-test's driver with keys still presses R when it has gone nowhere for four seconds (`test/support.ts`), where a player
-is now told to wait.
+Not done (the Moon and Mars, and the high-gravity car's motors, were done later that day: below): the windings are one
+with the motor and its coolant (`WINDINGS`): a real motor's windings come down to its coolant's temperature far
+sooner than the whole cools. The test's driver with keys still presses R when it has gone nowhere for four seconds
+(`test/support.ts`), where a player is now told to wait.
+
+### A panel that faces the sky, and the motors of the cars made for one world (2026-12-20)
+
+As the user asked next ("Fix high-gravity car radiator slow cooling. Can we create a Moon/Mars specific radiator that
+would actually help?").
+
+The cars made for one world (`madeFor` in `vehicle.ts`) had the electric car's motors as parts that heat goes into,
+whatever their power, where the electric and the fan car, set up for each world, have them sized by their power
+(`withDrive`: 304 J/K of the rear motor's for each kW of its power on every world). The high-gravity car's 625 kW
+had a third of that, 107 J/K per kW, and heated 2.8 times as fast; the Mars rover's 34 kW had 1961, the Titan
+rover's 11 kW 5955 and the Moon rover's 9 kW 7237. Now `madeFor` sizes them as `withDrive` does (`sizedHeat`). As
+all of a motor's numbers for heat go up or down together, the times to cool standing stay as they were (on LHS 1140
+b 65 s, and 6.4 minutes with the radiator holed to 0.98): what changes is how fast the motors heat as they drive.
+
+A radiator for a world whose air cannot carry the motors' heat (`SKY_PANEL`, `skyPanelOf`, `skyIn` in `vehicle.ts`):
+a panel on the car that faces the sky, which the motors' coolant goes through on a loop of its own while a motor is
+warmer than 60 °C (as the radiator's fan runs), and which gives off their heat as light to the sky, as a spacecraft's
+radiator does. It is fitted as each world's tyres are, to every electric car on a world whose air is thinner than
+0.12 kg/m³ (chosen, a tenth of Earth's): on the Moon and Mars, and on a world of the driver's own with air that thin,
+not under the domes. Each motor's share of it gives off, W, its area times 0.8 σ T⁴ less what it takes in: the sky's
+light, as from a black body at the air's temperature where there is air (Mars) and none where there is not (the
+Moon: the black sky's 3 K left out), and 0.08 of its star's light at the hour's height (`Environment.star`,
+`STAR_UP`: 51° by day, 7° low, none at night, as the picture has them); the loop shuts where it would take in more.
+- Its coating is an optical solar reflector's, silver behind glass: emittance 0.8 and solar absorptance 0.08 (the
+  typical values of a patent for one, through a search's summary). The Lunar Roving Vehicle's radiators took in
+  about 7% of the sunlight, under dust covers that were opened between the drives (Creel, TFAWS 2006, through a
+  search's summary). Each world's star: the Sun's 1361 W/m² at 1 AU (the IAU's nominal value) on Earth and the Moon,
+  Mars's mean 590 (NASA TM-103623, Appelbaum and Flood), Titan's 15 (Saturn's mean), LHS 1140 b's 0.43 of Earth's.
+  For Mars's sky no figure was found (Perseverance measured less of its light than the models give), so it is
+  taken at the air's temperature, which is more than it gives.
+- Its size goes with each motor's power: it gives off what the motor loses at half its power (chosen: about what a
+  motor gives for long, against its peak) with the coolant at 120 °C (chosen: under the 150 °C where the motors are
+  held back), by day on Mars, where it does less than on the Moon. The electric and the fan car have 0.64 m² on the
+  Moon (14.8 kW set up there) and 2.22 m² on Mars (51 kW), the Moon rover 0.40 and the Mars rover 1.48.
+- A hole in the radiator does not drain it, and nothing hurts it. Its mass (some kilograms a square metre), the dust
+  that settles on it, what Mars's thin air takes from it, and a picture of it on the car are not there.
+
+Standing from the windings' limit (180 °C), the cars as the page sets them up, the radiator whole or holed to 0.98: to
+half their current / to all of it.
+
+| world | before | now, by day | now, at night |
+| --- | --- | --- | --- |
+| Moon | 17 / 39 min | 58 s / 2.1 min | 55 / 117 s |
+| Mars | 6.3 / 13.3 min (holed: 10.4 / 22.3 min) | 57 s / 2.0 min (holed: 60 s / 2.2 min) | 52 / 111 s (holed: 56 / 120 s) |
+
+Whole races (`tools/drive.ts`, every electric car offered on each of the five worlds, both drivers, against the runs
+of the morning's change): all 248 in the same time; 148 the same to the last bit; in 100 only the motors' heat
+differed. The hottest motor: the electric and the fan car on the Moon 78 °C where it was 151 and 152 (COL DESCENT,
+the driver with keys, where they had begun to be held back); the Moon rover 86 °C where it was 62, the Mars rover 39
+where it was 23, the Titan rover 47 where it was 21 (now as small as their power); the high-gravity car 28 °C where
+it was 42. On Mars the other cars never warm their motors to 60 °C, so the panel does nothing there in a race that
+hurts nothing. WORLD LINE: `portals.md`.
+
+`test/heat.test.ts` holds where the panel is fitted and its area, written out again; for the Moon by day and with
+the sun low, and Mars by day and at night, the closed form of a body that gives off k (T⁴ − b⁴), the radiator whole
+and holed, with the panel alone; that the loop shuts below 60 °C; that on the Moon and Mars, standing, the electric car
+as set up gives half its current within a minute and a half and all of it within three; and that each car made for
+one world has its motors' heat by their power. 18 of 18 errors put in on purpose failed a test.
 
 ## Cold and the hours
 
