@@ -15,12 +15,14 @@
 // the weight is, and High puts more of it on the rear. The why says what it does there. What was measured, with the
 // tables: docs/notes/menu-recommend.md.
 //
-// The motors and the battery are the one setting recommended away from as built (since 2026-12-17, as the user asked): a
-// step more where the air ends the car's speed before its gears and tyres do, as on Titan (driveOf).
+// The motors and the battery are recommended away from as built (since 2026-12-17, as the user asked): a step more
+// where the air ends the car's speed before its gears and tyres do, as on Titan (driveOf). So is a fan car's fan force
+// (since 2026-12-20, as the user asked): the strongest step that the air lets its fans press with, where that is more
+// than stock (fansOf).
 
 import type { Environment } from '../sim/environment.ts';
 import type { Surface } from '../sim/stage.ts';
-import { AS_BUILT, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withDrive, withKit, type ElectricVehicle, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, FAN_FORCES, KIT_BUILT, WING_E, breath, fanPress, fanReach, limitSpeed, packPace, withDrive, withKit, type ElectricVehicle, type Tune, type Vehicle } from '../sim/vehicle.ts';
 
 export interface Recommended {
   /** The aero kit's setting (choice.ts: Choice.wing): as built, KIT_BUILT, everywhere. */
@@ -30,8 +32,8 @@ export interface Recommended {
    *  on 2026-12-14 (AP of docs/PLAN.md): it costs nothing but fuel, which no stage counts, and the boost it holds is
    *  there out of every corner wherever the engine runs. Nothing for a car with no turbo. */
   antilag: boolean;
-  /** A fan car's fans' force (choice.ts: Choice.fans): as built, 1, everywhere (chosen on 2026-12-15, when the user asked
-   *  for the setting: see docs/notes/menu-recommend.md). Nothing for a car with no fans. */
+  /** A fan car's fans' force (choice.ts: Choice.fans): the strongest step the air allows, on a car set up for the
+   *  gravity (fansOf); as built, 1, elsewhere and for a car with no fans. */
   fans: number;
   /** An electric car's motors and battery (choice.ts: Choice.drive): as built for the gravity, 1, or twice as strong
    *  where the air ends its speed and it can use them (driveOf). */
@@ -75,6 +77,16 @@ const THIN = 0.01;
 
 /** The most a fan car's fans can press with in air of `rho`, as a share of the force they are built with. */
 const fanMost = (v: Vehicle, rho: number): number => v.fan ? fanReach(v.fan, rho) / v.fan.force : 1;
+/** The fans' force recommended, as a share of the stock force: on a car set up for the gravity, the strongest step of the
+ *  setup's (FAN_FORCES) that the air lets them press with. That is more than stock under a dome off Earth and in Titan's
+ *  air, where at stock they press with the share of the car's weight that they do on Earth and the air allows 3 to 15
+ *  times that. Driven at every step on all five worlds, every course both ways (docs/notes/menu-recommend.md), more
+ *  force was quicker on every course with both drivers wherever the air allowed it, with no reset more: at the
+ *  strongest step, 15 to 17% with the autopilot and 17 to 21% with keys under the domes, 15 and 17% in Titan's air. Past
+ *  the setup's last step, 400%, the autopilot was slower again. Stock where the air allows no more (Earth, LHS 1140 b,
+ *  Mars's own air, the Moon's vacuum), for a car built for another gravity, and for a car with no fans. */
+export const fansOf = (v: Vehicle, env: Environment): number =>
+  !v.fan || v.setupGravity !== env.gravity ? 1 : Math.max(1, ...FAN_FORCES.filter(x => x <= fanMost(v, env.airDensity)));
 /** How strong the motors are recommended, as a share of the stock ones. In air so thick that its drag takes all of the
  *  stock motors' power below the car's top speed (Titan's), twice as strong, as the user asked on 2026-12-17, where the car
  *  can use them: on a road laid for the world's gravity (`laid`, stage.ts: Laying), whose corners are wide enough for the
@@ -96,18 +108,21 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
   // apart from the others (the menu's setup card lists them); it says what the setting does here, not how that was
   // found (recommend.ts's header and docs/notes/menu-recommend.md have the runs behind each)
   // a fan car's fans press it whatever the kit's setting, at any speed: the card says with how much (vehicle.ts: Fan)
-  const fans = vehicle.fan ? fanPress(driven.fan!, env.airDensity) / (driven.mass * g) : 0;
+  // (at stock, and at the force recommended: fansOf's step, which the air allows in full; of the weight of the car as
+  // recommended, with its kit, as the menu's card of the fan force has it)
+  const fans = vehicle.fan ? fanPress(driven.fan!, env.airDensity) / (withKit(driven, KIT_BUILT).mass * g) : 0, fansAt = fansOf(vehicle, env);
   const kit = !(env.airDensity > 0) ? 'with no air it does nothing, at any setting'
     : b.grip < THIN ? 'the air here is too thin for any setting to matter'
     : `flat out it presses the car down with ${pc(b.grip)} of its weight` + (vehicle.fan ? '' : ', shared as the weight is');
-  const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans)} at any speed.`);
+  const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans * fansAt)} at any speed.`);
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
-    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: 1, drive,
+    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: fansAt, drive,
     why: {
       wing,
       ...(vehicle.powertrain !== 'electric' || !vehicle.battery ? {} : { drive: driveWhy(driven as ElectricVehicle, g, drive) }),
       ...(!vehicle.fan ? {} : { fans: !(env.airDensity > 0) ? 'Stock fan force: with no air the fans press with nothing.'
+        : fansAt > 1 ? `Fan force at ${pc(fansAt)}: the fans press with ${pc(fans * fansAt)} of the car's weight, where stock is ${pc(fans)}, for more grip in every corner.`
         : `Stock fan force: the fans press with ${pc(fans)} of the car's weight` + (fanMost(vehicle, env.airDensity) > 1.01 ? `, and in this air could press with up to ${pc(fans * fanMost(vehicle, env.airDensity))}.` : ', all they can in this air.') }),
       ride: 'Stock ride height: change it for a stage with many crests, or none.',
       springs: setUp ? 'Stock springs: change them to suit how you drive.' : `Stock springs. ${elsewhere}`,

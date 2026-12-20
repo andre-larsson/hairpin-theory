@@ -2,8 +2,9 @@
 // does not come from its formula: the kit as built everywhere, and a why that says what it does there (nothing with no
 // air); every setting one that the menu offers; the same answer for the same car, gravity and air whatever the world
 // is called; the basis's numbers written out again from the laws; and what was measured with tools/drive.ts
-// (docs/notes/menu-recommend.md): the setup as built on every world, but for stronger motors on Titan, the kit at Medium against off, Low and High, and
-// a race driven again here where High is slower than as built.
+// (docs/notes/menu-recommend.md): the setup as built on every world, but for stronger motors on Titan and the fan force
+// that the air allows, the kit at Medium against off, Low and High, and a race driven again here where High is slower
+// than as built.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIRST_CHOICE, presetOf, recommendationOf, recommendedChoice, resolve, type Choice } from '../src/game/choice.ts';
@@ -46,7 +47,11 @@ test('every setting is one that the menu offers, and each has one line of why th
     assert.deepEqual(Object.keys(r.tune).sort(), [...TUNE_KEYS].sort(), at);
     for (const k of TUNE_KEYS) assert.ok(Number.isInteger(r.tune[k]) && Math.abs(r.tune[k]) <= TUNE_MOST, `${at}: ${k} ${r.tune[k]}`);
     assert.deepEqual(Object.keys(r.why).sort(), ['wing', ...TUNE_KEYS, ...(v.fan ? ['fans'] : []), ...(v.powertrain === 'electric' ? ['drive'] : [])].sort(), at);
-    assert.equal(r.fans, 1, at);
+    // the fans' force: the strongest of the setup's steps (half to four times) that the air lets them press with, on a car
+    // set up for the gravity; at full speed they press with `most` ρ / 1.2 in thinner air and at full power with `most`
+    // ∛(ρ / 1.2) in thicker (the fan's law and the leak's, written out again)
+    const k = env.airDensity / 1.2, reach = v.fan ? v.fan.most * Math.min(k, Math.cbrt(k)) : 0;
+    assert.equal(r.fans, v.fan && v.setupGravity === env.gravity ? Math.max(1, ...[0.5, 0.75, 1, 1.5, 2, 3, 4].filter(x => x * v.fan!.force <= reach)) : 1, at);
     for (const [k, why] of Object.entries(r.why)) {
       assert.ok(why.length > 20 && why.length < 140 && !why.includes('\n'), `${at}: ${k}: "${why}"`);
       // a line is for the driver: what is recommended, not the runs it was found by (the user, 2026-12-14)
@@ -77,6 +82,31 @@ test('stronger motors where the air ends the car\'s speed and it can use them: o
   const run = (drive: number) => { const r = resolve({ ...titan, car: 'electric', land: 'dune-corridor', drive }), race = createRace(generateStage(r.onLand, r.env.land), r.vehicle, r.env, { aids: true, auto: true }); let top = 0; const drive9 = autopilot(0.9), { resets } = runRace(race, q => { top = Math.max(top, race.car.speed); return drive9(q); }); return { time: race.result!.time, resets, top: top * 3.6 }; };
   const stock = run(1), strong = run(2);
   assert.equal(strong.resets, 0); assert.ok(strong.time < 0.95 * stock.time, `${strong.time} s against ${stock.time}`); assert.ok(strong.top > stock.top + 7, `${strong.top} km/h against ${stock.top}`);
+});
+
+test('the fan force: the strongest step the air allows, as measured on every world, for the fan car set up for its gravity', () => {
+  // driven at every step on all five worlds, every course both ways (docs/notes/menu-recommend.md): 400% under the Moon's
+  // and Titan's domes and in Titan's own air, 300% under Mars's (the air allows 3.15 times), Stock elsewhere
+  const want: Record<string, number> = { 'moon dome': 4, 'mars dome': 3, 'titan dome': 4, 'titan open': 4 }, dome = COURSES.findIndex(d => !!d.dome);
+  for (const w of WORLDS) for (const stage of [0, dome]) for (const setUp of [true, false]) {
+    const c: Choice = { ...FIRST_CHOICE, car: 'fan', world: w.id, stage, setUp }, r = resolve(c), rec = recommendedChoice(c), at = `${w.id} ${r.def.id}${setUp ? '' : ' as on Earth'}`;
+    const step = setUp ? want[`${w.id} ${r.def.dome ? 'dome' : 'open'}`] ?? 1 : 1;
+    assert.equal(rec.fans, step, at); assert.equal(presetOf(rec), 'recommended', at);
+    // the choice gets all of that force: the air does not hold it to less (choice.ts: fansIn)
+    const v = resolve(rec).vehicle, stock = resolve({ ...rec, fans: 1 }).vehicle;
+    assert.equal(v.fan!.force, stock.fan!.force * step, at);
+    // its line says with what share of the car's weight they press there, and at stock; the kit's line says the same share
+    const share = (x: number): string => `${+(x * stock.fan!.force / (v.mass * r.env.gravity) * 100).toPrecision(2)}%`, why = recommendationOf(c).why;
+    if (step > 1) {
+      assert.equal(why.fans, `Fan force at ${step * 100}%: the fans press with ${share(step)} of the car's weight, where stock is ${share(1)}, for more grip in every corner.`, at);
+      assert.ok(why.wing.endsWith(`; its fans press with ${share(step)} at any speed.`), `${at}: ${why.wing}`);
+    } else assert.match(why.fans!, /^Stock fan force/, at);
+  }
+  // and it is worth it there: the autopilot under the Moon's dome is quicker by more than a tenth, and stays on the road
+  const yard: Choice = { ...FIRST_CHOICE, car: 'fan', world: 'moon', stage: COURSES.findIndex(d => d.id === 'basalt-yard') };
+  const run = (fans: number) => { const r = resolve({ ...yard, fans }), race = createRace(generateStage(r.onLand, r.env.land), r.vehicle, r.env, { aids: true, auto: true }), { resets } = runRace(race, autopilot(0.9)); return { time: race.result!.time, resets }; };
+  const stock = run(1), strong = run(recommendedChoice(yard).fans);
+  assert.equal(strong.resets, 0); assert.ok(strong.time < 0.9 * stock.time, `${strong.time} s against ${stock.time}`);
 });
 
 test('it is a function of its arguments alone: a world of the driver\'s own with a world\'s gravity and air gets that world\'s', () => {
@@ -176,10 +206,10 @@ test('measured: the keys driver goes off the road with the kit at High, which th
 });
 
 test('the fan car\'s card says with what share of its weight its fans press it, which the kit\'s setting does not change', () => {
-  // the Spéirling's 2,000 kg on the fan car's 1416 kg: 141% on Earth, said to two figures
+  // the Spéirling's 2,000 kg on the fan car's 1434 kg with its kit, as recommended: 139% on Earth, said to two figures
   assert.match(recommendedFor(FAN_CAR, EARTH, 'gravel').why.wing, /of its weight; its fans press with 140% at any speed\.$/);
-  // on Mars at full speed, as Mars's air to Earth's, on the weight there
-  const mars = setUpFor(FAN_CAR, MARS.gravity), share = FAN.most * (MARS.airDensity / 1.2) / (mars.mass * MARS.gravity);
+  // on Mars at full speed, as Mars's air to Earth's, on the weight there, with the kit
+  const mars = setUpFor(FAN_CAR, MARS.gravity), share = FAN.most * (MARS.airDensity / 1.2) / (withKit(mars, KIT_BUILT).mass * MARS.gravity);
   assert.ok(recommendedFor(mars, MARS, 'gravel').why.wing.endsWith(`; its fans press with ${+(share * 100).toPrecision(2)}% at any speed.`));
   assert.match(recommendedFor(setUpFor(FAN_CAR, MOON.gravity), MOON, 'gravel').why.wing, /no air it does nothing, at any setting, nor do its fans\.$/);
   assert.doesNotMatch(recommendedFor(ELECTRIC, EARTH, 'gravel').why.wing, /fans/);

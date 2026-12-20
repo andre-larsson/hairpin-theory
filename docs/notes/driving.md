@@ -303,9 +303,11 @@ anti-roll bars as much stiffer as the load (its weight and the fans) is greater,
 brakes, differentials and tyres' rating alike (`forLoad`, which `setUpFor` now uses too, to the same bits). Its motors
 stay. A force past what the fans can press with in the run's air (`fanReach`: at full speed, or at their power) is not
 offered, and a choice that asks for more is held to it (`fansIn`), so on Earth, where the stock force is all the fans can
-do, only the lower steps are there; under a dome off Earth, and in Titan's open air, all of them. The rivals' car has it
-too, as it has the aero kit, and a best time with another force has a key of its own (`+fans200`). The recommendation is
-Stock everywhere, and says what more the air would allow.
+do, only the lower steps are there; under a dome off Earth, and in Titan's open air, more of them (under Mars's dome up
+to 300%, under the Moon's and Titan's and in Titan's air all). The rivals' car has it too, as it has the aero kit, and a
+best time with another force has a key of its own (`+fans200`). The recommendation was Stock everywhere until
+2026-12-20; since then it is the strongest step the air allows on a car set up for the gravity (`menu-recommend.md`, The
+fan force, with every step measured on the five worlds).
 
 Measured with `tools/drive.ts` (`--fans`, `--fan-level`), the fan car under Titan's domes (CRATER RING, BASALT YARD), the
 autopilot at 0.9 and the keys driver at 0.85, no resets in any:

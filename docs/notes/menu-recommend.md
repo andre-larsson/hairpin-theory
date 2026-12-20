@@ -9,10 +9,10 @@ was recommended at half on a sealed road where there was air enough and its load
 ("The wing that is recommended", the sections on the wing, kept as they were measured). Each why says what the
 setting does there.
 
-The fan car's fan force (since 2026-12-15) is recommended at Stock everywhere, and its why says what more the air would
-allow. More force was quicker under Titan's domes, 19 to 23% at 400% (`driving.md`), for 2.3 times the energy and on a
-car with springs 2.8 times as stiff; that is the driver's to choose, and it was not measured on rough stages or on other
-worlds, so it is not recommended.
+The fan car's fan force (since 2026-12-15) is recommended, since 2026-12-20, at the strongest step that the air lets
+its fans press with on a car set up for the gravity: 400% under the Moon's and Titan's domes and in Titan's air, 300%
+under Mars's dome, Stock elsewhere ("The fan force", at the end). Until then it was Stock everywhere: more force had
+been measured only under Titan's domes.
 
 ## How it was measured
 
@@ -360,8 +360,9 @@ For the fan car (2026-12-15, `driving.md`, The fan car) the line says too with w
 it, at any speed and whatever the kit's setting, in the world's air and on the car as it is built (on Earth 140%; on
 Mars, set up for it, 6.2%; on Titan built for Earth, 1000%; 150%, 6.5% and 1100% until the fan car's fans and its
 stronger brakes and springs had a mass, 2026-12-17), or that with no air they do nothing; the kit's own share
-then drops "shared as the weight is", so that the line keeps to one line of the card. Nothing else is recommended
-otherwise for it: the fan car was not measured at each setting.
+then drops "shared as the weight is", so that the line keeps to one line of the card. Nothing else was recommended
+otherwise for it until the fan force was measured at each step (2026-12-20, "The fan force", at the end), and since
+then both lines give the share at the force recommended, of the car's weight with its kit.
 
 ## After the road's width varied (2026-12-15)
 
@@ -403,3 +404,62 @@ often (none at any step); Stock is recommended for it too, as chosen, and left t
 Decisions for the user). Its why
 says the power and the pack, that they are sized for the gravity here, and for how many minutes the pack feeds the
 motors flat out.
+
+## The fan force (2026-12-20)
+
+As the user asked ("check the recommended settings for the fan car at the different worlds"), after asking whether the
+fan car is slower than the electric car on the Moon. It is, by little, where there is no air: set up for the Moon, on
+its seven open courses the autopilot's times add up to 0.3% more (15.7 s over 5023 s, at most 6.4 s on COL DESCENT),
+as its fans press with nothing there and it carries 66 kg more (1140 kg against 1074); the keys driver's runs scatter
+both ways by their resets. Under the Moon's domes it is 25 to 33% quicker at the stock force.
+
+Measured with `tools/drive.ts --fans`, set up for each world's gravity: the fan car at every step of the setup, 50% to
+400%, at the stock motors and twice them (`--drive`), on every course of the five worlds (open and under the domes)
+both ways, the autopilot at 0.9 and the keys driver at 0.85: 2,464 races. Past 400%, which the setup does not offer, 600%
+and 800% under the Moon's and Titan's domes and in Titan's air, 104 races more. The sums of the times, against Stock:
+
+| | the air allows | 150% | 200% | 300% | 400% | energy, Stock to the strongest |
+| --- | --- | --- | --- | --- | --- | --- |
+| Moon, under the domes | 7.7 × | −6.0, −6.9% | −10.0, −11.5% | −14.5, −17.5% | −16.6, −20.9% | 4.1 to 8.5 kWh |
+| Mars, under the domes | 3.15 × | −6.0, −6.8% | −9.9, −11.5% | −14.7, −17.5% | not offered (315%: −15.4, −18.2%) | 9.8 to 16.9 kWh |
+| Titan, under the domes | 9.3 × | −6.1, −6.9% | −10.0, −11.5% | −14.4, −17.4% | −16.4, −20.9% | 3.4 to 7.1 kWh |
+| Titan's air, motors twice (as recommended) | 15 × | −5.4, −6.0% | −8.9, −10.0% | −12.8, −14.6% | −14.6, −17.0% | 48.7 to 67.9 kWh |
+| Titan's air, stock motors | 15 × | −3.9, −4.6% | −6.1, −7.2% | −7.6, −9.5% | −7.0, −9.7% | 34.8 to 52.3 kWh |
+
+(the autopilot, then the keys driver). No reset at any step above Stock in these places; at Stock, with the motors
+twice, one with keys under the Moon's domes and one under Titan's. At the strongest step every course was quicker both
+ways with both drivers: under the domes by 14 to 23%, in Titan's air with the motors twice by 4.9% (DUNE CORRIDOR, where
+the car runs at its top speed) to 23% (SWITCHBACKS). What it costs: 1.4 to 2.1 times the energy, with the pack giving
+all its current in every race (in Titan's air its cold pack's 0.67, at Stock as at 400%); the brakes within 3 °C or
+cooler (with the autopilot up to 17 °C cooler); the tyres warmer (under the Moon's domes 28 to 40 °C, Mars's 43 to 63
+°C) and their tread worn up to 1.8 times as fast, at most 1.02% a race. Past 400%: under the Moon's domes the autopilot
+−16.0% at 600% and −12.7% at 800%, the keys driver −24.0 and −24.3%; under Titan's the same to 0.2; in Titan's air, the
+motors twice, −15.1 and −13.8%, −18.4 and −17.9%. The motors' power holds the car on the straights, so the setup's steps
+stay as they are.
+
+Where the air allows no more than Stock, the lower steps were slower or within the noise: on Earth at 50% 10.8% and 30%
+slower, the keys driver off the road 17 times where at Stock never; on LHS 1140 b, whose fans press with all its air
+allows, 61% of the weight, less than the force set up for its gravity, 75% the same as Stock and 50% up to 1.1% slower; on
+Mars's own air and in the Moon's vacuum, where the fans press with 7% of the weight or nothing and a lower step only
+builds the car for less load, the autopilot the same to 0.1% and the keys driver's runs both ways (on Mars at 50%, 2.1%
+quicker with 2 resets for 7 at the stock motors, 4.0% slower with 23 for 13 at twice). So Stock stays there.
+
+The rule (`fansOf` in `recommend.ts`): on a car set up for the gravity, the strongest step of the setup's that is at
+most what the air lets the fans press with (`fanReach` over the force), and at least Stock. A car built for another
+gravity keeps Stock, as for the motors: it was not measured. Its line says with what share of the car's weight the
+fans press at that step and at Stock ("Fan force at 400%: the fans press with 560% of the car's weight, where stock is
+140%, for more grip in every corner."). That share, and the kit's line's, are now of the car's weight with its kit, as
+the setup's card of the fan force has it ("Presses with 10.2 kN, 5.6 × its weight"): the line said 570% there, of the
+car without it; on Earth 140% either way. Seen on the setup's screen in headless Chrome under the Moon's dome, the
+preset Recommended for the Moon with the fan force at 400%. A rally takes its first stage's recommendation for all of
+its stages, as before, and on a stage whose air allows less the force is held to it (`choice.ts`: `fansIn`): UNDER
+GLASS, which begins under the Moon's dome, has 400% there and under Titan's, 315% under Mars's (measured above) and
+Stock under LHS 1140 b's. The rivals
+drive the same build, so they are quicker there too. A best time is kept for each force (`+fans400`), so none changes.
+
+`test/recommend.test.ts` holds the step from the fans' law written out again for every world, dome and world of the
+driver's own, every car, set up or not; the measured steps on the five worlds, the choice getting all of that force,
+and the two lines' shares; and the autopilot under the Moon's dome on BASALT YARD more than a tenth quicker at the
+force recommended, with no reset. Eight errors put in on purpose (always Stock, a car not set up, the run's air
+ignored, a step past what the air allows, the kit's line at Stock, the Stock share, the weight without the kit, the
+recommendation as it was) each made a test fail.
