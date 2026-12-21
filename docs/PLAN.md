@@ -188,12 +188,13 @@ until the user asks for more.
   To decide: whether the other courses become chapters (launch, jumps, corners, snow, setup); which lessons to drop
   (the electric car's box on tarmac is still in The cars; the corners on Mars and Titan were proposed); whether a run
   with the guide keeps its best time (it does); the questions' words. Chosen without the user: the chapter's order and
-  names, the questions, 40 km/h, the guide's look and its margins (2.3 m toward the car, 1 m past it).
+  names, the word Step, the questions and their distances, 40 km/h, the dialog's look and that a question skipped is
+  asked again, the guide's look and its margins (2.3 m toward the car, 1 m past it).
 
 ## Still to test
 
-- The braking chapter by hand: whether the guide helps or makes the box too easy, the questions, the notebook
-  (`game.md`, The braking chapter).
+- The braking chapter by hand: whether the guide helps or makes the box too easy, the questions and their dialog,
+  the notebook (`game.md`, The braking chapter).
 
 - The stages on shelves by hand, with the keys, a gamepad and a mouse, and whether the world's following is what a
   driver expects (`menu.md`, The stages on shelves); a stage of another world driven by hand.
@@ -240,6 +241,10 @@ a guess before each but the first, whose answer the measured stops hold; a guide
 with the brake held, with a pad or the keys, within 2.2 m of where it stops; a notebook of the driver's stops from 40 km/h beside the car's;
 the result's chart of the speeds along the strip (`game.md`, The braking chapter). The driving, the reference and the
 best times are unchanged; the five boxes of the worlds keep their passes.
+Then, as the user asked: the variations are steps ("Step 4 · The Moon", "Braking · step 4 of 7"); each question says
+the stop it starts from and asks for the closest of three distances, so that a step can be taken with none before it;
+the first step has one (from 80 km/h, where it stops in 7 m from 40); and the question is a dialog over the step's
+screen at Start, with Skip, in place of a row of the screen.
 
 ### CRATER RIM for the Moon, asked for on 2026-12-17 [driving]
 

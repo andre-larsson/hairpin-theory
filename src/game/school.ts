@@ -80,11 +80,14 @@ export interface Lesson {
   stops?: Stops;
 }
 
-/** A question before a variation of a chapter is driven: what it will be like against another (`against`, by id; a
- *  variation of the same chapter before it), in a few `options`, the one that is right (`answer`), and why. `there`
- *  says where the other is, in a sentence ("on Earth"). Each right answer is held by test/school-chapter.test.ts to the
- *  measured stops of both. */
-export interface Quiz { against: string; there: string; question: string; options: readonly string[]; answer: number; why: string }
+/** A question before a step of a chapter is driven (a dialog over its screen, menu.ts): how much road its car needs
+ *  to stop from `kmh` with the brake held. The question says a stop to start from, `given` (in this step or another of
+ *  the chapter, from a speed), with its figure, so that it can be answered without the steps before it (the user,
+ *  2026-12-21: "some of the quiz questions only makes sense if you played the previous variants, which can be
+ *  skipped"); the `options` are distances, m, the one closest to the stop measured the `answer`; `there` says where the
+ *  given stop is, after the run ("on Earth"), and `why`. test/school-chapter.test.ts holds the figure in the question
+ *  and the answer to the measured stops. */
+export interface Quiz { given: { lesson: string; kmh: number }; kmh: number; there: string; question: string; options: readonly number[]; answer: number; why: string }
 /** A chapter: one task in variations that each change one thing (the ground, the car, the world), shown as one row of the
  *  school's list and one screen that steps through them (since 2026-12-21, as the user asked: a prototype of the school
  *  in chapters, with a quiz and a notebook; docs/notes/game.md, The braking chapter). */
@@ -161,22 +164,25 @@ export const QUIZ_FROM = 40;
  *  it, 0.82 m (both the four-wheel-drive car on gravel, as the loose stuff heaps, on the keys and with a pad; measured
  *  on 2026-12-21 at six braking places and three throttles in each variation, with a pad and the keys). */
 export const GUIDE_MARGIN = { short: 2.3, long: 1 } as const;
-const SAME = ['Less', 'About the same', 'More'] as const;
+// The questions of the chapter's steps on the worlds all start from the electric car's stop on Earth, which they say
+const ON_EARTH = 'On Earth the electric car stops from 40 km/h on gravel in 8 m with the brake held.';
+const FROM_EARTH = { given: { lesson: 'box-earth', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'on Earth' } as const;
 const BOX_QUIZ: Record<string, Quiz> = {
-  earth: { against: 'loose', there: 'in the four-wheel-drive car', question: 'The electric car is 170 kg heavier than the four-wheel-drive car. From 40 km/h on gravel, how much road does it need to stop?', options: SAME, answer: 1,
+  earth: { given: { lesson: 'loose', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'in the four-wheel-drive car',
+    question: 'On gravel the four-wheel-drive car stops from 40 km/h in 9 m with the brake held. The electric car is 170 kg heavier. How much road does it need from the same speed?', options: [6, 9, 12], answer: 1,
     why: 'More weight presses the tyres down, so they grip harder, but there is more car to stop: the two even out, and a heavier car stops in about the same distance.' },
-  moon: { against: 'box-earth', there: 'on Earth', question: 'The Moon\'s gravity is a sixth of Earth\'s. From 40 km/h, how much road does the car need to stop, compared with Earth?', options: ['About the same', 'About twice as much', 'About six times as much'], answer: 2,
-    why: 'The tyres grip by the weight that presses them down: with a sixth of the weight they give about a sixth of the grip.' },
-  mars: { against: 'box-earth', there: 'on Earth', question: 'Mars\'s gravity is 0.38 of Earth\'s. From 40 km/h, how much road does the car need to stop, compared with Earth?', options: ['About the same', 'About two and a half times as much', 'About six times as much'], answer: 1,
-    why: 'With 0.38 of the weight on its tyres the car has about 0.38 of the grip, so it needs about two and a half times the road.' },
-  titan: { against: 'box-moon', there: 'on the Moon', question: 'Titan\'s gravity is a little less than the Moon\'s, and its air is four and a half times as dense as Earth\'s. From 40 km/h, how much road does the car need to stop, compared with the Moon?', options: SAME, answer: 1,
-    why: 'With less gravity alone it would need about a fifth more road than on the Moon, but the dense air pushes back on the car and slows it too.' },
-  lhs1140b: { against: 'box-earth', there: 'on Earth', question: 'LHS 1140 b\'s gravity is nearly twice Earth\'s. From 40 km/h, how much road does the car need to stop, compared with Earth?', options: SAME, answer: 0,
-    why: 'More weight presses the tyres down, so they grip harder and the car stops in less road.' },
+  moon: { ...FROM_EARTH, question: `${ON_EARTH} The Moon's gravity is a sixth of Earth's. How much road does the car need there?`, options: [8, 16, 46], answer: 2,
+    why: 'The tyres grip by the weight that presses them down: with a sixth of the weight they give about a sixth of the grip, so the car needs about six times the road.' },
+  mars: { ...FROM_EARTH, question: `${ON_EARTH} Mars's gravity is about two fifths of Earth's. How much road does the car need there?`, options: [8, 21, 50], answer: 1,
+    why: 'With about two fifths of the weight on its tyres the car has about two fifths of the grip, so it needs about two and a half times the road.' },
+  titan: { ...FROM_EARTH, question: `${ON_EARTH} Titan's gravity is a seventh of Earth's, and its air is four and a half times as dense. How much road does the car need there?`, options: [8, 43, 60], answer: 1,
+    why: 'With a seventh of the weight alone it would need some 55 m, but the dense air pushes back on the car and slows it too.' },
+  lhs1140b: { ...FROM_EARTH, question: `${ON_EARTH} LHS 1140 b's gravity is nearly twice Earth's. How much road does the car need there?`, options: [6, 8, 16], answer: 0,
+    why: 'Its gravity presses the tyres down nearly twice as hard, so they grip harder and the car needs less road.' },
 };
 /** The school's chapters (since 2026-12-21: the first, as a prototype of the school in chapters). */
 export const CHAPTERS: readonly Chapter[] = [
-  { id: 'brakes', name: 'BRAKING', note: 'Stop in the box: on tarmac and on gravel, in two cars, and on all five worlds. As each changes one thing, guess how much road the car will need.' },
+  { id: 'brakes', name: 'BRAKING', note: 'Seven steps: stop in the box on tarmac and on gravel, in two cars, and on all five worlds. Before each, guess how much road the car will need.' },
 ];
 
 const WORLD_TABLE = ([
@@ -239,12 +245,16 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'launch', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 }, par: 13.39,
     task: 'From rest, a quarter mile (0.40 km) in 14.5 seconds.',
     tip: 'Full throttle from the lights, and keep it there: the quarter mile ends at the first arch.' },
-  { id: 'braking', chapter: 'brakes', variation: 'Tarmac', stops: TARMAC_STOPS, name: 'STOP IN THE BOX', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.55, edition: 2,
+  { id: 'braking', chapter: 'brakes', variation: 'Tarmac', stops: TARMAC_STOPS, name: 'STOP IN THE BOX',
+    quiz: { given: { lesson: 'braking', kmh: QUIZ_FROM }, kmh: 80, there: 'from 40 km/h',
+      question: 'On tarmac this car stops from 40 km/h in 7 m with the brake held. How much road does it need from 80 km/h, twice the speed?', options: [14, 26, 56], answer: 1,
+      why: 'The road a stop takes grows with the square of the speed: twice the speed, roughly four times as far.' }, leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.55, edition: 2,
     task: 'Down the straight and stop with the whole car in the box before the finish, within 13.7 seconds.',
     tip: 'Flat out, then brake hard and in a straight line where the car will stop in the box: from 135 km/h it takes some 70 m. Too late and you are past it; too early and the clock runs while you creep up to it.' },
   { id: 'loose', chapter: 'brakes', variation: 'Gravel', stops: GRAVEL_STOPS, name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2,
-    quiz: { against: 'braking', there: 'on tarmac', question: 'From 40 km/h on gravel, how much road does the car need to stop, compared with tarmac?', options: SAME, answer: 2,
-      why: 'Loose gravel gives the tyres less grip than tarmac, so the car needs more road to stop.' },
+    quiz: { given: { lesson: 'braking', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'on tarmac',
+      question: 'On tarmac this car stops from 40 km/h in 7 m with the brake held. How much road does it need on gravel, from the same speed?', options: [5, 7, 9], answer: 2,
+      why: 'Loose gravel gives the tyres less grip than tarmac, so the car needs about a quarter more road.' },
     task: 'The box again, on gravel: stop with the whole car in it before the finish, within 14.1 seconds.',
     tip: 'Loose ground gives less grip and takes longer to give it: brake sooner than you would on tarmac, and keep the car straight.' },
   // the chapter's other five, which until 2026-12-21 were the course of the worlds' first lessons
@@ -286,14 +296,16 @@ export const chapterOf = (l: Lesson): Chapter | undefined => l.chapter ? CHAPTER
 export const variationsOf = (c: Chapter): Lesson[] => LESSONS.filter(l => l.chapter === c.id);
 /** How far the car stops from `kmh` with the brake held in a lesson, m, from its measured stops; null where it has none. */
 export const stopFrom = (l: Lesson, kmh = QUIZ_FROM): number | null => l.stops ? stopAt(l.stops, kmh / 3.6) : null;
+/** A quiz's option as the dialog and the result say it. */
+export const optionText = (m: number): string => `${m} m`;
 /** A quiz after the run: whether the guess (an option's place; −1 for none) was right, and what to say: the guess, the
- *  two stops from QUIZ_FROM, and why. Empty for a lesson with no quiz. */
+ *  stop asked of and the one the question gave, and why. Empty for a lesson with no quiz. */
 export function quizAnswer(l: Lesson, pick: number): { right: boolean; lines: string[] } {
-  const q = l.quiz, other = q ? lessonOf(q.against) : undefined;
+  const q = l.quiz, other = q ? lessonOf(q.given.lesson) : undefined;
   if (!q || !other) return { right: false, lines: [] };
-  const right = pick === q.answer, here = stopFrom(l), there = stopFrom(other);
-  const guess = pick >= 0 && pick < q.options.length ? [right ? `You guessed "${q.options[pick]}": right.` : `You guessed "${q.options[pick]}". The answer: "${q.options[q.answer]}".`] : [`The answer: "${q.options[q.answer]}".`];
-  const stops = here !== null && there !== null ? [`From ${QUIZ_FROM} km/h the car stops in ${here.toFixed(1)} m here, and in ${there.toFixed(1)} m ${q.there}.`] : [];
+  const right = pick === q.answer, here = stopFrom(l, q.kmh), there = stopFrom(other, q.given.kmh), answer = optionText(q.options[q.answer]!);
+  const guess = pick >= 0 && pick < q.options.length ? [right ? `You chose ${optionText(q.options[pick]!)}: right.` : `You chose ${optionText(q.options[pick]!)}. The closest: ${answer}.`] : [`The closest: ${answer}.`];
+  const stops = here !== null && there !== null ? [`With the brake held the car needs ${here.toFixed(1)} m from ${q.kmh} km/h, against ${there.toFixed(1)} m ${q.there}.`] : [];
   return { right, lines: [...guess, ...stops, q.why] };
 }
 

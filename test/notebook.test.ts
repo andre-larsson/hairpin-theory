@@ -10,25 +10,29 @@ const memory = (): Store & { kept: Map<string, string> } => {
   return { kept, getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } };
 };
 
-test('the notebook keeps the shortest stop, the speeds of the best run, and the last guess, under the best times\' version, and reads them back', () => {
+test('the notebook keeps the shortest stop, the speeds of the best run, and the last answer, under the best times\' version, and reads them back', () => {
   const st = memory(), n = createNotebook(st);
   assert.deepEqual(n.page('box-moon'), {});
   n.stop('box-moon', 48.2); n.stop('box-moon', 51); n.stop('box-moon', 46.9); n.stop('box-moon', NaN); n.stop('box-moon', -1);
   n.trace('box-moon', [0, 10, 20]); n.trace('box-moon', [0, 12, 24, 30]); n.trace('box-moon', []);
   n.guess('box-moon', 0, false); n.guess('box-moon', 2, true);
-  assert.deepEqual(n.page('box-moon'), { stop: 46.9, trace: [0, 12, 24, 30], guess: { pick: 2, right: true } });
+  // a question skipped keeps nothing: it is asked again
+  n.guess('box-moon', -1, false); n.guess('loose', -1, false);
+  assert.deepEqual(n.page('box-moon'), { stop: 46.9, trace: [0, 12, 24, 30], answer: { pick: 2, right: true } }); assert.deepEqual(n.page('loose'), {});
   assert.deepEqual([...st.kept.keys()], [`hairpin-theory/notebook/${BEST_VERSION}`]);
   // a later visit reads it back; another lesson's page is its own
   const again = createNotebook(st);
-  assert.deepEqual(again.page('box-moon'), { stop: 46.9, trace: [0, 12, 24, 30], guess: { pick: 2, right: true } }); assert.deepEqual(again.page('loose'), {});
+  assert.deepEqual(again.page('box-moon'), { stop: 46.9, trace: [0, 12, 24, 30], answer: { pick: 2, right: true } }); assert.deepEqual(again.page('loose'), {});
   // what is not as a page has it is left out; a store that cannot be read, or refuses, is let be
-  const odd = memory(); odd.setItem(`hairpin-theory/notebook/${BEST_VERSION}`, JSON.stringify({ a: { stop: 'far', trace: [1, 'x'], guess: { pick: 1.5, right: true } }, b: { stop: 9, guess: { pick: 1, right: false } } }));
-  assert.deepEqual(createNotebook(odd).page('a'), {}); assert.deepEqual(createNotebook(odd).page('b'), { stop: 9, guess: { pick: 1, right: false } });
+  // (and a guess kept before the answers were distances, the place of an answer in words, is not read)
+  const odd = memory(); odd.setItem(`hairpin-theory/notebook/${BEST_VERSION}`, JSON.stringify({ a: { stop: 'far', trace: [1, 'x'], answer: { pick: 1.5, right: true } }, b: { stop: 9, answer: { pick: 1, right: false } }, c: { stop: 4, guess: { pick: 2, right: true } }, d: { answer: { pick: -1, right: false } } }));
+  assert.deepEqual(createNotebook(odd).page('a'), {}); assert.deepEqual(createNotebook(odd).page('b'), { stop: 9, answer: { pick: 1, right: false } });
+  assert.deepEqual(createNotebook(odd).page('c'), { stop: 4 }); assert.deepEqual(createNotebook(odd).page('d'), {});
   const broken = memory(); broken.setItem(`hairpin-theory/notebook/${BEST_VERSION}`, '{');
   assert.deepEqual(createNotebook(broken).page('a'), {});
   const refuses: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); } }, held = createNotebook(refuses);
   held.stop('x', 5); assert.deepEqual(held.page('x'), { stop: 5 });
-  const none = createNotebook(null); none.guess('x', 1, true); assert.deepEqual(none.page('x'), { guess: { pick: 1, right: true } });
+  const none = createNotebook(null); none.guess('x', 1, true); assert.deepEqual(none.page('x'), { answer: { pick: 1, right: true } });
 });
 
 test('a run\'s speeds along the strip: one every 5 m from the start line, the first tick at or past each', () => {

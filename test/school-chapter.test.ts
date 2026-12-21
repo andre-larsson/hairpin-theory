@@ -10,15 +10,16 @@ import { STEP } from '../src/game/stepper.ts';
 import { generateStage } from '../src/sim/world.ts';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN } from '../src/sim/environment.ts';
 
-// The chapter on braking (2026-12-21; docs/notes/game.md, The braking chapter): its variations, the stops measured for
-// each, the quiz's answers against them, and the guide on the road against stops driven.
+// The chapter on braking (2026-12-21; docs/notes/game.md, The braking chapter): its steps (the code's variations), the
+// stops measured for each, the questions' figures and answers against them, and the guide on the road against stops
+// driven.
 
 const L = (id: string): Lesson => lessonOf(id)!;
 const KMH = 1 / 3.6;
 const brakes = CHAPTERS.find(c => c.id === 'brakes')!;
 const box = (l: Lesson) => l.goal as Extract<Lesson['goal'], { kind: 'box' }>;
 
-test('the chapter on braking: seven variations of the box, each changing one thing from the one before, each with its stops; a quiz before each but the first, against one before it', () => {
+test('the chapter on braking: seven steps of the box, each changing one thing from the one before, each with its stops and a question that says the stop it starts from, in it or in one before it', () => {
   assert.deepEqual(CHAPTERS.map(c => c.id), ['brakes']);
   const all = variationsOf(brakes);
   assert.deepEqual(all.map(l => l.id), ['braking', 'loose', 'box-earth', 'box-moon', 'box-mars', 'box-titan', 'box-lhs1140b']);
@@ -32,11 +33,17 @@ test('the chapter on braking: seven variations of the box, each changing one thi
     // the stops rise with the speed, and so does the mean deceleration over them, within a little
     for (let k = 1; k < l.stops!.length; k++) assert.ok(l.stops![k]![0] > l.stops![k - 1]![0] && l.stops![k]![1] > l.stops![k - 1]![1], `${l.id} at ${l.stops![k]![0]}`);
     assert.ok(l.stops!.some(([kmh]) => kmh === QUIZ_FROM), `${l.id}: a stop from ${QUIZ_FROM} km/h is measured`);
-    if (i === 0) { assert.equal(l.quiz, undefined); continue; }
-    const q = l.quiz!, other = L(q.against);
-    assert.ok(all.indexOf(other) >= 0 && all.indexOf(other) < i, `${l.id}: against one before it`);
-    assert.ok(q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length, l.id);
-    assert.match(q.question, new RegExp(`${QUIZ_FROM} km/h`), `${l.id}: the question says the speed`);
+    const q = l.quiz!, given = L(q.given.lesson);
+    assert.ok(all.indexOf(given) >= 0 && all.indexOf(given) <= i, `${l.id}: the stop given is in it or in one before it`);
+    // three distances, from the least, and the answer one of them
+    assert.equal(q.options.length, 3, l.id); assert.ok(q.options.every((m, k) => k === 0 || m > q.options[k - 1]!), l.id);
+    assert.ok(q.answer >= 0 && q.answer < q.options.length, l.id);
+    // the question says the stop it starts from, as measured to the metre, and the speeds; so it can be answered with
+    // no step before it driven (the user, 2026-12-21)
+    const figure = Math.round(stopFrom(given, q.given.kmh)!);
+    assert.match(q.question, new RegExp(`from ${q.given.kmh} km/h[^.]* in ${figure} m with the brake held`), `${l.id}: the stop given, ${figure} m`);
+    if (q.kmh !== q.given.kmh) assert.match(q.question, new RegExp(`from ${q.kmh} km/h`), `${l.id}: the speed asked of`);
+    assert.ok(l.stops!.some(([kmh]) => kmh === q.kmh), `${l.id}: a stop from ${q.kmh} km/h is measured`);
   }
 });
 
@@ -63,37 +70,44 @@ test('stopAt: the distance from a speed of the table is its own; between two, vÂ
   assert.equal(stopAt(rising, 0), 0); assert.equal(stopFrom(L('braking')), 7.1); assert.equal(stopFrom(L('box-moon')), 45.7);
 });
 
-test('each quiz\'s answer is what the stops measured say: from 40 km/h, here against there', () => {
-  // the options' ranges, the ratio of here's stop to there's: what "about" takes in (chosen, with room either side of
-  // what is measured)
-  const SAME = { 'Less': [0, 0.85], 'About the same': [0.85, 1.18], 'More': [1.18, Infinity] } as Record<string, [number, number]>;
-  const TIMES = { 'About the same': [0, 1.5], 'About twice as much': [1.5, 3.5], 'About two and a half times as much': [1.8, 3.5], 'About six times as much': [4.5, 8] } as Record<string, [number, number]>;
-  for (const l of variationsOf(brakes).filter(x => x.quiz)) {
-    const q = l.quiz!, here = stopFrom(l)!, there = stopFrom(L(q.against))!, ratio = here / there;
-    const ranges = q.options.map(o => (SAME[o] ?? TIMES[o])!);
-    assert.ok(ranges.every(Boolean), `${l.id}: a range for each option`);
-    const fits = ranges.map(([lo, hi]) => ratio >= lo && ratio < hi);
-    assert.deepEqual(fits.map((f, i) => f ? i : -1).filter(i => i >= 0), [q.answer], `${l.id}: ${here} m against ${there} m, ${ratio.toFixed(2)}`);
+test('each question\'s answer is the distance closest to the stop measured, by a clear margin; and what the questions and the reasons say holds', () => {
+  for (const l of variationsOf(brakes)) {
+    const q = l.quiz!, stop = stopFrom(l, q.kmh)!, off = q.options.map(m => Math.abs(m - stop)), near = Math.min(...off);
+    assert.equal(off.indexOf(near), q.answer, `${l.id}: ${stop} m from ${q.kmh} km/h, the options ${q.options.join(', ')}`);
+    // within a tenth of it, and the next closest at least twice as far from it
+    assert.ok(near <= 0.1 * stop, `${l.id}: ${q.options[q.answer]} m for ${stop} m`);
+    assert.ok(off.every((d, k) => k === q.answer || d >= 2 * near), `${l.id}: the next closest is far enough`);
   }
+  // the reasons' "how many times": against the stop that the question gives
+  const times = (id: string): number => { const l = L(id), q = l.quiz!; return stopFrom(l, q.kmh)! / stopFrom(L(q.given.lesson), q.given.kmh)!; };
+  const within = (id: string, lo: number, hi: number): void => assert.ok(times(id) >= lo && times(id) <= hi, `${id}: ${times(id).toFixed(2)} times`);
+  within('braking', 3.2, 4.5);          // twice the speed, roughly four times as far
+  within('loose', 1.15, 1.35);          // about a quarter more road
+  within('box-earth', 0.85, 1.15);      // about the same distance
+  within('box-moon', 5, 7);             // about six times the road
+  within('box-mars', 2.2, 2.9);         // about two and a half times the road
+  within('box-lhs1140b', 0, 0.9);       // less road
   // what the questions and the reasons say of the cars and the worlds
   const mass = (id: string) => resolveLesson(FIRST_CHOICE, L(id)).vehicle.mass;
   assert.ok(Math.abs(mass('box-earth') - mass('loose') - 170) < 5, 'the electric car is 170 kg heavier');
-  assert.ok(Math.abs(MOON.gravity / EARTH.gravity - 1 / 6) < 0.01); assert.ok(Math.abs(MARS.gravity / EARTH.gravity - 0.38) < 0.005);
-  assert.ok(TITAN.gravity < MOON.gravity && TITAN.gravity > 0.8 * MOON.gravity, 'a little less than the Moon\'s');
-  assert.ok(Math.abs(TITAN.airDensity / EARTH.airDensity - 4.5) < 0.05); assert.ok(LHS_1140_B.gravity / EARTH.gravity > 1.8 && LHS_1140_B.gravity / EARTH.gravity < 2);
-  // Titan: with its gravity alone, with no air, the car would need about a fifth more road than on the Moon
+  assert.ok(Math.abs(MOON.gravity / EARTH.gravity - 1 / 6) < 0.01, 'a sixth'); assert.ok(MARS.gravity / EARTH.gravity > 0.35 && MARS.gravity / EARTH.gravity < 0.45, 'about two fifths');
+  assert.ok(EARTH.gravity / TITAN.gravity > 6.5 && EARTH.gravity / TITAN.gravity < 7.5, 'a seventh');
+  assert.ok(Math.abs(TITAN.airDensity / EARTH.airDensity - 4.5) < 0.05); assert.ok(LHS_1140_B.gravity / EARTH.gravity > 1.8 && LHS_1140_B.gravity / EARTH.gravity < 2, 'nearly twice');
+  // Titan: with its gravity alone, with no air, the car would need some 55 m; its air shortens that
   const titan = resolveLesson(FIRST_CHOICE, L('box-titan')), still = { ...titan, env: { ...titan.env, airDensity: 0 } };
   const [[, airless]] = measureStops(still, lessonAssists(L('box-titan')), [QUIZ_FROM], 290) as [[number, number]];
-  assert.ok(airless / stopFrom(L('box-moon'))! > 1.12 && airless / stopFrom(L('box-moon'))! < 1.3, `with no air ${airless} m`);
+  assert.ok(Math.abs(airless - 55) <= 2.5, `with no air ${airless} m`); assert.match(L('box-titan').quiz!.why, /some 55 m/);
   assert.ok(airless > stopFrom(L('box-titan'))! * 1.15, 'the air shortens it');
 });
 
-test('the answer after the run: the guess, right or not, the two stops from 40 km/h, and why', () => {
+test('the answer after the run: the guess, right or not, the stop asked of against the one given, and why', () => {
   const moon = L('box-moon'), q = moon.quiz!;
-  assert.deepEqual(quizAnswer(moon, q.answer), { right: true, lines: ['You guessed "About six times as much": right.', 'From 40 km/h the car stops in 45.7 m here, and in 8.2 m on Earth.', q.why] });
-  assert.deepEqual(quizAnswer(moon, 0), { right: false, lines: ['You guessed "About the same". The answer: "About six times as much".', 'From 40 km/h the car stops in 45.7 m here, and in 8.2 m on Earth.', q.why] });
-  assert.deepEqual(quizAnswer(moon, -1).lines[0], 'The answer: "About six times as much".');
-  assert.deepEqual(quizAnswer(L('braking'), 0), { right: false, lines: [] }, 'no quiz, nothing to say');
+  assert.deepEqual(quizAnswer(moon, q.answer), { right: true, lines: ['You chose 46 m: right.', 'With the brake held the car needs 45.7 m from 40 km/h, against 8.2 m on Earth.', q.why] });
+  assert.deepEqual(quizAnswer(moon, 0), { right: false, lines: ['You chose 8 m. The closest: 46 m.', 'With the brake held the car needs 45.7 m from 40 km/h, against 8.2 m on Earth.', q.why] });
+  assert.deepEqual(quizAnswer(moon, -1).lines[0], 'The closest: 46 m.', 'skipped');
+  // the first step asks of 80 km/h, from its own stop from 40
+  assert.deepEqual(quizAnswer(L('braking'), 1).lines.slice(0, 2), ['You chose 26 m: right.', 'With the brake held the car needs 25.6 m from 80 km/h, against 7.1 m from 40 km/h.']);
+  assert.deepEqual(quizAnswer(L('launch'), 0), { right: false, lines: [] }, 'no quiz, nothing to say');
 });
 
 test('the guide: where the car stands at rest if the brake is held from now; held, it stays; let go, it follows; at rest, none', () => {

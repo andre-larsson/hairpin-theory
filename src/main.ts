@@ -451,7 +451,7 @@ function boot(query: URLSearchParams): void {
         { key: 'Enter', does: enter }, ...(enter === 'menu' ? [] : [{ key: 'Esc', does: 'menu' }])];
       return {
         id: kind, title, sub: '', rows, focus: Math.min(focus, rows.length - 1), card: { title: '', sub: '', route: null, facts: [], lines: [], table: [], note: '', ...card },
-        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', pointed: false, wide: kind === 'result', path: rallyPath(r.def, r), preview: null,
+        tiles: false, chart: null, footer: choiceLine(run.choice), keys, back: true, confirm: '', pointed: false, wide: kind === 'result', path: rallyPath(r.def, r), preview: null, dialog: null,
       };
     };
     if (kind === 'tyres') {
@@ -502,7 +502,7 @@ function boot(query: URLSearchParams): void {
         card: { title: r.figures ? 'The result' : 'Stopped', sub: benchHeadline(r), route: null, facts: [], lines: [], table,
           note: r.figures ? 'The run is the same on every machine: compare its figures with another\'s, or with this one\'s after a change. The 1% low is the frames a second that 99% of the frames reach. What held the frames back is a guess from the figures.' : '' },
         tiles: false, chart: null, footer: r.run, keys: [{ key: '↑ ↓', does: 'move' }, { key: 'Enter', does: 'choose' }, { key: 'Esc', does: 'menu' }],
-        back: true, confirm: '', pointed: false, wide: true, path: [], preview: null,
+        back: true, confirm: '', pointed: false, wide: true, path: [], preview: null, dialog: null,
       },
       step: () => {},
       act: i => { if (i === 0) location.reload(); else if (i === 1) copyBench(); else leaveBench(); },
@@ -804,7 +804,8 @@ function boot(query: URLSearchParams): void {
    *  stepped, nor one that began along the stage (?at). */
   const kept = (): boolean => !skill && !at && !altered.length && !stepped;
   /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered and that began at the start
-   *  (no ?at); in a chapter's variation, the guess of its quiz, and the speeds along the strip of a run that set the best. */
+   *  (no ?at); in a chapter's step, the answer to its quiz (none kept for a question skipped, −1), and the speeds along the
+   *  strip of a run that set the best. */
   const judge = (v: Verdict): void => {
     const l = lesson!;
     judged = true; verdictText = v.text; say(v.text, 7); guideSpan = null;
@@ -1104,6 +1105,8 @@ function boot(query: URLSearchParams): void {
       speeds: s.card.chart ? s.card.chart.lines.map(l => ({ name: l.name, points: l.speeds.length, mark: l.mark })) : null },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
     preview: s.preview && { title: s.preview.title, sub: s.preview.sub, table: s.preview.table.map(t => t.cells), marked: s.preview.table.filter(t => t.mark).map(t => t.cells[0]) },
+    // a dialog over the screen: the keys and the pointer are on its rows, not the screen's
+    dialog: s.dialog && { title: s.dialog.title, text: s.dialog.text, note: s.dialog.note, rows: s.dialog.rows.map(r => ({ id: r.id, label: r.label })), focus: s.dialog.rows[s.dialog.focus]?.id ?? '' },
   });
   Object.assign(window, { hairpin: {
     memory: () => view.memory(), draws: () => draws, portalBrightness: () => view.portalBrightness(),

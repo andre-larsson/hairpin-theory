@@ -1,7 +1,8 @@
 // The menu's screens, drawn: a header with the game's name and the screen's title; the list of rows on the left, the
 // row that the keys are on lit by a bar that moves to it (on the home the rows are tiles, and the tile is lit); the card on the right, with a stage's route or the chart of
 // the worlds where the screen has one; on the setup's screen its preview beside the rows; and a line at the foot with
-// the whole choice and the screen's keys. It is handed
+// the whole choice and the screen's keys; over them, where a screen has one, a dialog (a question before a step of the
+// driving school), which then takes the keys, a click and the pointer. It is handed
 // a screen (src/game/menu.ts: Screen) and says what the driver clicked: it knows nothing of choices, and the keys and
 // the gamepad are read by the page.
 
@@ -55,7 +56,16 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   list.append(bar, rows);
   body.append(chart, list, preview, card);
   foot.append(choice, keys);
-  el.replaceChildren(head, body, foot);
+  // the dialog: over the whole menu, on a ground that dims what is beneath and holds its clicks (a click on the ground
+  // is Back, as a finger has no Esc); its rows are drawn as the list's, and a pointer over them moves the keys there
+  const dialogBack = make('div', 'dialog-back'), dialog = make('section', 'dialog'), dialogTitle = make('h3', 'dialog-title'), dialogText = make('p', 'dialog-text'), dialogNote = make('p', 'dialog-note'), dialogRows = make('div', 'dialog-rows');
+  dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true');
+  // (named by its title, for a screen reader)
+  dialogTitle.id = 'menu-dialog-title'; dialog.setAttribute('aria-labelledby', dialogTitle.id);
+  dialog.append(dialogTitle, dialogText, dialogNote, dialogRows); dialogBack.append(dialog);
+  dialogBack.hidden = true;
+  dialogBack.addEventListener('click', e => { if (e.target === dialogBack) on.back(); });
+  el.replaceChildren(head, body, foot, dialogBack);
   const atlas = createAtlas(chart, { pick: id => on.pick(id), over: id => on.over(id) });
   // a finger's tap is told from a mouse's click (a click's event says which in every browser since 2020), and while a
   // finger is what points, the card's button is drawn in every list to choose one from
@@ -65,15 +75,17 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   // Only as the pointer itself moves: rows drawn again under a pointer at rest, or a list that scrolls under it, do
   // not count, so that the keys are not taken back from where ↑ ↓ put them
   let shown = -1, hovering = false, lastX = NaN, lastY = NaN;
-  rows.addEventListener('pointermove', e => {
+  // (the list's rows, and the dialog's while it is open, as the keys are on them then)
+  const hoverIn = (box: HTMLElement): void => box.addEventListener('pointermove', e => {
     const moved = e.clientX !== lastX || e.clientY !== lastY;
     lastX = e.clientX; lastY = e.clientY;
-    if (!moved || e.pointerType !== 'mouse' || sliding !== null) return;
+    if (!moved || e.pointerType !== 'mouse' || sliding !== null || (box === rows) !== dialogBack.hidden) return;
     const row = (e.target as HTMLElement).closest<HTMLElement>('.row'), n = row ? Number(row.dataset.row) : -1;
     if (n < 0 || n === shown) return;
     hovering = true;
     try { on.hover(n); } finally { hovering = false; }
   });
+  hoverIn(rows); hoverIn(dialogRows);
   // the card's parts: the figure holds a stage's route, which src/ui/route.ts draws in a box of its own
   const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), speedBox = make('div', 'speed-chart'), table = make('table', 'table'), note = make('p', 'note');
   const confirm = make('button', 'confirm');
@@ -206,7 +218,17 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       showPreview(s.preview, fresh);
       confirm.textContent = s.confirm; confirm.hidden = !s.confirm;
       confirm.classList.toggle('finger', !s.pointed);
-      shown = s.focus;
+      // the dialog, over what is beneath, which cannot be reached while it is open
+      const d = s.dialog;
+      dialogBack.hidden = !d; head.inert = !!d; body.inert = !!d;
+      if (d) {
+        dialogTitle.textContent = d.title; dialogText.textContent = d.text; dialogNote.textContent = d.note; dialogNote.hidden = !d.note;
+        dialogRows.replaceChildren(...d.rows.map((r, n) => rowOf(r, n, n === d.focus)));
+        // on a short screen the dialog scrolls: from its top as it opens, and to the row the keys go to
+        if (fresh) dialog.scrollTop = 0;
+        if (!hovering) dialogRows.querySelector<HTMLElement>('.row.focus')?.scrollIntoView({ block: 'nearest' });
+      }
+      shown = d ? d.focus : s.focus;
       // a rally's path: each step with its name, and its time once driven; a service and the finish are marks
       path.hidden = !s.path.length;
       path.replaceChildren(...s.path.map(p => {

@@ -342,6 +342,23 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu.wide > .body { grid-template-columns: minmax(0, 29rem) minmax(0, 1fr) 28rem; }
 #menu.wide .card .table td:last-child { white-space: normal; }
 #menu .card .confirm { position: sticky; bottom: 0; }
+/* a dialog over the menu: the question before a step of the driving school. The ground dims the screen beneath, which
+   cannot be reached while it is open; the box is the card's slate, with the lime of the lit bar along its top; its
+   answers are the list's rows, each with a ground of its own so that it reads as a button, and the one the keys are on
+   lit; Skip, the last, is quiet. The answers are distances, which keep their small "m" */
+#menu > .dialog-back { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 1.5rem; background: color-mix(in srgb, var(--ink) 65%, transparent); }
+#menu .dialog { width: min(34rem, 100%); max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 1.5rem 1.5rem 1.25rem; background: var(--slate); border-top: 0.25rem solid var(--lime); }
+#menu .dialog-title { font-size: 0.85rem; color: var(--lime); text-transform: uppercase; letter-spacing: 0.08em; }
+#menu .dialog-text { margin-top: 0.75rem; font-size: 1.2rem; line-height: 1.45; color: var(--frost); text-wrap: pretty; }
+#menu .dialog-note { margin-top: 0.75rem; font-size: 0.9rem; color: var(--quiet); }
+#menu .dialog-rows { display: grid; gap: 0.4rem; margin-top: 1.25rem; }
+#menu .dialog .row { background: var(--slate3); clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%); }
+#menu .dialog .row .label { text-transform: none; }
+#menu .dialog .row.focus { background: var(--lime); }
+#menu .dialog .row:last-child { margin-top: 0.4rem; background: none; }
+#menu .dialog .row:last-child .label { font-size: 1rem; }
+#menu .dialog .row:last-child:not(.focus) .label { color: var(--quiet); }
+#menu .dialog .row:last-child.focus { background: var(--lime); }
 /* in a list to choose one from, the button is for a finger, whose first tap on a row only goes to it */
 #menu:not(.touch) .card .confirm.finger { display: none; }
 /* the options' rows have long names beside their gauges */

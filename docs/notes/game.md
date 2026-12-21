@@ -662,38 +662,61 @@ worlds, difference between cars/setups/physics but still accessible and not too 
 school in chapters, each a task in variations that change one thing; a guess before a variation; a notebook of the
 driver's figures; a guide on the road; the run beside another after it) asked: "yes, build the braking chapter
 prototype, including the quiz and notebook ideas". The other courses stay as they were. The chapter, its words, its
-order, its questions, the guide's look and its margin are chosen without the user.
+order, its questions, the guide's look and its margin are chosen without the user. Then, the same day: "instead of
+"variation" suggest something that implies progression. also, some of the quiz questions only makes sense if you
+played the previous variants, which can be skipped. I want the quiz question to appear as a new window/modal shown to
+the player, not as part of the menu settings. also add a quiz question to the first step in the lesson. current quiz
+phrasing is also a bit ambiguous, what is it more or less than?": the variations became steps, each question says the
+stop it starts from and asks for a distance, the first step has one, and the question is a dialog at Start (below).
 
-- **The chapter** (`CHAPTERS`, `Lesson.chapter`, `Lesson.variation` in `school.ts`): the box in seven variations, each
-  changing one thing from one before it: Tarmac (STOP IN THE BOX, the four-wheel-drive car), Gravel (BRAKING ON
+- **The chapter** (`CHAPTERS`, `Lesson.chapter`, `Lesson.variation` in `school.ts`): the box in seven steps (the code
+  calls them variations, as `step` is a row's method in `menu.ts`), each changing one thing from one before it: Tarmac (STOP IN THE BOX, the four-wheel-drive car), Gravel (BRAKING ON
   GRAVEL), Electric car (on gravel on Earth), The Moon, Mars, Titan and LHS 1140 b (the electric car on gravel). They
   are the lessons they were, with their ids, tasks, bars and keys in the store of best times, so a pass is kept; the
   five boxes of the worlds left the course Five worlds (now its eight jumps and corners) and stand with the two in
   the basics, after the quarter mile. The school's list shows the chapter as one row, BRAKING, "2 of 7 passed", where
-  STOP IN THE BOX was; its card says the variations, how many are passed and the next. Enter opens the chapter's
-  screen on the first variation not passed: the lesson's screen with a row Variation (← →), "Braking · 4 of 7" under
-  its name. Next lesson after a variation is the next variation, by its name ("Mars"); after the last, JUMPS. The
-  electric car's box on tarmac stays in The cars: whether to drop it, and which lessons to drop, is the user's.
-- **The quiz** (`Quiz`, `quizAnswer`): before each variation but the first, a row Your guess, from None through three
-  answers to a question against one before it, from 40 km/h (`QUIZ_FROM`, a speed the car reaches on every world; on
-  Titan it barely passes 45):
+  STOP IN THE BOX was; its card says the steps, how many are passed and the next ("3 · Electric car"). Enter opens the
+  chapter's screen on the first step not passed: the lesson's screen with a row Step (← →, "4 · The Moon"), "Braking ·
+  step 4 of 7" under its name. After a step the result's Next step is the next ("5 · Mars"); after the last, Next
+  lesson, JUMPS. The steps can be taken in any order. The electric car's box on tarmac stays in The cars: whether to
+  drop it, and which lessons to drop, is the user's.
+- **The questions** (`Quiz`, `quizAnswer`): one before each step, of how much road its car needs to stop with the
+  brake held from a speed. Each says the stop it starts from, with its figure, in that step or one before it, so that it
+  can be answered with no step before it driven; the answers are three distances, the one closest to the stop measured
+  the answer, and the dialog says "Choose the closest" (until the user's second message they were words against a step
+  before it, "About the same", "More", and the question "compared with Earth"). From 40 km/h (`QUIZ_FROM`, a speed the
+  car reaches on every world; on Titan it barely passes 45), but the first step's, of 80:
 
-  | variation | against | the answer | here, there (m from 40 km/h) |
+  | step | the question gives | the answers (m) | measured (m) |
   | --- | --- | --- | --- |
-  | Gravel | Tarmac | More | 8.9, 7.1 |
-  | Electric car (170 kg heavier) | Gravel | About the same | 8.2, 8.9 |
-  | The Moon | Electric car on Earth | About six times as much | 45.7, 8.2 |
-  | Mars | Electric car on Earth | About two and a half times as much | 21.0, 8.2 |
-  | Titan | The Moon | About the same | 42.6, 45.7 |
-  | LHS 1140 b | Electric car on Earth | Less | 5.6, 8.2 |
+  | 1 Tarmac | 7 m from 40 km/h on tarmac; asks of 80 km/h | 14, **26**, 56 | 25.6 |
+  | 2 Gravel | 7 m on tarmac | 5, 7, **9** | 8.9 |
+  | 3 Electric car | 9 m in the four-wheel-drive car on gravel; 170 kg heavier | 6, **9**, 12 | 8.2 |
+  | 4 The Moon | 8 m, the electric car on Earth; a sixth of the gravity | 8, 16, **46** | 45.7 |
+  | 5 Mars | 8 m on Earth; about two fifths | 8, **21**, 50 | 21.0 |
+  | 6 Titan | 8 m on Earth; a seventh, and air four and a half times as dense | 8, **43**, 60 | 42.6 |
+  | 7 LHS 1140 b | 8 m on Earth; nearly twice | **6**, 8, 16 | 5.6 |
 
-  The tip of a variation with a quiz tells the answer, so its screen shows the question and keeps the tip back until a
-  guess is set, or one was kept before. The guess goes to the page with Start (`MenuResult.guess`); the result says it
-  and whether it was right, the two stops and why. Titan: with no air the car needs 54.8 m from 40 km/h, 1.2 times the
-  Moon's, so the air is why it is the Moon's; its question says Titan's air is four and a half times as dense as Earth's
-  (5.4 against 1.2 kg/m³). LHS 1140 b: 0.68 of Earth's distance where its gravity alone (1.87 times) would give 0.53;
-  not its air (none with it or without), and the brakes and the tyres' rated load are scaled with the gravity
-  (`setUpFor`), so the cause was not found, and its answer and its reason say only "less road".
+  The other answers are what a reason gives that leaves something out: the same, twice; on Titan, 60 m is its gravity
+  alone. Titan: with no air the car needs 54.8 m from 40 km/h (its reason says "some 55 m"), so the air is what brings
+  it near the Moon's; Titan's air is 5.4 against Earth's 1.2 kg/m³. LHS 1140 b: 0.68 of Earth's distance where its
+  gravity alone (1.87 times) would give 0.53; not its air (none with it or without), and the brakes and the tyres'
+  rated load are scaled with the gravity (`setUpFor`), so the cause was not found, and its reason says only "less
+  road". The result says the answer chosen and whether it was right, or the closest where it was skipped ("You chose
+  9 m: right."), the stop asked of against the one given ("With the brake held the car needs 8.2 m from 40 km/h,
+  against 8.9 m in the four-wheel-drive car."), and why.
+- **The dialog** (`Screen.dialog`; the screen `quiz` in `menu.ts`; `src/ui/menu.ts`): Start lesson on a step whose
+  question has no answer kept opens it over the step's screen, which stays as it was beneath it, dimmed, and cannot be
+  reached: "Guess before you drive", the question, "Choose the closest. The result gives the answer.", the three
+  distances as rows of the list's look, each on a ground of its own, and Skip the question, quiet. ↑ ↓ and the pointer
+  move over its rows, Enter or a click drives the step with the answer (`MenuResult.guess`), Esc or a click beside it
+  goes back to the step's screen. The run is made only then, so the world behind is the home's, as behind the step's
+  screen. A question skipped is asked again at the next Start, and its run's result says the closest; Retry keeps what
+  was chosen; a step opened by its address (`?lesson=`) has no question. The tip of a step tells its answer, so the
+  step's card keeps it back until an answer is kept. `window.hairpin.menu()` gives the dialog, its rows and the one the
+  keys are on. Seen at 1280 × 720 and 390 × 844, where the answers are as wide as the box. On a short screen the
+  dialog scrolls, from its top as it opens and to the row the keys go to. As on every screen of the menu, Enter is the
+  row the keys are on, not a button that Tab has reached (the page reads the keys itself).
 - **The stops** (`Lesson.stops`, `stops.ts`): for each variation, the distance in which its car comes to rest with the
   brake held, from rest flat out on its strip to each of 20, 30, 40, 45, 50, 60, 70, 80, 100, 120, 140 and 160 km/h, as
   far as it reaches within 290 m (the box ends at 270). Measured by driving (`measure-stops.ts`), as a lesson's `par`
@@ -721,31 +744,37 @@ order, its questions, the guide's look and its margin are chosen without the use
   keeps its best time, as a run with the testing mode does: whether it should is the user's.
 - **The notebook** (`notebook.ts`, a screen `notebook` from the chapter's screen and its result): for each variation,
   the driver's shortest stop from 40 km/h with the brake held (`meter.stopsFrom(40)`, measured as a stop from 100 km/h
-  is), beside the car's from the stops as a bar; the guess of each quiz, right or not; the speeds along the strip every
-  5 m of the run that set the best time. Kept under `hairpin-theory/notebook/<BEST_VERSION>`, as the ghosts are, so it
+  is), beside the car's from the stops as a bar; the answer to each question, right or not, with the speed it was of
+  ("Your guess for 80 km/h: 26 m, right."), not a skip; the speeds along the strip every 5 m of the run
+  that set the best time. Kept under `hairpin-theory/notebook/<BEST_VERSION>`, as the ghosts are, so it
   goes with the best times when the driving changes; not from the autopilot, nor a run altered, slowed, stepped or from
   `?at`. A car put back (R, or off the road) is no stop: the page starts the meter again before it reads that tick (it
   read it first, and a reset during a stop gave a stop of 1.3 m from 40 km/h, which the notebook would have kept as the
   shortest; the advisor found it). A run stepped a tick at a time is marked so before its tick, which may judge it.
-  Enter on a variation goes to its screen, in place of the one it was opened over.
-- **The result** of a variation has no table (it had the lesson it repeats): the quiz's answer, the driver's stop from
+  Enter on a step goes to its screen, in place of the one it was opened over. The answers are kept as `answer`: the
+  `guess` that the first version kept, the place of an answer in words, is not read.
+- **The result** of a step has no table (it had the lesson it repeats): the question's answer, the driver's stop from
   40 km/h against the car's, and a chart (`SpeedChart`, `src/ui/speeds.ts`): this run's speed along the strip in lime,
-  and the best run in the lesson its quiz compares it with (or else in this lesson), quiet, with the box shaded.
+  and the best run in the step whose stop the question gives (or else in this step), quiet, with the box shaded.
 - Tests: `test/school-chapter.test.ts` drives each variation's stops again (within 0.1 m), holds `stopAt` to v² / 2a
-  written out, each answer to the measured stops (the ratio in the answer's range and no other's), the questions'
-  facts (the mass, the gravities, Titan's air, Titan with none), the guide a tick at a time, and braking where the
+  written out, the figure each question gives to the stop measured (to the metre), each answer as the closest to the
+  stop measured (within a tenth of it, the next at least twice as far), the reasons' "times" and the questions' facts
+  (the mass, the gravities, Titan's air, Titan with none), the guide a tick at a time, and braking where the
   guide says in each variation at three throttles and three places, with a pad and on the keys (at rest within it, and
   the worst short and past near the margins: they are not much more than they need), and braking when its front is at
   the box's end passes;
   `test/notebook.test.ts` the store, the speeds every 5 m and the chart's points; `test/measure.test.ts` a stop from
-  40 km/h as v² / 2a; `test/menu.test.ts` the row, the screen's rows and steps, the tip kept back, Start's guess, the
-  guide's row, the notebook and its way back, and the result. With a table's own speed read as the one below it (as it
+  40 km/h as v² / 2a; `test/menu.test.ts` the row, the screen's rows and steps, the tip kept back, Start's dialog (its
+  rows, keys, a click, the pointer, Skip, Esc, and none once answered), the guide's row, the notebook and its way back,
+  and the result. With a table's own speed read as the one below it (as it
   first was: the result said 48.0 m on the Moon for 45.7), the Moon's answer another option, its stop from 40 km/h 5%
   long, the margin 1 m, or the distance read otherwise between the speeds, a test failed; and on the keys the guide
-  without KEYS_LATE failed it.
-- Seen in headless Chrome on the graphics card: the chapter's screen on the Moon with the question; the guide ahead of
-  the car on the Moon at 19 km/h; the result after the autopilot missed the box on the Moon (its answer, its figures,
-  the chart). Not driven by hand: whether the guide helps or makes the lesson too easy, whether the questions are fair,
+  without KEYS_LATE failed it. Since the dialog: with the Moon's answer 16 m, Earth's stop said as 9 m, the first
+  step's asked of 40 km/h, Start driving with no question, or a skip kept as an answer, a test failed.
+- Seen in headless Chrome on the graphics card: the chapter's screen on the Moon; the guide ahead of the car on the
+  Moon at 19 km/h; the result after the autopilot missed the box on the Moon (its answer, its figures, the chart); the
+  dialog on the Moon's step at 1280 × 720 and on the first step at 390 × 844; an answer chosen in the dialog on the
+  electric car's step, driven by the autopilot, and its result ("You chose 9 m: right.", Next step "4 · The Moon"). Not driven by hand: whether the guide helps or makes the lesson too easy, whether the questions are fair,
   and the notebook's use.
 - Not done: the other chapters (launch, jumps, corners, snow, setup), medals, a ghost of the run that is compared, the
   lesson's own world behind its screen (the menu shows the home's choice), the reason for LHS 1140 b's longer stop.
