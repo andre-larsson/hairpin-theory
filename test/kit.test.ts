@@ -16,13 +16,19 @@ const RAW = { aids: false, auto: true };
 const within = (actual: number, expected: number, rel: number, what: string): void =>
   assert.ok(Math.abs(actual - expected) <= rel * Math.abs(expected), `${what}: ${actual}, expected ${expected} within ${rel * 100}% (it is ${((actual / expected - 1) * 100).toFixed(3)}% off)`);
 const pitch = (c: Car): number => c.w[0] * c.right[0] + c.w[1] * c.right[1] + c.w[2] * c.right[2];
+/** The angle at which the air comes up at a car going steadily, from below its nose, rad: its body's pitch against its
+ *  path. */
+const angleOf = (c: Car): number => Math.atan2(-(c.vel[0] * c.up[0] + c.vel[1] * c.up[1] + c.vel[2] * c.up[2]), c.vel[0] * c.fwd[0] + c.vel[1] * c.fwd[1] + c.vel[2] * c.fwd[2]);
 
 /** The air on a car going straight at v with its body level, written out again: the body's drag along its line and
- *  its downforce where aero puts it; the wing's; and the floor's, at its z, where `floor` says it is on the ground. */
-function air(v: Vehicle, env: Environment, speed: number, floor: boolean): { moment: number; drag: number; down: number } {
+ *  its downforce where aero puts it; the wing's; and the floor's, at its z, where `floor` says it is on the ground.
+ *  `alpha`: the angle at which the air comes up at the wing from below, rad (angleOf), which takes from its lift
+ *  coefficient 2π / (1 + 2 / (e A)) for each radian (lifting-line theory). */
+function air(v: Vehicle, env: Environment, speed: number, floor: boolean, alpha = 0): { moment: number; drag: number; down: number } {
   const q = 0.5 * env.airDensity * speed * speed, ae = v.aero, w = v.wing, f = v.floor;
   const dragB = q * v.cdA, downB = q * v.clA, dy = ae ? ae.dragY : 0, dz = ae ? v.b - ae.downFront * (v.a + v.b) : 0;
-  const lift = w ? q * w.area * w.cl : 0, dragW = w ? q * w.area * (w.cd0 + w.cl * w.cl / (Math.PI * WING_E * w.aspect)) : 0;
+  const cl = w ? w.cl - 2 * Math.PI / (1 + 2 / (WING_E * w.aspect)) * alpha : 0;
+  const lift = w ? q * w.area * cl : 0, dragW = w ? q * w.area * (w.cd0 + cl * cl / (Math.PI * WING_E * w.aspect)) : 0;
   const press = f && floor ? q * f.clA : 0, dragF = f ? q * f.cdA : 0;
   return { moment: dragB * dy + downB * dz + (w ? lift * w.z + dragW * w.y : 0) + (f ? press * f.z : 0), drag: dragB + dragW + dragF, down: downB + lift + press };
 }
@@ -79,7 +85,7 @@ test('on its wheels the floor presses down where it acts, by the air: N_f a − 
   for (const [vehicle, env, speed] of [[withKit(ELECTRIC, KIT_BUILT), EARTH, 35], [withKit(RALLY_CAR, 1), EARTH, 30], [withKit(setUpFor(ELECTRIC, TITAN.gravity), 0), TITAN, 35 * Math.sqrt(TITAN.gravity / 9.81)]] as const) {
     const r = cruise(vehicle, env, speed), what = `${vehicle.id}, the wing at ${vehicle.wing!.cl.toFixed(2)}, in ${env.id}`;
     assert.ok(Math.abs(r.c.speedF - speed) < 0.3, what + ': it holds its speed (' + r.c.speedF + ')');
-    const a = air(vehicle, env, r.c.speedF, true), L = vehicle.a + vehicle.b, W = vehicle.mass * env.gravity + a.down;
+    const a = air(vehicle, env, r.c.speedF, true, angleOf(r.c)), L = vehicle.a + vehicle.b, W = vehicle.mass * env.gravity + a.down;
     within(r.c.floorDown, 0.5 * env.airDensity * vehicle.floor!.clA * r.c.speedF ** 2, 0.01, what + ': the floor\'s downforce');
     within(r.front + r.rear, W, 0.003, what + ': the weight and the downforce');
     within(r.front, (W * vehicle.b - (a.drag * r.H + a.moment)) / L, 0.01, what + ': on the front axle');
@@ -93,8 +99,9 @@ test('on its wheels the floor presses down where it acts, by the air: N_f a − 
  *  floor's downforce less, where each part pressed: the underside's share of all of it, then of the rest the
  *  splitter's 0.3 on the nose, 0.75 m ahead of the front axle, the diffuser's 0.3 on the tail, at the rear axle, and
  *  each side's 0.2, where the floor's two halves put its downforce at its z with the other two. */
-function hurtAir(v: Vehicle, env: Environment, speed: number, loss: number[]): { moment: number; drag: number; down: number; floor: number } {
-  const whole = air({ ...v, wing: { ...v.wing!, cl: v.wing!.cl * (1 - loss[1]!) } }, env, speed, true);
+function hurtAir(v: Vehicle, env: Environment, speed: number, loss: number[], alpha: number): { moment: number; drag: number; down: number; floor: number } {
+  // what is left of the wing lifts by that share of all it would at the angle: (cl − a α)(1 − loss)
+  const whole = air({ ...v, wing: { ...v.wing!, cl: v.wing!.cl * (1 - loss[1]!) } }, env, speed, true, alpha * (1 - loss[1]!));
   const f = v.floor!, press = 0.5 * env.airDensity * speed * speed * f.clA, under = press * loss[4]!, rest = press - under;
   const zs = -(v.a + 0.75), zd = v.b, zm = (f.z - 0.3 * zs - 0.3 * zd) / 0.4;
   const lost = [[0.3, zs], [0.3, zd], [0.2, zm], [0.2, zm]].map(([share, z], k) => ({ force: rest * share! * loss[k]!, z: z! }));
@@ -118,10 +125,10 @@ test('a crushed face takes away the kit\'s parts on it: on its wheels the car is
   const at = (loss: number): number => (loss * 0.35 + 0.05) * 0.035 * 21.6;      // the share of the bodywork for a loss: its crush over 1.32 m
   const v = withKit(ELECTRIC, KIT_BUILT), speed = 35;
   for (const [faces, what] of [[[at(1), 0, 0, 0, 0], 'the nose wrecked'], [[0, at(0.5), 0, 0, at(0.25)], 'the tail half wrecked and the underside a quarter'], [[0, 0, 0, 0, at(1)], 'the underside wrecked']] as const) {
-    const r = cruise(v, EARTH, speed, [...faces]), loss = faces.map(faceLoss), a = hurtAir(v, EARTH, r.c.speedF, loss), L = v.a + v.b, W = v.mass * EARTH.gravity + a.down;
+    const r = cruise(v, EARTH, speed, [...faces]), loss = faces.map(faceLoss), a = hurtAir(v, EARTH, r.c.speedF, loss, angleOf(r.c)), L = v.a + v.b, W = v.mass * EARTH.gravity + a.down;
     assert.ok(Math.abs(r.c.speedF - speed) < 0.3, what + ': it holds its speed (' + r.c.speedF + ')');
     within(r.c.floorDown, a.floor, 0.01, what + ': the floor\'s downforce');
-    within(r.c.wingDown, 0.5 * EARTH.airDensity * v.wing!.area * v.wing!.cl * (1 - loss[1]!) * r.c.speedF ** 2, 0.01, what + ': the wing\'s');
+    within(r.c.wingDown, 0.5 * EARTH.airDensity * v.wing!.area * (v.wing!.cl - 2 * Math.PI / (1 + 2 / (WING_E * v.wing!.aspect)) * angleOf(r.c)) * (1 - loss[1]!) * r.c.speedF ** 2, 0.01, what + ': the wing\'s, as the body meets the air');
     within(r.front + r.rear, W, 0.003, what + ': the weight and the downforce');
     within(r.front, (W * v.b - (a.drag * r.H + a.moment)) / L, 0.01, what + ': on the front axle');
   }

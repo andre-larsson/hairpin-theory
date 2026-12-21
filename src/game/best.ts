@@ -140,7 +140,12 @@ export interface BestTimes {
 // (2026-12-20, as the user asked; vehicle.ts: withSkyPanel). On the Moon the autopilot's times are as they were; on
 // Mars, 13 kg heavier, its median is 0.2 s slower. A car not set up for the world, its panel smaller than its power
 // asks, cools more slowly when its motors are too hot.
-export const BEST_VERSION = 'v47';
+// v48: the rear wing meets the air at an angle (2026-12-21, as the user asked after asking whether the damage from the
+// driving school's jumps is realistic; vehicle.ts: Wing, wingSlope): coming up at it from below it presses less, and
+// lifts the tail past its setting's angle, so in the air the car flies near level where it lifted its nose; and the
+// school's third jump is 16 m to each side where 12 (proving.ts: SCHOOL_JUMPS). The autopilot's times on the five
+// worlds are within 0.1%; a car that jumps lands otherwise.
+export const BEST_VERSION = 'v48';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

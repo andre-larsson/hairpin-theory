@@ -58,7 +58,8 @@ before, which `RALLY_CAR` keeps so that the reference holds; `CLASSIC`, `FRONT_D
 the four-wheel-drive car one is a change that records again). `vehicle.wing` is a rear wing (`WING_KIT`: 1.5 m by 0.33
 m with end plates, lift coefficient up to 1.3, profile drag 0.04 and the drag that its lift induces, cl²/(π e AR) with
 e = 0.85), fitted at a setting from 0 to 1 by `withWing(vehicle, setting)`; it pushes down with the air that comes at
-it from in front, along the car's up axis, at 0.85 m above and 1.55 m behind the centre of mass. The driver fits it
+it from in front, along the car's up axis, at 0.85 m above and 1.55 m behind the centre of mass (since 2026-12-21 by
+the angle at which that air meets it: The wing meets the air at an angle, below). The driver fits it
 from the menu's "wing" row or the address (`?wing=0.5`; a best time with a wing is kept apart for each setting), and
 `tools/drive.ts --wing 1` fits it to every car; the car is drawn with it (`buildCarBody`). Its mass is left out (about
 10 kg). The pace knows nothing of the air, so the autopilot and the rivals do not use the grip that a wing gives.
@@ -154,6 +155,80 @@ kit added once and taken away whole; with the splitter 0.1 m further forward, it
 The driving school's jumps were measured without the kit: held to 97 km/h the car passed with 0.022 of damage; with
 the kit as built it lands with 0.057 (and at 93 km/h with 0.53, at 90 with 0.013): in the air the floor no longer
 balances the wing, whose downforce behind the rear axle lifts the nose. `test/school.test.ts` holds it to 90 km/h now.
+(Since 2026-12-21 the wing lifts the nose only until the air comes up at it at its setting's angle: below.)
+
+### The wing meets the air at an angle (2026-12-21)
+
+The user asked whether the damage from the driving school's jumps is realistic ("it seems a bit harsh, but maybe its
+realistic"), and on the answer asked for this and for the third jump to be made a bit more lenient (`game.md`, The
+jumps made more lenient). The answer: the blow was right for the jump. At 90 km/h the third jump threw the car 1.6 s
+and some 38 m, to come down on the flat falling at 9 m/s at its centre of mass, as from a drop of 4 m. With 0.2 m of
+travel to the bump stops a stop from 9 m/s averages some 13 g, and the car peaked at 16 to 20 g. Real jumps land on a
+downslope, and the FIA studies the spinal injuries that heavy landings give in cross-country rallies (its news of a
+crash simulation, through a search's summary; no measured figure of a landing's g was found). What was not right was
+the wing: it pressed by the car's speed along its own axis whatever the air's angle, so in the air it pressed the tail
+down all the way and the car lifted its nose the faster it went, and came down on its tail.
+
+The law (`wingSlope` and `Wing` in `vehicle.ts`, the step in `physics.ts`). The air at the wing is the car's speed at
+the wing's own place (the body's turn adds to it there), taken in the car's plane of pitch: f along the car, u up it.
+It comes up at the wing at α = atan2(−u, f), and the wing's lift coefficient is c = cl − a α, held to ±clMax, with
+a = 2π / (1 + 2 / (e A)): a thin aerofoil's 2π (thin-aerofoil theory) less what the ends of a wing of aspect ratio A
+take (the lifting line), with the span efficiency e that its induced drag already has, from memory. For the kit's wing
+(A 4.5, e 0.85), 4.13 a radian, 0.072 a degree. It presses with ½ ρ (f² + u²) area c, along the car's up axis as
+before, and its induced drag goes by c². So:
+- Along the car, as on the road, it is as it was: α is the body's pitch against its path, a degree or less.
+- At its setting as built (cl 0.65) it presses nothing with the air 9.0° below its path, and past that it lifts the
+  tail: it turns the car towards its path as a tail plane does, and damps the car's turns in pitch. A car falling level
+  meets the air from below, so in the air the wing turns the nose down as the path falls.
+- Held to clMax (1.3) either way: chosen as the stall, past which a real wing loses lift; the wing used upside down
+  against its camber stalls sooner, so the lift that it gives the tail is the most it could be. With f ≤ 0 (the car
+  going backwards) it presses nothing, as before.
+- A wing bent with the tail (Damage by face) gives what is left of it, (1 − loss) c, at every angle, so that one torn
+  away gives nothing; before, the loss took its share of the setting's cl alone.
+
+What it did, the four-wheel-drive car as built held to a speed over the school's jumps, steered as the autopilot
+steers (`school.test.ts`), the third jump's landing:
+
+| held to | the wing as it was | at an angle, the third jump as it was (12 m) | at an angle, the third jump 16 m |
+| --- | --- | --- | --- |
+| 90 km/h | 8° nose up | 1° nose up | |
+| 100 km/h | 18° nose up | 5° nose up | |
+| 110 km/h | 27° nose up | 6° nose up | 4° nose up |
+| 130 km/h | 61° nose up | 2° nose up | 9° nose up |
+| flat out | 69° nose up | 7° nose down | 9° nose up |
+
+and the body's damage over the run (the lesson's bar 0.03): with the wing as it was 0.017 at 90 km/h, 0.071 at 100,
+0.095 at 110, 0.19 at 130 and 0.33 flat out, the dampers and the gearbox wrecked; at an angle 0.001, 0.034, 0.063,
+0.078 and 0.22. With the kit off, which has no wing, the landings were 0 to 9° nose up up to 110 km/h, as at an angle
+(steered straight ahead, as the first runs of the wing as it was were, 6°, 17°, 28° and 61° nose up from 90 to 130 km/h).
+A level landing hurts the body less, but the whole car stops at once: the peak was 20 g at 90 km/h where it was 16.
+
+Measured with `tools/drive.ts` on the five worlds, every car and course, the autopilot at 0.9 and the keys driver at
+0.85, before and after: the autopilot's 172 races within 0.1% (the median the same), with no reset either way. The
+keys driver's scatter as it does from any change: the median the same on each world, its resets on Earth 13 and 23 (of
+them 11 in the electric car's NORTH CUT and MILL RACE), Titan 10 and 7, LHS 1140 b 4 and 4, Mars 10 and 16, the Moon's
+domes 9 and 9. On those two courses in the electric and the four-wheel-drive car at 0.8, 0.82, 0.85, 0.87 and 0.9 of
+the pace: the same at 0.8 and 0.82, and past them the edge, both ways, 87 resets before and 108 after on Earth, in
+8317 s and 8205 s, and on Mars, whose air gives the wing a sixtieth of Earth's force, 26 and 25. The driving school's
+figures moved (`par` in `school.ts`: the jumps 30.48 to 30.37 s, with the third jump 16 m; the electric car's jumps on
+Earth 33.55 to 33.42 s and on Mars 37.63 to 37.70 s; the box on Titan 34.88 to 34.82 s and on LHS 1140 b 10.83 to
+10.82 s; the gearing 22.22 to 22.21 s), and with the electric car on Titan's ridge-road the keys driver at High is now
+14 s slower than as built (966.6 s, 4.9 m off the road), where it was 4.9 s quicker (`test/recommend.test.ts`). The
+reference is the same to the last bit (its car has no wing); `BEST_VERSION` v48.
+
+`test/aero.test.ts` holds, thrown at 40 m/s with no gravity and falling at 40 tan θ: the wing's force to the law
+written out again at −8° to 30° and at its angle of no lift (to 0.1%), the pitch rate after a step with its drag's
+moment (2%), the tail lifted and held to clMax at 30°, a wing half bent and one torn away at 0° and 15°, and the air
+of the body's turn at the wing (to 0.1%); with the angle's sign turned, the air taken at the centre of mass, or the
+loss taking its share of the setting alone, it failed. `test/kit.test.ts` takes the angle at which a
+car on the pad meets the air into the wing's downforce (with its nose wrecked the car rides 0.16° nose up, and the
+wing pressed 1.8% less than the level car's closed form).
+
+Not done: the body's own lift, the floor's and the fans' know no angle; the wing's force is across the car, not across
+the air (at α its lift leans the air's way by α, which is left out); the wing does not stall past clMax (it holds
+there); the body falling flat drags by its frontal area (0.72 m²), where its underside is some 7 m² (at 9 m/s that
+would take some 3% off the landing's speed); the pace does not know the wing's angle. What breaks on landing stays as
+chosen (Damage by part): the body by its underside's speed, not by the load the suspension takes.
 
 ### The fan car (2026-12-15)
 

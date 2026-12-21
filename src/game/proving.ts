@@ -50,8 +50,11 @@ export function testStage(kind: TestKind, surface: Surface): StageDef {
 /** The school's straight: the test strip's, 0.30 km long, for the box (school.ts: BOX). Chosen. */
 export const SCHOOL_STRIP_KM = 0.3;
 /** The school's jumps: three, 0.8, 1.4 and 2.2 m high and 180 m apart, the test track's second, fourth and sixth, on
- *  0.7 km. Chosen; a car leaves the ground over each at w / π · √(2 g / h): on Earth 19, 14 and 11 m/s. */
-export const SCHOOL_JUMPS: readonly { at: number; h: number; w: number }[] = [{ at: 180, h: 0.8, w: 12 }, { at: 360, h: 1.4, w: 12 }, { at: 540, h: 2.2, w: 12 }];
+ *  0.7 km. Chosen; a car leaves the ground over each at w / π · √(2 g / h): on Earth 19, 14 and 15 m/s. The third is
+ *  16 m to each side since 2026-12-21, where it was 12, as the user asked it "a bit more lenient": its slope 12° at
+ *  its steepest, where it was 16°, so it throws the car less high; the four-wheel-drive car as built passes it held to
+ *  110 km/h where 90, and flat out it still breaks (docs/notes/game.md: The jumps made more lenient). */
+export const SCHOOL_JUMPS: readonly { at: number; h: number; w: number }[] = [{ at: 180, h: 0.8, w: 12 }, { at: 360, h: 1.4, w: 12 }, { at: 540, h: 2.2, w: 16 }];
 const SCHOOL_JUMPS_KM = 0.7;
 /** The school's bend (step 4 of AR: a track that turns): straight for `at` m from the start line, then one bend to the
  *  left of 180° at a radius of `rad` m, and the finish `after` m past its end. Chosen: a radius that the electric car on

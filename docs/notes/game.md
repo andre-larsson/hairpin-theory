@@ -443,6 +443,48 @@ locked here", and each track shorter ("maybe total time 15s max" for the box).
   paint's test failed.
 - Not seen by a driver's hand: whether 13.7 s and the others suit a person.
 
+### The jumps made more lenient (2026-12-21)
+
+The user asked whether the damage from the jumps is realistic ("it seems a bit harsh, but maybe its realistic"), and on
+the answer (the blow was right for the jump, the wing was not: `driving.md`, The wing meets the air at an angle) asked
+for the wing to be put right and "also make the third jump a bit more lenient".
+
+- The third jump is 16 m to each side where it was 12 (`SCHOOL_JUMPS` in `proving.ts`): still 2.2 m high and the
+  highest of the three, its slope 12° at its steepest where it was 16°. A car that leaves a crest fast leaves it near
+  its steepest, half way up, and comes down on the level at √(v² sin² β + g h), so a gentler slope throws it less high.
+  A slope to land on was not taken: the track is level, so the ground past the crest falls only the crest's 2.2 m, and
+  a cos² side is nearly flat where the car comes down, 38 to 45 m past the top.
+- Measured in Node, the four-wheel-drive car as built held to a speed and steered as the autopilot steers, with the
+  wing meeting the air at an angle, the body's damage over the run (the bar 0.03), for each half-length of the third
+  jump:
+
+  | half-length | 90 km/h | 100 | 110 | 120 | 130 | flat out |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 12 m (as it was) | 0.001 | 0.034 | 0.063 | 0.056 | 0.078 | 0.22 |
+  | 14 m | 0 | 0.004 | 0.028 | 0.044 | 0.078 | 0.16 |
+  | 16 m (taken) | 0 | 0 | 0.003 | 0.031 | 0.052 | 0.115 |
+  | 18 m | 0 | 0 | 0 | 0.007 | 0.040 | 0.14 |
+
+  With the wing as it was and the jump as it was, 0.017 at 90 km/h, 0.071 at 100, 0.095 at 110 and 0.33 flat out. So
+  the car now passes held to 110 km/h where it passed to 90, and flat out it still breaks, as the tip says; 16 m was
+  chosen from these as "a bit" more lenient, 18 m passing to 120.
+- `test/school.test.ts` holds: held to 80, 90 and 110 km/h it passes, flat out it is too bent, at 40 km/h too slow,
+  and the game's figure held to 90 km/h is 30.37 s (it was 30.48). Its runs are now steered as the autopilot steers:
+  held straight ahead at 80 km/h the car drifted 6 m by the finish and struck the arch's post, and steered back to the
+  middle by its distance from it alone it weaved after the jumps until it did. The electric car's jumps on Earth, Mars
+  and LHS 1140 b pass held to 80 km/h as before (on Earth 33.42 s, Mars 37.70, LHS 1140 b 33.07), and flat out on
+  Earth and LHS 1140 b is too bent. On Mars flat out now passes at the edge, held straight ahead: 36.5 s with 0.022 of
+  damage, where it was 49.7 s with 0.054. Its second jump throws the car 3.7 s and it comes down 38° nose down, as
+  before (Mars's air gives the wing a sixtieth of Earth's force, so it is not the wing: the crest turns the car as it
+  leaves it); its third now throws it 2.9 s, where it threw it 4.0. Steered as the autopilot steers, it comes down from
+  the third rolled 40° and strikes the finish's arch (0.47), where it came down with 0.087. Its tip said "flat out is
+  slower", which a car steered as the autopilot steers had not been (34.6 s with 0.087); it now says the car "turns nose
+  down in the air: flat out it comes down on its nose". The other tips stand. The test held flat out on Mars and each
+  crawl to the words "the bar is", which a pass's text has too ("Passed · 0:36.5 (the bar is 0:40.0)"): it now asks
+  each to fail, and Mars's flat out to pass at 36.5 s. The lesson's passes are kept: it is the same task, made easier
+  (`Lesson.edition` stays 2).
+- Not seen by a driver's hand: whether 16 m is lenient enough.
+
 ### Courses: the cars and the worlds (2026-12-15, AR of `docs/PLAN.md`, step 1)
 
 The user asked on 2026-12-14: "Could we add more variations in type of vehicles/worlds and setups, to teach the
@@ -502,7 +544,7 @@ leaves them to decide).
   where it was too slow (0.021). It fails either way.
 
   Three quarters of the throttle failed each box (13.48, 32.50, 24.03, 41.08, 11.13 s; two thirds since 2026-12-17,
-  above), and braking 30 m late is past it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air. The jumps are
+  above), and braking 30 m late is past it. On Mars flat out is slower over the jumps: the car flies further and cannot drive in the air (until 2026-12-21: The jumps made more lenient, above). The jumps are
   not on the Moon nor on Titan: the car does not reach on 0.7 km a speed that hurts it, and every speed held above
   70 km/h (the Moon) or 60 (Titan) crossed them in the same time, 67.4 s and 73.9 s, so there was nothing to choose.
   The plan's table of 2026-12-14 (a stop from 100 km/h on the 1.2 km strip) was measured before the aero kit, the

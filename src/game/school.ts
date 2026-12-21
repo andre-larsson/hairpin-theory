@@ -111,19 +111,23 @@ const CAR_LESSONS: readonly Lesson[] = [
 // 47.3 s, where the bar had been 51.5 s; and on 2026-12-20, with the panel that faces the sky and its mass on the Moon
 // and Mars, vehicle.ts: withSkyPanel, the box on the Moon in 29.32 s where 29.30 and on Mars 21.03 where 20.98, the
 // jumps on Mars held to 80 km/h in 37.63 s where 37.57, and flat out in 49.7 s with 0.054 of damage, too bent, where
-// it was too slow with 0.021: flat out fails either way). The jumps are not on the Moon nor on Titan: there the car does
-// not reach on the jumps' track a speed that hurts it, and every speed above 70 km/h (the Moon) or 60 (Titan) crossed
+// it was too slow with 0.021: flat out fails either way; and on 2026-12-21, with the wing meeting the air at an angle,
+// vehicle.ts: Wing, and the third jump 16 m to each side where 12, proving.ts: SCHOOL_JUMPS, the jumps on Earth held
+// to 80 km/h in 33.42 s where 33.55, on Mars in 37.70 where 37.63, and flat out on Mars, held straight ahead, in
+// 36.5 s with 0.022 of damage, which passes at the edge; the box on Titan in 34.82 where 34.88 and on LHS 1140 b in
+// 10.82 where 10.83). The jumps are not on the Moon nor on Titan: there the car does not reach on the
+// jumps' track a speed that hurts it, and every speed above 70 km/h (the Moon) or 60 (Titan) crossed
 // them in the same time (67.4 s and 73.9 s), so there was nothing to choose (docs/notes/game.md).
 const WORLD_LESSONS: readonly Lesson[] = ([
-  ['earth', 'EARTH', 'Earth', 13.1, 36, 12.42, 33.55, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
+  ['earth', 'EARTH', 'Earth', 13.1, 36, 12.42, 33.42, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
     'The electric car is heavier than the four-wheel-drive car and lands harder: flat out the jumps break it.', 'The electric car on Earth, against which the other worlds are measured.'],
   ['moon', 'THE MOON', 'the Moon', 31, 0, 29.32, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 60 km/h the car needs some 100 m. Brake early, very early.',
     '', 'A sixth of the grip: the corners are taken at some 0.4 of Earth\'s speed. Brake long before them and turn in gently.'],
-  ['mars', 'MARS', 'Mars', 22.2, 40, 21.03, 37.63, 'With 0.38 of Earth\'s gravity the car needs some 80 m to stop from 80 km/h. Brake far sooner than on Earth.',
-    'The car flies far here, and its wheels cannot drive it in the air: flat out is slower. Take the crests gently and keep the wheels on the ground.', 'Some 0.38 of Earth\'s grip and air too thin to help: slow down far sooner than you would think.'],
-  ['titan', 'TITAN', 'Titan', 36.8, 0, 34.88, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
+  ['mars', 'MARS', 'Mars', 22.2, 40, 21.03, 37.7, 'With 0.38 of Earth\'s gravity the car needs some 80 m to stop from 80 km/h. Brake far sooner than on Earth.',
+    'The car flies far here, and turns nose down in the air: flat out it comes down on its nose. Take the crests gently and keep the wheels on the ground.', 'Some 0.38 of Earth\'s grip and air too thin to help: slow down far sooner than you would think.'],
+  ['titan', 'TITAN', 'Titan', 36.8, 0, 34.82, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
     '', 'Less grip than on the Moon, and thick air that slows the car as soon as you lift: brake early and let the air help.'],
-  ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 11.5, 35, 10.83, 33.07, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 150 km/h in some 70 m. Brake later than on Earth.',
+  ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 11.5, 35, 10.82, 33.07, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 150 km/h in some 70 m. Brake later than on Earth.',
     'Nearly twice Earth\'s gravity: the car barely leaves the ground, and lands hard. Flat out the jumps break it.', 'Nearly twice the grip: the corners are taken far faster. Brake later and harder.'],
 ] as const).flatMap(([world, name, place, box, jumps, boxPar, jumpsPar, boxTip, jumpsTip, cornersTip]): Lesson[] => [
     { id: 'box-' + world, group: 'worlds', name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
@@ -146,7 +150,7 @@ const WORLD_LESSONS: readonly Lesson[] = ([
 // every step in the four-wheel-drive car, 43.2 to 46.3 m in the others), and the differentials at the limit on a circle
 // on the open ground (0 to 2%) (docs/notes/game.md, The setup).
 const SETUP_LESSONS: readonly Lesson[] = [
-  { id: 'gearing', group: 'setup', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 22.22,
+  { id: 'gearing', group: 'setup', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 22.21,
     task: 'The car comes with its shortest gearing. Set the gearing here, then from rest to 200 km/h within 24 seconds.',
     tip: 'Short gears pull hard and run out of revs: in the shortest, top gear ends at 193 km/h. A longer gearing gives up a little pull for the speed.' },
   // The wing (2026-12-15, step 4 of AR): Titan's air, four times as dense as Earth's, is where the aero kit makes a gap.
@@ -176,7 +180,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'loose', name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2,
     task: 'The box again, on gravel: stop with the whole car in it before the finish, within 14.1 seconds.',
     tip: 'Loose ground gives less grip and takes longer to give it: brake sooner than you would on tarmac, and keep the car straight.' },
-  { id: 'jumps', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, par: 30.48, edition: 2,
+  { id: 'jumps', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, par: 30.37, edition: 2,
     task: 'Over three jumps to the finish in 35 seconds, with the car in one piece.',
     tip: 'Each jump is higher than the last. Lift before the crest, land straight and with the wheels turning at the road\'s speed. Flat out, the last jump breaks the car.' },
   { id: 'corners', name: 'CORNERS', leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,

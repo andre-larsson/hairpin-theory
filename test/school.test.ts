@@ -17,6 +17,7 @@ import { generateStage } from '../src/sim/world.ts';
 import { AS_BUILT, KIT_BUILT, VEHICLES, WING_KIT, setUpFor, withDrive, withKit, withSkyPanel, withTune } from '../src/sim/vehicle.ts';
 import { WORLDS } from '../src/sim/environment.ts';
 import { autopilot, runRace } from './support.ts';
+import { autoDrive } from '../src/sim/physics.ts';
 
 const L = (id: string): Lesson => lessonOf(id)!;
 // with the assists that the lesson fixes, as the page gives them (main.ts: assistsNow)
@@ -185,14 +186,23 @@ test('the bars of the box, on tarmac and on gravel: flat out, then the brake hel
 
 // (held to 97 km/h the car passed until it was built with the aero kit on 2026-12-15, whose wing, with the floor off the
 // ground, lifts its nose in the air: at 97 it came down with 0.057 of damage, at 93 with 0.53, and at 90 with 0.013;
-// the crawl went from 50 to 40 km/h then, as at 50, steered straight ahead, it went off the road and struck a tree)
-test('the bar of the jumps: held to 90 km/h the car passes, and held to 80; flat out it is too bent, and at a crawl too slow', () => {
+// the crawl went from 50 to 40 km/h then, as at 50, steered straight ahead, it went off the road and struck a tree.
+// Since 2026-12-21 the wing meets the air at an angle, and the car flies near level, and the third jump is 16 m to each
+// side where it was 12 (proving.ts: SCHOOL_JUMPS): held to 110 km/h it passes, where at 100 it came down too bent.
+// Steered as the autopilot steers, its throttle held to the speed: held straight at 80 it drifted 6 m by the finish
+// and struck the arch's post, and steered back to the middle by its distance from it alone, it weaved after the jumps
+// until it did.)
+test('the bar of the jumps: held to 90 km/h the car passes, and held to 80 and 110; flat out it is too bent, and at a crawl too slow', () => {
   const run = (kmh: number) => {
     const race = raceOf(L('jumps'));
-    for (let i = 0; i < 60 * 300 && race.phase !== 'finish'; i++) { raceStep(race, { steer: 0, throttle: race.phase === 'run' && race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0, handbrake: false, analog: true }, STEP); race.events.length = 0; }
+    for (let i = 0; i < 60 * 300 && race.phase !== 'finish'; i++) { raceStep(race, { steer: race.phase === 'run' ? autoDrive(race.car, race.pace, 1).steer : 0, throttle: race.phase === 'run' && race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0, handbrake: false, analog: true }, STEP); race.events.length = 0; }
     return judgeFinish(L('jumps'), race.result!.time, race.car.damage, 0);
   };
-  assert.ok(run(90).passed, run(90).text); assert.ok(Math.abs(run(90).figure - L('jumps').par!) < 0.01, `the game's figure, ${run(90).figure}`); assert.ok(run(80).passed, run(80).text); assert.match(run(216).text, /too bent/); assert.match(run(40).text, /the bar is 0:35.0/);
+  const at90 = run(90);
+  assert.ok(at90.passed, at90.text); assert.ok(Math.abs(at90.figure - L('jumps').par!) < 0.01, `the game's figure, ${at90.figure}`);
+  assert.ok(run(80).passed, run(80).text); assert.ok(run(110).passed, run(110).text); assert.match(run(216).text, /too bent/);
+  const crawl = run(40);
+  assert.ok(!crawl.passed && /the bar is 0:35.0/.test(crawl.text), crawl.text);
 });
 
 test('the bars of the stages: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {

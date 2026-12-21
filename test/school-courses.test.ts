@@ -75,7 +75,7 @@ test('the boxes in the electric car, on tarmac and on each world\'s gravel: brak
   }
 });
 
-test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a speed it passes; flat out it is too bent on Earth and LHS 1140 b and too bent or too slow on Mars, and slower still too slow', () => {
+test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a speed it passes; flat out it is too bent on Earth and LHS 1140 b and at the edge on Mars, and slower still too slow', () => {
   const held = (l: Lesson, kmh: number): Verdict => drive(l, race => ({ throttle: race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0 }), () => null);
   // [lesson, a speed that passes, what flat out gives, a speed too slow], measured: on Earth 33.5 s with 0.015 of
   // damage held to 80, 0.29 flat out, 43.4 s at 60; on Mars 37.6 s held to 80 (75 to 90 km/h pass), flat out 48.2 s
@@ -83,12 +83,20 @@ test('the jumps in the electric car on Earth, Mars and LHS 1140 b: held to a spe
   // 1140 b 33.1 s held to 80, 0.63 flat out, 43.3 s at 60 (on Mars and LHS 1140 b since 2026-12-17, with the motors and
   // the pack sized for each: vehicle.ts, withDrive; on Mars before, 48.8 s held to 60 and 53.7 s flat out, bar 51.5 s).
   // On Mars flat out lands at the edge of the damage's bar, 0.03: since 2026-12-20, with the panel that faces the sky
-  // and its 13 kg (vehicle.ts: withSkyPanel), 49.7 s with 0.054, too bent; held to 80 37.63 s, at 60 61.3 s.
-  for (const [id, pass, flat, crawl] of [['jumps-earth', 80, /too bent/, 60], ['jumps-mars', 80, /the bar is 0:40\.0|too bent/, 60], ['jumps-lhs1140b', 80, /too bent/, 60]] as const) {
+  // and its 13 kg (vehicle.ts: withSkyPanel), 49.7 s with 0.054, too bent; held to 80 37.63 s, at 60 61.3 s. Since
+  // 2026-12-21, with the third jump 16 m to each side (proving.ts: SCHOOL_JUMPS), flat out there passes at the edge,
+  // 36.5 s with 0.022 of damage: the second jump throws the car 3.7 s and it comes down 38° nose down, and the third
+  // 2.9 s where it threw it 4.0 s; steered as the autopilot steers, it comes down from the third rolled 40° and strikes
+  // the finish's arch, 0.47 (docs/notes/game.md: The jumps made more lenient). Until then a pass's text, which says
+  // what the bar is, matched what flat out and the crawl were held to.
+  for (const [id, pass, flat, crawl] of [['jumps-earth', 80, 'too bent', 60], ['jumps-mars', 80, 36.5, 60], ['jumps-lhs1140b', 80, 'too bent', 60]] as const) {
     const l = L(id), good = held(l, pass);
     assert.ok(Math.abs(good.figure - l.par!) < 0.01, `${id}: the game's figure, ${good.figure}`);
     assert.ok(good.passed && good.figure < (l.goal as { within: number }).within * 0.95, `${id}: ${good.text}`);
-    assert.match(held(l, 216).text, flat, id); assert.match(held(l, crawl).text, /the bar is/, id);
+    const fast = held(l, 216), slow = held(l, crawl);
+    if (flat === 'too bent') assert.ok(!fast.passed && /too bent/.test(fast.text), `${id} flat out: ${fast.text}`);
+    else assert.ok(fast.passed && Math.abs(fast.figure - flat) < 0.1, `${id} flat out: ${fast.text}`);
+    assert.ok(!slow.passed && /the bar is/.test(slow.text), `${id} at ${crawl}: ${slow.text}`);
   }
 });
 

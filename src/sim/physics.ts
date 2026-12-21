@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyreMaterialOf, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyreMaterialOf, wingSlope, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -1179,13 +1179,21 @@ function carSub(c: Car, dt: number, opt: Options): void {
     addForce(-fx * dz, -fy * dz, -fz * dz, -ux * down, -uy * down, -uz * down);
     const wg = sp.wing;
     if (wg) {
-      // the wing's downforce comes from the air that comes at it from in front; its drag from the air as it comes. It
-      // stands on the tail deck: as the tail is crushed it is bent and torn away (Damage by face), and lifts by what is
-      // left of its lift coefficient, which its induced drag follows; its profile drag stays.
-      const cl = c.parts.faces[1] ? wg.cl * (1 - faceLoss(c.parts.faces[1])) : wg.cl;
-      const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), lift = 0.5 * env.airDensity * wg.area * cl * vf * vf;
-      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + cl * cl / (Math.PI * WING_E * wg.aspect)) * speed;
-      addForce(ux * wg.y - fx * wg.z, uy * wg.y - fy * wg.z, uz * wg.y - fz * wg.z, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
+      // the wing's downforce comes from the air that comes at it in the car's plane of pitch, as the wing moves at its
+      // own place (the body's turn adds to it there); its drag from the air as it comes. The air meets it at an angle:
+      // coming up at it from below (the car falling level, or its nose above its path) it presses less, and past its
+      // setting's angle it lifts the tail, which turns the car towards its path as a tail plane does; coming down at it,
+      // more, to clMax either way (vehicle.ts: Wing, wingSlope). It stands on the tail deck: as the tail is crushed it is
+      // bent and torn away (Damage by face), and lifts by what is left of it, at any angle, which its induced drag
+      // follows; its profile drag stays.
+      const left = c.parts.faces[1] ? 1 - faceLoss(c.parts.faces[1]) : 1;
+      const px = ux * wg.y - fx * wg.z, py = uy * wg.y - fy * wg.z, pz = uz * wg.y - fz * wg.z;
+      const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
+      const vf = vx * fx + vy * fy + vz * fz, vu = vx * ux + vy * uy + vz * uz;
+      const lc = vf > 0 ? left * clamp(wg.cl - wingSlope(wg) * Math.atan2(-vu, vf), -wg.clMax, wg.clMax) : 0;
+      const lift = 0.5 * env.airDensity * wg.area * lc * (vf * vf + vu * vu);
+      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + lc * lc / (Math.PI * WING_E * wg.aspect)) * speed;
+      addForce(px, py, pz, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
       c.wingDown = lift; c.airDrag += kw * speed;
     }
     const fl = sp.floor;

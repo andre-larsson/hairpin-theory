@@ -187,7 +187,8 @@ test('measured: the keys driver goes off the road with the kit at High, which th
   // is now no slower and stays on the road, and the keys driver's resets on Earth are 30 as built and 22 at High. On
   // Titan, whose air is four times as dense, they are 4 and 11, and this stage is the same car's there. With the kit's
   // mass (2026-12-17), 18 kg, the car as built takes 952.7 s where it took 951.1, and at High 947.8 s, quicker than
-  // as built where it was 5 s slower, but 5.0 m off the road.
+  // as built where it was 5 s slower, but 5.0 m off the road. With the wing meeting the air at an angle (2026-12-21,
+  // vehicle.ts: Wing), as built the same, and at High 966.6 s and 4.9 m off the road.
   const st = generateStage(COURSES.find(d => d.id === 'ridge-road')!, TITAN.land), car = setUpFor(ELECTRIC, TITAN.gravity), r = recommendedFor(car, TITAN, 'tarmac');
   const run = (v: Vehicle): { time: number; off: number } => {
     const race = createRace(st, v, TITAN, { aids: true, auto: true }), driver = keysDriver(0.85);
@@ -202,7 +203,7 @@ test('measured: the keys driver goes off the road with the kit at High, which th
   };
   const got = run(withTune(withKit(car, r.wing), r.tune)), high = run(withKit(car, 1));
   assert.ok(Math.abs(got.time - 952.7) < 1 && got.off < 1, `as built: ${got.time} s, ${got.off} m off`);
-  assert.ok(Math.abs(high.time - 947.8) < 1 && high.off > 2, `High: ${high.time} s, ${high.off} m off`);
+  assert.ok(Math.abs(high.time - 966.6) < 1 && high.off > 2, `High: ${high.time} s, ${high.off} m off`);
 });
 
 test('the fan car\'s card says with what share of its weight its fans press it, which the kit\'s setting does not change', () => {

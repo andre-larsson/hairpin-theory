@@ -69,13 +69,20 @@ export interface Aero {
 }
 
 /** A rear wing: a short wing with end plates, upside down, so that it pushes the car down. Its downforce is
- *  ½ ρ v² `area` `cl`, along the car's up axis, from the air that comes at it from in front; its drag is
- *  ½ ρ v² `area` (`cd0` + cl² / (π e `aspect`)), the drag of its profile and the drag that its downforce induces,
- *  with e = WING_E for a wing with end plates. Both act at `y` above and `z` behind the centre of mass. `cl` is its
- *  setting, from 0 (flat) to `clMax` (steep, before it stalls): the driver's setup. */
+ *  ½ ρ v² `area` c, along the car's up axis, from the air that comes at it in the car's plane of pitch, where
+ *  c = `cl` − wingSlope α, held to ±`clMax`, and α is the angle at which that air comes up at it from below (since
+ *  2026-12-21: the wing meets the air at an angle, docs/notes/driving.md); its drag is ½ ρ v² `area`
+ *  (`cd0` + c² / (π e `aspect`)), the drag of its profile and the drag that its downforce induces, with e = WING_E for
+ *  a wing with end plates. Both act at `y` above and `z` behind the centre of mass. `cl` is its setting, what it gives
+ *  with the air along the car, from 0 (flat) to `clMax` (steep, before it stalls): the driver's setup. */
 export interface Wing { area: number; aspect: number; cd0: number; clMax: number; cl: number; y: number; z: number }
 /** The span efficiency of a short wing with end plates. */
 export const WING_E = 0.85;
+/** How fast a wing's lift coefficient grows with the angle at which the air meets it, per radian: a thin aerofoil's
+ *  2π (thin-aerofoil theory), less what the wing's ends take from a wing of this aspect ratio, by the lifting-line
+ *  theory with the span efficiency that its induced drag has (WING_E): 2π / (1 + 2 / (e A)). For the kit's wing,
+ *  4.13 a radian, 0.072 a degree. */
+export const wingSlope = (w: Wing): number => 2 * Math.PI / (1 + 2 / (WING_E * w.aspect));
 
 /** The floor of an aero kit: a splitter under the front bumper, a flat floor and a diffuser behind the rear axle. It
  *  presses the car down with ½ ρ v² `clA`, from the air that comes at it from in front, only while the car is on its
