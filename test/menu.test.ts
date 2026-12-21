@@ -113,7 +113,24 @@ test('the portal tracks: a tile of the home to their list and on to the hub, whi
   const x = PORTAL_TRACKS[0]!, s = keys(list, ['enter']).s, v = screen(s);
   assert.equal(v.id, 'hub'); assert.equal(v.title, 'Portals'); assert.equal(s.choice.rally, x.id); assert.equal(v.card.title, x.name);
   assert.deepEqual(v.rows.map(r => r.id), ['start', 'stage', 'car', 'setup', 'assists']); assert.equal(v.rows[0]!.label, 'Start');
-  assert.equal(v.rows.find(r => r.id === 'car')!.value, 'Electric'); assert.match(v.rows.length ? screen(to(s, 'car')).card.note : '', /no air/); assert.ok(!v.card.facts.some(f => f.label === 'Rivals'));
+  // the car: from the first choice's, which burns fuel, the one recommended there (recommend.ts: PORTAL_CAR); the list
+  // says which it is, and its card why, and why the others do not run (since 2026-12-21: the rovers' springs)
+  assert.equal(v.rows.find(r => r.id === 'car')!.value, 'Fan car'); assert.ok(!v.card.facts.some(f => f.label === 'Rivals'));
+  const open = (q: MenuState, id: string): MenuState => pressMenu(to(q, id), 'enter', idle).state, cars = screen(open(s, 'car'));
+  assert.deepEqual(cars.rows.map(r => r.id), ['car:electric', 'car:fan', 'car:high-g']); assert.deepEqual(cars.rows.map(r => r.value.endsWith(' · recommended')), [false, true, false]);
+  assert.match(cars.card.note, /^Recommended here: the quickest car over the whole track\. Built for Earth, and driven as it is on every world here\. .*no air.* The rovers .* LHS 1140 b /);
+  // its setup: built for Earth or for LHS 1140 b, the worlds whose build carries it on LHS 1140 b, and the recommendation
+  // for the track, the car as built, which says so first
+  const su = open(s, 'setup'), setup = screen(su), built = setup.rows.find(r => r.id === 'gravity')!;
+  assert.equal(built.label, 'Built for'); assert.equal(built.value, 'Earth'); assert.deepEqual(built.gauge, { steps: 2, at: 0, built: 0 });
+  assert.equal(setup.rows.find(r => r.id === 'preset')!.value, 'Recommended');
+  assert.equal(setup.card.title, `Recommended for ${x.name}`); assert.match(setup.card.lines[0]!, /^Built for Earth, as it is built/);
+  const lhs = pressMenu(to(su, 'gravity'), 'right', idle).state;
+  assert.equal(lhs.choice.builtFor, 'lhs1140b'); assert.equal(lhs.preset, 'own'); assert.equal(screen(lhs).rows.find(r => r.id === 'gravity')!.value, 'LHS 1140 b');
+  assert.equal(pressMenu(lhs, 'right', idle).state.choice.builtFor, 'lhs1140b', 'no world past the heaviest');
+  assert.equal(pressMenu(lhs, 'left', idle).state.choice.builtFor, '', 'Earth, as the car is built');
+  // the car made for LHS 1140 b is as it is made: no row
+  assert.ok(!screen(open({ ...s, choice: { ...s.choice, car: 'high-g' } }, 'setup')).rows.some(r => r.id === 'gravity'));
   assert.equal(v.card.table.length, x.loops[0]!.length, 'a row for each world, and no service');
   const left = keys(s, ['back', 'back']).s;
   assert.deepEqual(keys(s, ['enter']).acts, ['drive']); assert.equal(left.screen, 'home'); assert.equal(screen(left).rows[2]!.value, `${RALLIES.length} rallies`, 'the Rally tile is not of it');

@@ -11,14 +11,14 @@ import { labOf, labParts, labText } from './lab.ts';
 import { TEST_GROUNDS, TEST_KINDS, testStage, type TestKind } from './proving.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, MOUNTAIN_STAGES, ROAD_STAGES, STAGES, SURFACE_NAMES, otherWay, sprintOf, sprintable, type StageDef, type Surface } from '../sim/stage.ts';
 import { clamp } from '../sim/util.ts';
-import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, DRIVE_STEPS, FAN_FORCES, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, fanReach, setUpFor, withBuild, withDrive, withFans, withKit, withLab, withSkyPanel, withTune, type Build, type Tune, type Vehicle } from '../sim/vehicle.ts';
+import { AS_BUILT, BUILD_KEYS, BUILD_RANGE, CARS, DRIVE_STEPS, FAN_FORCES, STANDARD, TUNE_KEYS, TUNE_MOST, TUNE_STEP, VEHICLES, KIT_BUILT, carries, fanReach, setUpFor, tyreMaterialOf, withBuild, withDrive, withFans, withKit, withLab, withSkyPanel, withTune, type Build, type Tune, type TyreMaterial, type Vehicle } from '../sim/vehicle.ts';
 import { landStage } from '../sim/world.ts';
 import { bestKey } from './best.ts';
 import { DAY, dayStage } from './daily.ts';
 import { FIRST_TRACK, TRACK_STEP_KEYS, ownStage, trackOf, type Track } from './own.ts';
 import type { Lesson } from './school.ts';
 import { EVENTS, RALLIES, courseById, legOf, legsOf, worldsOf, type LegDef, type RallyDef } from './rally.ts';
-import { recommendedFor, type Recommended } from './recommend.ts';
+import { PORTAL_CAR, portalRecommendedFor, recommendedFor, type Recommended } from './recommend.ts';
 
 export interface Choice {
   /** The course: its place in COURSES, which old addresses number it by. */
@@ -32,8 +32,13 @@ export interface Choice {
   wing: number;
   /** As asked: where they are not offered, the run is clear and by day (resolve). */
   weather: Weather; hour: Hour;
-  /** Whether a car on another world is set up for its gravity; if not, it is as it is on Earth. */
+  /** Whether a car on another world is set up for its gravity; if not, it is as it is on Earth. Not on a portal track,
+   *  which has `builtFor`. */
   setUp: boolean;
+  /** On a portal track, the world whose gravity the car is set up for (one of WORLDS), and driven as it is on every
+   *  world of the track; '' for the car as it is built (Earth's car for Earth, a car made for one world for that one).
+   *  A car made for one world is always as it is built. Elsewhere not read. */
+  builtFor: string;
   /** The id of a rally or of a portal track (rally.ts: EVENTS), or '' for one stage. A rally drives its own courses: `stage` is the one that
    *  runs now. */
   rally: string;
@@ -81,11 +86,11 @@ export interface Choice {
 
 const { surface: _first, ...TRACK_NUMBERS } = FIRST_TRACK;
 
-export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: KIT_BUILT, weather: 'clear', hour: 'day', setUp: true, rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, fans: 1, drive: 1, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
+export const FIRST_CHOICE: Choice = Object.freeze({ stage: 0, world: EARTH.id, car: VEHICLES[0]!.id, wing: KIT_BUILT, weather: 'clear', hour: 'day', setUp: true, builtFor: '', rally: '', day: '', land: '', reverse: false, short: false, practice: false, test: '', ground: 'tarmac', lab: '', ...AS_BUILT, antilag: true, fans: 1, drive: 1, track: '', ...TRACK_NUMBERS, gravity: 0, air: 1, temperature: 0, ...STANDARD });
 
 /** The keys of the address that a choice is written in. The page has others of its own (auto, at, camera, gearbox,
  *  check), which a choice leaves as they are. */
-export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'antilag', 'fans', 'drive', 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
+export const CHOICE_KEYS = ['stage', 'world', 'car', 'wing', 'weather', 'hour', 'setup', 'for', 'rally', 'day', 'land', 'reverse', 'short', 'practice', 'test', 'ground', 'lab', ...TUNE_KEYS, 'antilag', 'fans', 'drive', 'track', 'km', 'layout', ...TRACK_STEP_KEYS, 'gravity', 'air', 'temperature', ...BUILD_KEYS] as const;
 
 /** The part of an address's search parameters that a choice is read from. */
 export interface Params { get(key: string): string | null; has(key: string): boolean }
@@ -106,6 +111,7 @@ export function choiceOf(q: Params): Choice {
     weather: WEATHERS.find(w => w === q.get('weather')) ?? 'clear',
     hour: HOURS.find(h => h === q.get('hour')) ?? 'day',
     setUp: q.get('setup') !== 'earth',
+    builtFor: WORLDS.find(w => w.id === q.get('for'))?.id ?? '',
     rally: EVENTS.find(r => r.id === q.get('rally'))?.id ?? '',
     day: DAY.test(q.get('day') ?? '') ? q.get('day')! : '',
     land: LAND_STAGES.find(d => d.id === q.get('land'))?.id ?? '',
@@ -151,6 +157,25 @@ const carKey = (v: Vehicle, c: Choice): string => v.id + (c.wing === KIT_BUILT |
   + (v.powertrain === 'electric' && c.drive !== 1 ? `+drive${Math.round(c.drive * 100)}` : '')
   + BUILD_KEYS.filter(k => c[k] !== 1).map(k => `+${k}${Math.round(c[k] * 100)}`).join('');
 
+/** On a portal track, the worlds that a choice's car can be built for, from the least gravity to the most: of the
+ *  track's, those whose build carries it on the heaviest (vehicle.ts: carries), its own among them, which resolve keeps
+ *  (it builds the car as it is built for one that does not). None for a car made for one world, nor off a portal track. */
+export function buildsOf(c: Choice): Environment[] {
+  const x = EVENTS.find(y => y.id === c.rally);
+  if (!x?.portals || resolve(c).base.home) return [];
+  return worldsOf(x).flatMap(id => WORLDS.filter(w => w.id === id)).sort((a, b) => a.gravity - b.gravity)
+    .filter(w => resolve({ ...c, builtFor: w.id }).vehicle.setupGravity === w.gravity);
+}
+
+/** Why a car cannot run: its engine needs the oxygen of the air; or, on a portal track, it is made for a lighter world
+ *  than its heaviest, on which its springs would not carry it (vehicle.ts: carries). */
+export const NO_OXYGEN = 'Its engine needs more oxygen than the air here has.';
+export const TOO_LIGHT = 'It is made for a lighter world: on the heaviest world here its springs would not carry it.';
+
+/** What a car on a portal track gets in a best time's key for the world it is built for, where that is not its own:
+ *  "+for-lhs1140b". */
+const forKey = (v: Vehicle, gravity: number | false | undefined): string => gravity && !v.home && gravity !== v.setupGravity ? `+for-${WORLDS.find(w => w.gravity === gravity)?.id ?? gravity}` : '';
+
 /** The address's parameters for a choice, each left out where it is the first choice's, so that the first choice is
  *  the bare address. The page writes them over the choice's keys of its address (CHOICE_KEYS) and keeps the others. */
 export function paramsOf(c: Choice): [key: string, value: string][] {
@@ -162,6 +187,7 @@ export function paramsOf(c: Choice): [key: string, value: string][] {
   if (c.weather !== 'clear') p.push(['weather', c.weather]);
   if (c.hour !== 'day') p.push(['hour', c.hour]);
   if (!c.setUp) p.push(['setup', 'earth']);
+  if (c.builtFor) p.push(['for', c.builtFor]);
   if (c.rally) p.push(['rally', c.rally]);
   if (c.day) p.push(['day', c.day]);
   if (c.land) p.push(['land', c.land]);
@@ -272,7 +298,23 @@ export function resolve(choice: Choice, leg?: LegDef): Run {
     for (const [id, why] of run.refused) if (!all.has(id)) all.set(id, why);
     common = common.filter(v => run.cars.includes(v));
   }
-  return one(choice, leg ?? legs[0]!, all, common);
+  return one(choice, leg ?? legs[0]!, all, common, x.portals ? spanOf(choice, x) : undefined);
+}
+
+/** What a portal track's one car is made for (resolve): the gravity it is set up for, m/s², or 0 for the car as it is
+ *  built; the thickest air of the track's worlds, which its fans' force is held to; the thinnest, which its panel that
+ *  faces the sky is made for; the tyres that the coldest needs; and the heaviest world, on which its springs must carry
+ *  it (vehicle.ts: carries). Since 2026-12-21, as the user asked ("the same car
+ *  with the exact same setup throughout"): until then the car was set up for each world as it came through a portal. */
+export interface Span { gravity: number; thick: number; thin: number; shod: TyreMaterial['id']; heavy: Environment }
+const COLDER: readonly TyreMaterial['id'][] = ['rubber', 'cold-rubber', 'spring'];
+/** A portal track's span for a choice, from its worlds as they are (its stages are in their open air, whose density and
+ *  coldest hour no weather or hour changes). */
+export function spanOf(c: Pick<Choice, 'builtFor'>, x: RallyDef): Span {
+  const worlds = worldsOf(x).map(id => WORLDS.find(w => w.id === id) ?? EARTH), air = worlds.map(w => w.airDensity);
+  const shod = COLDER[Math.max(...worlds.map(w => COLDER.indexOf(tyreMaterialOf(w).id)))]!;
+  const heavy = worlds.reduce((a, w) => w.gravity > a.gravity ? w : a);
+  return { gravity: WORLDS.find(w => w.id === c.builtFor)?.gravity ?? 0, thick: Math.max(...air), thin: Math.min(...air), shod, heavy };
 }
 
 /** What a lesson of the driving school runs (school.ts): its track on its world (Earth where it names none) as it is,
@@ -285,7 +327,7 @@ export function resolveLesson(choice: Choice, lesson: Lesson, setting?: number):
   return { ...one({ ...FIRST_CHOICE, car: lesson.car ?? FIRST_CHOICE.car, ...tuned }, { ...lesson.leg, world: lesson.world ?? EARTH.id, weather: 'clear', hour: 'day' }), choice };
 }
 
-function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>, onlyThese: readonly Vehicle[] = CARS): Run {
+function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<string, string>, onlyThese: readonly Vehicle[] = CARS, span?: Span): Run {
   // a stage that names its world is on that world as it is
   const c: Choice = leg ? { ...choice, ...(leg.world ? { world: leg.world, gravity: 0, air: 1, temperature: 0 } : {}), weather: leg.weather ?? choice.weather, hour: leg.hour ?? choice.hour } : choice;
   const home = WORLDS.find(w => w.id === c.world) ?? EARTH, world = ownWorld(home, c.gravity || home.gravity, home.airDensity * c.air, c.temperature || home.temperature);
@@ -301,20 +343,34 @@ function one(choice: Choice, leg: LegDef | undefined, refusedToo?: ReadonlyMap<s
   // (the lab's parts come off last, so that with no air on the body there is no wing either)
   // (a fan car's fans' force comes after the gravity's, as its own share of the force set up for it, held to the air)
   // (an electric car's motors and battery, sized for the gravity it is set up for, before it is set up for it)
-  const upOf = (v: Vehicle): Vehicle => { const b = built(v); return c.setUp ? setUpFor(withDrive(b, c.drive, env.gravity), env.gravity) : withDrive(b, c.drive, b.setupGravity); };
-  const fansOf = (v: Vehicle): number => fansIn(c.fans, upOf(v), env.airDensity);
+  // (on a portal track one car for every world: set up for the gravity of the world it is built for, or as it is
+  // built, a car made for one world always; its fans held to the thickest air, its panel made for the thinnest, its
+  // tyres for the coldest)
+  // (a build that would not carry the car on the track's heaviest world is not offered there, and the car is as built)
+  const upFor = (v: Vehicle, at: number): Vehicle => { const b = built(v); return at ? setUpFor(withDrive(b, c.drive, at), at) : withDrive(b, c.drive, b.setupGravity); };
+  const upOf = (v: Vehicle): Vehicle => {
+    if (!span) return upFor(v, c.setUp ? env.gravity : 0);
+    const at = v.home ? 0 : span.gravity, x = upFor(v, at);
+    return at && !carries(withFans(x, fansIn(c.fans, x, span.thick)), span.heavy.gravity, span.heavy.airDensity) ? upFor(v, 0) : x;
+  };
+  const fansOf = (v: Vehicle): number => fansIn(c.fans, upOf(v), span ? span.thick : env.airDensity);
   // (an electric car on a world whose air cannot carry its motors' heat has a panel that faces the sky, set up or not)
-  const setUp = (v: Vehicle): Vehicle => withLab(withSkyPanel(withKit(withFans(upOf(v), fansOf(v)), c.wing), env), off);
+  const fitted = (v: Vehicle): Vehicle => withLab(withSkyPanel(withKit(withFans(upOf(v), fansOf(v)), c.wing), span ? { airDensity: span.thin } : env), off);
+  const setUp = (v: Vehicle): Vehicle => span ? { ...fitted(v), shod: span.shod } : fitted(v);
   // a car made for one world is offered on that world as it is, in its open air and under its domes (AL)
   // (but on a portal track, which leads through every world, on all of them)
   const everywhere = !!EVENTS.find(y => y.id === c.rally)?.portals;
   const cars = onlyThese.filter(v => !v.home || everywhere || (v.home === home.id && world === home));
-  const refused = new Map([...cars.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, 'Its engine needs more oxygen than the air here has.'] as const), ...(refusedToo ?? [])]);
-  const asked = cars.find(v => v.id === c.car) ?? cars[0]!, base = refused.has(asked.id) ? cars.find(v => !refused.has(v.id))! : asked;
+  const refused = new Map([...cars.filter(v => !engineRuns(setUp(v), env)).map(v => [v.id, NO_OXYGEN] as const),
+    // (on a portal track, a car whose springs would not carry it on the heaviest world: a car made for a lighter one)
+    ...cars.filter(v => span && !carries(setUp(v), span.heavy.gravity, span.heavy.airDensity)).map(v => [v.id, TOO_LIGHT] as const), ...(refusedToo ?? [])]);
+  // (a car that does not run here gives way to the first that does; on a portal track to the car recommended there)
+  const asked = cars.find(v => v.id === c.car) ?? cars[0]!, runs = cars.filter(v => !refused.has(v.id));
+  const base = refused.has(asked.id) ? (span && runs.find(v => v.id === PORTAL_CAR)) || runs[0]! : asked;
   return {
     choice, def, onLand: landStage(def, world.land), home, world, env, conditions, unoffered, cars, base, vehicle: withTune(setUp(base), tuneOf(c)), rivalCar: setUp(base), refused,
     // (the fans' force as the air holds it: 400% asked on Earth is the stock car, and its best time)
-    key: bestKey(def.id, env.id, carKey(base, { ...c, fans: fansOf(base) }), c.setUp || !!base.home),      // a car made for its world is built for it either way
+    key: bestKey(def.id, env.id, carKey(base, { ...c, fans: fansOf(base) }) + forKey(base, span && upOf(base).setupGravity), !!span || c.setUp || !!base.home),      // a car made for its world is built for it either way
   };
 }
 
@@ -326,7 +382,7 @@ export function rallyKeyOf(c: Choice): string {
   if (!x) throw new RangeError('no rally: ' + c.rally);
   const runs = legsOf(x).map(l => resolve(c, l)), first = runs[0]!;
   const weather = runs.find(r => r.conditions.weather !== 'clear')?.conditions.weather ?? 'clear', hour = runs.find(r => r.conditions.hour !== 'day')?.conditions.hour ?? 'day';
-  return bestKey('rally:' + x.id + (x.revision ? '@' + x.revision : ''), inConditions(first.world, { weather, hour }).id, carKey(first.base, c), c.setUp || !!first.base.home);
+  return bestKey('rally:' + x.id + (x.revision ? '@' + x.revision : ''), inConditions(first.world, { weather, hour }).id, carKey(first.base, c) + forKey(first.base, x.portals && first.vehicle.setupGravity), !!x.portals || c.setUp || !!first.base.home);
 }
 
 /** What is recommended for a choice (recommend.ts): for the car that it runs, in the driver's build and set up for the
@@ -334,6 +390,9 @@ export function rallyKeyOf(c: Choice): string {
  *  the world's land, and whether that stage is laid for its world. For a rally, on the ground of its first stage, and
  *  that holds for the whole rally, whose stages are on roads of every kind. */
 export function recommendationOf(c: Choice): Recommended {
+  // on a portal track the car as built, for its own world, on all of its worlds
+  const x = EVENTS.find(y => y.id === c.rally);
+  if (x?.portals) return portalRecommendedFor(resolve({ ...c, wing: -1, ...AS_BUILT, fans: 1, drive: 1, builtFor: '' }).vehicle, worldsOf(x).flatMap(id => WORLDS.filter(w => w.id === id)));
   const r = resolve({ ...c, wing: -1, ...AS_BUILT, fans: 1, drive: 1 });
   // (a road laid for another world is driven as any other road: the recommendation for a laid road was made on its own)
   return recommendedFor(r.vehicle, r.env, r.onLand.surface, !c.rally && !!r.onLand.laying && r.def.world === r.home.id);
@@ -341,15 +400,18 @@ export function recommendationOf(c: Choice): Recommended {
 /** The choice with the recommended wing and setup. Only the menu applies it: an address means what it names. */
 export function recommendedChoice(c: Choice): Choice {
   const r = recommendationOf(c);
-  return { ...c, wing: r.wing, ...tuneOf(r.tune), antilag: r.antilag, fans: r.fans, drive: r.drive };
+  return { ...c, wing: r.wing, ...tuneOf(r.tune), antilag: r.antilag, fans: r.fans, drive: r.drive, ...(onPortals(c) ? { builtFor: r.builtFor } : {}) };
 }
+/** Whether a choice drives a portal track, where the world the car is built for is part of its setup. */
+const onPortals = (c: Choice): boolean => !!EVENTS.find(y => y.id === c.rally)?.portals;
 /** What the wing and the setup of a choice are: the recommendation, the car as built, or the driver's own. Where the
  *  recommendation is the car as built, it is the recommendation. */
 export type Preset = 'recommended' | 'built' | 'own';
 export function presetOf(c: Choice): Preset {
   const r = recommendationOf(c);
-  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k]) && c.antilag === r.antilag && c.fans === r.fans && c.drive === r.drive) return 'recommended';
-  return c.wing === KIT_BUILT && asBuilt(c) && c.antilag && c.fans === 1 && c.drive === 1 ? 'built' : 'own';
+  const portals = onPortals(c);
+  if (c.wing === r.wing && TUNE_KEYS.every(k => c[k] === r.tune[k]) && c.antilag === r.antilag && c.fans === r.fans && c.drive === r.drive && (!portals || c.builtFor === r.builtFor)) return 'recommended';
+  return c.wing === KIT_BUILT && asBuilt(c) && c.antilag && c.fans === 1 && c.drive === 1 && (!portals || !c.builtFor) ? 'built' : 'own';
 }
 
 /** "NORTH CUT · 4.9 km of gravel", and under a dome that it holds Earth's air. */

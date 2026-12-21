@@ -11,7 +11,7 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quat, Vec3 } from '../sim/util.ts';
-import { tyreMaterialOf, type Vehicle } from '../sim/vehicle.ts';
+import { tyresOf, type TyreMaterial, type Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
@@ -171,7 +171,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   // how the car is drawn on this stage, for another in its place; and the cars replaced since the last picture, which
   // are freed after the next: freed before it, the last car of its shaders would take them along, and the next picture
   // would wait while the graphics card compiled them again
-  let carLook: { skyShare: number; tyres: ReturnType<typeof tyreMaterialOf>['id'] } = { skyShare: 1, tyres: 'rubber' };
+  let carLook: { skyShare: number; tyres: TyreMaterial['id'] } = { skyShare: 1, tyres: 'rubber' };
   const replaced: { dispose(): void }[] = [];
   // the stages built ahead (prepare), which are kept while another is shown
   const ready = new Map<Stage, StageView>(), isReady = (v: StageView): boolean => [...ready.values()].includes(v);
@@ -287,7 +287,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       if (ghost) { scene.remove(ghost.group); ghost.dispose(); }
       const L = light(st, planet, env), ocean = seaOn(planet);
       white = [L.white[0], L.white[1], L.white[2]]; adaptSeen = 0; adaptAt = -1;
-      stage = ready.get(st) ?? createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyreMaterialOf(env).id;
+      stage = ready.get(st) ?? createStageView(st, world, !(env.airDensity > 0), planet.land, ocean, box); const tyres = tyresOf(vehicle, env).id;
       carLook = { skyShare: L.skyShare, tyres };
       car = createCarView(vehicle, world, L.skyShare, wet, tyres); ghost = createGhostView(vehicle, world, tyres);
       scene.add(stage.group, car.group, ghost.group);

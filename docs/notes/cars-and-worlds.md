@@ -242,7 +242,9 @@ AL of `docs/PLAN.md`, as the user chose on 2026-12-09 and 2026-12-14: rally cars
 with `home`, the world's id; `CARS` is both, in the page's order, for the choice, the menu, the chart and
 `tools/drive.ts`. Chosen without the user: a world's car is offered on its world alone, in its open air and under its
 domes, and not on a world of the driver's own based on it, nor in a rally with a stage on another world (`resolve`:
-`Run.cars`); it is built for its world's gravity, so the setup has no "Built for" row for it, and its best times are
+`Run.cars`); on a portal track, as built for its world on every world there, so only the high-gravity car runs them
+since 2026-12-21, when the car there became one car throughout: the rovers' springs would not carry them on LHS 1140 b
+(`portals.md`, One car through every portal); it is built for its world's gravity, so the setup has no "Built for" row for it, and its best times are
 kept under one key whichever way the choice is set up. A car with `bare` is built with no aero kit (`withKit` leaves
 it as it is), and the setup has no row for the kit. Each is the electric car made for its mass and its world's gravity
 (`madeFor`: `withBuild`, then `setUpFor`), its power a share of what that gives it, on its own wheels with its motors
@@ -441,7 +443,8 @@ test failed.
 
 Limits: the eight closed cars share one cabin, its windows and its dashboard (`glass.ts`: `GREENHOUSE`). The Titan
 rover's front fairings hide some of the road's sides from its cockpit. The Moon rover has no roof, so on the portal
-track rain would fall past its driver, but streaks are left out where a cabin would be; not looked at. The sound in its
+track, which it ran until 2026-12-21, rain would have fallen past its driver, but streaks are left out where a cabin
+would be; not looked at. The sound in its
 cockpit is a closed car's. Not seen on a real graphics card, nor the springs at work over a jump.
 
 ## A stage, a world and a car of the driver's own

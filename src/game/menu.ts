@@ -39,7 +39,7 @@ import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fan
 import { landStage } from '../sim/world.ts';
 import { ATLAS, CUSTOM, atlasStep, worldAbout, worldFacts } from './atlas.ts';
 import {
-  buildOf, celsius, fansIn, fansMost, planetRows, planetWhy, presetOf, rallyKeyOf, recommendationOf, recommendedChoice, resolve, rowsOf,
+  NO_OXYGEN, TOO_LIGHT, buildOf, buildsOf, celsius, fansIn, fansMost, spanOf, planetRows, planetWhy, presetOf, rallyKeyOf, recommendationOf, recommendedChoice, resolve, rowsOf,
   stepRow, trackIn, trackRows, trackWhy, tuneOf, tuneRows, tuneWhy, type Choice, type Item, type Preset, type Row, type Run,
   FIRST_CHOICE, KIT_STEPS, firstCourse, inLab, legLine, legMore, onWorld, ownCourses, rallyRuns, practises, resolveLesson, sprints, tuneRowOf,
 } from './choice.ts';
@@ -53,6 +53,7 @@ import { EVENTS, PORTAL_TRACKS, RALLIES, courseById, worldsOf, type PathStep, ty
 import { CHAPTERS, LESSONS, QUIZ_FROM, barOf, chapterOf, comparedWith, figureText, gameFigure, lessonAfter, lessonAssists, lessonOf, LOOKS, lookOf, optionText, probeName, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
 import { TRACE_STEP, type Page, type SpeedChart } from './notebook.ts';
 import { RIVALS } from './rivals.ts';
+import { PORTAL_CAR } from './recommend.ts';
 import type { Standing } from './race.ts';
 import type { Route } from './route.ts';
 import { legTimes, portalTrack } from './portals.ts';
@@ -69,7 +70,7 @@ export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'enter' | 'back';
 export type MenuAct = 'none' | 'drive' | 'resume' | 'back' | 'lesson' | 'restart' | 'replay';
 
 /** The driver's own rear wing and setup, kept while a preset is chosen, so that it can be chosen again. */
-export type OwnSetup = Pick<Choice, 'wing' | keyof Tune | 'antilag' | 'fans' | 'drive'>;
+export type OwnSetup = Pick<Choice, 'wing' | keyof Tune | 'antilag' | 'fans' | 'drive' | 'builtFor'>;
 /** The world of the driver's own: the world it is based on, and its gravity, air and temperature as the choice has them. */
 export type Custom = Pick<Choice, 'world' | 'gravity' | 'air' | 'temperature'>;
 /** The stage of a time trial, kept while a rally or the stage of the day is chosen. */
@@ -248,7 +249,7 @@ const placeOf = (r: Run): string => r.world === r.home ? the(r.home) : 'this wor
 const changed = (c: Custom): boolean => !!c.gravity || !!c.temperature || c.air !== 1 && (WORLDS.find(w => w.id === c.world) ?? EARTH).airDensity > 0;
 const customOf = (c: Choice): Custom => ({ world: c.world, gravity: c.gravity, air: c.air, temperature: c.temperature });
 const trialOf = (c: Choice): Trial => ({ stage: c.stage, land: c.land, track: c.track, reverse: c.reverse });
-const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing, antilag: c.antilag, fans: c.fans, drive: c.drive });
+const ownOf = (c: Choice): OwnSetup => ({ wing: c.wing, ride: c.ride, springs: c.springs, brakes: c.brakes, diff: c.diff, gearing: c.gearing, antilag: c.antilag, fans: c.fans, drive: c.drive, builtFor: c.builtFor });
 const keptOf = (s: Kept): Kept => ({ choice: s.choice, preset: s.preset, own: s.own, custom: s.custom, trial: s.trial });
 const rallyOf = (c: Choice): RallyDef | undefined => EVENTS.find(x => x.id === c.rally);
 const firstOf = (x: RallyDef): number => firstCourse(x);
@@ -295,8 +296,11 @@ const whereOf = (x: RallyDef): string => { const w = worldsOf(x); return w.lengt
 const kmOf = (c: Choice, x: RallyDef): number => Math.round(rallyRuns(c, x).flat().reduce((n, q) => n + q.def.km, 0) * 10) / 10;
 
 /** A car as it runs in a choice's world: in the driver's build, and set up for the gravity if the choice says so, with
- *  the motors and the battery for it (stock: the setup's own are the setup's); its aero kit as built. */
-function carHere(c: Choice, r: Run, v: Vehicle): Vehicle {
+ *  the motors and the battery for it (stock: the setup's own are the setup's); its aero kit as built. On a portal
+ *  track the one car that runs every world there, stock but for the world it is built for (`builtFor`: what the
+ *  setup's preset gives it once it is picked, forPicked). */
+function carHere(c: Choice, r: Run, v: Vehicle, builtFor = c.builtFor): Vehicle {
+  if (portalTrack(c.rally)) return resolve({ ...c, ...STOCK, car: v.id, builtFor }).vehicle;
   const built = withBuild(v, { mass: c.mass, power: c.power, grip: c.grip });
   return withSkyPanel(withKit(c.setUp ? setUpFor(withDrive(built, 1, r.env.gravity), r.env.gravity) : built, KIT_BUILT), r.env);
 }
@@ -368,7 +372,7 @@ const withChoice = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice
 /** A change to the wing or the setup: the setup is the driver's own from then on. */
 const ownSetup = (s: MenuState, c: Choice): MenuState => settle({ ...s, choice: c, preset: 'own', own: ownOf(c) });
 /** The wing and the setup of the Stock preset: the car as built. */
-const STOCK: OwnSetup = Object.freeze({ wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1 });
+const STOCK: OwnSetup = Object.freeze({ wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1, builtFor: '' });
 function withPreset(s: MenuState, p: Preset): MenuState {
   if (p === 'recommended') return settle({ ...s, preset: p });
   if (p === 'built') return settle({ ...s, preset: p, choice: { ...s.choice, ...STOCK } });
@@ -709,8 +713,8 @@ const presetName = (p: Preset, r: Run, rally = false): string => p === 'recommen
 /** The presets that the setup row steps through: your own only while there is one that is neither of the others. */
 function presets(s: MenuState): Preset[] {
   const rec = recommendedChoice(s.choice), own = s.preset === 'own' ? ownOf(s.choice) : s.own;
-  const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]) && a.antilag === b.antilag && a.fans === b.fans && a.drive === b.drive;
-  const neither = !!own && !same(own, ownOf(rec)) && !same(own, { wing: KIT_BUILT, ride: 0, springs: 0, brakes: 0, diff: 0, gearing: 0, antilag: true, fans: 1, drive: 1 });
+  const same = (a: OwnSetup, b: OwnSetup): boolean => a.wing === b.wing && TUNE_KEYS.every(k => a[k] === b[k]) && a.antilag === b.antilag && a.fans === b.fans && a.drive === b.drive && (a.builtFor === b.builtFor || !portalTrack(s.choice.rally));
+  const neither = !!own && !same(own, ownOf(rec)) && !same(own, STOCK);
   return neither ? ['recommended', 'built', 'own'] : ['recommended', 'built'];
 }
 // short, so that the card holds them under a stage's route on a wide screen (at 2560×1080 the type is larger)
@@ -780,7 +784,12 @@ const labLine = (s: MenuState): Line => line({ id: 'lab', label: 'Physics', valu
 /** The cars that run here, as built, as a row steps through them. */
 const carsHere = (c: Choice, r: Run): Choice[] => r.cars.filter(v => !r.refused.get(v.id)).map(v => ({ ...c, car: v.id, ...AS_BUILT_CAR }));
 /** Why the other cars do not run here, where only the electric cars do, in a line: for the car's row and the cars' card. */
-const onlyCar = (r: Run, rally: boolean): string => !r.refused.size ? '' : rally ? portalTrack(r.choice.rally) ? 'The other cars burn fuel, and this track leads through worlds with no air for that.' : 'The other cars burn fuel, and this rally has stages with no air for that.' : 'The other cars burn fuel, and the air here has too little oxygen for that. Under a dome they all run.';
+const onlyCar = (r: Run, rally: boolean): string => {
+  const x = portalTrack(r.choice.rally), why = new Set(r.refused.values());
+  if (x) return [why.has(NO_OXYGEN) ? 'The other cars burn fuel, and this track leads through worlds with no air for that.' : '',
+    why.has(TOO_LIGHT) ? `The rovers are made for lighter worlds: on ${the(spanOf(r.choice, x).heavy)} their springs would not carry them.` : ''].filter(Boolean).join(' ');
+  return !r.refused.size ? '' : rally ? 'The other cars burn fuel, and this rally has stages with no air for that.' : 'The other cars burn fuel, and the air here has too little oxygen for that. Under a dome they all run.';
+};
 
 /** A rally's card, on its list and on what is driven: what it is, its figures, and its stages in order with where
  *  and in what each is driven, the service between its sections among them. */
@@ -1056,20 +1065,24 @@ const builtOtherwise = (c: Choice): boolean => c.mass !== 1 || c.power !== 1 || 
 /** The cars that run here, as built: a car whose engine has no air to burn in is left out, and the card says so
  *  once (until 2026-12-14 it was a struck row with its power, which was no car's); a car made for another world is
  *  not offered (choice.ts: Run.cars). */
+/** On a portal track, the world a car is built for once it is picked: with the preset at the recommendation, that
+ *  car's; else the choice's. */
+const forPicked = (s: MenuState, v: Vehicle): string => s.preset === 'recommended' ? recommendationOf({ ...s.choice, car: v.id }).builtFor : s.choice.builtFor;
 function carLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c);
   return r.cars.filter(v => !r.refused.get(v.id)).map(v => line({
-    id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere({ ...c, ...AS_BUILT_CAR }, r, v)) / 1000)} kW`, current: v === r.base,
+    // (on a portal track the car recommended there says so: recommend.ts, PORTAL_CAR)
+    id: 'car:' + v.id, label: v.name, value: `${Math.round(powerOf(carHere({ ...c, ...AS_BUILT_CAR }, r, v, forPicked(s, v))) / 1000)} kW` + (portalTrack(c.rally) && v.id === PORTAL_CAR ? ' · recommended' : ''), current: v === r.base,
     pick: t => withChoice(t, { ...t.choice, car: v.id, ...AS_BUILT_CAR }), enter: () => leave(s, true),
   }));
 }
 function carCard(s: MenuState, l: Line): Card {
-  const c = s.choice, r = resolve(c), all = r.cars.map(v => carHere(c, r, v)), at = r.cars.findIndex(x => 'car:' + x.id === l.id);
+  const c = s.choice, r = resolve(c), all = r.cars.map(v => carHere(c, r, v, forPicked(s, v))), at = r.cars.findIndex(x => 'car:' + x.id === l.id);
   const v = all[at] ?? all[0]!, made = r.cars[at] ?? r.cars[0]!;
   const kw = (x: Vehicle): number => powerOf(x) / 1000, per = (x: Vehicle): number => kw(x) / (x.mass / 1000), most = (f: (x: Vehicle) => number): number => Math.max(...all.map(f));
   const drive = v.powertrain === 'electric' ? (v.front && v.rear ? 'Four wheels' : v.front ? 'Front wheels' : 'Rear wheels') : v.driveFront >= 1 ? 'Front wheels' : v.driveFront > 0 ? 'Four wheels' : 'Rear wheels';
   const engine = v.powertrain === 'electric' ? (v.front && v.rear ? 'A motor on each axle' : 'One motor') : v.turbo > 0 ? 'Engine with a turbo' : 'Engine, no turbo';
-  const here = made.home && portalTrack(c.rally) ? `Made for ${the(WORLDS.find(w => w.id === made.home) ?? EARTH)}, and set up for each world here.` : made.home ? `Made for ${placeOf(r)}, and driven only here.`
+  const here = portalTrack(c.rally) ? `Built for ${the(builtWorld(v))}, and driven as it is on every world here.` : made.home ? `Made for ${placeOf(r)}, and driven only here.`
     : c.setUp && v.setupGravity !== VEHICLES[0]!.setupGravity ? `Set up for the gravity here: its power is ${v.setupGravity < VEHICLES[0]!.setupGravity ? 'cut' : 'raised'} to what the tyres can use.` : '';
   return {
     // the drive, where the car's name does not already say it
@@ -1080,7 +1093,7 @@ function carCard(s: MenuState, l: Line): Card {
       // the label is set in capitals, so the unit goes with the number
       { label: 'Per tonne', value: `${Math.round(per(v))} kW`, share: per(v) / most(per) },
     ],
-    lines: [], table: [], note: [here, onlyCar(r, !!rallyOf(c))].filter(Boolean).join(' '),
+    lines: [], table: [], note: [portalTrack(c.rally) && made.id === PORTAL_CAR ? 'Recommended here: the quickest car over the whole track.' : '', here, onlyCar(r, !!rallyOf(c))].filter(Boolean).join(' '),
   };
 }
 
@@ -1092,16 +1105,32 @@ const WING_WHY = 'A splitter, a floor and a wing: more grip the faster you go, m
 const ANTILAG_WHY = 'Anti-lag on: the boost is there at once out of every corner.';
 const TUNE_LABELS: Record<keyof Tune, string> = { ride: 'Ride height', springs: 'Springs', brakes: 'Front brakes', diff: 'Differentials', gearing: 'Gearing' };
 
+/** The world whose gravity a car is set up for (one of WORLDS), or Earth. */
+const builtWorld = (v: Vehicle): Environment => WORLDS.find(w => w.gravity === v.setupGravity) ?? EARTH;
+const BUILT_FOR_NOTE = 'The car is set up for one world\'s gravity and driven as it is through every portal: its springs, brakes, gears and power suit that world. Only the worlds whose build still carries the car on the heaviest world here are offered.';
+/** On a portal track, the world the car is built for, of those whose build carries it on every world of the track, from
+ *  the least gravity to the most (choice.ts: buildsOf; since 2026-12-21, as the user asked: one car through every
+ *  world). Its card compares the car as built with the car built so. */
+function builtForLine(s: MenuState, r: Run, builds: readonly Environment[], done: () => MenuResult): Line {
+  const c = s.choice, own = r.base.setupGravity, at = builds.findIndex(w => w.gravity === r.vehicle.setupGravity);
+  return line({
+    id: 'gravity', label: 'Built for', value: sentence(the(builtWorld(r.vehicle))), group: 'Gravity', enter: done, note: BUILT_FOR_NOTE,
+    gauge: { steps: builds.length, at, built: builds.findIndex(w => w.gravity === own) },
+    step: d => { const w = builds[at + d]; return w ? ownSetup(s, { ...c, builtFor: w.gravity === own ? '' : w.id }) : null; },
+  });
+}
+
 function setupLines(s: MenuState): Line[] {
   const c = s.choice, r = resolve(c), ps = presets(s), done = () => leave(s, true);
-  const earth = Math.abs(r.env.gravity - r.base.setupGravity) < 1e-9, x = rallyOf(c), many = !!x && worldsOf(x).length > 1;
+  const earth = Math.abs(r.env.gravity - r.base.setupGravity) < 1e-9, x = rallyOf(c), many = !!x && worldsOf(x).length > 1, builds = buildsOf(c);
   const wingAt = WING_NAMES.findIndex(([, x]) => x === c.wing);
   const tune = tuneRows(c), tuneNotes = tuneWhy(c);
   const gaugeOf = (items: readonly Item[], built: number): Gauge => ({ steps: items.length, at: items.findIndex(i => i.current), built });
   return [
     line({ id: 'preset', label: 'Preset', value: presetName(s.preset, r, !!x), step: d => withPreset(s, cycle(ps, ps.indexOf(s.preset), d)), enter: done, note: PRESET_NOTES[s.preset] }),
-    // (on Earth there is no other gravity to build the car for, and no row)
-    ...(earth && !many ? [] : [line({
+    // (on Earth there is no other gravity to build the car for, and no row; on a portal track the worlds that carry the
+    // car, where there is more than one)
+    ...(x?.portals ? builds.length > 1 ? [builtForLine(s, r, builds, done)] : [] : earth && !many ? [] : [line({
       id: 'gravity', label: 'Built for', value: !c.setUp ? 'Earth' : many ? 'Each world' : sentence(placeOf(r)), group: 'Gravity', step: () => withChoice(s, { ...c, setUp: !c.setUp }), enter: done,
       note: `Set up for ${placeOf(r)}, the springs, the brakes, the gears and the power suit its gravity. As on Earth, the car is the one you drive there.`,
     })]),
@@ -1200,14 +1229,16 @@ function fansFacts(c: Choice, r: Run): Fact[] {
  *  (physics.ts) puts it, as the springs press in under the weight here. */
 const SET_UP_ROWS = ['Springs, front', 'Springs, rear', 'Dampers, front', 'Centre of mass', 'Brake torque', 'Differentials', 'Power', 'Battery', 'Mass', 'Geared for', 'Tyres made for'];
 function setUpTable(c: Choice, r: Run): Card['table'] {
-  const g = r.env.gravity, built = withBuild(r.base, buildOf(c)), surface = r.onLand.surface;
-  const cars = [withTune(withSkyPanel(withKit(withDrive(built, c.drive, built.setupGravity), c.wing), r.env), tuneOf(c)), withTune(withSkyPanel(withKit(setUpFor(withDrive(built, c.drive, g), g), c.wing), r.env), tuneOf(c))];
+  const g = r.env.gravity, built = withBuild(r.base, buildOf(c)), surface = r.onLand.surface, portal = !!portalTrack(c.rally);
+  // (on a portal track the car built for each world offered, as the track has it: choice.ts, buildsOf)
+  const cars = portal ? buildsOf(c).map(w => resolve({ ...c, builtFor: w.id }).vehicle)
+    : [withTune(withSkyPanel(withKit(withDrive(built, c.drive, built.setupGravity), c.wing), r.env), tuneOf(c)), withTune(withSkyPanel(withKit(setUpFor(withDrive(built, c.drive, g), g), c.wing), r.env), tuneOf(c))];
   const figures = cars.map(v => carFigures(v, r.env, surface));
   return [
-    { cells: ['', 'As on Earth', `For ${placeOf(r)}`], mark: false, head: true },
+    { cells: ['', ...portal ? cars.map(v => `For ${the(builtWorld(v))}`) : ['As on Earth', `For ${placeOf(r)}`]], mark: false, head: true },
     ...SET_UP_ROWS.flatMap(label => {
-      const [a, b] = figures.map(fs => fs.find(f => f.label === label));
-      return a && b ? [{ cells: [label, valueText(a), valueText(b)], mark: false }] : [];
+      const each = figures.map(fs => fs.find(f => f.label === label));
+      return each.every(f => f) ? [{ cells: [label, ...each.map(f => valueText(f!))], mark: false }] : [];
     }),
   ];
 }
@@ -1241,12 +1272,14 @@ function setupCard(s: MenuState, l: Line): Card {
   const k = l.id === 'wing' ? 'wing' : l.id.startsWith('tune:') ? l.id.slice(5) as keyof Tune : null;
   // the preset's row: what is recommended here, each with its reason; each setting's row: what is recommended for it,
   // with its reason while the preset is the recommendation
-  if (l.id === 'preset') return { ...card, title: `Recommended for ${placeOf(r)}`, lines: ([...(r.base.bare ? [] : ['wing'] as const), ...TUNE_KEYS, ...(rec.why.drive ? ['drive'] as const : []), ...(r.base.fan ? ['fans'] as const : [])] as const).map(q => rec.why[q] ?? '') };
+  // (on a portal track for the track, and first the world it is built for, where there is more than one to choose)
+  const x = portalTrack(c.rally), built = x && rec.why.builtFor && buildsOf(c).length > 1 ? [rec.why.builtFor] : [];
+  if (l.id === 'preset') return { ...card, title: `Recommended for ${x ? x.name : placeOf(r)}`, lines: [...built, ...([...(r.base.bare ? [] : ['wing'] as const), ...TUNE_KEYS, ...(rec.why.drive ? ['drive'] as const : []), ...(r.base.fan ? ['fans'] as const : [])] as const).map(q => rec.why[q] ?? '')] };
   if (l.id === 'motors') return { ...card, facts: [...motorsFacts(r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: rec.drive === 1 ? 'Stock' : motorsName(resolve({ ...c, drive: rec.drive }).vehicle) }])], lines: s.preset === 'recommended' && rec.why.drive ? [rec.why.drive] : [] };
   if (l.id === 'fans') return { ...card, facts: [...fansFacts(c, r), ...(s.preset === 'recommended' ? [] : [{ label: 'Recommended', value: fansName(rec.fans) }])], lines: s.preset === 'recommended' && rec.why.fans ? [rec.why.fans] : [] };
   if (k && s.preset === 'recommended') return { ...card, lines: [rec.why[k]] };
   if (k) return { ...card, facts: [{ label: 'Recommended', value: k === 'wing' ? WING_NAMES.find(([, x]) => x === rec.wing)?.[0] ?? `${Math.round(rec.wing * 100)}%` : recName(k) }] };
-  if (l.id === 'gravity' && !l.off) return { ...card, table: setUpTable(c, r) };
+  if (l.id === 'gravity' && !l.off) return { ...card, table: setUpTable(c, r), ...(built.length ? s.preset === 'recommended' ? { lines: built } : { facts: [{ label: 'Recommended', value: sentence(the(builtWorld(resolve({ ...c, builtFor: rec.builtFor }).vehicle))) }] } : {}) };
   if (l.id === 'antilag') return s.preset === 'recommended' ? { ...card, lines: [ANTILAG_WHY] } : { ...card, facts: [{ label: 'Recommended', value: rec.antilag ? 'On' : 'Off' }] };
   if (l.id === 'done') return { ...card, title: 'Setup', sub: `${r.base.name} on ${placeOf(r)}` };
   return card;

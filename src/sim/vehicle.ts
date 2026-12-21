@@ -164,6 +164,9 @@ interface Body {
    *  surface's road they grip as that surface's own tyre does, less a tenth (OTHER_SURFACE), and their compound
    *  grips by its own heat window (physics.ts: tyreOn). A rally fits one set for each loop (src/game/rally.ts). */
   fitted?: Surface;
+  /** What its tyres are made of, where that is not the world's own (tyreMaterialOf): a car on a portal track keeps one
+   *  kind through every world, the kind its coldest needs (src/game/choice.ts: resolve). */
+  shod?: TyreMaterial['id'];
   // ---- for the reference speeds ----
   /** The power, in W, and the top speed, in m/s, that the reference speeds count on, and the share of the tyres'
    *  pace grip that they count on under power: less for a car that drives one axle. */
@@ -395,6 +398,8 @@ export function tyreMaterialOf(env: { temperature: number; hours?: { low: number
   const coldest = Math.min(env.temperature, env.hours?.low ?? Infinity, env.hours?.night ?? Infinity);
   return coldest >= 208 + RUBBER_MARGIN ? TYRE_MATERIALS.rubber : coldest >= 168 + RUBBER_MARGIN ? TYRE_MATERIALS['cold-rubber'] : TYRE_MATERIALS.spring;
 }
+/** The tyres a car runs on in a world: what it is shod with (Vehicle.shod), else the world's own. */
+export const tyresOf = (vehicle: Pick<Vehicle, 'shod'>, env: Parameters<typeof tyreMaterialOf>[0]): TyreMaterial => vehicle.shod ? TYRE_MATERIALS[vehicle.shod] : tyreMaterialOf(env);
 export const TYRE_WEAR: TyreWear = { life: WEAR_LIFE, lost: { tarmac: 0.05, gravel: 0.15, snow: 0.25 } };
 
 /** The tyres' treads: about 4 kg of rubber that the heat of the tread reaches in a stage, at 1.9 kJ/(kg K) (rubber's
@@ -1064,6 +1069,20 @@ function forLoad(vehicle: Vehicle, r: number) {
  *  lower gravity, where every speed is smaller by the square root of the gravity ratio, the brakes and the motors
  *  turn in proportion to the gravity less energy into heat, in the same parts: they run cooler. For the gravity the
  *  vehicle is set up for already, it is the vehicle itself. */
+/** Whether a vehicle rests off its bump stops under `gravity`, m/s², with its fans pressing as they can in air of `rho`
+ *  kg/m³, on the setup of every surface: its springs, as long as the setup made them for the gravity it is set up for
+ *  (setUpFor), are pressed in by the weight in proportion to it (physics.ts: makeCar, the springs' rest), and from where
+ *  they rest under its own gravity they have `bump` to go to the stops. Past that the car stands on its stops, and every
+ *  bump and landing strikes its body on the ground: built for Mars and driven on LHS 1140 b, under 4.9 times the gravity
+ *  it is built for, the electric car was wrecked there in every run, and the rovers made for the Moon and for Titan on
+ *  Earth (docs/notes/portals.md, One car through every portal). A portal track offers only the builds that carry its car
+ *  on all of its worlds (src/game/choice.ts: resolve). */
+export function carries(vehicle: Vehicle, gravity: number, rho: number): boolean {
+  const L = vehicle.a + vehicle.b, fan = vehicle.fan;
+  const built = vehicle.mass * vehicle.setupGravity + (fan ? fan.force : 0), more = (vehicle.mass * gravity + (fan ? fanPress(fan, rho) : 0)) / built - 1;
+  return Object.values(vehicle.setups).every(su => more * built * (vehicle.b / L) / 2 / su.kf <= su.bump && more * built * (vehicle.a / L) / 2 / su.kr <= su.bump);
+}
+
 export function setUpFor<V extends Vehicle>(vehicle: V, gravity: number): V {
   if (gravity === vehicle.setupGravity) return vehicle;
   if (!(gravity > 0)) throw new RangeError(`no car can be set up for a gravity of ${gravity} m/s²`);

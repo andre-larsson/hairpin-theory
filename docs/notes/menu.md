@@ -762,6 +762,11 @@ The gravity's card (the Built for row) takes its figures from the same place sin
 differentials and tyres to three digits where they had two (the fan car's differentials "1270 N·m" where they were
 "1300"), its power to three ("14.8 kW"
 where it said "15 kW"), and its front brakes' torque is the brake torque of both axles, which moves by the same share.
+On a portal track (since 2026-12-21) the row names the world the car is built for, of those whose build carries it on
+every world there (Earth and LHS 1140 b), ← → step between them, and its card has a column for the car built for each;
+a car made for one world has no row. The preset's card is titled for the track and gives first why the car is built as
+it is. The cars' list says "recommended" beside the fan car there, and its card why (`portals.md`, One car through every
+portal).
 
 The layout: a column of 23rem between the rows and the card, the picture between it and the card (at 1280×720 the
 panel covers the middle of the car behind the menu). Where the four do not fit side by side, about 79rem (narrower than

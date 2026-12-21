@@ -12,7 +12,7 @@ import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyreMaterialOf, wingSlope, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyresOf, wingSlope, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -314,8 +314,8 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     panel: sp.powertrain === 'electric' && sp.skyPanel ? [sp.skyPanel.front, sp.skyPanel.rear] : [0, 0], panelIn: skyIn(env),
     charge: sp.powertrain === 'electric' && sp.battery ? sp.battery.start * sp.battery.capacity : 0,
     packTemp: sp.powertrain === 'electric' && sp.battery?.heat ? packStart(sp.battery.heat, env.temperature) : env.temperature,
-    tyreWindow: tyreMaterialOf(env).warms ? sp.tyreHeat?.window[sp.fitted ?? st.def.surface] : undefined, tyreBase: env.temperature,
-    wearLost: sp.wear ? sp.wear.lost[sp.fitted ?? st.def.surface] : 0, wearLife: sp.wear ? sp.wear.life * tyreMaterialOf(env).life : Infinity,
+    tyreWindow: tyresOf(sp, env).warms ? sp.tyreHeat?.window[sp.fitted ?? st.def.surface] : undefined, tyreBase: env.temperature,
+    wearLost: sp.wear ? sp.wear.lost[sp.fitted ?? st.def.surface] : 0, wearLife: sp.wear ? sp.wear.life * tyresOf(sp, env).life : Infinity,
     events: [], broken: new Set(),
   };
   for (let i = 0; i < 4; i++) {
@@ -576,11 +576,11 @@ export const PORTAL_EDGE = 1;
  *  that has a place or a direction is turned from the ground and the road's direction here to those there: it comes out
  *  as far past the line, as far to the side (but on the road), as high over the ground, at the same speed, slide, lean
  *  and spin. Its brakes', motors' and pack's heat come through with it, and its tyres' where both worlds' tyres are of one
- *  material (vehicle.ts: tyreMaterialOf); else it has the new world's tyres, at that world's temperature, worn as the old
+ *  material (vehicle.ts: tyresOf); else it has the new world's tyres, at that world's temperature, worn as the old
  *  were. What lay under and in front of its tyres stays behind. */
 export function throughPortal(from: Car, to: Car, out: number, into: number): void {
   carryCar(from, to, { parts: true, heat: false });
-  const sameTyres = tyreMaterialOf(from.env).id === tyreMaterialOf(to.env).id;
+  const sameTyres = tyresOf(from.spec, from.env).id === tyresOf(to.spec, to.env).id;
   from.wheel.forEach((w, i) => { to.wheel[i]!.brakeTemp = w.brakeTemp; if (sameTyres) to.wheel[i]!.tyreTemp = w.tyreTemp; });
   to.motorTemp = [...from.motorTemp]; to.packTemp = from.packTemp;
   const s = into + (from.s - out), room = Math.max(0, roadAt(to.st, s).hw - PORTAL_EDGE), d = clamp(from.d, -room, room);

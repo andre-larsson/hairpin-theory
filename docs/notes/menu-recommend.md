@@ -463,3 +463,16 @@ and the two lines' shares; and the autopilot under the Moon's dome on BASALT YAR
 force recommended, with no reset. Eight errors put in on purpose (always Stock, a car not set up, the run's air
 ignored, a step past what the air allows, the kit's line at Stock, the Stock share, the weight without the kit, the
 recommendation as it was) each made a test fail.
+
+## On a portal track (2026-12-21)
+
+Since the car became one car with one setup through every world of a portal track (`portals.md`, One car through every
+portal), its setup has one more setting there, Built for: the world whose gravity the car is set up for, of those whose
+build carries it on the track's heaviest (on both tracks Earth and LHS 1140 b). The recommendation there is not this
+note's formula, which reads one world's gravity and air: `portalRecommendedFor` in `recommend.ts` gives the car as it
+is built, for its own world, with every setting at its stock, and the preset's card is titled for the track and says
+first what the build is for. Measured with `tools/portals.ts` over both tracks with both drivers, by this note's method
+(quicker for both, no more resets, every run finished): built for LHS 1140 b neither the electric car nor the fan car
+gained, and no step of any other setting gained on WORLD LINE; on WORLD HOPS the fan force at 200% and more did, by
+0.3% and 4.1%, and on WORLD LINE it had the keys driver put back nine times as often. The tables are in `portals.md`.
+The car recommended there, the fan car, is marked in the cars' list (`PORTAL_CAR`).

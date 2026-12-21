@@ -88,7 +88,9 @@ test('a rally whose stages changed keeps its best time under its revision, so a 
   const key = (id: string, car = 'electric'): string => rallyKeyOf({ ...FIRST_CHOICE, rally: id, car });
   // as the keys were before 2026-12-17: the rally's id alone
   assert.equal(key('under-glass', 'rally-car'), 'rally:under-glass/moon/rally-car/own');
-  for (const id of ['snow-and-ice', 'five-worlds', 'world-line']) assert.match(key(id), new RegExp(`^rally:${id}@2/`), id);
+  for (const id of ['snow-and-ice', 'five-worlds']) assert.match(key(id), new RegExp(`^rally:${id}@2/`), id);
+  // the portal tracks, raised on 2026-12-21, when their car became one car through every world
+  assert.match(key('world-line'), /^rally:world-line@3\//); assert.match(key('world-hops'), /^rally:world-hops@2\//);
   assert.match(key('round-the-clock', 'rally-car'), /^rally:round-the-clock\//, 'a new rally needs none');
   assert.ok(EVENTS.every(x => !x.revision || x.revision >= 2));
 });

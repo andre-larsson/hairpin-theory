@@ -38,9 +38,11 @@ export interface Recommended {
   /** An electric car's motors and battery (choice.ts: Choice.drive): as built for the gravity, 1, or twice as strong
    *  where the air ends its speed and it can use them (driveOf). */
   drive: number;
+  /** On a portal track, the world the car is built for (choice.ts: Choice.builtFor): '', the car as it is built. */
+  builtFor: string;
   /** Why, for each: one line; for the fans' force, only for a car with fans; for the motors and battery, only for an
    *  electric car. */
-  why: Record<'wing' | keyof Tune, string> & { fans?: string; drive?: string };
+  why: Record<'wing' | keyof Tune, string> & { fans?: string; drive?: string; builtFor?: string };
 }
 
 /** What the recommendation goes by, for a car in an air, with its aero kit as built.
@@ -117,7 +119,7 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
   const wing = `Aero kit at Medium, as built: ${kit}` + (!vehicle.fan ? '.' : !(env.airDensity > 0) ? ', nor do its fans.' : `; its fans press with ${pc(fans * fansAt)} at any speed.`);
   const elsewhere = `The car is built for ${n3(vehicle.setupGravity)} m/s², not the ${n3(g)} here: set that first.`;
   return {
-    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: fansAt, drive,
+    wing: KIT_BUILT, tune: { ...AS_BUILT }, antilag: true, fans: fansAt, drive, builtFor: '',
     why: {
       wing,
       ...(vehicle.powertrain !== 'electric' || !vehicle.battery ? {} : { drive: driveWhy(driven as ElectricVehicle, g, drive) }),
@@ -136,6 +138,51 @@ export function recommendedFor(vehicle: Vehicle, env: Environment, _surface: Sur
 }
 
 const kmh = (ms: number): number => Math.round(ms * 3.6);
+
+/** The car recommended on a portal track (since 2026-12-21, as the user asked: "the recommended being the best
+ *  setup/car with the best tradeoffs"): the fan car, the quickest of the three that run them, over both tracks with
+ *  both of the tests' drivers, as built (tools/portals.ts, nine runs of each, the median): on WORLD LINE 546 s with the
+ *  autopilot where the electric car takes 680 and the high-gravity car 675, and 978 s with keys where they take 1033 and
+ *  1043; on WORLD HOPS 177 s and 203 s where 220 and 218, and 253 and 281. What it gives for that: on WORLD LINE the
+ *  driver with keys was put back 649 times in its nine runs, the electric car 235, and one of its runs did not finish
+ *  in an hour (docs/notes/portals.md, One car through every portal). */
+export const PORTAL_CAR = 'fan';
+
+/** What is recommended for `vehicle` (the car as built, with no kit) on a portal track through `worlds`: the car as it
+ *  is built, for its own world, and as built in every setting (since 2026-12-21, when the car became one car through
+ *  every world). Driven over both tracks, both drivers, three runs of each (nine as built and built for LHS 1140 b;
+ *  tools/portals.ts): built for LHS 1140 b, the electric car and the fan car were put back more often by the driver
+ *  with keys on both tracks (on WORLD LINE 1123 times against 235 in nine runs, and 892 against 649), for the same time
+ *  and 3% less with the autopilot; built for a world lighter than Earth they rest on their bump stops on LHS 1140 b
+ *  (vehicle.ts: carries), and are not offered. No other step of any setting was quicker for both drivers with no more
+ *  resets on WORLD LINE; on WORLD HOPS only the fan car's fans at 200% or more, by 0.3% and 4%, with which on WORLD
+ *  LINE the driver with keys was put back nine times as often. Each why says what the setting does on the track's
+ *  worlds. */
+export function portalRecommendedFor(vehicle: Vehicle, worlds: readonly Environment[]): Recommended {
+  const own = { ...worlds[0]!, gravity: vehicle.setupGravity }, base = recommendedFor(vehicle, own, 'gravel');
+  const named = (g: number): string => { const w = worlds.find(x => x.gravity === g); return w ? w.id === 'moon' ? 'the Moon' : w.name : `${n3(g)} m/s²`; };
+  // the kit: how hard it presses the car down flat out, as a share of its weight, in the thickest air of the track
+  const aired = worlds.filter(w => w.airDensity > 0), thick = aired.reduce((a, w) => w.airDensity > a.airDensity ? w : a, aired[0] ?? worlds[0]!);
+  const grip = aired.length ? basisOf(vehicle, thick).grip : 0, airless = worlds.filter(w => !(w.airDensity > 0)).map(w => named(w.gravity));
+  const and = (xs: readonly string[]): string => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '';
+  const wing = `Aero kit at Medium, as built: flat out on ${named(thick.gravity)} it presses the car down with ${pc(grip)} of its weight` + (airless.length ? `; on ${and(airless)}, with no air, it does nothing.` : '.');
+  const press = (w: Environment): number => vehicle.fan ? fanPress(vehicle.fan, w.airDensity) / vehicle.fan.force : 0;
+  const full = worlds.filter(w => press(w) > 0.99).map(w => named(w.gravity)), some = worlds.filter(w => press(w) > 0 && press(w) <= 0.99).map(w => named(w.gravity));
+  const fans = `Stock fan force: its fans press with all of it in the air of ${and(full)}` + (some.length ? `, a little on ${and(some)}` : '') + (airless.length ? `, and none on ${and(airless)}.` : '.');
+  const builtFor = `Built for ${named(vehicle.setupGravity)}, as it is built: its springs, brakes and power suit ${named(vehicle.setupGravity)}, and are stiffer and stronger than the lighter worlds here need.`;
+  const e = vehicle.powertrain === 'electric' && vehicle.battery ? vehicle : null;
+  return {
+    ...base, builtFor: '',
+    why: {
+      ...base.why, wing, builtFor, gearing: `Stock gearing: the last gear runs out at ${kmh(limitSpeed(vehicle))} km/h.`,
+      ...(vehicle.fan ? { fans } : {}),
+      ...(e ? { drive: `Stock motors and battery, ${n3(motorsOf(e) / 1000)} kW and ${n3(e.battery!.capacity / 3.6e6)} kWh, sized for ${named(vehicle.setupGravity)}: on the lighter worlds that is more power than the tyres can use.` } : {}),
+    },
+    // (as built, whatever the air of the first world would ask)
+    fans: 1, drive: 1,
+  };
+}
+const motorsOf = (v: ElectricVehicle): number => (v.front?.power ?? 0) + (v.rear?.power ?? 0);
 
 /** Why the motors and battery recommended, `drive` times the stock ones: what they are, and for how long the pack feeds
  *  the motors flat out; or what the stronger ones are for. */

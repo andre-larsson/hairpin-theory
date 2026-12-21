@@ -37,6 +37,8 @@
 //   ?lab=damage.heat  for testing, parts of the physics switched off (src/game/lab.ts): damage, heat, air, lag; no
 //                   best time is kept
 //   ?setup=earth    on another world, the car is as it is on Earth: its springs, its engine, its brakes
+//   ?for=lhs1140b   on a portal track, the world the car is set up for, and driven as it is on every world there (with
+//                   none, as built); one whose build would not carry it on the heaviest world is as none
 //   ?wing=0.6       the car's aero kit at that setting, its wing's: 0 flat, 1 steepest; ?wing=off none; with no ?wing
 //                   as built, 0.5 (src/sim/vehicle.ts: withKit)
 //   ?weather=rain   rain or fog, on Earth's open courses, or dust, a storm of it on the open courses of Mars;

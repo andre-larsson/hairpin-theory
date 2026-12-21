@@ -20,8 +20,10 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
   WORLD LINE's hub).
 - A stage of a portal track is named for its course and its share: `crater-rim-portal-35` (`resolve` in `choice.ts`).
   Until 2026-12-20 it was `crater-rim-portal`, the same on both tracks, and the menu keeps a stage's route by its id.
-- The cars: the electric, the fan car, and those made for one world (the three rovers and the high-gravity car), which
-  elsewhere are offered on their own world alone. Each is set up for each world's gravity, as in a rally.
+- The cars: the electric car, the fan car and the high-gravity car, the one made for LHS 1140 b. Since 2026-12-21 one
+  car with one setup runs every world of the track, built for one of them (One car through every portal, below); the
+  rovers made for the Moon, Mars and Titan no longer run them, as on LHS 1140 b their springs would not carry them. Until
+  then the car was set up for each world's gravity as it came through a portal, as in a rally, and the rovers ran too.
 
 ## Through a portal
 
@@ -30,8 +32,10 @@ runs it; a best time for the whole with a time on each world; no ghost and no re
 - `throughPortal` (`physics.ts`) is `carryCar` and then a turn: what has a place or a direction goes from the frame of the
   ground and the road under the car to the same frame on the other side. The car keeps its speed, slide, lean, spin,
   height over the ground and place across the road (no nearer the edge than 1 m); its damage, treads and charge; the
-  heat of its brakes, motors and pack. Its tyres are the new world's: their heat stays where both worlds' tyres are of one
-  material, else they start at that world's temperature.
+  heat of its brakes, motors, pack and tyres. It is the same car on both sides (since 2026-12-21): its springs, motors,
+  pack and mass, and its tyres, which are of the material that the track's coldest world needs (`Vehicle.shod`).
+  Until then it was set up for the new world, and its tyres were the new world's, at that world's temperature where
+  their material was another.
 - Past the portal's posts a car has missed it: 10 s, as off the road, and it stands on the road on the other side.
 - **The speed.** At Earth's speed a car never makes the Moon's first corner: its brakes have a sixth of the grip there. So
   `planLegs` works back from the last stage what each road lets a car come in with, and the pace (and the autopilot)
@@ -345,7 +349,9 @@ The air:
 - **The pressure on the car changes at once**, by up to 1.5 bar. A tyre pumped for Earth has some 1 bar more in vacuum,
   and a driver with no suit or sealed cabin does not live through the step onto the Moon.
 
-The car changes on the way through: the game's choice, as a rally sets the car up for each world (`choice.ts`, `upOf`).
+The car changed on the way through, until later that day: the game's choice, as a rally sets the car up for each world
+(`choice.ts`, `upOf`). As the user asked then, it is now one car with one setup throughout (One car through every
+portal), and these four no longer hold:
 
 - **It is built again at each gate.** Its springs, dampers, brakes, gearing and motors' power change as it passes. The
   electric car's motors give 220 kW on Earth and 15 kW on the Moon, 11 kW on Titan and 562 kW on LHS 1140 b.
@@ -362,6 +368,97 @@ What the game has right: the brakes', motors' and pack's heat go through with th
 
 Small things: the gate shows a picture taken 1200 m into the next stage, not the view through it. The gravel and snow
 under the tyres and the dust behind the car would come through; in the game they stay behind.
+
+## One car through every portal (2026-12-21)
+
+The user: "I dont think the car should change in the portal levels, between portals. instead, it should be the same car
+with the exact same setup throughout, with the recommended being the best setup/car with the best tradeoffs". Asked
+which gravity that car is built for, the user chose that the driver picks one of the track's worlds.
+
+- **The car** (`choice.ts`: `resolve`, `spanOf`): every stage of a portal track runs one vehicle. It is set up for the
+  gravity of the world `Choice.builtFor` names (`?for=lhs1140b`; none: as it is built), with its motors and pack sized
+  for it (`withDrive`), its fans' force held to the thickest air of the track's worlds (Titan's), the panel that faces
+  the sky made for the thinnest (the Moon's vacuum), and its tyres of the material the coldest needs
+  (`Vehicle.shod`: woven springs, for the Moon's night and Titan; `tyresOf` in `vehicle.ts`, read by `makeCar`,
+  `throughPortal` and the view). A spring tyre has no heat window and wears a tenth as fast, and grips as rubber does.
+  A car made for one world is as it is made. The co-driver's speed and the pace go by that car on each world.
+- **The builds offered.** Built for a light world, a car rests on its bump stops on a heavy one: its springs, made for
+  its own weight, are pressed in by the weight there in proportion, and from where they rest at home they have `bump` to
+  go (`vehicle.ts`: `carries`). The electric car and the fan car reach their stops at rest past 2.19 times the gravity
+  they are built for on snow's setup, 2.27 on gravel's and 2.42 on tarmac's; the rovers past 2.77, 2.88 and 3.98. LHS
+  1140 b is 1.87 times Earth's gravity and 4.9 times Mars's. So the setup's Built for row offers the track's worlds
+  whose build carries the car on its heaviest (`buildsOf`), on both tracks Earth and LHS 1140 b, by their gravity; a
+  build that would not (an address's `?for=mars`) is the car as built; the rovers are refused (`TOO_LIGHT`: the cars'
+  card says why). The row's card has the car built for each world offered, side by side (`setUpTable`).
+- **The best times**: both tracks' revisions were raised (`rally.ts`; WORLD LINE's to 3, WORLD HOPS's to 2), and a
+  car built for another world than its own is keyed so: `+for-lhs1140b`.
+
+### What was measured
+
+`node tools/portals.ts` (kept, since this day) drives a portal track whole as the page does, for each car, each world
+it is built for and each setting, with the tests' two drivers, the autopilot at 0.9 and the keys driver at 0.85 with
+the aids on, a ten-thousandth apart for the noise, on every core; each driver puts a stuck car back after 4 s. An hour
+of the clock at most.
+
+- **Every build, three runs each.** Built for the Moon, Mars or Titan, the electric car and the fan car did not finish
+  in any run: they came through Earth (2.6 times the Mars build's gravity) and were wrecked on LHS 1140 b, put back some
+  300 to 900 times. The rovers made for the Moon and Titan were wrecked on Earth already, the Mars rover on LHS 1140 b.
+- **The builds that carry, nine runs each**, the median, s, and the keys driver's resets in all nine (and runs that did
+  not finish in an hour):
+
+  | car, built for | WORLD LINE: autopilot | keys | WORLD HOPS: autopilot | keys |
+  | --- | --- | --- | --- | --- |
+  | electric, Earth (as built) | 679.5 | 1032.5, 235 | 220.2 | 253.0, 10 |
+  | electric, LHS 1140 b | 678.1 | 928.1, 1123 (2) | 219.4 | 286.4, 16 |
+  | fan car, Earth (as built) | 545.7 | 978.2, 649 (1) | 177.2 | 203.4, 3 |
+  | fan car, LHS 1140 b | 529.3 | 1128.9, 892 (1) | 171.3 | 205.8, 10 |
+  | high-gravity car (as made) | 674.8 | 1042.8, 1436 (3) | 218.3 | 280.9, 16 |
+
+  The autopilot drives the one car as fast as it drove a car set up for each world (WORLD LINE's electric car 686 s
+  then, 680 now; WORLD HOPS's 220.3, 220.2): its pace knows the car on each world. The keys driver does not: on WORLD
+  LINE it was put back three to five times a run on the Moon, Mars and Titan, where the car is stiff and has far more
+  power and brake than the tyres can use, and the damage that gathers with no service between worlds wrecks the car
+  by LHS 1140 b, the last, where the runs that did not finish stood, put back every 4 s on the climb. With a car set up
+  for each world the fan car went through with no reset (Which car is quickest, above). On WORLD HOPS one or two a run.
+- **Each other step of each setting**, on the car as built, three runs each (`--sweep`, 744 runs): with the method of
+  the setup's recommendation (`menu-recommend.md`: quicker for both drivers, no more resets, every run finished), no
+  step of any setting gained on WORLD LINE; on WORLD HOPS only the fan car's fan force at 200% and more, by 0.3% and
+  4.1% with one reset in three runs against three, with which on WORLD LINE the keys driver was put back 687 times
+  where 78. With the kit at Off the electric car was 2.9% slower with the autopilot on both tracks; with its motors
+  and battery at a quarter no run finished: they could not take it up ICE COAST's climb some 480 m in on LHS 1140 b,
+  with 17.5 kWh of its 20 left.
+- **So the recommendation** (`recommend.ts`: `portalRecommendedFor`) is the car as built, every setting at its stock,
+  on both tracks; its reasons say what each does on the track's worlds. **The car recommended** (`PORTAL_CAR`) is the
+  fan car, the quickest on both tracks with both drivers, at the cost of more resets with keys on WORLD LINE than the
+  electric car: the cars' list says "recommended" beside it, its card why, and a choice whose car does not run there (as
+  the first choice's) has the fan car.
+- **The co-driver** now calls a speed at a second portal for the fan car on WORLD HOPS, from Titan onto Mars, 90 km/h:
+  built for Earth, its fans press it on Titan, in the thick air and under a seventh of the gravity, with far more than
+  its weight, and its pace there comes to the portal faster than Mars's road allows.
+- **A test's car set down level** (`place` in `test/portals.test.ts`) on the climb to WORLD HOPS's portal on LHS 1140 b
+  came to it pitching at 1.6 rad/s, its front springs pressed in 39 cm, and went on turning under the Moon's gravity
+  to 52° from upright: the test that a car at rest on its springs is not thrown now puts it at rest by the ground
+  (`placeCar`), and it is not.
+
+Tests (`test/portals.test.ts`): one vehicle on every stage of both tracks for each car and build asked, Mars's as built,
+the high-gravity car's as made, springs for tyres and the panel; the builds offered; the cars that run and why the
+rovers do not; through a portal the same car, its charge and its tyres' heat; `carries` against the law written out
+again for every electric car built for each world's gravity, and driven: built for Mars, LHS 1140 b's part of WORLD
+HOPS put it back 7 times and damaged it to 0.73, as built once and 0.04; the key and the address; the calls. In
+`test/menu.test.ts` the portal hub's car, the cars' list and card, the Built for row's two worlds and its steps, and
+the recommendation's card. With `carries` always true, the build kept as asked where it does not carry, the rovers
+offered, or the tyres the world's, a test failed.
+
+Seen in headless Chrome on the graphics card (an RTX 4090): at 1280×720 WORLD LINE's cars, the fan car "recommended"
+and its card with why the others do not run, and its setup on the Built for row, at Earth, its card with the car built
+for Earth and for LHS 1140 b side by side under the recommendation's reason; at 390×844 the row stepped to LHS 1140 b,
+"Your own" at 1814 kg. The smoke passes, through the first portal of each track. The panel that faces the sky is on the
+car on Earth too, as it is one car. Not seen: a run with keys or a gamepad through the portals in one car, and the
+fan car's call onto Mars on WORLD HOPS in the page.
+
+Not decided by the user: whether the rovers should run the portal tracks some other way; whether a build between the
+worlds (a gravity of the driver's own) should be offered; whether the keys driver's resets on WORLD LINE with one car
+call for service between worlds, or a gentler track.
 
 ## Not done
 

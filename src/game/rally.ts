@@ -37,8 +37,10 @@ export interface RallyDef {
   /** The stages are driven as one run, through a portal from each to the next (portals.ts): no tyres to choose, no
    *  service and no rivals. */
   portals?: boolean;
-  /** Raised each time its stages change, so that a best time over the old stages is not shown as one over the new
-   *  (choice.ts: rallyKeyOf); none for the first. The id stays, so that an address that names it still does. */
+  /** Raised each time its stages change, or the car that runs them, so that a best time over the old is not shown as
+   *  one over the new (choice.ts: rallyKeyOf); none for the first. The id stays, so that an address that names it still
+   *  does. The portal tracks' were raised on 2026-12-21, when their car became one car through every world (until then
+   *  it was set up for each world as it came through a portal). */
   revision?: number;
 }
 
@@ -79,7 +81,7 @@ export const RALLIES: readonly RallyDef[] = [
  *  also sets where its portal stands: at the end of a straight, so that a car has the room to slow down for the Moon
  *  once the sign says so (docs/notes/portals.md). On WORLD HOPS each takes well under a minute. */
 export const PORTAL_TRACKS: readonly RallyDef[] = [
-  { id: 'world-line', name: 'WORLD LINE', revision: 2, about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
+  { id: 'world-line', name: 'WORLD LINE', revision: 3, about: 'One run through five worlds, from each to the next through a portal, at speed. The gravity, the air and the grip change as you pass.', portals: true, service: 0, loops: [[
     { course: 'north-cut', world: 'earth', share: 0.52 }, { course: 'crater-rim', world: 'moon', share: 0.35 }, { course: 'nanedi-canyon', world: 'mars', share: 0.38 },
     { course: 'dune-corridor', world: 'titan', share: 0.3 }, { course: 'ice-coast', world: 'lhs1140b', share: 0.54 },
   ]] },
@@ -88,7 +90,7 @@ export const PORTAL_TRACKS: readonly RallyDef[] = [
   // one that WORLD LINE has not (from twice Earth's gravity onto the Moon). Earth's part is RIDGE ROAD's tarmac, which
   // WORLD LINE does not drive. A share's finish goes to the nearest straight: on the road the parts are 0.97, 1.07,
   // 0.60, 0.50 and 0.52 km (docs/notes/portals.md: WORLD HOPS)
-  { id: 'world-hops', name: 'WORLD HOPS', about: 'Five worlds in under four minutes, a portal every forty seconds or so: from twice Earth\'s gravity straight onto the Moon.', portals: true, service: 0, loops: [[
+  { id: 'world-hops', name: 'WORLD HOPS', revision: 2, about: 'Five worlds in under four minutes, a portal every forty seconds or so: from twice Earth\'s gravity straight onto the Moon.', portals: true, service: 0, loops: [[
     { course: 'ridge-road', world: 'earth', share: 0.14 }, { course: 'ice-coast', world: 'lhs1140b', share: 0.2 }, { course: 'crater-rim', world: 'moon', share: 0.12 },
     { course: 'dune-corridor', world: 'titan', share: 0.11 }, { course: 'nanedi-canyon', world: 'mars', share: 0.1 },
   ]] },

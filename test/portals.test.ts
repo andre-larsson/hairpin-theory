@@ -4,19 +4,20 @@
 // finish.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST_CHOICE, choiceOf, paramsOf, rallyKeyOf, rallyRuns, resolve } from '../src/game/choice.ts';
+import { FIRST_CHOICE, NO_OXYGEN, TOO_LIGHT, buildsOf, choiceOf, paramsOf, rallyKeyOf, rallyRuns, resolve } from '../src/game/choice.ts';
 import { REACT, SIGN_FROM, buildTrack, goThrough, legRace, legTimes, planLegs, portalAhead, portalTrack } from '../src/game/portals.ts';
 import { PENALTY, passSplits, portalSpeed, raceStep, type Race } from '../src/game/race.ts';
 import { EVENTS, PORTAL_TRACKS, RALLIES } from '../src/game/rally.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { buildPace, kitAir } from '../src/sim/pace.ts';
-import { PORTAL_EDGE, autoDrive, carFans, carStep, type Car } from '../src/sim/physics.ts';
+import { PORTAL_EDGE, autoDrive, carFans, carStep, placeCar, type Car } from '../src/sim/physics.ts';
 import { DS, STAGES, buildStage, groundAt, roadAt, type Ground } from '../src/sim/stage.ts';
 import { landStage } from '../src/sim/world.ts';
 import { EARTH_LAND } from '../src/sim/land.ts';
 import { portalEye } from '../src/render/portal.ts';
 import { qTurn, vcross, vdot, vlen, vnorm, type Vec3 } from '../src/sim/util.ts';
-import { CARS, FAN_LEVELS } from '../src/sim/vehicle.ts';
+import { CARS, ELECTRIC, FAN_LEVELS, KIT_BUILT, carries, setUpFor, withDrive, withKit, withSkyPanel, type Vehicle } from '../src/sim/vehicle.ts';
+import { LHS_1140_B } from '../src/sim/environment.ts';
 import { hudOf } from '../src/ui/hud.ts';
 import { autopilot } from './support.ts';
 
@@ -62,9 +63,13 @@ test('a portal track is chosen as a rally is, is not one of the rallies, and onl
   assert.equal(new Set(EVENTS.map(x => x.id)).size, EVENTS.length);
   assert.deepEqual(choiceOf(new URLSearchParams(paramsOf(choice))), choice);
   const r = resolve(choice);
-  // the cars made for one world run it too, set up for each
-  assert.deepEqual(r.cars.filter(v => !r.refused.has(v.id)).map(v => v.id).sort(), CARS.filter(v => v.powertrain === 'electric').map(v => v.id).sort());
-  for (const car of ['moon-rover', 'high-g']) for (const q of rallyRuns({ ...choice, car }, LINE).flat()) { assert.equal(q.base.id, car); assert.equal(q.vehicle.setupGravity, q.env.gravity); }
+  // the electric cars, but the rovers: made for lighter worlds, on LHS 1140 b their springs would not carry them (since
+  // 2026-12-21, when the car became one car through every world; until then each was set up for each world)
+  assert.deepEqual(r.cars.filter(v => !r.refused.has(v.id)).map(v => v.id).sort(), ['electric', 'fan', 'high-g']);
+  for (const id of ['moon-rover', 'mars-rover', 'titan-rover']) assert.equal(r.refused.get(id), TOO_LIGHT, id);
+  assert.ok(CARS.filter(v => v.powertrain !== 'electric').every(v => r.refused.get(v.id) === NO_OXYGEN));
+  // the car made for LHS 1140 b runs as it is made, on every world
+  for (const q of rallyRuns({ ...choice, car: 'high-g' }, LINE).flat()) { assert.equal(q.base.id, 'high-g'); assert.equal(q.vehicle.setupGravity, q.base.setupGravity); }
   // and elsewhere they are still their own world's alone
   assert.ok(!resolve({ ...FIRST_CHOICE, world: 'mars' }).cars.some(v => v.id === 'moon-rover'));
   assert.deepEqual(runs.map(q => q.home.id), ['earth', 'moon', 'mars', 'titan', 'lhs1140b']);
@@ -81,8 +86,57 @@ test('a portal track is chosen as a rally is, is not one of the rallies, and onl
   const long = (t: typeof HOPS.track, k: number): number => t.stages[k]!.finishS - t.stages[k]!.startS;
   h.forEach((q, k) => { const w = runs.findIndex(r => r.home === q.home); assert.ok(long(HOPS.track, k) < 0.5 * long(track, w), `${q.home.id}: ${long(HOPS.track, k)} m against ${long(track, w)}`); });
   assert.ok(!h.some(q => runs.some(r => r.def.id === q.def.id)));
-  // one key for the whole, whichever stage is asked, and another for another car
+  // one key for the whole, whichever stage is asked, and another for another car, or another build
   assert.equal(rallyKeyOf(choice), rallyKeyOf({ ...choice, world: 'mars', weather: 'rain' })); assert.notEqual(rallyKeyOf(choice), rallyKeyOf({ ...choice, car: 'fan' }));
+  assert.ok(rallyKeyOf({ ...choice, builtFor: 'lhs1140b' }).includes('+for-lhs1140b')); assert.equal(rallyKeyOf({ ...choice, builtFor: 'earth' }), rallyKeyOf(choice));
+  const lhs = { ...choice, builtFor: 'lhs1140b' }; assert.deepEqual(choiceOf(new URLSearchParams(paramsOf(lhs))), lhs);
+});
+
+test('a portal track drives one car through every world, as it is built for one of them, with its tyres for the coldest', () => {
+  for (const { def } of TRACKS) for (const car of ['electric', 'fan', 'high-g']) for (const builtFor of ['', 'earth', 'lhs1140b', 'mars']) {
+    const q = rallyRuns({ ...choice, rally: def.id, car, builtFor }, def).flat(), v = q[0]!.vehicle, what = `${def.id} ${car} ${builtFor}`;
+    for (const x of q) assert.deepEqual(x.vehicle, v, what);
+    // the car asked, whatever world it is asked to be built for
+    assert.equal(q[0]!.base.id, car, what); assert.ok(!resolve({ ...choice, rally: def.id, car, builtFor }).refused.has(car), what);
+    // built for LHS 1140 b where asked, but the car made for it is as it is made; built for Mars it would not carry
+    // itself on LHS 1140 b, and is as it is built
+    assert.equal(v.setupGravity, car === 'high-g' || builtFor !== 'lhs1140b' ? q[0]!.base.setupGravity : LHS_1140_B.gravity, what);
+    // springs: the woven ones, as the Moon's and Titan's cold needs; the panel that faces the sky, as the Moon's vacuum needs
+    assert.equal(v.shod, 'spring', what); assert.ok(v.powertrain === 'electric' && v.skyPanel, what);
+  }
+  // the builds offered: the track's worlds whose build carries the car on LHS 1140 b, by their gravity; none for a car
+  // made for one world
+  assert.deepEqual(buildsOf(choice).map(w => w.id), ['earth', 'lhs1140b']); assert.deepEqual(buildsOf({ ...choice, car: 'fan' }).map(w => w.id), ['earth', 'lhs1140b']);
+  assert.deepEqual(buildsOf({ ...choice, car: 'high-g' }), []); assert.deepEqual(buildsOf({ ...FIRST_CHOICE, car: 'electric' }), []);
+});
+
+test('a car rests on its bump stops past the gravity its springs and their travel allow, and one built for Mars is wrecked on LHS 1140 b', () => {
+  // the law written out: under g, springs made for g0 press in by the weight's share of each axle over its spring,
+  // times g / g0; the car stands on its stops where that is more than where they rest under g0, plus `bump`
+  // (with no air, so that the fans press with nothing)
+  const stops = (v: Vehicle, g: number): boolean => {
+    const W = v.mass * v.setupGravity + (v.fan?.force ?? 0), L = v.a + v.b;
+    return Object.values(v.setups).some(su => [W * v.b / L / 2 / su.kf, W * v.a / L / 2 / su.kr].some(sag => sag * v.mass * g / W > sag + su.bump));
+  };
+  const LHS = LHS_1140_B;
+  for (const v of CARS.filter(x => x.powertrain === 'electric')) for (const g of [1.35, 1.62, 3.71, 9.81, 18.33]) {
+    const built = setUpFor(withDrive(v, 1, g), g);
+    assert.equal(carries(built, LHS.gravity, 0), !stops(built, LHS.gravity), `${v.id} built for ${g}`);
+  }
+  assert.ok(carries(ELECTRIC, LHS.gravity, LHS.airDensity), 'Earth\'s car on LHS 1140 b: 1.87 times its gravity');
+  assert.ok(!carries(setUpFor(withDrive(ELECTRIC, 1, 3.71), 3.71), LHS.gravity, LHS.airDensity), 'built for Mars: 4.9 times');
+  // driven: the part of WORLD HOPS on LHS 1140 b with the autopilot at 0.9, the car built for Mars and as built
+  const part = (v: Vehicle): { resets: number; damage: number } => {
+    const t = buildTrack(HOPS.runs.map(q => ({ ...q, vehicle: v }))), r = legRace(t, 1, OPT), drive = autopilot(0.9);
+    let resets = 0;
+    for (let i = 0; i < 6000 && !r.out; i++) { raceStep(r, r.phase === 'run' ? drive(r) : IDLE, STEP); resets += r.events.filter(e => e.type === 'reset').length; r.events.length = 0; }
+    return { resets, damage: r.car.damage };
+  };
+  // (as resolve would build it, were it offered: its kit as built, the panel for the Moon's vacuum, springs for tyres)
+  const mars = part({ ...withSkyPanel(withKit(setUpFor(withDrive(ELECTRIC, 1, 3.71), 3.71), KIT_BUILT), { airDensity: 0 }), shod: 'spring' }), earth = part(HOPS.runs[1]!.vehicle);
+  // (from its start line, standing, through its 1.07 km: put back 7 times and damaged to 0.73; as built 0.04, and put
+  // back once, stuck 340 m in at the climb's 5 RIGHT, as it is not in a whole run, where it comes through at speed)
+  assert.ok(mars.damage > 0.5 && mars.resets >= 5, `built for Mars: ${JSON.stringify(mars)}`); assert.ok(earth.damage < 0.1 && earth.resets <= 1, `as built: ${JSON.stringify(earth)}`);
 });
 
 test('a car comes out of a portal as it went in: its speed, slide, lean, spin and height by the new road, and what it has suffered and used', () => {
@@ -90,7 +144,7 @@ test('a car comes out of a portal as it went in: its speed, slide, lean, spin an
     const what = `${runs[k]!.home.id} to ${runs[k + 1]!.home.id}`, a = atLine(k, 12, 0.8, 1, track), c = a.car;
     // sliding, turning and a little off the ground
     const { along, right } = ways(c); c.vel = [along[0] * 12 + right[0] * 2, 0.5, along[2] * 12 + right[2] * 2]; c.w = [0.1, 0.4, -0.2]; c.pos[1] += 0.3;
-    c.damage = 0.3; c.parts.tread = [0.1, 0.2, 0.3, 0.4]; c.charge *= 0.5; c.wheel[0].brakeTemp = 600; c.motorTemp = [350, 360]; c.packTemp = 301; a.penalty = 10; a.time = 50;
+    c.damage = 0.3; c.parts.tread = [0.1, 0.2, 0.3, 0.4]; c.charge *= 0.5; c.wheel[0].brakeTemp = 600; c.wheel[1].tyreTemp = 333; c.motorTemp = [350, 360]; c.packTemp = 301; a.penalty = 10; a.time = 50;
     toOut(a);
     const b = legRace(track, k + 1, OPT), past = c.s - a.st.finishS; goThrough(a, b);
     const e = b.car;
@@ -106,9 +160,9 @@ test('a car comes out of a portal as it went in: its speed, slide, lean, spin an
     near(high(e), high(c), 0.03, what + ' height');
     near(e.d, c.d, 1e-9, what + ' side'); const q = roadAt(b.st, e.s); near(Math.hypot(e.pos[0] - q.x, e.pos[2] - q.z), Math.abs(e.d), 0.06, what + ' place');
     assert.equal(e.damage, 0.3); assert.deepEqual(e.parts, c.parts); assert.notEqual(e.parts, c.parts); assert.equal(e.packTemp, c.packTemp);
-    // the pack, set up for another world, of another size (vehicle.ts: withDrive): as full as it was
-    const full = (x: Car): number => x.spec.powertrain === 'electric' ? x.spec.battery!.capacity : 0;
-    near(e.charge / full(e), c.charge / full(c), 1e-12, what + ' charge'); assert.notEqual(full(e), full(c), what + ': another pack'); assert.deepEqual(e.motorTemp, c.motorTemp);
+    // the same car (since 2026-12-21): its mass, motors, pack and its charge in it, and its tyres, as warm as they were
+    assert.deepEqual(e.spec, c.spec, what + ': the same car'); assert.equal(e.charge, c.charge, what + ' charge'); assert.deepEqual(e.motorTemp, c.motorTemp);
+    assert.equal(e.wheel[1].tyreTemp, c.wheel[1].tyreTemp, what + ' tyres'); assert.notEqual(e.wheel[1].tyreTemp, b.car.env.temperature, what + ' tyres warm');
     assert.equal(e.wheel[0].brakeTemp, c.wheel[0].brakeTemp); assert.equal(e.env.gravity, runs[k + 1]!.env.gravity); assert.equal(e.spec, runs[k + 1]!.vehicle);
     assert.equal(b.phase, 'run'); assert.equal(b.time, a.time); assert.equal(b.penalty, 10); assert.deepEqual(b.splits, a.splits); near(b.splits.at(-1)!, a.time + 10, 1e-9, what + ' split');
   }
@@ -116,7 +170,12 @@ test('a car comes out of a portal as it went in: its speed, slide, lean, spin an
 
 test('a car at rest on its springs at the portal is not struck or thrown on the other side', () => {
   for (const { runs, track } of TRACKS) for (let k = 0; k + 1 < runs.length; k++) {
-    const a = atLine(k, 9, 0, 1, track); toOut(a);
+    // (at rest on its springs on the ground there, as placeCar puts it, and not set down level as `place` does: on the
+    // climb to WORLD HOPS's portal on LHS 1140 b a car set down level, built for Earth since 2026-12-21, came to the
+    // portal pitching at 1.6 rad/s with its front springs pressed in 39 cm, and went on turning under the Moon's gravity)
+    const a = legRace(track, k, OPT), c = a.car; a.phase = 'run'; c.hold = false; placeCar(c, a.st.finishS - 1, 0);
+    c.vel = [c.fwd[0] * 9, c.fwd[1] * 9, c.fwd[2] * 9]; c.speed = c.speedF = 9; for (const w of c.wheel) w.omega = 9 / c.spec.R;
+    toOut(a);
     const b = legRace(track, k + 1, OPT); goThrough(a, b);
     for (let i = 0; i < 90; i++) {
       const was = [...b.car.vel]; carStep(b.car, IDLE, STEP, OPT);
@@ -223,7 +282,10 @@ test('a car that brakes as the sign says, REACT s after it says so, is through e
   }
   // the speed is called onto the Moon in every car, and at no other portal: on WORLD LINE from Earth, at the first
   // (since DUNE CORRIDOR was laid for Titan), and on WORLD HOPS from LHS 1140 b, at the second
-  assert.deepEqual(called, cars.map(() => def === LINE ? 0 : 1), def.id);
+  // (and on WORLD HOPS the fan car's from Titan onto Mars too: built for Earth, its fans press it on Titan, in the thick
+  // air and under a seventh of the gravity, with far more than its weight, and its pace there comes to the portal faster
+  // than the road past it allows; since 2026-12-21, when the car became one car through every world)
+  assert.deepEqual(called, cars.flatMap(id => def === LINE ? [0] : id === 'fan' ? [1, 3] : [1]), def.id);
   }
 });
 
@@ -254,7 +316,7 @@ test('the whole track is driven from the count to the finish on one clock, with 
 
 test('WORLD HOPS is driven whole in every car that runs it, with no reset, and no part of it takes a minute', () => {
   const r0 = resolve({ ...choice, rally: HOPS.def.id }), cars = r0.cars.filter(v => !r0.refused.has(v.id)).map(v => v.id);
-  assert.equal(cars.length, 6);
+  assert.equal(cars.length, 3);
   for (const id of cars) {
     const t = id === choice.car ? HOPS.track : buildTrack(rallyRuns({ ...choice, rally: HOPS.def.id, car: id }, HOPS.def).flat()), { r, k } = wholeRun(t, id);
     assert.equal(k, t.runs.length - 1, id); assert.ok(r.result, id); assert.equal(r.result.penalty, 0, id);
