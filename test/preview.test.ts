@@ -127,7 +127,8 @@ test('the setup\'s screen: the preview is the same on every row, nothing marked 
 test('a lesson of the setup\'s screen has the preview: the lesson\'s car with its one setting against that setting as built, moved by the setting\'s row, and none on another lesson', () => {
   const list = clickMenu(openMenu(FIRST_CHOICE, false), screenOf(openMenu(FIRST_CHOICE, false), idle).rows.findIndex(r => r.id === 'school'), 0, idle).state;
   for (const q of LESSONS) {
-    const s = pressMenu({ ...list, focus: q.id }, 'enter', idle).state, v = screenOf(s, idle);
+    // (its chapter's row, on its step: since 2026-12-21 the list's rows are the chapters)
+    const s = { ...pressMenu({ ...list, focus: q.chapter }, 'enter', idle).state, lesson: q.id }, v = screenOf(s, idle);
     assert.equal(v.id, 'lesson', q.id);
     if (!q.setup) { assert.equal(v.preview, null, q.id); continue; }
     const p = v.preview!, row = (label: string): string[] => p.table.find(t => t.cells[0] === label)!.cells;

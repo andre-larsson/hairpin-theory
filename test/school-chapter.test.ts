@@ -16,11 +16,11 @@ import { EARTH, LHS_1140_B, MARS, MOON, TITAN } from '../src/sim/environment.ts'
 
 const L = (id: string): Lesson => lessonOf(id)!;
 const KMH = 1 / 3.6;
-const brakes = CHAPTERS.find(c => c.id === 'brakes')!;
+const brakes = CHAPTERS.find(c => c.id === 'ch-braking')!;
 const box = (l: Lesson) => l.goal as Extract<Lesson['goal'], { kind: 'box' }>;
 
 test('the chapter on braking: seven steps of the box, each changing one thing from the one before, each with its stops and a question that says the stop it starts from, in it or in one before it', () => {
-  assert.deepEqual(CHAPTERS.map(c => c.id), ['brakes']);
+  assert.ok(CHAPTERS.includes(brakes));
   const all = variationsOf(brakes);
   assert.deepEqual(all.map(l => l.id), ['braking', 'loose', 'box-earth', 'box-moon', 'box-mars', 'box-titan', 'box-lhs1140b']);
   assert.deepEqual(all.map(l => l.variation), ['Tarmac', 'Gravel', 'Electric car', 'The Moon', 'Mars', 'Titan', 'LHS 1140 b']);

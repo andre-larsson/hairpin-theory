@@ -184,17 +184,18 @@ until the user asks for more.
   a stage made for the world it leaves to the new world's own (Earth → Moon now gives CRATER RIM, where NORTH CUT
   stayed). To decide: which of Earth's six to keep ("not sure if we need all of them? but maybe"); all six stay.
 
-- The driving school in chapters (2026-12-21, `game.md`, The braking chapter): the braking chapter is a prototype.
-  To decide: whether the other courses become chapters (launch, jumps, corners, snow, setup); which lessons to drop
-  (the electric car's box on tarmac is still in The cars; the corners on Mars and Titan were proposed); whether a run
-  with the guide keeps its best time (it does); the questions' words. Chosen without the user: the chapter's order and
-  names, the word Step, the questions and their distances, 40 km/h, the dialog's look and that a question skipped is
-  asked again, the guide's look and its margins (2.3 m toward the car, 1 m past it).
+- The driving school in chapters (2026-12-21, `game.md`, The braking chapter and The school in chapters): decided,
+  the whole school in six chapters, and the electric car's box on tarmac and the corners on Mars and Titan dropped. To
+  decide: whether a run with the guide keeps its best time (it does); the questions' words. Chosen without the user:
+  the chapters' order, names and notes, the steps' order and names, the word Step, the questions and their distances,
+  40 km/h, the dialog's look and that a question skipped is asked again, the guide's look and its margins (2.3 m
+  toward the car, 1 m past it), and the notebook's game's time (the pace, for a step on a stage).
 
 ## Still to test
 
 - The braking chapter by hand: whether the guide helps or makes the box too easy, the questions and their dialog,
-  the notebook (`game.md`, The braking chapter).
+  the notebook (`game.md`, The braking chapter). The school in chapters by hand: whether the list of six and the steps
+  read well, and the notebook of a chapter with no stops.
 
 - The stages on shelves by hand, with the keys, a gamepad and a mouse, and whether the world's following is what a
   driver expects (`menu.md`, The stages on shelves); a stage of another world driven by hand.
@@ -232,6 +233,15 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The driving school in six chapters, asked for on 2026-12-21 [look]
+
+As the user asked ("continue with the redo of the driving school according to the plan"): every lesson a step of one
+of six chapters, LAUNCH, BRAKING, JUMPS, CORNERS, SNOW and SETUP, one row each on the school's list; Next step within
+a chapter and Next chapter after its last; each chapter's notebook, with the game's own time beside the driver's best
+where no stops are measured; and, as the user chose, the electric car's box on tarmac and the corners on Mars and Titan
+dropped, 26 lessons where 29. The lessons keep their ids and passes (`game.md`, The school in chapters). The driving,
+the reference and the best times are unchanged.
 
 ### The driving school's chapter on braking, asked for on 2026-12-21 [look]
 

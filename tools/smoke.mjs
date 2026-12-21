@@ -737,7 +737,7 @@ try {
     await send('Page.navigate', { url: site + '?lesson=launch&auto=1' });
     await until('the first frame', () => evaluate('document.documentElement.dataset.state === "running"'));
     const taught = await until('the result of a lesson', async () => { const m = await menu(); return m?.id === 'result' && m; }, 1500);
-    if (!/^(Passed|Not yet)$/.test(taught.title) || taught.rows.map(r => r.id).join() !== 'retry,next,school,home' || !taught.sub) problems.push('the result of a lesson is not as it should be: ' + JSON.stringify(taught));
+    if (!/^(Passed|Not yet)$/.test(taught.title) || taught.rows.map(r => r.id).join() !== 'retry,next,notebook,school,home' || !taught.sub) problems.push('the result of a lesson is not as it should be: ' + JSON.stringify(taught));
     await snap('lesson-result');
     console.log(`visit  a later visit opens on "${row(again2, 'drive').value}" (kept: ${lastKept}); a lesson's result: "${taught.title}", "${taught.sub}", ${taught.rows.map(r => r.label).join(', ')}`);
     if (ghostShot) {

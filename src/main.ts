@@ -231,9 +231,10 @@ function boot(query: URLSearchParams): void {
   // a lesson of the driving school (game/school.ts), if one is driven, and whether this run of it has its verdict
   // (and the one setting that a lesson of the setup opens, as the driver set it on its screen: none, its start)
   let lesson: Lesson | null = null, judged = false, verdictText = '', lessonSetting: number | undefined;
-  // in a chapter's variation (school.ts: Lesson.chapter): the guess of its quiz made on its screen; the guide on the road,
-  // where the car would stand with the brake held (stops.ts), and where it is now, m past the start line, or none; this
-  // run's speed along the strip, and its stop from the quiz's speed with the brake held, m
+  // in a step with a question (school.ts: Lesson.quiz): the answer chosen before it (−1, skipped); in one whose stops are
+  // measured (Lesson.stops, the chapter on braking): the guide on the road, where the car would stand with the brake held
+  // (stops.ts), and where it is now, m past the start line, or none; this run's speed along the strip, and its stop from
+  // the quiz's speed with the brake held, m
   let lessonGuess: number | undefined, guide: Guide | null = null, guideSpan: readonly [number, number] | null = null, runStop: number | undefined;
   const trace = createTrace();
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
@@ -372,8 +373,8 @@ function boot(query: URLSearchParams): void {
     const goal = lesson?.goal;
     view.show(stage, run.vehicle, run.world, run.env, goal?.kind === 'box' ? [goal.from, goal.to] : undefined); stale = true;
     meter.runs(goal?.kind === 'distance' ? [goal.metres] : [RUN]);
-    // a chapter's variation measures the stop from the quiz's speed, and has the guide where its stops are measured
-    meter.stopsFrom(lesson?.chapter ? QUIZ_FROM : STOP_FROM);
+    // a step whose stops are measured measures the stop from the quiz's speed, and has the guide
+    meter.stopsFrom(lesson?.stops ? QUIZ_FROM : STOP_FROM);
     guide = lesson?.stops ? createGuide(lesson.stops, run.vehicle.bumperStep + run.vehicle.bumperR, GUIDE_MARGIN) : null;
     showEnv(run);
     if (labbing()) figures = logFigure(figures, configOf(run.choice), null);
@@ -809,11 +810,11 @@ function boot(query: URLSearchParams): void {
   const judge = (v: Verdict): void => {
     const l = lesson!;
     judged = true; verdictText = v.text; say(v.text, 7); guideSpan = null;
-    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(l.chapter ? { trace: trace.speeds(), ...(lessonGuess !== undefined ? { guess: lessonGuess } : {}), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
+    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(lessonGuess !== undefined ? { guess: lessonGuess } : {}), ...(l.stops ? { trace: trace.speeds(), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
     resultAt = seconds + VERDICT_HOLD;
     if (l.quiz && lessonGuess !== undefined) notebook.guess(l.id, lessonGuess, lessonGuess === l.quiz.answer);
     const fresh = v.passed && kept() && bests.offer(lessonKey(l), { time: v.figure, penalty: 0, splits: [], standings: [] });
-    if (fresh && l.chapter) notebook.trace(l.id, trace.speeds());
+    if (fresh && l.stops) notebook.trace(l.id, trace.speeds());
   };
   /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */
   const bars = new Map<string, number>();
@@ -943,14 +944,14 @@ function boot(query: URLSearchParams): void {
     const inLesson = !!lesson && !judged && race.phase === 'run';
     guideSpan = guide && inLesson && prefs.guide ? guide.step(race.car.s - race.st.startS, race.car.speedF, lastInput.brake, !lastInput.analog) : null;
     raceStep(race, lastInput, dt);
-    if (inLesson && lesson?.chapter) trace.step(race.car.s - race.st.startS, race.car.speed * 3.6);
+    if (inLesson && lesson?.stops) trace.step(race.car.s - race.st.startS, race.car.speed * 3.6);
     // the car put back in this tick (R, or off the road): the meter and the guide start again before the tick is read,
     // so that a car put back at rest is no stop, and the bars said before it go until the next tick says them again
     if (race.events.some(e => e.type === 'reset')) { meter.reset(); guide?.reset(); guideSpan = null; }
     if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) {
       measured.push({ ...m });
-      // a chapter's variation: the stop from the quiz's speed, for its result and the notebook
-      if (lesson?.chapter && !judged && m.type === 'stop' && m.from === QUIZ_FROM) { runStop = m.distance; if (kept()) notebook.stop(lesson.id, m.distance); }
+      // a step whose stops are measured: the stop from the quiz's speed, for its result and the notebook
+      if (lesson?.stops && !judged && m.type === 'stop' && m.from === QUIZ_FROM) { runStop = m.distance; if (kept()) notebook.stop(lesson.id, m.distance); }
       const v = lesson && !judged ? judgeMeasure(lesson, m) : null;
       if (v) judge(v); else if (!lesson || !judged) say(measureText(m), 4);
       if (labbing()) figures = logFigure(figures, configOf(run.choice), m);

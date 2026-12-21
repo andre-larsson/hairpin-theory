@@ -488,6 +488,8 @@ for the wing to be put right and "also make the third jump a bit more lenient".
 
 ### Courses: the cars and the worlds (2026-12-15, AR of `docs/PLAN.md`, step 1)
 
+(Since 2026-12-21 the school is in chapters, and these courses are no more: The school in chapters.)
+
 The user asked on 2026-12-14: "Could we add more variations in type of vehicles/worlds and setups, to teach the
 driver the differences?", and chose what was suggested: the school becomes courses of lessons, a new lesson a task of
 the basics with one thing changed. The lessons, their names, words and order are chosen without the user (the plan
@@ -678,8 +680,8 @@ stop it starts from and asks for a distance, the first step has one, and the que
   STOP IN THE BOX was; its card says the steps, how many are passed and the next ("3 · Electric car"). Enter opens the
   chapter's screen on the first step not passed: the lesson's screen with a row Step (← →, "4 · The Moon"), "Braking ·
   step 4 of 7" under its name. After a step the result's Next step is the next ("5 · Mars"); after the last, Next
-  lesson, JUMPS. The steps can be taken in any order. The electric car's box on tarmac stays in The cars: whether to
-  drop it, and which lessons to drop, is the user's.
+  chapter, JUMPS (The school in chapters). The steps can be taken in any order. The electric car's box on tarmac was
+  in The cars, and was dropped with the courses.
 - **The questions** (`Quiz`, `quizAnswer`): one before each step, of how much road its car needs to stop with the
   brake held from a speed. Each says the stop it starts from, with its figure, in that step or one before it, so that it
   can be answered with no step before it driven; the answers are three distances, the one closest to the stop measured
@@ -780,5 +782,56 @@ stop it starts from and asks for a distance, the first step has one, and the que
   dialog on the Moon's step at 1280 × 720 and on the first step at 390 × 844; an answer chosen in the dialog on the
   electric car's step, driven by the autopilot, and its result ("You chose 9 m: right.", Next step "4 · The Moon"). Not driven by hand: whether the guide helps or makes the lesson too easy, whether the questions are fair,
   and the notebook's use.
-- Not done: the other chapters (launch, jumps, corners, snow, setup), medals, a ghost of the run that is compared, the
-  lesson's own world behind its screen (the menu shows the home's choice), the reason for LHS 1140 b's longer stop.
+- Not done: medals, a ghost of the run that is compared, the lesson's own world behind its screen (the menu shows the
+  home's choice), the reason for LHS 1140 b's longer stop. The other chapters: The school in chapters.
+
+### The school in chapters (2026-12-21)
+
+After the braking chapter the user asked: "continue with the redo of the driving school according to the plan", and of
+the three lessons that the plan named as close to another (the electric car's box on tarmac, the corners on Mars and on
+Titan) chose to drop them. The whole school is in chapters, each a lesson of the basics and then steps that change one
+thing, where a car or a world differs most; the courses (Basics, The cars, Five worlds, Setup) are no more. The
+chapters' names, notes and the steps' order and names are chosen without the user.
+
+- **The chapters** (`CHAPTERS` in `school.ts`; every lesson's `chapter` and `variation`, its step's name): their ids are
+  not lessons' ids (`ch-launch`…), as the menu's cards look a row's id up as either (the advisor found that a chapter
+  named as its first lesson would take that lesson's card).
+
+  | chapter | steps |
+  | --- | --- |
+  | LAUNCH | Four-wheel drive (THE QUARTER MILE), Rear-wheel drive |
+  | BRAKING | Tarmac, Gravel, Electric car, The Moon, Mars, Titan, LHS 1140 b (The braking chapter) |
+  | JUMPS | Four-wheel drive, Electric car, Mars, LHS 1140 b |
+  | CORNERS | North Cut (CORNERS), Hairpins, Front-wheel drive (on the hairpins), Electric car (on North Cut), The Moon, LHS 1140 b |
+  | SNOW | Four-wheel drive, Rear-wheel drive, Front-wheel drive, Electric car, Fan car |
+  | SETUP | Gearing, The wing |
+
+  26 lessons, where there were 29. The lessons are those they were, with their ids, tasks, bars and keys in the store, so
+  a pass is kept; the three dropped are no longer lessons, their passes stay in the store and are not counted, and an
+  address that names one (`?lesson=corners-mars`) starts the page as it would with none. A step repeats one before it
+  (`versus`), but the corners' do not each change one thing from the step just before: the front-wheel-drive car is on
+  the hairpins, the electric car on North Cut.
+- **The list** has six rows, a chapter each with "2 of 7 passed", and no headings; Enter opens the chapter on its first
+  step not passed, or its first. A step's screen has the rows Step (← →), the one setting of a step of the setup, the
+  stopping guide of a step of braking, Start lesson, Notebook and All lessons; the Step row's note is the chapter's. A
+  step to another, or Next, opens it with its own setting as it comes (the advisor found that the gearing set would go
+  with the wing): a retry, and Change the gearing from its result, keep the one set.
+- **The result**: Next step within a chapter ("2 · Rear-wheel drive"), Next chapter after its last (BRAKING), none after
+  the wing (`lessonAfter` is the next in `LESSONS`); and the chapter's Notebook. A step of braking has its question's
+  answer and the chart, another its task and its time beside the steps it repeats, as before.
+- **The notebook** of a chapter whose stops are not measured: each step with the driver's best, and on the card the
+  game's own time for each as a bar, the driver's best beside it ("1:40.0 · you 1:35.2"): its rule's (`par`), or on a
+  stage the pace (the bar's share of the target, as the result's table has it). The guess, where a step has a question.
+- Tests: `test/school.test.ts` holds the chapters' steps by id, 26 lessons, the three gone, the list in chapter order, a
+  chapter's id no lesson's, each step's name its own, Next across chapters, and the keys of the lessons that were in
+  each course; `test/menu.test.ts` the list's six rows and counts, a chapter's card and screen, Next step and Next
+  chapter, the setting cleared on a step and kept on a retry, and a notebook with no stops (the pace's share, the par,
+  no pace).
+- Seen in headless Chrome on the graphics card: the list at 1280 × 720; CORNERS' screen and its notebook; the wing's
+  step after the gearing's with its kit Off and the preview; the rear-wheel-drive launch driven by the autopilot and its
+  result, Next chapter BRAKING.
+- Not done (the plan's next steps): each chapter's questions, measured as braking's are; each chapter's look at the
+  physics (a traction circle with the front and rear axles' dots for corners and snow, the landing's speed for jumps,
+  the wheelspin for launch, the wing's force against the weight for setup); medals, once the bars are driven by hand;
+  new steps (the launch on LHS 1140 b and Titan, a long jump on the Moon); a ghost of the run compared; a last step
+  through the portals.

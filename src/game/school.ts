@@ -35,16 +35,8 @@ export type Goal =
   /** To the finish within so many seconds, with the car's middle on the road all the way: a bend is not to be cut. */
   | { kind: 'road'; within: number };
 
-/** The school's courses: the lessons go by course on its screen, and a lesson's Next lesson stays within its own. */
-export type SchoolGroup = 'basics' | 'cars' | 'worlds' | 'setup';
-export const SCHOOL_GROUPS: readonly { id: SchoolGroup; name: string }[] = [
-  { id: 'basics', name: 'Basics' }, { id: 'cars', name: 'The cars' }, { id: 'worlds', name: 'Five worlds' }, { id: 'setup', name: 'Setup' },
-];
-
 export interface Lesson {
   id: string; name: string;
-  /** The course it is in: the basics where none is named. */
-  group?: SchoolGroup;
   /** What to do, and how. */
   task: string; tip: string;
   /** Where: a test track or one of the school's own (proving.ts: SCHOOL_TRACKS). */
@@ -68,11 +60,11 @@ export interface Lesson {
   par?: number;
   /** Raised when the lesson becomes another task, so that a pass of the one before is not taken for it (lessonKey). */
   edition?: number;
-  /** The chapter it is a variation of (CHAPTERS), by id: the school's list shows the chapter as one row, and its screen
-   *  steps through them. */
-  chapter?: string;
-  /** Its name among the chapter's variations ("Gravel", "Mars"). */
-  variation?: string;
+  /** The chapter it is a step of (CHAPTERS), by id: the school's list shows the chapter as one row, and its screen
+   *  goes through its steps. Every lesson is in one (since 2026-12-21). */
+  chapter: string;
+  /** Its name among the chapter's steps ("Gravel", "Mars"); the code's "variation". */
+  variation: string;
   /** What to guess before it is driven (Quiz). */
   quiz?: Quiz;
   /** The car's stops with the brake held on the lesson's strip, measured (stops.ts: measureStops): the guide on the road
@@ -109,22 +101,22 @@ export const PACE_SHARE = 0.7;
 export const BOX: readonly [from: number, to: number] = [250, 270];
 
 // The cars (2026-12-15): a task of the basics in each of the other four cars, and the snow in all four, whose times go
-// beside the four-wheel-drive car's. Each bar is measured as the basics' are (test/school.test.ts).
+// beside the four-wheel-drive car's. Each bar is measured as the basics' are (test/school.test.ts). Since 2026-12-21
+// each is a step of the chapter of its task, and the electric car's box on tarmac is no longer a lesson (the user chose
+// to drop it, as close to its box on gravel in the chapter on braking: ELECTRIC, the box within 12.7 s, 12.03 s by its
+// rule; its passes are kept in the store, and not counted).
 const CAR_LESSONS: readonly Lesson[] = [
-  { id: 'rear-launch', group: 'cars', name: 'REAR-WHEEL DRIVE', car: 'classic', assists: { tc: 0 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 15.5 }, versus: 'launch', par: 14.72,
+  { id: 'rear-launch', chapter: 'ch-launch', variation: 'Rear-wheel drive', name: 'REAR-WHEEL DRIVE', car: 'classic', assists: { tc: 0 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 15.5 }, versus: 'launch', par: 14.72,
     task: 'The quarter mile again, in the rear-wheel-drive car with no traction control: 0.40 km from rest in 15.5 seconds.',
     tip: 'Flat out, the rear wheels spin and the tail comes round. Squeeze the throttle and feel for the grip, and give it more as the speed rises.' },
-  { id: 'front-hairpins', group: 'cars', name: 'FRONT-WHEEL DRIVE', car: 'front', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'hairpins',
+  { id: 'front-hairpins', chapter: 'ch-corners', variation: 'Front-wheel drive', name: 'FRONT-WHEEL DRIVE', car: 'front', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'hairpins',
     task: 'The four hairpins again, in the front-wheel-drive car, within the target time.',
     tip: 'The front wheels both pull and steer: on the throttle in a hairpin the nose runs wide. Lift to bring it in, and swing the tail with the handbrake.' },
-  { id: 'electric-box', group: 'cars', name: 'ELECTRIC', car: 'electric', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 12.7 }, versus: 'braking', par: 12.03,
-    task: 'The box again, in the electric car: stop with the whole car in it before the finish, within 12.7 seconds.',
-    tip: 'No gears and all its pull at once, so it is at speed sooner; but it is 170 kg heavier, and from 135 km/h it needs some 75 m to stop.' },
-  ...([['classic', 'REAR-WHEEL DRIVE', 'rear-wheel-drive car', 'The rear wheels push: too much throttle and the tail steps out. Be gentle with it out of each corner.'],
-    ['front', 'FRONT-WHEEL DRIVE', 'front-wheel-drive car', 'The front wheels pull the car through the corners, and the tail follows. Too much throttle and the nose runs wide.'],
-    ['electric', 'ELECTRIC', 'electric car', 'Heavy, and its battery low in the car: it is steady on snow, and its pull comes at once.'],
-    ['fan', 'FAN CAR', 'fan car', 'Its fans press it down whatever its speed: on snow it grips as no other car can.']] as const).map(([car, name, phrase, tip]): Lesson => ({
-    id: 'snow-' + car, group: 'cars', name: 'SNOW · ' + name, car, leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'snow',
+  ...([['classic', 'REAR-WHEEL DRIVE', 'rear-wheel-drive car', 'Rear-wheel drive', 'The rear wheels push: too much throttle and the tail steps out. Be gentle with it out of each corner.'],
+    ['front', 'FRONT-WHEEL DRIVE', 'front-wheel-drive car', 'Front-wheel drive', 'The front wheels pull the car through the corners, and the tail follows. Too much throttle and the nose runs wide.'],
+    ['electric', 'ELECTRIC', 'electric car', 'Electric car', 'Heavy, and its battery low in the car: it is steady on snow, and its pull comes at once.'],
+    ['fan', 'FAN CAR', 'fan car', 'Fan car', 'Its fans press it down whatever its speed: on snow it grips as no other car can.']] as const).map(([car, name, phrase, step, tip]): Lesson => ({
+    id: 'snow-' + car, chapter: 'ch-snow', variation: step, name: 'SNOW · ' + name, car, leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'snow',
     task: `FROST LINE's first 0.75 km again, in the ${phrase}, within the target time.`, tip })),
 ];
 
@@ -180,9 +172,15 @@ const BOX_QUIZ: Record<string, Quiz> = {
   lhs1140b: { ...FROM_EARTH, question: `${ON_EARTH} LHS 1140 b's gravity is nearly twice Earth's. How much road does the car need there?`, options: [6, 8, 16], answer: 0,
     why: 'Its gravity presses the tyres down nearly twice as hard, so they grip harder and the car needs less road.' },
 };
-/** The school's chapters (since 2026-12-21: the first, as a prototype of the school in chapters). */
+/** The school's chapters (since 2026-12-21, as the user asked: the first, on braking, as a prototype; then the rest of
+ *  the school, each lesson a step of one). Their ids are not lessons' ids, as the menu's cards look a row's id up. */
 export const CHAPTERS: readonly Chapter[] = [
-  { id: 'brakes', name: 'BRAKING', note: 'Seven steps: stop in the box on tarmac and on gravel, in two cars, and on all five worlds. Before each, guess how much road the car will need.' },
+  { id: 'ch-launch', name: 'LAUNCH', note: 'From rest down the straight, flat out: in the four-wheel-drive car, then in the rear-wheel-drive car with no traction control.' },
+  { id: 'ch-braking', name: 'BRAKING', note: 'Seven steps: stop in the box on tarmac and on gravel, in two cars, and on all five worlds. Before each, guess how much road the car will need.' },
+  { id: 'ch-jumps', name: 'JUMPS', note: 'Over three jumps with the car in one piece: in the four-wheel-drive car, then in the electric car on Earth, Mars and LHS 1140 b.' },
+  { id: 'ch-corners', name: 'CORNERS', note: 'Corners and hairpins within the target time: in three cars, and in the electric car on Earth, the Moon and LHS 1140 b.' },
+  { id: 'ch-snow', name: 'SNOW', note: 'FROST LINE on snow in all five cars: which wheels drive, and what presses them down, matter more than on gravel.' },
+  { id: 'ch-setup', name: 'SETUP', note: 'The car comes set badly: set it before you drive. The gearing, then the wing on Titan.' },
 ];
 
 const WORLD_TABLE = ([
@@ -191,25 +189,28 @@ const WORLD_TABLE = ([
   ['moon', 'THE MOON', 'the Moon', 31, 0, 29.32, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 60 km/h the car needs some 100 m. Brake early, very early.',
     '', 'A sixth of the grip: the corners are taken at some 0.4 of Earth\'s speed. Brake long before them and turn in gently.'],
   ['mars', 'MARS', 'Mars', 22.2, 40, 21.03, 37.7, 'With 0.38 of Earth\'s gravity the car needs some 80 m to stop from 80 km/h. Brake far sooner than on Earth.',
-    'The car flies far here, and turns nose down in the air: flat out it comes down on its nose. Take the crests gently and keep the wheels on the ground.', 'Some 0.38 of Earth\'s grip and air too thin to help: slow down far sooner than you would think.'],
+    'The car flies far here, and turns nose down in the air: flat out it comes down on its nose. Take the crests gently and keep the wheels on the ground.', ''],
   ['titan', 'TITAN', 'Titan', 36.8, 0, 34.82, 0, 'Less gravity than the Moon\'s and air four times as thick as Earth\'s: the car barely passes 45 km/h on the straight, and needs some 45 m to stop from 40.',
-    '', 'Less grip than on the Moon, and thick air that slows the car as soon as you lift: brake early and let the air help.'],
+    '', ''],
   ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 11.5, 35, 10.82, 33.07, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 150 km/h in some 70 m. Brake later than on Earth.',
     'Nearly twice Earth\'s gravity: the car barely leaves the ground, and lands hard. Flat out the jumps break it.', 'Nearly twice the grip: the corners are taken far faster. Brake later and harder.'],
 ] as const);
 // The box on each world, since 2026-12-21 a variation of the chapter on braking (CHAPTERS, below) and no longer of this
 // course: its id, task, bar and passes are as they were.
 const WORLD_BOXES: readonly Lesson[] = WORLD_TABLE.map(([world, name, place, box, , boxPar, , boxTip]): Lesson => (
-  { id: 'box-' + world, chapter: 'brakes', variation: world === 'earth' ? 'Electric car' : place === 'the Moon' ? 'The Moon' : place, name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
+  { id: 'box-' + world, chapter: 'ch-braking', variation: world === 'earth' ? 'Electric car' : place === 'the Moon' ? 'The Moon' : place, name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
     versus: world === 'earth' ? 'loose' : 'box-earth', par: boxPar, quiz: BOX_QUIZ[world], stops: BOX_STOPS[world],
     task: `The box ${world === 'earth' ? 'on gravel ' : ''}on ${place}, in the electric car: stop with the whole car in it before the finish, within ${box.toFixed(1)} seconds.`, tip: boxTip }));
+// (since 2026-12-21 the jumps on each world are steps of the chapter on jumps and the corners of the chapter on corners;
+// the corners on Mars and Titan, close to the Moon's, are no longer lessons, as the user chose: their passes are kept in
+// the store, and not counted)
 const WORLD_LESSONS: readonly Lesson[] = WORLD_TABLE.flatMap(([world, name, place, , jumps, , jumpsPar, , jumpsTip, cornersTip]): Lesson[] => [
-    ...(jumps ? [{ id: 'jumps-' + world, group: 'worlds', name: name + ' · JUMPS', car: 'electric', world, leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: jumps, damage: 0.03 },
+    ...(jumps ? [{ id: 'jumps-' + world, chapter: 'ch-jumps', variation: world === 'earth' ? 'Electric car' : place, name: name + ' · JUMPS', car: 'electric', world, leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: jumps, damage: 0.03 },
       versus: world === 'earth' ? 'jumps' : 'jumps-earth', par: jumpsPar,
       task: `The three jumps on ${place}, in the electric car, to the finish in ${jumps} seconds with the car in one piece.`, tip: jumpsTip } as const] : []),
-    { id: 'corners-' + world, group: 'worlds', name: name + ' · CORNERS', car: 'electric', world, leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE },
+    ...(cornersTip ? [{ id: 'corners-' + world, chapter: 'ch-corners', variation: world === 'earth' ? 'Electric car' : place === 'the Moon' ? 'The Moon' : place, name: name + ' · CORNERS', car: 'electric', world, leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE },
       versus: world === 'earth' ? 'corners' : 'corners-earth',
-      task: `NORTH CUT's first kilometre on ${place}, in the electric car, within the target time.`, tip: cornersTip },
+      task: `NORTH CUT's first kilometre on ${place}, in the electric car, within the target time.`, tip: cornersTip } as const] : []),
 ]);
 
 // The setup (2026-12-15, step 3 of AR): the car comes with one setting set badly, which the lesson's screen opens, and
@@ -221,7 +222,7 @@ const WORLD_LESSONS: readonly Lesson[] = WORLD_TABLE.flatMap(([world, name, plac
 // every step in the four-wheel-drive car, 43.2 to 46.3 m in the others), and the differentials at the limit on a circle
 // on the open ground (0 to 2%) (docs/notes/game.md, The setup).
 const SETUP_LESSONS: readonly Lesson[] = [
-  { id: 'gearing', group: 'setup', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 22.21,
+  { id: 'gearing', chapter: 'ch-setup', variation: 'Gearing', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 22.21,
     task: 'The car comes with its shortest gearing. Set the gearing here, then from rest to 200 km/h within 24 seconds.',
     tip: 'Short gears pull hard and run out of revs: in the shortest, top gear ends at 193 km/h. A longer gearing gives up a little pull for the speed.' },
   // The wing (2026-12-15, step 4 of AR): Titan's air, four times as dense as Earth's, is where the aero kit makes a gap.
@@ -231,7 +232,7 @@ const SETUP_LESSONS: readonly Lesson[] = [
   // kit at Low and Medium it stays on the road flat out, in 46.4 and 45.8 s, and at High held to 40 km/h in 47.0 s. The
   // bar between them (docs/notes/game.md, The setup). (Measured on 2026-12-17 with the car's motors and pack sized for
   // Titan, 300 kg lighter: vehicle.ts, withDrive. Before, 52.3 s with no kit and 48.6 s with it, and the bar 50 s.)
-  { id: 'wing', group: 'setup', name: 'THE WING', car: 'electric', world: 'titan', setup: { key: 'wing', start: -1 }, leg: { course: 'school-bend-gravel' }, goal: { kind: 'road', within: 49 }, par: 45.8,
+  { id: 'wing', chapter: 'ch-setup', variation: 'The wing', name: 'THE WING', car: 'electric', world: 'titan', setup: { key: 'wing', start: -1 }, leg: { course: 'school-bend-gravel' }, goal: { kind: 'road', within: 49 }, par: 45.8,
     task: 'On Titan the car comes with no aero kit. Set the wing here, then through the bend within 49 seconds, on the road all the way.',
     tip: "Titan's air is four times as dense as Earth's: the wing presses the car onto its tyres as it goes faster. With no kit the car must slow to about 35 km/h to stay on the road through the bend." },
 ];
@@ -240,18 +241,20 @@ const SETUP_LESSONS: readonly Lesson[] = [
 // then the user asked for a quarter mile, in km, and for a time to the finish and a stop in a marked place. They keep
 // their ids, so that an address that names one still drives it; their passes went with the best times of v19. The same
 // day the user asked for shorter tracks (AQ of docs/PLAN.md): lessons 2 to 7 became other tasks, in edition 2, whose
-// passes are kept apart from those before (lessonKey).
-export const LESSONS: readonly Lesson[] = [
-  { id: 'launch', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 }, par: 13.39,
+// passes are kept apart from those before (lessonKey). Since 2026-12-21 every lesson is a step of a chapter, and the list
+// goes by chapter, each's steps in the order they are written here (the basics' first, then the cars', the worlds' and
+// the setup's).
+const ALL_LESSONS: readonly Lesson[] = [
+  { id: 'launch', chapter: 'ch-launch', variation: 'Four-wheel drive', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 }, par: 13.39,
     task: 'From rest, a quarter mile (0.40 km) in 14.5 seconds.',
     tip: 'Full throttle from the lights, and keep it there: the quarter mile ends at the first arch.' },
-  { id: 'braking', chapter: 'brakes', variation: 'Tarmac', stops: TARMAC_STOPS, name: 'STOP IN THE BOX',
+  { id: 'braking', chapter: 'ch-braking', variation: 'Tarmac', stops: TARMAC_STOPS, name: 'STOP IN THE BOX',
     quiz: { given: { lesson: 'braking', kmh: QUIZ_FROM }, kmh: 80, there: 'from 40 km/h',
       question: 'On tarmac this car stops from 40 km/h in 7 m with the brake held. How much road does it need from 80 km/h, twice the speed?', options: [14, 26, 56], answer: 1,
       why: 'The road a stop takes grows with the square of the speed: twice the speed, roughly four times as far.' }, leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.55, edition: 2,
     task: 'Down the straight and stop with the whole car in the box before the finish, within 13.7 seconds.',
     tip: 'Flat out, then brake hard and in a straight line where the car will stop in the box: from 135 km/h it takes some 70 m. Too late and you are past it; too early and the clock runs while you creep up to it.' },
-  { id: 'loose', chapter: 'brakes', variation: 'Gravel', stops: GRAVEL_STOPS, name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2,
+  { id: 'loose', chapter: 'ch-braking', variation: 'Gravel', stops: GRAVEL_STOPS, name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2, versus: 'braking',
     quiz: { given: { lesson: 'braking', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'on tarmac',
       question: 'On tarmac this car stops from 40 km/h in 7 m with the brake held. How much road does it need on gravel, from the same speed?', options: [5, 7, 9], answer: 2,
       why: 'Loose gravel gives the tyres less grip than tarmac, so the car needs about a quarter more road.' },
@@ -259,24 +262,22 @@ export const LESSONS: readonly Lesson[] = [
     tip: 'Loose ground gives less grip and takes longer to give it: brake sooner than you would on tarmac, and keep the car straight.' },
   // the chapter's other five, which until 2026-12-21 were the course of the worlds' first lessons
   ...WORLD_BOXES,
-  { id: 'jumps', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, par: 30.37, edition: 2,
+  { id: 'jumps', chapter: 'ch-jumps', variation: 'Four-wheel drive', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, par: 30.37, edition: 2,
     task: 'Over three jumps to the finish in 35 seconds, with the car in one piece.',
     tip: 'Each jump is higher than the last. Lift before the crest, land straight and with the wheels turning at the road\'s speed. Flat out, the last jump breaks the car.' },
-  { id: 'corners', name: 'CORNERS', leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
+  { id: 'corners', chapter: 'ch-corners', variation: 'North Cut', name: 'CORNERS', leg: { course: 'school-corners' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
     task: 'NORTH CUT\'s first kilometre, six corners, within the target time.',
     tip: 'Listen to the calls: the number is the gear to take the corner in. Brake before the corner, turn in, and take the throttle up as the road opens.' },
-  { id: 'hairpins', name: 'HAIRPINS', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
+  { id: 'hairpins', chapter: 'ch-corners', variation: 'Hairpins', name: 'HAIRPINS', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
     task: 'Four hairpins up a slope, within the target time.',
     tip: 'A hairpin is slower than it looks. Brake in a straight line, turn in late, and use the handbrake to bring the tail round where the road is too tight.' },
-  { id: 'snow', name: 'SNOW', leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
+  { id: 'snow', chapter: 'ch-snow', variation: 'Four-wheel drive', name: 'SNOW', leg: { course: 'school-snow' }, goal: { kind: 'pace', share: PACE_SHARE }, edition: 2,
     task: 'FROST LINE\'s first 0.75 km, six corners on snow, within the target time.',
     tip: 'Everything takes longer on snow. Be early and gentle with the brake and the wheel, and let the car slide a little: the banks will not forgive a late turn.' },
   ...CAR_LESSONS, ...WORLD_LESSONS, ...SETUP_LESSONS,
 ];
+export const LESSONS: readonly Lesson[] = CHAPTERS.flatMap(c => ALL_LESSONS.filter(l => l.chapter === c.id));
 export const lessonOf = (id: string): Lesson | undefined => LESSONS.find(l => l.id === id);
-/** A lesson's course, and the lessons of a course in their order. */
-export const groupOf = (l: Lesson): SchoolGroup => l.group ?? 'basics';
-export const lessonsIn = (g: SchoolGroup): Lesson[] => LESSONS.filter(l => groupOf(l) === g);
 /** The lessons whose figures a lesson's result shows beside its own (step 2 of AR): the one it repeats with one thing
  *  changed, and the others that repeat that one on the same track and world (the snow in four cars), in the list's
  *  order. */
@@ -287,11 +288,11 @@ export function comparedWith(l: Lesson): Lesson[] {
 /** The game's own figure of a lesson, s: for one on a stage the time of its car's pace over it, `pace`; for one judged
  *  by a figure, its rule's (`par`). */
 export const gameFigure = (l: Lesson, pace: number): number | null => l.goal.kind === 'pace' ? pace : l.par ?? null;
-/** The lesson after this one in its course, if there is one. */
-export const lessonAfter = (l: Lesson): Lesson | undefined => { const all = lessonsIn(groupOf(l)); return all[all.indexOf(l) + 1]; };
+/** The lesson after this one: its chapter's next step, or the next chapter's first; none after the last. */
+export const lessonAfter = (l: Lesson): Lesson | undefined => LESSONS[LESSONS.indexOf(l) + 1];
 
-/** A lesson's chapter, where it is a variation of one. */
-export const chapterOf = (l: Lesson): Chapter | undefined => l.chapter ? CHAPTERS.find(c => c.id === l.chapter) : undefined;
+/** A lesson's chapter (every lesson's is one of CHAPTERS: test/school.test.ts). */
+export const chapterOf = (l: Lesson): Chapter => CHAPTERS.find(c => c.id === l.chapter)!;
 /** A chapter's variations, in their order. */
 export const variationsOf = (c: Chapter): Lesson[] => LESSONS.filter(l => l.chapter === c.id);
 /** How far the car stops from `kmh` with the brake held in a lesson, m, from its measured stops; null where it has none. */

@@ -50,7 +50,7 @@ import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from '
 import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { EVENTS, PORTAL_TRACKS, RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
-import { CHAPTERS, LESSONS, QUIZ_FROM, SCHOOL_GROUPS, barOf, chapterOf, comparedWith, figureText, gameFigure, groupOf, lessonAfter, lessonAssists, lessonOf, lessonsIn, optionText, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
+import { CHAPTERS, LESSONS, QUIZ_FROM, barOf, chapterOf, comparedWith, figureText, gameFigure, lessonAfter, lessonAssists, lessonOf, optionText, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
 import { TRACE_STEP, type Page, type SpeedChart } from './notebook.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
@@ -574,10 +574,10 @@ function resultLines(s: MenuState, ctx: MenuContext): Line[] {
       // a lesson of the setup: back to its screen, on its setting
       ...(judged.setup ? [line({ id: 'setting', label: `Change the ${settingSteps(judged).label.toLowerCase()}`, enter: () => open(toSchool(s, judged.id).state, 'lesson', 'setting'), note: '' })] : []),
       // the next lesson's screen, with what it asks, over the list (since 2026-12-14; until then it drove at once)
-      // (within a chapter, its next step)
-      ...(after ? [line({ id: 'next', ...(after.chapter && after.chapter === judged.chapter ? { label: 'Next step', value: stepName(after) } : { label: 'Next lesson', value: after.name }), action: ctx.verdict!.passed, enter: () => open(toSchool(s, after.id).state, 'lesson', 'start'), note: after.task })] : []),
-      // a chapter's variation: its notebook, over the result
-      ...(judged.chapter ? [line({ id: 'notebook', label: 'Notebook', enter: () => open({ ...s, lesson: judged.id }, 'notebook', judged.id), note: NOTEBOOK_NOTE })] : []),
+      // (its chapter's next step, or the next chapter's first; with the setting it opens as it comes)
+      ...(after ? [line({ id: 'next', ...(after.chapter === judged.chapter ? { label: 'Next step', value: stepName(after) } : { label: 'Next chapter', value: chapterOf(after).name }), action: ctx.verdict!.passed, enter: () => open(toSchool({ ...s, setting: undefined }, after.id).state, 'lesson', 'start'), note: after.task })] : []),
+      // its chapter's notebook, over the result
+      line({ id: 'notebook', label: 'Notebook', enter: () => open({ ...s, lesson: judged.id }, 'notebook', judged.id), note: NOTEBOOK_NOTE }),
       line({ id: 'school', label: 'Driving school', enter: () => toSchool(s, judged.id), note: '' }),
       line({ id: 'home', label: 'Main menu', enter: () => none({ ...s, screen: 'home', focus: 'drive', opened: [] }), note: '' }),
     ];
@@ -599,8 +599,10 @@ function resultWords(f: Finish): string {
 }
 function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
-  if (judged?.chapter) return { ...schoolCard(ctx, line({ id: judged.id, label: judged.name })), lines: chapterResult(judged, ctx), table: [], chart: chartOf(judged, ctx), note: l.off || l.note };
-  if (judged) return { ...schoolCard(ctx, line({ id: judged.id, label: judged.name })), lines: [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
+  // a step whose stops are measured (the chapter on braking): its question's answer, the driver's stop and the speeds;
+  // another, its task and its figure beside those of the steps it repeats
+  if (judged?.stops) return { ...lessonInfo(ctx, judged), lines: chapterResult(judged, ctx), table: [], chart: chartOf(judged, ctx), note: l.off || l.note };
+  if (judged) return { ...lessonInfo(ctx, judged), lines: [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
   const r = resolve(s.choice), f = ctx.finish, x = rallyOf(s.choice);
   const base = { title: x ? x.name : r.def.name, sub: x ? `${r.base.name} · ${whereOf(x)}` : `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
   if (!f) return { ...base, facts: [], table: [], note: l.off || l.note };
@@ -697,7 +699,7 @@ const ADAPT_NOTE = 'How far the picture takes out the colour of a world\'s light
 const SHAKE_NOTE = 'How far a hit or a hard landing shakes the picture. Off while your system asks for less motion.';
 const RUN_SETUP_NOTE = 'Change the car, or anything else this run lets you set. Start ends this run and starts again from the start line; Back returns here.';
 const ASSISTS_NOTE = 'Anti-lock brakes, traction control and steering help, each at its own level. A best time says which it was set with.';
-const SCHOOL_NOTE = 'Short lessons, each with one thing to do and a target to beat: the basics, then the other cars, then the five worlds.';
+const SCHOOL_NOTE = 'Six chapters of short lessons, each with one thing to do and a target to beat: launch, braking, jumps, corners, snow and the setup.';
 const LAB_NOTE = 'Switch off damage, heat, the aerodynamics or the boost pressure\'s build-up, to feel what each does to the car.';
 const RUMBLE_NOTE = 'How hard a gamepad shakes: a kick for a hit or a landing, a buzz for rough ground and for tyres that slide or spin.';
 const VOICE_NOTE = 'How loud the co-driver calls the corners. Off: nothing is said, and the notes still show.';
@@ -1234,37 +1236,28 @@ function setupCard(s: MenuState, l: Line): Card {
  *  screen (since 2026-12-14, as the user asked: "before starting any section, show popup/screen with the
  *  instructions"; until then it drove the lesson at once). */
 function schoolLines(s: MenuState, ctx: MenuContext): Line[] {
-  const out: Line[] = [];
-  let group = '';
-  for (const q of LESSONS) {
-    // a chapter is one row, where its first variation is in the list (since 2026-12-21): it opens on the first of them
-    // not passed
-    const c = chapterOf(q), heading = groupOf(q) !== group ? SCHOOL_GROUPS.find(g => g.id === groupOf(q))!.name : '';
-    if (c && out.some(x => x.id === c.id)) continue;
-    group = groupOf(q);
-    if (c) {
-      const all = variationsOf(c), done = all.filter(x => ctx.figure?.(x) != null).length, first = all.find(x => ctx.figure?.(x) == null) ?? all[0]!;
-      out.push(line({ id: c.id, label: c.name, value: `${done} of ${all.length} passed`, group: heading, enter: () => openLesson({ ...s, focus: c.id }, first), note: c.note }));
-      continue;
-    }
-    const best = ctx.figure?.(q) ?? null;
-    out.push(line({ id: q.id, label: q.name, value: best === null ? 'Not passed' : 'Passed · ' + figureText(q, best), group: heading, enter: () => openLesson({ ...s, focus: q.id }, q), note: q.tip }));
-  }
-  return out;
+  // a chapter is one row (since 2026-12-21: until then the lessons, under the names of their courses): it opens on the
+  // first of its steps not passed
+  return CHAPTERS.map(c => {
+    const all = variationsOf(c), done = all.filter(x => ctx.figure?.(x) != null).length, first = all.find(x => ctx.figure?.(x) == null) ?? all[0]!;
+    return line({ id: c.id, label: c.name, value: `${done} of ${all.length} passed`, enter: () => openLesson({ ...s, focus: c.id }, first), note: c.note });
+  });
 }
-/** The school's row of a lesson: its chapter's, for a variation of one. */
-const rowOf = (q: Lesson): string => q.chapter ?? q.id;
+/** The school's row of a lesson: its chapter's. */
+const rowOf = (q: Lesson): string => q.chapter;
 /** A lesson's screen, from the school's list, on Start: with the setting that it opens as it comes. */
 const openLesson = (s: MenuState, q: Lesson): MenuResult => open({ ...s, lesson: q.id, setting: undefined }, 'lesson', 'start');
-/** Under a lesson's name: its course and its place in it, or its chapter and its step. */
+/** Under a lesson's name: its chapter and its step. */
 function lessonSub(q: Lesson): string {
-  const c = chapterOf(q);
-  if (c) { const all = variationsOf(c); return `${sentence(c.name.toLowerCase())} · step ${all.indexOf(q) + 1} of ${all.length}`; }
-  return `${SCHOOL_GROUPS.find(g => g.id === groupOf(q))!.name} · lesson ${lessonsIn(groupOf(q)).indexOf(q) + 1} of ${lessonsIn(groupOf(q)).length}`;
+  const c = chapterOf(q), all = variationsOf(c);
+  return `${sentence(c.name.toLowerCase())} · step ${all.indexOf(q) + 1} of ${all.length}`;
 }
-/** The lesson that a lesson's screen tells of: the one stepped to (a chapter's variation), or else the school's row it
+/** The lesson that a lesson's screen tells of: the one stepped to, or else the first step of the chapter whose row it
  *  was opened from. */
-const briefOf = (s: MenuState): Lesson => lessonOf(s.lesson ?? '') ?? lessonOf(s.opened[s.opened.length - 1]?.focus ?? '') ?? LESSONS[0]!;
+const briefOf = (s: MenuState): Lesson => {
+  const row = CHAPTERS.find(c => c.id === s.opened[s.opened.length - 1]?.focus);
+  return lessonOf(s.lesson ?? '') ?? (row && variationsOf(row)[0]) ?? LESSONS[0]!;
+};
 /** How a lesson of each kind is judged, in words. */
 const JUDGED: Record<Lesson['goal']['kind'], string> = {
   sprint: 'The clock runs from when the car leaves rest to when it reaches the speed.',
@@ -1293,14 +1286,14 @@ function settingWords(s: MenuState, q: Lesson): { label: string; value: string }
   return { label, value: steps.find(x => x.at === now)?.name ?? '' };
 }
 function lessonLines(s: MenuState, ctx: MenuContext): Line[] {
-  const q = briefOf(s), set = settingOf(s, q), words = settingWords(s, q), c = chapterOf(q), all = c ? variationsOf(c) : [], at = all.indexOf(q);
+  const q = briefOf(s), set = settingOf(s, q), words = settingWords(s, q), c = chapterOf(q), all = variationsOf(c), at = all.indexOf(q);
   // a step's question comes before it is driven, as a dialog, until it is answered (a question skipped is asked again)
   const ask = !!q.quiz && !ctx.notebook?.(q.id).answer;
   return [
     // a chapter's steps, ← → to go through them (since 2026-12-21; "Variation" until the user asked for a word that
     // says they go on one from another)
-    ...(c ? [line({ id: 'step', label: 'Step', value: stepName(q), step: dir => { const to = all[at + dir]; return to ? { ...s, lesson: to.id } : null; },
-      note: 'Each step changes one thing from the one before it: the ground, the car or the world.' })] : []),
+    // (to another step, with the setting it opens as it comes)
+    line({ id: 'step', label: 'Step', value: stepName(q), step: dir => { const to = all[at + dir]; return to ? { ...s, lesson: to.id, setting: undefined } : null; }, note: c.note }),
     // the guide on the road, for a lesson whose stops are measured
     ...(q.stops ? [line({ id: 'guide', label: 'Stopping guide', value: s.prefs.guide ? 'On' : 'Off', gauge: { steps: 2, at: s.prefs.guide ? 1 : 0, built: 1 }, step: d => (d > 0) === !!s.prefs.guide ? null : { ...s, prefs: { ...s.prefs, guide: d > 0 ? 1 : 0 } },
       note: 'Two white lines on the road ahead: where the car would stand if you braked fully now. Once you brake, they stay where they said.' })] : []),
@@ -1308,12 +1301,12 @@ function lessonLines(s: MenuState, ctx: MenuContext): Line[] {
     ...(q.setup && words ? [line({ id: 'setting', label: words.label, value: words.value, step: dir => { const { steps } = settingSteps(q), to = steps[steps.findIndex(x => x.at === set) + dir]; return to ? { ...s, setting: to.at } : null; },
       note: `The car comes with the ${words.label.toLowerCase()} set to ${(settingSteps(q).steps.find(x => x.at === q.setup!.start)?.name ?? '').toLowerCase()}; set it here before you start. The rest of the setup is as built.` })] : []),
     line({ id: 'start', label: 'Start lesson', action: true, enter: () => ask ? open(s, 'quiz', 'a0') : { state: s, act: 'lesson', lesson: q.id, ...(set !== undefined ? { setting: set } : {}) }, note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
-    ...(c ? [line({ id: 'notebook', label: 'Notebook', enter: () => open(s, 'notebook', q.id), note: NOTEBOOK_NOTE })] : []),
+    line({ id: 'notebook', label: 'Notebook', enter: () => open(s, 'notebook', q.id), note: NOTEBOOK_NOTE }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),
   ];
 }
 function lessonCard(s: MenuState, ctx: MenuContext, l: Line): Card {
-  const q = briefOf(s), card = schoolCard(ctx, line({ id: q.id, label: q.name })), words = settingWords(s, q);
+  const q = briefOf(s), card = lessonInfo(ctx, q), words = settingWords(s, q);
   // the tip of a step with a question tells the answer, so it waits until the question is answered
   const hidden = !!q.quiz && !ctx.notebook?.(q.id).answer;
   // the stopping guide, where it is on: what its bars are, before the run (the note of its row says it too)
@@ -1333,39 +1326,52 @@ function quizLines(s: MenuState): Line[] {
 }
 /** A step's name with its place: "3 · Electric car". */
 function stepName(q: Lesson): string {
-  const c = chapterOf(q);
-  return c ? `${variationsOf(c).indexOf(q) + 1} · ${q.variation ?? q.name}` : q.name;
+  return `${variationsOf(chapterOf(q)).indexOf(q) + 1} · ${q.variation}`;
 }
-/** The notebook: a chapter's variations, each with the driver's own stop from the quiz's speed; Enter goes to its
- *  screen. */
-const NOTEBOOK_NOTE = 'Your stops and guesses in each step, beside what the car can do.';
+/** The notebook: a chapter's steps, each with the driver's own figure: in the chapter on braking the stop from the
+ *  quiz's speed, else the best; Enter goes to its screen. */
+const NOTEBOOK_NOTE = 'Your figures and guesses in each step, beside the game\'s own.';
 function notebookLines(s: MenuState, ctx: MenuContext): Line[] {
-  const q = briefOf(s), c = chapterOf(q);
-  return (c ? variationsOf(c) : [q]).map(x => {
-    const page = ctx.notebook?.(x.id) ?? {};
-    return line({ id: x.id, label: x.variation ?? x.name, value: page.stop !== undefined ? `${page.stop.toFixed(1)} m` : '—', note: x.task,
-      // back to the lesson's screen it was opened over, on this variation; from a result, the school's screen of it
+  const q = briefOf(s);
+  return variationsOf(chapterOf(q)).map(x => {
+    const page = ctx.notebook?.(x.id) ?? {}, best = ctx.figure?.(x) ?? null;
+    const value = x.stops ? page.stop !== undefined ? `${page.stop.toFixed(1)} m` : '—' : best !== null ? figureText(x, best) : '—';
+    return line({ id: x.id, label: x.variation, value, note: x.task,
+      // back to the lesson's screen it was opened over, on this step (with the setting it opens as it comes, if another);
+      // from a result, the school's screen of it
       enter: () => {
-        const was = s.opened[s.opened.length - 1];
-        if (was?.screen === 'lesson') { const back = leave({ ...s, lesson: x.id }, true).state; return none({ ...back, focus: 'start' }); }
-        return open(toSchool(s, x.id).state, 'lesson', 'start');
+        const was = s.opened[s.opened.length - 1], setting = x.id === s.lesson ? s.setting : undefined;
+        if (was?.screen === 'lesson') { const back = leave({ ...s, lesson: x.id, setting }, true).state; return none({ ...back, focus: 'start' }); }
+        return open(toSchool({ ...s, setting }, x.id).state, 'lesson', 'start');
       } });
   });
 }
 function notebookCard(s: MenuState, ctx: MenuContext, l: Line): Card {
-  const q = lessonOf(l.id) ?? briefOf(s), c = chapterOf(q), all = c ? variationsOf(c) : [q];
-  const most = Math.max(...all.map(x => stopFrom(x) ?? 0), ...all.map(x => ctx.notebook?.(x.id).stop ?? 0), 1);
-  // each variation: what the car can do with the brake held, as a bar, and the driver's own stop
-  const facts: Fact[] = all.map(x => {
-    const car = stopFrom(x), own = ctx.notebook?.(x.id).stop;
-    return { label: x.variation ?? x.name, value: (car !== null ? `${car.toFixed(1)} m` : '—') + (own !== undefined ? ` · you ${own.toFixed(1)} m` : ''), ...(car !== null ? { share: car / most } : {}) };
-  });
+  const q = lessonOf(l.id) ?? briefOf(s), c = chapterOf(q), all = variationsOf(c), braking = all.every(x => x.stops);
   const page = ctx.notebook?.(q.id) ?? {}, best = ctx.figure?.(q) ?? null;
   // the guess, of the stop from the speed it asked of (the first step asks of 80 km/h, and the bars are from 40)
   const quiz = q.quiz, a = page.answer, chosen = quiz && a ? quiz.options[a.pick] : undefined;
   const guess = quiz ? chosen !== undefined ? [`Your guess for ${quiz.kmh} km/h: ${optionText(chosen)}${a!.right ? ', right' : `; the closest is ${optionText(quiz.options[quiz.answer]!)}`}.`] : ['No guess yet.'] : [];
-  return { title: 'Notebook', sub: `${sentence((c?.name ?? q.name).toLowerCase())} · from ${QUIZ_FROM} km/h to a stop`, route: null, facts,
-    lines: ['Each bar: the car with the brake held all the way. Beside it, your own shortest stop.', `${q.variation ?? q.name}: ${best === null ? 'not passed yet' : 'best ' + figureText(q, best)}.`, ...guess], table: [], note: l.note };
+  const mine = `${q.variation}: ${best === null ? 'not passed yet' : 'best ' + figureText(q, best)}.`;
+  if (braking) {
+    const most = Math.max(...all.map(x => stopFrom(x) ?? 0), ...all.map(x => ctx.notebook?.(x.id).stop ?? 0), 1);
+    // each step: what the car can do with the brake held, as a bar, and the driver's own stop
+    const facts: Fact[] = all.map(x => {
+      const car = stopFrom(x), own = ctx.notebook?.(x.id).stop;
+      return { label: x.variation, value: (car !== null ? `${car.toFixed(1)} m` : '—') + (own !== undefined ? ` · you ${own.toFixed(1)} m` : ''), ...(car !== null ? { share: car / most } : {}) };
+    });
+    return { title: 'Notebook', sub: `${sentence(c.name.toLowerCase())} · from ${QUIZ_FROM} km/h to a stop`, route: null, facts,
+      lines: ['Each bar: the car with the brake held all the way. Beside it, your own shortest stop.', mine, ...guess], table: [], note: l.note };
+  }
+  // each step: the game's own figure (its rule's, or on a stage the pace's), as a bar, and the driver's best
+  const game = (x: Lesson): number | null => { const g = gameFigure(x, x.goal.kind === 'pace' && ctx.bar ? ctx.bar(x) * x.goal.share : NaN); return g !== null && Number.isFinite(g) ? g : null; };
+  const most = Math.max(...all.map(x => game(x) ?? 0), ...all.map(x => ctx.figure?.(x) ?? 0), 1);
+  const facts: Fact[] = all.map(x => {
+    const g = game(x), own = ctx.figure?.(x) ?? null;
+    return { label: x.variation, value: (g !== null ? figureText(x, g) : '—') + (own !== null ? ` · you ${figureText(x, own)}` : ''), ...(g !== null ? { share: g / most } : {}) };
+  });
+  return { title: 'Notebook', sub: `${sentence(c.name.toLowerCase())} · the game's time and yours`, route: null, facts,
+    lines: ['Each bar: the game\'s own time for the step; the target allows more. Beside it, your best.', mine, ...guess], table: [], note: l.note };
 }
 /** A chapter's result, in words: the quiz's answer and the guess, and the driver's stop from the quiz's speed. */
 function chapterResult(q: Lesson, ctx: MenuContext): string[] {
@@ -1379,7 +1385,7 @@ function chartOf(q: Lesson, ctx: MenuContext): SpeedChart | null {
   const mine = ctx.verdict?.trace, g = q.goal;
   if (!mine?.length || g.kind !== 'box') return null;
   const given = q.quiz ? lessonOf(q.quiz.given.lesson) : undefined, other = given !== q ? given : undefined, theirs = other ? ctx.notebook?.(other.id).trace : ctx.notebook?.(q.id).trace;
-  const them = theirs?.length ? [{ name: other ? `${other.variation ?? other.name}, your best` : 'Your best', speeds: theirs, mark: false }] : [];
+  const them = theirs?.length ? [{ name: other ? `${other.variation}, your best` : 'Your best', speeds: theirs, mark: false }] : [];
   return { length: courseById(q.leg.course)?.km ? courseById(q.leg.course)!.km * 1000 : (mine.length - 1) * TRACE_STEP, step: TRACE_STEP, box: [g.from, g.to], lines: [{ name: 'This run', speeds: mine, mark: true }, ...them] };
 }
 /** A lesson's result beside the lessons it is compared with (school.ts: comparedWith; step 2 of AR): this run's figure,
@@ -1405,9 +1411,11 @@ function chapterCard(ctx: MenuContext, id: string): Card | null {
     lines: [c.note], table: [], note: '' };
 }
 function schoolCard(ctx: MenuContext, l: Line): Card {
-  const chapter = chapterCard(ctx, l.id);
-  if (chapter) return chapter;
-  const q = lessonOf(l.id) ?? LESSONS[0]!, d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);
+  return chapterCard(ctx, l.id) ?? lessonInfo(ctx, lessonOf(l.id) ?? LESSONS[0]!);
+}
+/** A lesson's card: its track, world and car, its target, the best and the assists, its task and its tip. */
+function lessonInfo(ctx: MenuContext, q: Lesson): Card {
+  const d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);
   return {
     title: q.name, sub: `${d?.name ?? ''}${q.leg.short ? ' SPRINT' : ''} · ${(WORLDS.find(w => w.id === q.world) ?? EARTH).name} · ${(VEHICLES.find(v => v.id === q.car) ?? VEHICLES[0]!).name}`, route: null,
     facts: [{ label: 'Target', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best === null ? 'Not passed yet' : figureText(q, best) },
@@ -1539,7 +1547,7 @@ function keysOf(s: MenuState, ctx: MenuContext): KeyHint[] {
   if (s.screen === 'result') return [MOVE, { key: 'Enter', does: 'select' }, { key: 'Esc', does: 'hide' }];
   if (s.screen === 'options') return [MOVE, CHANGE, { key: 'Esc', does: 'done' }];
   if (s.screen === 'hub') return [MOVE, CHANGE, { key: 'Enter', does: s.focus === 'start' ? 'start' : 'open' }, ...run];
-  if (s.screen === 'lesson') return [MOVE, ...(chapterOf(briefOf(s)) ? [CHANGE] : []), { key: 'Enter', does: 'select' }, { key: 'Esc', does: 'back' }];
+  if (s.screen === 'lesson') return [MOVE, CHANGE, { key: 'Enter', does: 'select' }, { key: 'Esc', does: 'back' }];
   if (s.screen === 'notebook') return [MOVE, { key: 'Enter', does: 'open' }, { key: 'Esc', does: 'back' }];
   if (s.screen === 'quiz') return [MOVE, { key: 'Enter', does: 'choose' }, { key: 'Esc', does: 'back' }];
   if (s.screen === 'map') return [{ key: '← →', does: 'worlds' }, { key: '↑ ↓', does: 'custom world' }, { key: 'Enter', does: s.focus === CUSTOM ? 'set up' : 'select' }, { key: 'Esc', does: 'cancel' }];
