@@ -237,6 +237,14 @@ until the user asks for more.
 
 What was found and measured in each is in the note named.
 
+### The chapters' physics in the HUD, asked for on 2026-12-21 [look]
+
+As the user asked ("… and then the chapters physics visuals"): every step shows one thing of the physics while it is
+driven, under one switch on its screen: a grip circle of the front and the rear (CORNERS, SNOW), the last landing's
+flight and speed into the ground (JUMPS), the wheelspin (LAUNCH), the gear's top speed and the downforce (SETUP);
+braking keeps its guide (`game.md`, The chapters' physics in the HUD). The driving, the reference and the best times
+are unchanged.
+
 ### A question before every step of the school, asked for on 2026-12-21 [look]
 
 As the user asked ("continue with the per-chapter questions"): every step of the six chapters has a question before

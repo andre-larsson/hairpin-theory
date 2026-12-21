@@ -388,6 +388,29 @@ export const lessonAfter = (l: Lesson): Lesson | undefined => LESSONS[LESSONS.in
 
 /** A lesson's chapter (every lesson's is one of CHAPTERS: test/school.test.ts). */
 export const chapterOf = (l: Lesson): Chapter => CHAPTERS.find(c => c.id === l.chapter)!;
+/** What a step shows of the physics while it is driven, under one switch (prefs.guide; since 2026-12-21, as the user
+ *  asked for "the chapters physics visuals"): braking's stopping guide on the road (stops.ts), and in the HUD the
+ *  launch's wheelspin, the jumps' landing, the grip that each end of the car uses in the corners and on snow, and in
+ *  the setup the gear's top speed and the air's push (src/ui/look.ts). */
+export type LookKind = 'guide' | 'spin' | 'landing' | 'grip' | 'gear' | 'push';
+export function lookOf(l: Lesson): LookKind {
+  switch (l.chapter) {
+    case 'ch-braking': return 'guide';
+    case 'ch-launch': return 'spin';
+    case 'ch-jumps': return 'landing';
+    case 'ch-setup': return l.setup?.key === 'wing' ? 'push' : 'gear';
+    default: return 'grip';
+  }
+}
+/** Each look's name on a step's screen, and what it shows, in words. */
+export const LOOKS: Record<LookKind, { name: string; note: string }> = {
+  guide: { name: 'Stopping guide', note: 'Two white lines on the road ahead: where the car would stand if you braked fully now. Once you brake, they stay where they said.' },
+  spin: { name: 'Wheelspin', note: 'A bar of how much the driven wheels spin. Past its line they spin faster than grips best, and push the car less.' },
+  landing: { name: 'Landing', note: 'After each jump: how far the car flew, how long it was in the air, and how fast it came down.' },
+  grip: { name: 'Grip circle', note: 'Two dots, the front and the rear: how much of its tyres\' grip each end uses, and which way. On the ring it has no more to give.' },
+  gear: { name: 'Gears', note: 'The gear the car is in, and the speed at which that gear runs out of revs.' },
+  push: { name: 'Downforce', note: 'How hard the air presses the car down onto its tyres, as a share of its weight.' },
+};
 /** A chapter's variations, in their order. */
 export const variationsOf = (c: Chapter): Lesson[] => LESSONS.filter(l => l.chapter === c.id);
 /** How far the car stops from `kmh` with the brake held in a lesson, m, from its measured stops; null where it has none. */

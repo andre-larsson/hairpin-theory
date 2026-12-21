@@ -35,6 +35,10 @@ export interface Wheel {
    *  ground take from it; and the most that the tyre could give there (`fmax`). 0 off the ground. The step does not
    *  read them. */
   fLong: number; fSide: number; fMax: number;
+  /** In the last step, for the driving school's landing meter (src/ui/look.ts): the fastest that the point of its tyre
+   *  that touched came into the ground, along the ground's normal, over the step's substeps, m/s, the car's spin with it,
+   *  as the suspension's damper reads it (vn); 0 where it did not touch. The step does not read it (since 2026-12-21). */
+  into: number;
 }
 /** The parts of a car that a hit can break, besides the bodywork and the steering (`damage` and `pull`). */
 export interface Parts {
@@ -321,7 +325,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
       k: front ? su.kf : su.kr, free: sp.top + su.cgH - sp.R + cs, cmax: cs + su.bump, rest,
       omega: 0, angle: 0, comp: rest, load: 0, contact: false, hint: -1, zone: 0, slip: 0, slipX: 0, slipY: 0, lagY: 0, heap: 0, sink: 0,
       nx: 0, ny: 1, nz: 0, rx: 0, ry: 0, rz: 0, fz: 0, cpx: 0, cpy: 0, cpz: 0,
-      brakeTemp: env.temperature, tyreTemp: env.temperature, fLong: 0, fSide: 0, fMax: 0,
+      brakeTemp: env.temperature, tyreTemp: env.temperature, fLong: 0, fSide: 0, fMax: 0, into: 0,
     });
   }
   return c;
@@ -546,7 +550,7 @@ export function carryCar(from: Car, to: Car, keep: Kept): void {
     x.comp = w.rest === x.rest ? w.comp : clamp(x.rest + (w.comp - w.rest), 0, x.cmax);
     x.angle = w.angle; x.load = w.load; x.contact = w.contact; x.hint = w.hint; x.zone = w.zone; x.slip = w.slip; x.slipX = w.slipX; x.slipY = w.slipY;
     x.lagY = w.lagY; x.heap = w.heap; x.sink = w.sink; x.nx = w.nx; x.ny = w.ny; x.nz = w.nz; x.rx = w.rx; x.ry = w.ry; x.rz = w.rz; x.fz = w.fz;
-    x.cpx = w.cpx; x.cpy = w.cpy; x.cpz = w.cpz; x.fLong = w.fLong; x.fSide = w.fSide; x.fMax = w.fMax;
+    x.cpx = w.cpx; x.cpy = w.cpy; x.cpz = w.cpz; x.fLong = w.fLong; x.fSide = w.fSide; x.fMax = w.fMax; x.into = w.into;
     if (keep.heat) { x.brakeTemp = w.brakeTemp; x.tyreTemp = w.tyreTemp; }
   }
   if (keep.parts) {
@@ -714,6 +718,7 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   const n = Math.max(1, Math.round(dt / SUB)), h = dt / n;
   c.slide = 0; c.spin = 0;
   c.absOn = false; c.tcOn = false;
+  for (const w of c.wheel) w.into = 0;
   for (let k = 0; k < n; k++) carSub(c, h, opt);
   c.slide /= n; c.spin /= n;
   if (opt.whole && (c.damage !== 0 || c.pull !== 0 || hurtParts(c.parts))) { c.damage = 0; c.pull = 0; c.parts = wholeParts(); }
@@ -972,6 +977,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
         ct.px = hx - ux * t; ct.py = hy - uy * t; ct.pz = hz - uz * t;         // contact point from the centre of mass
         ct.vx = V[0] + W[1] * ct.pz - W[2] * ct.py; ct.vy = V[1] + W[2] * ct.px - W[0] * ct.pz; ct.vz = V[2] + W[0] * ct.py - W[1] * ct.px;
         const vn = ct.vx * nx + ct.vy * ny + ct.vz * nz;
+        if (-vn > w.into) w.into = -vn;
         let F = w.k * comp - (vn < 0 ? su.cb : su.cr) * (1 - c.parts.damper[i]!) * vn;
         if (comp > w.cmax) F += sp.bumpStop * (comp - w.cmax);
         ct.F = F; ct.comp = Math.min(comp, w.cmax + 0.03);

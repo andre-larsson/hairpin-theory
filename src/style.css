@@ -127,6 +127,31 @@ main:has(> #probe:not([hidden])) #hud .preview { display: none; }
 #hud .dial .lamp { font-size: 12px; font-weight: 700; fill: color-mix(in srgb, var(--frost) 35%, transparent); }
 #hud .dial .lamp.on { fill: var(--amber); }
 /* the car from above, its parts by their damage, beside the dial */
+/* what a step of the driving school shows of the physics (look.ts): bottom right, where nothing else is in a lesson */
+#hud .look { position: absolute; right: 2rem; bottom: 1.5rem; width: 12rem; padding: 0.6rem 0.75rem; background: color-mix(in srgb, var(--ink) 72%, transparent); text-transform: none; }
+#hud .look[hidden] { display: none; }
+#hud .look .title { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--quiet); }
+#hud .look .circle { display: block; width: 8.5rem; height: auto; margin: 0.35rem auto 0.25rem; overflow: visible; }
+#hud .look .ring { fill: none; stroke: var(--frost); stroke-width: 2; }
+#hud .look .cross { stroke: color-mix(in srgb, var(--frost) 25%, transparent); stroke-width: 1; }
+#hud .look .axis { fill: var(--quiet); font-size: 7px; font-weight: 600; letter-spacing: 0.08em; }
+#hud .look .dot circle { stroke: var(--ink); stroke-width: 1.5; }
+#hud .look .dot text { font-size: 9px; font-weight: 700; fill: var(--ink); }
+#hud .look .dot.front circle, #hud .look .trail.front circle { fill: var(--lime); }
+#hud .look .dot.rear circle, #hud .look .trail.rear circle { fill: var(--frost); }
+#hud .look .dot.slide circle { fill: var(--hot); }
+#hud .look .value { display: block; margin-top: 0.3rem; font-size: 1.35rem; }
+#hud .look .value.hot { color: var(--hot); }
+#hud .look .meter { position: relative; height: 0.6rem; margin: 0.35rem 0; background: color-mix(in srgb, var(--frost) 20%, transparent); }
+#hud .look .meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--lime); }
+#hud .look .meter .fill.hot { background: var(--hot); }
+#hud .look .meter .mark { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 2px; margin-left: -1px; background: var(--frost); }
+#hud .look .lines { display: grid; gap: 0.25rem; margin-top: 0.35rem; font-size: 1rem; }
+#hud .look .text { margin-top: 0.2rem; font-size: 0.9rem; color: var(--hot); }
+#hud .look .text:empty { display: none; }
+#hud .look .note { margin-top: 0.3rem; font-size: 0.75rem; color: var(--quiet); }
+/* on a phone, in the sky on the right, under the calls: the car and the messages fill the bottom */
+@media (max-width: 700px) { #hud .look { right: 0.75rem; top: 5rem; bottom: auto; width: 9.5rem; padding: 0.5rem 0.6rem; } #hud .look .circle { width: 6.5rem; } #hud .look .value { font-size: 1.1rem; } #hud .look .lines { font-size: 0.85rem; } }
 #hud .wreck { position: absolute; left: calc(50% + 8rem); bottom: 1.25rem; width: 2.6rem; }
 #hud .wreck svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 1.5px var(--ink)); }
 #hud .wreck .part { fill: none; stroke: color-mix(in srgb, var(--frost) 55%, transparent); stroke-width: 2.5; }

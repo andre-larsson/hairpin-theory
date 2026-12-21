@@ -916,5 +916,60 @@ and why. The questions, their options and the probes' rules are chosen without t
   said as the asked, or a flight off any jump, a test failed.
 - Seen in headless Chrome on the graphics card: CORNERS' first question at 1280 × 720, the gearing's at 390 × 844
   ("Never"), and the first jumps step driven by the autopilot, its result with the answer, both figures and why.
-- Not done: each chapter's look at the physics while driving (the next step); a question drawn from the driver's own
-  run.
+- Not done: a question drawn from the driver's own run.
+
+### The chapters' physics in the HUD (2026-12-21)
+
+The second half of the same request ("… and then the chapters physics visuals"). Every step shows one thing of the
+physics while it is driven, chosen for what its chapter teaches (`school.ts`: `lookOf`, `LOOKS`; drawn as data by
+`src/ui/look.ts`, in the HUD by `readout.ts`), and the step's screen has its switch where braking's guide had its own:
+"Grip circle", "Landing", "Wheelspin", "Gears" or "Downforce", On or Off, its note saying what it shows and that it is
+one switch for all lessons ("This switch applies to all lessons.": `prefs.guide`, as the advisor asked; on a setup step after its setting). Braking keeps
+its stopping guide on the road.
+
+- **The grip circle** (CORNERS, SNOW): two dots, F and R, the forces that each end's tyres on the ground give, along
+  the wheel (up: pulling, down: braking) and across it, over the most that they could there (each wheel's `fLong`,
+  `fSide` and `fMax`, as the testing mode reads them), with a short trail; on the ring that end has no more to give.
+  Two dots and not one for the car, as an end can slide while the other grips. No ring for Earth: the ring is the grip
+  the tyres have now, whatever the world (the advisor's point, from the proposal). A dot turns hot when a tyre of that
+  end slips past its peak (`Wheel.slip` over 1; past it the force falls, so a sliding dot may come in from the ring,
+  as the advisor found), and the line under the circle says which, as the end does now while its dot is smoothed (the
+  advisor found a quick change from the throttle to the brake said the other way): across, "Front past its grip: the nose runs wide",
+  "Rear past its grip: the tail slides", or both; along, "Front wheels spinning: ease the throttle" or "… locking:
+  ease the brake" (the advisor asked that a spin not be said as running wide). Wheels off the ground are left out.
+- **The landing** (JUMPS): after each flight of a quarter of a second or more (`measure.ts`: `AIR`), how far and how
+  long ("24.7 m in 1.0 s in the air"), the speed into the ground and the fall on Earth that reaches it, v² / 2g ("Down
+  at 6.8 m/s: as fast as a fall of 2.3 m on Earth"), and the damage it added ("No damage", "Damage +3.1%"), both over
+  the half second after it (one end may touch softly before the other comes down hard; a bounce ends it early, and a
+  hit in it counts as the landing's, as the advisor found). The flight is measured from the last step on the ground.
+  Said as a speed, so that on Mars it is no claim about the damage. The speed is the touching point's along the ground's normal,
+  the car's spin with it, as the suspension's damper reads it: a new field of each wheel, `Wheel.into`, the most over
+  a step's substeps, which the step does not read (the advisor found that the wheels' `nx`, `ny`, `nz` are not the
+  contact's normal, and asked for this). The reference is unchanged.
+- **Wheelspin** (LAUNCH): the driven wheels' slip along the road over the slip at which the tyre pushes hardest, as a
+  bar to 2 with its line at 1: "Gripping", "Past best grip", "Spinning" (hot, past 1.3).
+- **Gears** (SETUP, the gearing): "Gear 4 runs out at 156 km/h", the redline over the gear's and the final drive's
+  ratios times the wheel's radius, and the speed as a bar against it.
+- **Downforce** (SETUP, the wing): the body's, the wing's and the floor's push as a share of the weight, "4% of the
+  weight".
+- Where: bottom right, in the space a lesson leaves free; on a phone in the sky at the top right, under the calls, as
+  at the bottom it covered the car and the split's message. Not in a replay, and none where the switch is off.
+- Smoothed over 0.08 s; a point of the trail every 0.05 s, ten of them; a landing shown for 8 s or until the next;
+  the hot spin at 1.3: chosen.
+- Tests (`test/look.test.ts`, 0.2 s): a drop lands at √(2 g h) after √(2 h / g) in the air, on Earth and the Moon,
+  said as the fall on Earth of h g / 9.81, and at the game's step of 1/60 s at g t, t within a step of the time in the
+  air; a car that lands tail first said at its front's harder touch after its rear's; a throw at 8 m/s as long as 8 m/s times its time up; a nose-first landing
+  as fast as the touching point's −(V + W × r)·n, more than the centre's by the nose's spin; a hop of 0.18 s is no
+  landing; the dots as the sums over the wheels on the ground; a car braking with no anti-lock locks its front wheels
+  (the dot down, "locking"), and the rear-wheel-drive car flat out on gravel spins its rear ones (up, "spinning", the
+  bar hot), and a lock just after a spin said as a lock while the dot is still on the pull's side; the driven wheels of each car; the top gear's speed as `limitSpeed`; the push as the forces over the
+  weight; the switch's row and note on the screen. With the said fall by a g of 9, a landing under a quarter of a
+  second kept, the speed into the ground without the spin, the dots scaled, a spin said as a lock, or a slide along
+  said as across, the advice by the smoothed dot, the first touch kept, or the flight measured from the first step in
+  the air, a test failed. The advisor found the panel shown empty in every race (it was not hidden until something
+  was to be shown); it is hidden from the start, and a race was seen without it.
+- Seen in headless Chrome on the graphics card, each driven by the autopilot: the grip circle on CORNERS at
+  1280 × 720 and 390 × 844, and on snow in the rear-wheel-drive car; the landing after the second jump at both sizes
+  (24.7 m, 6.8 m/s, 2.3 m, no damage); the wheelspin at GO at both sizes; the gear (4, 156 km/h) and the downforce on
+  Earth (4%). Not driven by hand.
+- Not done: a look in a lesson's replay (a lesson has none); the flight's arc ahead of a jump; force arrows on the car.

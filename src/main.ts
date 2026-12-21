@@ -86,7 +86,8 @@ import { ANTILAG_IN_SETUP, ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assis
 import { labParts, labWords } from './game/lab.ts';
 import { configOf, labTable, logFigure, type LabRow } from './game/figures.ts';
 import { RUN, STOP_FROM, createMeter, measureText, type Measure } from './game/measure.ts';
-import { ASSISTS_FIXED, GUIDE_MARGIN, QUIZ_FROM, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { ASSISTS_FIXED, GUIDE_MARGIN, QUIZ_FROM, barOf, lookOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { createLook as createPhysicsLook, type Look as PhysicsLook } from './ui/look.ts';
 import { createGuide, type Guide } from './game/stops.ts';
 import { createNotebook, createTrace } from './game/notebook.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
@@ -236,6 +237,8 @@ function boot(query: URLSearchParams): void {
   // (stops.ts), and where it is now, m past the start line, or none; this run's speed along the strip, and its stop from
   // the quiz's speed with the brake held, m
   let lessonGuess: number | undefined, guide: Guide | null = null, guideSpan: readonly [number, number] | null = null, runStop: number | undefined;
+  // what a step shows of the physics in the HUD (school.ts: lookOf, ui/look.ts), where it is not the guide on the road
+  let lessonLook: PhysicsLook | null = null;
   const trace = createTrace();
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
@@ -300,7 +303,7 @@ function boot(query: URLSearchParams): void {
   const again = (): boolean => {
     if (portals?.at) { toLeg(0); showStatus(); }
     race = start(); runKey = keyNow(); best = rally || practising() ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
-    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined;
+    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined; lessonLook?.reset();
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
@@ -376,6 +379,8 @@ function boot(query: URLSearchParams): void {
     // a step whose stops are measured measures the stop from the quiz's speed, and has the guide
     meter.stopsFrom(lesson?.stops ? QUIZ_FROM : STOP_FROM);
     guide = lesson?.stops ? createGuide(lesson.stops, run.vehicle.bumperStep + run.vehicle.bumperR, GUIDE_MARGIN) : null;
+    const kind = lesson ? lookOf(lesson) : null;
+    lessonLook = kind && kind !== 'guide' ? createPhysicsLook(kind) : null;
     showEnv(run);
     if (labbing()) figures = logFigure(figures, configOf(run.choice), null);
     again();
@@ -944,10 +949,11 @@ function boot(query: URLSearchParams): void {
     const inLesson = !!lesson && !judged && race.phase === 'run';
     guideSpan = guide && inLesson && prefs.guide ? guide.step(race.car.s - race.st.startS, race.car.speedF, lastInput.brake, !lastInput.analog) : null;
     raceStep(race, lastInput, dt);
+    if (inLesson) lessonLook?.step(race.car, dt);
     if (inLesson && lesson?.stops) trace.step(race.car.s - race.st.startS, race.car.speed * 3.6);
     // the car put back in this tick (R, or off the road): the meter and the guide start again before the tick is read,
     // so that a car put back at rest is no stop, and the bars said before it go until the next tick says them again
-    if (race.events.some(e => e.type === 'reset')) { meter.reset(); guide?.reset(); guideSpan = null; }
+    if (race.events.some(e => e.type === 'reset')) { meter.reset(); guide?.reset(); guideSpan = null; lessonLook?.reset(); }
     if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) {
       measured.push({ ...m });
       // a step whose stops are measured: the stop from the quiz's speed, for its result and the notebook
@@ -1064,7 +1070,7 @@ function boot(query: URLSearchParams): void {
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage(), !portals)) : warning);
         const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',
-          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null, guideSpan && guide ? guideCaption(guide.held()) : ''));
+          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null, guideSpan && guide ? guideCaption(guide.held()) : '', lessonLook && prefs.guide ? lessonLook.view() : null));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;

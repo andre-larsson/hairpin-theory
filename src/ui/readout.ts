@@ -6,6 +6,7 @@ import type { KeyHint } from '../game/menu.ts';
 import { STRIP_BOX, type Point, type Strip } from '../game/route.ts';
 import { createPreviewRows } from './preview.ts';
 import { degrees, wreckTint, type Hud, type Lamps, type Live, type PortalSign, type Revs, type StatusLine, type Wreck } from './hud.ts';
+import type { Dot, LookView } from './look.ts';
 
 /** Writes where the car is and the numbers of that place into an element. */
 export function showEnvironment(el: HTMLElement, place: string, env: Environment): void {
@@ -64,6 +65,7 @@ export function createHud(el: HTMLElement): HudView {
   const status = add('div', 'status');
   const stage = createStrip(add('div', 'stage'));
   const portal = createPortal(add('div', 'portal'));
+  const look = createLookPanel(add('div', 'look'));
   let drawnStatus = '', drawnArrow = '', drawnAids = '';
   const set = (at: Element, text: string): void => { if (at.textContent !== text) at.textContent = text; };
   const showStatus = (lines: readonly StatusLine[]): void => {
@@ -107,6 +109,63 @@ export function createHud(el: HTMLElement): HudView {
       showStatus(h.status);
       stage.show(h.strip, h.at, h.distance);
       portal.show(h.portal);
+      look.show(h.look);
+    },
+  };
+}
+
+/** What a step of the driving school shows of the physics (look.ts): its title, then the grip circle with the front's
+ *  and the rear's dots and their trails, a bar with its line, or the last landing's lines; and a line of what it is. */
+function createLookPanel(el: HTMLElement): { show(v: LookView | null): void } {
+  const title = document.createElement('div'); title.className = 'title';
+  // the circle, 120 across: the ring at 50, up for pulling, right for to the right
+  const circle = svg('svg', 'circle', { viewBox: '0 0 120 120', 'aria-hidden': 'true' });
+  circle.append(svg('circle', 'ring', { cx: 60, cy: 60, r: 50 }), svg('line', 'cross', { x1: 10, y1: 60, x2: 110, y2: 60 }), svg('line', 'cross', { x1: 60, y1: 10, x2: 60, y2: 110 }));
+  const pull = svg('text', 'axis', { x: 60, y: 6, 'text-anchor': 'middle' }), brake = svg('text', 'axis', { x: 60, y: 120, 'text-anchor': 'middle' });
+  pull.textContent = 'PULL'; brake.textContent = 'BRAKE';
+  const trails = { front: svg('g', 'trail front', {}), rear: svg('g', 'trail rear', {}) };
+  const dot = (cls: string, letter: string): { g: SVGGElement; c: SVGCircleElement } => {
+    const g = svg('g', 'dot ' + cls, {}), c = svg('circle', '', { r: 7 }), t = svg('text', '', { 'text-anchor': 'middle', dy: 3.5 }); t.textContent = letter; g.append(c, t); return { g, c };
+  };
+  const front = dot('front', 'F'), rear = dot('rear', 'R');
+  circle.append(pull, brake, trails.rear, trails.front, rear.g, front.g);
+  const bar = document.createElement('div'); bar.className = 'meter';
+  const fill = document.createElement('i'); fill.className = 'fill'; const mark = document.createElement('i'); mark.className = 'mark'; bar.append(fill, mark);
+  const value = document.createElement('b'); value.className = 'value';
+  const lines = document.createElement('div'); lines.className = 'lines';
+  const text = document.createElement('div'); text.className = 'text';
+  const note = document.createElement('div'); note.className = 'note';
+  el.append(title, circle, value, bar, lines, text, note);
+  // hidden until there is something to show (the advisor found it shown empty in every race)
+  el.hidden = true;
+  let drawn = '';
+  const at = (x: number, y: number): [string, string] => [f(60 + 50 * Math.max(-1.2, Math.min(1.2, x))), f(60 - 50 * Math.max(-1.2, Math.min(1.2, y)))];
+  const place = (d: { g: SVGGElement }, p: Dot | null): void => {
+    d.g.style.display = p ? '' : 'none';
+    if (p) { const [x, y] = at(p.x, p.y); d.g.setAttribute('transform', `translate(${x} ${y})`); d.g.classList.toggle('slide', p.sliding); }
+  };
+  return {
+    show(v) {
+      const key = v ? JSON.stringify(v) : '';
+      if (key === drawn) return;
+      drawn = key;
+      el.hidden = !v;
+      if (!v) return;
+      el.dataset.kind = v.kind;
+      title.textContent = v.title; note.textContent = v.note;
+      circle.style.display = v.kind === 'grip' ? '' : 'none';
+      bar.style.display = value.style.display = v.kind === 'meter' ? '' : 'none';
+      lines.style.display = v.kind === 'landing' ? '' : 'none';
+      text.textContent = v.kind === 'grip' ? v.text : '';
+      if (v.kind === 'grip') {
+        place(front, v.front); place(rear, v.rear);
+        for (const [g, list] of [[trails.front, v.trail.front], [trails.rear, v.trail.rear]] as const)
+          g.replaceChildren(...list.map(([x, y], i) => { const [cx, cy] = at(x, y); return svg('circle', '', { cx, cy, r: 2.5, opacity: f((i + 1) / (list.length + 1)) }); }));
+      } else if (v.kind === 'meter') {
+        fill.style.width = `${(v.share * 100).toFixed(1)}%`; fill.classList.toggle('hot', v.hot);
+        mark.style.display = v.line === null ? 'none' : ''; if (v.line !== null) mark.style.left = `${(v.line * 100).toFixed(1)}%`;
+        value.textContent = v.value; value.classList.toggle('hot', v.hot);
+      } else lines.replaceChildren(...v.lines.map(l => { const d = document.createElement('div'); d.textContent = l; return d; }));
     },
   };
 }

@@ -965,9 +965,11 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   // Esc, or All lessons, is the list on the chapter's row
   for (const back of [pressMenu(r.state, 'back', passed).state, keys(r.state, ['down', 'down', 'enter'], passed).s]) { assert.equal(back.screen, 'school'); assert.equal(back.focus, 'ch-braking'); }
   // a click on a chapter in the list opens its screen, whichever row the keys were on: on its first step, with no
-  // question yet nor the guide (the snow's)
+  // question yet, and the switch of its grip circle in place of braking's guide (the snow's)
   const clicked = clickMenu(s, 4, 0, passed).state, c4 = screen(clicked, passed);
-  assert.equal(c4.id, 'lesson'); assert.equal(c4.title, 'SNOW'); assert.equal(c4.sub, 'Snow · step 1 of 5'); assert.deepEqual(c4.rows.map(x => x.id), ['step', 'start', 'notebook', 'lessons']);
+  assert.equal(c4.id, 'lesson'); assert.equal(c4.title, 'SNOW'); assert.equal(c4.sub, 'Snow · step 1 of 5'); assert.deepEqual(c4.rows.map(x => x.id), ['step', 'guide', 'start', 'notebook', 'lessons']);
+  // its physics shown while driving: the grip circle, under the one switch
+  assert.equal(c4.rows[1]!.label, 'Grip circle'); assert.match(screen({ ...clicked, focus: 'guide' }, passed).card.note, /front and the rear.*This switch applies to all lessons\./);
   assert.equal(pressMenu({ ...clicked, focus: 'start' }, 'enter', passed).state.screen, 'quiz', 'its question first');
   // a chapter all passed opens on its first step
   assert.match(screen(pressMenu({ ...s, focus: 'ch-launch' }, 'enter', passed).state, passed).card.lines[0]!, /quarter mile \(0\.40 km\)/);
@@ -1084,7 +1086,7 @@ test('a lesson of the setup: its screen opens the one setting, as it comes; ← 
   const list = tile(openMenu(FIRST_CHOICE, false), 'school'), setting = (x: ReturnType<typeof screen>) => x.rows.find(r => r.id === 'setting')!;
   let s = pressMenu({ ...list, focus: 'ch-setup' }, 'enter', idle).state, v = screen(s);
   assert.equal(v.id, 'lesson'); assert.equal(s.lesson, 'gearing'); assert.equal(v.sub, 'Setup · step 1 of 2');
-  assert.deepEqual(v.rows.map(r => r.id), ['step', 'setting', 'start', 'notebook', 'lessons']); assert.equal(v.rows[v.focus]!.id, 'start');
+  assert.deepEqual(v.rows.map(r => r.id), ['step', 'setting', 'guide', 'start', 'notebook', 'lessons']); assert.equal(v.rows[v.focus]!.id, 'start'); assert.equal(v.rows[2]!.label, 'Gears');
   assert.equal(setting(v).label, 'Gearing'); assert.equal(setting(v).value, 'Shortest'); assert.match(screen({ ...s, focus: 'setting' }).card.note, /comes with the gearing set to shortest/);
   assert.deepEqual(v.card.facts.at(-1), { label: 'Gearing', value: 'Shortest' });
   // nothing shorter than the shortest; two steps longer is stock, as the setup's screen names it
@@ -1104,7 +1106,7 @@ test('a lesson of the setup: its screen opens the one setting, as it comes; ← 
   // another lesson's screen opens with its own setting again; and a lesson with none has no row and gives none
   assert.equal(setting(screen(pressMenu({ ...list, setting: -1, focus: 'ch-setup' }, 'enter', idle).state)).value, 'Shortest');
   const plain = pressMenu({ ...list, focus: 'ch-launch' }, 'enter', idle);
-  assert.deepEqual(screen(plain.state).rows.map(r => r.id), ['step', 'start', 'notebook', 'lessons']); assert.equal(pressMenu(plain.state, 'enter', idle).setting, undefined);
+  assert.deepEqual(screen(plain.state).rows.map(r => r.id), ['step', 'guide', 'start', 'notebook', 'lessons']); assert.equal(pressMenu(plain.state, 'enter', idle).setting, undefined);
   // the gearing set, a step to the wing opens it with its own as it comes (Off), not the gearing's (the advisor found
   // a setting would go with it), and back to the gearing, its own again
   const wing = pressMenu({ ...s, focus: 'step' }, 'right', idle).state;

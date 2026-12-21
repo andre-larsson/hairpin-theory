@@ -50,7 +50,7 @@ import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from '
 import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { EVENTS, PORTAL_TRACKS, RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
-import { CHAPTERS, LESSONS, QUIZ_FROM, barOf, chapterOf, comparedWith, figureText, gameFigure, lessonAfter, lessonAssists, lessonOf, optionText, probeName, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
+import { CHAPTERS, LESSONS, QUIZ_FROM, barOf, chapterOf, comparedWith, figureText, gameFigure, lessonAfter, lessonAssists, lessonOf, LOOKS, lookOf, optionText, probeName, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
 import { TRACE_STEP, type Page, type SpeedChart } from './notebook.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
@@ -1295,12 +1295,13 @@ function lessonLines(s: MenuState, ctx: MenuContext): Line[] {
     // says they go on one from another)
     // (to another step, with the setting it opens as it comes)
     line({ id: 'step', label: 'Step', value: stepName(q), step: dir => { const to = all[at + dir]; return to ? { ...s, lesson: to.id, setting: undefined } : null; }, note: c.note }),
-    // the guide on the road, for a lesson whose stops are measured
-    ...(q.stops ? [line({ id: 'guide', label: 'Stopping guide', value: s.prefs.guide ? 'On' : 'Off', gauge: { steps: 2, at: s.prefs.guide ? 1 : 0, built: 1 }, step: d => (d > 0) === !!s.prefs.guide ? null : { ...s, prefs: { ...s.prefs, guide: d > 0 ? 1 : 0 } },
-      note: 'Two white lines on the road ahead: where the car would stand if you braked fully now. Once you brake, they stay where they said.' })] : []),
     // a lesson of the setup: its one setting, ← → to change it (step 3 of AR)
     ...(q.setup && words ? [line({ id: 'setting', label: words.label, value: words.value, step: dir => { const { steps } = settingSteps(q), to = steps[steps.findIndex(x => x.at === set) + dir]; return to ? { ...s, setting: to.at } : null; },
       note: `The car comes with the ${words.label.toLowerCase()} set to ${(settingSteps(q).steps.find(x => x.at === q.setup!.start)?.name ?? '').toLowerCase()}; set it here before you start. The rest of the setup is as built.` })] : []),
+    // after it, what the step shows of the physics while it is driven (school.ts: lookOf): the stopping guide on the road, or a part
+    // of the HUD, under one switch for every lesson, which its note says (the advisor asked that it say so)
+    line({ id: 'guide', label: LOOKS[lookOf(q)].name, value: s.prefs.guide ? 'On' : 'Off', gauge: { steps: 2, at: s.prefs.guide ? 1 : 0, built: 1 }, step: d => (d > 0) === !!s.prefs.guide ? null : { ...s, prefs: { ...s.prefs, guide: d > 0 ? 1 : 0 } },
+      note: `${LOOKS[lookOf(q)].note} This switch applies to all lessons.` }),
     line({ id: 'start', label: 'Start lesson', action: true, enter: () => ask ? open(s, 'quiz', 'a0') : { state: s, act: 'lesson', lesson: q.id, ...(set !== undefined ? { setting: set } : {}) }, note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
     line({ id: 'notebook', label: 'Notebook', enter: () => open(s, 'notebook', q.id), note: NOTEBOOK_NOTE }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),

@@ -15,6 +15,7 @@ import { portalAhead, type Ahead } from '../game/portals.ts';
 import { stripAt, stripOf, type Point, type Strip } from '../game/route.ts';
 import { damageText } from './damage.ts';
 import { heatOf, heatWarning } from './heat.ts';
+import type { LookView } from './look.ts';
 
 /** "03:12.4" */
 export function formatTime(seconds: number): string {
@@ -114,6 +115,9 @@ export interface Hud {
   /** While the driving school's stopping guide is on the road, what its white bars are (guideCaption); else '', and in
    *  a replay, which has no guide. */
   guide: string;
+  /** What a step of the driving school shows of the physics in the HUD while it is driven (look.ts), where its switch
+   *  is on; else null, and in a replay. */
+  look: LookView | null;
 }
 
 /** What the stopping guide's white bars are, said over the road while they are on it (since 2026-12-21, as the user
@@ -258,7 +262,7 @@ export function statusOf(car: Car): StatusLine[] {
 
 /** The HUD of a race as it is now. `message` is what the driver must know now and `warn` whether it warns; `best` is
  *  the best run before this one. */
-export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = '', live: Live | null = null, guide = ''): Hud {
+export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = '', live: Live | null = null, guide = '', look: LookView | null = null): Hud {
   const car = race.car, result = race.result, clock = raceTime(race);
   // the last split, or at the finish the time, against the same point of the best run; a split that was behind the
   // car where it was placed has no time (race.ts: passSplits), and none is shown
@@ -278,7 +282,7 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     // can be read off another part of the road)
     ...along(race.st, result ? 1 : share(raceProgress(race)), !race.leg),
     status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '', live,
-    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car), portal: portalSign(portalAhead(race)), guide,
+    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car), portal: portalSign(portalAhead(race)), guide, look,
   };
 }
 
@@ -292,7 +296,7 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
     ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '', live: null,
-    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null, portal: null, guide: '',
+    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null, portal: null, guide: '', look: null,
   };
 }
 
