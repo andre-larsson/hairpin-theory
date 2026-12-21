@@ -50,7 +50,7 @@ import { TEST_GROUNDS, TEST_KINDS, TEST_NOTES, testStage, type TestKind } from '
 import { ADAPT_STEPS, CALL_STEPS, DEFAULT_PREFS, DUCK_STEPS, FOV_STEPS, LEVEL_STEPS, RUMBLE_STEPS, SHAKE_STEPS, adaptName, callsName, fovName, shakeName, type Prefs } from './prefs.ts';
 import { FIRST_TRACK } from './own.ts';
 import { EVENTS, PORTAL_TRACKS, RALLIES, courseById, worldsOf, type PathStep, type RallyDef } from './rally.ts';
-import { CHAPTERS, LESSONS, QUIZ_FROM, barOf, chapterOf, comparedWith, figureText, gameFigure, lessonAfter, lessonAssists, lessonOf, optionText, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
+import { CHAPTERS, LESSONS, QUIZ_FROM, barOf, chapterOf, comparedWith, figureText, gameFigure, lessonAfter, lessonAssists, lessonOf, optionText, probeName, quizAnswer, stopFrom, variationsOf, type Lesson } from './school.ts';
 import { TRACE_STEP, type Page, type SpeedChart } from './notebook.ts';
 import { RIVALS } from './rivals.ts';
 import type { Standing } from './race.ts';
@@ -602,7 +602,8 @@ function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   // a step whose stops are measured (the chapter on braking): its question's answer, the driver's stop and the speeds;
   // another, its task and its figure beside those of the steps it repeats
   if (judged?.stops) return { ...lessonInfo(ctx, judged), lines: chapterResult(judged, ctx), table: [], chart: chartOf(judged, ctx), note: l.off || l.note };
-  if (judged) return { ...lessonInfo(ctx, judged), lines: [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
+  // (a step with a question: its answer, in place of the task)
+  if (judged) return { ...lessonInfo(ctx, judged), lines: judged.quiz ? quizAnswer(judged, ctx.verdict?.guess ?? -1).lines : [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
   const r = resolve(s.choice), f = ctx.finish, x = rallyOf(s.choice);
   const base = { title: x ? x.name : r.def.name, sub: x ? `${r.base.name} · ${whereOf(x)}` : `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
   if (!f) return { ...base, facts: [], table: [], note: l.off || l.note };
@@ -1320,7 +1321,7 @@ function quizLines(s: MenuState): Line[] {
   const q = briefOf(s), quiz = q.quiz, set = settingOf(s, q);
   const go = (guess: number): MenuResult => ({ state: { ...leave(s, true).state, focus: 'start' }, act: 'lesson', lesson: q.id, guess, ...(set !== undefined ? { setting: set } : {}) });
   return [
-    ...(quiz?.options ?? []).map((m, i) => line({ id: `a${i}`, label: optionText(m), enter: () => go(i), note: '' })),
+    ...(quiz?.options ?? []).map((m, i) => line({ id: `a${i}`, label: optionText(quiz!, m), enter: () => go(i), note: '' })),
     line({ id: 'skip', label: 'Skip the question', enter: () => go(-1), note: '' }),
   ];
 }
@@ -1349,9 +1350,9 @@ function notebookLines(s: MenuState, ctx: MenuContext): Line[] {
 function notebookCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const q = lessonOf(l.id) ?? briefOf(s), c = chapterOf(q), all = variationsOf(c), braking = all.every(x => x.stops);
   const page = ctx.notebook?.(q.id) ?? {}, best = ctx.figure?.(q) ?? null;
-  // the guess, of the stop from the speed it asked of (the first step asks of 80 km/h, and the bars are from 40)
+  // the guess, of what its question asked (braking's first step asks of 80 km/h, and the bars are from 40)
   const quiz = q.quiz, a = page.answer, chosen = quiz && a ? quiz.options[a.pick] : undefined;
-  const guess = quiz ? chosen !== undefined ? [`Your guess for ${quiz.kmh} km/h: ${optionText(chosen)}${a!.right ? ', right' : `; the closest is ${optionText(quiz.options[quiz.answer]!)}`}.`] : ['No guess yet.'] : [];
+  const guess = quiz ? chosen !== undefined ? [`Your guess for ${probeName(quiz.ask)}: ${optionText(quiz, chosen)}${a!.right ? ', right' : `; ${Number.isFinite(quiz.options[quiz.answer]!) ? 'the closest is' : 'the answer is'} ${optionText(quiz, quiz.options[quiz.answer]!)}`}.`] : ['No guess yet.'] : [];
   const mine = `${q.variation}: ${best === null ? 'not passed yet' : 'best ' + figureText(q, best)}.`;
   if (braking) {
     const most = Math.max(...all.map(x => stopFrom(x) ?? 0), ...all.map(x => ctx.notebook?.(x.id).stop ?? 0), 1);

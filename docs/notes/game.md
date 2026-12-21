@@ -783,7 +783,7 @@ stop it starts from and asks for a distance, the first step has one, and the que
   electric car's step, driven by the autopilot, and its result ("You chose 9 m: right.", Next step "4 · The Moon"). Not driven by hand: whether the guide helps or makes the lesson too easy, whether the questions are fair,
   and the notebook's use.
 - Not done: medals, a ghost of the run that is compared, the lesson's own world behind its screen (the menu shows the
-  home's choice), the reason for LHS 1140 b's longer stop. The other chapters: The school in chapters.
+  home's choice). The other chapters: The school in chapters. LHS 1140 b's longer stop: The chapters' questions.
 
 ### The school in chapters (2026-12-21)
 
@@ -839,8 +839,82 @@ chapters' names, notes and the steps' order and names are chosen without the use
   1:06.3, and the bar is 0:54.9" (it passed before), and at 0.8 "Passed · 0:50.6". A test judges every lesson that is
   judged at its finish within its bar and past it, and the bar its text names; with the bar made twice it failed. The
   passes kept from before, of a run between the two bars, are kept and counted: whether to drop them is the user's.
-- Not done (the plan's next steps): each chapter's questions, measured as braking's are; each chapter's look at the
+- Not done (the plan's next steps): each chapter's questions, measured as braking's are (since done: The chapters'
+  questions); each chapter's look at the
   physics (a traction circle with the front and rear axles' dots for corners and snow, the landing's speed for jumps,
   the wheelspin for launch, the wing's force against the weight for setup); medals, once the bars are driven by hand;
   new steps (the launch on LHS 1140 b and Titan, a long jump on the Moon); a ghost of the run compared; a last step
   through the portals.
+
+### The chapters' questions (2026-12-21)
+
+The user asked: "continue with the per-chapter questions next and then the chapters physics visuals". Every step of
+every chapter now has a question before it, as braking's have: a dialog at Start, which says a figure to start from
+(of the step or of one before it), three options of the figure asked, and after the run the answer, the two figures
+and why. The questions, their options and the probes' rules are chosen without the user.
+
+- **What is asked** (`Probe`, `Quiz.ask` and `Quiz.given.probe` in `school.ts`; measured by `measure-probes.ts`, the
+  figures printed by `node tools/probes.ts` and kept in `Quiz.figures`): each a figure of a step's car on its world
+  with the assists it fixes, driven as the school's tests drive (steered at the road 6 m and half a second ahead).
+  `sprint`: from rest flat out to a speed, s, on the step's own course or a test strip of a surface (Infinity: not in
+  60 s, "Never"). `jump`: held at a speed over the step's jumps, the flight off one, m, from where the car left the
+  ground within the jump's half-length of its crest. `bend`: the highest speed, whole km/h, that the car holds through a
+  bend of 180° of a radius on a level strip after 300 m of run-up, with its middle on the road and never more than
+  1 km/h under it (the advisor asked that a speed the car does not reach not be taken as held). `press`: what the aero
+  kit presses the car down with at a speed, as a share of its weight, ½ ρ v² times its lift area (preview.ts). A
+  question of the setup names its setting (the shortest gearing, the kit at Medium), whatever the driver has set, and
+  so does its answer after the run ("From rest to 200 km/h, flat out, in the shortest gearing: never."), so that a
+  driver who set stock and reached 200 reads which it was (the advisor found it missing). Each reason says no more than
+  a test holds (the advisor found three that did: the jump's square law is said of this jump; the front-wheel-drive
+  car's running wide out of a bend became advice; the push on Titan is the air's and the weight's together); the wing's
+  tip said Titan's air four times as dense, and says four and a half.
+- **The questions** (answer in bold; the other options what a reason that leaves something out gives; the answers'
+  places spread over the three, as the advisor found 15 of 19 in the middle first):
+
+  | step | given | asked | options | measured |
+  | --- | --- | --- | --- | --- |
+  | LAUNCH 1 | 0–50 km/h 1.7 s | 0–100 | 3.5, **5**, 7 s | 5.03 (twice the speed, about three times as long) |
+  | LAUNCH 2 rear-wheel drive, no TC | the four-wheel-drive car 0–100 5.0 s | flat out, steered straight | 4.5, 5, **7** s | 6.97 (200 kg lighter, more power per kg; with traction control 6.52) |
+  | JUMPS 1 | third jump at 70 km/h 17 m | at 90 | 17, 21, **28** m | 27.6 ((90/70)² = 1.65) |
+  | JUMPS 2 electric | the four-wheel-drive car at 90, 28 m | 170 kg heavier | **28**, 33, 40 m | 28.1 |
+  | JUMPS 3 Mars | Earth at 70, 17 m | | 17, 27, **46** m | 46.1 (1/g) |
+  | JUMPS 4 LHS 1140 b | Earth at 90, 28 m | | **15**, 20, 28 m | 14.6 |
+  | CORNERS 1 | bend of 100 m on gravel 96 km/h | 25 m | 24, **48**, 96 km/h | 48 (√R) |
+  | CORNERS 2 hairpins | 25 m on gravel 48 | on tarmac | 48, **55**, 63 | 55 (a third more grip) |
+  | CORNERS 3 front-wheel drive | the four-wheel-drive car on tarmac 55 | | 40, **53**, 70 | 53 |
+  | CORNERS 4 electric | the four-wheel-drive car 96 | 170 kg heavier | 70, 80, **93** | 93 |
+  | CORNERS 5 Moon | Earth 93 | | 16, **37**, 93 | 37 (√g) |
+  | CORNERS 6 LHS 1140 b | Earth 93; below freezing | | **112**, 128, 174 | 113 |
+  | SNOW 1 | gravel 96 | on snow | 48, **83**, 96 | 83 (three quarters of the grip) |
+  | SNOW 2 rear-wheel drive | the four-wheel-drive car 0–60 on snow 3.3 s | | 3.3, **6.4**, 13 s | 6.40 |
+  | SNOW 3 front-wheel drive | the rear-wheel-drive car 6.4 s | | **6.7**, 9.5, 13 s | 6.67 |
+  | SNOW 4 electric | the four-wheel-drive car 3.3 s | | **3.1**, 4, 5 s | 3.12 |
+  | SNOW 5 fan car | the electric car on snow 82; the fans 1.4 times its weight | | 82, 100, **130** km/h | 132 |
+  | SETUP 1 gearing | shortest 0–100 5.0 s (stock 5.03) | 0–200 | 10, 22 s, **Never** | never (top gear ends at 193) |
+  | SETUP 2 wing | the kit at Medium at 40 km/h on Earth, 1% of the weight | on Titan | 1, 5, **40** % | 41.3 (4.5 × the air, a ninth of the weight) |
+
+- **LHS 1140 b's gravel**, found for these questions: the electric car takes the bend there at 1.2 times Earth's speed,
+  not √1.87 = 1.37 times, because its land's loose stuff is snow (`Land.looseSnow`; it is 267 K there), on which the
+  tyre grips as on snow: with it as gravel, the bend is 128 km/h, √g times Earth's, and the stop from 40 km/h 4.5 m,
+  Earth's 8.2 m over the gravity; on tarmac the bend is already 1.37 times. This is the braking chapter's longer stop
+  there, and its question's reason now says so.
+- **The words**: an option with its unit ("48 km/h", "Never", "40% of its weight"); after the run "You chose 48 km/h:
+  right.", "A bend of 25 m on gravel: up to 48 km/h. A bend of 100 m: up to 96 km/h.", and why (braking's figures are
+  said so too since: "The stop from 40 km/h, brake held: 45.7 m. On Earth: 8.2 m."); the notebook "Your guess for a bend
+  of 25 m on tarmac: 48 km/h; the closest is 55 km/h.". A step's result has the answer in place of its task, over the
+  table of the steps it repeats. Each chapter's note says "Before each, guess …". The rear-wheel-drive car's tip says
+  that flat out the tail steps out and is to be caught with the wheel: steered, flat out passes (14.99 s within 15.5),
+  where held straight (the test) it spins.
+- Tests (`test/school-questions.test.ts`, 3.4 s): every step has a question that gives a figure of its step or one
+  before it, three options from the least, the answers' places spread; the figure given in each question as measured,
+  and each answer the closest by a clear margin (Never apart); the figures kept driven again (each bend: held at its
+  figure and not at one more; a speed the car does not reach not held), the kit's push against ½ ρ v² C_L A / (m g)
+  written out; and each law the reasons name against the figures (√R, √g, 1/g, (90/70)², about twice, the fans' 1.4
+  times the weight, 128 km/h with LHS 1140 b's loose stuff as gravel, and the rest); the answer's lines of each kind;
+  the dialog's options with their units, and that an answer or a skip drives the setup's step with its setting as set.
+  With a bend's figure kept wrong, an answer in the wrong place, a bend held 30 km/h under its speed, the given figure
+  said as the asked, or a flight off any jump, a test failed.
+- Seen in headless Chrome on the graphics card: CORNERS' first question at 1280 × 720, the gearing's at 390 × 844
+  ("Never"), and the first jumps step driven by the autopilot, its result with the answer, both figures and why.
+- Not done: each chapter's look at the physics while driving (the next step); a question drawn from the driver's own
+  run.

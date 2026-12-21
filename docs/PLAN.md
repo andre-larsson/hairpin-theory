@@ -189,7 +189,8 @@ until the user asks for more.
   decide: whether a run with the guide keeps its best time (it does); the questions' words. Chosen without the user:
   the chapters' order, names and notes, the steps' order and names, the word Step, the questions and their distances,
   40 km/h, the dialog's look and that a question skipped is asked again, the guide's look and its margins (2.3 m
-  toward the car, 1 m past it), and the notebook's game's time (the pace, for a step on a stage). To decide: whether
+  toward the car, 1 m past it), the notebook's game's time (the pace, for a step on a stage), and the other chapters'
+  questions, their options and how each figure is measured (`game.md`, The chapters' questions). To decide: whether
   passes of a lesson on a stage kept before 2026-12-21, when the browser judged it by a bar 43% longer than the target
   shown, should be dropped (they stand).
 
@@ -235,6 +236,14 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### A question before every step of the school, asked for on 2026-12-21 [look]
+
+As the user asked ("continue with the per-chapter questions"): every step of the six chapters has a question before
+it, of a figure of its car measured by driving (the time to a speed, a jump's flight, the speed through a bend, the
+kit's push), which says the figure it starts from; the answer, both figures and why after the run. Found on the way:
+LHS 1140 b's loose stuff is snow, which is why it stops longer and corners slower than its gravity says (`game.md`,
+The chapters' questions). The driving, the reference and the best times are unchanged.
 
 ### A lesson on a stage judged by the target its card shows, found on 2026-12-21 [fix]
 

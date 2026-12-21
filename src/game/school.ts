@@ -18,6 +18,7 @@ import { QUARTER_MILE, REST, STOP_FROM, type Measure } from './measure.ts';
 import type { LegDef } from './rally.ts';
 import { stopAt, type Stops } from './stops.ts';
 import type { Tune } from '../sim/vehicle.ts';
+import type { Surface } from '../sim/stage.ts';
 
 export type Goal =
   /** From rest to `to` km/h within so many seconds. */
@@ -72,14 +73,32 @@ export interface Lesson {
   stops?: Stops;
 }
 
-/** A question before a step of a chapter is driven (a dialog over its screen, menu.ts): how much road its car needs
- *  to stop from `kmh` with the brake held. The question says a stop to start from, `given` (in this step or another of
- *  the chapter, from a speed), with its figure, so that it can be answered without the steps before it (the user,
- *  2026-12-21: "some of the quiz questions only makes sense if you played the previous variants, which can be
- *  skipped"); the `options` are distances, m, the one closest to the stop measured the `answer`; `there` says where the
- *  given stop is, after the run ("on Earth"), and `why`. test/school-chapter.test.ts holds the figure in the question
- *  and the answer to the measured stops. */
-export interface Quiz { given: { lesson: string; kmh: number }; kmh: number; there: string; question: string; options: readonly number[]; answer: number; why: string }
+/** What a question asks about, measured by driving a step's car on its world with the assists it fixes
+ *  (measure-probes.ts): `stop`, the road it needs to stop from `kmh` with the brake held, m, from the step's stops;
+ *  `sprint`, the time from rest to `kmh` flat out, steered straight, on its own course or the test strip `on`, s
+ *  (Infinity where it never gets there); `jump`, how far it flies off its course's `jump`th jump held at `kmh`, m;
+ *  `bend`, the highest speed it holds through a bend of 180° of radius `rad` on a level strip `on`, km/h; `press`, what
+ *  its aero kit presses it down with at `kmh` as a share of its weight, %. `setting` is the setup's one setting for a
+ *  step of the setup, as the question names it, whatever the driver has set (its start where none is given), and `as`
+ *  names it after the run, so that a driver who set another reads which it was (the advisor found it missing). */
+export type Probe =
+  | { kind: 'stop'; kmh: number }
+  | { kind: 'sprint'; kmh: number; on?: Surface; setting?: number; as?: string }
+  | { kind: 'jump'; jump: number; kmh: number }
+  | { kind: 'bend'; rad: number; on: Surface }
+  | { kind: 'press'; kmh: number; setting?: number; as?: string };
+/** A question before a step of a chapter is driven (a dialog over its screen, menu.ts): a figure of the step's car,
+ *  `ask`. The question says a figure to start from, `given` (of this step or another, with what it measures), so that
+ *  it can be answered without the steps before it (the user, 2026-12-21: "some of the quiz questions only makes sense if
+ *  you played the previous variants, which can be skipped"); the `options` are figures of the kind asked, the one
+ *  closest to the one measured the `answer`; `there` names the given figure after the run ("On Earth"), and `why`
+ *  says why. `figures` are the two, measured (tools/probes.ts), of the step and of the one given; a stop's are read
+ *  from the stops. The tests hold the figure in the question and the answer to them, and them to the car driven. */
+export interface Quiz {
+  ask: Probe; given: { lesson: string; probe: Probe }; there: string;
+  question: string; options: readonly number[]; answer: number; why: string;
+  figures?: readonly [number, number];
+}
 /** A chapter: one task in variations that each change one thing (the ground, the car, the world), shown as one row of the
  *  school's list and one screen that steps through them (since 2026-12-21, as the user asked: a prototype of the school
  *  in chapters, with a quiz and a notebook; docs/notes/game.md, The braking chapter). */
@@ -108,7 +127,7 @@ export const BOX: readonly [from: number, to: number] = [250, 270];
 const CAR_LESSONS: readonly Lesson[] = [
   { id: 'rear-launch', chapter: 'ch-launch', variation: 'Rear-wheel drive', name: 'REAR-WHEEL DRIVE', car: 'classic', assists: { tc: 0 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 15.5 }, versus: 'launch', par: 14.72,
     task: 'The quarter mile again, in the rear-wheel-drive car with no traction control: 0.40 km from rest in 15.5 seconds.',
-    tip: 'Flat out, the rear wheels spin and the tail comes round. Squeeze the throttle and feel for the grip, and give it more as the speed rises.' },
+    tip: 'Flat out, the rear wheels spin and the tail steps out: catch it with the wheel. Squeeze the throttle and feel for the grip, and give it more as the speed rises.' },
   { id: 'front-hairpins', chapter: 'ch-corners', variation: 'Front-wheel drive', name: 'FRONT-WHEEL DRIVE', car: 'front', leg: { course: 'school-hairpins' }, goal: { kind: 'pace', share: PACE_SHARE }, versus: 'hairpins',
     task: 'The four hairpins again, in the front-wheel-drive car, within the target time.',
     tip: 'The front wheels both pull and steer: on the throttle in a hairpin the nose runs wide. Lift to bring it in, and swing the tail with the handbrake.' },
@@ -158,9 +177,10 @@ export const QUIZ_FROM = 40;
 export const GUIDE_MARGIN = { short: 2.3, long: 1 } as const;
 // The questions of the chapter's steps on the worlds all start from the electric car's stop on Earth, which they say
 const ON_EARTH = 'On Earth the electric car stops from 40 km/h on gravel in 8 m with the brake held.';
-const FROM_EARTH = { given: { lesson: 'box-earth', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'on Earth' } as const;
+const STOP: Probe = { kind: 'stop', kmh: QUIZ_FROM };
+const FROM_EARTH = { ask: STOP, given: { lesson: 'box-earth', probe: STOP }, there: 'On Earth' } as const;
 const BOX_QUIZ: Record<string, Quiz> = {
-  earth: { given: { lesson: 'loose', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'in the four-wheel-drive car',
+  earth: { ask: STOP, given: { lesson: 'loose', probe: STOP }, there: 'The four-wheel-drive car',
     question: 'On gravel the four-wheel-drive car stops from 40 km/h in 9 m with the brake held. The electric car is 170 kg heavier. How much road does it need from the same speed?', options: [6, 9, 12], answer: 1,
     why: 'More weight presses the tyres down, so they grip harder, but there is more car to stop: the two even out, and a heavier car stops in about the same distance.' },
   moon: { ...FROM_EARTH, question: `${ON_EARTH} The Moon's gravity is a sixth of Earth's. How much road does the car need there?`, options: [8, 16, 46], answer: 2,
@@ -169,18 +189,90 @@ const BOX_QUIZ: Record<string, Quiz> = {
     why: 'With about two fifths of the weight on its tyres the car has about two fifths of the grip, so it needs about two and a half times the road.' },
   titan: { ...FROM_EARTH, question: `${ON_EARTH} Titan's gravity is a seventh of Earth's, and its air is four and a half times as dense. How much road does the car need there?`, options: [8, 43, 60], answer: 1,
     why: 'With a seventh of the weight alone it would need some 55 m, but the dense air pushes back on the car and slows it too.' },
+  // (not half: LHS 1140 b's land is below freezing, and its loose stuff snow, test/school-chapter.test.ts)
   lhs1140b: { ...FROM_EARTH, question: `${ON_EARTH} LHS 1140 b's gravity is nearly twice Earth's. How much road does the car need there?`, options: [6, 8, 16], answer: 0,
-    why: 'Its gravity presses the tyres down nearly twice as hard, so they grip harder and the car needs less road.' },
+    why: 'Its gravity presses the tyres down nearly twice as hard, so they grip harder and the car needs less road. Not half as much: it is below freezing there, and the loose stuff on the gravel is snow, which grips less.' },
+};
+// The questions of the other chapters' steps (2026-12-21, as the user asked: "continue with the per-chapter questions"),
+// each of a figure measured by driving the step's car (measure-probes.ts; the figures by tools/probes.ts), and its
+// options what a reason that leaves something out would give. The answers' places are spread over the three. Kept here
+// together, and given to their lessons in LESSONS.
+const BEND = (rad: number, on: Surface): Probe => ({ kind: 'bend', rad, on });
+const SPRINT = (kmh: number, on?: Surface, setting?: number, as?: string): Probe => ({ kind: 'sprint', kmh, ...(on ? { on } : {}), ...(setting !== undefined ? { setting } : {}), ...(as ? { as } : {}) });
+const JUMP3 = (kmh: number): Probe => ({ kind: 'jump', jump: 3, kmh });
+const QUIZZES: Record<string, Quiz> = {
+  // LAUNCH
+  'launch': { ask: SPRINT(100), given: { lesson: 'launch', probe: SPRINT(50) }, there: 'To 50 km/h', figures: [5.03, 1.73],
+    question: 'From rest, flat out, the four-wheel-drive car reaches 50 km/h in 1.7 s. How long does it take to reach 100 km/h?', options: [3.5, 5, 7], answer: 1,
+    why: 'The faster the car goes, the more its power is spread over the speed, so the less hard it pulls, and the harder the air pushes back. Twice the speed takes about three times as long.' },
+  'rear-launch': { ask: SPRINT(100), given: { lesson: 'launch', probe: SPRINT(100) }, there: 'The four-wheel-drive car', figures: [6.97, 5.03],
+    question: 'From rest, flat out, the four-wheel-drive car reaches 100 km/h in 5.0 s. The rear-wheel-drive car is 200 kg lighter and has more power for its weight, but only its rear wheels drive, and it has no traction control. Flat out, steered straight, how long does it take?', options: [4.5, 5, 7], answer: 2,
+    why: 'Only two wheels push, and flat out they spin: a spinning tyre pushes less than one that grips. With traction control, which eases the throttle as they start to spin, it takes 6.5 s. Here nothing does it for you: squeeze the throttle and feel for the grip.' },
+  // JUMPS
+  'jumps': { ask: JUMP3(90), given: { lesson: 'jumps', probe: JUMP3(70) }, there: 'At 70 km/h', figures: [27.6, 16.7],
+    question: 'Held at 70 km/h, the four-wheel-drive car flies 17 m off the third jump. How far does it fly held at 90 km/h?', options: [17, 21, 28], answer: 2,
+    why: 'The faster the car meets the slope, the faster it is thrown up, so it stays up longer, and it covers more ground while it does: off this jump the flight grows about as the square of the speed, (90 / 70)² = 1.65 times.' },
+  'jumps-earth': { ask: JUMP3(90), given: { lesson: 'jumps', probe: JUMP3(90) }, there: 'The four-wheel-drive car', figures: [28.1, 27.6],
+    question: 'Held at 90 km/h, the four-wheel-drive car flies 28 m off the third jump. The electric car is 170 kg heavier. How far does it fly at the same speed?', options: [28, 33, 40], answer: 0,
+    why: 'Gravity pulls every kilogram down alike, so a heavier car falls just as a lighter one does: at the same speed it flies as far.' },
+  'jumps-mars': { ask: JUMP3(70), given: { lesson: 'jumps-earth', probe: JUMP3(70) }, there: 'On Earth', figures: [46.1, 16.7],
+    question: 'On Earth, held at 70 km/h, the electric car flies 17 m off the third jump. Mars\'s gravity is about two fifths of Earth\'s. How far does it fly there at the same speed?', options: [17, 27, 46], answer: 2,
+    why: 'Gravity pulls it down at two fifths of the rate, so it stays up about two and a half times as long at the same speed: it flies about two and a half times as far. Mars\'s thin air hardly holds it back.' },
+  'jumps-lhs1140b': { ask: JUMP3(90), given: { lesson: 'jumps-earth', probe: JUMP3(90) }, there: 'On Earth', figures: [14.6, 28.1],
+    question: 'On Earth, held at 90 km/h, the electric car flies 28 m off the third jump. LHS 1140 b\'s gravity is nearly twice Earth\'s. How far does it fly there at the same speed?', options: [15, 20, 28], answer: 0,
+    why: 'Nearly twice the gravity pulls it down in about half the time: it flies about half as far.' },
+  // CORNERS
+  'corners': { ask: BEND(25, 'gravel'), given: { lesson: 'corners', probe: BEND(100, 'gravel') }, there: 'A bend of 100 m', figures: [48, 96],
+    question: 'On gravel the four-wheel-drive car can hold up to 96 km/h through a bend of 100 m radius. How fast can it take a bend of 25 m, a quarter of the radius?', options: [24, 48, 96], answer: 1,
+    why: 'To turn, the tyres must pull the car towards the bend\'s middle, and the pull it needs grows as the square of its speed over the radius: a quarter of the radius allows half the speed.' },
+  'hairpins': { ask: BEND(25, 'tarmac'), given: { lesson: 'corners', probe: BEND(25, 'gravel') }, there: 'On gravel', figures: [55, 48],
+    question: 'On gravel the four-wheel-drive car can hold up to 48 km/h through a bend of 25 m. How fast can it take it on tarmac?', options: [48, 55, 63], answer: 1,
+    why: 'Tarmac grips about a third better than gravel, whose stones roll under the tyres, and the speed in a bend grows as the square root of the grip: some 15% faster.' },
+  'front-hairpins': { ask: BEND(25, 'tarmac'), given: { lesson: 'hairpins', probe: BEND(25, 'tarmac') }, there: 'The four-wheel-drive car', figures: [53, 55],
+    question: 'On tarmac the four-wheel-drive car can hold up to 55 km/h through a bend of 25 m. How fast can the front-wheel-drive car take it?', options: [40, 53, 70], answer: 1,
+    why: 'At a steady speed the tyres\' grip holds the car in the bend, whichever wheels drive: about the same. Out of a bend its front wheels must steer and pull at once, so ease onto the throttle.' },
+  'corners-earth': { ask: BEND(100, 'gravel'), given: { lesson: 'corners', probe: BEND(100, 'gravel') }, there: 'The four-wheel-drive car', figures: [93, 96],
+    question: 'On gravel the four-wheel-drive car can hold up to 96 km/h through a bend of 100 m. The electric car is 170 kg heavier. How fast can it take it?', options: [70, 80, 93], answer: 2,
+    why: 'As in braking, the weight evens out: more weight presses the tyres down harder, but there is more car to turn. About the same.' },
+  'corners-moon': { ask: BEND(100, 'gravel'), given: { lesson: 'corners-earth', probe: BEND(100, 'gravel') }, there: 'On Earth', figures: [37, 93],
+    question: 'On Earth the electric car can hold up to 93 km/h through a bend of 100 m on gravel. The Moon\'s gravity is a sixth of Earth\'s. How fast can it take the bend there?', options: [16, 37, 93], answer: 1,
+    why: 'A sixth of the weight gives a sixth of the grip, and the speed in a bend goes as the square root of the grip: about two fifths of it. A stop takes six times the road, but a bend is not six times as slow.' },
+  'corners-lhs1140b': { ask: BEND(100, 'gravel'), given: { lesson: 'corners-earth', probe: BEND(100, 'gravel') }, there: 'On Earth', figures: [113, 93],
+    question: 'On Earth the electric car can hold up to 93 km/h through a bend of 100 m on gravel. LHS 1140 b\'s gravity is nearly twice Earth\'s, and it is below freezing there. How fast can it take the bend?', options: [112, 128, 174], answer: 0,
+    why: 'Nearly twice the grip would allow 1.37 times the speed, 128 km/h; but below freezing the loose stuff on the gravel is snow, which grips less: it takes the bend at about 1.2 times.' },
+  // SNOW
+  'snow': { ask: BEND(100, 'snow'), given: { lesson: 'corners', probe: BEND(100, 'gravel') }, there: 'On gravel', figures: [83, 96],
+    question: 'On gravel the four-wheel-drive car can hold up to 96 km/h through a bend of 100 m. How fast can it take it on snow?', options: [48, 83, 96], answer: 1,
+    why: 'Packed snow grips about three quarters as well as gravel, and the speed in a bend goes as the square root of the grip: some seven eighths of it.' },
+  'snow-classic': { ask: SPRINT(60, 'snow'), given: { lesson: 'snow', probe: SPRINT(60, 'snow') }, there: 'The four-wheel-drive car', figures: [6.4, 3.25],
+    question: 'On snow, flat out, the four-wheel-drive car reaches 60 km/h from rest in 3.3 s. Only the rear-wheel-drive car\'s rear wheels drive. How long does it take?', options: [3.3, 6.4, 13], answer: 1,
+    why: 'On snow the grip, not the engine, sets how hard a car pulls: two driven wheels of four push with about half of it, so it takes about twice as long.' },
+  'snow-front': { ask: SPRINT(60, 'snow'), given: { lesson: 'snow-classic', probe: SPRINT(60, 'snow') }, there: 'The rear-wheel-drive car', figures: [6.67, 6.4],
+    question: 'On snow, flat out, the rear-wheel-drive car reaches 60 km/h from rest in 6.4 s. Only the front-wheel-drive car\'s front wheels drive. How long does it take?', options: [6.7, 9.5, 13], answer: 0,
+    why: 'Two wheels drive either way, so it takes about as long: on snow the grip of the driven wheels, not the engine, sets the pull.' },
+  'snow-electric': { ask: SPRINT(60, 'snow'), given: { lesson: 'snow', probe: SPRINT(60, 'snow') }, there: 'The four-wheel-drive car', figures: [3.12, 3.25],
+    question: 'On snow, flat out, the four-wheel-drive car reaches 60 km/h from rest in 3.3 s. The electric car drives all four wheels too, is 170 kg heavier and has more power. How long does it take?', options: [3.1, 4, 5], answer: 0,
+    why: 'On snow the grip sets the pull, not the power, and the extra weight presses the tyres down as much as it holds the car back: with all four wheels driving it takes about as long.' },
+  'snow-fan': { ask: BEND(100, 'snow'), given: { lesson: 'snow-electric', probe: BEND(100, 'snow') }, there: 'The electric car', figures: [132, 82],
+    question: 'On snow the electric car can hold up to 82 km/h through a bend of 100 m. The fan car\'s fans press it down with about 1.4 times its own weight, at any speed. How fast can it take the bend?', options: [82, 100, 130], answer: 2,
+    why: 'The fans press its tyres down as weight would, but with no more car to turn: about two and a half times the grip for its mass, and the speed goes as the square root of that, over one and a half times.' },
+  // SETUP (each names the setting it asks of, whatever the driver has set)
+  'gearing': { ask: SPRINT(200, undefined, 2, 'in the shortest gearing'), given: { lesson: 'gearing', probe: SPRINT(100, undefined, 2) }, there: 'To 100 km/h', figures: [Infinity, 4.98],
+    question: 'In its shortest gearing, flat out, the car reaches 100 km/h from rest in 5.0 s, as quickly as in its stock gearing. How long does it take to reach 200 km/h?', options: [10, 22, Infinity], answer: 2,
+    why: 'Short gears pull hard but run out of revs: in the shortest, top gear ends at 193 km/h, so the car never gets there. In its stock gearing it reaches 200 km/h in 22 s.' },
+  'wing': { ask: { kind: 'press', kmh: 40, setting: 0.5, as: 'at Medium' }, given: { lesson: 'corners-earth', probe: { kind: 'press', kmh: 40 } }, there: 'On Earth', figures: [41.27, 0.98],
+    question: 'On Earth, at 40 km/h, the aero kit at Medium presses the electric car down with about 1% of its weight. On Titan, with the kit at Medium, how much does it press it down with at the same speed?', options: [1, 5, 40], answer: 2,
+    why: 'Titan\'s air is four and a half times as dense, so the kit pushes four and a half times as hard; and the car weighs about a ninth of what it does on Earth, as Titan\'s gravity is a seventh of Earth\'s and the car is built 300 kg lighter for it. Together they make its push some forty times the share of the car\'s weight: on Titan the kit matters even at a crawl.' },
 };
 /** The school's chapters (since 2026-12-21, as the user asked: the first, on braking, as a prototype; then the rest of
  *  the school, each lesson a step of one). Their ids are not lessons' ids, as the menu's cards look a row's id up. */
 export const CHAPTERS: readonly Chapter[] = [
-  { id: 'ch-launch', name: 'LAUNCH', note: 'From rest down the straight, flat out: in the four-wheel-drive car, then in the rear-wheel-drive car with no traction control.' },
+  { id: 'ch-launch', name: 'LAUNCH', note: 'From rest down the straight, flat out: in the four-wheel-drive car, then in the rear-wheel-drive car with no traction control. Before each, guess how long the car will take.' },
   { id: 'ch-braking', name: 'BRAKING', note: 'Seven steps: stop in the box on tarmac and on gravel, in two cars, and on all five worlds. Before each, guess how much road the car will need.' },
-  { id: 'ch-jumps', name: 'JUMPS', note: 'Over three jumps with the car in one piece: in the four-wheel-drive car, then in the electric car on Earth, Mars and LHS 1140 b.' },
-  { id: 'ch-corners', name: 'CORNERS', note: 'Corners and hairpins within the target time: in three cars, and in the electric car on Earth, the Moon and LHS 1140 b.' },
-  { id: 'ch-snow', name: 'SNOW', note: 'FROST LINE on snow in all five cars: which wheels drive, and what presses them down, matter more than on gravel.' },
-  { id: 'ch-setup', name: 'SETUP', note: 'The car comes set badly: set it before you drive. The gearing, then the wing on Titan.' },
+  { id: 'ch-jumps', name: 'JUMPS', note: 'Over three jumps with the car in one piece: in the four-wheel-drive car, then in the electric car on Earth, Mars and LHS 1140 b. Before each, guess how far the car will fly.' },
+  { id: 'ch-corners', name: 'CORNERS', note: 'Corners and hairpins within the target time: in three cars, and in the electric car on Earth, the Moon and LHS 1140 b. Before each, guess how fast the car can take a bend.' },
+  { id: 'ch-snow', name: 'SNOW', note: 'FROST LINE on snow in all five cars: which wheels drive, and what presses them down, matter more than on gravel. Before each, guess how the car will grip.' },
+  { id: 'ch-setup', name: 'SETUP', note: 'The car comes set badly: set it before you drive. The gearing, then the wing on Titan. Before each, guess what the setting does.' },
 ];
 
 const WORLD_TABLE = ([
@@ -225,7 +317,7 @@ const SETUP_LESSONS: readonly Lesson[] = [
   { id: 'gearing', chapter: 'ch-setup', variation: 'Gearing', name: 'THE GEARING', setup: { key: 'gearing', start: 2 }, leg: { course: 'test-strip-tarmac' }, goal: { kind: 'sprint', to: 200, within: 24 }, par: 22.21,
     task: 'The car comes with its shortest gearing. Set the gearing here, then from rest to 200 km/h within 24 seconds.',
     tip: 'Short gears pull hard and run out of revs: in the shortest, top gear ends at 193 km/h. A longer gearing gives up a little pull for the speed.' },
-  // The wing (2026-12-15, step 4 of AR): Titan's air, four times as dense as Earth's, is where the aero kit makes a gap.
+  // The wing (2026-12-15, step 4 of AR): Titan's air, four and a half times as dense as Earth's, is where the aero kit makes a gap.
   // The electric car on the school's bend (proving.ts: SCHOOL_BEND), its middle on the road (a bend cut is not taken):
   // with no kit it must slow to about 35 km/h to stay on the road and finishes in 51.0 s at best, where on the inside
   // line, as a 180° bend at the limit takes a time as the square root of its radius, about 2.5% less, 49.7 s; with the
@@ -234,7 +326,7 @@ const SETUP_LESSONS: readonly Lesson[] = [
   // Titan, 300 kg lighter: vehicle.ts, withDrive. Before, 52.3 s with no kit and 48.6 s with it, and the bar 50 s.)
   { id: 'wing', chapter: 'ch-setup', variation: 'The wing', name: 'THE WING', car: 'electric', world: 'titan', setup: { key: 'wing', start: -1 }, leg: { course: 'school-bend-gravel' }, goal: { kind: 'road', within: 49 }, par: 45.8,
     task: 'On Titan the car comes with no aero kit. Set the wing here, then through the bend within 49 seconds, on the road all the way.',
-    tip: "Titan's air is four times as dense as Earth's: the wing presses the car onto its tyres as it goes faster. With no kit the car must slow to about 35 km/h to stay on the road through the bend." },
+    tip: "Titan's air is four and a half times as dense as Earth's: the wing presses the car onto its tyres as it goes faster. With no kit the car must slow to about 35 km/h to stay on the road through the bend." },
 ];
 
 // Until 2026-12-14 the first two were THE START, 0 to 100 km/h in 6 s, and BRAKING, from 100 km/h to rest in 42 m;
@@ -249,13 +341,13 @@ const ALL_LESSONS: readonly Lesson[] = [
     task: 'From rest, a quarter mile (0.40 km) in 14.5 seconds.',
     tip: 'Full throttle from the lights, and keep it there: the quarter mile ends at the first arch.' },
   { id: 'braking', chapter: 'ch-braking', variation: 'Tarmac', stops: TARMAC_STOPS, name: 'STOP IN THE BOX',
-    quiz: { given: { lesson: 'braking', kmh: QUIZ_FROM }, kmh: 80, there: 'from 40 km/h',
+    quiz: { ask: { kind: 'stop', kmh: 80 }, given: { lesson: 'braking', probe: STOP }, there: 'From 40 km/h',
       question: 'On tarmac this car stops from 40 km/h in 7 m with the brake held. How much road does it need from 80 km/h, twice the speed?', options: [14, 26, 56], answer: 1,
       why: 'The road a stop takes grows with the square of the speed: twice the speed, roughly four times as far.' }, leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.55, edition: 2,
     task: 'Down the straight and stop with the whole car in the box before the finish, within 13.7 seconds.',
     tip: 'Flat out, then brake hard and in a straight line where the car will stop in the box: from 135 km/h it takes some 70 m. Too late and you are past it; too early and the clock runs while you creep up to it.' },
   { id: 'loose', chapter: 'ch-braking', variation: 'Gravel', stops: GRAVEL_STOPS, name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2, versus: 'braking',
-    quiz: { given: { lesson: 'braking', kmh: QUIZ_FROM }, kmh: QUIZ_FROM, there: 'on tarmac',
+    quiz: { ask: STOP, given: { lesson: 'braking', probe: STOP }, there: 'On tarmac',
       question: 'On tarmac this car stops from 40 km/h in 7 m with the brake held. How much road does it need on gravel, from the same speed?', options: [5, 7, 9], answer: 2,
       why: 'Loose gravel gives the tyres less grip than tarmac, so the car needs about a quarter more road.' },
     task: 'The box again, on gravel: stop with the whole car in it before the finish, within 14.1 seconds.',
@@ -276,7 +368,10 @@ const ALL_LESSONS: readonly Lesson[] = [
     tip: 'Everything takes longer on snow. Be early and gentle with the brake and the wheel, and let the car slide a little: the banks will not forgive a late turn.' },
   ...CAR_LESSONS, ...WORLD_LESSONS, ...SETUP_LESSONS,
 ];
-export const LESSONS: readonly Lesson[] = CHAPTERS.flatMap(c => ALL_LESSONS.filter(l => l.chapter === c.id));
+export const LESSONS: readonly Lesson[] = CHAPTERS.flatMap(c => ALL_LESSONS.filter(l => l.chapter === c.id)).map(l => {
+  const q = QUIZZES[l.id];
+  return q && !l.quiz ? { ...l, quiz: q } : l;
+});
 export const lessonOf = (id: string): Lesson | undefined => LESSONS.find(l => l.id === id);
 /** The lessons whose figures a lesson's result shows beside its own (step 2 of AR): the one it repeats with one thing
  *  changed, and the others that repeat that one on the same track and world (the snow in four cars), in the list's
@@ -297,17 +392,55 @@ export const chapterOf = (l: Lesson): Chapter => CHAPTERS.find(c => c.id === l.c
 export const variationsOf = (c: Chapter): Lesson[] => LESSONS.filter(l => l.chapter === c.id);
 /** How far the car stops from `kmh` with the brake held in a lesson, m, from its measured stops; null where it has none. */
 export const stopFrom = (l: Lesson, kmh = QUIZ_FROM): number | null => l.stops ? stopAt(l.stops, kmh / 3.6) : null;
-/** A quiz's option as the dialog and the result say it. */
-export const optionText = (m: number): string => `${m} m`;
+/** A question's option as the dialog and the result say it: "26 m", "5 s", "Never", "48 km/h", "40% of its weight". */
+export function optionText(q: Quiz, x: number): string {
+  switch (q.ask.kind) {
+    case 'stop': case 'jump': return `${x} m`;
+    case 'sprint': return Number.isFinite(x) ? `${x} s` : 'Never';
+    case 'bend': return `${x} km/h`;
+    case 'press': return `${x}% of its weight`;
+  }
+}
+/** What a probe measures, as a name: "the stop from 80 km/h, brake held", "a bend of 25 m on gravel". */
+export function probeName(p: Probe): string {
+  switch (p.kind) {
+    case 'stop': return `the stop from ${p.kmh} km/h, brake held`;
+    case 'sprint': return `from rest to ${p.kmh} km/h, flat out${p.as ? `, ${p.as}` : ''}`;
+    case 'jump': return `the ${['first', 'second', 'third'][p.jump - 1] ?? `${p.jump}th`} jump at ${p.kmh} km/h`;
+    case 'bend': return `a bend of ${p.rad} m on ${p.on}`;
+    case 'press': return `the kit's push at ${p.kmh} km/h${p.as ? `, ${p.as}` : ''}`;
+  }
+}
+/** A probe's figure, written: "25.6 m", "5.0 s", "never", "up to 48 km/h", "41.3% of its weight". */
+export function probeValue(p: Probe, x: number): string {
+  switch (p.kind) {
+    case 'stop': case 'jump': return `${x.toFixed(1)} m`;
+    case 'sprint': return Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never';
+    case 'bend': return `up to ${x} km/h`;
+    case 'press': return `${x.toFixed(1)}% of its weight`;
+  }
+}
+/** A question's two figures, measured: of the step, and of the one the question gives; null where there are none. */
+export function quizFigures(l: Lesson): readonly [number, number] | null {
+  const q = l.quiz, other = q ? lessonOf(q.given.lesson) : undefined;
+  if (!q || !other) return null;
+  if (q.ask.kind === 'stop' && q.given.probe.kind === 'stop') {
+    const here = stopFrom(l, q.ask.kmh), there = stopFrom(other, q.given.probe.kmh);
+    return here !== null && there !== null ? [here, there] : null;
+  }
+  return q.figures ?? null;
+}
+const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 /** A quiz after the run: whether the guess (an option's place; −1 for none) was right, and what to say: the guess, the
- *  stop asked of and the one the question gave, and why. Empty for a lesson with no quiz. */
+ *  figure asked of and the one the question gave, and why. Empty for a lesson with no quiz. */
 export function quizAnswer(l: Lesson, pick: number): { right: boolean; lines: string[] } {
   const q = l.quiz, other = q ? lessonOf(q.given.lesson) : undefined;
   if (!q || !other) return { right: false, lines: [] };
-  const right = pick === q.answer, here = stopFrom(l, q.kmh), there = stopFrom(other, q.given.kmh), answer = optionText(q.options[q.answer]!);
-  const guess = pick >= 0 && pick < q.options.length ? [right ? `You chose ${optionText(q.options[pick]!)}: right.` : `You chose ${optionText(q.options[pick]!)}. The closest: ${answer}.`] : [`The closest: ${answer}.`];
-  const stops = here !== null && there !== null ? [`With the brake held the car needs ${here.toFixed(1)} m from ${q.kmh} km/h, against ${there.toFixed(1)} m ${q.there}.`] : [];
-  return { right, lines: [...guess, ...stops, q.why] };
+  const right = pick === q.answer, best = q.options[q.answer]!, answer = optionText(q, best), word = Number.isFinite(best) ? 'The closest' : 'The answer';
+  const guess = pick >= 0 && pick < q.options.length ? [right ? `You chose ${optionText(q, q.options[pick]!)}: right.` : `You chose ${optionText(q, q.options[pick]!)}. ${word}: ${answer}.`] : [`${word}: ${answer}.`];
+  const f = quizFigures(l);
+  const found = f ? [`${capital(probeName(q.ask))}: ${probeValue(q.ask, f[0])}. ${q.there}: ${probeValue(q.given.probe, f[1])}.`] : [];
+  return { right, lines: [...guess, ...found, q.why] };
 }
 
 /** What a lesson's key in the store of best times is: its best figure is kept there, once it is passed. */

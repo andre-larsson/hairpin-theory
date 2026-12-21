@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FIRST_CHOICE, resolveLesson } from '../src/game/choice.ts';
 import { createRace, raceStep } from '../src/game/race.ts';
 import { assistOptions } from '../src/game/assists.ts';
-import { CHAPTERS, GUIDE_MARGIN, LESSONS, QUIZ_FROM, chapterOf, judgeBox, lessonAssists, lessonOf, quizAnswer, stopFrom, variationsOf, type Lesson } from '../src/game/school.ts';
+import { CHAPTERS, GUIDE_MARGIN, LESSONS, QUIZ_FROM, chapterOf, judgeBox, lessonAssists, lessonOf, quizAnswer, quizFigures, stopFrom, variationsOf, type Lesson } from '../src/game/school.ts';
 import { GUIDE_HELD, GUIDE_LET, GUIDE_SLOW, KEYS_LATE, createGuide, stopAt, type Stops } from '../src/game/stops.ts';
 import { measureStops } from '../src/game/measure-stops.ts';
 import { STEP } from '../src/game/stepper.ts';
@@ -40,10 +40,11 @@ test('the chapter on braking: seven steps of the box, each changing one thing fr
     assert.ok(q.answer >= 0 && q.answer < q.options.length, l.id);
     // the question says the stop it starts from, as measured to the metre, and the speeds; so it can be answered with
     // no step before it driven (the user, 2026-12-21)
-    const figure = Math.round(stopFrom(given, q.given.kmh)!);
-    assert.match(q.question, new RegExp(`from ${q.given.kmh} km/h[^.]* in ${figure} m with the brake held`), `${l.id}: the stop given, ${figure} m`);
-    if (q.kmh !== q.given.kmh) assert.match(q.question, new RegExp(`from ${q.kmh} km/h`), `${l.id}: the speed asked of`);
-    assert.ok(l.stops!.some(([kmh]) => kmh === q.kmh), `${l.id}: a stop from ${q.kmh} km/h is measured`);
+    assert.equal(q.ask.kind, 'stop'); assert.equal(q.given.probe.kind, 'stop');
+    const ask = q.ask.kind === 'stop' ? q.ask.kmh : NaN, from = q.given.probe.kind === 'stop' ? q.given.probe.kmh : NaN, figure = Math.round(stopFrom(given, from)!);
+    assert.match(q.question, new RegExp(`from ${from} km/h[^.]* in ${figure} m with the brake held`), `${l.id}: the stop given, ${figure} m`);
+    if (ask !== from) assert.match(q.question, new RegExp(`from ${ask} km/h`), `${l.id}: the speed asked of`);
+    assert.ok(l.stops!.some(([kmh]) => kmh === ask), `${l.id}: a stop from ${ask} km/h is measured`);
   }
 });
 
@@ -72,14 +73,14 @@ test('stopAt: the distance from a speed of the table is its own; between two, vÂ
 
 test('each question\'s answer is the distance closest to the stop measured, by a clear margin; and what the questions and the reasons say holds', () => {
   for (const l of variationsOf(brakes)) {
-    const q = l.quiz!, stop = stopFrom(l, q.kmh)!, off = q.options.map(m => Math.abs(m - stop)), near = Math.min(...off);
-    assert.equal(off.indexOf(near), q.answer, `${l.id}: ${stop} m from ${q.kmh} km/h, the options ${q.options.join(', ')}`);
+    const q = l.quiz!, stop = quizFigures(l)![0], off = q.options.map(m => Math.abs(m - stop)), near = Math.min(...off);
+    assert.equal(off.indexOf(near), q.answer, `${l.id}: ${stop} m, the options ${q.options.join(', ')}`);
     // within a tenth of it, and the next closest at least twice as far from it
     assert.ok(near <= 0.1 * stop, `${l.id}: ${q.options[q.answer]} m for ${stop} m`);
     assert.ok(off.every((d, k) => k === q.answer || d >= 2 * near), `${l.id}: the next closest is far enough`);
   }
   // the reasons' "how many times": against the stop that the question gives
-  const times = (id: string): number => { const l = L(id), q = l.quiz!; return stopFrom(l, q.kmh)! / stopFrom(L(q.given.lesson), q.given.kmh)!; };
+  const times = (id: string): number => { const [here, there] = quizFigures(L(id))!; return here / there; };
   const within = (id: string, lo: number, hi: number): void => assert.ok(times(id) >= lo && times(id) <= hi, `${id}: ${times(id).toFixed(2)} times`);
   within('braking', 3.2, 4.5);          // twice the speed, roughly four times as far
   within('loose', 1.15, 1.35);          // about a quarter more road
@@ -98,16 +99,22 @@ test('each question\'s answer is the distance closest to the stop measured, by a
   const [[, airless]] = measureStops(still, lessonAssists(L('box-titan')), [QUIZ_FROM], 290) as [[number, number]];
   assert.ok(Math.abs(airless - 55) <= 2.5, `with no air ${airless} m`); assert.match(L('box-titan').quiz!.why, /some 55 m/);
   assert.ok(airless > stopFrom(L('box-titan'))! * 1.15, 'the air shortens it');
+  // LHS 1140 b: not half of Earth's, as its land is below freezing and its loose stuff snow; with it as gravel, the stop
+  // goes as one over the gravity (found 2026-12-21)
+  const lhs = resolveLesson(FIRST_CHOICE, L('box-lhs1140b')), thawed = { ...lhs, world: { ...lhs.world, land: { ...lhs.world.land, looseSnow: false } } };
+  const [[, gravel]] = measureStops(thawed, lessonAssists(L('box-lhs1140b')), [QUIZ_FROM], 290) as [[number, number]];
+  assert.ok(Math.abs(gravel / stopFrom(L('box-earth'))! - EARTH.gravity / LHS_1140_B.gravity) < 0.05, `with its loose stuff as gravel ${gravel} m`);
+  assert.ok(stopFrom(L('box-lhs1140b'))! > gravel * 1.15, 'the snow lengthens it'); assert.match(L('box-lhs1140b').quiz!.why, /below freezing[^.]*snow/);
 });
 
 test('the answer after the run: the guess, right or not, the stop asked of against the one given, and why', () => {
   const moon = L('box-moon'), q = moon.quiz!;
-  assert.deepEqual(quizAnswer(moon, q.answer), { right: true, lines: ['You chose 46 m: right.', 'With the brake held the car needs 45.7 m from 40 km/h, against 8.2 m on Earth.', q.why] });
-  assert.deepEqual(quizAnswer(moon, 0), { right: false, lines: ['You chose 8 m. The closest: 46 m.', 'With the brake held the car needs 45.7 m from 40 km/h, against 8.2 m on Earth.', q.why] });
+  const found = 'The stop from 40 km/h, brake held: 45.7 m. On Earth: 8.2 m.';
+  assert.deepEqual(quizAnswer(moon, q.answer), { right: true, lines: ['You chose 46 m: right.', found, q.why] });
+  assert.deepEqual(quizAnswer(moon, 0), { right: false, lines: ['You chose 8 m. The closest: 46 m.', found, q.why] });
   assert.deepEqual(quizAnswer(moon, -1).lines[0], 'The closest: 46 m.', 'skipped');
   // the first step asks of 80 km/h, from its own stop from 40
-  assert.deepEqual(quizAnswer(L('braking'), 1).lines.slice(0, 2), ['You chose 26 m: right.', 'With the brake held the car needs 25.6 m from 80 km/h, against 7.1 m from 40 km/h.']);
-  assert.deepEqual(quizAnswer(L('launch'), 0), { right: false, lines: [] }, 'no quiz, nothing to say');
+  assert.deepEqual(quizAnswer(L('braking'), 1).lines.slice(0, 2), ['You chose 26 m: right.', 'The stop from 80 km/h, brake held: 25.6 m. From 40 km/h: 7.1 m.']);
 });
 
 test('the guide: where the car stands at rest if the brake is held from now; held, it stays; let go, it follows; at rest, none', () => {

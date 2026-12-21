@@ -692,7 +692,8 @@ test('the result of a lesson: the verdict as its title, and Retry, Next lesson, 
   const first = LESSONS[0]!, last = LESSONS[LESSONS.length - 1]!;
   const ctx = (lesson: string, passed: boolean): MenuContext => ({ ...idle, verdict: { lesson, passed, text: passed ? 'Passed · 3.9 s (the bar is 4.5 s)' : 'Not yet · 5.1 s, and the bar is 4.5 s' } });
   const s = openMenu(FIRST_CHOICE, false, false, DEFAULT_PREFS, 'result'), won = ctx(first.id, true), v = screen(s, won);
-  assert.equal(v.title, 'Passed'); assert.equal(v.sub, '3.9 s (the bar is 4.5 s)'); assert.equal(v.card.title, first.name); assert.deepEqual(v.card.lines, [first.task]);
+  // (its question's answer, in place of its task: none was chosen)
+  assert.equal(v.title, 'Passed'); assert.equal(v.sub, '3.9 s (the bar is 4.5 s)'); assert.equal(v.card.title, first.name); assert.deepEqual(v.card.lines, quizAnswer(first, -1).lines); assert.equal(v.card.lines[0], 'The closest: 5 s.');
   // (since 2026-12-21 every lesson is a step of a chapter: Next step within it, and the chapter's notebook)
   assert.deepEqual(v.rows.map(r => r.id), ['retry', 'next', 'notebook', 'school', 'home']); assert.equal(v.rows[1]!.label, 'Next step'); assert.equal(v.rows[1]!.value, '2 · Rear-wheel drive');
   // passed, the next lesson is the screen's action; not yet, Retry is
@@ -705,7 +706,9 @@ test('the result of a lesson: the verdict as its title, and Retry, Next lesson, 
   // (over the school's list on the row of the lesson's chapter)
   assert.equal(next.act, 'none'); assert.equal(next.state.screen, 'lesson'); assert.deepEqual(next.state.opened.map(o => [o.screen, o.focus]), [['home', 'school'], ['school', 'ch-launch']]);
   assert.equal(screen(next.state, won).title, LESSONS[1]!.name);
-  const go = pressMenu(next.state, 'enter', won);
+  // (after its question)
+  assert.equal(pressMenu(next.state, 'enter', won).state.screen, 'quiz');
+  const go = pressMenu(pressMenu(next.state, 'enter', won).state, 'enter', won);
   assert.equal(go.act, 'lesson'); assert.equal(go.lesson, LESSONS[1]!.id);
   // after a chapter's last step, the next chapter's first: Next chapter, its name
   const chapter = screen(s, ctx('rear-launch', true)).rows[1]!;
@@ -965,7 +968,7 @@ test('the driving school: the hub counts the lessons passed, the screen lists th
   // question yet nor the guide (the snow's)
   const clicked = clickMenu(s, 4, 0, passed).state, c4 = screen(clicked, passed);
   assert.equal(c4.id, 'lesson'); assert.equal(c4.title, 'SNOW'); assert.equal(c4.sub, 'Snow · step 1 of 5'); assert.deepEqual(c4.rows.map(x => x.id), ['step', 'start', 'notebook', 'lessons']);
-  assert.equal(pressMenu({ ...clicked, focus: 'start' }, 'enter', passed).act, 'lesson', 'no question: Start drives it');
+  assert.equal(pressMenu({ ...clicked, focus: 'start' }, 'enter', passed).state.screen, 'quiz', 'its question first');
   // a chapter all passed opens on its first step
   assert.match(screen(pressMenu({ ...s, focus: 'ch-launch' }, 'enter', passed).state, passed).card.lines[0]!, /quarter mile \(0\.40 km\)/);
   // the chapter's card on the list: its steps, how many are passed, and the next
@@ -1040,10 +1043,10 @@ test('the chapter on braking: its screen goes through the steps, with the guide 
   assert.deepEqual(nb.rows.map(r => r.value), ['—', '—', '—', '47.9 m', '—', '—', '—']);
   const most = Math.max(...['braking', 'loose', 'box-earth', 'box-moon', 'box-mars', 'box-titan', 'box-lhs1140b'].map(id => stopFrom(lessonOf(id)!)!), 47.93);
   assert.deepEqual(nb.card.facts[3], { label: 'The Moon', value: '45.7 m · you 47.9 m', share: 45.7 / most }); assert.deepEqual(nb.card.facts[0], { label: 'Tarmac', value: '7.1 m', share: 7.1 / most });
-  assert.equal(nb.card.sub, 'Braking · from 40 km/h to a stop'); assert.deepEqual(nb.card.lines.slice(1), ['The Moon: not passed yet.', 'Your guess for 40 km/h: 8 m; the closest is 46 m.']);
+  assert.equal(nb.card.sub, 'Braking · from 40 km/h to a stop'); assert.deepEqual(nb.card.lines.slice(1), ['The Moon: not passed yet.', 'Your guess for the stop from 40 km/h, brake held: 8 m; the closest is 46 m.']);
   // (the first step's question is of 80 km/h)
   const tarmac: MenuContext = { ...won, notebook: id => id === 'braking' ? { answer: { pick: 1, right: true } } : {} };
-  assert.equal(screen({ ...book, focus: 'braking' }, tarmac).card.lines.at(-1), 'Your guess for 80 km/h: 26 m, right.');
+  assert.equal(screen({ ...book, focus: 'braking' }, tarmac).card.lines.at(-1), 'Your guess for the stop from 80 km/h, brake held: 26 m, right.');
   assert.equal(screen({ ...book, focus: 'box-mars' }, notes).card.lines.at(-1), 'No guess yet.');
   // Enter on a variation: back to the lesson's screen on it, not one over another; Esc: back as it was
   const mars = pressMenu({ ...book, focus: 'box-mars' }, 'enter', notes).state;
@@ -1089,8 +1092,15 @@ test('a lesson of the setup: its screen opens the one setting, as it comes; ← 
   assert.equal(pressMenu(s, 'right', idle).state.setting, undefined, 'no step past the end');
   s = keys(s, ['left', 'left']).s; v = screen(s);
   assert.equal(s.setting, 0); assert.equal(setting(v).value, 'Stock'); assert.deepEqual(v.card.facts.at(-1), { label: 'Gearing', value: 'Stock' });
-  const go = pressMenu({ ...s, focus: 'start' }, 'enter', idle);
-  assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'gearing'); assert.equal(go.setting, 0); assert.equal(go.state.choice.gearing, FIRST_CHOICE.gearing, 'the driver\'s own setup as it was');
+  // Start: its question first, which names the shortest gearing whatever is set; an answer, or a skip, drives it with
+  // the gearing set here (the advisor asked that it be kept through the dialog)
+  const ask = pressMenu({ ...s, focus: 'start' }, 'enter', idle);
+  assert.equal(ask.state.screen, 'quiz'); assert.match(screen(ask.state).dialog!.text, /In its shortest gearing/);
+  assert.deepEqual(screen(ask.state).dialog!.rows.map(r => r.label), ['10 s', '22 s', 'Never', 'Skip the question']);
+  for (const go of [pressMenu(ask.state, 'enter', idle), keys(ask.state, ['down', 'down', 'down']).s && pressMenu(keys(ask.state, ['down', 'down', 'down']).s, 'enter', idle)]) {
+    assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'gearing'); assert.equal(go.setting, 0); assert.equal(go.state.choice.gearing, FIRST_CHOICE.gearing, 'the driver\'s own setup as it was');
+  }
+  assert.equal(pressMenu(keys(ask.state, ['down', 'down', 'down']).s, 'enter', idle).guess, -1, 'skipped');
   // another lesson's screen opens with its own setting again; and a lesson with none has no row and gives none
   assert.equal(setting(screen(pressMenu({ ...list, setting: -1, focus: 'ch-setup' }, 'enter', idle).state)).value, 'Shortest');
   const plain = pressMenu({ ...list, focus: 'ch-launch' }, 'enter', idle);
@@ -1108,6 +1118,9 @@ test('a lesson of the setup: its screen opens the one setting, as it comes; ← 
   assert.equal(back.screen, 'lesson'); assert.equal(back.focus, 'setting'); assert.equal(setting(screen(back)).value, 'Stock');
   const after = pressMenu({ ...s, screen: 'result', opened: [], focus: 'next' }, 'enter', lost).state;
   assert.equal(after.lesson, 'wing'); assert.equal(setting(screen(after)).value, 'Off');
+  // its result with stock set names the gearing its question asked of, the shortest (the advisor found it missing)
+  const asked = { ...busy, verdict: { lesson: 'gearing', passed: true, text: 'Passed', figure: 22.2, guess: 2 } };
+  assert.equal(s.setting, 0); assert.match(screen({ ...s, screen: 'result', opened: [] }, asked).card.lines[1]!, /^From rest to 200 km\/h, flat out, in the shortest gearing: never\./);
 });
 
 test('THE WING: its one setting is the aero kit, in its four steps from Off; Start drives it so, and its result goes back to it (step 4 of AR)', () => {
@@ -1122,8 +1135,9 @@ test('THE WING: its one setting is the aero kit, in its four steps from Off; Sta
   const steps = [1, 2, 3].map(n => keys(s, Array(n).fill('right')).s);
   assert.deepEqual(steps.map(x => [x.setting, setting(screen(x)).value]), [[0, 'Low'], [0.5, 'Medium'], [1, 'High']]);
   assert.equal(pressMenu(steps[2]!, 'right', idle).state.setting, 1, 'nothing past High');
-  const go = pressMenu({ ...steps[1]!, focus: 'start' }, 'enter', idle);
+  const go = pressMenu(pressMenu({ ...steps[1]!, focus: 'start' }, 'enter', idle).state, 'enter', idle);
   assert.equal(go.act, 'lesson'); assert.equal(go.lesson, 'wing'); assert.equal(go.setting, 0.5);
+  assert.deepEqual(screen(pressMenu({ ...steps[1]!, focus: 'start' }, 'enter', idle).state).dialog!.rows.map(r => r.label).slice(0, 3), ['1% of its weight', '5% of its weight', '40% of its weight']);
   const verdict = { lesson: 'wing', passed: false, text: 'Not yet', figure: Infinity };
   assert.equal(screen({ ...steps[1]!, screen: 'result', opened: [] }, { ...busy, verdict }).rows[1]!.label, 'Change the aero kit');
 });
@@ -1337,7 +1351,10 @@ test('a chapter\'s notebook with no stops measured: each step\'s time, the game\
   assert.equal(nb.card.sub, 'Corners · the game\'s time and yours');
   assert.deepEqual(nb.card.facts.map(f => f.value), ['1:40.0', '1:40.0 · you 1:35.2', '1:40.0', '1:40.0', '3:20.0', '1:40.0']);
   for (const [i, f] of nb.card.facts.entries()) assert.ok(Math.abs(f.share! - pace(variations[i]!) / 200) < 1e-9, f.label);
-  assert.deepEqual(screen({ ...book, focus: 'hairpins' }, ctx).card.lines.slice(1), ['Hairpins: best 1:35.2.']);
+  assert.deepEqual(screen({ ...book, focus: 'hairpins' }, ctx).card.lines.slice(1), ['Hairpins: best 1:35.2.', 'No guess yet.']);
+  // a guess kept: its figure with its unit, and what it asked of
+  const guessed: MenuContext = { ...ctx, notebook: id => id === 'hairpins' ? { answer: { pick: 0, right: false } } : {} };
+  assert.equal(screen({ ...book, focus: 'hairpins' }, guessed).card.lines.at(-1), 'Your guess for a bend of 25 m on tarmac: 48 km/h; the closest is 55 km/h.');
   // with no pace to ask, no time for a step on a stage, and no bar
   assert.deepEqual(screen(book, idle).card.facts.map(f => [f.value, f.share]), variations.map(() => ['—', undefined]));
   // the jumps: the game's time by its rule (a step's par)
