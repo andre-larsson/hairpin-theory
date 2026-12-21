@@ -237,6 +237,12 @@ until the user asks for more.
 
 What was found and measured in each is in the note named.
 
+### Passes with the help on, and a step's world behind its screen, decided on 2026-12-21 [look]
+
+The user decided: passes from before are kept; a lesson's run with its guide or look on keeps no best time, only the
+pass; a step's screen shows its own world behind it (`game.md`, Passes with the help on). The driving, the reference
+and the best times are unchanged.
+
 ### The chapters' physics in the HUD, asked for on 2026-12-21 [look]
 
 As the user asked ("… and then the chapters physics visuals"): every step shows one thing of the physics while it is
@@ -257,7 +263,7 @@ The chapters' questions). The driving, the reference and the best times are unch
 
 The browser made the bar of a lesson on a stage twice, so the corners, the hairpins and the snow passed within some
 43% more than the target shown; now within the target (`game.md`, The school in chapters). Passes kept from before
-stand.
+stand, as the user decided.
 
 ### The driving school in six chapters, asked for on 2026-12-21 [look]
 

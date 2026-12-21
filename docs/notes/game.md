@@ -743,7 +743,7 @@ stop it starts from and asks for a distance, the first step has one, and the que
   where it said and 0.82 m past it (both the four-wheel-drive car on gravel, as the loose stuff heaps; at first 3.4 m
   on Titan past 40 km/h, until 45 km/h was measured): the margins are those, rounded up. Shown in the chapter's
   lessons, with a row Stopping guide (On as it comes) kept in the driver's settings (`Prefs.guide`). A run with it
-  keeps its best time, as a run with the testing mode does: whether it should is the user's. Explained, as the user
+  kept its best time until the user decided it should not (2026-12-21: Passes with the help on, below). Explained, as the user
   asked ("are they explained anywhere? I like them but should be explained"; until then only the note of the row
   said it, read only with the keys on that row): while it is on, the step's card says "White bars on the road ahead
   show where the car would stop if you braked fully now."; and while its bars are on the road, the HUD says what they
@@ -782,8 +782,8 @@ stop it starts from and asks for a distance, the first step has one, and the que
   dialog on the Moon's step at 1280 × 720 and on the first step at 390 × 844; an answer chosen in the dialog on the
   electric car's step, driven by the autopilot, and its result ("You chose 9 m: right.", Next step "4 · The Moon"). Not driven by hand: whether the guide helps or makes the lesson too easy, whether the questions are fair,
   and the notebook's use.
-- Not done: medals, a ghost of the run that is compared, the lesson's own world behind its screen (the menu shows the
-  home's choice). The other chapters: The school in chapters. LHS 1140 b's longer stop: The chapters' questions.
+- Not done: medals, a ghost of the run that is compared. (The lesson's own world behind its screen since 2026-12-21:
+  Passes with the help on, below.) The other chapters: The school in chapters. LHS 1140 b's longer stop: The chapters' questions.
 
 ### The school in chapters (2026-12-21)
 
@@ -838,7 +838,7 @@ chapters' names, notes and the steps' order and names are chosen without the use
   card shows. In headless Chrome on the graphics card CORNERS driven by the autopilot at 0.6 of the pace is "Not yet ·
   1:06.3, and the bar is 0:54.9" (it passed before), and at 0.8 "Passed · 0:50.6". A test judges every lesson that is
   judged at its finish within its bar and past it, and the bar its text names; with the bar made twice it failed. The
-  passes kept from before, of a run between the two bars, are kept and counted: whether to drop them is the user's.
+  passes kept from before, of a run between the two bars, are kept and counted, as the user decided on 2026-12-21.
 - Not done (the plan's next steps): each chapter's questions, measured as braking's are (since done: The chapters'
   questions); each chapter's look at the
   physics (a traction circle with the front and rear axles' dots for corners and snow, the landing's speed for jumps,
@@ -973,3 +973,37 @@ its stopping guide on the road.
   (24.7 m, 6.8 m/s, 2.3 m, no damage); the wheelspin at GO at both sizes; the gear (4, 156 km/h) and the downforce on
   Earth (4%). Not driven by hand.
 - Not done: a look in a lesson's replay (a lesson has none); the flight's arc ahead of a jump; force arrows on the car.
+
+### Passes with the help on, and the step's world behind its screen (2026-12-21)
+
+The user decided three things left to them: "previous passes can be kept. runs with guide/visuals should not count as
+best times. yes, lesson menu could show own world behind it".
+
+- **No best time with the help on.** A lesson's run is helped where its switch (the stopping guide or the step's look
+  at the physics, `prefs.guide`, On as it comes) was on at its start or was turned on in it (`helped` in `main.ts`,
+  set as each run starts, as Retry does, and latched as the settings change). A pass that is helped keeps no best
+  time, nor the speeds of a run that set one; it is kept as a pass, on the step's page in the notebook under the
+  lesson's key (`Page.passed`, `lessonKey`: a lesson made another task later is not passed by it, as the advisor
+  asked). The stops measured are kept either way: a distance, not a best (the advisor's reading of the user's words).
+  The menu counts a step passed with a best figure or such a page (`MenuContext.passed`); where a step is passed with
+  no best, its card says "Best: Passed · no best time yet", the notebook "Passed" and "Four-wheel drive: passed, no
+  best time yet.". The result of a helped pass says so as the switch reads: "Wheelspin: On, so no best time is kept.";
+  the switch's note: "With it on, a pass keeps no best time. This switch applies to all lessons.". A pass kept before
+  as a best stays one.
+- **The step's own world behind its screen.** On a step's screen, its question or its notebook, the picture behind
+  the menu is the step's own: its stage, world and car, with the one setting it opens (the wing's kit is seen), built
+  a moment after it changes as the picture follows the choice (`follow` in `main.ts`; `stepBehind` in `menu.ts`). On
+  the school's list and a result it stays as it is (a result shows over its run, and its notebook is of the same step,
+  so the verdict is kept); elsewhere it is the menu's choice. A lesson judged is no run to keep: the next step's
+  screen builds its own (the advisor found it would not, as a judged run is still "behind" the menu); a run that is
+  only paused is kept, and so is a judged one while its pause is open or under the screen open (a lesson judged in its
+  run can be resumed: the advisor found the pause's keys would have lost it). The speeds of a helped run are said in
+  its result and not kept, as the notebook's speeds are "your best" (the advisor's reading).
+- Tests: the notebook keeps a pass by its key and reads it back; the menu counts a step passed with no figure, says
+  so on its card and in its notebook, the result's line for a helped pass and none for one not passed or not helped,
+  the switch's note, and the step behind each screen. Seen in headless Chrome on the graphics card: the Moon's step
+  of braking with the Moon and its car behind it, the school's list keeping it and the home going back to Earth; the
+  launch driven by the autopilot, its notebook and back with the verdict kept, and Next step building the
+  rear-wheel-drive car behind it; the launch driven by a held key with the switch on (the pass in the notebook, no
+  best, "Wheelspin: On, so no best time is kept.") and again with it Off (a best time of 13.3 s kept); the launch judged,
+  its result put away and the pause opened, its keys moved: the lesson's run kept behind it, judged.

@@ -120,7 +120,9 @@ export interface MenuContext {
   verdict?: { lesson: string; passed: boolean; text: string; /** This run's figure (Infinity where it has none). */ figure?: number;
     /** In a chapter's step: the answer to its quiz chosen before the run (none, or −1: skipped), the stop from the quiz's
      *  speed with the brake held in this run, m, and the car's speed along the strip, km/h, every TRACE_STEP m. */
-    guess?: number; stop?: number; trace?: readonly number[] } | null;
+    guess?: number; stop?: number; trace?: readonly number[];
+    /** Whether the step's guide or look at the physics was on in the run: a pass then keeps no best time. */
+    helped?: boolean } | null;
   /** Today, YYYY-MM-DD, in UTC: the stage of the day's. */
   today: string;
   /** A run is in progress behind the menu: the driver started it and it has not reached its result, or a rally is
@@ -150,6 +152,9 @@ export interface MenuContext {
   /** The driving school (school.ts): a lesson's best figure once it is passed, or null; and its bar. Without them
    *  no lesson counts as passed, and the bars of the lessons on stages are not said as times. */
   figure?(lesson: Lesson): number | null;
+  /** Whether a lesson is passed: with a best figure, or in a run with its guide or look on, which keeps none (since
+   *  2026-12-21, as the user asked). Without it, a lesson is passed where it has a figure. */
+  passed?(lesson: Lesson): boolean;
   bar?(lesson: Lesson): number;
   /** The driving school's notebook (notebook.ts): a lesson's page, by its id. */
   notebook?(lesson: string): Page;
@@ -447,7 +452,7 @@ function homeLines(s: MenuState, ctx: MenuContext): Line[] {
   // the portal tracks, as the rallies: the tile names the one chosen, and opens their list on it
   const hops = events.filter(e => e.id.startsWith('portals:')), hop = hops.find(e => e.id === eventOf(c)) ?? hops[0], through = x?.portals ? x : undefined;
   const dayRun = day ? resolve(day.choice) : null, dayBest = dayRun ? ctx.best(dayRun.key) : '';
-  const passed = LESSONS.filter(q => ctx.figure?.(q) != null).length, next = LESSONS.find(q => ctx.figure?.(q) == null);
+  const passed = LESSONS.filter(q => passedOf(ctx, q)).length, next = LESSONS.find(q => !passedOf(ctx, q));
   const stages = COURSES.length + LAND_STAGES.length;
   return [
     line({
@@ -597,13 +602,27 @@ function resultWords(f: Finish): string {
   if (f.fresh) return f.was ? `A new best · ${f.delta(f.time - f.was.time)}` : 'A first best time';
   return f.was ? `${f.delta(f.time - f.was.time)} off your best, ${f.clock(f.was.time)}` : '';
 }
+/** Whether a lesson is passed (MenuContext.passed), or where the page does not say, whether it has a figure. */
+const passedOf = (ctx: MenuContext, l: Lesson): boolean => ctx.passed ? ctx.passed(l) : ctx.figure?.(l) != null;
+/** A pass with the step's guide or look on, said after it as its switch reads: "Grip circle: On, so no best time is
+ *  kept." */
+export const helpedLine = (l: Lesson): string => `${LOOKS[lookOf(l)].name}: On, so no best time is kept.`;
+/** The step whose own world the picture behind the menu shows: the one whose screen, question or notebook is open;
+ *  'keep' on the school's list and a result, where the picture stays as it is (a result shows over its run); null
+ *  elsewhere, where the picture is the menu's choice (since 2026-12-21, as the user asked). */
+export function stepBehind(s: MenuState): Lesson | null | 'keep' {
+  if (s.screen === 'lesson' || s.screen === 'quiz' || s.screen === 'notebook') return briefOf(s);
+  return s.screen === 'school' || s.screen === 'result' ? 'keep' : null;
+}
 function resultCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const judged = ctx.verdict ? lessonOf(ctx.verdict.lesson) : undefined;
   // a step whose stops are measured (the chapter on braking): its question's answer, the driver's stop and the speeds;
   // another, its task and its figure beside those of the steps it repeats
-  if (judged?.stops) return { ...lessonInfo(ctx, judged), lines: chapterResult(judged, ctx), table: [], chart: chartOf(judged, ctx), note: l.off || l.note };
+  // (a pass with the step's guide or look on keeps no best time, and says so)
+  const helped = judged && ctx.verdict?.helped && ctx.verdict.passed ? [helpedLine(judged)] : [];
+  if (judged?.stops) return { ...lessonInfo(ctx, judged), lines: [...chapterResult(judged, ctx), ...helped], table: [], chart: chartOf(judged, ctx), note: l.off || l.note };
   // (a step with a question: its answer, in place of the task)
-  if (judged) return { ...lessonInfo(ctx, judged), lines: judged.quiz ? quizAnswer(judged, ctx.verdict?.guess ?? -1).lines : [judged.task], table: comparison(judged, ctx), note: l.off || l.note };
+  if (judged) return { ...lessonInfo(ctx, judged), lines: [...(judged.quiz ? quizAnswer(judged, ctx.verdict?.guess ?? -1).lines : [judged.task]), ...helped], table: comparison(judged, ctx), note: l.off || l.note };
   const r = resolve(s.choice), f = ctx.finish, x = rallyOf(s.choice);
   const base = { title: x ? x.name : r.def.name, sub: x ? `${r.base.name} · ${whereOf(x)}` : `${r.base.name} · ${r.home.name}${changed(s.choice) ? ' · custom' : ''}`, route: null, lines: [] };
   if (!f) return { ...base, facts: [], table: [], note: l.off || l.note };
@@ -1240,7 +1259,7 @@ function schoolLines(s: MenuState, ctx: MenuContext): Line[] {
   // a chapter is one row (since 2026-12-21: until then the lessons, under the names of their courses): it opens on the
   // first of its steps not passed
   return CHAPTERS.map(c => {
-    const all = variationsOf(c), done = all.filter(x => ctx.figure?.(x) != null).length, first = all.find(x => ctx.figure?.(x) == null) ?? all[0]!;
+    const all = variationsOf(c), done = all.filter(x => passedOf(ctx, x)).length, first = all.find(x => !passedOf(ctx, x)) ?? all[0]!;
     return line({ id: c.id, label: c.name, value: `${done} of ${all.length} passed`, enter: () => openLesson({ ...s, focus: c.id }, first), note: c.note });
   });
 }
@@ -1301,7 +1320,7 @@ function lessonLines(s: MenuState, ctx: MenuContext): Line[] {
     // after it, what the step shows of the physics while it is driven (school.ts: lookOf): the stopping guide on the road, or a part
     // of the HUD, under one switch for every lesson, which its note says (the advisor asked that it say so)
     line({ id: 'guide', label: LOOKS[lookOf(q)].name, value: s.prefs.guide ? 'On' : 'Off', gauge: { steps: 2, at: s.prefs.guide ? 1 : 0, built: 1 }, step: d => (d > 0) === !!s.prefs.guide ? null : { ...s, prefs: { ...s.prefs, guide: d > 0 ? 1 : 0 } },
-      note: `${LOOKS[lookOf(q)].note} This switch applies to all lessons.` }),
+      note: `${LOOKS[lookOf(q)].note} With it on, a pass keeps no best time. This switch applies to all lessons.` }),
     line({ id: 'start', label: 'Start lesson', action: true, enter: () => ask ? open(s, 'quiz', 'a0') : { state: s, act: 'lesson', lesson: q.id, ...(set !== undefined ? { setting: set } : {}) }, note: 'With the assists that the lesson fixes, whatever you have set: the target is the same for every driver.' }),
     line({ id: 'notebook', label: 'Notebook', enter: () => open(s, 'notebook', q.id), note: NOTEBOOK_NOTE }),
     line({ id: 'lessons', label: 'All lessons', enter: () => leave(s, true), note: '' }),
@@ -1337,7 +1356,7 @@ function notebookLines(s: MenuState, ctx: MenuContext): Line[] {
   const q = briefOf(s);
   return variationsOf(chapterOf(q)).map(x => {
     const page = ctx.notebook?.(x.id) ?? {}, best = ctx.figure?.(x) ?? null;
-    const value = x.stops ? page.stop !== undefined ? `${page.stop.toFixed(1)} m` : '—' : best !== null ? figureText(x, best) : '—';
+    const value = x.stops ? page.stop !== undefined ? `${page.stop.toFixed(1)} m` : '—' : best !== null ? figureText(x, best) : passedOf(ctx, x) ? 'Passed' : '—';
     return line({ id: x.id, label: x.variation, value, note: x.task,
       // back to the lesson's screen it was opened over, on this step (with the setting it opens as it comes, if another);
       // from a result, the school's screen of it
@@ -1354,7 +1373,7 @@ function notebookCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   // the guess, of what its question asked (braking's first step asks of 80 km/h, and the bars are from 40)
   const quiz = q.quiz, a = page.answer, chosen = quiz && a ? quiz.options[a.pick] : undefined;
   const guess = quiz ? chosen !== undefined ? [`Your guess for ${probeName(quiz.ask)}: ${optionText(quiz, chosen)}${a!.right ? ', right' : `; ${Number.isFinite(quiz.options[quiz.answer]!) ? 'the closest is' : 'the answer is'} ${optionText(quiz, quiz.options[quiz.answer]!)}`}.`] : ['No guess yet.'] : [];
-  const mine = `${q.variation}: ${best === null ? 'not passed yet' : 'best ' + figureText(q, best)}.`;
+  const mine = `${q.variation}: ${best !== null ? 'best ' + figureText(q, best) : passedOf(ctx, q) ? 'passed, no best time yet' : 'not passed yet'}.`;
   if (braking) {
     const most = Math.max(...all.map(x => stopFrom(x) ?? 0), ...all.map(x => ctx.notebook?.(x.id).stop ?? 0), 1);
     // each step: what the car can do with the brake held, as a bar, and the driver's own stop
@@ -1407,7 +1426,7 @@ function comparison(q: Lesson, ctx: MenuContext): Card['table'] {
 function chapterCard(ctx: MenuContext, id: string): Card | null {
   const c = CHAPTERS.find(x => x.id === id);
   if (!c) return null;
-  const all = variationsOf(c), done = all.filter(x => ctx.figure?.(x) != null).length, next = all.find(x => ctx.figure?.(x) == null);
+  const all = variationsOf(c), done = all.filter(x => passedOf(ctx, x)).length, next = all.find(x => !passedOf(ctx, x));
   return { title: c.name, sub: `${all.length} steps · ${all.map(x => x.variation).join(', ')}`, route: null,
     facts: [{ label: 'Passed', value: `${done} of ${all.length}`, share: done / all.length }, { label: 'Next', value: next ? stepName(next) : 'All passed' }],
     lines: [c.note], table: [], note: '' };
@@ -1420,7 +1439,7 @@ function lessonInfo(ctx: MenuContext, q: Lesson): Card {
   const d = courseById(q.leg.course), best = ctx.figure?.(q) ?? null, bar = q.goal.kind === 'pace' && !ctx.bar ? null : (ctx.bar ?? (x => barOf(x, 0)))(q);
   return {
     title: q.name, sub: `${d?.name ?? ''}${q.leg.short ? ' SPRINT' : ''} · ${(WORLDS.find(w => w.id === q.world) ?? EARTH).name} · ${(VEHICLES.find(v => v.id === q.car) ?? VEHICLES[0]!).name}`, route: null,
-    facts: [{ label: 'Target', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best === null ? 'Not passed yet' : figureText(q, best) },
+    facts: [{ label: 'Target', value: bar === null ? `${q.goal.kind === 'pace' ? Math.round(q.goal.share * 100) : 0}% of the pace` : figureText(q, bar) }, { label: 'Best', value: best !== null ? figureText(q, best) : passedOf(ctx, q) ? 'Passed · no best time yet' : 'Not passed yet' },
       // fixed by the lesson (school.ts: lessonAssists); the anti-lag is the setup's, and is not said
       { label: 'Assists', value: assistText({ ...lessonAssists(q), antilag: undefined }) }],
     lines: [q.task, q.tip], table: [], note: '',

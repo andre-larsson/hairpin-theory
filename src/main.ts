@@ -100,7 +100,7 @@ import { createRecording, createReplay, record, type Moment, type Recording, typ
 import { recordTable } from './game/trace.ts';
 import { CHOICE_KEYS, FIRST_CHOICE, aboutRun, andList, carInText, choiceOf, firstCourse, resolveLesson, legLine, paramsOf, inLab, practises, rallyKeyOf, rallyRuns, recommendedChoice, resolve, sameChoice, type Choice, type Run } from './game/choice.ts';
 import {
-  choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, previewOf, screenOf, slideMenu, type Card, type Finish, type KeyHint, type LiveKey, type LiveRow, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Preview, type Screen,
+  choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, previewOf, screenOf, slideMenu, stepBehind, type Card, type Finish, type KeyHint, type LiveKey, type LiveRow, type MenuContext, type MenuKey, type MenuResult, type MenuRow, type MenuState, type Preview, type Screen,
   the as theWorld,
 } from './game/menu.ts';
 import { routeOf, type Route } from './game/route.ts';
@@ -239,6 +239,9 @@ function boot(query: URLSearchParams): void {
   let lessonGuess: number | undefined, guide: Guide | null = null, guideSpan: readonly [number, number] | null = null, runStop: number | undefined;
   // what a step shows of the physics in the HUD (school.ts: lookOf, ui/look.ts), where it is not the guide on the road
   let lessonLook: PhysicsLook | null = null;
+  // whether the lesson's guide or look at the physics was on in this run, at its start or at any time in it: a pass
+  // then keeps no best time, only that it passed (as the user asked on 2026-12-21)
+  let helped = false;
   const trace = createTrace();
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
@@ -303,7 +306,7 @@ function boot(query: URLSearchParams): void {
   const again = (): boolean => {
     if (portals?.at) { toLeg(0); showStatus(); }
     race = start(); runKey = keyNow(); best = rally || practising() ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
-    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined; lessonLook?.reset();
+    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined; lessonLook?.reset(); helped = !!lesson && !!prefs.guide;
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
@@ -427,7 +430,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), runChoice: run.choice, taught: !!lesson, finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), ...(labbing() ? { figures: labTable(figures, configOf(run.choice)) } : {}), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, notebook: id => notebook.page(id), best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
+    today: dayOf(new Date()), running: behind(), runChoice: run.choice, taught: !!lesson, finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), ...(labbing() ? { figures: labTable(figures, configOf(run.choice)) } : {}), figure: l => bests.get(lessonKey(l))?.time ?? null, passed: l => !!bests.get(lessonKey(l)) || notebook.page(l.id).passed === lessonKey(l), bar: lessonBar, notebook: id => notebook.page(id), best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -631,14 +634,31 @@ function boot(query: URLSearchParams): void {
     showStatus(); address(c);
   };
   /** The picture follows the menu's choice: with nothing behind the menu, a moment after the choice last changed, the
-   *  stage, the world and the car of it are built, and nothing starts. */
+   *  stage, the world and the car of it are built, and nothing starts. On a step's screen of the driving school, its
+   *  question or its notebook, the step's own (menu.ts: stepBehind; since 2026-12-21, as the user asked), with the one
+   *  setting it opens (the wing's kit is seen); on the school's list and a result, the picture stays. A lesson judged
+   *  is no run to keep behind the menu: the next step's screen builds its own (the advisor found it would not). */
+  const wanted = (s: MenuState): { lesson: Lesson | null; setting: number | undefined } => {
+    const w = stepBehind(s);
+    return w === 'keep' ? { lesson, setting: lessonSetting } : { lesson: w, setting: w?.setup ? s.setting : undefined };
+  };
+  const pictured = (s: MenuState): boolean => {
+    const w = wanted(s);
+    return sameChoice(s.choice, run.choice) && (w.lesson?.id ?? null) === (lesson?.id ?? null) && (!w.lesson?.setup || w.setting === lessonSetting);
+  };
+  // (a lesson judged in its run can still be paused and resumed: with the pause open, or under the screen open, the
+  // run is kept, as the advisor found it would be lost)
+  const pausing = (s: MenuState): boolean => s.screen === 'pause' || s.opened.some(o => o.screen === 'pause');
+  const held = (): boolean => behind() && !(judged && lesson && menuState && !pausing(menuState));
   const follow = (): void => {
     clearTimeout(following);
-    if (behind() || !menuState || sameChoice(menuState.choice, run.choice)) return;
+    if (held() || !menuState || pictured(menuState)) return;
     following = window.setTimeout(() => {
-      if (screen !== 'menu' || !menuState || behind() || sameChoice(menuState.choice, run.choice)) return;
+      if (screen !== 'menu' || !menuState || held() || pictured(menuState)) return;
       // begin leaves the race to go: under the menu it waits, paused, as at the first visit
-      lesson = null; begin(menuState.choice, undefined, true); started = false; pause(true);
+      const w = wanted(menuState);
+      lesson = w.lesson; lessonSetting = w.setting; lessonGuess = undefined;
+      begin(menuState.choice, undefined, true); started = false; pause(true);
       show();
     }, FOLLOW);
   };
@@ -646,6 +666,7 @@ function boot(query: URLSearchParams): void {
   const setPrefs = (next: Prefs): void => {
     const was = assistText(prefs, turbo());
     prefs = next; savePrefs(storage(), prefs);
+    if (lesson && prefs.guide) helped = true;
     levels(); race.callAt = CALL_TIMING[prefs.calls as -1 | 0 | 1] ?? 1;
     if (assistText(prefs, turbo()) !== was) {
       // before GO the best time and its ghost are those of the new levels, and after it the run keeps none
@@ -815,10 +836,12 @@ function boot(query: URLSearchParams): void {
   const judge = (v: Verdict): void => {
     const l = lesson!;
     judged = true; verdictText = v.text; say(v.text, 7); guideSpan = null;
-    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(lessonGuess !== undefined ? { guess: lessonGuess } : {}), ...(l.stops ? { trace: trace.speeds(), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
+    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(helped ? { helped: true } : {}), ...(lessonGuess !== undefined ? { guess: lessonGuess } : {}), ...(l.stops ? { trace: trace.speeds(), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
     resultAt = seconds + VERDICT_HOLD;
     if (l.quiz && lessonGuess !== undefined) notebook.guess(l.id, lessonGuess, lessonGuess === l.quiz.answer);
-    const fresh = v.passed && kept() && bests.offer(lessonKey(l), { time: v.figure, penalty: 0, splits: [], standings: [] });
+    // with its guide or look on, a pass is kept as one, and no best time (nor the speeds of a run that set one)
+    if (v.passed && kept() && helped) notebook.pass(l.id, lessonKey(l));
+    const fresh = v.passed && kept() && !helped && bests.offer(lessonKey(l), { time: v.figure, penalty: 0, splits: [], standings: [] });
     if (fresh && l.stops) notebook.trace(l.id, trace.speeds());
   };
   /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */

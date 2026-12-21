@@ -35,6 +35,17 @@ test('the notebook keeps the shortest stop, the speeds of the best run, and the 
   const none = createNotebook(null); none.guess('x', 1, true); assert.deepEqual(none.page('x'), { answer: { pick: 1, right: true } });
 });
 
+test('a pass with the guide or a look on is kept by the lesson\'s key, and read back; one by another key is not this one\'s', () => {
+  const st = memory(), n = createNotebook(st);
+  n.pass('launch', 'school:launch'); n.pass('launch', ''); n.stop('launch', 30);
+  assert.deepEqual(n.page('launch'), { passed: 'school:launch', stop: 30 });
+  // a lesson made another task (its edition) is passed under another key: the page says which it was
+  n.pass('box-moon', 'school:box-moon@2');
+  assert.deepEqual(createNotebook(st).page('box-moon'), { passed: 'school:box-moon@2' });
+  const odd = memory(); odd.setItem(`hairpin-theory/notebook/${BEST_VERSION}`, JSON.stringify({ a: { passed: 3 }, b: { passed: '' }, c: { passed: 'school:c' } }));
+  assert.deepEqual(createNotebook(odd).page('a'), {}); assert.deepEqual(createNotebook(odd).page('b'), {}); assert.deepEqual(createNotebook(odd).page('c'), { passed: 'school:c' });
+});
+
 test('a run\'s speeds along the strip: one every 5 m from the start line, the first tick at or past each', () => {
   const t = createTrace();
   // a car from 4.5 m behind the start line at 2 m a tick: at -4.5, -2.5 … nothing before the line

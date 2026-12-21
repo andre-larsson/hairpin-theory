@@ -1,16 +1,17 @@
 // The driving school's notebook (since 2026-12-21, for the chapter on braking: school.ts, CHAPTERS): what the driver has
 // done in each variation of a chapter, kept between visits under the best times' version (best.ts: BEST_VERSION), as the
 // figures change with the driving: the shortest stop from the quiz's speed with the brake held (school.ts: QUIZ_FROM),
-// the car's speed along the strip in the run that set the lesson's best time, and the last answer to its quiz and
-// whether it was right. And the speed along the strip of a run as it is driven (createTrace). Nothing here needs a browser.
+// the car's speed along the strip in the run that set the lesson's best time, the last answer to its quiz and
+// whether it was right, and a pass in a run with the step's guide or look on, which keeps no best time. And the speed along the strip of a run as it is driven (createTrace). Nothing here needs a browser.
 
 import { BEST_VERSION, type Store } from './best.ts';
 
 /** A step's page: `stop`, m; `trace`, the car's speed, km/h, every TRACE_STEP m from the start line, as far as it
  *  went; `answer`, the option chosen (its place among the quiz's options) and whether it was right. Kept as `answer`
  *  since the questions' answers became distances (2026-12-21): a `guess` kept before, the place of an answer in words,
- *  is not read. */
-export interface Page { stop?: number; trace?: number[]; answer?: { pick: number; right: boolean } }
+ *  is not read. `passed`: the lesson's key (school.ts: lessonKey) when it was passed with its guide or look on, so that
+ *  a lesson made another task later (its edition) is not passed by it (the advisor asked). */
+export interface Page { stop?: number; trace?: number[]; answer?: { pick: number; right: boolean }; passed?: string }
 export interface Notebook {
   /** A lesson's page, by the lesson's id: empty where nothing is kept. */
   page(lesson: string): Page;
@@ -21,6 +22,8 @@ export interface Notebook {
   /** The answer to the lesson's quiz, the option's place, and whether it was right: the last is kept. A question
    *  skipped (a place under 0) keeps nothing, so that it is asked again. */
   guess(lesson: string, pick: number, right: boolean): void;
+  /** A pass in a run with the step's guide or look on, under the lesson's key (lessonKey). */
+  pass(lesson: string, key: string): void;
 }
 
 /** The step along the strip at which a run's speed is kept, m. Chosen: 61 figures over the school's straight. */
@@ -36,6 +39,7 @@ function pageOf(x: unknown): Page {
     ...(number(p.stop) && p.stop > 0 ? { stop: p.stop } : {}),
     ...(Array.isArray(p.trace) && p.trace.every(number) ? { trace: p.trace as number[] } : {}),
     ...(g && typeof g === 'object' && Number.isInteger(g.pick) && (g.pick as number) >= 0 && typeof g.right === 'boolean' ? { answer: { pick: g.pick as number, right: g.right } } : {}),
+    ...(typeof p.passed === 'string' && p.passed ? { passed: p.passed } : {}),
   };
 }
 
@@ -53,6 +57,7 @@ export function createNotebook(store: Store | null): Notebook {
     stop(id, metres) { if (number(metres) && metres > 0 && !(metres >= (pages.get(id)?.stop ?? Infinity))) change(id, p => ({ ...p, stop: metres })); },
     trace(id, speeds) { if (speeds.length && speeds.every(number)) change(id, p => ({ ...p, trace: [...speeds] })); },
     guess(id, pick, right) { if (Number.isInteger(pick) && pick >= 0) change(id, p => ({ ...p, answer: { pick, right } })); },
+    pass(id, key) { if (key && pages.get(id)?.passed !== key) change(id, p => ({ ...p, passed: key })); },
   };
 }
 

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS, barOf, lessonOf, quizAnswer, stopFrom, type Lesson } from '../src/game/school.ts';
-import { choiceLine, clickMenu, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, screenOf, slideMenu, type Card, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
+import { choiceLine, clickMenu, helpedLine, hoverBody, hoverMenu, liveRows, openMenu, pickBody, pressLive, pressMenu, screenOf, slideMenu, stepBehind, type Card, type MenuContext, type MenuKey, type MenuState } from '../src/game/menu.ts';
 import type { Route } from '../src/game/route.ts';
 import { DEFAULT_PREFS, FOV_STEPS, SHAKE_STEPS } from '../src/game/prefs.ts';
 import { FIRST_CHOICE, choiceOf, inLab, paramsOf, practises, presetOf, recommendationOf, recommendedChoice, resolve, sameChoice, type Choice } from '../src/game/choice.ts';
@@ -1367,3 +1367,33 @@ test('a chapter\'s notebook with no stops measured: each step\'s time, the game\
   assert.equal(hair.screen, 'lesson'); assert.equal(hair.lesson, 'hairpins'); assert.equal(hair.focus, 'start');
 });
 const variations = LESSONS.filter(l => l.chapter === 'ch-corners');
+
+test('a lesson passed with its guide or look on is passed with no best time; its result says so; the picture behind a step\'s screens is its own', () => {
+  // the launch's first step passed with the help on (no figure), its second with a best time
+  const ctx: MenuContext = { ...idle, figure: l => l.id === 'rear-launch' ? 6.8 : null, passed: l => l.chapter === 'ch-launch', bar: l => barOf(l, 100) };
+  const hub = screen(openMenu(FIRST_CHOICE, false), ctx).rows.find(r => r.id === 'school')!;
+  assert.equal(hub.detail, `2 of ${LESSONS.length} passed`); assert.equal(hub.value, 'STOP IN THE BOX', 'the next lesson is the first not passed');
+  const list = tile(openMenu(FIRST_CHOICE, false), 'school', ctx);
+  assert.equal(screen(list, ctx).rows[0]!.value, '2 of 2 passed'); assert.equal(screen(list, ctx).rows[screen(list, ctx).focus]!.id, 'ch-braking');
+  // the launch's screen: its first step passed and no best; its notebook, Passed and a time
+  const launch = pressMenu({ ...list, focus: 'ch-launch' }, 'enter', ctx).state, card = screen(launch, ctx).card;
+  assert.equal(card.facts.find(f => f.label === 'Best')!.value, 'Passed · no best time yet');
+  const book = pressMenu({ ...launch, focus: 'notebook' }, 'enter', ctx).state, rows = screen(book, ctx).rows;
+  assert.equal(rows[0]!.value, 'Passed'); assert.ok(rows[1]!.value !== 'Passed' && rows[1]!.value !== '—', rows[1]!.value);
+  assert.ok(screen(book, ctx).card.lines.includes('Four-wheel drive: passed, no best time yet.'), JSON.stringify(screen(book, ctx).card.lines));
+  // the switch says that with it on, a pass keeps no best time
+  assert.match(screen({ ...launch, focus: 'guide' }, ctx).card.note, /With it on, a pass keeps no best time\. This switch applies to all lessons\./);
+  // the result of a pass with the help on says so, as its switch reads; a run not passed, or with it off, does not
+  const result = (passed: boolean, helped: boolean) => screen({ ...openMenu(FIRST_CHOICE, true), screen: 'result' }, { ...busy, verdict: { lesson: 'corners', passed, text: passed ? 'Passed' : 'Not yet', ...(helped ? { helped } : {}) } }).card.lines;
+  assert.equal(helpedLine(lessonOf('corners')!), 'Grip circle: On, so no best time is kept.');
+  assert.ok(result(true, true).includes('Grip circle: On, so no best time is kept.'));
+  assert.ok(!result(false, true).some(x => /no best time/.test(x)) && !result(true, false).some(x => /no best time/.test(x)));
+  assert.ok(screen({ ...openMenu(FIRST_CHOICE, true), screen: 'result' }, { ...busy, verdict: { lesson: 'braking', passed: true, text: 'Passed', helped: true } }).card.lines.includes('Stopping guide: On, so no best time is kept.'));
+  // the picture behind: the step on its screen, its question and its notebook; the school's list and a result keep it;
+  // elsewhere the menu's choice
+  const moon: MenuState = { ...launch, lesson: 'box-moon' };
+  for (const at of ['lesson', 'quiz', 'notebook'] as const) assert.equal(stepBehind({ ...moon, screen: at }), lessonOf('box-moon'), at);
+  assert.equal(stepBehind({ ...launch, screen: 'lesson', lesson: undefined }), lessonOf('launch'), 'a chapter opened on its first step');
+  for (const at of ['school', 'result'] as const) assert.equal(stepBehind({ ...moon, screen: at }), 'keep', at);
+  for (const at of ['home', 'hub', 'pause', 'options'] as const) assert.equal(stepBehind({ ...moon, screen: at }), null, at);
+});
