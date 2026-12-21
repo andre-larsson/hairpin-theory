@@ -175,6 +175,9 @@ export type SeenWheel = Pick<Wheel, 'lx' | 'lz' | 'front' | 'free' | 'rest' | 'c
 export type Seen = Pick<Car, 'st' | 'spec' | 'tyre' | 'ground' | 'rideH' | 'pos' | 'q' | 'vel' | 'right' | 'up' | 'fwd' | 'steer' | 'steerAngle' | 'throttle' | 'brake' | 'handbrake'
   | 'gear' | 'shiftT' | 'rpm' | 'boost' | 'hold' | 'damage' | 'hint' | 's' | 'speed' | 'speedF' | 'air' | 'onGround' | 'motorTemp' | 'charge' | 'packTemp' | 'fanSpin'>
   & { wheel: [SeenWheel, SeenWheel, SeenWheel, SeenWheel]; parts: Pick<Parts, 'flat' | 'rearToe' | 'coolant' | 'radiator' | 'dents'> };
+/** How fast the brake pedal goes on, its travel a second: a key's in a sixth of a second, a pad's trigger, read as the
+ *  driver presses it, in a thirtieth (chosen). The driving school's guide on the road counts the keys' (game/stops.ts). */
+export const BRAKE_ON = { keys: 6, pad: 30 } as const;
 /** What the driver does in one tick. steer -1..1, throttle and brake 0..1. `analog` is false for keys. */
 export interface Input { steer: number; throttle: number; brake: number; analog?: boolean; handbrake?: boolean }
 /** `aid`: the steering aid's share with a gamepad, in place of AID_PAD (the driver's setting, or ?aid in the address
@@ -688,7 +691,7 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
     }
   }
   // pedals: a key is on or off, so the pedal moves over a short time
-  const kThr = inp.analog ? 30 : thr > c.throttle ? 7 : 12, kBrk = inp.analog ? 30 : brk > c.brake ? 6 : 14;
+  const kThr = inp.analog ? 30 : thr > c.throttle ? 7 : 12, kBrk = inp.analog ? BRAKE_ON.pad : brk > c.brake ? BRAKE_ON.keys : 14;
   c.throttle += clamp(thr - c.throttle, -kThr * dt, kThr * dt);
   c.brake += clamp(brk - c.brake, -kBrk * dt, kBrk * dt);
   c.handbrake = !!inp.handbrake;

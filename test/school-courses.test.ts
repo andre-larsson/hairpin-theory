@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { FIRST_CHOICE, resolveLesson } from '../src/game/choice.ts';
 import { QUARTER_MILE, createMeter } from '../src/game/measure.ts';
 import { createRace, raceStep, type Race } from '../src/game/race.ts';
-import { judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonOf, lessonsIn, type Lesson, type Verdict } from '../src/game/school.ts';
+import { LESSONS, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonOf, lessonsIn, type Lesson, type Verdict } from '../src/game/school.ts';
 import { assistOptions } from '../src/game/assists.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { paceTime } from '../src/sim/pace.ts';
@@ -57,7 +57,7 @@ test('the boxes in the electric car, on tarmac and on each world\'s gravel: brak
   // the slow rule until then: the Moon's car, 300 kg lighter, is held by its grip, and with three quarters it came
   // within 5.4% of flat out, where the bar is.)
   const decel: Record<string, number> = { 'electric-box': 9.56, 'box-earth': 8.82, 'box-moon': 1.36, 'box-mars': 3.05, 'box-titan': 1.47, 'box-lhs1140b': 12.92 };
-  assert.deepEqual(Object.keys(decel).sort(), [L('electric-box'), ...lessonsIn('worlds').filter(l => l.goal.kind === 'box')].map(l => l.id).sort());
+  assert.deepEqual(Object.keys(decel).sort(), [L('electric-box'), ...LESSONS.filter(l => l.world && l.goal.kind === 'box')].map(l => l.id).sort());
   for (const [id, a] of Object.entries(decel)) {
     const l = L(id), g = l.goal as Extract<Lesson['goal'], { kind: 'box' }>, middle = (g.from + g.to) / 2, car = resolveLesson(FIRST_CHOICE, l).vehicle, half = car.bumperStep + car.bumperR;
     const run = (throttle: number, late: number): Verdict => {

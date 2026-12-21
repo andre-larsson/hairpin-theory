@@ -1,15 +1,15 @@
 // A stage as three.js objects: the land and the road in chunks, the gates, what stands beside the road, and the
 // scenery as instances.
 
-import { Group, Mesh, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
-import { BASE_KINDS, LIFE_KINDS, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
+import { Group, Matrix4, Mesh, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
+import { BASE_KINDS, LIFE_KINDS, roadAt, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, portalGeometry, portalMaterial, worldMaterial, type World } from './gl.ts';
 import { buildBase, buildLife, buildBirch, buildBuilding, buildCamera, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
 import type { Land } from '../sim/land.ts';
 import { portalSheet, type Passage } from './portal.ts';
 import { buildRoadsideMesh } from './roadside.ts';
-import { buildArchMesh, buildBoxMesh, buildDomeMesh, shoreDrop, shores, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
+import { buildArchMesh, buildBoxMesh, buildDomeMesh, buildGuideBar, guidePlace, shoreDrop, shores, buildGateMesh, buildRoadMesh, buildTerrainMesh, type Chunk } from './stage-mesh.ts';
 import { themeOf } from './theme.ts';
 
 const DRAW_DIST = 2500;     // metres: the scenery is drawn this far (the land at every distance). Under a dome, all of it
@@ -27,6 +27,9 @@ export interface StageView {
   /** Takes out of the picture the fences' posts that are broken (their places in Obstacles.list: physics.ts, breaks),
    *  with the rails on each, and puts back any other. */
   breakPosts(broken: ReadonlySet<number>): void;
+  /** The driving school's guide (game/stops.ts): a bar across the road at each end of where the car would stand at rest,
+   *  from and to m past the start line; none hides it. Only where a lesson's box is painted. */
+  guide(span: readonly [from: number, to: number] | null): void;
   dispose(): void;
 }
 
@@ -91,6 +94,12 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   }
   // a lesson's box, painted on the road
   if (box) { const marks = new Mesh(keep(meshGeometry(buildBoxMesh(st, box[0], box[1]))), solid); marks.frustumCulled = false; marks.matrixAutoUpdate = false; group.add(marks); }
+  // the guide, two bars across the road as wide as the box's, placed each frame where it says
+  const bars: Mesh[] = [];
+  if (box) {
+    const bar = keep(meshGeometry(buildGuideBar(roadAt(st, st.startS + (box[0] + box[1]) / 2).hw - 0.5)));
+    for (let k = 0; k < 2; k++) { const m = new Mesh(bar, solid); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; group.add(m); bars.push(m); }
+  }
   // the dome: its footing and frame, lit as the rest is, and its clear glass, which reflects a little of the light
   // inside (lit by the sky and the ground and not by the beam, which goes through it), drawn before anything else
   // that is laid over the picture, as it is behind all of it. Neither is in the sun's depth map: the beam comes
@@ -195,6 +204,16 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
       for (const o of broken) { hidden.add(o); for (const [from, to] of spansOf(o)) a.fill(built[from]!, from, to); }
       index.needsUpdate = true;
     },
+    guide(span) {
+      bars.forEach((m, k) => {
+        m.visible = !!span;
+        if (!span) return;
+        const p = guidePlace(st, span[k]!);
+        m.matrix.copy(GUIDE_BASIS.set(p.tz, 0, p.tx, p.at[0], 0, 1, 0, p.at[1], -p.tx, 0, p.tz, p.at[2], 0, 0, 0, 1)); m.matrixWorldNeedsUpdate = true;
+      });
+    },
     dispose() { for (const o of owned) o.dispose(); },
   };
 }
+// the guide's bar: across the road (to its left) as x, up as y, along it as z, at its place: a turn, not a mirror
+const GUIDE_BASIS = new Matrix4();

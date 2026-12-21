@@ -14,8 +14,9 @@
 // again).
 
 import { STANDARD, type Assists } from './assists.ts';
-import { QUARTER_MILE, REST, type Measure } from './measure.ts';
+import { QUARTER_MILE, REST, STOP_FROM, type Measure } from './measure.ts';
 import type { LegDef } from './rally.ts';
+import { stopAt, type Stops } from './stops.ts';
 import type { Tune } from '../sim/vehicle.ts';
 
 export type Goal =
@@ -67,7 +68,27 @@ export interface Lesson {
   par?: number;
   /** Raised when the lesson becomes another task, so that a pass of the one before is not taken for it (lessonKey). */
   edition?: number;
+  /** The chapter it is a variation of (CHAPTERS), by id: the school's list shows the chapter as one row, and its screen
+   *  steps through them. */
+  chapter?: string;
+  /** Its name among the chapter's variations ("Gravel", "Mars"). */
+  variation?: string;
+  /** What to guess before it is driven (Quiz). */
+  quiz?: Quiz;
+  /** The car's stops with the brake held on the lesson's strip, measured (stops.ts: measureStops): the guide on the road
+   *  and the quiz's answer read them. */
+  stops?: Stops;
 }
+
+/** A question before a variation of a chapter is driven: what it will be like against another (`against`, by id; a
+ *  variation of the same chapter before it), in a few `options`, the one that is right (`answer`), and why. `there`
+ *  says where the other is, in a sentence ("on Earth"). Each right answer is held by test/school-chapter.test.ts to the
+ *  measured stops of both. */
+export interface Quiz { against: string; there: string; question: string; options: readonly string[]; answer: number; why: string }
+/** A chapter: one task in variations that each change one thing (the ground, the car, the world), shown as one row of the
+ *  school's list and one screen that steps through them (since 2026-12-21, as the user asked: a prototype of the school
+ *  in chapters, with a quiz and a notebook; docs/notes/game.md, The braking chapter). */
+export interface Chapter { id: string; name: string; note: string }
 
 /** The assists that a lesson is driven with: the three at Standard, no anti-lag and Realistic damage, unless it names
  *  others. The bars were measured so. */
@@ -118,7 +139,47 @@ const CAR_LESSONS: readonly Lesson[] = [
 // 10.82 where 10.83). The jumps are not on the Moon nor on Titan: there the car does not reach on the
 // jumps' track a speed that hurts it, and every speed above 70 km/h (the Moon) or 60 (Titan) crossed
 // them in the same time (67.4 s and 73.9 s), so there was nothing to choose (docs/notes/game.md).
-const WORLD_LESSONS: readonly Lesson[] = ([
+// The chapter on braking (2026-12-21): the box on tarmac and on gravel in the four-wheel-drive car, then on gravel in
+// the electric car on each of the five worlds. The stops of each, km/h and m: flat out from rest on the lesson's strip to
+// the speed, then the brake held to rest, with the lesson's assists (stops.ts: measureStops; written again with
+// `node tools/stops.ts`, and held by test/school-chapter.test.ts). Each table ends at the last of these speeds that the
+// car reaches within 290 m of the start line.
+const TARMAC_STOPS: Stops = [[20, 2], [30, 4.3], [40, 7.1], [45, 8.9], [50, 10.6], [60, 14.8], [70, 19.7], [80, 25.6], [100, 38.6], [120, 54.3], [140, 71.7]];
+const GRAVEL_STOPS: Stops = [[20, 2.5], [30, 5.1], [40, 8.9], [45, 10.8], [50, 13.1], [60, 17.2], [70, 23.2], [80, 29.8], [100, 44.3], [120, 60.9], [140, 82.7]];
+const BOX_STOPS: Record<string, Stops> = {
+  earth: [[20, 2.4], [30, 4.8], [40, 8.2], [45, 10.4], [50, 12.5], [60, 17.8], [70, 23.6], [80, 30.4], [100, 46], [120, 64.5], [140, 85.1], [160, 112]],
+  moon: [[20, 12], [30, 26.1], [40, 45.7], [45, 57.6], [50, 71], [60, 102], [70, 142]],
+  mars: [[20, 5.7], [30, 12.2], [40, 21], [45, 26.5], [50, 32.4], [60, 46.2], [70, 62.5], [80, 81.1]],
+  titan: [[20, 13.2], [30, 26.6], [40, 42.6], [45, 51.1]],
+  lhs1140b: [[20, 1.7], [30, 3.3], [40, 5.6], [45, 7], [50, 8.4], [60, 11.9], [70, 16], [80, 20.5], [100, 31.4], [120, 44.4], [140, 59.2], [160, 76]],
+};
+/** The speed that the quiz and the notebook take a stop from, km/h: one that the car reaches on every world (on Titan
+ *  it barely passes 45). */
+export const QUIZ_FROM = 40;
+/** How much further than the car the guide on the road reaches, m: toward the car (`short`) and past it (`long`),
+ *  chosen from the most that a stop with the brake held from where the guide said ended short of it, 2.16 m, and past
+ *  it, 0.82 m (both the four-wheel-drive car on gravel, as the loose stuff heaps, on the keys and with a pad; measured
+ *  on 2026-12-21 at six braking places and three throttles in each variation, with a pad and the keys). */
+export const GUIDE_MARGIN = { short: 2.3, long: 1 } as const;
+const SAME = ['Less', 'About the same', 'More'] as const;
+const BOX_QUIZ: Record<string, Quiz> = {
+  earth: { against: 'loose', there: 'in the four-wheel-drive car', question: 'The electric car is 170 kg heavier than the four-wheel-drive car. From 40 km/h on gravel, how much road does it need to stop?', options: SAME, answer: 1,
+    why: 'More weight presses the tyres down, so they grip harder, but there is more car to stop: the two even out, and a heavier car stops in about the same distance.' },
+  moon: { against: 'box-earth', there: 'on Earth', question: 'The Moon\'s gravity is a sixth of Earth\'s. From 40 km/h, how much road does the car need to stop, compared with Earth?', options: ['About the same', 'About twice as much', 'About six times as much'], answer: 2,
+    why: 'The tyres grip by the weight that presses them down: with a sixth of the weight they give about a sixth of the grip.' },
+  mars: { against: 'box-earth', there: 'on Earth', question: 'Mars\'s gravity is 0.38 of Earth\'s. From 40 km/h, how much road does the car need to stop, compared with Earth?', options: ['About the same', 'About two and a half times as much', 'About six times as much'], answer: 1,
+    why: 'With 0.38 of the weight on its tyres the car has about 0.38 of the grip, so it needs about two and a half times the road.' },
+  titan: { against: 'box-moon', there: 'on the Moon', question: 'Titan\'s gravity is a little less than the Moon\'s, and its air is four and a half times as dense as Earth\'s. From 40 km/h, how much road does the car need to stop, compared with the Moon?', options: SAME, answer: 1,
+    why: 'With less gravity alone it would need about a fifth more road than on the Moon, but the dense air pushes back on the car and slows it too.' },
+  lhs1140b: { against: 'box-earth', there: 'on Earth', question: 'LHS 1140 b\'s gravity is nearly twice Earth\'s. From 40 km/h, how much road does the car need to stop, compared with Earth?', options: SAME, answer: 0,
+    why: 'More weight presses the tyres down, so they grip harder and the car stops in less road.' },
+};
+/** The school's chapters (since 2026-12-21: the first, as a prototype of the school in chapters). */
+export const CHAPTERS: readonly Chapter[] = [
+  { id: 'brakes', name: 'BRAKING', note: 'Stop in the box: on tarmac and on gravel, in two cars, and on all five worlds. As each changes one thing, guess how much road the car will need.' },
+];
+
+const WORLD_TABLE = ([
   ['earth', 'EARTH', 'Earth', 13.1, 36, 12.42, 33.42, 'The electric car on Earth, against which the other worlds are measured: from 135 km/h it stops in some 80 m on gravel.',
     'The electric car is heavier than the four-wheel-drive car and lands harder: flat out the jumps break it.', 'The electric car on Earth, against which the other worlds are measured.'],
   ['moon', 'THE MOON', 'the Moon', 31, 0, 29.32, 0, 'A sixth of Earth\'s gravity presses the tyres down, so they push and stop with a sixth of the force: from 60 km/h the car needs some 100 m. Brake early, very early.',
@@ -129,10 +190,14 @@ const WORLD_LESSONS: readonly Lesson[] = ([
     '', 'Less grip than on the Moon, and thick air that slows the car as soon as you lift: brake early and let the air help.'],
   ['lhs1140b', 'LHS 1140 B', 'LHS 1140 b', 11.5, 35, 10.82, 33.07, 'Nearly twice Earth\'s gravity presses the tyres down: the car pulls harder and stops sooner, from 150 km/h in some 70 m. Brake later than on Earth.',
     'Nearly twice Earth\'s gravity: the car barely leaves the ground, and lands hard. Flat out the jumps break it.', 'Nearly twice the grip: the corners are taken far faster. Brake later and harder.'],
-] as const).flatMap(([world, name, place, box, jumps, boxPar, jumpsPar, boxTip, jumpsTip, cornersTip]): Lesson[] => [
-    { id: 'box-' + world, group: 'worlds', name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
-      versus: world === 'earth' ? 'loose' : 'box-earth', par: boxPar,
-      task: `The box ${world === 'earth' ? 'on gravel ' : ''}on ${place}, in the electric car: stop with the whole car in it before the finish, within ${box.toFixed(1)} seconds.`, tip: boxTip },
+] as const);
+// The box on each world, since 2026-12-21 a variation of the chapter on braking (CHAPTERS, below) and no longer of this
+// course: its id, task, bar and passes are as they were.
+const WORLD_BOXES: readonly Lesson[] = WORLD_TABLE.map(([world, name, place, box, , boxPar, , boxTip]): Lesson => (
+  { id: 'box-' + world, chapter: 'brakes', variation: world === 'earth' ? 'Electric car' : place === 'the Moon' ? 'The Moon' : place, name: name + ' · THE BOX', car: 'electric', world, leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: box },
+    versus: world === 'earth' ? 'loose' : 'box-earth', par: boxPar, quiz: BOX_QUIZ[world], stops: BOX_STOPS[world],
+    task: `The box ${world === 'earth' ? 'on gravel ' : ''}on ${place}, in the electric car: stop with the whole car in it before the finish, within ${box.toFixed(1)} seconds.`, tip: boxTip }));
+const WORLD_LESSONS: readonly Lesson[] = WORLD_TABLE.flatMap(([world, name, place, , jumps, , jumpsPar, , jumpsTip, cornersTip]): Lesson[] => [
     ...(jumps ? [{ id: 'jumps-' + world, group: 'worlds', name: name + ' · JUMPS', car: 'electric', world, leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: jumps, damage: 0.03 },
       versus: world === 'earth' ? 'jumps' : 'jumps-earth', par: jumpsPar,
       task: `The three jumps on ${place}, in the electric car, to the finish in ${jumps} seconds with the car in one piece.`, tip: jumpsTip } as const] : []),
@@ -174,12 +239,16 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'launch', name: 'THE QUARTER MILE', leg: { course: 'test-strip-tarmac' }, goal: { kind: 'distance', metres: QUARTER_MILE, within: 14.5 }, par: 13.39,
     task: 'From rest, a quarter mile (0.40 km) in 14.5 seconds.',
     tip: 'Full throttle from the lights, and keep it there: the quarter mile ends at the first arch.' },
-  { id: 'braking', name: 'STOP IN THE BOX', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.55, edition: 2,
+  { id: 'braking', chapter: 'brakes', variation: 'Tarmac', stops: TARMAC_STOPS, name: 'STOP IN THE BOX', leg: { course: 'school-strip-tarmac' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 13.7 }, par: 12.55, edition: 2,
     task: 'Down the straight and stop with the whole car in the box before the finish, within 13.7 seconds.',
     tip: 'Flat out, then brake hard and in a straight line where the car will stop in the box: from 135 km/h it takes some 70 m. Too late and you are past it; too early and the clock runs while you creep up to it.' },
-  { id: 'loose', name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2,
+  { id: 'loose', chapter: 'brakes', variation: 'Gravel', stops: GRAVEL_STOPS, name: 'BRAKING ON GRAVEL', leg: { course: 'school-strip-gravel' }, goal: { kind: 'box', from: BOX[0], to: BOX[1], within: 14.1 }, par: 12.92, edition: 2,
+    quiz: { against: 'braking', there: 'on tarmac', question: 'From 40 km/h on gravel, how much road does the car need to stop, compared with tarmac?', options: SAME, answer: 2,
+      why: 'Loose gravel gives the tyres less grip than tarmac, so the car needs more road to stop.' },
     task: 'The box again, on gravel: stop with the whole car in it before the finish, within 14.1 seconds.',
     tip: 'Loose ground gives less grip and takes longer to give it: brake sooner than you would on tarmac, and keep the car straight.' },
+  // the chapter's other five, which until 2026-12-21 were the course of the worlds' first lessons
+  ...WORLD_BOXES,
   { id: 'jumps', name: 'JUMPS', leg: { course: 'school-jumps-gravel' }, goal: { kind: 'whole', within: 35, damage: 0.03 }, par: 30.37, edition: 2,
     task: 'Over three jumps to the finish in 35 seconds, with the car in one piece.',
     tip: 'Each jump is higher than the last. Lift before the crest, land straight and with the wheels turning at the road\'s speed. Flat out, the last jump breaks the car.' },
@@ -211,6 +280,23 @@ export const gameFigure = (l: Lesson, pace: number): number | null => l.goal.kin
 /** The lesson after this one in its course, if there is one. */
 export const lessonAfter = (l: Lesson): Lesson | undefined => { const all = lessonsIn(groupOf(l)); return all[all.indexOf(l) + 1]; };
 
+/** A lesson's chapter, where it is a variation of one. */
+export const chapterOf = (l: Lesson): Chapter | undefined => l.chapter ? CHAPTERS.find(c => c.id === l.chapter) : undefined;
+/** A chapter's variations, in their order. */
+export const variationsOf = (c: Chapter): Lesson[] => LESSONS.filter(l => l.chapter === c.id);
+/** How far the car stops from `kmh` with the brake held in a lesson, m, from its measured stops; null where it has none. */
+export const stopFrom = (l: Lesson, kmh = QUIZ_FROM): number | null => l.stops ? stopAt(l.stops, kmh / 3.6) : null;
+/** A quiz after the run: whether the guess (an option's place; −1 for none) was right, and what to say: the guess, the
+ *  two stops from QUIZ_FROM, and why. Empty for a lesson with no quiz. */
+export function quizAnswer(l: Lesson, pick: number): { right: boolean; lines: string[] } {
+  const q = l.quiz, other = q ? lessonOf(q.against) : undefined;
+  if (!q || !other) return { right: false, lines: [] };
+  const right = pick === q.answer, here = stopFrom(l), there = stopFrom(other);
+  const guess = pick >= 0 && pick < q.options.length ? [right ? `You guessed "${q.options[pick]}": right.` : `You guessed "${q.options[pick]}". The answer: "${q.options[q.answer]}".`] : [`The answer: "${q.options[q.answer]}".`];
+  const stops = here !== null && there !== null ? [`From ${QUIZ_FROM} km/h the car stops in ${here.toFixed(1)} m here, and in ${there.toFixed(1)} m ${q.there}.`] : [];
+  return { right, lines: [...guess, ...stops, q.why] };
+}
+
 /** What a lesson's key in the store of best times is: its best figure is kept there, once it is passed. */
 export const lessonKey = (l: Lesson): string => 'school:' + l.id + (l.edition ? '@' + l.edition : '');
 /** The bar as a number: seconds, or metres for a stop. `pace` is the time of the car's pace over the stage, s. */
@@ -231,7 +317,7 @@ const verdict = (l: Lesson, figure: number, bar: number, passed: boolean, why = 
 export function judgeMeasure(l: Lesson, m: Measure): Verdict | null {
   const g = l.goal;
   if (g.kind === 'sprint' && m.type === 'sprint' && m.to === g.to) return verdict(l, m.time, g.within, m.time <= g.within);
-  if (g.kind === 'stop' && m.type === 'stop') return verdict(l, m.distance, g.within, m.distance <= g.within);
+  if (g.kind === 'stop' && m.type === 'stop' && m.from === STOP_FROM) return verdict(l, m.distance, g.within, m.distance <= g.within);
   if (g.kind === 'distance' && m.type === 'distance' && m.metres === g.metres) return verdict(l, m.time, g.within, m.time <= g.within);
   return null;
 }

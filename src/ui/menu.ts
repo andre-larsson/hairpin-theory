@@ -9,6 +9,7 @@ import type { Card, MenuRow, Screen } from '../game/menu.ts';
 import { createAtlas } from './atlas.ts';
 import { createPreviewRows } from './preview.ts';
 import { drawRoute, routeMap } from './route.ts';
+import { drawSpeeds } from './speeds.ts';
 
 export interface MenuActions {
   /** Row `row` was clicked: on its ◂ (−1) or its ▸ (1), or elsewhere (0); `touch`, by a finger. */
@@ -74,12 +75,12 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
     try { on.hover(n); } finally { hovering = false; }
   });
   // the card's parts: the figure holds a stage's route, which src/ui/route.ts draws in a box of its own
-  const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), table = make('table', 'table'), note = make('p', 'note');
+  const figure = make('div', 'figure'), cardTitle = make('h3', 'card-title'), cardSub = make('p', 'card-sub'), facts = make('dl', 'facts'), lines = make('div', 'lines'), speedBox = make('div', 'speed-chart'), table = make('table', 'table'), note = make('p', 'note');
   const confirm = make('button', 'confirm');
   confirm.type = 'button';
   confirm.addEventListener('click', () => { confirm.blur(); on.confirm(); });
-  card.append(figure, cardTitle, cardSub, facts, lines, table, note, confirm);
-  let shownRoute: Card['route'] | undefined, was = '';
+  card.append(figure, cardTitle, cardSub, facts, lines, speedBox, table, note, confirm);
+  let shownRoute: Card['route'] | undefined, shownChart: Card['chart'] | undefined, was = '';
   // a slider pressed: it follows the pointer, held by the list, until the pointer lets go; its row is drawn again as
   // it changes, so the track is found again at each move
   let sliding: number | null = null;
@@ -165,6 +166,10 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   const showCard = (c: Card): void => {
     if (c.route !== shownRoute) { drawRoute(figure, c.route); shownRoute = c.route; }
     figure.hidden = !c.route;
+    // a chapter's result: the speeds along the strip (src/ui/speeds.ts), drawn again only when they change
+    const speeds = c.chart ?? null;
+    if (JSON.stringify(speeds) !== JSON.stringify(shownChart ?? null)) { drawSpeeds(speedBox, speeds); shownChart = speeds; }
+    speedBox.hidden = !speeds;
     cardTitle.textContent = c.title; cardSub.textContent = c.sub; cardSub.hidden = !c.sub;
     facts.replaceChildren(...c.facts.map(f => {
       const d = make('div', 'fact'), dt = make('dt', '', f.label), dd = make('dd', '', f.value);

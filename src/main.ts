@@ -85,8 +85,10 @@ import { createBestTimes, type Best, type Store } from './game/best.ts';
 import { ANTILAG_IN_SETUP, ASSIST_KEYS, NO_TURBO, aidPanel, assistOptions, assistText, stepAssist, type Assists } from './game/assists.ts';
 import { labParts, labWords } from './game/lab.ts';
 import { configOf, labTable, logFigure, type LabRow } from './game/figures.ts';
-import { RUN, createMeter, measureText, type Measure } from './game/measure.ts';
-import { ASSISTS_FIXED, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { RUN, STOP_FROM, createMeter, measureText, type Measure } from './game/measure.ts';
+import { ASSISTS_FIXED, GUIDE_MARGIN, QUIZ_FROM, barOf, lessonAfter, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonKey, lessonOf, type Lesson, type Verdict } from './game/school.ts';
+import { createGuide, type Guide } from './game/stops.ts';
+import { createNotebook, createTrace } from './game/notebook.ts';
 import { buildPace, paceTime } from './sim/pace.ts';
 import { DEFAULT_PREFS, adaptName, fovName, loadPrefs, savePrefs, shakeName, type Prefs } from './game/prefs.ts';
 import { loadLast, saveLast } from './game/last.ts';
@@ -194,7 +196,7 @@ function boot(query: URLSearchParams): void {
   const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, curve === CURVE ? '' : `curve ${curve}`, slow === 1 ? '' : `slow ${slow}×`].filter(Boolean);
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
-  const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), panel = byId('panel'), menuEl = byId('menu');
+  const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), notebook = createNotebook(storage()), panel = byId('panel'), menuEl = byId('menu');
   // what the driver sets for the page (the cameras' field of view and shake): kept between visits, and not part of the choice
   // (the benchmark's picture and driving are those of the settings as they come; they are not saved, as nothing on its
   // screens changes them)
@@ -229,6 +231,11 @@ function boot(query: URLSearchParams): void {
   // a lesson of the driving school (game/school.ts), if one is driven, and whether this run of it has its verdict
   // (and the one setting that a lesson of the setup opens, as the driver set it on its screen: none, its start)
   let lesson: Lesson | null = null, judged = false, verdictText = '', lessonSetting: number | undefined;
+  // in a chapter's variation (school.ts: Lesson.chapter): the guess of its quiz made on its screen; the guide on the road,
+  // where the car would stand with the brake held (stops.ts), and where it is now, m past the start line, or none; this
+  // run's speed along the strip, and its stop from the quiz's speed with the brake held, m
+  let lessonGuess: number | undefined, guide: Guide | null = null, guideSpan: readonly [number, number] | null = null, runStop: number | undefined;
+  const trace = createTrace();
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
   let rec: Recording, ghost: Ghost | null = null, ghostOn = true, freshBest = false;
@@ -292,6 +299,7 @@ function boot(query: URLSearchParams): void {
   const again = (): boolean => {
     if (portals?.at) { toLeg(0); showStatus(); }
     race = start(); runKey = keyNow(); best = rally || practising() ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
+    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined;
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
@@ -364,6 +372,9 @@ function boot(query: URLSearchParams): void {
     const goal = lesson?.goal;
     view.show(stage, run.vehicle, run.world, run.env, goal?.kind === 'box' ? [goal.from, goal.to] : undefined); stale = true;
     meter.runs(goal?.kind === 'distance' ? [goal.metres] : [RUN]);
+    // a chapter's variation measures the stop from the quiz's speed, and has the guide where its stops are measured
+    meter.stopsFrom(lesson?.chapter ? QUIZ_FROM : STOP_FROM);
+    guide = lesson?.stops ? createGuide(lesson.stops, run.vehicle.bumperStep + run.vehicle.bumperR, GUIDE_MARGIN) : null;
     showEnv(run);
     if (labbing()) figures = logFigure(figures, configOf(run.choice), null);
     again();
@@ -410,7 +421,7 @@ function boot(query: URLSearchParams): void {
   };
   const context = (): MenuContext => ({
     // the stage of the day: today's, in UTC, so that everyone has the same
-    today: dayOf(new Date()), running: behind(), runChoice: run.choice, taught: !!lesson, finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), ...(labbing() ? { figures: labTable(figures, configOf(run.choice)) } : {}), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
+    today: dayOf(new Date()), running: behind(), runChoice: run.choice, taught: !!lesson, finish, verdict, ...(rally ? { path: rallyPath(rally.def, rally) } : {}), norestart: rally ? 'A stage of a rally is driven once.' : '', retune: practising(), ...(labbing() ? { figures: labTable(figures, configOf(run.choice)) } : {}), figure: l => bests.get(lessonKey(l))?.time ?? null, bar: lessonBar, notebook: id => notebook.page(id), best: key => { const b = bests.get(key); return b ? formatTime(b.time) : ''; }, bestAids: key => bests.get(key)?.aids ?? '', route: routeFor,
   });
 
   const loopCourses = (r: Rally): string[] => rallyRuns(run.choice, r.def)[r.loop]!.map(x => legLine(x));
@@ -692,7 +703,7 @@ function boot(query: URLSearchParams): void {
     if (!sameChoice(next.choice, run.choice)) driveOn(next.choice);
     return true;
   };
-  const after = ({ state, act, lesson: asked, setting }: MenuResult): void => {
+  const after = ({ state, act, lesson: asked, setting, guess }: MenuResult): void => {
     menuState = state;
     if (state.prefs !== prefs) setPrefs(state.prefs);
     // practice: a setup changed from the pause is taken as the run goes on, where the car is, or as it starts again
@@ -704,7 +715,7 @@ function boot(query: URLSearchParams): void {
       if (carry) { if (act === 'resume') pause(false); } else if (act === 'back') pause(true);
     }
     else if (act === 'drive') drive(state.choice);
-    else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l, 0, setting); }
+    else if (act === 'lesson') { const l = lessonOf(asked ?? ''); if (l) driveLesson(state.choice, l, 0, setting, guess); }
     else if (act === 'back' && state.screen === 'result') close();
     else if (act === 'resume' || act === 'back') backToRun(act === 'resume');
     else if (act === 'restart') { close(); again(); }
@@ -783,17 +794,25 @@ function boot(query: URLSearchParams): void {
   };
   // each stage of a rally as the rally has it (its own world, weather, hour, direction or length): the choice stays the rally's
   /** Drives a lesson of the driving school: the choice behind it stays as it is, and the address names the lesson. */
-  const driveLesson = (c: Choice, l: Lesson, from = 0, setting?: number): void => {
-    close(); at = from; started = true; look = AHEAD; rally = null; lesson = l; lessonSetting = setting;
+  const driveLesson = (c: Choice, l: Lesson, from = 0, setting?: number, guess?: number): void => {
+    close(); at = from; started = true; look = AHEAD; rally = null; lesson = l; lessonSetting = setting; lessonGuess = guess;
     begin(c);
     const q = new URLSearchParams(location.search); if (!from) q.delete('at'); q.delete('check'); q.set('lesson', l.id);
     history.replaceState(null, '', '?' + q.toString());
   };
-  /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered and that began at the start (no ?at). */
+  /** A run that the notebook keeps from, as the best times do: not the autopilot's, nor one altered for testing, slowed or
+   *  stepped, nor one that began along the stage (?at). */
+  const kept = (): boolean => !skill && !at && !altered.length && !stepped;
+  /** A lesson's verdict: said, and its figure kept if it passed in a run that nothing altered and that began at the start
+   *  (no ?at); in a chapter's variation, the guess of its quiz, and the speeds along the strip of a run that set the best. */
   const judge = (v: Verdict): void => {
-    judged = true; verdictText = v.text; say(v.text, 7);
-    verdict = { lesson: lesson!.id, passed: v.passed, text: v.text, figure: v.figure }; resultAt = seconds + VERDICT_HOLD;
-    if (v.passed && !skill && !at && !altered.length && !stepped) bests.offer(lessonKey(lesson!), { time: v.figure, penalty: 0, splits: [], standings: [] });
+    const l = lesson!;
+    judged = true; verdictText = v.text; say(v.text, 7); guideSpan = null;
+    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(l.chapter ? { trace: trace.speeds(), ...(lessonGuess !== undefined ? { guess: lessonGuess } : {}), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
+    resultAt = seconds + VERDICT_HOLD;
+    if (l.quiz && lessonGuess !== undefined) notebook.guess(l.id, lessonGuess, lessonGuess === l.quiz.answer);
+    const fresh = v.passed && kept() && bests.offer(lessonKey(l), { time: v.figure, penalty: 0, splits: [], standings: [] });
+    if (fresh && l.chapter) notebook.trace(l.id, trace.speeds());
   };
   /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */
   const bars = new Map<string, number>();
@@ -843,7 +862,8 @@ function boot(query: URLSearchParams): void {
     if (code === 'Enter' && race.phase === 'done') return rally ? onInRally() : again();
     if (code === 'Enter' && paused && !rally) return again();
     // for testing: paused, the full stop goes on by one tick; the run then keeps no best time
-    if (code === 'Period' && paused && ticking()) { seconds += STEP; tick(STEP); stepped = true; if (rally) rallyStepped = true; return true; }
+    // (marked before the tick, which may judge a lesson: a run stepped keeps nothing)
+    if (code === 'Period' && paused && ticking()) { stepped = true; if (rally) rallyStepped = true; seconds += STEP; tick(STEP); return true; }
     if (paused) return code === 'KeyR' || code === 'KeyE' || code === 'KeyQ' || code === 'KeyF' || code === 'KeyH';      // nothing moves while it is paused
     if (labbing() && (race.phase === 'run' || race.phase === 'countdown') && liveKey(code)) return true;
     if (/^(Digit[1234]|Aid(Prev|Next|Less|More))$/.test(code)) return (race.phase === 'run' || race.phase === 'countdown') && quickAid(code);
@@ -918,9 +938,18 @@ function boot(query: URLSearchParams): void {
   const tick = (dt: number): void => {
     const over = race.phase === 'done';
     lastInput = skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read();
+    // the guide on the road: where the car would stand with the brake held from this tick on (stops.ts)
+    const inLesson = !!lesson && !judged && race.phase === 'run';
+    guideSpan = guide && inLesson && prefs.guide ? guide.step(race.car.s - race.st.startS, race.car.speedF, lastInput.brake, !lastInput.analog) : null;
     raceStep(race, lastInput, dt);
+    if (inLesson && lesson?.chapter) trace.step(race.car.s - race.st.startS, race.car.speed * 3.6);
+    // the car put back in this tick (R, or off the road): the meter and the guide start again before the tick is read,
+    // so that a car put back at rest is no stop
+    if (race.events.some(e => e.type === 'reset')) { meter.reset(); guide?.reset(); }
     if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) {
       measured.push({ ...m });
+      // a chapter's variation: the stop from the quiz's speed, for its result and the notebook
+      if (lesson?.chapter && !judged && m.type === 'stop' && m.from === QUIZ_FROM) { runStop = m.distance; if (kept()) notebook.stop(lesson.id, m.distance); }
       const v = lesson && !judged ? judgeMeasure(lesson, m) : null;
       if (v) judge(v); else if (!lesson || !judged) say(measureText(m), 4);
       if (labbing()) figures = logFigure(figures, configOf(run.choice), m);
@@ -935,7 +964,7 @@ function boot(query: URLSearchParams): void {
     if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
     let crossed: Extract<RaceEvent, { type: 'portal' }> | null = null;
     for (const e of race.events) {
-      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${PENALTY[e.why]} s`, e.why === 'spectator' ? 3 : 2.2); snap = true; meter.reset(); }
+      if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${PENALTY[e.why]} s`, e.why === 'spectator' ? 3 : 2.2); snap = true; meter.reset(); guide?.reset(); }
       else if (e.type === 'split') say(`Split ${e.index} · ${formatTime(e.time)}` + (best?.splits[e.index - 1] === undefined ? '' : ` ${formatDelta(e.time - best.splits[e.index - 1]!)}`) + (race.rivals.length ? ` · ${formatGap(gapAt(race.rivals, e.index, e.time))}` : ''), 3);
       else if (e.type === 'finish' && lesson) { if (!judged) judge(judgeFinish(lesson, e.time, race.car.damage, lessonBar(lesson))); }
       else if (e.type === 'finish') {
@@ -983,7 +1012,7 @@ function boot(query: URLSearchParams): void {
   };
   const draw = (f: Parameters<View['draw']>[0]): void => {
     const c = f.car, l = f.look, g = f.ghost, near = (x: number): number => Math.round(x * 1e4);
-    const as = f.dt ? '' : [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], f.time, f.camera, near(l.yaw), near(l.pitch), near(l.zoom), g ? g.pos.join() + g.q.join() : '', f.brake, f.snap, f.calm, f.shake, f.fov, f.adapt, f.broken?.size].join();
+    const as = f.dt ? '' : [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], f.time, f.camera, near(l.yaw), near(l.pitch), near(l.zoom), g ? g.pos.join() + g.q.join() : '', f.brake, f.snap, f.calm, f.shake, f.fov, f.adapt, f.broken?.size, f.guide?.join()].join();
     if (!stale && as && as === drawnAs) return;
     drawnAs = as; stale = false; draws++;
     view.draw(f);
@@ -1026,7 +1055,7 @@ function boot(query: URLSearchParams): void {
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: !bench && calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken });
+      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: !bench && calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken, guide: guideSpan });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = warningOf(race, device);
@@ -1070,7 +1099,9 @@ function boot(query: URLSearchParams): void {
   const menuData = (s: Screen) => ({
     id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, tiles: s.tiles, focus: s.rows[s.focus]?.id ?? '', running: behind(),
     rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size, route: !!r.route })),
-    card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note },
+    card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note,
+      // a chapter's result: the speeds along the strip, each line by its name and how many points it has
+      speeds: s.card.chart ? s.card.chart.lines.map(l => ({ name: l.name, points: l.speeds.length, mark: l.mark })) : null },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),
     preview: s.preview && { title: s.preview.title, sub: s.preview.sub, table: s.preview.table.map(t => t.cells), marked: s.preview.table.filter(t => t.mark).map(t => t.cells[0]) },
   });

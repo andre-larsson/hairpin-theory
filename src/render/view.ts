@@ -72,6 +72,9 @@ export interface Frame {
   /** The fences' posts that the car has broken by this moment (sim/physics.ts: Car.broken; in a replay, as its
    *  events say: game/replay.ts), which the picture leaves out; none if not given. */
   broken?: ReadonlySet<number>;
+  /** The driving school's guide on the road (game/stops.ts): where the car would stand at rest with the brake held,
+   *  from and to m past the start line; none, not shown. */
+  guide?: readonly [from: number, to: number] | null;
   /** Where the camera is, which way it looks and how wide, in place of the camera that follows the car: a film
    *  (src/film.ts) works it out once a frame and shows the same frame in several views, each with a chaser of its own
    *  that would otherwise move on its own. */
@@ -311,6 +314,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       world.uEye.value.copy(camera.position); world.uTime.value = f.time; world.uCar.value.set(f.car.pos[0], f.car.pos[1], f.car.pos[2]);
       stage.update(camera.position.x, camera.position.z);
       stage.breakPosts(f.broken ?? NONE_BROKEN);
+      stage.guide(f.guide ?? null);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
       dustMat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
       for (const x of fumes) x.mat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;

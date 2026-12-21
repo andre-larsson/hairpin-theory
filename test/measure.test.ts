@@ -11,9 +11,11 @@ import { generateStage } from '../src/sim/world.ts';
 
 const DT = 1 / 60, KMH = 1 / 3.6;
 const car = (o: Partial<Measured> = {}): Measured => ({ pos: [0, 0, 0], speed: 0, speedF: 0, brake: 0, onGround: 4, ...o });
-/** A car that stands for half a second, gains `a` m/s² to `top` m/s, holds it for a second and brakes at `b` m/s² to rest. */
-function drive(a: number, top: number, b: number): Measure[] {
+/** A car that stands for half a second, gains `a` m/s² to `top` m/s, holds it for a second and brakes at `b` m/s² to rest;
+ *  its meter measures a stop from `from` km/h where one is given. */
+function drive(a: number, top: number, b: number, from?: number): Measure[] {
   const m = createMeter(), got: Measure[] = [];
+  if (from !== undefined) m.stopsFrom(from);
   let v = 0, x = 0;
   const tick = (brake: number): void => { x += v * DT; got.push(...m.step(car({ pos: [x, 0, 0], speed: v, speedF: v, brake }), DT)); };
   for (let i = 0; i < 30; i++) tick(0);
@@ -36,6 +38,16 @@ test('a car that gains 5 m/s² reaches 100 km/h in v / a and 400 m in √(2 d / 
   assert.ok(Math.abs(stop.distance - v * v / 18) < 0.6 && Math.abs(stop.time - v / 9) < 2 * DT, `${stop.distance} m in ${stop.time} s`);
   assert.equal(measureText(s100!), '0–100 km/h in 5.6 s'); assert.equal(measureText(stop), '100–0 km/h in 43 m');
   assert.match(measureText(run), /^400 m in 12\.6 s at 22\d km\/h$/);
+});
+
+test('told another speed, the meter measures the stop from it: from 40 km/h at 1.4 m/s², v² / 2a; and none from 100 km/h then', () => {
+  // (the driving school's chapter on braking measures from 40 km/h, which the car reaches on every world: school.ts, QUIZ_FROM)
+  const got = drive(1.4, 60 * KMH, 1.4, 40), stops = got.filter((g): g is Extract<Measure, { type: 'stop' }> => g.type === 'stop');
+  assert.equal(stops.length, 1); assert.equal(stops[0]!.from, 40);
+  const v = 40 * KMH;
+  assert.ok(Math.abs(stops[0]!.distance - v * v / 2.8) < 0.3 && Math.abs(stops[0]!.time - v / 1.4) < 2 * DT, `${stops[0]!.distance} m in ${stops[0]!.time} s`);
+  assert.equal(measureText(stops[0]!), '40–0 km/h in 44 m');
+  assert.deepEqual(drive(5, 120 * KMH, 9, 40).filter(g => g.type === 'stop').map(g => g.type === 'stop' && g.from), [40], 'from 120 km/h, the stop from 40');
 });
 
 test('a brake let go is no stop, a brake before 100 km/h ends the run from rest, and a car that never stood is not timed', () => {

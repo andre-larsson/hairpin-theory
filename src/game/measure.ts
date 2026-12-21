@@ -38,11 +38,14 @@ export interface Meter {
   reset(): void;
   /** The distances from rest that it times, m: RUN until it is told others. */
   runs(list: readonly number[]): void;
+  /** The speed that it measures a stop from, km/h: STOP_FROM until it is told another (the driving school's chapter on
+   *  braking measures from 40, which the car reaches on every world). */
+  stopsFrom(kmh: number): void;
 }
 
 export function createMeter(): Meter {
   // from rest: the clock and the distance since the car left it (-1: it has not been at rest, or is still there)
-  let rested = false, since = -1, gone = 0, next = 0, ran = 0, was = 0, runs: readonly number[] = [RUN];
+  let rested = false, since = -1, gone = 0, next = 0, ran = 0, was = 0, runs: readonly number[] = [RUN], stopFrom = STOP_FROM;
   // a stop: the distance and the time since the speed fell through STOP_FROM with the brake held (-1: none under way)
   let braked = -1, stopT = 0;
   // a jump: where the car left the ground, and for how long it has been off it
@@ -67,7 +70,7 @@ export function createMeter(): Meter {
         if (car.brake > BRAKE_HELD) since = -1;      // a run from rest ends at the brake
       }
       // ---- a stop ----
-      const from = STOP_FROM * KMH;
+      const from = stopFrom * KMH;
       if (car.brake > BRAKE_HELD) {
         if (braked < 0 && was >= from && v < from) { const part = (was - from) / (was - v); braked = (from + v) / 2 * dt * (1 - part); stopT = dt * (1 - part); }
         else if (braked >= 0) {
@@ -75,7 +78,7 @@ export function createMeter(): Meter {
           // left of it is added at the rate the car has lost speed so far, v² / 2a and v / a
           if (v < STOPPED) {
             const d = braked + (was + v) / 2 * dt, t = stopT + dt, a = (from - v) / t;
-            out.push({ type: 'stop', from: STOP_FROM, distance: d + v * v / (2 * a), time: t + v / a }); braked = -1;
+            out.push({ type: 'stop', from: stopFrom, distance: d + v * v / (2 * a), time: t + v / a }); braked = -1;
           }
           else { braked += (was + v) / 2 * dt; stopT += dt; }
         }
@@ -88,6 +91,7 @@ export function createMeter(): Meter {
     },
     reset() { rested = false; since = -1; braked = -1; air = 0; was = 0; },
     runs(list) { runs = [...list].sort((a, b) => a - b); ran = runs.length; },
+    stopsFrom(kmh) { stopFrom = kmh; braked = -1; },
   };
 }
 

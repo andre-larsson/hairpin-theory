@@ -24,14 +24,17 @@ const L = (id: string): Lesson => lessonOf(id)!;
 const raceOf = (l: Lesson): Race => { const r = resolveLesson(FIRST_CHOICE, l); return createRace(generateStage(r.def, r.world.land), r.vehicle, r.env, { aids: true, auto: true, ...assistOptions(lessonAssists(l)) }, r.rivalCar); };
 
 test('the lessons: each on a track that is there, on its world in its car as built, whatever the driver has chosen; by course', () => {
-  // the basics, then the cars (a task of the basics in each other car, and the snow in four), then the worlds (the box
-  // and the corners on five, the jumps on three: docs/notes/game.md)
-  // and the setup, two lessons (the settings with a gap: docs/notes/game.md, The setup)
-  assert.deepEqual(SCHOOL_GROUPS.map(g => [g.id, lessonsIn(g.id).length]), [['basics', 7], ['cars', 7], ['worlds', 13], ['setup', 2]]);
+  // the basics, with the chapter on braking in them since 2026-12-21 (the box on tarmac and gravel, and on each world:
+  // twelve, of which the chapter is seven), then the cars (a task of the basics in each other car, and the snow in four),
+  // then the worlds (the corners on five, the jumps on three: docs/notes/game.md) and the setup, two lessons (the
+  // settings with a gap: docs/notes/game.md, The setup)
+  assert.deepEqual(SCHOOL_GROUPS.map(g => [g.id, lessonsIn(g.id).length]), [['basics', 12], ['cars', 7], ['worlds', 8], ['setup', 2]]);
+  assert.deepEqual(lessonsIn('basics').map(l => l.id), ['launch', 'braking', 'loose', 'box-earth', 'box-moon', 'box-mars', 'box-titan', 'box-lhs1140b', 'jumps', 'corners', 'hairpins', 'snow']);
   assert.equal(LESSONS.length, 29); assert.equal(new Set(LESSONS.map(l => l.id)).size, 29); assert.equal(new Set(LESSONS.map(lessonKey)).size, 29);
   assert.deepEqual(LESSONS.map(groupOf), SCHOOL_GROUPS.flatMap(g => lessonsIn(g.id).map(() => g.id)), 'each course in one piece, in order');
   assert.deepEqual(lessonsIn('worlds').filter(l => l.goal.kind === 'whole').map(l => l.world), ['earth', 'mars', 'lhs1140b']);
-  for (const w of WORLDS) assert.deepEqual(lessonsIn('worlds').filter(l => l.world === w.id).map(l => l.goal.kind).filter(k => k !== 'whole'), ['box', 'pace'], w.id);
+  for (const w of WORLDS) assert.deepEqual(lessonsIn('worlds').filter(l => l.world === w.id).map(l => l.goal.kind).filter(k => k !== 'whole'), ['pace'], w.id);
+  for (const w of WORLDS) assert.deepEqual(LESSONS.filter(l => l.world === w.id && l.goal.kind === 'box').map(l => l.chapter), ['brakes'], `the box on ${w.id}, in the chapter`);
   assert.deepEqual(lessonsIn('cars').filter(l => l.leg.course === 'school-snow').map(l => l.car), VEHICLES.slice(1).map(v => v.id), 'the snow in every other car');
   const other = { ...FIRST_CHOICE, world: 'moon', car: 'electric', weather: 'rain' as const, lab: 'damage', wing: 0.8, rally: 'five-worlds', drive: 4 };
   for (const l of LESSONS) {
@@ -61,7 +64,8 @@ test('the lessons: each on a track that is there, on its world in its car as bui
   const track = (l: Lesson): string => l.leg.course.replace(/^(test|school)-/, '').replace(/-(tarmac|gravel)$/, '');
   for (const l of LESSONS) {
     const v = l.versus ? lessonOf(l.versus) : undefined;
-    assert.equal(!!v, groupOf(l) === 'cars' || groupOf(l) === 'worlds', l.id);
+    // (the boxes on the worlds, since 2026-12-21 in the basics' chapter on braking, repeat one too)
+    assert.equal(!!v, groupOf(l) === 'cars' || groupOf(l) === 'worlds' || !!l.chapter && !!l.world, l.id);
     if (v) { assert.ok(LESSONS.indexOf(v) < LESSONS.indexOf(l), l.id); assert.equal(v.goal.kind, l.goal.kind, l.id); assert.equal(track(v), track(l), l.id); }
     assert.equal(l.par !== undefined, l.goal.kind !== 'pace', l.id);
     assert.equal(gameFigure(l, 50), l.goal.kind === 'pace' ? 50 : l.par, l.id);
@@ -79,7 +83,8 @@ test('the lessons: each on a track that is there, on its world in its car as bui
     if (tc === STANDARD) assert.deepEqual(assistOptions(lessonAssists(l)), {}); else assert.notDeepEqual(assistOptions(lessonAssists(l)), {});
   }
   // lessons 2 to 7 became other tasks that day: their passes are kept apart from those before; the first's as it was
-  assert.deepEqual(lessonsIn('basics').map(lessonKey), ['school:launch', ...LESSONS.slice(1, 7).map(l => `school:${l.id}@2`)]);
+  // (the boxes on the worlds kept their keys when they came into the chapter: a pass is kept)
+  assert.deepEqual(lessonsIn('basics').map(lessonKey), ['school:launch', 'school:braking@2', 'school:loose@2', ...WORLDS.map(w => `school:box-${w.id}`), ...['jumps', 'corners', 'hairpins', 'snow'].map(id => `school:${id}@2`)]);
   // the shorter tracks: the school's own, none of them a course of the stages' list, each with an id of its own
   assert.equal(new Set(SCHOOL_TRACKS.map(d => d.id)).size, SCHOOL_TRACKS.length);
   for (const d of SCHOOL_TRACKS) assert.ok(!COURSES.some(c => c.id === d.id || c === d), d.id);

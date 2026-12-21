@@ -358,8 +358,9 @@ to change. `src/game/school.ts`; the home's tile School (the hub's row until 202
 - Seen in headless Chrome: the School screen with CORNERS' card and its bar, and THE START driven by the autopilot
   from `?lesson=launch`, with its verdict read from `window.hairpin.lesson()`. Not driven by hand: whether the bars
   are right for a person, and the tips' wording, are untried.
-- Limits: no lesson shows a line to follow or a ghost of a good run; there are no medals above a
-  pass; the screen's footer still says that ← → change something.
+- Limits: no lesson shows a line to follow or a ghost of a good run (since 2026-12-21 the braking chapter's guide shows
+  where the car would stop: The braking chapter, below); there are no medals above a pass; the screen's footer still
+  says that ← → change something.
 
 ### A screen for each lesson, the quarter mile and the box (2026-12-14)
 
@@ -496,6 +497,8 @@ leaves them to decide).
   worlds, thirteen (and Setup, one, since step 3). The school's screen lists them under their names, one list that scrolls (seen at 1280 × 720 and
   390 × 844); a lesson's screen says "Five worlds · lesson 4 of 13"; the result's Next lesson is the next in the same
   course, and after a course's last there is none (`lessonAfter`). The home's tile counts them all (27, and 28 with the setup's).
+  Since 2026-12-21 the five boxes of the worlds are variations of the chapter on braking, in the basics, and Five worlds
+  has eight lessons (The braking chapter, below).
 - **A lesson names its car and its world** (`Lesson.car`, `Lesson.world`): `resolveLesson` drives it there, clear and
   by day, in that car as built and built for the world's gravity, as the first choice is (`setUp`). Its card says
   "STRAIGHT · Moon · Electric". THE QUARTER MILE in the rear-wheel-drive car fixes the traction control at Off
@@ -651,3 +654,98 @@ the gearing on Earth, and the aero kit on Titan.
   across, level); `test/menu.test.ts` holds the row, its steps and ends, Start's setting, the driver's setup
   untouched, the reset on opening and the result's way back, for the gearing and the kit. With `resolveLesson`
   ignoring the setting, Start not giving it, or the finish judged 3 s generously, a test failed.
+
+### The braking chapter (2026-12-21)
+
+The user asked how to make the school "more fun, engaging and better at teaching the player driving in different
+worlds, difference between cars/setups/physics but still accessible and not too many stages", and of the proposal (the
+school in chapters, each a task in variations that change one thing; a guess before a variation; a notebook of the
+driver's figures; a guide on the road; the run beside another after it) asked: "yes, build the braking chapter
+prototype, including the quiz and notebook ideas". The other courses stay as they were. The chapter, its words, its
+order, its questions, the guide's look and its margin are chosen without the user.
+
+- **The chapter** (`CHAPTERS`, `Lesson.chapter`, `Lesson.variation` in `school.ts`): the box in seven variations, each
+  changing one thing from one before it: Tarmac (STOP IN THE BOX, the four-wheel-drive car), Gravel (BRAKING ON
+  GRAVEL), Electric car (on gravel on Earth), The Moon, Mars, Titan and LHS 1140 b (the electric car on gravel). They
+  are the lessons they were, with their ids, tasks, bars and keys in the store of best times, so a pass is kept; the
+  five boxes of the worlds left the course Five worlds (now its eight jumps and corners) and stand with the two in
+  the basics, after the quarter mile. The school's list shows the chapter as one row, BRAKING, "2 of 7 passed", where
+  STOP IN THE BOX was; its card says the variations, how many are passed and the next. Enter opens the chapter's
+  screen on the first variation not passed: the lesson's screen with a row Variation (← →), "Braking · 4 of 7" under
+  its name. Next lesson after a variation is the next variation, by its name ("Mars"); after the last, JUMPS. The
+  electric car's box on tarmac stays in The cars: whether to drop it, and which lessons to drop, is the user's.
+- **The quiz** (`Quiz`, `quizAnswer`): before each variation but the first, a row Your guess, from None through three
+  answers to a question against one before it, from 40 km/h (`QUIZ_FROM`, a speed the car reaches on every world; on
+  Titan it barely passes 45):
+
+  | variation | against | the answer | here, there (m from 40 km/h) |
+  | --- | --- | --- | --- |
+  | Gravel | Tarmac | More | 8.9, 7.1 |
+  | Electric car (170 kg heavier) | Gravel | About the same | 8.2, 8.9 |
+  | The Moon | Electric car on Earth | About six times as much | 45.7, 8.2 |
+  | Mars | Electric car on Earth | About two and a half times as much | 21.0, 8.2 |
+  | Titan | The Moon | About the same | 42.6, 45.7 |
+  | LHS 1140 b | Electric car on Earth | Less | 5.6, 8.2 |
+
+  The tip of a variation with a quiz tells the answer, so its screen shows the question and keeps the tip back until a
+  guess is set, or one was kept before. The guess goes to the page with Start (`MenuResult.guess`); the result says it
+  and whether it was right, the two stops and why. Titan: with no air the car needs 54.8 m from 40 km/h, 1.2 times the
+  Moon's, so the air is why it is the Moon's; its question says Titan's air is four and a half times as dense as Earth's
+  (5.4 against 1.2 kg/m³). LHS 1140 b: 0.68 of Earth's distance where its gravity alone (1.87 times) would give 0.53;
+  not its air (none with it or without), and the brakes and the tyres' rated load are scaled with the gravity
+  (`setUpFor`), so the cause was not found, and its answer and its reason say only "less road".
+- **The stops** (`Lesson.stops`, `stops.ts`): for each variation, the distance in which its car comes to rest with the
+  brake held, from rest flat out on its strip to each of 20, 30, 40, 45, 50, 60, 70, 80, 100, 120, 140 and 160 km/h, as
+  far as it reaches within 290 m (the box ends at 270). Measured by driving (`measure-stops.ts`), as a lesson's `par`
+  is, kept as figures and written again with `node tools/stops.ts`; the page does not measure (measured at the start of
+  a lesson they took about 0.2 s of the page's time each, and the notebook needs all seven). `stopAt` reads between them
+  on a straight line in the mean deceleration, v² / 2d, which grows a little with the speed (on tarmac 7.8 m/s² from
+  20 km/h, 10.0 from 100 and 10.6 from 140, the air and the anti-lock's settling). The mean deceleration from 40 km/h
+  as a share of the world's gravity: on tarmac 0.89; on gravel 0.71 in the four-wheel-drive car and 0.77 in the
+  electric car; the Moon 0.83, Mars 0.79, Titan 1.07 (its air), LHS 1140 b 0.60.
+- **The guide on the road** (`createGuide`; `buildGuideBar` in `stage-mesh.ts`): two white bars across the road, as
+  wide as the box, at the tail and the nose of where the car would stand at rest if the brake were held from now, with
+  2.3 m more toward the car and 1 m past it (`GUIDE_MARGIN`). The page reads it before each tick with the brake that
+  the tick applies; once the brake is held (0.9 of the pedal) it stays where it said until it is let go (under 0.5),
+  as the figures are of stops from a speed, which take longer than the rest of a stop under way; at rest, none. Read
+  after the tick it said one tick's travel too far (0.3 to 0.9 m short every time). The figures are of a pad's brake,
+  which goes on in a thirtieth of a second; a key's goes on in a sixth (`BRAKE_ON` in `physics.ts`, named for this with
+  its numbers as they were), and a brake that rises evenly to full loses half its time, so on the keys the guide says
+  further by the speed times (1/6 − 1/30) / 2 s (`KEYS_LATE`): 2.5 m at 135 km/h, within 1.1 m of a stop driven on the
+  keys from each speed of each table. Until the advisor drove it on the keys, it did not, and on the keys the car went
+  past the box on tarmac, on gravel, in the electric car on Earth and on LHS 1140 b. Over six braking places and three
+  throttles in each variation, with a pad and on the keys, the car came to rest at most 2.16 m short of the middle of
+  where it said and 0.82 m past it (both the four-wheel-drive car on gravel, as the loose stuff heaps; at first 3.4 m
+  on Titan past 40 km/h, until 45 km/h was measured): the margins are those, rounded up. Shown in the chapter's
+  lessons, with a row Stopping guide (On as it comes) kept in the driver's settings (`Prefs.guide`). A run with it
+  keeps its best time, as a run with the testing mode does: whether it should is the user's.
+- **The notebook** (`notebook.ts`, a screen `notebook` from the chapter's screen and its result): for each variation,
+  the driver's shortest stop from 40 km/h with the brake held (`meter.stopsFrom(40)`, measured as a stop from 100 km/h
+  is), beside the car's from the stops as a bar; the guess of each quiz, right or not; the speeds along the strip every
+  5 m of the run that set the best time. Kept under `hairpin-theory/notebook/<BEST_VERSION>`, as the ghosts are, so it
+  goes with the best times when the driving changes; not from the autopilot, nor a run altered, slowed, stepped or from
+  `?at`. A car put back (R, or off the road) is no stop: the page starts the meter again before it reads that tick (it
+  read it first, and a reset during a stop gave a stop of 1.3 m from 40 km/h, which the notebook would have kept as the
+  shortest; the advisor found it). A run stepped a tick at a time is marked so before its tick, which may judge it.
+  Enter on a variation goes to its screen, in place of the one it was opened over.
+- **The result** of a variation has no table (it had the lesson it repeats): the quiz's answer, the driver's stop from
+  40 km/h against the car's, and a chart (`SpeedChart`, `src/ui/speeds.ts`): this run's speed along the strip in lime,
+  and the best run in the lesson its quiz compares it with (or else in this lesson), quiet, with the box shaded.
+- Tests: `test/school-chapter.test.ts` drives each variation's stops again (within 0.1 m), holds `stopAt` to v² / 2a
+  written out, each answer to the measured stops (the ratio in the answer's range and no other's), the questions'
+  facts (the mass, the gravities, Titan's air, Titan with none), the guide a tick at a time, and braking where the
+  guide says in each variation at three throttles and three places, with a pad and on the keys (at rest within it, and
+  the worst short and past near the margins: they are not much more than they need), and braking when its front is at
+  the box's end passes;
+  `test/notebook.test.ts` the store, the speeds every 5 m and the chart's points; `test/measure.test.ts` a stop from
+  40 km/h as v² / 2a; `test/menu.test.ts` the row, the screen's rows and steps, the tip kept back, Start's guess, the
+  guide's row, the notebook and its way back, and the result. With a table's own speed read as the one below it (as it
+  first was: the result said 48.0 m on the Moon for 45.7), the Moon's answer another option, its stop from 40 km/h 5%
+  long, the margin 1 m, or the distance read otherwise between the speeds, a test failed; and on the keys the guide
+  without KEYS_LATE failed it.
+- Seen in headless Chrome on the graphics card: the chapter's screen on the Moon with the question; the guide ahead of
+  the car on the Moon at 19 km/h; the result after the autopilot missed the box on the Moon (its answer, its figures,
+  the chart). Not driven by hand: whether the guide helps or makes the lesson too easy, whether the questions are fair,
+  and the notebook's use.
+- Not done: the other chapters (launch, jumps, corners, snow, setup), medals, a ghost of the run that is compared, the
+  lesson's own world behind its screen (the menu shows the home's choice), the reason for LHS 1140 b's longer stop.

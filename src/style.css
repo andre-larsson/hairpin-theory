@@ -363,6 +363,17 @@ main.menu > :not(#menu, #fps), #menu[hidden] { display: none; }
 #menu .card .share { position: relative; grid-column: 1 / -1; height: 0.25rem; margin-top: 0.25rem; background: var(--slate3); }
 #menu .card .share::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: var(--lime); }
 #menu .card .lines { display: grid; gap: 0.5rem; margin-top: 1rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+/* a chapter's result: the speed along the strip, this run in lime and another quiet, the box shaded (src/ui/speeds.ts) */
+#menu .card .speed-chart { margin-top: 1rem; }
+#menu .card .speeds svg { display: block; width: 100%; height: 6rem; overflow: visible; }
+#menu .card .speeds .box { fill: color-mix(in srgb, var(--lime) 18%, transparent); }
+#menu .card .speeds polyline { fill: none; stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#menu .card .speeds polyline.mine { stroke: var(--lime); }
+#menu .card .speeds polyline.other { stroke: var(--quiet); stroke-dasharray: 4 3; }
+#menu .card .speeds-axis { margin-top: 0.25rem; font-size: 0.75rem; color: var(--quiet); }
+#menu .card .speeds-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.25rem; font-size: 0.75rem; }
+#menu .card .speeds-key span::before { content: ""; display: inline-block; width: 1rem; height: 2px; margin-right: 0.35rem; vertical-align: middle; background: var(--lime); }
+#menu .card .speeds-key span.other::before { background: var(--quiet); }
 #menu :is(.card, .preview) .table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 #menu :is(.card, .preview) .table td, #menu :is(.card, .preview) .table th { padding: 0.25rem 0.5rem 0.25rem 0; white-space: nowrap; font-weight: inherit; text-align: left; }
 #menu :is(.card, .preview) .table td:last-child, #menu :is(.card, .preview) .table th:last-child { padding-right: 0; text-align: right; }

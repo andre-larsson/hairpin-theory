@@ -377,6 +377,24 @@ export function buildBoxMesh(st: Stage, from: number, to: number): MeshData {
   return mb.data();
 }
 
+/** The driving school's guide on the road (game/stops.ts): a bar across the road, GUIDE_BAR m wide along it, from `half`
+ *  m left of its middle to `half` m right, in white, laid at the origin along +z and placed by guidePlace, a little
+ *  over the box's paint. Chosen. */
+export const GUIDE_BAR = 0.3, GUIDE_LIFT = 0.07;
+export function buildGuideBar(half: number): MeshData {
+  const mb = new MeshB(8);
+  mb.layer = L.WHITE; mb.layerB = L.WHITE; mb.col = [0.92, 0.92, 0.9]; mb.normal = [0, 1, 0];
+  mb.quad([half, 0, -GUIDE_BAR / 2], [-half, 0, -GUIDE_BAR / 2], [-half, 0, GUIDE_BAR / 2], [half, 0, GUIDE_BAR / 2]);
+  mb.normal = null;
+  return mb.data();
+}
+/** Where a bar of the guide stands, `s` m past the start line: on the road's middle, GUIDE_LIFT over the road or the
+ *  ground there, whichever is higher, and the road's way there. */
+export function guidePlace(st: Stage, s: number): { at: Vec3; tx: number; tz: number } {
+  const q = roadAt(st, st.startS + s), h = groundAt(st, q.x, q.z, q.i, {} as Ground).h;
+  return { at: [q.x, Math.max(h === h ? h : q.y, q.y) + GUIDE_LIFT, q.z], tx: q.tx, tz: q.tz };
+}
+
 /** How high a dome rises over its rim, for its radius. A shallow cap: its skin carries the pressure as tension. */
 export const DOME_RISE = 0.32;
 const DOME_RINGS = 10, DOME_RIBS = 48;

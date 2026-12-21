@@ -184,7 +184,16 @@ until the user asks for more.
   a stage made for the world it leaves to the new world's own (Earth → Moon now gives CRATER RIM, where NORTH CUT
   stayed). To decide: which of Earth's six to keep ("not sure if we need all of them? but maybe"); all six stay.
 
+- The driving school in chapters (2026-12-21, `game.md`, The braking chapter): the braking chapter is a prototype.
+  To decide: whether the other courses become chapters (launch, jumps, corners, snow, setup); which lessons to drop
+  (the electric car's box on tarmac is still in The cars; the corners on Mars and Titan were proposed); whether a run
+  with the guide keeps its best time (it does); the questions' words. Chosen without the user: the chapter's order and
+  names, the questions, 40 km/h, the guide's look and its margins (2.3 m toward the car, 1 m past it).
+
 ## Still to test
+
+- The braking chapter by hand: whether the guide helps or makes the box too easy, the questions, the notebook
+  (`game.md`, The braking chapter).
 
 - The stages on shelves by hand, with the keys, a gamepad and a mouse, and whether the world's following is what a
   driver expects (`menu.md`, The stages on shelves); a stage of another world driven by hand.
@@ -222,6 +231,15 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The driving school's chapter on braking, asked for on 2026-12-21 [look]
+
+A prototype of the school in chapters, as the user asked ("build the braking chapter prototype, including the quiz and
+notebook ideas"): the box in seven variations, one row of the school's list and one screen that steps through them;
+a guess before each but the first, whose answer the measured stops hold; a guide on the road where the car would stop
+with the brake held, with a pad or the keys, within 2.2 m of where it stops; a notebook of the driver's stops from 40 km/h beside the car's;
+the result's chart of the speeds along the strip (`game.md`, The braking chapter). The driving, the reference and the
+best times are unchanged; the five boxes of the worlds keep their passes.
 
 ### CRATER RIM for the Moon, asked for on 2026-12-17 [driving]
 
