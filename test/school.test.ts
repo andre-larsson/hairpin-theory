@@ -137,10 +137,19 @@ test('the verdict: within the bar is a pass, and the bar itself is; the figure a
   assert.equal(judgeMeasure(L('corners'), sprint(4)), null); assert.equal(judgeMeasure(L('jumps'), { type: 'jump', distance: 20, air: 1 }), null);
   // at the finish
   assert.equal(barOf(L('corners'), 70), 70 / PACE_SHARE); assert.equal(barOf(L('jumps'), 70), 35);
-  assert.equal(judgeFinish(L('corners'), 100, 0.5, 70).passed, true); assert.equal(judgeFinish(L('corners'), 100.1, 0, 70).passed, false);
-  assert.equal(judgeFinish(L('corners'), 95.04, 0, 70).text, 'Passed · 1:35.0 (the bar is 1:40.0)');
-  assert.equal(judgeFinish(L('jumps'), 30, 0.03, 0).passed, true); assert.equal(judgeFinish(L('jumps'), 35.1, 0, 0).passed, false);
-  assert.deepEqual(judgeFinish(L('jumps'), 30, 0.031, 0), { passed: false, figure: 30, text: 'Not yet · the car is too bent: land more gently' });
+  // (by the bar it is given, the one the lesson's card shows: the bar of a pace of 70 s is 100 s; the page gave it the
+  // bar where it made the bar of a pace, until 2026-12-21)
+  const corners = barOf(L('corners'), 70), jumps = barOf(L('jumps'), 0);
+  assert.equal(judgeFinish(L('corners'), 100, 0.5, corners).passed, true); assert.equal(judgeFinish(L('corners'), 100.1, 0, corners).passed, false);
+  assert.equal(judgeFinish(L('corners'), 95.04, 0, corners).text, 'Passed · 1:35.0 (the bar is 1:40.0)');
+  assert.equal(judgeFinish(L('jumps'), 30, 0.03, jumps).passed, true); assert.equal(judgeFinish(L('jumps'), 35.1, 0, jumps).passed, false);
+  assert.deepEqual(judgeFinish(L('jumps'), 30, 0.031, jumps), { passed: false, figure: 30, text: 'Not yet · the car is too bent: land more gently' });
+  // every lesson judged at its finish: within its bar passed, past it not, and its text names the bar its card shows
+  for (const l of LESSONS.filter(x => x.goal.kind === 'pace' || x.goal.kind === 'whole' || x.goal.kind === 'road')) {
+    const bar = barOf(l, 100);
+    assert.equal(judgeFinish(l, bar - 0.05, 0, bar).passed, true, l.id); assert.equal(judgeFinish(l, bar + 0.05, 0, bar).passed, false, l.id);
+    assert.ok(judgeFinish(l, bar + 0.05, 0, bar).text.endsWith(`the bar is ${figureText(l, bar)}`), l.id);
+  }
   // a lesson of a figure that reached the finish without it
   assert.equal(judgeFinish(L('launch'), 20, 0, 0).passed, false); assert.match(judgeFinish(L('braking'), 20, 0, 0).text, /stop in the box/); assert.match(judgeFinish(L('loose'), 20, 0, 0).text, /stop in the box/);
   assert.equal(figureText(L('corners'), 125.96), '2:06.0'); assert.equal(figureText(L('corners'), 59.94), '0:59.9');
@@ -188,7 +197,7 @@ test('the bars of the box, on tarmac and on gravel: flat out, then the brake hel
       const verdict = race.phase === 'run' ? judgeBox(l, race.car.s - race.st.startS, half, race.car.speed, race.time + race.penalty) : null;
       if (verdict) return verdict;
     }
-    return judgeFinish(l, race.time, 0, 0);
+    return judgeFinish(l, race.time, 0, barOf(l, 0));
   };
   const good = run(1, 0), late = run(1, 30), slow = run(0.75, 0);
   assert.ok(Math.abs(good.figure - l.par!) < 0.01, `${id}: the game's figure, ${good.figure}`);
@@ -209,7 +218,7 @@ test('the bar of the jumps: held to 90 km/h the car passes, and held to 80 and 1
   const run = (kmh: number) => {
     const race = raceOf(L('jumps'));
     for (let i = 0; i < 60 * 300 && race.phase !== 'finish'; i++) { raceStep(race, { steer: race.phase === 'run' ? autoDrive(race.car, race.pace, 1).steer : 0, throttle: race.phase === 'run' && race.car.speed < kmh / 3.6 ? 1 : 0, brake: 0, handbrake: false, analog: true }, STEP); race.events.length = 0; }
-    return judgeFinish(L('jumps'), race.result!.time, race.car.damage, 0);
+    return judgeFinish(L('jumps'), race.result!.time, race.car.damage, barOf(L('jumps'), 0));
   };
   const at90 = run(90);
   assert.ok(at90.passed, at90.text); assert.ok(Math.abs(at90.figure - L('jumps').par!) < 0.01, `the game's figure, ${at90.figure}`);
@@ -220,7 +229,7 @@ test('the bar of the jumps: held to 90 km/h the car passes, and held to 80 and 1
 
 test('the bars of the stages: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {
   for (const id of ['corners', 'hairpins', 'snow']) {
-    const at = (share: number) => { const race = raceOf(L(id)); const { resets } = runRace(race, autopilot(share)); return { resets, v: judgeFinish(L(id), race.result!.time, race.car.damage, paceTime(race.pace, race.st, race.st.finishS ?? 0)) }; };
+    const at = (share: number) => { const race = raceOf(L(id)); const { resets } = runRace(race, autopilot(share)); return { resets, v: judgeFinish(L(id), race.result!.time, race.car.damage, barOf(L(id), paceTime(race.pace, race.st, race.st.finishS ?? 0))) }; };
     const good = at(0.8), slow = at(0.6);
     assert.ok(good.v.passed && good.resets === 0, `${id}: ${good.v.text}`); assert.ok(!slow.v.passed, `${id}: ${slow.v.text}`);
   }

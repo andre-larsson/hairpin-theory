@@ -830,6 +830,15 @@ chapters' names, notes and the steps' order and names are chosen without the use
 - Seen in headless Chrome on the graphics card: the list at 1280 × 720; CORNERS' screen and its notebook; the wing's
   step after the gearing's with its kit Off and the preview; the rear-wheel-drive launch driven by the autopilot and its
   result, Next chapter BRAKING.
+- **The bar of a lesson on a stage** was made twice in the browser, since the school began (the advisor found it):
+  the page gave `judgeFinish` the bar (`lessonBar`, the pace over 0.7, the target its card shows), and `judgeFinish`
+  took it as the pace and made the bar of it again, so the corners, the hairpins and the snow passed within the pace
+  over 0.49, some 43% slower than the target shown (CORNERS: the card 0:54.9, the browser 1:18.4), and the result said
+  that bar. The tests gave it the pace, and held the bars as meant. `judgeFinish` now takes the bar, the one number the
+  card shows. In headless Chrome on the graphics card CORNERS driven by the autopilot at 0.6 of the pace is "Not yet ·
+  1:06.3, and the bar is 0:54.9" (it passed before), and at 0.8 "Passed · 0:50.6". A test judges every lesson that is
+  judged at its finish within its bar and past it, and the bar its text names; with the bar made twice it failed. The
+  passes kept from before, of a run between the two bars, are kept and counted: whether to drop them is the user's.
 - Not done (the plan's next steps): each chapter's questions, measured as braking's are; each chapter's look at the
   physics (a traction circle with the front and rear axles' dots for corners and snow, the landing's speed for jumps,
   the wheelspin for launch, the wing's force against the weight for setup); medals, once the bars are driven by hand;

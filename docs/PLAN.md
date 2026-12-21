@@ -189,7 +189,9 @@ until the user asks for more.
   decide: whether a run with the guide keeps its best time (it does); the questions' words. Chosen without the user:
   the chapters' order, names and notes, the steps' order and names, the word Step, the questions and their distances,
   40 km/h, the dialog's look and that a question skipped is asked again, the guide's look and its margins (2.3 m
-  toward the car, 1 m past it), and the notebook's game's time (the pace, for a step on a stage).
+  toward the car, 1 m past it), and the notebook's game's time (the pace, for a step on a stage). To decide: whether
+  passes of a lesson on a stage kept before 2026-12-21, when the browser judged it by a bar 43% longer than the target
+  shown, should be dropped (they stand).
 
 ## Still to test
 
@@ -233,6 +235,12 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### A lesson on a stage judged by the target its card shows, found on 2026-12-21 [fix]
+
+The browser made the bar of a lesson on a stage twice, so the corners, the hairpins and the snow passed within some
+43% more than the target shown; now within the target (`game.md`, The school in chapters). Passes kept from before
+stand.
 
 ### The driving school in six chapters, asked for on 2026-12-21 [look]
 

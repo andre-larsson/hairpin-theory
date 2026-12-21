@@ -352,11 +352,13 @@ export function judgeRoad(l: Lesson, d: number, hw: number, time: number): Verdi
   return g.kind === 'road' && Math.abs(d) > hw ? verdict(l, time, g.within, false, 'off the road: keep the car on it through the bend') : null;
 }
 
-/** The run's finish: the verdict, if the lesson is judged there. `time` with its penalties, `damage` the car's, `pace`
- *  the time of the car's pace over the stage. A lesson that is judged by a figure and reached the finish without it
- *  has not been passed. */
-export function judgeFinish(l: Lesson, time: number, damage: number, pace: number): Verdict {
-  const g = l.goal, bar = barOf(l, pace);
+/** The run's finish: the verdict, if the lesson is judged there. `time` with its penalties, `damage` the car's, `bar`
+ *  the lesson's bar (`barOf`: on a stage, from the time of the car's pace over it), the one its card shows. A lesson
+ *  that is judged by a figure and reached the finish without it has not been passed. (Until 2026-12-21 it took the
+ *  pace and made the bar of it, where the page gave it the bar: a lesson on a stage passed in the browser within the
+ *  pace over 0.49, where its card said 0.7, some 43% slower; the advisor found it.) */
+export function judgeFinish(l: Lesson, time: number, damage: number, bar: number): Verdict {
+  const g = l.goal;
   if (g.kind === 'whole') return damage > g.damage ? verdict(l, time, bar, false, 'the car is too bent: land more gently') : verdict(l, time, bar, time <= bar);
   if (g.kind === 'pace' || g.kind === 'road') return verdict(l, time, bar, time <= bar);
   return { passed: false, figure: Infinity, text: g.kind === 'stop' ? 'Not yet · stop from 100 km/h before the finish' : g.kind === 'box' ? 'Not yet · stop in the box, before the finish' : g.kind === 'sprint' ? `Not yet · the car never reached ${g.to} km/h` : 'Not yet · start from rest, flat out' };

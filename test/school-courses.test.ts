@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { FIRST_CHOICE, resolveLesson } from '../src/game/choice.ts';
 import { QUARTER_MILE, createMeter } from '../src/game/measure.ts';
 import { createRace, raceStep, type Race } from '../src/game/race.ts';
-import { LESSONS, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonOf, variationsOf, chapterOf, type Lesson, type Verdict } from '../src/game/school.ts';
+import { LESSONS, barOf, judgeBox, judgeFinish, judgeMeasure, judgeRoad, lessonAssists, lessonOf, variationsOf, chapterOf, type Lesson, type Verdict } from '../src/game/school.ts';
 import { assistOptions } from '../src/game/assists.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { paceTime } from '../src/sim/pace.ts';
@@ -28,7 +28,7 @@ function drive(l: Lesson, rule: (race: Race) => { throttle: number; brake: numbe
     const v = race.phase === 'run' ? judge(race) : null;
     if (v) return v;
   }
-  return judgeFinish(l, race.result?.time ?? Infinity, race.car.damage, 0);
+  return judgeFinish(l, race.result?.time ?? Infinity, race.car.damage, barOf(l, 0));
 }
 
 test('the rear-wheel-drive car\'s quarter mile with no traction control: flat out it spins and fails; feeling for the grip passes, and three quarters of the throttle does not', () => {
@@ -112,7 +112,7 @@ test('the gearing (the setup): flat out the car comes too short to reach 200 km/
       const v = race.phase === 'run' ? m.step(race.car, STEP).map(x => judgeMeasure(l, x)).find(Boolean) : null;
       if (v) return v;
     }
-    return judgeFinish(l, race.result?.time ?? Infinity, race.car.damage, 0);
+    return judgeFinish(l, race.result?.time ?? Infinity, race.car.damage, barOf(l, 0));
   };
   // as it comes (the shortest): top gear ends at 193 km/h (measured), and the run ends with no figure
   assert.equal(run(undefined).text, 'Not yet · the car never reached 200 km/h'); assert.equal(run(2).text, run(undefined).text);
@@ -134,12 +134,12 @@ test('the wing (the setup) on Titan: with no aero kit no speed both keeps the ca
       const c = race.car, v = Math.max(1, c.speedF), q = roadAt(race.st, c.s + 6 + v * 0.5), dx = q.x - c.pos[0], dz = q.z - c.pos[2];
       const steer = Math.max(-1, Math.min(1, Math.atan2(c.fwd[0] * dz - c.fwd[2] * dx, c.fwd[0] * dx + c.fwd[2] * dz) / steerLock(c, v) * 1.3));
       raceStep(race, { steer, throttle: race.phase === 'run' ? Math.max(0, Math.min(1, (kmh / 3.6 - c.speed) * 2 + 0.5)) : 0, brake: 0, handbrake: false, analog: true }, STEP);
-      for (const e of race.events) if (e.type === 'finish') return judgeFinish(l, e.time, c.damage, 0);
+      for (const e of race.events) if (e.type === 'finish') return judgeFinish(l, e.time, c.damage, barOf(l, 0));
       race.events.length = 0;
       const off = race.phase === 'run' ? judgeRoad(l, c.d, r.def.hw, race.time) : null;
       if (off) return off;
     }
-    return judgeFinish(l, Infinity, 0, 0);
+    return judgeFinish(l, Infinity, 0, barOf(l, 0));
   };
   // with no kit (as it comes): at 35 km/h and under it keeps to the road, and comes past the bar by more than the
   // 2.5% that the inside line would save (a bend of 180° at the limit takes a time as the square root of its radius,
@@ -159,7 +159,7 @@ test('the wing (the setup) on Titan: with no aero kit no speed both keeps the ca
 test('the stages of the cars and the worlds: the autopilot at 0.8 of the pace passes each with no reset, and at 0.6 does not', () => {
   // (each step on a stage but a chapter's first and the hairpins: the cars' and the worlds')
   for (const l of LESSONS.filter(x => x.goal.kind === 'pace' && variationsOf(chapterOf(x))[0] !== x && x.id !== 'hairpins')) {
-    const at = (share: number) => { const race = raceOf(l); const { resets } = runRace(race, autopilot(share)); return { resets, v: judgeFinish(l, race.result!.time, race.car.damage, paceTime(race.pace, race.st, race.st.finishS ?? 0)) }; };
+    const at = (share: number) => { const race = raceOf(l); const { resets } = runRace(race, autopilot(share)); return { resets, v: judgeFinish(l, race.result!.time, race.car.damage, barOf(l, paceTime(race.pace, race.st, race.st.finishS ?? 0))) }; };
     const good = at(0.8), slow = at(0.6);
     assert.ok(good.v.passed && good.resets === 0, `${l.id}: ${good.v.text}`); assert.ok(!slow.v.passed, `${l.id}: ${slow.v.text}`);
   }
