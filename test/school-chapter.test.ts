@@ -113,15 +113,16 @@ test('the answer after the run: the guess, right or not, the stop asked of again
 test('the guide: where the car stands at rest if the brake is held from now; held, it stays; let go, it follows; at rest, none', () => {
   // (the car 4 m long; 2 m more toward it and 1 m past it)
   const m = { short: 2, long: 1 }, t: Stops = [[20, 2], [100, 50]], g = createGuide(t, 2, m), v = 72 * KMH, d = stopAt(t, v);
-  assert.deepEqual(g.step(100, v, 0), [100 + d - 4, 100 + d + 3]);
-  // the brake goes on: it says the same where the car goes on, slowing, until it is let go
-  assert.deepEqual(g.step(100, v, GUIDE_HELD), [100 + d - 4, 100 + d + 3]);
-  assert.deepEqual(g.step(110, v / 2, GUIDE_LET), [100 + d - 4, 100 + d + 3]);
-  const after = g.step(110, v / 2, GUIDE_LET - 0.01)!;
+  assert.deepEqual(g.step(100, v, 0), [100 + d - 4, 100 + d + 3]); assert.equal(g.held(), false);
+  // the brake goes on: it says the same where the car goes on, slowing, until it is let go (held, as the HUD says)
+  assert.deepEqual(g.step(100, v, GUIDE_HELD), [100 + d - 4, 100 + d + 3]); assert.equal(g.held(), true);
+  assert.deepEqual(g.step(110, v / 2, GUIDE_LET), [100 + d - 4, 100 + d + 3]); assert.equal(g.held(), true);
+  const after = g.step(110, v / 2, GUIDE_LET - 0.01)!; assert.equal(g.held(), false);
   assert.ok(Math.abs((after[0] + after[1] + 1) / 2 - (110 + stopAt(t, v / 2))) < 1e-9);
   // a brake not held does not hold it
   assert.deepEqual(g.step(120, v, GUIDE_HELD - 0.01), [120 + d - 4, 120 + d + 3]); assert.deepEqual(g.step(121, v, 0), [121 + d - 4, 121 + d + 3]);
-  assert.equal(g.step(130, GUIDE_SLOW - 0.01, 1), null);
+  assert.equal(g.step(130, GUIDE_SLOW - 0.01, 1), null); assert.equal(g.held(), false);
+  g.step(100, v, 1); assert.equal(g.held(), true); g.reset(); assert.equal(g.held(), false);
   // on the keys, whose brake goes on more slowly, further by the speed times KEYS_LATE: half of a sixth of a second less
   // half of a thirtieth (physics.ts: BRAKE_ON)
   assert.ok(Math.abs(KEYS_LATE - (1 / 6 - 1 / 30) / 2) < 1e-12);

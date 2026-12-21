@@ -49,6 +49,9 @@ export function createHud(el: HTMLElement): HudView {
   const stem = document.createElementNS(SVG, 'path'), head = document.createElementNS(SVG, 'polygon');
   arrow.append(stem, head); call.append(arrow);
   const callText = add('b', '', call), next = add('div', 'next', calls);
+  // the stopping guide's caption, under the calls (a lesson's straight has none): a white bar as on the road, and its words
+  // (its words in a div: the HUD's spans are its small labels)
+  const guide = add('div', 'guide', calls); add('i', 'bar', guide); const guideText = add('div', 'words', guide);
   const time = add('div', 'time'), clock = add('b', 'clock', time);
   const split = add('div', 'split', time), splitName = label(split, ''), splitTime = add('b', '', split), delta = add('b', 'delta', split);
   const bestRow = add('div', 'best', time); label(bestRow, 'Best'); const best = add('b', '', bestRow);
@@ -85,6 +88,7 @@ export function createHud(el: HTMLElement): HudView {
         if (h.arrow) { stem.setAttribute('d', h.arrow.d); head.setAttribute('points', h.arrow.head); }
         arrow.style.display = h.arrow ? '' : 'none';
       }
+      guide.hidden = !h.guide; set(guideText, h.guide);
       set(clock, h.clock);
       split.hidden = !h.split;
       if (h.split) { set(splitName, h.split.label); set(splitTime, h.split.time); set(delta, h.split.delta); delta.classList.toggle('ahead', h.split.ahead); }

@@ -111,6 +111,18 @@ export interface Hud {
   /** On a portal track, the sign of the portal the car is coming to, from some way before it: null elsewhere, and in a
    *  replay. */
   portal: PortalSign | null;
+  /** While the driving school's stopping guide is on the road, what its white bars are (guideCaption); else '', and in
+   *  a replay, which has no guide. */
+  guide: string;
+}
+
+/** What the stopping guide's white bars are, said over the road while they are on it (since 2026-12-21, as the user
+ *  asked: "are they explained anywhere? I like them but should be explained"): before the brake is held, where the car
+ *  would stop if it were held fully now; once it is held, they stay, where it stops if it stays held fully
+ *  (game/stops.ts: createGuide; they stay while the pedal is over half way, so it says what holds only if it is held
+ *  fully: "Keep braking fully: you'll stop between the white bars" said more, the advisor found). */
+export function guideCaption(held: boolean): string {
+  return held ? 'White bars: where you\'ll stop if you keep braking fully' : 'White bars: where you\'d stop if you braked fully now';
 }
 
 /** The sign of a portal (portals.ts: portalAhead): the world past it ("Moon") and its gravity ("1.6 m/s²"); the speed
@@ -246,7 +258,7 @@ export function statusOf(car: Car): StatusLine[] {
 
 /** The HUD of a race as it is now. `message` is what the driver must know now and `warn` whether it warns; `best` is
  *  the best run before this one. */
-export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = '', live: Live | null = null): Hud {
+export function hudOf(race: Race, message: string, warn: boolean, best: Best | null, aids: readonly AidRow[] = [], aidHint = '', live: Live | null = null, guide = ''): Hud {
   const car = race.car, result = race.result, clock = raceTime(race);
   // the last split, or at the finish the time, against the same point of the best run; a split that was behind the
   // car where it was placed has no time (race.ts: passSplits), and none is shown
@@ -266,7 +278,7 @@ export function hudOf(race: Race, message: string, warn: boolean, best: Best | n
     // can be read off another part of the road)
     ...along(race.st, result ? 1 : share(raceProgress(race)), !race.leg),
     status: statusOf(car), message, warn, aids, aidHint: aids.length ? aidHint : '', live,
-    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car), portal: portalSign(portalAhead(race)),
+    revs: revsOf(car), lamps: lampsOf(car, race.opt), wreck: wreckOf(car), portal: portalSign(portalAhead(race)), guide,
   };
 }
 
@@ -280,7 +292,7 @@ export function replayHud(m: Moment, car: Seen, road: Road, message: string): Hu
     split: at === undefined ? null : { label: m.result === null ? `Split ${m.splits.length}` : 'Finish', time: formatTime(at), delta: '', ahead: false },
     best: '', speed: String(Math.round(Math.abs(car.speedF) * 3.6)), gear: gearOf(car),
     ...along(road, m.result === null ? share(m.progress) : 1), status: [], message, warn: false, aids: [], aidHint: '', live: null,
-    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null, portal: null,
+    revs: revsOf(car), lamps: { abs: '', tc: '' }, wreck: null, portal: null, guide: '',
   };
 }
 

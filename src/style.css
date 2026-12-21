@@ -56,6 +56,11 @@ main.brief #hud .calls { visibility: hidden; }
 #hud .arrow path { fill: none; stroke: var(--lime); stroke-width: 12; stroke-linejoin: miter; }
 #hud .arrow polygon { fill: var(--lime); }
 #hud .next { margin-top: 0.25rem; font-size: 1.35rem; }
+/* the stopping guide's caption: a white bar as the road has them, and what they are, in a sentence's case */
+#hud .guide { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-top: 0.5rem; font-size: 1.35rem; text-transform: none; text-wrap: balance; }
+#hud .guide[hidden] { display: none; }
+#hud .guide .bar { flex: none; width: 1.75rem; height: 0.3rem; background: var(--frost); }
+#hud .guide .words { text-align: left; }      /* on two lines, beside the bar */
 #hud .time { position: absolute; top: 1.5rem; right: 2rem; display: grid; justify-items: end; gap: 0.25rem; }
 #hud .clock { font-size: 2rem; line-height: 1; }
 #hud .split, #hud .best { display: flex; align-items: baseline; gap: 0.5rem; font-size: 1rem; }

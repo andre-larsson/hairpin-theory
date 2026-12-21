@@ -119,7 +119,7 @@ import { CURVE, createPad, type Button, type PadLike } from './input/pad.ts';
 import { AHEAD, CAMERAS, REPLAY_CAMERAS, easeLook, type CameraMode, type Look } from './render/camera.ts';
 import { createView, type View } from './render/view.ts';
 import {
-  LIVE_HELP, doneHelp, drivingHelp, fansName, formatDelta, formatGap, formatTime, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, warningOf, type Device, type Hud,
+  LIVE_HELP, doneHelp, drivingHelp, fansName, formatDelta, formatGap, formatTime, guideCaption, hintText, hudOf, ordinal, pausedHelp, replayHelp, replayHud, warningOf, type Device, type Hud,
 } from './ui/hud.ts';
 import { createMenu } from './ui/menu.ts';
 import { createHud, showEnvironment, showHelp } from './ui/readout.ts';
@@ -945,8 +945,8 @@ function boot(query: URLSearchParams): void {
     raceStep(race, lastInput, dt);
     if (inLesson && lesson?.chapter) trace.step(race.car.s - race.st.startS, race.car.speed * 3.6);
     // the car put back in this tick (R, or off the road): the meter and the guide start again before the tick is read,
-    // so that a car put back at rest is no stop
-    if (race.events.some(e => e.type === 'reset')) { meter.reset(); guide?.reset(); }
+    // so that a car put back at rest is no stop, and the bars said before it go until the next tick says them again
+    if (race.events.some(e => e.type === 'reset')) { meter.reset(); guide?.reset(); guideSpan = null; }
     if (run.def.test && race.phase === 'run') for (const m of meter.step(race.car, dt)) {
       measured.push({ ...m });
       // a chapter's variation: the stop from the quiz's speed, for its result and the notebook
@@ -1063,7 +1063,7 @@ function boot(query: URLSearchParams): void {
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage(), !portals)) : warning);
         const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',
-          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null));
+          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null, guideSpan && guide ? guideCaption(guide.held()) : ''));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;

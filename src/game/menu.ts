@@ -1316,8 +1316,12 @@ function lessonCard(s: MenuState, ctx: MenuContext, l: Line): Card {
   const q = briefOf(s), card = schoolCard(ctx, line({ id: q.id, label: q.name })), words = settingWords(s, q);
   // the tip of a step with a question tells the answer, so it waits until the question is answered
   const hidden = !!q.quiz && !ctx.notebook?.(q.id).answer;
-  return { ...card, facts: [...card.facts, ...(words ? [{ label: words.label, value: words.value }] : [])], lines: [q.task, JUDGED[q.goal.kind], ...(hidden ? [] : [q.tip])], note: l.note };
+  // the stopping guide, where it is on: what its bars are, before the run (the note of its row says it too)
+  const guide = q.stops && s.prefs.guide ? [GUIDE_LINE] : [];
+  return { ...card, facts: [...card.facts, ...(words ? [{ label: words.label, value: words.value }] : [])], lines: [q.task, JUDGED[q.goal.kind], ...guide, ...(hidden ? [] : [q.tip])], note: l.note };
 }
+/** What the stopping guide's bars are, on a step's card while it is on. */
+const GUIDE_LINE = 'White bars on the road ahead show where the car would stop if you braked fully now.';
 /** The question's rows: its answers, and Skip, which starts it with none. Each starts the step, from the step's screen. */
 function quizLines(s: MenuState): Line[] {
   const q = briefOf(s), quiz = q.quiz, set = settingOf(s, q);

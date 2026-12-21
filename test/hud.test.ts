@@ -10,7 +10,7 @@ import { generateStage } from '../src/sim/world.ts';
 import { ELECTRIC, RALLY_CAR, VEHICLES } from '../src/sim/vehicle.ts';
 import { makeCar } from '../src/sim/physics.ts';
 import { autopilot } from './support.ts';
-import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, warningOf, wreckOf, wreckTint } from '../src/ui/hud.ts';
+import { BEND, arrowOf, distanceText, doneHelp, drivingHelp, guideCaption, hintText, hudOf, lampsOf, pausedHelp, replayHelp, replayHud, revsOf, statusOf, warningOf, wreckOf, wreckTint } from '../src/ui/hud.ts';
 import { stripAt } from '../src/game/route.ts';
 import { createRecording, createReplay, record } from '../src/game/replay.ts';
 
@@ -91,6 +91,8 @@ test('a replay\'s HUD has the run\'s strip, with the car on it as far along as t
   const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, analog: false };
   while (race.phase !== 'done' && race.time < 20) { raceStep(race, race.phase === 'run' ? drive(race) : idle, STEP); record(rec, race); race.events.length = 0; }
   const replay = createReplay(rec), m = replay.seek(replay.last), h = replayHud(m, replay.car, race.st, '');
+  // a replay has no stopping guide, and no caption for it
+  assert.equal(h.guide, '');
   assert.equal(h.strip, hudOf(race, '', false, null).strip, 'the same strip as the run\'s');
   assert.ok(m.progress > 0.05 && Math.abs(h.at[1] - 100 * (1 - m.progress)) < 1e-9, `${m.progress} of the way`);
 });
@@ -229,4 +231,12 @@ test('a car stuck on the road with its motors held back by their heat is told to
   // a car with an engine is put back as before
   const g = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: false });
   g.stuck = true; assert.equal(warningOf(g, 'keys'), 'R: back on the road');
+});
+
+test('the stopping guide\'s caption: what its white bars are, before the brake is held and while it is; none where it is not on the road', () => {
+  assert.equal(guideCaption(false), 'White bars: where you\'d stop if you braked fully now');
+  assert.equal(guideCaption(true), 'White bars: where you\'ll stop if you keep braking fully');
+  const race = createRace(generateStage(STAGES[0]!), RALLY_CAR, EARTH, { aids: true, auto: true });
+  assert.equal(hudOf(race, '', false, null).guide, '', 'none unless the page gives one');
+  assert.equal(hudOf(race, '', false, null, [], '', null, guideCaption(true)).guide, guideCaption(true));
 });

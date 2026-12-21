@@ -48,6 +48,8 @@ export interface Guide {
   /** `s`: the car's middle, m past the start line; `v`: its speed along the road, m/s; `brake`: the pedal, 0 to 1;
    *  `keys`: the keys drive, whose brake goes on more slowly than the pad's that the figures are of (KEYS_LATE). */
   step(s: number, v: number, brake: number, keys?: boolean): readonly [from: number, to: number] | null;
+  /** Whether it stays where it said, the brake held since (the HUD's caption says so: ui/hud.ts guideCaption). */
+  held(): boolean;
   reset(): void;
 }
 export function createGuide(t: Stops, half: number, margin: { short: number; long: number }): Guide {
@@ -60,6 +62,7 @@ export function createGuide(t: Stops, half: number, margin: { short: number; lon
       if (held === null && brake >= GUIDE_HELD) held = rest;
       return [rest - half - margin.short, rest + half + margin.long];
     },
+    held: () => held !== null,
     reset() { held = null; },
   };
 }

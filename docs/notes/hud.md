@@ -89,6 +89,15 @@ warning, cold for what is too cold to give all it can.
   road, never down, unlike a map's, through a hairpin.
 - In a replay: the clock, the speed, the gear, the progress on the run's strip and the last split, as `replayHud`
   takes them from the record, and the replay's keys as its message.
+- In the driving school's braking chapter, while the stopping guide's white bars are on the road (`Hud.guide`,
+  `guideCaption`; since 2026-12-21, as the user asked: "are they explained anywhere? I like them but should be
+  explained"): under the calls, at the top in the middle (a lesson's straight has no calls), a short white bar as the
+  road has them and what they are, in a sentence's case at the message's size: "White bars: where you'd stop if you
+  braked fully now", and once the brake is held, as they then stay, "White bars: where you'll stop if you keep braking
+  fully" (they stay while the pedal is more than half down, so it says what holds only if it is held fully; "Keep
+  braking fully: you'll stop between the white bars" was first, which the advisor found said more). Its words
+  are a `div`: the HUD's spans are its small labels (0.75rem), and in a span they were. On two lines, at 390 × 844,
+  they are set to the left beside the bar. None in a replay.
 
 Type: 5 (the count), 3.4 (the speed), 2.6 (the call, the gear), 2 (the clock), 1.35 (the call after, the message), 1
 and 0.75rem. Below 700 px wide the call, the speed and the gear are a step smaller, and the clock with its split goes to

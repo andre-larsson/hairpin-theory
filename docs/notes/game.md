@@ -741,7 +741,11 @@ stop it starts from and asks for a distance, the first step has one, and the que
   where it said and 0.82 m past it (both the four-wheel-drive car on gravel, as the loose stuff heaps; at first 3.4 m
   on Titan past 40 km/h, until 45 km/h was measured): the margins are those, rounded up. Shown in the chapter's
   lessons, with a row Stopping guide (On as it comes) kept in the driver's settings (`Prefs.guide`). A run with it
-  keeps its best time, as a run with the testing mode does: whether it should is the user's.
+  keeps its best time, as a run with the testing mode does: whether it should is the user's. Explained, as the user
+  asked ("are they explained anywhere? I like them but should be explained"; until then only the note of the row
+  said it, read only with the keys on that row): while it is on, the step's card says "White bars on the road ahead
+  show where the car would stop if you braked fully now."; and while its bars are on the road, the HUD says what they
+  are, and once the brake is held that the car stops between them if it is held fully (`hud.md`; `Guide.held`).
 - **The notebook** (`notebook.ts`, a screen `notebook` from the chapter's screen and its result): for each variation,
   the driver's shortest stop from 40 km/h with the brake held (`meter.stopsFrom(40)`, measured as a stop from 100 km/h
   is), beside the car's from the stops as a bar; the answer to each question, right or not, with the speed it was of
