@@ -283,6 +283,86 @@ Not seen: the sign with a hand on it, with keys or a gamepad, and whether the us
 the page (tested in Node); a real graphics card, on which all five stages are held at once (7198 geometries against
 1138 for one stage; the memory was not measured).
 
+## What a real portal would do (2026-12-21)
+
+The user asked what a chain of portals would get wrong in real life. A portal is the one part of the game that the
+laws of nature forbid (`AGENTS.md`, Realism). Everything below follows from it, or from what the game chooses on top of
+it. The constants are from memory unless said, the arithmetic was done with a script that was not kept, and the figures
+are for WORLD LINE's order (Earth, the Moon, Mars, Titan, LHS 1140 b) in the electric car.
+
+The gate itself:
+
+- **It needs exotic matter.** A gate that a car drives through is a traversable wormhole, and to hold its throat open
+  takes a negative energy density (Morris and Thorne 1988, from memory). No known matter gives that in bulk.
+- **It is faster than light.** LHS 1140 b is some 49 light-years away. A message through the gate beats light by some
+  49 years, and with the clocks below that makes loops in time possible.
+
+Energy and momentum:
+
+- **The wells are left out.** The car keeps its speed, but each ground lies at another depth in gravity: its world's
+  own, its star's, and Saturn's for Titan and the Earth's for the Moon. Earth to the Moon is 59 MJ/kg uphill, so the
+  electric car (1350 kg) needs 10.8 km/s to get through, 79 GJ. The Moon to Mars is 296 MJ/kg uphill (Mars is further
+  from the Sun), 24 km/s; Mars to Titan 468 MJ/kg, 31 km/s; Titan to LHS 1140 b 1763 MJ/kg downhill, onto a world of
+  1.9 g near its star, and out at some 59 km/s. Between the two stars the galaxy's own well is left out.
+- **So it is free energy.** Through the gate from Earth to the Moon for nothing, back by rocket, and some 59 MJ/kg to
+  win on the fall to Earth.
+- **The climb would be violent.** The game's sheet has no depth, so the climb is over in no distance. Over a throat
+  1 km long, Earth to the Moon would still push the car back at some 59 000 m/s² (6000 g).
+- **The momentum against the far world is not kept** (the user's point). A car that stands still on Earth moves against
+  the Moon's ground: the Moon goes round the Earth at 1.02 km/s, and Earth's ground turns at up to 0.47 km/s, so 0.55
+  to 1.5 km/s by the hour and the place. Between the planets it is more: the Moon against Mars 4 to 55 km/s by where
+  the two are in their orbits, Mars against Titan 9 to 40 km/s. LHS 1140 moves against the Sun at some 41 km/s
+  (Dittmann et al. 2017, Nature 544, 333, from a search's summary) and b goes round its star at 42 km/s, so against
+  Titan up to some 100 km/s. The game brings the car out with the speed it had against the ground it left, as a speed
+  against the ground it comes to: a car at rest on Earth stands at rest on the Moon. With its momentum kept it would
+  come onto the Moon as fast as a rifle's bullet, up to 1.5 km/s (1.5 GJ in the electric car), and onto Mars and the
+  rest at a meteor's tens of km/s. A gate held to the ground on each side can give the speed against that ground only
+  by taking the difference itself, from the world it is held to (next point).
+- **The gates' masses would change.** In a wormhole the mouths keep the account: the one a car goes into gains its
+  mass and momentum, the one it comes out of loses them (from memory). Every car from Earth to the Moon moves 1.35 t
+  from one gate to the other, and some 1.4 × 10⁶ kg m/s against the Moon's ground.
+- **The clocks drift apart.** Each gate's clock runs at another rate, by its depth in gravity and its speed. From the
+  wells alone they drift 0.02 s a year apart (Earth and the Moon) to 0.6 s (Titan and LHS 1140 b). Over time that makes
+  a pair of gates a time machine (Morris, Thorne and Yurtsever 1988; Frolov and Novikov 1990; from memory). For a run of
+  ten minutes one clock is right.
+
+The crossing:
+
+- **The whole car changes world at once**, when its middle crosses the line. A car 4 m long at 70 km/h takes some
+  0.2 s to go through. Meanwhile its front has the Moon's gravity, ground and vacuum, and its rear Earth's. The rear
+  weighs six times what the front does, and the car pitches.
+- **The car is carried to the ground, not through one fixed gate.** It keeps its height over the ground, its angle to
+  it and its place across the road, but no nearer the edge than 1 m (`PORTAL_EDGE`). A real gate is one rigid map:
+  where the ground past it is higher, lower, steeper or narrower, the car comes out into it, over it or tilted against
+  it, and on a narrower road it does not jump sideways.
+
+The air:
+
+- **A gate is a hole between two airs.** Through a gate of 40 m² (8 by 5 m, chosen) Earth's air goes onto the Moon at
+  the speed of sound in the gate, some 10 t a second, and spreads there into a cold jet of up to some 760 m/s that blasts
+  the regolith. Titan's cold, thick air goes into Mars at some 24 t a second. Every gate has a gale towards it on one
+  side and a jet faster than sound on the other.
+- **The pressure on the car changes at once**, by up to 1.5 bar. A tyre pumped for Earth has some 1 bar more in vacuum,
+  and a driver with no suit or sealed cabin does not live through the step onto the Moon.
+
+The car changes on the way through: the game's choice, as a rally sets the car up for each world (`choice.ts`, `upOf`).
+
+- **It is built again at each gate.** Its springs, dampers, brakes, gearing and motors' power change as it passes. The
+  electric car's motors give 220 kW on Earth and 15 kW on the Moon, 11 kW on Titan and 562 kW on LHS 1140 b.
+- **Its mass changes and its speed is kept.** Its motors and pack are sized for each world, so it weighs 1350 kg on
+  Earth, 1052 on the Moon, 1121 on Mars, 1044 on Titan and 1715 on LHS 1140 b. Its momentum jumps by 64% at the last gate.
+- **Its pack gains or loses energy.** The charge goes through as a share of a pack sized for each world: 40 kWh on
+  Earth, 6.6 on the Moon, 15.1 on Mars, 5.5 on Titan, 74.8 on LHS 1140 b. Half full on Titan, 2.75 kWh, it comes out
+  with 37 kWh.
+- **Its tyres and fans change.** Where the next world's tyres are of another material (Earth's and LHS 1140 b's rubber,
+  Mars's cold rubber, the Moon's and Titan's springs), they change at the gate and start at that world's temperature.
+  Real tyres come through at their old temperature and change slowly. A fan car's fans turn at another speed at once.
+
+What the game has right: the brakes', motors' and pack's heat go through with the car, and so do its damage and wear.
+
+Small things: the gate shows a picture taken 1200 m into the next stage, not the view through it. The gravel and snow
+under the tyres and the dust behind the car would come through; in the game they stay behind.
+
 ## Not done
 
 - A ghost and a replay across portals: a record is of one car on one stage. V and G say so.
