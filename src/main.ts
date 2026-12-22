@@ -80,7 +80,10 @@
 //                   Esc stops it, and so does the window losing focus or changing size. ?bench=5 measures 5 s, for testing
 import { domeFloor, type Land } from './sim/land.ts';
 import { autoDrive, placeCar, type Input, type Options } from './sim/physics.ts';
+import type { Environment } from './sim/environment.ts';
 import { buildStage, type Stage, type StageDef, type Surface } from './sim/stage.ts';
+import type { Vec3 } from './sim/util.ts';
+import { windOf, windTime, type Wind } from './sim/wind.ts';
 import { CARS, SPARE_MASS } from './sim/vehicle.ts';
 import { generateStage, landStage } from './sim/world.ts';
 import { createBestTimes, type Best, type Store } from './game/best.ts';
@@ -112,6 +115,7 @@ import { bangOf } from './game/bangs.ts';
 import {
   LATE_PER_MINUTE, MOST_SPARES, EVENTS, SPARE_TIME, createRally, endStage, legNow, fitSpare, rallyPath, rallyStandings, rallyTime, rallyVehicle, repairsOf, serve, stagesOf, startLoop, wornOf, startStage, type LegDef, type Rally,
 } from './game/rally.ts';
+import type { Outdoors } from './audio/mix.ts';
 import { createSound } from './audio/sound.ts';
 // the engine model's AudioWorklet: Vite bundles the module and gives its address
 import engineModule from './audio/engine-worklet.ts?worker&url';
@@ -1043,6 +1047,13 @@ function boot(query: URLSearchParams): void {
     const e = view.eye();
     return Math.hypot(e[0] - car.pos[0]!, e[1] - car.pos[1]!, e[2] - car.pos[2]!);
   };
+  /** What blows there, for the sound: the wind that the picture has (render/view.ts), at the picture's clock, where the driver
+   *  or the camera is. */
+  let blows: { st: Stage; env: Environment; wind: Wind } | null = null;
+  const blowing = (name: CameraMode, car: { pos: Vec3 }, time: number): Outdoors => {
+    if (blows?.st !== stage || blows.env !== run.env) blows = { st: stage, env: run.env, wind: windOf(stage, run.env) };
+    return { wind: windTime(blows.wind, time), st: stage, ear: name === 'cockpit' || name === 'bonnet' ? car.pos : view.eye() };
+  };
   const draw = (f: Parameters<View['draw']>[0]): void => {
     const c = f.car, l = f.look, g = f.ghost, near = (x: number): number => Math.round(x * 1e4);
     const as = f.dt ? '' : [c.pos[0], c.pos[1], c.pos[2], c.q[0], c.q[1], c.q[2], c.q[3], f.time, f.camera, near(l.yaw), near(l.pitch), near(l.zoom), g ? g.pos.join() + g.q.join() : '', f.brake, f.snap, f.calm, f.shake, f.fov, f.adapt, f.broken?.size, f.guide?.join()].join();
@@ -1073,7 +1084,7 @@ function boot(query: URLSearchParams): void {
       if (by) { moment = r.play(by); if (r.tick >= r.last) { replayPaused = true; hush(); } }
       const m = moment!, car = r.car, name = REPLAY_CAMERAS[replayCamera]!;
       // what happened is heard at the run's own speed only: a call at four times it would be late before it was said
-      sound.update(car, run.env, by, speed === 1 ? m.events : [], heardFrom(name, car));
+      sound.update(car, run.env, by, speed === 1 ? m.events : [], heardFrom(name, car), blowing(name, car, recFrom + r.tick * STEP));
       draw({ car, dt: by, time: recFrom + r.tick * STEP, camera: name, look, ghost: null, brake: car.brake > 0.05 || car.hold, bang: bangOf(m.events), snap: snap || m.snap, calm: calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: m.broken });
       m.events = []; m.snap = false;
       if (!screen) hud.show(lastHud = replayHud(m, car, r.rec.car.st, `Replay · ${name} · ${speed}×${replayPaused ? (r.tick >= r.last ? ' · the end' : ' · stopped') : ''} · ${hintText(replayHelp(device, !!rally, REPLAY_JUMP))}`));
@@ -1084,7 +1095,7 @@ function boot(query: URLSearchParams): void {
       if (resultAt && seconds >= resultAt) { resultAt = 0; resultDue = true; }
       if (resultDue) { resultDue = false; if (!screen) showResult(verdict?.passed && lessonOf(verdict.lesson) && lessonAfter(lessonOf(verdict.lesson)!) ? 'next' : 'retry'); }
       const car = race.car;
-      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard, heardFrom(round ? 'chase' : CAMERAS[camera]!, car));
+      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard, heardFrom(round ? 'chase' : CAMERAS[camera]!, car), blowing(round ? 'chase' : CAMERAS[camera]!, car, seconds));
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;

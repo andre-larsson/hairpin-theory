@@ -376,7 +376,7 @@ land. With each of eleven errors put in, a test failed.
   storm, and with devils near, far and passing over the car, on NORTH CUT and FROST LINE; Titan, and LHS 1140 b, whose
   streaks are faint, as the sand is of the ground's colour. Not seen: a replay, the domes, the portals, the fan car, night
   and fog, a phone.
-- Not done: the wind on the car, in the sound, and on the drops on the glass; no shelter behind trees and houses; what
+- Heard since the same day: The gusts, heard, under Sound. Not done: the wind on the car, and on the drops on the glass; no shelter behind trees and houses; what
   streams over the ground is on its surface alone, with no haze over it, not up the verge's banks, and under the wheels' marks.
 
 ### Wet ground
@@ -645,6 +645,48 @@ the air's way times 1 at 2 and 6 m, 0.25 at 24 m and 0.1 at 60 m; on the Moon no
 the car through it; with the inverter left as the driver hears it, it failed. Not done: the way into the cabin
 (`CABIN_TOP`) still takes the top off the tyres and the wind outside, the air over the distance absorbs no more than
 over the 2 m of `AIR_PATH`, and there is no Doppler shift as the car goes by. Not heard: by ear, in a browser.
+
+### The gusts, heard (2026-12-22)
+
+As the user asked ("yes, add the gusts to the sound"). The same wind as the picture's (`src/sim/wind.ts`), at the same clock,
+so a gust that leans the trees is the one that is heard, and a replay sounds with its run's. The sound only: the car drives
+in still air, and nothing in the step, the reference or the best times changed. The page hands the sound what blows and where
+the ear is (`Outdoors` in `mix.ts`: the car, or the camera outside it); with nothing handed in the air is still, as before.
+
+- The wind on the car goes by the air's speed past it, where it went by the car's own: the same cube, `windLevel`. At 90 km/h
+  in rain the strongest gust from ahead is 6 dB more of it, one from behind less. It is a small part of what is heard in a cabin
+  on gravel, and so is the change.
+- The trees (`src/audio/trees.ts`): each tree within some 45 m sounds with the gust that is at that tree, by the sixth power of
+  its wind in power (the cube in pressure, a dipole's, as on the car), falling as 1/r². The pitch is Strouhal's for a needle of
+  1 mm, 200 Hz for each m/s of the wind, so it rises with the gust. That conifers sound by the air leaving their needles in
+  eddies is from a poster of KTH's Marcus Wallenberg Laboratory (Holmberg and Bolin, "Acoustic Projects"), whose figure has
+  the hump at 1 kHz. Birches are taken as spruces.
+- Between a calm day and a windy one it is 1.5 dB for each m/s and not the cube, which would leave a clear day's gusts 18 dB
+  under the rain's: 1.5 is what was measured on oaks, birches and hawthorns from 1 to 6 m/s (the Institute of Acoustics; read
+  in a search's summary, the paper could not be fetched). Under 1.2 m/s the leaves hang still: none in fog.
+- What streams over the ground hisses as much as the picture shows of it (`streaming` in `wind.ts`, whose limits the shader
+  now takes too): on the snow stages, on LHS 1140 b, and in a storm on Mars, there 19 dB weaker, as all sound in that air is.
+- A camera outside hears both where it is, however far the car; the driver hears them 6 dB lower (`INDOORS`, chosen).
+
+The first version was a hiss and not gusts: a forest summed over 80 m evens out its own gusts, and a limit on the level held
+it at its most all the time in rain. The user has twice taken a steady noise for a fault, so now only the trees within 45 m
+count, and at one place on NORTH CUT the level goes 8 to 10 dB up and down as the gusts pass.
+
+Measured, one drive by the autopilot from 600 m into NORTH CUT for 20 s, rendered twice in headless Chrome from the same random
+numbers, with the wind and without; the share of the half seconds in which some octave from 250 Hz to 4 kHz rises by 3 dB or
+more: from the chase camera 20% on a clear day and 70% in rain, by up to 5 and 10 dB; in the cabin none on a clear day (2 dB
+at most) and 33% in rain, by up to 6. The total hardly moves while the engine pulls: the gusts are heard off the throttle.
+It costs 17 µs a frame, and 7 ms once for each stage, to count its trees.
+
+`test/gusts-heard.test.ts` holds the wind on the car to the cube written out again, from ahead, behind and the side; the trees
+to a grove set out by hand and to a sum over every tree of NORTH CUT; the days to 1.5 dB; the hiss to what the picture shows;
+and what is heard outside and in vacuum. With each of fourteen errors put in, a test failed. In the built page the trees' band
+was read as the page set it: live from the chase camera and the seat, none on the Moon, and in a replay in RIDGE ROAD's forest.
+
+- Nobody has listened to it: whether it sounds as trees do, and how loud it should be, is the user's to judge (`LEAVES_AIR`,
+  `HISS_AIR` and `INDOORS` in `mix.ts`).
+- Not done: the rain has no sound of its own; leaves do not rustle otherwise than needles; no whistle at the car's edges, no
+  buffeting; no sand on the panels; the dust devils are silent; nothing comes from its side, as the sound is in one channel.
 
 ### The ground and the grip, heard (2026-12-15)
 

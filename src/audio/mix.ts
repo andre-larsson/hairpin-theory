@@ -8,6 +8,9 @@
 // the way through the air outside. Only `air` knows the air: in vacuum it is 0 for every source. The co-driver is on
 // the intercom, so the calls are heard everywhere.
 //
+// The world is heard too, where the page says what blows there (Outdoors, since 2026-12-22): the wind on the car by the air's
+// speed past it, gusts and all, the wind in the trees (trees.ts), and the snow or the sand that streams over the ground.
+//
 // A gain is the amplitude of a source, where 1 is about the loudest that the mix expects of it. How each source
 // grows with the revs, the load and the speed is chosen to sound right on Earth, and says so where it is; how the
 // air changes it is physics.
@@ -15,12 +18,18 @@
 import type { RaceEvent } from '../game/race.ts';
 import { EARTH, type Environment } from '../sim/environment.ts';
 import { POST_HURT, batteryGive, batteryTake, packGive, packTake, coolantShare, engineRuns, hotShare, type Seen } from '../sim/physics.ts';
-import { TAU, clamp, smooth } from '../sim/util.ts';
+import { TAU, clamp, smooth, type Vec3 } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
+import type { Stage } from '../sim/stage.ts';
+import { streaming, windAt, type Wind } from '../sim/wind.ts';
 import { TOP, airFilter, airOf, type Air, type AirFilter } from './air.ts';
 import type { EngineVoice } from './engine-model.ts';
+import { treesHeard } from './trees.ts';
 import { cylindersOf, groundSound, engineVoiceOf, motorSoundOf, type MotorSound } from './voices.ts';
 
+/** What blows where the listener is: the wind at the picture's clock (sim/wind.ts: windTime), the stage, and the ear's place,
+ *  the car's or the camera's. */
+export interface Outdoors { wind: Wind; st: Stage; ear: Readonly<Vec3> }
 /** How loud a source comes to the driver: through the car, and through the air outside. */
 export interface Paths { body: number; air: number }
 /** A tone, Hz. */
@@ -93,6 +102,8 @@ export interface Mix {
   texture: [front: Rolling, rear: Rolling];
   roar: Sprayed; rumble: Band;
   wind: Band;
+  /** The wind in the trees round the listener, and what it blows along the ground there: snow or sand. */
+  leaves: Band; drift: Sprayed;
   /** A fan car's fans (vehicle.ts: Fan): the tone of their blades passing, and the rush of the air through them. */
   fanBlades: Tone; fanRush: Band;
   /** What struck since the last mix, strongest first. */
@@ -117,6 +128,18 @@ const SQUEAL_AIR = 0.3, SCRUB_BODY = 0.2, RUMBLE_BODY = 0.12;
  *  grit and roar, and 0.0564 for wind. With ROAD_TOP softening the roar and wind, bring only airborne grit up to
  *  0.062 to keep the gravel sprays. These gains are choices by ear and spectrum, not measured source levels. */
 const GRIT_BODY = 0.13, GRIT_AIR = 0.062, WIND_AIR = 0.0564;
+/** The wind in a forest all round on a day of LEAVES_SPEED, m/s, heard outside; and what streams along the ground at its
+ *  fullest. Chosen against the rest here, low (docs/notes/picture-and-sound.md, The gusts, heard). */
+export const LEAVES_AIR = 0.03, LEAVES_SPEED = 8, LEAVES_MOST = 1.3, HISS_AIR = 0.05;
+/** A gust sounds by the cube of its wind (trees.ts), but a windy day is louder than a calm one by only this, dB for each m/s:
+ *  1.5, as measured on oaks, birches and hawthorns from 1 to 6 m/s (Institute of Acoustics, Reading; read in a search's
+ *  summary, 2026-12-22). And leaves begin to rustle between these winds, m/s (Beaufort's 2, from memory). */
+export const LEAVES_DB = 1.5, RUSTLE: readonly [number, number] = [1.2, 3];
+/** How much of what sounds outside comes into the closed car, by its pressure (chosen: 6 dB less, a bare rally car).
+ *  What the car makes itself is set for the driver as it is. */
+export const INDOORS = 0.5;
+/** The height over the ground at which the wind meets the car's body, m (chosen). */
+export const BODY_HIGH = 1;
 // Listening trial C. Reduce both axle textures and the loose-ground roar by 6 dB from version 8.
 const ROAR_AIR = 0.052 * 10 ** (-6 / 20);
 const IMPACT: Record<ImpactKind, Paths> = {
@@ -219,6 +242,7 @@ const FAN_TONE_AIR = 0.05, FAN_RUSH_AIR = 0.08, FAN_BODY = 0.03;
 const FAN_RUSH_ORDER = 2.5;
 /** Earth's air on Earth, which the wind's level is measured against. */
 const EARTH_OPEN = airOf(EARTH);
+const STILL_AIR: Pick<Mix, 'leaves' | 'drift'> = { leaves: { freq: 1000, q: 0.5, body: 0, air: 0 }, drift: { freq: 3000, q: 0.6, body: 0, air: 0, spray: 0.5 } };
 const SILENT_TONE: Tone = { freq: 0, body: 0, air: 0 };
 const SILENT_ENGINE: EngineSound = { cylinders: 0, cycle: 0, fire: 0, load: 0, tone: 0, grain: 0, grainHz: 0, body: 0, air: 0, voice: null, rpm: 0, charge: 0, burn: 0, model: { body: 0, air: 0 } };
 const SILENT_MOTOR: MotorVoice = { whine: 0, drive: 0, regen: 0, body: 0, air: 0 };
@@ -242,24 +266,26 @@ export const OUTSIDE_AT = 6;
 /** What a microphone outside the car hears, `distance` m from it (BB of docs/PLAN.md, as the user chose on
  *  2026-12-14): nothing through the car, which it does not touch, and the way through the air by spherical spreading,
  *  a pressure that falls as 1 / r, as loud as the driver hears it at OUTSIDE_AT and no louder nearer. So in vacuum,
- *  nothing at all. The calls are on the intercom and stay. The way into the cabin (CABIN_TOP) is left as it is. */
+ *  nothing at all. What blows sounds where the camera is, and with no car round it. The calls are on the intercom
+ *  and stay. The way into the cabin (CABIN_TOP) is left as it is. */
 export function heardOutside(mix: Mix, distance: number): Mix {
   const k = Math.min(1, OUTSIDE_AT / Math.max(distance, 1e-3));
-  const out = <P extends Paths>(p: P): P => ({ ...p, body: 0, air: p.air * k });
+  const out = <P extends Paths>(p: P): P => ({ ...p, body: 0, air: p.air * k }), open = <P extends Paths>(p: P): P => ({ ...p, body: 0, air: p.air / INDOORS });
   return {
     ...mix, engine: { ...out(mix.engine), model: out(mix.engine.model) }, turbo: out(mix.turbo), motors: [out(mix.motors[0]), out(mix.motors[1])],
     inverter: out(mix.inverter), squeal: out(mix.squeal), scrub: out(mix.scrub), tread: mix.tread.map(out), grit: out(mix.grit),
-    texture: [out(mix.texture[0]), out(mix.texture[1])], roar: out(mix.roar), rumble: out(mix.rumble), wind: out(mix.wind),
+    texture: [out(mix.texture[0]), out(mix.texture[1])], roar: out(mix.roar), rumble: out(mix.rumble), wind: out(mix.wind), leaves: open(mix.leaves), drift: open(mix.drift),
     fanBlades: out(mix.fanBlades), fanRush: out(mix.fanRush), impacts: mix.impacts.map(out),
   };
 }
 
-/** The continuous sources of a car in an environment: everything but the impacts and the calls. */
-export function voicesOf(car: Seen, env: Environment): Omit<Mix, 'impacts' | 'calls'> {
+/** The continuous sources of a car in an environment: everything but the impacts and the calls. `out`: what blows there;
+ *  none, still air. */
+export function voicesOf(car: Seen, env: Environment, out?: Outdoors): Omit<Mix, 'impacts' | 'calls'> {
   const air = airOf(env), filter = airFilter(air), level = air.level;
   const { engine, turbo } = engineSound(car, env, level);
   const { motors, inverter } = motorSound(car, Math.min(1, level));
-  return { air: { ...filter, motorTop: motorTop(level) }, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(car, air), ...fanSound(car, air) };
+  return { air: { ...filter, motorTop: motorTop(level) }, engine, turbo, motors, inverter, ...tyreSound(car, level, env.temperature), wind: windSound(air, airPast(car, out)), ...blowSound(air, out), ...fanSound(car, air) };
 }
 
 const runsCache = new WeakMap<Vehicle, WeakMap<Environment, boolean>>();
@@ -450,8 +476,26 @@ function tyreSound(car: Seen, level: number, kelvin: number): Pick<Mix, 'squeal'
   };
 }
 
-function windSound(car: Seen, air: Air): Band {
-  const u = car.speed;      // the air stands still: there is no weather yet
+const _w: Vec3 = [0, 0, 0];
+/** How fast the air goes past the car, m/s: the car's own speed in still air, and with a wind the speed against it. */
+function airPast(car: Seen, out?: Outdoors): number {
+  if (!out || !(out.wind.speed > 0)) return car.speed;
+  windAt(out.wind, car.pos[0], car.pos[2], BODY_HIGH, _w);
+  return Math.hypot(car.vel[0] - _w[0], car.vel[1], car.vel[2] - _w[2]);
+}
+/** What the wind sounds in where the listener is: the trees, and the snow or the sand that streams over the ground, by how
+ *  much of it the picture shows (wind.ts: streaming). */
+function blowSound(air: Air, out?: Outdoors): Pick<Mix, 'leaves' | 'drift'> {
+  if (!out || !(out.wind.speed > 0) || !air.gas) return STILL_AIR;
+  const { wind, st, ear } = out, trees = treesHeard(st, wind, ear[0], ear[2]), snow = st.def.surface === 'snow' || !!st.land.looseSnow;
+  const day = 10 ** (LEAVES_DB * (wind.speed - LEAVES_SPEED) / 20) * smooth(RUSTLE[0], RUSTLE[1], wind.speed) * windLevel(air, 1) / windLevel(EARTH_OPEN, 1);
+  return {
+    leaves: { freq: clamp(trees.pitch, 200, 2500), q: 0.5, body: 0, air: INDOORS * LEAVES_AIR * day * Math.min(LEAVES_MOST, trees.amount) * trees.swell ** 3 },
+    drift: { freq: snow ? 2600 : 4200, q: 0.6, body: 0, air: INDOORS * HISS_AIR * streaming(wind, ear[0], ear[2]) * air.level, spray: 0.5 },
+  };
+}
+
+function windSound(air: Air, u: number): Band {
   // low: in a cabin the wind's noise is level from 160 to 315 Hz and falls above (a saloon in a wind tunnel, Oettle
   // 2013; see the notes), so its band is centred at 12 times the speed, 300 Hz at 25 m/s, where it was 40 times
   return { freq: clamp(12 * u, 80, 1800), q: 0.6, body: 0, air: WIND_AIR * Math.min(WIND_MOST, windLevel(air, u)) };
@@ -478,8 +522,8 @@ const LAND_AFTER = 0.2;
 
 export interface Mixer {
   /** The mix for this frame: the car, the environment it is in, the seconds since the last frame, and the race's
-   *  events since then, which the page hands in (the mixer never empties a list). */
-  step(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[]): Mix;
+   *  events since then, which the page hands in (the mixer never empties a list); and what blows there. */
+  step(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[], out?: Outdoors): Mix;
   /** Forgets the last car: for a new race. */
   reset(): void;
 }
@@ -488,9 +532,9 @@ export function createMixer(): Mixer {
   let time = 0, wasAir = 0, fall = 0;
   const last: Record<ImpactKind, number> = { hit: -1e9, scrape: -1e9, land: -1e9, shift: -1e9, click: -1e9, pop: -1e9 };
   return {
-    step(car, env, dt, events) {
+    step(car, env, dt, events, out) {
       time += Math.max(0, dt);
-      const voices = voicesOf(car, env), level = voices.air.level, calls: string[] = [], impacts: Impact[] = [];
+      const voices = voicesOf(car, env, out), level = voices.air.level, calls: string[] = [], impacts: Impact[] = [];
       let hit = 0, scrape = 0, shift = false, bang = 0;
       for (const e of events) {
         if (e.type === 'hit') { if (e.ground) scrape = Math.max(scrape, e.v); else hit = Math.max(hit, e.v); }

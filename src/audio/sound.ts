@@ -11,7 +11,7 @@
 //           └─ air gain ── high shelf and low-pass (the air outside) ──┘
 //
 // The tyres and the wind go to the high shelf through one pole more, the top they lose on the way into the cabin
-// (CABIN_TOP). Wind and rolling roar lose more at ROAD_TOP. The roar and grit come in sprays (SPRAY).
+// (CABIN_TOP). Wind, the wind in the trees and rolling roar lose more at ROAD_TOP. The roar and grit come in sprays (SPRAY).
 //
 // Nothing here touches the browser until start(), which the page calls when the player first presses a key: a
 // browser lets a page make sound only after the player has done something on it. Where WebAudio or speech is
@@ -23,7 +23,7 @@ import type { Seen } from '../sim/physics.ts';
 import { clamp } from '../sim/util.ts';
 import { TOP } from './air.ts';
 import { ENGINE_PROCESSOR, normalGains, type EngineVoice, type Gains } from './engine-model.ts';
-import { BODY_CUTOFF, CABIN_TOP, ROAD_TOP, STRIP_SECONDS, fillStrip, GRAIN_Q, SPRAY, createMixer, firingPulses, heardOutside, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Paths, type Rolling, type Sprayed, type Tone } from './mix.ts';
+import { BODY_CUTOFF, CABIN_TOP, ROAD_TOP, STRIP_SECONDS, fillStrip, GRAIN_Q, SPRAY, createMixer, firingPulses, heardOutside, onePole, sprayGains, type Band, type EngineSound, type Impact, type ImpactKind, type Mix, type Outdoors, type Paths, type Rolling, type Sprayed, type Tone } from './mix.ts';
 
 export interface Sound {
   /** Starts the sound, or tries again if the browser held it back: call it from a key or a button press. */
@@ -33,8 +33,8 @@ export interface Sound {
   /** Each frame: the car, the environment it drives in (under a dome, the dome's air), the seconds since the last
    *  frame, and the race's events since the last frame. It reads the events and leaves the list as it is. `outside`:
    *  the camera is outside the car, this many metres from it, and hears as a microphone there would (mix.ts:
-   *  heardOutside); none, the driver in the seat. */
-  update(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[], outside?: number): void;
+   *  heardOutside); none, the driver in the seat. `out`: what blows where the listener is; none, still air. */
+  update(car: Seen, env: Environment, dt: number, events: readonly RaceEvent[], outside?: number, out?: Outdoors): void;
   mute(on: boolean): void;
   readonly muted: boolean;
   /** The driver's levels (game/prefs.ts): the co-driver's and the other sounds', each 0 to 1, and how far the other
@@ -98,10 +98,10 @@ export function createSound(options: SoundOptions = {}): Sound {
       state();
     },
     ready() { return graph?.ready ?? Promise.resolve(false); },
-    update(car, env, dt, events, outside) {
+    update(car, env, dt, events, outside, out) {
       if (!started || paused) return;
       let mix: Mix;
-      try { mix = mixer.step(car, env, dt, events); if (outside !== undefined) mix = heardOutside(mix, outside); } catch { return; }
+      try { mix = mixer.step(car, env, dt, events, out); if (outside !== undefined) mix = heardOutside(mix, outside); } catch { return; }
       if (!muted && levels.voice > 0 && mix.calls.length) voice?.say(mix.calls.join(', '), levels.voice);
       if (speaking >= 0 && (speaking += dt) > LONGEST_CALL) spoke(false);
       run(g => g?.apply(mix));
@@ -319,6 +319,8 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
   const inverter = ways(motorSoft), carrier = ctx.createOscillator(), below = ctx.createOscillator(), above = ctx.createOscillator(), sideGain = gain(0.5);
   carrier.connect(inverter.input); below.connect(sideGain); above.connect(sideGain); sideGain.connect(inverter.input);
   const squeal = band(cabin), scrub = band(), grit = sprayed(cabin), roar = sprayed(road), rumble = band(), wind = band(road);
+  // ---- what blows where the listener is: in the trees, and along the ground ----
+  const leaves = band(road), drift = sprayed(cabin);
   // ---- a fan car's fans: their blades' tone with its orders, and the rush of their air ----
   const fanBlades = tone(fanWave(ctx)), fanRush = band(cabin);
   for (const s of [rich, soft, pulse, carrier, below, above]) play(s);
@@ -399,7 +401,7 @@ function buildGraph(ctx: BaseAudioContext, engineModule: string | null): Graph {
       setWays(inverter, inv);
       for (let i = 0; i < tread.length; i++) tread[i]!(mix.tread[i]!);
       for (let i = 0; i < texture.length; i++) texture[i]!(mix.texture[i]!);
-      squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind);
+      squeal(mix.squeal); scrub(mix.scrub); grit(mix.grit); roar(mix.roar); rumble(mix.rumble); wind(mix.wind); leaves(mix.leaves); drift(mix.drift);
       fanBlades.apply(mix.fanBlades); fanRush(mix.fanRush);
       for (const i of mix.impacts.slice(0, IMPACTS_PER_FRAME)) strike(i);
     },

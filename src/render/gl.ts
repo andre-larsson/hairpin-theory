@@ -37,7 +37,7 @@ import { BAND, FILM, MIRRORED, PANES, SHELL } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import type { Chunk } from './stage-mesh.ts';
 import { TEX, type Textures } from './textures.ts';
-import { GUST } from '../sim/wind.ts';
+import { GUST, STREAMS } from '../sim/wind.ts';
 import { DRIFT_TILES, WIND } from './gusts.ts';
 import { L, layerKinds } from './theme.ts';
 
@@ -172,12 +172,12 @@ uniform sampler2D uNoise; uniform vec3 uDrift; uniform highp vec2 uDrifted;
 // How much of the ground they cover here, 0 to 1. The sizes are chosen.
 float streaks(highp vec2 p, highp float far) {
   highp float force = uWind.z * (1.0 + ${GUST.toFixed(4)} * gustAt(p)) / uWind.w;
-  if (force < 0.9 || far > 260.0) return 0.0;
+  if (force < ${STREAMS[0].toFixed(4)} || far > 260.0) return 0.0;
   highp vec2 q = vec2(dot(p, uWind.xy), p.x * uWind.y - p.y * uWind.x);
   q.y += 0.6 * sin(q.x * 0.11) + 0.25 * sin(q.x * 0.31 + q.y * 0.2);
   float n = 0.6 * texture(uNoise, vec2(q.x / ${DRIFT_TILES[0]![0].toFixed(1)} - uDrifted.x, q.y / ${DRIFT_TILES[0]![1].toFixed(1)})).r
     + 0.4 * mix(texture(uNoise, vec2(q.x / ${DRIFT_TILES[1]![0].toFixed(1)} - uDrifted.y, q.y / ${DRIFT_TILES[1]![1].toFixed(1)} + 0.37)).r, 0.5, smoothstep(40.0, 110.0, far));
-  return smoothstep(0.5, 0.72, n) * smoothstep(0.9, 1.4, force) * (1.0 - smoothstep(120.0, 260.0, far));
+  return smoothstep(0.5, 0.72, n) * smoothstep(${STREAMS[0].toFixed(4)}, ${STREAMS[1].toFixed(4)}, force) * (1.0 - smoothstep(120.0, 260.0, far));
 }
 vec4 over(vec4 a, vec4 b, float k) { return mix(a, b, smoothstep(0.3, 0.7, k + (b.g - a.g) * 0.8)); }
 // two waves a way, of lengths that share nothing with the tile's: a noise here cost a third of the pictures where

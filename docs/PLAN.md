@@ -196,6 +196,8 @@ until the user asks for more.
 
 ## Still to test
 
+- The gusts by ear (`picture-and-sound.md`, The gusts, heard): whether the trees sound as trees do and not as a hiss, from
+  the chase camera and in the cabin, whether they are too loud in rain or too quiet on a clear day, and FROST LINE's snow.
 - The wind by hand (`picture-and-sound.md`, The wind in the picture): whether the trees bend too much in rain, whether
   the streaks on the snow stages hide the road, and a devil that crosses it.
 - The dust by hand (`picture-and-sound.md`, Dust that is seen): whether there is too much of it from the chase camera
@@ -240,6 +242,12 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The gusts in the sound, asked for on 2026-12-22 [look]
+
+As the user asked ("yes, add the gusts to the sound"): the picture's wind is heard, in the trees near the car or the camera,
+in the snow and sand that stream over the ground, and on the car by the air's speed past it (`picture-and-sound.md`, The
+gusts, heard). The driving, the reference and the best times are unchanged. Nobody has listened to it yet.
 
 ### The wind in the picture, asked for on 2026-12-22 [look]
 

@@ -1,8 +1,8 @@
 // The wind over a stage: how the air moves at a place and a time, as a mean wind with gusts that travel along with it.
 // It is a function of the place and the time alone, with nothing drawn as it runs, so that a replay has the wind that
 // the run had without recording it. Since 2026-12-22 the picture reads it (the dust, the rain, the trees, the snow and
-// sand that stream over the ground, the dust devils of Mars, the clouds). The car does not feel it: physics.ts has
-// still air.
+// sand that stream over the ground, the dust devils of Mars, the clouds), and the sound (audio/mix.ts). The car does not
+// feel it: physics.ts has still air.
 //
 // How strong: a mean at 10 m over the ground for each world and weather (`meanWind`). How it rises from the ground:
 // by the logarithm of the height over the ground's roughness length, as a neutral wind does (`share`). The gusts are
@@ -11,7 +11,7 @@
 
 import type { Environment } from './environment.ts';
 import type { Stage } from './stage.ts';
-import { rng, type Vec3 } from './util.ts';
+import { rng, smooth, type Vec3 } from './util.ts';
 
 export interface Wind {
   /** Where it blows to, along x and z, and its mean speed 10 m over the ground, m/s. */
@@ -94,6 +94,10 @@ export function windTime(w: Wind, t: number): Wind {
  *  ground itself. */
 export const share = (w: Wind, h: number): number => Math.log((Math.max(h, 0) + w.rough) / w.rough) / Math.log((10 + w.rough) / w.rough);
 
+/** Over what share of the wind that lifts it the loose stuff begins to stream, and where it streams at its fullest (chosen:
+ *  the wind that lifts it is not one number for every grain). */
+export const STREAMS: readonly [from: number, all: number] = [0.9, 1.4];
+
 const _s = [0, 0, 0];
 function waves(w: Wind, x: number, z: number): void {
   const along = x * w.to[0] + z * w.to[1], over = x * w.to[1] - z * w.to[0];
@@ -104,6 +108,10 @@ export function gustAt(w: Wind, x: number, z: number): number {
   waves(w, x, z);
   return GUST_WAVES[0]![2] * _s[0]! + GUST_WAVES[1]![2] * _s[1]! + GUST_WAVES[2]![2] * _s[2]!;
 }
+/** How much streams along the ground at a place, 0 to 1: what the picture draws (render/gl.ts: streaks) and the sound hisses
+ *  by. */
+export const streaming = (w: Wind, x: number, z: number): number =>
+  smooth(STREAMS[0], STREAMS[1], w.speed * (1 + GUST * gustAt(w, x, z)) / w.lift);
 /** The air's velocity at a place `h` m over the ground, m/s, into `out`. */
 export function windAt(w: Wind, x: number, z: number, h: number, out: Vec3): Vec3 {
   if (!(w.speed > 0)) { out[0] = out[1] = out[2] = 0; return out; }
