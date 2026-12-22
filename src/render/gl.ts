@@ -32,6 +32,7 @@ import {
   Vector3, Vector4, ZeroFactor, type IUniform,
 } from 'three';
 import { F0_GLOSS } from './brdf.ts';
+import { AROUND_MOST, DUST_G, CAR_SOFT, NEAR_GONE, NEAR_WHOLE, PUFF_ROUND, SHADE_KEEPS, SUN_ON_CLOUD, type Cloud } from './dust.ts';
 import { BAND, FILM, MIRRORED, PANES, SHELL } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import type { Chunk } from './stage-mesh.ts';
@@ -443,54 +444,132 @@ export function rainMaterial(w: World, col: Vector3): RawShaderMaterial {
   });
 }
 
-const DUST_VS = `
-in vec3 position;      // a corner of the quad, −1..1 (z is 0)
-in vec4 inst; in float depth;      // the middle and the size (3σ), and the optical depth at the middle (−1: a stone)
+// The light in the dust, for its puffs and for the haze round the eye: from above by the sky, and by the sun on the
+// side of a cloud that faces it (dust.ts: SUN_ON_CLOUD), as far as the sun reaches it (its map, read at the middle and four places round
+// it, one answer for the whole puff); and what thin dust scatters on toward the eye (dust.ts: dustGlow, DUST_G).
+const DUST_LIGHT = `
 uniform mat4 viewMatrix, projectionMatrix;
+uniform highp mat4 uShadowM; uniform highp sampler2DShadow uShadow; uniform float uShadowOn;
 uniform highp vec3 uSun, uSunCol, uAmb, uEye;
 uniform highp vec3 uLampA, uLampB, uLampDir, uLampUp; uniform highp float uLampI; uniform highp vec2 uLampTan;
-uniform highp vec3 uExt; uniform vec3 uAlbedo, uStone;
-uniform highp float uNear;      // in the cockpit: no puff is drawn nearer than this, m (0: as it is)
-out vec2 vAt; out float vTau; out vec3 vCol; out vec3 vKept;
 highp float lampOn(highp vec3 at, highp vec3 p) {
   highp vec3 d = p - at; highp float r2 = max(dot(d, d), 1e-4), ahead = dot(d, uLampDir);
   if (ahead <= 0.0) return 0.0;
   highp float h = dot(d, cross(uLampDir, uLampUp)) / ahead / uLampTan.x, v = dot(d, uLampUp) / ahead / uLampTan.y;
   return uLampI * exp(-0.5 * (h * h + v * v)) / r2;
 }
+highp float sunAt(highp vec3 p) {
+  highp vec3 s = (uShadowM * vec4(p, 1.0)).xyz; highp vec2 e = min(s.xy, 1.0 - s.xy);
+  highp float edge = smoothstep(0.0, 0.1, min(e.x, e.y));
+  return edge > 0.0 && s.z < 1.0 ? mix(1.0, texture(uShadow, s), edge) : 1.0;
+}
+highp float sunRound(highp vec3 p, highp vec3 right, highp vec3 up) {
+  return uShadowOn > 0.5 ? mix(${SHADE_KEEPS.toFixed(4)}, 1.0, 0.2 * (sunAt(p) + sunAt(p + right) + sunAt(p - right) + sunAt(p + up) + sunAt(p - up))) : 1.0;
+}
+highp vec3 lightOn(highp vec3 p, highp float sun) {
+  highp vec3 lit = uAmb + uSunCol * (${SUN_ON_CLOUD.toFixed(4)} * sun);
+  if (uLampI > 0.0) lit += vec3(lampOn(uLampA, p) + lampOn(uLampB, p)) * 0.5;
+  return lit;
+}
+highp vec3 glowAlong(highp vec3 look, highp float sun) {
+  const highp float G = ${DUST_G.toFixed(4)};
+  return uSunCol * (sun * max(0.0, 0.25 * (1.0 - G * G) / pow(1.0 + G * G - 2.0 * G * dot(look, uSun), 1.5) - 0.25));
+}
+`;
+const DUST_VS = `
+in vec3 position;      // a corner of the quad, −1..1 (z is 0)
+in vec4 inst; in float depth;      // the middle and the size (3σ), and the optical depth at the middle (−1: a stone)
+in vec4 more;      // the ground under it: its height, and its rise along x and z; and the turn of the noise (dust.ts: Cloud)
+${DUST_LIGHT}
+uniform highp vec3 uExt; uniform vec3 uAlbedo, uStone;
+uniform highp float uNear;      // in the cockpit: no puff is drawn nearer than this, m (0: as it is)
+uniform highp float uPixel;      // half a pixel's width at 1 m from the eye, m
+out vec2 vAt; out float vTau; out vec3 vCol; out vec3 vGlow; out vec3 vKept; out float vOver; flat out vec2 vTurn; flat out vec2 vLean;
+uniform highp vec3 uCar, uBoxR, uBoxU, uBoxB;      // the car's middle and its axes: right, up and back
+flat out highp vec3 vFrom; out highp vec3 vRay;      // the eye, and the way from it to this point, by those axes
 void main() {
-  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  highp vec3 p = inst.xyz + (right * position.x + up * position.y) * inst.w;
+  highp vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  highp vec3 toward = inst.xyz - uEye; highp float dist = max(length(toward), 1e-3), size = inst.w;
+  bool stone = depth < 0.0;
+  // one whose middle is behind the eye, as most of the trail's are, is let go before its light is worked out: its
+  // square, which faces the eye, is behind it too
+  highp vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  highp float ahead = dot(toward, fwd);
+  if (ahead <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // a stone smaller than a pixel is drawn as one, as thin as its share of it
+  if (stone) size = max(size, dist * uPixel);
+  highp vec3 p = inst.xyz + (right * position.x + up * position.y) * size;
+  // over the ground under the puff's middle, as a share of the height over which it comes out of it (chosen)
+  vOver = (p.y - more.x - more.y * (p.x - inst.x) - more.z * (p.z - inst.z)) / (0.2 * inst.w);
+  highp mat3 box = transpose(mat3(uBoxR, uBoxU, uBoxB));
+  vFrom = box * (uEye - uCar); vRay = box * (p - uEye); vLean = vec2(dot(uSun, right), dot(uSun, up));
   if (uNear > 0.0) {
     // A puff's square faces the eye at the depth of its middle, so one beside the driver's head lay over the whole
     // cabin, and the cabin brightened and darkened as the spray went by (docs/PLAN.md, 2). Nearer than uNear its
     // square is moved out along the eye's rays to that depth, as large as it looked, where the cabin hides it and the
-    // glass shows it; one whose middle is behind the eye is not drawn.
-    highp vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-    highp float ahead = dot(inst.xyz - uEye, fwd);
-    if (ahead <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // glass shows it; one whose middle is behind the eye is not drawn (above).
     if (ahead < uNear) p = uEye + (p - uEye) * (uNear / ahead);
   }
-  vAt = position.xy; vTau = depth;
-  // a cloud is lit from above by the sky, and by the sun on the half of it that faces the sun (chosen); a stone as a
-  // level surface
-  highp vec3 lit = uAmb + uSunCol * max(uSun.y, 0.0) * 0.5;
-  if (uLampI > 0.0) lit += vec3(lampOn(uLampA, inst.xyz) + lampOn(uLampB, inst.xyz)) * 0.5;
-  vCol = (depth < 0.0 ? uStone : uAlbedo) * lit;
-  vKept = exp(-uExt * length(uEye - inst.xyz));
+  vAt = position.xy; vTurn = fract(vec2(more.w, more.w * 1.618));      // (the noise repeats at 1, and a medium float does not hold more)
+  // as the eye comes into a puff its square goes, and the haze round the eye comes (dust.ts: squareShare, dustAround)
+  vTau = stone ? -(inst.w * inst.w) / (size * size) : depth * smoothstep(${(NEAR_GONE / 3).toFixed(4)}, ${(NEAR_WHOLE / 3).toFixed(4)}, dist / inst.w);
+  highp float sun = sunRound(inst.xyz, right * (0.2 * size), up * (0.2 * size));
+  vCol = (stone ? uStone : uAlbedo) * lightOn(inst.xyz, sun);
+  vGlow = stone ? vec3(0.0) : uAlbedo * glowAlong(toward / dist, sun);
+  vKept = exp(-uExt * dist);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const DUST_FS = `
 precision mediump float;
-uniform vec3 uFogCol; uniform mat3 uAdapt;
-in vec2 vAt; in float vTau; in vec3 vCol; in vec3 vKept; out vec4 o;
+uniform vec3 uFogCol; uniform mat3 uAdapt; uniform sampler2D uNoise; uniform vec2 uRag;
+in vec2 vAt; in float vTau; in vec3 vCol; in vec3 vGlow; in vec3 vKept; in float vOver; flat in vec2 vTurn; flat in vec2 vLean; out vec4 o;
+uniform highp vec3 uBoxLo, uBoxHi; flat in highp vec3 vFrom; in highp vec3 vRay;
+// how far this point is clear of the car's box along the look, over CAR_SOFT m: 1 where the look misses the box
+float clearOfCar() {
+  highp vec3 ray = vRay + vec3(1e-5), a = (uBoxLo - vFrom) / ray, b = (uBoxHi - vFrom) / ray, lo = min(a, b), hi = max(a, b);
+  highp float from = max(lo.x, max(lo.y, lo.z)), to = min(hi.x, min(hi.y, hi.z)), l = length(vRay);
+  if (to < max(from, 0.0)) return 1.0;
+  return max(smoothstep(0.0, ${CAR_SOFT.toFixed(4)}, (from - 1.0) * l), smoothstep(0.0, ${CAR_SOFT.toFixed(4)}, (1.0 - to) * l));
+}
 void main() {
-  float r2 = dot(vAt, vAt);
-  if (r2 > 1.0) discard;
-  // a stone is a dot; a puff a Gaussian, 3σ to its edge, that takes out 1 − e^(−τ) of the light through it
-  float a = vTau < 0.0 ? 1.0 : 1.0 - exp(-vTau * exp(-4.5 * r2));
-  vec3 c = uAdapt * (vCol * vKept + uFogCol * (1.0 - vKept));
+  float r2 = dot(vAt, vAt), a;
+  vec3 col = vCol;
+  if (vTau < 0.0) {
+    // a stone: a lump with corners, its lower side darker
+    if (r2 > 0.45 + 0.9 * texture(uNoise, vAt * 0.12 + vTurn).r) discard;
+    a = -vTau; col *= 0.8 + 0.35 * vAt.y;
+  } else {
+    if (r2 > 1.0) discard;
+    // a puff: a Gaussian, 3σ to its edge, that takes out 1 − e^(−τ) of the light through it, torn by the noise (which
+    // is 1/2 on average, so that it takes away as much as it adds: uRag, how much and how fine)
+    float n = 0.6 * texture(uNoise, vAt * uRag.y + vTurn).r + 0.4 * texture(uNoise, vAt.yx * uRag.y * 2.6 - vTurn).r;
+    float t = vTau * exp(-4.5 * r2) * max(0.0, 1.0 + uRag.x * (n - 0.5)) * smoothstep(0.0, 1.0, vOver) * clearOfCar(), through = exp(-t);
+    a = 1.0 - through; col = col * (1.0 + ${PUFF_ROUND.toFixed(4)} * dot(vAt, vLean)) + vGlow * through;
+  }
+  vec3 c = uAdapt * (col * vKept + uFogCol * (1.0 - vKept));
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), a);
+}`;
+// The haze round an eye that is in the dust: a sheet over the whole picture at uSheet m from the eye, so that what is
+// nearer (the cabin) hides it, with the dust's optical depth along the look at each of its corners (dust.ts: dustAround)
+const AROUND_VS = `
+in vec3 position; in float depth;      // a corner of the sheet's grid, −1..1, and the optical depth along the look through it
+${DUST_LIGHT}
+uniform vec3 uAlbedo; uniform highp float uSheet;
+out float vTau; out vec3 vCol; out vec3 vGlow;
+void main() {
+  highp vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  highp vec3 way = right * (position.x / projectionMatrix[0][0]) + up * (position.y / projectionMatrix[1][1]) - back;
+  highp float sun = sunRound(uEye, right, up);
+  vTau = depth; vCol = uAlbedo * lightOn(uEye, sun); vGlow = uAlbedo * glowAlong(normalize(way), sun);
+  gl_Position = projectionMatrix * viewMatrix * vec4(uEye + way * uSheet, 1.0);
+}`;
+const AROUND_FS = `
+precision mediump float;
+uniform mat3 uAdapt;
+in float vTau; in vec3 vCol; in vec3 vGlow; out vec4 o;
+void main() {
+  const float MOST = ${AROUND_MOST.toFixed(4)};      // (dust.ts: aroundTakes)
+  o = vec4(pow(clamp(uAdapt * (vCol + vGlow * exp(-vTau)), 0.0, 1.0), vec3(1.0 / 2.2)), MOST * (1.0 - exp(-vTau / MOST)));
 }`;
 const TRACK_VS = `
 in vec3 position; in float shade;
@@ -556,28 +635,63 @@ export function portalGeometry(corners: Float32Array): BufferGeometry {
   g.setIndex([0, 1, 2, 0, 2, 3]); g.computeBoundingSphere();
   return g;
 }
-/** The dust's puffs and the stones (dust.ts), as quads that face the eye, lit by the world's light and seen through its
- *  haze. Its geometry: a quad, with `inst` (the middle and the size) and `depth` for each puff and stone. */
-export function dustMaterial(w: World, albedo: Vector3, stone: Vector3): RawShaderMaterial {
+/** What every material of the dust reads of the world's light. */
+const dustLight = (w: World): Record<string, IUniform> => ({
+  uSun: w.uSun, uSunCol: w.uSunCol, uAmb: w.uAmb, uEye: w.uEye, uShadowM: w.uShadowM, uShadow: w.uShadow, uShadowOn: w.uShadowOn,
+  uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan, uAdapt: w.uAdapt,
+});
+/** The box round the car that the dust fades out toward: its axes in the world (right, up, back), and its corners along
+ *  them from the car's middle (World.uCar). */
+export interface CarBox { [name: string]: IUniform<Vector3>; uBoxR: IUniform<Vector3>; uBoxU: IUniform<Vector3>; uBoxB: IUniform<Vector3>; uBoxLo: IUniform<Vector3>; uBoxHi: IUniform<Vector3> }
+export const createCarBox = (): CarBox => ({ uBoxR: { value: new Vector3(1, 0, 0) }, uBoxU: { value: new Vector3(0, 1, 0) }, uBoxB: { value: new Vector3(0, 0, 1) }, uBoxLo: { value: new Vector3() }, uBoxHi: { value: new Vector3() } });
+/** The dust's puffs and the stones (dust.ts), and the sand (sand.ts), as quads that face the eye, lit by the world's
+ *  light and seen through its haze. `rag`: how much the noise tears a puff, and how many tiles of it lie across half of
+ *  one (chosen). Its geometry: a quad, with what a Cloud says of each puff and stone. */
+export function dustMaterial(w: World, box: CarBox, noise: Texture, albedo: Vector3, stone: Vector3, rag: readonly [number, number] = [3, 0.3]): RawShaderMaterial {
   return new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader: DUST_VS, fragmentShader: DUST_FS,
     uniforms: {
-      uSun: w.uSun, uSunCol: w.uSunCol, uAmb: w.uAmb, uEye: w.uEye, uExt: w.uExt, uFogCol: w.uFogCol,
-      uLampA: w.uLampA, uLampB: w.uLampB, uLampDir: w.uLampDir, uLampUp: w.uLampUp, uLampI: w.uLampI, uLampTan: w.uLampTan,
-      uAlbedo: { value: albedo }, uStone: { value: stone }, uNear: { value: 0 }, uAdapt: w.uAdapt,
+      ...dustLight(w), ...box, uCar: w.uCar, uExt: w.uExt, uFogCol: w.uFogCol, uNoise: { value: noise }, uRag: { value: new Vector2(rag[0], rag[1]) },
+      uAlbedo: { value: albedo }, uStone: { value: stone }, uNear: { value: 0 }, uPixel: { value: 0 },
     },
     transparent: true, depthWrite: false,
   });
 }
-export function dustGeometry(draw: Float32Array, tau: Float32Array): InstancedBufferGeometry {
+export function dustGeometry(c: Cloud): InstancedBufferGeometry {
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   g.boundingSphere = new Sphere(new Vector3(), Infinity);      // drawn wherever the dust is: three.js need not measure it
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  const inst = new InstancedBufferAttribute(draw, 4), depth = new InstancedBufferAttribute(tau, 1);
-  inst.setUsage(DynamicDrawUsage); depth.setUsage(DynamicDrawUsage);
-  g.setAttribute('inst', inst); g.setAttribute('depth', depth);
+  for (const [name, of, size] of [['inst', c.draw, 4], ['depth', c.tau, 1], ['more', c.more, 4]] as const) {
+    const at = new InstancedBufferAttribute(of, size);
+    at.setUsage(DynamicDrawUsage); g.setAttribute(name, at);
+  }
   g.instanceCount = 0;
+  return g;
+}
+/** Shows a cloud as it is now: only the puffs that there are go to the graphics card. */
+export function showCloud(g: InstancedBufferGeometry, c: Cloud): void {
+  g.instanceCount = c.drawn;
+  for (const [name, size] of [['inst', 4], ['depth', 1], ['more', 4]] as const) {
+    const at = g.getAttribute(name) as InstancedBufferAttribute;
+    at.clearUpdateRanges();
+    if (c.drawn) { at.addUpdateRange(0, c.drawn * size); at.needsUpdate = true; }
+  }
+}
+/** The haze round an eye in the dust (AROUND_VS): `uSheet`, how far off its sheet lies, m, and its colour. */
+export function aroundMaterial(w: World, albedo: Vector3): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, vertexShader: AROUND_VS, fragmentShader: AROUND_FS, uniforms: { ...dustLight(w), uAlbedo: { value: albedo }, uSheet: { value: 1 } },
+    transparent: true, depthWrite: false,
+  });
+}
+/** Its sheet: `corners` (x, y, 0 each, −1..1 over the picture) in rows of `wide`, with the optical depth at each. */
+export function aroundGeometry(corners: Float32Array, wide: number, tau: Float32Array): BufferGeometry {
+  const g = new BufferGeometry(), index: number[] = [], tall = tau.length / wide, depth = new BufferAttribute(tau, 1);
+  for (let y = 0; y + 1 < tall; y++) for (let x = 0; x + 1 < wide; x++) { const i = y * wide + x; index.push(i, i + 1, i + wide + 1, i, i + wide + 1, i + wide); }
+  depth.setUsage(DynamicDrawUsage);
+  g.setAttribute('position', new BufferAttribute(corners, 3)); g.setAttribute('depth', depth); g.setIndex(index);
+  g.boundingSphere = new Sphere(new Vector3(), Infinity);
   return g;
 }
 

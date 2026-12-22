@@ -24,11 +24,16 @@
 // of dust is a puff: its grains all of one size, spread as a Gaussian, whose optical depth through its middle is
 // 3 m / (ρ d 2π σ²) (grains far larger than the light's wavelength take out twice their cross-section). In vacuum a
 // puff's grains spread by their own velocities and land as stones do.
+//
+// How it looks (gl.ts: DUST_VS, DUST_FS, and since 2026-12-22 all of this): ragged, by a noise; faded out toward the
+// ground under it; in the shade where the sun's map has shade; and bright toward the sun, as it scatters forward
+// (dustGlow). A puff that the eye comes into is no longer a square before it but a haze round it (dustAround). The
+// coarse sand that the wheels throw is sand.ts's.
 
 import type { Environment } from '../sim/environment.ts';
-import { COOLANT_TIME, coolantShare, type Seen } from '../sim/physics.ts';
-import { groundAt, type Ground, type Stage } from '../sim/stage.ts';
-import { rng, type Vec3 } from '../sim/util.ts';
+import { COOLANT_TIME, coolantShare, type Seen, type SeenWheel } from '../sim/physics.ts';
+import { groundAt, type Ground, type GroundZone, type Stage } from '../sim/stage.ts';
+import { rng, smooth, type Vec3 } from '../sim/util.ts';
 import { fanFlow, fanJet } from '../sim/vehicle.ts';
 import { FANS } from './car-body.ts';
 import { CG } from './models.ts';
@@ -59,9 +64,24 @@ export function dustAir(env: Environment): DustAir {
 export interface Grain { d: number; rho: number; albedo: Vec3 }
 /** The stones that a tyre throws: grit of 4 mm (chosen). */
 export const STONE: Grain = { d: 0.004, rho: 2650, albedo: [0.25, 0.23, 0.2] };
+/** Half of what a stone is drawn across, m, from the least to the most: larger than the grit, as a tyre throws larger
+ *  stones too, and small enough to be one (chosen; until 2026-12-22 every stone was a disc of 6 cm). */
+export const STONE_SEEN: readonly [number, number] = [0.004, 0.013];
+/** The stones' colour, by the world, as its rocks are drawn (chosen); how they fly is STONE's on every world. */
+export function stoneColour(st: Stage, env: Environment): Vec3 {
+  if (st.dome) return [0.14, 0.135, 0.13];
+  if (st.def.surface === 'snow' || !!st.land.looseSnow) return [0.7, 0.74, 0.8];      // lumps of ice
+  switch (env.id.split('-')[0]) {
+    case 'moon': return [0.13, 0.12, 0.11];
+    case 'mars': return [0.22, 0.12, 0.07];
+    case 'titan': return [0.19, 0.16, 0.12];
+    default: return STONE.albedo;
+  }
+}
 /** The fine dust of a ground (all chosen within what is known): a road's silt of 10 µm of quartz, pale; snow's crystals
- *  of 100 µm of ice; the Moon's regolith at 3100 kg/m³ (its grains' density, Lunar Sourcebook); the dust of Mars, 3 µm
- *  (its airborne dust is about that), and its frost of carbon dioxide (1560 kg/m³); Titan's organic sand at 1200 kg/m³;
+ *  of 100 µm of ice; the Moon's regolith at 3100 kg/m³ (its grains' density, Lunar Sourcebook); the dust of Mars, 10 µm
+ *  (what hangs in its sky is about 3 µm across, but wheels raise it in clumps; at 3 µm, six times AP-42's mass hid the
+ *  car from the camera behind it), and its frost of carbon dioxide (1560 kg/m³); Titan's organic sand at 1200 kg/m³;
  *  a dome's basalt dust. */
 export function dustOf(st: Stage, env: Environment): Grain {
   const snow = st.def.surface === 'snow' || !!st.land.looseSnow;
@@ -71,9 +91,9 @@ export function dustOf(st: Stage, env: Environment): Grain {
   if (snow) return world === 'mars' ? { d: 100e-6, rho: 1560, albedo: [0.8, 0.78, 0.76] } : { d: 100e-6, rho: 917, albedo: [0.85, 0.87, 0.9] };
   switch (world) {
     case 'moon': return { d: 10e-6, rho: 3100, albedo: [0.16, 0.15, 0.14] };
-    case 'mars': return { d: 3e-6, rho: 2650, albedo: [0.4, 0.24, 0.13] };
+    case 'mars': return { d: 10e-6, rho: 2650, albedo: [0.4, 0.24, 0.13] };
     case 'titan': return { d: 30e-6, rho: 1200, albedo: [0.2, 0.17, 0.13] };
-    default: return { d: 10e-6, rho: 2650, albedo: [0.42, 0.37, 0.3] };
+    default: return { d: 10e-6, rho: 2650, albedo: [0.52, 0.46, 0.37] };
   }
 }
 
@@ -100,6 +120,11 @@ export function dustPerMetre(speed: number): number {
   return 6.0 * (SILT / 12) * (mph / 30) ** 0.3 * 0.4535924 / 1609.344;
 }
 const SILT = 20;
+/** How many times AP-42's dust a rally car raises. The equation was made behind everyday traffic, whose tyres roll over
+ *  a road; a rally tyre's blocks tear it up, on a road that dries between the cars, and the next car is held back by
+ *  minutes to see through what is left. Chosen so that the trail behind the car hides the road through it: with AP-42
+ *  alone a puff took out 1 to 7% of the light, and nobody saw it (2026-12-22). */
+export const RALLY = 6;
 
 /** In the rain the wheels throw water, not dust, from any road. A tyre's tread meets a film of water `film` m deep over
  *  `tread` m of its width; of what it meets, the share `fine` at `full` m/s and over is thrown as a fine spray that
@@ -142,13 +167,21 @@ const MAX_PUFFS = 3000, MAX_STONES = 400, PUFF_LIFE = 40, STONE_LIFE = 6;
 /** A puff is let go when the light it takes out at its middle is less than this. */
 const FAINT = 0.001;
 
-export interface Dust {
+/** What gl.ts draws of a cloud (dustGeometry): for each puff its middle and size (3σ), its optical depth at its middle
+ *  (−1: a stone), and `more`: the ground's height under it, m, how that rises along x and z, and its turn, a number that
+ *  picks its own piece of the noise. */
+export interface Cloud { draw: Float32Array; tau: Float32Array; more: Float32Array; drawn: number }
+/** The ground's height for a puff that has none under it to fade out toward. */
+export const NO_FLOOR = -1e9;
+
+export interface Dust extends Cloud {
   /** Each puff: position and velocity (six numbers), and its wake (three), its mass, kg, its age, s, its first
-   *  speed, m/s, and its size as it starts, σ, m (PUFF_SIZE, or a fan's duct's: FAN_PUFF_SIZE). */
-  puff: Float32Array; wake: Float32Array; mass: Float32Array; age: Float32Array; thrown: Float32Array; start: Float32Array; puffs: number;
-  stone: Float32Array; stoneAge: Float32Array; stones: number;
-  /** For the picture: each puff's middle and size (3σ), and its optical depth at its middle; the same for each stone. */
-  draw: Float32Array; tau: Float32Array; drawn: number;
+   *  speed, m/s, and its size as it starts, σ, m (PUFF_SIZE, or a fan's duct's: FAN_PUFF_SIZE). `ground`: the ground
+   *  under it, its height, m, how it rises along x and z (as the car stood on it), and the puff's turn (Cloud.more). */
+  puff: Float32Array; wake: Float32Array; mass: Float32Array; age: Float32Array; thrown: Float32Array; start: Float32Array; ground: Float32Array; puffs: number;
+  /** Each stone: position and velocity, its age, and its turn, from 0 to 16, which its size goes by too. */
+  stone: Float32Array; stoneAge: Float32Array; stoneTurn: Float32Array; stones: number;
+  steps: number;
   /** What each wheel has raised since its last puff, kg, and how far its tread has moved, m. */
   raised: Float64Array; moved: Float64Array;
   /** What a fan car's fans have drawn in since their last puff, kg, the time since it, s, and the duct the next puff
@@ -161,9 +194,9 @@ export interface Dust {
 
 export function createDust(seed = 1): Dust {
   return {
-    puff: new Float32Array(MAX_PUFFS * 6), wake: new Float32Array(MAX_PUFFS * 3), mass: new Float32Array(MAX_PUFFS), age: new Float32Array(MAX_PUFFS), thrown: new Float32Array(MAX_PUFFS), start: new Float32Array(MAX_PUFFS), puffs: 0,
-    stone: new Float32Array(MAX_STONES * 6), stoneAge: new Float32Array(MAX_STONES), stones: 0,
-    draw: new Float32Array((MAX_PUFFS + MAX_STONES) * 4), tau: new Float32Array(MAX_PUFFS + MAX_STONES), drawn: 0,
+    puff: new Float32Array(MAX_PUFFS * 6), wake: new Float32Array(MAX_PUFFS * 3), mass: new Float32Array(MAX_PUFFS), age: new Float32Array(MAX_PUFFS), thrown: new Float32Array(MAX_PUFFS), start: new Float32Array(MAX_PUFFS), ground: new Float32Array(MAX_PUFFS * 4), puffs: 0,
+    stone: new Float32Array(MAX_STONES * 6), stoneAge: new Float32Array(MAX_STONES), stoneTurn: new Float32Array(MAX_STONES), stones: 0, steps: 0,
+    draw: new Float32Array((MAX_PUFFS + MAX_STONES) * 4), tau: new Float32Array(MAX_PUFFS + MAX_STONES), more: new Float32Array((MAX_PUFFS + MAX_STONES) * 4), drawn: 0,
     raised: new Float64Array(4), moved: new Float64Array(4), fanRaised: 0, fanWait: 0, fanNext: 0, fume: 0, fumeWait: 0, next: rng(seed),
   };
 }
@@ -176,6 +209,24 @@ export function puffSize(a: DustAir, age: number, thrown: number, start = PUFF_S
 /** The optical depth through a puff's middle: 3 m / (ρ d 2π σ²). */
 export const puffDepth = (g: Grain, mass: number, sigma: number): number => 3 * mass / (g.rho * g.d * 2 * Math.PI * sigma * sigma);
 
+/** Whether a ground is loose, so that the wheels raise dust and sand from it. */
+export const isLoose = (zone: GroundZone): boolean => zone.kind === 'gravel' || zone.kind === 'snow' || zone.kind === 'deepsnow' || !!zone.soil;
+/** How a wheel's tread moves over the ground, m/s, into `out`, and how fast: back under a wheel that spins, on ahead
+ *  under one that locks, and to the side of one that slides (the slips as physics.ts gives them; a rear wheel's bent
+ *  arm is left out). */
+export function treadSlide(car: Seen, w: SeenWheel, out: Vec3): number {
+  const grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0], vden = Math.max(Math.abs(car.speedF), 2.5);
+  const along = -vden * w.slipX * grip.kp, side = vden * w.slipY * grip.tanAp, a = w.front ? car.steerAngle : 0, ca = Math.cos(a), sa = Math.sin(a), F = car.fwd, R = car.right;
+  for (let c = 0; c < 3; c++) out[c] = (F[c]! * ca + R[c]! * sa) * along + (R[c]! * ca - F[c]! * sa) * side;
+  return Math.hypot(along, side);
+}
+/** Gives the puff `k` the ground as the car stands on it (its height is looked up as the puff is first moved) and a
+ *  turn of its own. */
+function lay(d: Dust, k: number, car: Seen): void {
+  const U = car.up, level = U[1] > 0.5;      // (a car on its side says nothing of the ground)
+  d.ground[k * 4] = NO_FLOOR; d.ground[k * 4 + 1] = level ? -U[0] / U[1] : 0; d.ground[k * 4 + 2] = level ? -U[2] / U[1] : 0; d.ground[k * 4 + 3] = d.next() * 16;
+}
+
 const _g = {} as Ground;
 /** What the wheels raise in dt, in contact: dry, dust from loose ground (gravel, snow, a soil); in the rain, spray
  *  from any ground (sprayOf is then the grain), and no stones. */
@@ -184,11 +235,10 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
   const v = car.speed, vden = Math.max(Math.abs(car.speedF), 2.5), V = car.vel, U = car.up;
   car.wheel.forEach((w, i) => {
     const zone = car.ground[w.zone] ?? car.ground[0];
-    const loose = zone.kind === 'gravel' || zone.kind === 'snow' || zone.kind === 'deepsnow' || !!zone.soil;
-    if (!w.contact || !(loose || wet)) { d.raised[i] = 0; d.moved[i] = 0; return; }
+    if (!w.contact || !(isLoose(zone) || wet)) { d.raised[i] = 0; d.moved[i] = 0; return; }
     const grip = car.tyre.grip[w.zone] ?? car.tyre.grip[0];
     const slide = vden * Math.hypot(w.slipX * grip.kp, w.slipY * grip.tanAp), tread = (v + slide) * dt;
-    d.raised[i]! += (wet ? sprayPerMetre(v) : dustPerMetre(v) / 4) * tread; d.moved[i]! += tread;
+    d.raised[i]! += (wet ? sprayPerMetre(v) : RALLY * dustPerMetre(v) / 4) * tread; d.moved[i]! += tread;
     const r = d.next;
     if (d.moved[i]! >= PUFF_EVERY && d.puffs < MAX_PUFFS) {
       // thrown up and after the car: a share of its speed, up, and spread (chosen)
@@ -196,7 +246,7 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
       d.puff[o] = w.cpx + U[0] * 0.15; d.puff[o + 1] = w.cpy + U[1] * 0.15; d.puff[o + 2] = w.cpz + U[2] * 0.15;
       for (let c = 0; c < 3; c++) d.puff[o + 3 + c] = V[c]! * along + U[c]! * lift * (0.6 + 0.8 * r()) + (r() - 0.5) * 0.3 * v;
       d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
-      d.mass[k] = d.raised[i]!; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = PUFF_SIZE;
+      d.mass[k] = d.raised[i]!; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = PUFF_SIZE; lay(d, k, car);
       d.raised[i] = 0; d.moved[i] = 0;
     }
     // stones, from a tread that slides on dry loose ground: four a second for each m/s it slides (chosen)
@@ -205,7 +255,7 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
       const k = d.stones++, o = k * 6;
       d.stone[o] = w.cpx; d.stone[o + 1] = w.cpy + 0.05; d.stone[o + 2] = w.cpz;
       for (let c = 0; c < 3; c++) d.stone[o + 3 + c] = V[c]! * 0.3 + U[c]! * (1 + 4 * r()) + (r() - 0.5) * 0.6 * slide;
-      d.stoneAge[k] = 0;
+      d.stoneAge[k] = 0; d.stoneTurn[k] = r() * 16;
     }
   });
 }
@@ -213,7 +263,7 @@ export function raiseDust(d: Dust, car: Seen, wet: boolean, dt: number): void {
 /** A fan car's fans (sim/vehicle.ts: fanFlow): the air they draw in under the skirts, through the gap at √(2 Δp / ρ),
  *  some 100 m/s on Earth, takes the fine dust of loose ground with it, and they blow it out of their ducts behind:
  *  FAN_DUST kg of it in each kg of air (chosen, as a guess: 12 g/m³ in Earth's air; the gap's jet could carry far more,
- *  and nothing was found to measure it by; at full speed the ducts raise as much as the wheels do rolling at 35 km/h),
+ *  and nothing was found to measure it by; at full speed the ducts raise as much as AP-42 gives a car at 35 km/h, before RALLY),
  *  from the share of the wheels that stand on loose ground; in the rain, spray from any ground, at the same share
  *  (chosen). Only while new
  *  ground comes under the skirts: standing, they soon sweep the ground under them clean, so it goes as the car's speed
@@ -232,7 +282,7 @@ export function raiseFanDust(d: Dust, car: Seen, a: DustAir, wet: boolean, dt: n
   let on = 0;
   for (const w of car.wheel) {
     const zone = car.ground[w.zone] ?? car.ground[0];
-    if (w.contact && (wet || zone.kind === 'gravel' || zone.kind === 'snow' || zone.kind === 'deepsnow' || !!zone.soil)) on++;
+    if (w.contact && (wet || isLoose(zone))) on++;
   }
   const flow = fanFlow(fan, a.density, car.fanSpin);
   d.fanRaised += FAN_DUST * flow * on / 4 * Math.min(1, car.speed / FAN_SWEEP) * dt;
@@ -249,15 +299,19 @@ export function raiseFanDust(d: Dust, car: Seen, a: DustAir, wet: boolean, dt: n
     d.puff[o + 3 + c] = V[c]! - F[c]! * jet * (0.8 + 0.4 * r()) + (r() - 0.5) * 0.5 * jet;
   }
   d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
-  d.mass[k] = d.fanRaised; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = FAN_PUFF_SIZE;
+  d.mass[k] = d.fanRaised; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = FAN_PUFF_SIZE; lay(d, k, car);
   d.fanRaised = 0; d.fanNext = (d.fanNext + 1) % FANS.length;
 }
 
+/** How many steps go between two looks at the ground under a puff (they take turns), and how fast its noise drifts, of a
+ *  tile of the noise a second (chosen). */
+const LOOK_EVERY = 16, CHURN = 0.04;
 /** Moves the dust and the stones on by dt, lets go of what has faded or landed, and fills `draw` and `tau`. `fade`, s:
  *  a puff's grains go, as steam's droplets evaporate, by e every so many seconds (none if not given). */
 export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number, fade = Infinity): void {
   const u: Vec3 = [0, 0, 0];
   let n = 0;
+  d.steps++;
   for (let k = 0; k < d.puffs; k++) {
     const age = d.age[k]! + dt, o = k * 6;
     if (a.density > 0) {
@@ -267,17 +321,20 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
     if (dt > 0) moveGrain(d.puff, o, grain, a, u, dt);
     if (fade < Infinity && dt > 0) d.mass[k] = d.mass[k]! * Math.exp(-dt / fade);
     const sigma = puffSize(a, age, d.thrown[k]!, d.start[k]!), tau = puffDepth(grain, d.mass[k]!, sigma);
+    if (d.ground[k * 4] === Math.fround(NO_FLOOR) || (k + d.steps) % LOOK_EVERY === 0) d.ground[k * 4] = groundAt(st, d.puff[o]!, d.puff[o + 2]!, -1, _g).h;
     const landed = !(a.density > 0) && d.puff[o + 4]! < 0 && d.puff[o + 1]! < groundAt(st, d.puff[o]!, d.puff[o + 2]!, -1, _g).h;
     if (age > PUFF_LIFE || tau < FAINT || landed) {
       // let it go: the last puff takes its place
       const l = --d.puffs;
       d.puff.copyWithin(o, l * 6, l * 6 + 6); d.wake.copyWithin(k * 3, l * 3, l * 3 + 3);
-      d.mass[k] = d.mass[l]!; d.age[k] = d.age[l]!; d.thrown[k] = d.thrown[l]!; d.start[k] = d.start[l]!;
+      d.mass[k] = d.mass[l]!; d.age[k] = d.age[l]!; d.thrown[k] = d.thrown[l]!; d.start[k] = d.start[l]!; d.ground.copyWithin(k * 4, l * 4, l * 4 + 4);
       k--;
       continue;
     }
     d.age[k] = age;
-    d.draw[n * 4] = d.puff[o]!; d.draw[n * 4 + 1] = d.puff[o + 1]!; d.draw[n * 4 + 2] = d.puff[o + 2]!; d.draw[n * 4 + 3] = 3 * sigma; d.tau[n] = tau; n++;
+    d.draw[n * 4] = d.puff[o]!; d.draw[n * 4 + 1] = d.puff[o + 1]!; d.draw[n * 4 + 2] = d.puff[o + 2]!; d.draw[n * 4 + 3] = 3 * sigma; d.tau[n] = tau;
+    // (the noise in it drifts as it ages, so that it churns)
+    d.more[n * 4] = d.ground[k * 4]!; d.more[n * 4 + 1] = d.ground[k * 4 + 1]!; d.more[n * 4 + 2] = d.ground[k * 4 + 2]!; d.more[n * 4 + 3] = d.ground[k * 4 + 3]! + CHURN * age; n++;
   }
   const still: Vec3 = [0, 0, 0];
   for (let k = 0; k < d.stones; k++) {
@@ -285,15 +342,69 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
     if (dt > 0) moveGrain(d.stone, o, STONE, a, still, dt);
     if (age > STONE_LIFE || (d.stone[o + 4]! < 0 && d.stone[o + 1]! < groundAt(st, d.stone[o]!, d.stone[o + 2]!, -1, _g).h)) {
       const l = --d.stones;
-      d.stone.copyWithin(o, l * 6, l * 6 + 6); d.stoneAge[k] = d.stoneAge[l]!;
+      d.stone.copyWithin(o, l * 6, l * 6 + 6); d.stoneAge[k] = d.stoneAge[l]!; d.stoneTurn[k] = d.stoneTurn[l]!;
       k--;
       continue;
     }
     d.stoneAge[k] = age;
-    d.draw[n * 4] = d.stone[o]!; d.draw[n * 4 + 1] = d.stone[o + 1]!; d.draw[n * 4 + 2] = d.stone[o + 2]!; d.draw[n * 4 + 3] = 0.03; d.tau[n] = -1; n++;
+    d.draw[n * 4] = d.stone[o]!; d.draw[n * 4 + 1] = d.stone[o + 1]!; d.draw[n * 4 + 2] = d.stone[o + 2]!; d.draw[n * 4 + 3] = STONE_SEEN[0] + (STONE_SEEN[1] - STONE_SEEN[0]) * (d.stoneTurn[k]! % 1); d.tau[n] = -1;
+    d.more[n * 4] = NO_FLOOR; d.more[n * 4 + 1] = 0; d.more[n * 4 + 2] = 0; d.more[n * 4 + 3] = d.stoneTurn[k]!; n++;
   }
   d.drawn = n;
 }
+
+// ---- the light in the dust, and the dust round the eye ----
+
+/** Dust scatters light on ahead more than back: the asymmetry of Henyey and Greenstein's phase function for it (chosen,
+ *  near the 0.67 of Mars's airborne dust, light.ts). */
+export const DUST_G = 0.6;
+/** What a cloud sends back of the sun's light, as a share of what level ground square on to the sun would: a cloud has
+ *  sides, so it does not go with the sun's height (chosen; until 2026-12-22 half, times the sine of its height, which
+ *  made the dust as dark as the road behind it). */
+export const SUN_ON_CLOUD = 0.6;
+/** Of that, what a puff in the shade still has, from the lit dust about it; and how much lighter the side of a puff
+ *  toward the sun is than its middle (both chosen: with none, sand in the shade of a tree was black smoke). */
+export const SHADE_KEEPS = 0.5, PUFF_ROUND = 0.4;
+/** Over how many metres a puff fades out toward the car's body, which else cuts its flat square along a line (chosen). */
+export const CAR_SOFT = 0.5;
+/** The share of the light that a grain scatters into a steradian, at the cosine of the angle it is turned by (Henyey
+ *  and Greenstein 1941): 1 over the whole sphere. */
+export const dustPhase = (cos: number, g = DUST_G): number => (1 - g * g) / (4 * Math.PI * (1 + g * g - 2 * g * cos) ** 1.5);
+/** How bright the sun makes thin dust, over what it would were it to scatter alike to every side, in the picture's units
+ *  (a radiance L is drawn as π L: brdf.ts), at the cosine of the angle between the look and the way to the sun: bright
+ *  toward the sun, nothing more away from it. The shader adds it to the light of a thick cloud, by the share of the
+ *  light that gets through the puff (gl.ts: DUST_FS), and works it out again. */
+export const dustGlow = (cos: number): number => Math.max(0, Math.PI * dustPhase(cos) - 0.25);
+
+/** A puff's square is not drawn from within it: it fades out as the eye comes from NEAR_WHOLE to NEAR_GONE of its σ
+ *  from its middle, and what it no longer shows is the haze round the eye (dustAround). Chosen. */
+export const NEAR_WHOLE = 2.5, NEAR_GONE = 1.2;
+export const squareShare = (dist: number, sigma: number): number => smooth(NEAR_GONE * sigma, NEAR_WHOLE * sigma, dist);
+/** The error function, by Abramowitz and Stegun's 7.1.26 (to 1.5e-7; the constants from memory, held by a test). */
+export function erf(x: number): number {
+  const z = Math.abs(x), t = 1 / (1 + 0.3275911 * z);
+  const y = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
+  return x < 0 ? -y : y;
+}
+/** The optical depth of a puff along a look from a place in or by it: `tau` through its middle, σ wide, its middle
+ *  `dist` m from the eye and `along` m along the look. Of the Gaussian ball, what lies ahead of the eye. */
+export const columnFrom = (tau: number, sigma: number, along: number, dist: number): number =>
+  tau * Math.exp(-Math.max(0, dist * dist - along * along) / (2 * sigma * sigma)) * 0.5 * (1 + erf(along / (Math.SQRT2 * sigma)));
+/** Adds to `out`, for each of the looks in `looks` (unit vectors, three numbers each), the optical depth of the puffs of
+ *  a cloud that the eye is in, as far as their squares are not drawn (squareShare). */
+export function dustAround(c: Cloud, eye: readonly [number, number, number], looks: Float32Array, out: Float32Array): void {
+  for (let k = 0; k < c.drawn; k++) {
+    if (c.tau[k]! < 0) continue;
+    const x = c.draw[k * 4]! - eye[0], y = c.draw[k * 4 + 1]! - eye[1], z = c.draw[k * 4 + 2]! - eye[2], sigma = c.draw[k * 4 + 3]! / 3, d2 = x * x + y * y + z * z;
+    if (d2 >= NEAR_WHOLE * NEAR_WHOLE * sigma * sigma) continue;
+    const dist = Math.sqrt(d2), share = 1 - squareShare(dist, sigma);
+    for (let i = 0; i < out.length; i++) out[i] = out[i]! + share * columnFrom(c.tau[k]!, sigma, x * looks[i * 3]! + y * looks[i * 3 + 1]! + z * looks[i * 3 + 2]!, dist);
+  }
+}
+/** The most light that the haze round the eye takes out, so that the road can always be seen (chosen: a driver in a
+ *  real cloud of dust sees less), and what it takes at an optical depth: as 1 − e^(−τ) while it is thin. */
+export const AROUND_MOST = 0.4;
+export const aroundTakes = (tau: number): number => AROUND_MOST * (1 - Math.exp(-tau / AROUND_MOST));
 
 // ---- steam and smoke from a hurt engine ----
 // What a car shows of a holed radiator (physics.ts: Parts.radiator), for the picture only, as the dust is: a
@@ -340,7 +451,7 @@ export function raiseFumes(d: Dust, car: Seen, rate: number, back: number, a: Du
     d.puff[o + 3 + c] = V[c]! * (0.6 + 0.2 * r()) + U[c]! * (0.6 + 0.6 * r()) + (r() - 0.5) * 0.4;
   }
   d.wake[k * 3] = V[0]; d.wake[k * 3 + 1] = V[1]; d.wake[k * 3 + 2] = V[2];
-  d.mass[k] = d.fume; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = FUME_SIZE;
+  d.mass[k] = d.fume; d.age[k] = 0; d.thrown[k] = Math.hypot(d.puff[o + 3]!, d.puff[o + 4]!, d.puff[o + 5]!); d.start[k] = FUME_SIZE; lay(d, k, car);
   d.fume = 0;
 }
 

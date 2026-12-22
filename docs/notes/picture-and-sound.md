@@ -222,13 +222,13 @@ cloud (0.3 of the car's speed over 0.6 s, 0.8 m/s up over 1.5 s, 0.3 m²/s: all 
 for each 2 m that a wheel's tread moves, each a Gaussian of grains of one size, 0.6 m at first, whose optical depth
 through its middle is 3 m / (ρ d 2π σ²); in vacuum a puff spreads by its grains' own speeds and lands as stones do.
 The grains (chosen within what is known): a road's silt of 10 µm of quartz, pale; snow's crystals of 100 µm of ice;
-the Moon's regolith at 3100 kg/m³; Mars's dust of 3 µm (about its airborne dust) and its frost of carbon dioxide;
+the Moon's regolith at 3100 kg/m³; Mars's dust of 3 µm (about its airborne dust; 10 µm since 2026-12-22) and its frost of carbon dioxide;
 Titan's organic sand at 1200 kg/m³; a dome's basalt dust; stones of 4 mm from a tread that slides. The gases'
 viscosities are those of `src/audio/air.ts` (the layers keep them apart). What it does, in Node (`node` with
 `raiseDust` and `stepDust` behind the autopilot on north-cut): on Earth a cloud that rises up to 7 m and that a puff
 by the wheel takes 0.2 to 0.45 of the light through, hanging for up to 40 s (`PUFF_LIFE`) as it spreads; on the Moon
 puffs that fly up and land; on Mars, where Cunningham's correction makes its 3 µm dust fall four and a half times as
-fast as Stokes alone would, and on Titan, dust that hangs. What is seen: from the chase camera on Earth hardly any of
+fast as Stokes alone would, and on Titan, dust that hangs. What was seen until 2026-12-22 (since then see Dust that is seen, below): from the chase camera on Earth hardly any of
 it. The camera rides in the trail, 5 m behind the car, and sees only the last few metres of it; a puff around the eye
 is not drawn (its quad is behind the eye), and the haze that the eye sits in is not in the picture. A whole trail,
 seen from the side, has not been seen. 3000 puffs and 400 stones take 0.7 ms a frame in Node (`groundAt` with no hint
@@ -280,6 +280,52 @@ test failed. Seen in headless Chrome on north-cut on Earth behind the autopilot 
 nothing of it, as of the wheels' dust (the camera looks down at the road, which the dust is the colour of); looking
 back at the car from in front, the trail down the road behind it a little thicker than the electric car's, beside it
 in the same place. Not seen: slower driving, where the ducts would show more, the rain, Titan.
+
+### Dust that is seen (2026-12-22)
+
+The user asked how the dust and the wind could be better, and to start with the visible dust. Looked at first, in
+headless Chrome behind the autopilot: on Earth at 80 km/h no dust from the chase camera and a faint haze far down the
+road looking back; on Mars one stone, a flat grey disc of 6 cm; on the Moon some specks. Two causes, measured in Node:
+a puff took out 1 to 7% of the light, and the sun lit a cloud with half its light times the sine of its height, so the
+dust was as bright as the road behind it. The picture only: nothing in sim or game changed.
+
+- How much: `RALLY` 6 times AP-42's mass (chosen: the equation was made behind everyday traffic, whose tyres roll over
+  a road that a rally tyre's blocks tear up; no measurement of a rally car's dust was looked for). The fans' dust and
+  the spray are as they were. Mars's dust is of 10 µm where it was of 3, the size of what hangs in its sky: with 3 and
+  `RALLY` the car could hardly be seen from the camera behind it. Earth's dust is paler.
+- Sand (`src/render/sand.ts`), which lies between the dust and the stones: a tread that slides a metre takes along a
+  layer 0.6 mm deep and 0.2 m wide of loose sand, one that rolls a tenth of that, and throws it the way the tread moves
+  over the ground (`treadSlide`: back under a wheel that spins, ahead under one that locks, aside in a slide), and up.
+  A parcel every 0.4 m of the tread's way, of grains of one size between the least and the most of the ground's
+  (`sandOf`), moved as every grain: on Earth the fine ones stop within a metre and the coarse ones fly on, on the Moon
+  all fly one parabola. None in the rain. At most 1200 parcels, apart from the dust's 3000. All chosen.
+- A puff (`DUST_VS` and `DUST_FS` in `gl.ts`): torn by the clouds' noise, which drifts as it ages; faded out toward the
+  ground under it (`Dust.ground`: its height, looked up again every 16 steps, and the slope the car stood on) and
+  toward the car's box (`CAR_SOFT`; its square cut the car's side along a line); lit by 0.6 of the sun whatever its
+  height (`SUN_ON_CLOUD`), by half of that in the shade (`SHADE_KEEPS`; the sun's map at five places in it: with none,
+  sand in the shade of a tree was black smoke), brighter on its side toward the sun; and it scatters on ahead (Henyey
+  and Greenstein with g 0.6, `dustGlow`), so that it glows against a low sun. The numbers are chosen.
+- Dust round the eye: a puff's square fades out as the eye comes into it, and what it no longer shows is a haze over the
+  picture, the puff's dust ahead of the eye along 20 looks (`dustAround`, `columnFrom`), on one sheet that lies past
+  the cabin from the seat. It takes 0.4 of the light at most (`AROUND_MOST`, chosen), so that the road is always seen.
+- Stones: 0.8 to 2.6 cm across, with corners, in their world's colour (`stoneColour`), and thinner where they are
+  smaller than a pixel. They fly as before.
+- `test/dust.test.ts` and `test/sand.test.ts` hold the mass to AP-42 written out again, the tread's way to the rim's
+  speed less the car's, the sand's mass to its layer at 24, 60 and 144 frames a second, the parabola and its time, the
+  phase function's whole and its mean cosine, the haze to the Gaussian summed along the look, and that the haze and the
+  square together are one puff. With each of eight errors put in (the slide's signs, the roll as a slide, the mass lost,
+  the haze doubled, the scattering turned back, `RALLY` left out, the ground looked up once), a test failed.
+- What it costs, with `?bench=15` in headless Chrome at 1280×720 on an Intel UHD 620: 27.3 ms a frame, against 26.6 and
+  26.2 in two runs before the change. A puff whose middle is behind the eye is let go before its light is worked out;
+  without that it was 28.7. In Node at 60 frames a second, 94 s of NORTH CUT: 0.6 ms a frame for the four-wheel-drive
+  car and 1.0 for the fan car, dust and sand together; at most 1694 and 2671 puffs, so the 3000 are never all taken.
+- Seen in headless Chrome at 960×540, behind the autopilot from 1.2 km into NORTH CUT: Earth from the chase camera, from
+  the side, from the seat, looking back into a low sun, at night and in the rain, and with the fan car; FROST LINE; Mars
+  and Titan from the chase camera and the side; the Moon by day and against a low sun, where the arcs stand lit over the
+  horizon; LHS 1140 b; and a stop in the car's own cloud on Earth. Not seen: a replay from beside the road, the domes,
+  the portals, a phone, a slide driven by hand.
+- Not done: the wind, which would carry the dust (the air stands still but for the wake); the puffs are not sorted from
+  back to front; no lamp's beam is seen in the dust as a cone; the ghost raises none.
 
 ### Wet ground
 

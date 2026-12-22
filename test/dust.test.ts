@@ -7,13 +7,14 @@ import { createRace, raceStep } from '../src/game/race.ts';
 import { STEP } from '../src/game/stepper.ts';
 import { EARTH, MARS, MOON, TITAN, inConditions, type Environment } from '../src/sim/environment.ts';
 import type { Car } from '../src/sim/physics.ts';
-import { GROUND, STAGES, type GroundZone } from '../src/sim/stage.ts';
+import { GROUND, STAGES, groundAt, type Ground, type GroundZone } from '../src/sim/stage.ts';
+import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC, FAN, FAN_CAR, RALLY_CAR, fanFlow, fanJet, fanPress, fanSpinOf, setUpFor, type Vehicle } from '../src/sim/vehicle.ts';
 import { FANS } from '../src/render/car-body.ts';
 import { CG } from '../src/render/models.ts';
 import { generateStage } from '../src/sim/world.ts';
 import {
-  EDDY, FAN_DUST, FAN_PUFF, FAN_PUFF_SIZE, FAN_SWEEP, PUFF_SIZE, STONE, createDust, cunningham, dragTime, dustAir, dustOf, dustPerMetre, moveGrain, puffDepth, puffSize, raiseDust, raiseFanDust, settlingSpeed, SPRAY, sprayOf, sprayPerMetre, type Dust, type Grain,
+  AROUND_MOST, DUST_G, EDDY, FAN_DUST, FAN_PUFF, FAN_PUFF_SIZE, FAN_SWEEP, NEAR_WHOLE, PUFF_SIZE, RALLY, STONE, STONE_SEEN, aroundTakes, columnFrom, createDust, dustAround, dustGlow, dustPhase, erf, squareShare, stepDust, stoneColour, treadSlide, cunningham, dragTime, dustAir, dustOf, dustPerMetre, moveGrain, puffDepth, puffSize, raiseDust, raiseFanDust, settlingSpeed, SPRAY, sprayOf, sprayPerMetre, type Dust, type Grain,
 } from '../src/render/dust.ts';
 import { autopilot } from './support.ts';
 import { launch, makePad, padCar, step } from './pad.ts';
@@ -176,4 +177,67 @@ test('a fan car\'s fans blow out of their ducts the dust their air draws in unde
     for (let i = 0; i < 100; i++) fall = env.gravity * (1 - a.density / STONE.rho) * dragTime(STONE, a, fall);
     assert.ok(fall > 4 * fanJet(f, spin), `${env.id}: grit falls at ${fall.toFixed(1)} m/s, the jet ${fanJet(f, spin).toFixed(2)}`);
   }
+});
+
+test('a rally car raises RALLY times AP-42\'s dust, by the way its treads move over the ground', () => {
+  const c = padCar(makePad('gravel'), RALLY_CAR, EARTH), d = createDust(), gravel = GROUND.gravel[0], dt = 1 / 60, t: Vec3 = [0, 0, 0];
+  c.hold = false; step(c, { steer: 0, throttle: 0, brake: 0, analog: true }, { aids: true, auto: true }, 1 / 240); launch(c, 20);
+  c.ground = [gravel, gravel, gravel];
+  let way = 0;
+  for (const w of c.wheel) way += c.speed + treadSlide(c, w, t);
+  for (let i = 0; i < 60; i++) raiseDust(d, c, false, dt);
+  let mass = d.raised.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < d.puffs; k++) mass += d.mass[k]!;
+  within(mass, RALLY * 6.0 * 20 / 12 * (20 / 0.44704 / 30) ** 0.3 * 0.4535924 / 1609.344 / 4 * way, 1e-4, 'in a second');
+});
+
+test('each puff knows the height of the ground under it, and each stone is a small one in its world\'s colour', () => {
+  const st = generateStage(STAGES[0]!), race = createRace(st, RALLY_CAR, EARTH, { aids: true, auto: true }), drive = autopilot(0.9), d = createDust(), a = dustAir(EARTH), g = dustOf(st, EARTH), under = {} as Ground;
+  let stones = 0;
+  for (let t = 0; t < 12 / STEP; t++) {
+    raceStep(race, race.phase === 'run' ? drive(race) : { steer: 0, throttle: 0, brake: 0, analog: false }, STEP); race.events.length = 0;
+    raiseDust(d, race.car, false, STEP); stepDust(d, st, g, a, STEP);
+    for (let k = 0; k < d.drawn; k++) if (d.tau[k]! < 0) { stones++; assert.ok(d.draw[k * 4 + 3]! >= STONE_SEEN[0] - 1e-6 && d.draw[k * 4 + 3]! <= STONE_SEEN[1] + 1e-6, 'its size'); }
+  }
+  assert.ok(d.puffs > 50 && stones > 50, `${d.puffs} puffs, ${stones} stones drawn`);
+  // (a puff's ground is looked up every sixteenth step, and it hardly moves in that time)
+  for (let k = 0; k < d.puffs; k++) {
+    const h = groundAt(st, d.draw[k * 4]!, d.draw[k * 4 + 2]!, -1, under).h;
+    assert.ok(Math.abs(d.more[k * 4]! - h) < 0.25, `puff ${k}: ${d.more[k * 4]}, the ground ${h}`);
+  }
+  const [r, , b] = stoneColour(generateStage(STAGES[0]!, MARS.land), MARS);
+  assert.ok(r > 2 * b, 'Mars\'s stones are red-brown, not grey');
+  assert.equal(stoneColour(st, EARTH), STONE.albedo);
+});
+
+test('the dust scatters all of the light it takes, more on ahead than back, by Henyey and Greenstein; so it glows toward the sun alone', () => {
+  let all = 0, mean = 0;
+  const n = 20000;
+  for (let i = 0; i < n; i++) { const cos = -1 + 2 * (i + 0.5) / n, p = dustPhase(cos) * 2 * Math.PI * 2 / n; all += p; mean += p * cos; }
+  close(all, 1, 1e-6, 'over the sphere'); close(mean, DUST_G, 1e-6, 'its mean cosine is g');
+  close(dustPhase(0.3, 0), 1 / (4 * Math.PI), 1e-12, 'with g 0 alike to every side');
+  // (1 − g²) / (4 (1 − g)³) − 1/4 straight at the sun
+  close(dustGlow(1), (1 - DUST_G ** 2) / (4 * (1 - DUST_G) ** 3) - 0.25, 1e-12, 'toward the sun');
+  assert.equal(dustGlow(-1), 0); assert.equal(dustGlow(0), 0);
+});
+
+test('the haze round an eye in a puff is the puff\'s dust ahead of the eye, and with its square there is always one whole of it', () => {
+  close(erf(0.5), 0.5204998778, 1e-6, 'erf(0.5)'); close(erf(1), 0.8427007929, 1e-6, 'erf(1)'); close(erf(-1), -0.8427007929, 1e-6, 'erf(−1)');
+  // a Gaussian ball at c, σ wide, summed along a look from an eye at the origin
+  const tau = 0.7, sigma = 1.3, c = [0.6, -0.4, 0.9], dist = Math.hypot(...c);
+  for (const look of [[0, 0, 1], [0, 0, -1], [0.6, 0.8, 0], [-0.48, 0.6, 0.64]]) {
+    let sum = 0;
+    const ds = 0.002;
+    for (let s = ds / 2; s < 15; s += ds) sum += Math.exp(-((look[0]! * s - c[0]!) ** 2 + (look[1]! * s - c[1]!) ** 2 + (look[2]! * s - c[2]!) ** 2) / (2 * sigma * sigma)) * ds;
+    const along = look[0]! * c[0]! + look[1]! * c[1]! + look[2]! * c[2]!;
+    close(columnFrom(tau, sigma, along, dist), tau * sum / (sigma * Math.sqrt(2 * Math.PI)), 1e-5, `along ${look}`);
+  }
+  const cloud = (at: number[], depth: number) => ({ draw: new Float32Array([...at, 3 * sigma]), tau: new Float32Array([depth]), more: new Float32Array(4), drawn: 1 });
+  const haze = (at: number[], depth = tau): number => { const out = new Float32Array(1); dustAround(cloud(at, depth), [0, 0, 0], new Float32Array([0, 0, 1]), out); return out[0]!; };
+  close(haze([0, 0, 0]), tau / 2, 1e-5, 'in its middle, half of it');
+  assert.equal(haze([0, 0, NEAR_WHOLE * sigma + 0.01]), 0, 'none from one that is drawn whole');
+  assert.equal(haze([0, 0, 0], -1), 0, 'none from a stone');
+  for (const z of [1.8, 2.2, 2.8]) close(haze([0, 0, z]) + squareShare(z, sigma) * columnFrom(tau, sigma, z, z), columnFrom(tau, sigma, z, z), 1e-5, `coming in, at ${z} m`);
+  // it never takes more than AROUND_MOST, and thin as it is what it should
+  close(aroundTakes(0.001), 0.001, 2e-3, 'thin'); assert.ok(aroundTakes(50) <= AROUND_MOST && aroundTakes(50) > 0.99 * AROUND_MOST, 'thick');
 });

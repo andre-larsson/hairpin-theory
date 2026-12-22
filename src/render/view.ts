@@ -1,6 +1,6 @@
 // The picture: a stage, the car and the sky, drawn with three.js in the light of the world (light.ts) in its weather
 // and at its hour, with the sun's shadows from a depth map that follows the eye (shadow-box.ts), the car's lamps at
-// night, the rain (rain.ts), and the dust and stones that the wheels throw (dust.ts). From the seat the cabin's glass
+// night, the rain (rain.ts), and the dust, sand and stones that the wheels throw (dust.ts, sand.ts). From the seat the cabin's glass
 // (glass.ts) is drawn over all of it, last.
 
 import {
@@ -14,9 +14,10 @@ import type { Quat, Vec3 } from '../sim/util.ts';
 import { tyresOf, type TyreMaterial, type Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
-import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, trackGeometry, trackMaterial } from './gl.ts';
+import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, aroundGeometry, aroundMaterial, createCarBox, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, showCloud, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
-import { SMOKE, STEAM, STEAM_FADE, STONE, clearDust, createDust, dustAir, dustOf, raiseDust, raiseFanDust, raiseFumes, smokeRate, sprayOf, steamRate, stepDust, type DustAir, type Grain } from './dust.ts';
+import { SMOKE, STEAM, STEAM_FADE, STONE, clearDust, createDust, dustAir, dustAround, dustOf, raiseDust, raiseFanDust, raiseFumes, smokeRate, sprayOf, steamRate, stepDust, stoneColour, type DustAir, type Grain } from './dust.ts';
+import { clearSand, createSand, sandOf, stepSand, throwSand, type SandKind } from './sand.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
@@ -34,6 +35,15 @@ const SHADOW_SIZE = 2048, SHADOW_HALF = 110, SHADOW_AHEAD = 70, SHADOW_DEPTH = 1
 /** In the cockpit no puff of dust or spray is drawn nearer the eye than this, m (gl.ts: DUST_VS): past the windscreen's
  *  foot, which is 1.0 to 1.4 m from the eye, and the side glass, 0.4 to 0.8 m (glass.ts: PANES). Chosen. */
 const CABIN_DEPTH = 1.5;
+/** The box round a car's hull (sim/vehicle.ts: hull, its points to the right, up and back of its middle), into two
+ *  corners. */
+function boxOf(v: Vehicle, lo: Vector3, hi: Vector3): void {
+  lo.setScalar(Infinity); hi.setScalar(-Infinity);
+  for (const p of v.hull) { lo.set(Math.min(lo.x, p[0]), Math.min(lo.y, p[1]), Math.min(lo.z, p[2])); hi.set(Math.max(hi.x, p[0]), Math.max(hi.y, p[1]), Math.max(hi.z, p[2])); }
+}
+/** How much the noise tears the sand, and how fine (gl.ts: dustMaterial); and the grid of looks over the picture along
+ *  which the haze round the eye is worked out, across and up. Chosen. */
+const SAND_RAG: readonly [number, number] = [6, 0.8], AROUND_GRID: readonly [number, number] = [5, 4];
 /** A portal's picture of the world past it (portal.ts), in pixels: a little over the 480×270 of the menu's pictures,
  *  which it showed until 2026-12-17, as the sheet shows half of its width. Chosen. */
 const PORTAL_PICTURE: [width: number, height: number] = [512, 288];
@@ -122,7 +132,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   renderer.info.autoReset = false;
   const textures = makeTextures();
   const world = createWorld(arrayTexture(textures, Math.min(4, renderer.capabilities.getMaxAnisotropy())));
-  const { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noiseTexture(textures), world.uAdapt);
+  const noise = noiseTexture(textures), { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noise, world.uAdapt);
 
   const scene = new Scene(), camera = new PerspectiveCamera(62, 1, 0.3, FAR), chaser = createChaser();
   const skyMesh = new Mesh(skyGeometry, skyMaterial); skyMesh.frustumCulled = false; skyMesh.renderOrder = -1;
@@ -145,19 +155,52 @@ export function createView(canvas: HTMLCanvasElement): View {
   rainMesh.frustumCulled = false; rainMesh.renderOrder = 2; rainMesh.layers.set(NO_SHADOW_LAYER); rainMesh.visible = false;
   scene.add(rainMesh);
   const eyeWas = new Vector3();
+  const right = new Vector3(), up = new Vector3(), back = new Vector3(), size = new Vector2();
   let lamps = 0;
   // the dust and the stones
-  const dust = createDust(), dustAlbedo = new Vector3(), stoneAlbedo = new Vector3(), dustGeo = dustGeometry(dust.draw, dust.tau);
-  const dustMat = dustMaterial(world, dustAlbedo, stoneAlbedo), dustMesh = new Mesh(dustGeo, dustMat);
+  const carBox = createCarBox(), dust = createDust(), dustAlbedo = new Vector3(), stoneAlbedo = new Vector3(), dustGeo = dustGeometry(dust);
+  const dustMat = dustMaterial(world, carBox, noise, dustAlbedo, stoneAlbedo), dustMesh = new Mesh(dustGeo, dustMat);
   dustMesh.frustumCulled = false; dustMesh.renderOrder = 3; dustMesh.layers.set(NO_SHADOW_LAYER);
   scene.add(dustMesh);
   // steam and smoke from a hurt engine (dust.ts: raiseFumes), each drawn as the dust is, in its own colour
   const fumes = ([STEAM, SMOKE] as const).map((g, i) => {
-    const d = createDust(2 + i), geo = dustGeometry(d.draw, d.tau), mat = dustMaterial(world, new Vector3().fromArray(g.albedo), new Vector3()), mesh = new Mesh(geo, mat);
+    const d = createDust(2 + i), geo = dustGeometry(d), mat = dustMaterial(world, carBox, noise, new Vector3().fromArray(g.albedo), new Vector3()), mesh = new Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.layers.set(NO_SHADOW_LAYER); scene.add(mesh);
     return { d, geo, mat, grain: g };
   });
   const [steam, smoke] = fumes as [typeof fumes[0], typeof fumes[0]];
+  // the sand that the wheels throw (sand.ts), finer torn than the dust
+  const sand = createSand(), sandAlbedo = new Vector3(), sandGeo = dustGeometry(sand), sandMat = dustMaterial(world, carBox, noise, sandAlbedo, new Vector3(), SAND_RAG), sandMesh = new Mesh(sandGeo, sandMat);
+  sandMesh.frustumCulled = false; sandMesh.renderOrder = 3; sandMesh.layers.set(NO_SHADOW_LAYER); scene.add(sandMesh);
+  let sandKind: SandKind | null = null, sheetNew = 0;
+  // the haze round the eye where it is in any of them (dust.ts: dustAround): the looks through a grid over the picture,
+  // the optical depth along each, and the colour, by how much each cloud adds
+  const corners = new Float32Array(AROUND_GRID[0] * AROUND_GRID[1] * 3).map((_, i) => { const n = Math.floor(i / 3), [w, h] = AROUND_GRID; return i % 3 === 0 ? n % w / (w - 1) * 2 - 1 : i % 3 === 1 ? Math.floor(n / w) / (h - 1) * 2 - 1 : 0; });
+  const looksAround = new Float32Array(corners.length), around = new Float32Array(corners.length / 3), aroundAlbedo = new Vector3();
+  const aroundGeo = aroundGeometry(corners, AROUND_GRID[0], around), aroundMat = aroundMaterial(world, aroundAlbedo), aroundMesh = new Mesh(aroundGeo, aroundMat);
+  aroundMesh.frustumCulled = false; aroundMesh.renderOrder = 5; aroundMesh.layers.set(NO_SHADOW_LAYER); aroundMesh.visible = false; scene.add(aroundMesh);
+  const clouds = [{ c: dust, albedo: dustAlbedo }, { c: sand, albedo: sandAlbedo }, ...fumes.map(x => ({ c: x.d, albedo: new Vector3().fromArray(x.grain.albedo) }))];
+  /** Works out the haze round the eye for the camera as it stands, and shows it if there is any. */
+  const hazeRound = (tan: number, near: number): void => {
+    for (let i = 0; i < around.length; i++) {
+      const x = corners[i * 3]! * tan * camera.aspect, y = corners[i * 3 + 1]! * tan, l = Math.hypot(x, y, 1);
+      looksAround[i * 3] = (right.x * x + up.x * y - back.x) / l; looksAround[i * 3 + 1] = (right.y * x + up.y * y - back.y) / l; looksAround[i * 3 + 2] = (right.z * x + up.z * y - back.z) / l;
+    }
+    around.fill(0); aroundAlbedo.set(0, 0, 0);
+    let all = 0;
+    for (const { c, albedo } of clouds) {
+      dustAround(c, [camera.position.x, camera.position.y, camera.position.z], looksAround, around);
+      let sum = 0;
+      for (const t of around) sum += t;
+      aroundAlbedo.addScaledVector(albedo, sum - all); all = sum;
+    }
+    // (empty on a stage's first pictures, so that the graphics card has its shader before it is needed)
+    aroundMesh.visible = all / around.length > 0.002 || sheetNew > 0;
+    if (sheetNew > 0) sheetNew--;
+    if (!aroundMesh.visible) return;
+    if (all > 0) aroundAlbedo.multiplyScalar(1 / all);
+    aroundMat.uniforms.uSheet!.value = near; aroundGeo.getAttribute('depth').needsUpdate = true;
+  };
   // the wheels' marks on the ground
   const tracks = createTracks(), trackGeo = trackGeometry(tracks.pos, tracks.shade), trackMesh = new Mesh(trackGeo, trackMaterial(world));
   trackMesh.frustumCulled = false; trackMesh.renderOrder = 1; trackMesh.layers.set(NO_SHADOW_LAYER);
@@ -167,7 +210,6 @@ export function createView(canvas: HTMLCanvasElement): View {
   // the light's white, for the eye's adaptation, the seconds since the stage was shown and the degree it was set at
   let white: [number, number, number] = [1, 1, 1], adaptSeen = 0, adaptAt = -1;
   let stage: StageView | null = null, car: CarView | null = null, ghost: GhostView | null = null;
-  const right = new Vector3(), up = new Vector3(), back = new Vector3();
   // how the car is drawn on this stage, for another in its place; and the cars replaced since the last picture, which
   // are freed after the next: freed before it, the last car of its shaders would take them along, and the next picture
   // would wait while the graphics card compiled them again
@@ -277,9 +319,9 @@ export function createView(canvas: HTMLCanvasElement): View {
       const conditions = env.conditions;
       // in the rain the wheels throw spray, not dust (dust.ts: SPRAY)
       wet = !st.dome && conditions?.weather === 'rain';
-      shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); clearDust(dust); clearTracks(tracks); for (const f of fumes) clearDust(f.d);
+      shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); sandKind = sandOf(st, env); clearDust(dust); clearSand(sand); sheetNew = 3; clearTracks(tracks); for (const f of fumes) clearDust(f.d);
       chaser.world(env.gravity, env.airDensity);
-      dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(STONE.albedo);
+      dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(stoneColour(st, env)); sandAlbedo.fromArray(sandKind.albedo);
       if (stage) { scene.remove(stage.group); if (!isReady(stage)) stage.dispose(); }
       for (const t of portalPicturesBefore) t.dispose();
       portalPicturesBefore = [];
@@ -312,12 +354,14 @@ export function createView(canvas: HTMLCanvasElement): View {
       const tan = Math.tan(camera.fov * Math.PI / 360);
       sky.uR.value.copy(right); sky.uU.value.copy(up); sky.uF.value.copy(back).negate(); sky.uTan.value.set(tan * camera.aspect, tan); sky.uTime.value = f.time;
       world.uEye.value.copy(camera.position); world.uTime.value = f.time; world.uCar.value.set(f.car.pos[0], f.car.pos[1], f.car.pos[2]);
+      carBox.uBoxR.value.fromArray(f.car.right); carBox.uBoxU.value.fromArray(f.car.up); carBox.uBoxB.value.fromArray(f.car.fwd).negate();
+      boxOf(f.car.spec, carBox.uBoxLo.value, carBox.uBoxHi.value);
       stage.update(camera.position.x, camera.position.z);
       stage.breakPosts(f.broken ?? NONE_BROKEN);
       stage.guide(f.guide ?? null);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
-      dustMat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
-      for (const x of fumes) x.mat.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0;
+      const pixel = tan / renderer.getDrawingBufferSize(size).y;
+      for (const m of [dustMat, sandMat, ...fumes.map(x => x.mat)]) { m.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0; m.uniforms.uPixel!.value = pixel; }
       ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down
@@ -336,15 +380,16 @@ export function createView(canvas: HTMLCanvasElement): View {
       eyeWas.copy(camera.position);
       if (shown) {
         raiseDust(dust, f.car, wet, f.dt); raiseFanDust(dust, f.car, air, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
-        dustGeo.instanceCount = dust.drawn;
-        dustGeo.getAttribute('inst').needsUpdate = true; dustGeo.getAttribute('depth').needsUpdate = true;
+        showCloud(dustGeo, dust);
+        if (sandKind) { throwSand(sand, f.car, sandKind, wet, f.dt); stepSand(sand, shown, sandKind, air, f.dt); showCloud(sandGeo, sand); }
         // (a replay that jumps, or a car put back on the road: what its engine let out before is not where it is now)
         if (f.snap) for (const x of fumes) clearDust(x.d);
         raiseFumes(steam.d, f.car, steamRate(f.car), 0.35, air, f.dt); raiseFumes(smoke.d, f.car, smokeRate(f.car), 0.8, air, f.dt);
         for (const x of fumes) {
           stepDust(x.d, shown, x.grain, air, f.dt, x.grain === STEAM ? STEAM_FADE : Infinity);
-          x.geo.instanceCount = x.d.drawn; x.geo.getAttribute('inst').needsUpdate = true; x.geo.getAttribute('depth').needsUpdate = true;
+          showCloud(x.geo, x.d);
         }
+        hazeRound(tan, f.camera === 'cockpit' ? CABIN_DEPTH : camera.near * 1.5);
         // (a car put back on the road, however near: its marks do not join those from before)
         if (f.snap) tracks.state.fill(0);
         if (f.dt > 0) layTracks(tracks, f.car, wet);

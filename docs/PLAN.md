@@ -196,6 +196,8 @@ until the user asks for more.
 
 ## Still to test
 
+- The dust by hand (`picture-and-sound.md`, Dust that is seen): whether there is too much of it from the chase camera
+  in slow corners, a long slide, and a replay from beside the road.
 - The braking chapter by hand: whether the guide helps or makes the box too easy, the questions and their dialog,
   the notebook (`game.md`, The braking chapter). The school in chapters by hand: whether the list of six and the steps
   read well, and the notebook of a chapter with no stops.
@@ -236,6 +238,13 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### Dust that is seen, asked for on 2026-12-22 [look]
+
+As the user asked ("how could we add better dust and wind effects", then "yes, start with the visible dust"): more dust,
+sand thrown the way the treads slide, puffs that are ragged, shaded and glow toward the sun, a haze round an eye that is
+in the dust, and stones in their world's colour (`picture-and-sound.md`, Dust that is seen). The driving, the reference
+and the best times are unchanged. The wind, in the picture and then on the car, waits for the user's word.
 
 ### Passes with the help on, and a step's world behind its screen, decided on 2026-12-21 [look]
 
