@@ -193,7 +193,7 @@ darker. With a low sun the storm's light is the day's, a little redder (4.0 part
 storms of dust too (Rodriguez et al. 2018, read in the authors' copy), but thin ones: an optical depth of about 0.5
 with tops at 10 to 14 km, under a haze of 8, which would not show from the road, so it is struck there with that
 reason (a first version had chosen a visibility of 3 km for it, an optical depth of 13: wrong by a factor of 26). Not
-in: the wind (the air stands still, so nothing blows across the road and the car is not pushed), the dust that the
+in: the wind's push on the car (since 2026-12-22 the wind is in the picture: The wind in the picture, below), the dust that the
 storm would lay on the car and the road, the colder day and warmer night under a storm (the paper: the day's range of
 the air's temperature fell from about 70 K to about 30 K), motes around the eye (grains of some µm cannot be seen one
 by one), the lamps' light scattered back from the dust. The driving is a clear day's (`test/conditions.test.ts`), and
@@ -324,8 +324,60 @@ dust was as bright as the road behind it. The picture only: nothing in sim or ga
   and Titan from the chase camera and the side; the Moon by day and against a low sun, where the arcs stand lit over the
   horizon; LHS 1140 b; and a stop in the car's own cloud on Earth. Not seen: a replay from beside the road, the domes,
   the portals, a phone, a slide driven by hand.
-- Not done: the wind, which would carry the dust (the air stands still but for the wake); the puffs are not sorted from
-  back to front; no lamp's beam is seen in the dust as a cone; the ghost raises none.
+- Not done: the puffs are not sorted from back to front; no lamp's beam is seen in the dust as a cone; the ghost raises none.
+
+### The wind in the picture (2026-12-22)
+
+The second step of the same request ("yes, start on the wind in the picture"). The picture only: the car drives in still
+air, as before, and nothing in the step, the reference or the best times changed. The wind that pushes the car waits for
+the user's word.
+
+- The wind (`src/sim/wind.ts`) is a function of the place and the time, so a replay has the wind its run had with nothing
+  recorded (the picture's clock is the seconds driven, and a replay shows the run's). Each stage has its own way that it
+  blows, from its seed. A mean at 10 m, which rises from the ground by the logarithm of the height over the ground's
+  roughness (0.003 m on snow, 0.03 elsewhere), and gusts that go up to 45% over it and under it: three waves, 170, 67 and
+  23 m long, that travel with the mean wind unchanged (Taylor's frozen turbulence). The waves and the 45% are chosen.
+- How strong, m/s: Earth 4 on a clear day, 8 in rain, 7 on the snow stages, 1 in fog (chosen); Mars 5 (chosen, within what
+  InSight and Perseverance measured, up to 7.5 and 12.1) and 15 in a storm, whose strongest gust is then the 22 that
+  Perseverance measured in one; Titan 0.6 (ESA has 0.3 to 1 at the ground from Huygens); LHS 1140 b 9 (chosen, nothing is
+  known); 1 under a dome (its fans, chosen); none on the Moon. The measured figures are from search summaries of
+  2026-12-22, not from the papers.
+- What it carries: the wheels' dust and sand, a fan car's, and an engine's steam and smoke, at the wind of their height
+  (`stepDust`, `stepSand`); the rain, which slants (`stepRain`: each drop has the wind 4 m up); the clouds, which go its way.
+- Trees, bushes and grass lean with it, as its pressure goes (ρU²), and shake, as its speed does, a whole tree at a time as
+  a gust comes to it (`VS` in `gl.ts`: `LEAN`, `SHAKE` in `view.ts`, chosen). Until now everything swayed the same on every
+  stage.
+- Snow and sand stream over the ground in the gusts that can lift them (`Wind.lift`, `streaks` in `gl.ts`): dry snow on
+  Earth from 7.7 m/s (Li and Pomeroy 1997, as a later preprint quotes it), sand from 6 (from memory), and elsewhere by the
+  balance of the air's push and the weight, √(g/ρ) (Bagnold). By that law Mars's sand would need 28 m/s; there it is held
+  to 0.4 of it (`MARS_KEEPS`, chosen: sand is seen to move there in weaker winds than the law's). So it streams on the snow
+  stages' gusts, in a storm on Mars and on LHS 1140 b, and not on Earth's gravel, on a clear day on Mars, or on Titan.
+- Dust devils on Mars on a clear day (`src/render/devils.ts`): two places, each with one for 168 s of
+  every 240, 120 to 700 m from the road where it forms, going with the wind, so that some cross the road. 8 to 80 m across
+  with the median at 25 and the mean at 29, as those at Jezero (a search's summary of the study), and some 230 m tall. A
+  column of 56 puffs that turn and rise, an optical depth of about 1.6 through its middle (chosen).
+
+Found on the way: the devils stood on nothing at first. `groundAt` has no ground past the stage's own land, about 170 m
+from the road, and gave NaN, which the graphics card drew as nothing; they now stand on the land that the picture has
+(`StageView.landAt`, `FarLand.heightAt`). And the streaks had sharp kinks where they went up a snowbank, whose facets
+showed in them; they now fade out on a slope.
+
+What it costs, in headless Chrome on an Intel UHD 620: `?bench=10` at 1280×720, on Earth's gravel, 25.6 ms a frame against
+26.4 without the wind (one run each: no difference to be seen). At 960×540 behind the autopilot, FROST LINE 20.8 ms against
+19.7, and Mars in a storm and with its devils at the screen's 60 frames a second in both.
+
+`test/wind.test.ts` holds the rise to the logarithm written out again, the gusts to a pattern that travels unchanged and
+to the shaders' own text (`WIND` in `gusts.ts`), what is lifted to the balance of ρU² and g, the dust, the sand and the rain
+to the wind at their place, the devils' widths to Jezero's median and mean, their way to the wind's, and their feet to the
+land. With each of eleven errors put in, a test failed.
+
+- Seen in headless Chrome at 960×540: NORTH CUT on Earth on a clear day and in rain, from behind and from the side; the
+  trees' crowns moving with the car held still at the start; FROST LINE from behind, the side and the seat; Mars in a
+  storm, and with devils near, far and passing over the car, on NORTH CUT and FROST LINE; Titan, and LHS 1140 b, whose
+  streaks are faint, as the sand is of the ground's colour. Not seen: a replay, the domes, the portals, the fan car, night
+  and fog, a phone.
+- Not done: the wind on the car, in the sound, and on the drops on the glass; no shelter behind trees and houses; what
+  streams over the ground is on its surface alone, with no haze over it, not up the verge's banks, and under the wheels' marks.
 
 ### Wet ground
 

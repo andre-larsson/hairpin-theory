@@ -1,7 +1,7 @@
 // Rain as the eye sees it: drops that fall at their terminal speed in a box that moves with the eye, each drawn as the
-// streak that it makes in the time that the eye takes a moving point in. A streak that passes through the car's cabin
-// is not drawn (glass.ts: crossesCabin), so that it does not rain in the car. Numbers only, so that the tests can run
-// it; view.ts draws it (gl.ts: rainMaterial).
+// streak that it makes in the time that the eye takes a moving point in. A drop goes along with the wind it falls
+// through. A streak that passes through the car's cabin is not drawn (glass.ts: crossesCabin), so that it does not
+// rain in the car. Numbers only, so that the tests can run it; view.ts draws it (gl.ts: rainMaterial).
 
 import type { Seen } from '../sim/physics.ts';
 import { rng, type Vec3 } from '../sim/util.ts';
@@ -38,12 +38,14 @@ const wrap = (x: number, lo: number, span: number): number => x < lo ? x + span 
 const NEAR = 4;
 const a: Vec3 = [0, 0, 0], b: Vec3 = [0, 0, 0];
 
+const STILL: Readonly<Vec3> = [0, 0, 0];
 /** Moves the drops on by dt for an eye at `eye` that moves at `eyeVel`: each falls, the eye moves on, and a drop that
  *  leaves the box comes in at the other side. Then each streak is the way the drop went past the eye in SHUTTER; with
- *  a `car`, those that pass through its cabin are left out. */
-export function stepRain(rain: Rain, eye: Vec3, eyeVel: Vec3, dt: number, car?: Pick<Seen, 'pos' | 'right' | 'up' | 'fwd'>): void {
+ *  a `car`, those that pass through its cabin are left out. `wind`: the air's velocity, which every drop has (a drop of
+ *  2 mm takes some metres to take up a change in it: left out). */
+export function stepRain(rain: Rain, eye: Vec3, eyeVel: Vec3, dt: number, car?: Pick<Seen, 'pos' | 'right' | 'up' | 'fwd'>, wind: Readonly<Vec3> = STILL): void {
   const at = rain.at, l = rain.lines, n = at.length / 3;
-  const rx = -eyeVel[0], ry = -DROP_FALL - eyeVel[1], rz = -eyeVel[2];      // a drop's velocity against the eye
+  const rx = wind[0] - eyeVel[0], ry = -DROP_FALL - eyeVel[1], rz = wind[2] - eyeVel[2];      // a drop's velocity against the eye
   let kept = 0;
   for (let i = 0; i < n; i++) {
     const k = i * 3, x = wrap(at[k]! + rx * dt, -RAIN_HALF, 2 * RAIN_HALF), y = wrap(at[k + 1]! + ry * dt, -RAIN_BELOW, RAIN_TALL), z = wrap(at[k + 2]! + rz * dt, -RAIN_HALF, 2 * RAIN_HALF);

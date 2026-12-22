@@ -37,6 +37,8 @@ import { BAND, FILM, MIRRORED, PANES, SHELL } from './glass.ts';
 import type { MeshData } from './mesh.ts';
 import type { Chunk } from './stage-mesh.ts';
 import { TEX, type Textures } from './textures.ts';
+import { GUST } from '../sim/wind.ts';
+import { DRIFT_TILES, WIND } from './gusts.ts';
 import { L, layerKinds } from './theme.ts';
 
 const VS = `
@@ -50,6 +52,8 @@ in vec4 inst1;      // instance cos, sin, tint, y scale
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix, uShadowM;
 uniform vec3 uSun, uSunCol, uAmb, uGround, uEye;
 uniform float uTime, uCurv, uShadowTexel;      // uShadowTexel: one texel of the sun's map, m
+${WIND}
+uniform highp vec2 uBend;      // how far the wind leans what grows, and how far it shakes it, at its mean, m
 out vec2 vUV; out vec4 vColor; out vec3 vAlbedo, vN, vV; flat out vec2 vLayer; out float vBlend; out float vDist; out vec3 vShadow; out highp vec3 vPos;
 #ifdef WATCH
 // Spectators (models.ts: buildPerson): each turns to watch the car within WATCH_NEAR m of it, and faces the road as
@@ -90,8 +94,13 @@ void main() {
   float nl = length(wn);
   wn = nl > 0.0 ? wn / nl : vec3(0.0, 1.0, 0.0);
   float sway = misc.w / 255.0;
-  wp.x += sin(uTime * 1.4 + wp.x * 0.35 + wp.z * 0.27) * sway * 0.16;
-  wp.z += sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31) * sway * 0.12;
+  if (sway > 0.0) {
+    // what grows leans with the wind, as its pressure goes, and shakes about that, as its speed (wind.ts: gustAt; it is
+    // felt a whole tree at a time, at its foot)
+    highp vec2 foot = inst0.xz; highp float gust = 1.0 + ${GUST.toFixed(4)} * gustAt(dot(foot, foot) > 0.0 ? foot : wp.xz);
+    highp vec2 shake = vec2(sin(uTime * 1.4 + wp.x * 0.35 + wp.z * 0.27), 0.75 * sin(uTime * 1.1 + wp.x * 0.21 - wp.z * 0.31));
+    wp.xz += sway * (uWind.xy * min(uBend.x * gust * gust, 1.2) + shake * min(uBend.y * gust, 0.5));
+  }
   vec2 across = wp.xz - uEye.xz;
   wp.y -= dot(across, across) * uCurv;      // the world bends away
 #ifdef WATCH
@@ -154,6 +163,21 @@ vec4 piece(float layer, bool road, highp vec2 at, highp vec2 cell, highp vec2 dx
   if (road) { q.x = at.x; off.x = 0.0; }
   else if ((n & 65536u) != 0u) { q = q.yx; dx = dx.yx; dy = dy.yx; }
   return textureGrad(uTex, vec3(q * sgn + off, layer), dx, dy);
+}
+${WIND}
+uniform sampler2D uNoise; uniform vec3 uDrift; uniform highp vec2 uDrifted;
+// What the wind blows along the ground, snow or sand (wind.ts: Wind.lift): streaks along it, that come with the gusts
+// strong enough to lift it and go with the lulls. Two noises, stretched along the wind and moving with it, one faster
+// than the other, so that the streaks change as they go; each fades out where it is too fine for the eye's distance.
+// How much of the ground they cover here, 0 to 1. The sizes are chosen.
+float streaks(highp vec2 p, highp float far) {
+  highp float force = uWind.z * (1.0 + ${GUST.toFixed(4)} * gustAt(p)) / uWind.w;
+  if (force < 0.9 || far > 260.0) return 0.0;
+  highp vec2 q = vec2(dot(p, uWind.xy), p.x * uWind.y - p.y * uWind.x);
+  q.y += 0.6 * sin(q.x * 0.11) + 0.25 * sin(q.x * 0.31 + q.y * 0.2);
+  float n = 0.6 * texture(uNoise, vec2(q.x / ${DRIFT_TILES[0]![0].toFixed(1)} - uDrifted.x, q.y / ${DRIFT_TILES[0]![1].toFixed(1)})).r
+    + 0.4 * mix(texture(uNoise, vec2(q.x / ${DRIFT_TILES[1]![0].toFixed(1)} - uDrifted.y, q.y / ${DRIFT_TILES[1]![1].toFixed(1)} + 0.37)).r, 0.5, smoothstep(40.0, 110.0, far));
+  return smoothstep(0.5, 0.72, n) * smoothstep(0.9, 1.4, force) * (1.0 - smoothstep(120.0, 260.0, far));
 }
 vec4 over(vec4 a, vec4 b, float k) { return mix(a, b, smoothstep(0.3, 0.7, k + (b.g - a.g) * 0.8)); }
 // two waves a way, of lengths that share nothing with the tile's: a noise here cost a third of the pictures where
@@ -221,6 +245,12 @@ void main() {
     }
   }
   vec3 t = pow(a.rgb, vec3(2.2)), n = normalize(vN), v = normalize(vV);
+#ifdef VARY
+  // the snow or the sand that streams over it, as light as what lies there; not up a bank, whose facets would show in
+  // the streaks as kinks
+  float level = smoothstep(0.93, 0.99, n.y), blown = uWind.w > 0.0 && level > 0.0 ? 0.75 * level * streaks(vPos.xz, vDist) : 0.0;
+  t = mix(t, uDrift / max(vAlbedo, vec3(0.02)), blown);
+#endif
   float nl = max(dot(n, uSun), 0.0);
   // in the rain a surface that faces up is wet (brdf.ts: WET): darker, and with water's gloss as far as it is wet,
   // smooth where it lies as a film on a road, and rough on the ground and on what grows or stands on it, which drink
@@ -273,14 +303,14 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 const SKY_FS = `
 precision highp float;      // one quad; a medium float cannot draw a sun disc 0.0005 rad across
 uniform vec3 uR, uU, uF, uHorizon, uZenith, uRidgeFar, uRidgeNear, uSunDir, uDisc, uAureole, uCloud;
-uniform vec2 uTan; uniform float uTime, uSunR, uG, uClouds, uSeaOn; uniform vec3 uSea; uniform sampler2D uNoise; uniform mat3 uAdapt;
+uniform vec2 uTan, uCloudsTo; uniform float uTime, uSunR, uG, uClouds, uSeaOn; uniform vec3 uSea; uniform sampler2D uNoise; uniform mat3 uAdapt;
 in vec2 vP; out vec4 o;
 void main() {
   vec3 d = normalize(uF + uR * vP.x * uTan.x + uU * vP.y * uTan.y);
   float el = d.y / max(length(d.xz), 1e-4), az = atan(d.x, d.z);
   vec3 col = mix(uHorizon, uZenith, pow(clamp(el * 1.6, 0.0, 1.0), 0.6));
   if (d.y > 0.0 && uClouds > 0.0) {
-    vec2 uv = d.xz / (d.y + 0.22) * 0.16 + uTime * 0.0015;
+    vec2 uv = d.xz / (d.y + 0.22) * 0.16 - uCloudsTo * uTime * 0.0021;
     float c = texture(uNoise, uv).r * 0.62 + texture(uNoise, uv * 2.9 + 0.3).r * 0.38;
     col = mix(col, uCloud, smoothstep(0.48, 0.72, c) * 0.55 * smoothstep(0.03, 0.35, el));
     col = mix(col, uZenith * 0.82, (1.0 - smoothstep(0.25, 0.5, c)) * 0.4 * smoothstep(0.05, 0.4, el));
@@ -311,6 +341,9 @@ export interface World {
   uShadowM: IUniform<Matrix4>; uShadow: IUniform<DepthTexture | null>; uShadowTexel: IUniform<number>; uShadowOn: IUniform<number>;
   /** 1 in the rain: what faces up is wet. */
   uWet: IUniform<number>;
+  /** The wind (sim/wind.ts; WIND in gusts.ts), how it bends what grows, and what it carries along the ground: the colour of
+   *  that, and how far its streaks have gone, as a share of each of their two noises' tiles. */
+  uWind: IUniform<Vector4>; uGusts: IUniform<Vector3>; uBend: IUniform<Vector2>; uDrift: IUniform<Vector3>; uDrifted: IUniform<Vector2>; uNoise: IUniform<DataTexture>;
   /** The car's lamps: where each is, the beam's axis and its up, the intensity of each in the picture's units (0: off),
    *  and the tangents of its spread across and up. */
   uLampA: IUniform<Vector3>; uLampB: IUniform<Vector3>; uLampDir: IUniform<Vector3>; uLampUp: IUniform<Vector3>; uLampI: IUniform<number>; uLampTan: IUniform<Vector2>;
@@ -324,6 +357,8 @@ export const WATCH_LAYER = 2;
 export interface Sky {
   uR: IUniform<Vector3>; uU: IUniform<Vector3>; uF: IUniform<Vector3>; uHorizon: IUniform<Vector3>; uZenith: IUniform<Vector3>;
   uRidgeFar: IUniform<Vector3>; uRidgeNear: IUniform<Vector3>; uSunDir: IUniform<Vector3>; uDisc: IUniform<Vector3>; uAureole: IUniform<Vector3>; uCloud: IUniform<Vector3>;
+  /** Which way the clouds go, along x and z: with the wind. */
+  uCloudsTo: IUniform<Vector2>;
   uTan: IUniform<Vector2>; uTime: IUniform<number>; uSunR: IUniform<number>; uG: IUniform<number>; uClouds: IUniform<number>; uNoise: IUniform<DataTexture>;
   /** 1 on an ocean world, and the sea at its horizon there. */
   uSeaOn: IUniform<number>; uSea: IUniform<Vector3>;
@@ -344,11 +379,12 @@ export function noiseTexture(t: Textures): DataTexture {
   return tex;
 }
 
-export function createWorld(tex: DataArrayTexture): World {
+export function createWorld(tex: DataArrayTexture, noise: DataTexture): World {
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
   return {
     uSun: v(), uSunCol: v(), uAmb: v(), uGround: v(), uEye: v(), uCar: v(), uZenith: v(), uHorizon: v(), uFogCol: v(), uExt: v(), uCurv: { value: 0 }, uTime: { value: 0 }, uTex: { value: tex },
     uShadowM: { value: new Matrix4() }, uShadow: { value: null }, uShadowTexel: { value: 0 }, uShadowOn: { value: 0 },
+    uWind: { value: new Vector4(1, 0, 0, 0) }, uGusts: v(), uBend: { value: new Vector2() }, uDrift: v(), uDrifted: { value: new Vector2() }, uNoise: { value: noise },
     uWet: { value: 0 }, uLampA: v(), uLampB: v(), uLampDir: v(), uLampUp: v(), uLampI: { value: 0 }, uLampTan: { value: new Vector2(1, 1) },
     uAdapt: { value: new Matrix3() },
   };
@@ -363,6 +399,8 @@ export interface MaterialOptions {
   amb?: Vector3; ground?: Vector3; sunCol?: Vector3;
   /** For the land and the road: each tile of a texture draws its own piece of it, so that nothing repeats (FS: VARY). */
   varied?: boolean;
+  /** Nothing streams over it in the wind: for the sea. */
+  calm?: boolean;
   /** Never wet: for the cabin, which the rain does not reach. */
   dry?: boolean;
   /** For the spectators: each turns to watch the car, in clothes of its own (VS: WATCH). */
@@ -377,7 +415,7 @@ export function worldMaterial(w: World, o: MaterialOptions = {}): RawShaderMater
     uniforms: {
       ...w, uAmb: o.amb ? { value: o.amb } : w.uAmb, uGround: o.ground ? { value: o.ground } : o.amb ? { value: o.amb } : w.uGround,
       uSunCol: o.sunCol ? { value: o.sunCol } : w.uSunCol, uF0: { value: o.gloss?.f0 ?? 0 }, uRough: { value: o.gloss?.roughness ?? 1 }, uAlpha: { value: o.blend ? 1 : 0 },
-      ...(o.dry ? { uWet: { value: 0 } } : {}),
+      ...(o.dry ? { uWet: { value: 0 } } : {}), ...(o.calm ? { uWind: { value: new Vector4(1, 0, 0, 0) } } : {}),
     },
     side: FrontSide, defines: { ...(o.varied ? { VARY: 1 } : {}), ...(o.watch ? { WATCH: 1 } : {}), ...(o.built ? { BUILT: 1 } : {}) },
     transparent: !!o.blend, depthWrite: !o.blend,
@@ -402,7 +440,7 @@ export function createSky(noise: DataTexture, adapt: IUniform<Matrix3>): { sky: 
   const v = (): IUniform<Vector3> => ({ value: new Vector3() });
   const sky: Sky = {
     uR: v(), uU: v(), uF: v(), uHorizon: v(), uZenith: v(), uRidgeFar: v(), uRidgeNear: v(), uSunDir: v(), uDisc: v(), uAureole: v(), uCloud: v(),
-    uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise }, uSeaOn: { value: 0 }, uSea: v(), uAdapt: adapt,
+    uCloudsTo: { value: new Vector2(1, 0) }, uTan: { value: new Vector2() }, uTime: { value: 0 }, uSunR: { value: 0.005 }, uG: { value: 0 }, uClouds: { value: 0 }, uNoise: { value: noise }, uSeaOn: { value: 0 }, uSea: v(), uAdapt: adapt,
   };
   const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: SKY_VS, fragmentShader: SKY_FS, uniforms: { ...sky }, depthTest: false, depthWrite: false });
   // one triangle that covers the picture; the shader places it by the number of each vertex

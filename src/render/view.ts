@@ -11,13 +11,16 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quat, Vec3 } from '../sim/util.ts';
+import { windAt, windOf, windTime, type Wind } from '../sim/wind.ts';
 import { tyresOf, type TyreMaterial, type Vehicle } from '../sim/vehicle.ts';
 import { createChaser, type CameraMode, type Look } from './camera.ts';
 import { createCarView, createGhostView, type CarView, type GhostView } from './car-view.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, arrayTexture, createSky, createWorld, aroundGeometry, aroundMaterial, createCarBox, depthMaterial, dustGeometry, dustMaterial, noiseTexture, rainMaterial, showCloud, trackGeometry, trackMaterial } from './gl.ts';
 import { clearTracks, createTracks, layTracks, takeFresh } from './tracks.ts';
-import { SMOKE, STEAM, STEAM_FADE, STONE, clearDust, createDust, dustAir, dustAround, dustOf, raiseDust, raiseFanDust, raiseFumes, smokeRate, sprayOf, steamRate, stepDust, stoneColour, type DustAir, type Grain } from './dust.ts';
+import { MARS_DUST, SMOKE, STEAM, STEAM_FADE, STONE, clearDust, createDust, dustAir, dustAround, dustOf, raiseDust, raiseFanDust, raiseFumes, smokeRate, sprayOf, steamRate, stepDust, stoneColour, type Cloud, type DustAir, type Grain } from './dust.ts';
 import { clearSand, createSand, sandOf, stepSand, throwSand, type SandKind } from './sand.ts';
+import { createDevils, hasDevils, standDevils } from './devils.ts';
+import { DRIFT_TILES } from './gusts.ts';
 import { createRain, stepRain } from './rain.ts';
 import { shadowBox } from './shadow-box.ts';
 import { createStageView, type StageView } from './stage-view.ts';
@@ -41,9 +44,14 @@ function boxOf(v: Vehicle, lo: Vector3, hi: Vector3): void {
   lo.setScalar(Infinity); hi.setScalar(-Infinity);
   for (const p of v.hull) { lo.set(Math.min(lo.x, p[0]), Math.min(lo.y, p[1]), Math.min(lo.z, p[2])); hi.set(Math.max(hi.x, p[0]), Math.max(hi.y, p[1]), Math.max(hi.z, p[2])); }
 }
+/** How far the wind of 4 m/s leans what grows at its tips, and shakes it, m, before its stiffness (MeshB.sway): chosen,
+ *  the shaking what it was before there was a wind (until 2026-12-22, everywhere the same). */
+const LEAN = 0.15, SHAKE = 0.16;
+/** The height of the wind that the rain is drawn in, m: the middle of the drops round the eye. */
+const RAIN_WIND = 4;
 /** How much the noise tears the sand, and how fine (gl.ts: dustMaterial); and the grid of looks over the picture along
  *  which the haze round the eye is worked out, across and up. Chosen. */
-const SAND_RAG: readonly [number, number] = [6, 0.8], AROUND_GRID: readonly [number, number] = [5, 4];
+const SAND_RAG: readonly [number, number] = [6, 0.8], DEVIL_RAG: readonly [number, number] = [5, 0.4], AROUND_GRID: readonly [number, number] = [5, 4];
 /** A portal's picture of the world past it (portal.ts), in pixels: a little over the 480×270 of the menu's pictures,
  *  which it showed until 2026-12-17, as the sheet shows half of its width. Chosen. */
 const PORTAL_PICTURE: [width: number, height: number] = [512, 288];
@@ -131,8 +139,8 @@ export function createView(canvas: HTMLCanvasElement): View {
   // the counts of draw calls and triangles are of a whole picture, whose passes each render: reset at each picture
   renderer.info.autoReset = false;
   const textures = makeTextures();
-  const world = createWorld(arrayTexture(textures, Math.min(4, renderer.capabilities.getMaxAnisotropy())));
-  const noise = noiseTexture(textures), { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noise, world.uAdapt);
+  const noise = noiseTexture(textures), world = createWorld(arrayTexture(textures, Math.min(4, renderer.capabilities.getMaxAnisotropy())), noise);
+  const { sky, material: skyMaterial, geometry: skyGeometry } = createSky(noise, world.uAdapt);
 
   const scene = new Scene(), camera = new PerspectiveCamera(62, 1, 0.3, FAR), chaser = createChaser();
   const skyMesh = new Mesh(skyGeometry, skyMaterial); skyMesh.frustumCulled = false; skyMesh.renderOrder = -1;
@@ -179,7 +187,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   const looksAround = new Float32Array(corners.length), around = new Float32Array(corners.length / 3), aroundAlbedo = new Vector3();
   const aroundGeo = aroundGeometry(corners, AROUND_GRID[0], around), aroundMat = aroundMaterial(world, aroundAlbedo), aroundMesh = new Mesh(aroundGeo, aroundMat);
   aroundMesh.frustumCulled = false; aroundMesh.renderOrder = 5; aroundMesh.layers.set(NO_SHADOW_LAYER); aroundMesh.visible = false; scene.add(aroundMesh);
-  const clouds = [{ c: dust, albedo: dustAlbedo }, { c: sand, albedo: sandAlbedo }, ...fumes.map(x => ({ c: x.d, albedo: new Vector3().fromArray(x.grain.albedo) }))];
+  const clouds: { c: Cloud; albedo: Vector3 }[] = [{ c: dust, albedo: dustAlbedo }, { c: sand, albedo: sandAlbedo }, ...fumes.map(x => ({ c: x.d, albedo: new Vector3().fromArray(x.grain.albedo) }))];
   /** Works out the haze round the eye for the camera as it stands, and shows it if there is any. */
   const hazeRound = (tan: number, near: number): void => {
     for (let i = 0; i < around.length; i++) {
@@ -206,6 +214,21 @@ export function createView(canvas: HTMLCanvasElement): View {
   trackMesh.frustumCulled = false; trackMesh.renderOrder = 1; trackMesh.layers.set(NO_SHADOW_LAYER);
   scene.add(trackMesh);
   let grain: Grain = STONE, air: DustAir = { density: 0, viscosity: 0, path: Infinity, gravity: 0 };
+  // the wind (sim/wind.ts), and the dust devils that it carries on Mars
+  let wind: Wind | null = null, devils = false;
+  const devilCloud = createDevils(), devilAlbedo = new Vector3().fromArray(MARS_DUST.albedo), devilGeo = dustGeometry(devilCloud), devilMat = dustMaterial(world, carBox, noise, devilAlbedo, new Vector3(), DEVIL_RAG), devilMesh = new Mesh(devilGeo, devilMat);
+  devilMesh.frustumCulled = false; devilMesh.renderOrder = 3; devilMesh.layers.set(NO_SHADOW_LAYER); scene.add(devilMesh);
+  clouds.push({ c: devilCloud, albedo: devilAlbedo });
+  const blowing: Vec3 = [0, 0, 0];
+  /** Sets the wind that every shader reads, at a time. */
+  const blow = (w: Wind, t: number): void => {
+    windTime(w, t);
+    world.uWind.value.set(w.to[0], w.to[1], w.speed, w.lift < Infinity ? w.lift : 0); world.uGusts.value.fromArray(w.phase);
+    const pull = w.speed / 4;
+    world.uBend.value.set(LEAN * w.density * pull * pull, SHAKE * Math.sqrt(w.density) * pull);
+    world.uDrifted.value.set(...DRIFT_TILES.map(([long, , pace]) => w.speed * pace * t / long % 1) as [number, number]);
+    sky.uCloudsTo.value.set(w.to[0], w.to[1]);
+  };
   let wet = false, shown: Stage | null = null;
   // the light's white, for the eye's adaptation, the seconds since the stage was shown and the degree it was set at
   let white: [number, number, number] = [1, 1, 1], adaptSeen = 0, adaptAt = -1;
@@ -274,6 +297,7 @@ export function createView(canvas: HTMLCanvasElement): View {
    *  picture is left as a camera set for sunlight takes it, and the sheet adapts it as the eye is where it is seen. */
   const portalPicture = (v: StageView, st: Stage, planet: Environment, env: Environment, target: WebGLRenderTarget): void => {
     const L = light(st, planet, env);
+    blow(windOf(st, env), 0); world.uDrift.value.fromArray(sandOf(st, env).albedo);
     world.uAdapt.value.set(...adaptation(L.white, 0)); world.uLampI.value = 0; world.uShadowOn.value = 0;
     // the chase camera over a car some way along the stage (portal.ts: portalEye)
     const at = portalEye(st);
@@ -322,6 +346,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       shown = st; grain = wet ? sprayOf(st) : dustOf(st, env); air = dustAir(env); sandKind = sandOf(st, env); clearDust(dust); clearSand(sand); sheetNew = 3; clearTracks(tracks); for (const f of fumes) clearDust(f.d);
       chaser.world(env.gravity, env.airDensity);
       dustAlbedo.fromArray(grain.albedo); stoneAlbedo.fromArray(stoneColour(st, env)); sandAlbedo.fromArray(sandKind.albedo);
+      wind = windOf(st, env); devils = hasDevils(st, env); world.uDrift.value.fromArray(sandKind.albedo);
       if (stage) { scene.remove(stage.group); if (!isReady(stage)) stage.dispose(); }
       for (const t of portalPicturesBefore) t.dispose();
       portalPicturesBefore = [];
@@ -356,12 +381,13 @@ export function createView(canvas: HTMLCanvasElement): View {
       world.uEye.value.copy(camera.position); world.uTime.value = f.time; world.uCar.value.set(f.car.pos[0], f.car.pos[1], f.car.pos[2]);
       carBox.uBoxR.value.fromArray(f.car.right); carBox.uBoxU.value.fromArray(f.car.up); carBox.uBoxB.value.fromArray(f.car.fwd).negate();
       boxOf(f.car.spec, carBox.uBoxLo.value, carBox.uBoxHi.value);
+      if (wind) blow(wind, f.time);
       stage.update(camera.position.x, camera.position.z);
       stage.breakPosts(f.broken ?? NONE_BROKEN);
       stage.guide(f.guide ?? null);
       car.update(f.car, f.brake, true, f.camera === 'cockpit', f.time, f.bang ?? 0);
       const pixel = tan / renderer.getDrawingBufferSize(size).y;
-      for (const m of [dustMat, sandMat, ...fumes.map(x => x.mat)]) { m.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0; m.uniforms.uPixel!.value = pixel; }
+      for (const m of [dustMat, sandMat, devilMat, ...fumes.map(x => x.mat)]) { m.uniforms.uNear!.value = f.camera === 'cockpit' ? CABIN_DEPTH : 0; m.uniforms.uPixel!.value = pixel; }
       ghost.update(f.ghost, f.car);
       if (lamps > 0) {
         // the lamps: at the car's front, LAMP_HEIGHT over the road, aimed LAMP_AIM down
@@ -374,21 +400,23 @@ export function createView(canvas: HTMLCanvasElement): View {
       if (rainMesh.visible) {
         // the eye's velocity, from its move since the last frame (none at a snap, when it jumps)
         const v: Vec3 = f.dt > 0 && !f.snap ? [(camera.position.x - eyeWas.x) / f.dt, (camera.position.y - eyeWas.y) / f.dt, (camera.position.z - eyeWas.z) / f.dt] : [0, 0, 0];
-        stepRain(rain, [camera.position.x, camera.position.y, camera.position.z], v, f.dt, f.car);      // none in the cabin
+        stepRain(rain, [camera.position.x, camera.position.y, camera.position.z], v, f.dt, f.car, wind ? windAt(wind, camera.position.x, camera.position.z, RAIN_WIND, blowing) : undefined);      // none in the cabin
         rainGeometry.setDrawRange(0, rain.drawn * 2); rainLines.needsUpdate = true;
       }
       eyeWas.copy(camera.position);
       if (shown) {
-        raiseDust(dust, f.car, wet, f.dt); raiseFanDust(dust, f.car, air, wet, f.dt); stepDust(dust, shown, grain, air, f.dt);
+        raiseDust(dust, f.car, wet, f.dt); raiseFanDust(dust, f.car, air, wet, f.dt); stepDust(dust, shown, grain, air, f.dt, Infinity, wind ?? undefined);
         showCloud(dustGeo, dust);
-        if (sandKind) { throwSand(sand, f.car, sandKind, wet, f.dt); stepSand(sand, shown, sandKind, air, f.dt); showCloud(sandGeo, sand); }
+        if (sandKind) { throwSand(sand, f.car, sandKind, wet, f.dt); stepSand(sand, shown, sandKind, air, f.dt, wind ?? undefined); showCloud(sandGeo, sand); }
         // (a replay that jumps, or a car put back on the road: what its engine let out before is not where it is now)
         if (f.snap) for (const x of fumes) clearDust(x.d);
         raiseFumes(steam.d, f.car, steamRate(f.car), 0.35, air, f.dt); raiseFumes(smoke.d, f.car, smokeRate(f.car), 0.8, air, f.dt);
         for (const x of fumes) {
-          stepDust(x.d, shown, x.grain, air, f.dt, x.grain === STEAM ? STEAM_FADE : Infinity);
+          stepDust(x.d, shown, x.grain, air, f.dt, x.grain === STEAM ? STEAM_FADE : Infinity, wind ?? undefined);
           showCloud(x.geo, x.d);
         }
+        if (devils && wind) standDevils(devilCloud, shown, wind, stage.landAt); else devilCloud.drawn = 0;
+        devilMesh.visible = devils; showCloud(devilGeo, devilCloud);
         hazeRound(tan, f.camera === 'cockpit' ? CABIN_DEPTH : camera.near * 1.5);
         // (a car put back on the road, however near: its marks do not join those from before)
         if (f.snap) tracks.state.fill(0);

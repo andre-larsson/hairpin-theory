@@ -30,6 +30,8 @@ export const seaLevel = (st: Stage): number => { let lo = Infinity; for (let i =
 export interface FarLand extends ChunkedMesh {
   /** The sea, flat at its level with its floes, where the world has one; null elsewhere. */
   sea: ChunkedMesh | null;
+  /** Its height at a place, m, between its points; NaN past its edge. */
+  heightAt(x: number, z: number): number;
 }
 
 /** The far land around a stage. Under a dome it is the land outside, seen through the glass: `outside`, the world's
@@ -83,7 +85,7 @@ export function buildFarLand(st: Stage, outside?: Land, ocean = false): FarLand 
     }
     known.set(next); corr.set(add);
   }
-  const th = st.dome && outside ? LAND_THEMES[outside.id][def.surface] : themeOf(def, st.land), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz);
+  const th = st.dome && outside ? LAND_THEMES[outside.id][def.surface] : themeOf(def, st.land), mb = new MeshB(1 << 16), map = new Int32Array(nx * nz), ys = new Float32Array(nx * nz);
   const sea = ocean ? seaLevel(st) : NaN, isle = def.form?.kind === 'island' ? def.form : null;
   const H0 = (i: number, j: number): number => { const o = i + j * nx; return near[o] === near[o] ? near[o]! - UNDER : h[o]! + corr[o]!; };
   // on an ocean world the land past ISLAND goes down under the sea, but where another island is
@@ -98,7 +100,7 @@ export function buildFarLand(st: Stage, outside?: Land, ocean = false): FarLand 
     return y + (Math.min(y, sea - SEA_DEEP) - y) * f;
   };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = x0 + i * C, z = z0 + j * C, y = H(i, j);
+    const x = x0 + i * C, z = z0 + j * C, y = ys[i + j * nx] = H(i, j);
     const ax = (H(Math.max(0, i - 1), j) - H(Math.min(nx - 1, i + 1), j)) / (2 * C), az = (H(i, Math.max(0, j - 1)) - H(i, Math.min(nz - 1, j + 1))) / (2 * C);
     const l = Math.hypot(ax, 1, az), ny = 1 / l, t = 0.72 + 0.28 * (0.5 + 0.5 * noise2(x / 23, z / 23, seed + 41));
     map[i + j * nx] = mb.vert(x, y, z, ax / l, ny, az / l, x / 4, z / 4, t, t, t, 1, th.ground, th.rock, smooth(0.86, 0.7, ny), 0);
@@ -118,7 +120,12 @@ export function buildFarLand(st: Stage, outside?: Land, ocean = false): FarLand 
     const half = CHUNK_CELLS * C / 2;
     if (mb.ni > start) chunks.push({ x: x0 + ci * CHUNK_CELLS * C + half, y: (lo + hi) / 2, z: z0 + cj * CHUNK_CELLS * C + half, r: half * Math.SQRT2 + (hi - lo) / 2 + 30, off: start, count: mb.ni - start });
   }
-  return { mesh: mb.data(), chunks, sea: ocean ? buildSea(nx, nz, x0, z0, H, sea) : null };
+  const heightAt = (x: number, z: number): number => {
+    const fx = (x - x0) / C, fz = (z - z0) / C, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = i + j * nx;
+    if (!(i >= 0 && j >= 0 && i < nx - 1 && j < nz - 1)) return NaN;
+    return (ys[o]! * (1 - u) + ys[o + 1]! * u) * (1 - v) + (ys[o + nx]! * (1 - u) + ys[o + nx + 1]! * u) * v;
+  };
+  return { mesh: mb.data(), chunks, sea: ocean ? buildSea(nx, nz, x0, z0, H, sea) : null, heightAt };
 }
 
 /** The sea: a flat cell at its level wherever a corner of the far land's cell is under it, with its floes; where the

@@ -2,7 +2,7 @@
 // scenery as instances.
 
 import { Group, Matrix4, Mesh, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
-import { BASE_KINDS, LIFE_KINDS, roadAt, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
+import { BASE_KINDS, LIFE_KINDS, gridH, roadAt, type Instances, type BuildingKind, type InstanceKind, type Stage } from '../sim/stage.ts';
 import { NO_SHADOW_LAYER, WATCH_LAYER, chunkGeometry, instancedGeometry, meshGeometry, portalGeometry, portalMaterial, worldMaterial, type World } from './gl.ts';
 import { buildBase, buildLife, buildBirch, buildBuilding, buildCamera, buildFern, buildPerson, buildRock, buildSpruce, buildStone, buildTuft } from './models.ts';
 import { buildFarLand } from './far-land.ts';
@@ -30,6 +30,8 @@ export interface StageView {
   /** The driving school's guide (game/stops.ts): a bar across the road at each end of where the car would stand at rest,
    *  from and to m past the start line; none hides it. Only where a lesson's box is painted. */
   guide(span: readonly [from: number, to: number] | null): void;
+  /** The land's height at a place, m, near the road or far from it (far-land.ts); NaN where the picture has no land. */
+  landAt(x: number, z: number): number;
   dispose(): void;
 }
 
@@ -67,7 +69,7 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
   // the sea, with a gloss: water reflects 2% straight on and more at a slant, and its floes, rough, little (Fresnel's
   // f0 of water; the roughness chosen, for a swell); laid without its repeat, which shows from a road by the shore
   if (far?.sea) {
-    const water = worldMaterial(world, { varied: true, gloss: { f0: 0.02, roughness: 0.25 } }), seaG = keep(meshGeometry(far.sea.mesh));
+    const water = worldMaterial(world, { varied: true, calm: true, gloss: { f0: 0.02, roughness: 0.25 } }), seaG = keep(meshGeometry(far.sea.mesh));
     owned.push(water);
     for (const c of far.sea.chunks) { const m = new Mesh(keep(chunkGeometry(seaG, c)), water); m.matrixAutoUpdate = false; group.add(m); }
   }
@@ -212,6 +214,7 @@ export function createStageView(st: Stage, world: World, airless = false, outsid
         m.matrix.copy(GUIDE_BASIS.set(p.tz, 0, p.tx, p.at[0], 0, 1, 0, p.at[1], -p.tx, 0, p.tz, p.at[2], 0, 0, 0, 1)); m.matrixWorldNeedsUpdate = true;
       });
     },
+    landAt(x, z) { const h = gridH(st, x, z); return h === h || !far ? h : far.heightAt(x, z); },
     dispose() { for (const o of owned) o.dispose(); },
   };
 }

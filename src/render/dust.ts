@@ -20,8 +20,9 @@
 // goes with the speed (the drag's time is taken at the step's start): with no air it is the parabola of a thrown
 // stone, and in air a fine grain stops within milliseconds and falls at its settling speed, which is how dust hangs
 // where there is air. The air itself moves behind a car: its wake carries the dust after it and lifts it (a share of the
-// car's speed and a rise, each fading: chosen), and its eddies spread a cloud (an eddy diffusivity: chosen). A cloud
-// of dust is a puff: its grains all of one size, spread as a Gaussian, whose optical depth through its middle is
+// car's speed and a rise, each fading: chosen), and its eddies spread a cloud (an eddy diffusivity: chosen); and the
+// wind carries all of it (sim/wind.ts), less near the ground.
+// A cloud of dust is a puff: its grains all of one size, spread as a Gaussian, whose optical depth through its middle is
 // 3 m / (ρ d 2π σ²) (grains far larger than the light's wavelength take out twice their cross-section). In vacuum a
 // puff's grains spread by their own velocities and land as stones do.
 //
@@ -35,6 +36,7 @@ import { COOLANT_TIME, coolantShare, type Seen, type SeenWheel } from '../sim/ph
 import { groundAt, type Ground, type GroundZone, type Stage } from '../sim/stage.ts';
 import { rng, smooth, type Vec3 } from '../sim/util.ts';
 import { fanFlow, fanJet } from '../sim/vehicle.ts';
+import { windAt, type Wind } from '../sim/wind.ts';
 import { FANS } from './car-body.ts';
 import { CG } from './models.ts';
 
@@ -78,6 +80,8 @@ export function stoneColour(st: Stage, env: Environment): Vec3 {
     default: return STONE.albedo;
   }
 }
+/** The dust of Mars, which its dust devils raise too, over its frost as well (devils.ts). */
+export const MARS_DUST: Grain = Object.freeze<Grain>({ d: 10e-6, rho: 2650, albedo: [0.4, 0.24, 0.13] });
 /** The fine dust of a ground (all chosen within what is known): a road's silt of 10 µm of quartz, pale; snow's crystals
  *  of 100 µm of ice; the Moon's regolith at 3100 kg/m³ (its grains' density, Lunar Sourcebook); the dust of Mars, 10 µm
  *  (what hangs in its sky is about 3 µm across, but wheels raise it in clumps; at 3 µm, six times AP-42's mass hid the
@@ -91,7 +95,7 @@ export function dustOf(st: Stage, env: Environment): Grain {
   if (snow) return world === 'mars' ? { d: 100e-6, rho: 1560, albedo: [0.8, 0.78, 0.76] } : { d: 100e-6, rho: 917, albedo: [0.85, 0.87, 0.9] };
   switch (world) {
     case 'moon': return { d: 10e-6, rho: 3100, albedo: [0.16, 0.15, 0.14] };
-    case 'mars': return { d: 10e-6, rho: 2650, albedo: [0.4, 0.24, 0.13] };
+    case 'mars': return MARS_DUST;
     case 'titan': return { d: 30e-6, rho: 1200, albedo: [0.2, 0.17, 0.13] };
     default: return { d: 10e-6, rho: 2650, albedo: [0.52, 0.46, 0.37] };
   }
@@ -307,9 +311,10 @@ export function raiseFanDust(d: Dust, car: Seen, a: DustAir, wet: boolean, dt: n
  *  tile of the noise a second (chosen). */
 const LOOK_EVERY = 16, CHURN = 0.04;
 /** Moves the dust and the stones on by dt, lets go of what has faded or landed, and fills `draw` and `tau`. `fade`, s:
- *  a puff's grains go, as steam's droplets evaporate, by e every so many seconds (none if not given). */
-export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number, fade = Infinity): void {
-  const u: Vec3 = [0, 0, 0];
+ *  a puff's grains go, as steam's droplets evaporate, by e every so many seconds (none if not given). `wind`: what
+ *  carries it (still air if not given), as it blows at the height of the puff's upper half, which rides on it. */
+export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: number, fade = Infinity, wind?: Wind): void {
+  const u: Vec3 = [0, 0, 0], air: Vec3 = [0, 0, 0], blows = !!wind && wind.speed > 0 && a.density > 0;
   let n = 0;
   d.steps++;
   for (let k = 0; k < d.puffs; k++) {
@@ -317,6 +322,10 @@ export function stepDust(d: Dust, st: Stage, grain: Grain, a: DustAir, dt: numbe
     if (a.density > 0) {
       const w = WAKE * Math.exp(-age / WAKE_TIME);
       u[0] = d.wake[k * 3]! * w; u[1] = d.wake[k * 3 + 1]! * w + RISE * Math.exp(-age / RISE_TIME); u[2] = d.wake[k * 3 + 2]! * w;
+      if (blows) {
+        const foot = d.ground[k * 4]!, over = foot === Math.fround(NO_FLOOR) ? 0 : Math.max(0, d.puff[o + 1]! - foot);
+        windAt(wind, d.puff[o]!, d.puff[o + 2]!, over + 0.5 * puffSize(a, age, d.thrown[k]!, d.start[k]!), air); u[0] += air[0]; u[2] += air[2];
+      }
     }
     if (dt > 0) moveGrain(d.puff, o, grain, a, u, dt);
     if (fade < Infinity && dt > 0) d.mass[k] = d.mass[k]! * Math.exp(-dt / fade);

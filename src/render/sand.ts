@@ -8,7 +8,8 @@
 // way: with the tread, at a share of its speed over the ground, and up; and a little after the car. All chosen: no
 // measurement of what a rally tyre throws was looked for.
 //
-// How it moves: as every grain (dust.ts: moveGrain), under the world's gravity and against its air, in the car's wake.
+// How it moves: as every grain (dust.ts: moveGrain), under the world's gravity and against its air, in the car's
+// wake and the wind.
 // Each parcel is of grains of one size, between the least and the most of its ground (sandOf), so that the sheet comes
 // apart as real sand does: in Earth's air a grain of 0.1 mm stops within half a metre and one of 0.5 mm flies on, and
 // where there is no air both fly the same parabola.
@@ -17,6 +18,7 @@ import type { Environment } from '../sim/environment.ts';
 import type { Seen } from '../sim/physics.ts';
 import { groundAt, type Ground, type Stage } from '../sim/stage.ts';
 import { rng, type Vec3 } from '../sim/util.ts';
+import { windAt, type Wind } from '../sim/wind.ts';
 import { RISE, RISE_TIME, WAKE, WAKE_TIME, dragTime, moveGrain, puffDepth, treadSlide, isLoose, type Cloud, type DustAir, type Grain } from './dust.ts';
 
 /** The sand of a ground: its grains from `from` to `to` m across, their density, kg/m³, and the colour they reflect. */
@@ -107,10 +109,11 @@ export const sandSize = (age: number, thrown: number, drag: number): number => S
 
 /** How many steps go between two looks at the ground under a parcel (they take turns). */
 const LOOK_EVERY = 8;
-const _g = {} as Ground, _u: Vec3 = [0, 0, 0], _grain: Grain = { d: 0, rho: 0, albedo: [0, 0, 0] };
+const _g = {} as Ground, _u: Vec3 = [0, 0, 0], _air: Vec3 = [0, 0, 0], _grain: Grain = { d: 0, rho: 0, albedo: [0, 0, 0] };
 /** Moves the sand on by dt, lets go of what has gone into the ground, and fills what is drawn. */
-export function stepSand(s: Sand, st: Stage, kind: SandKind, a: DustAir, dt: number): void {
+export function stepSand(s: Sand, st: Stage, kind: SandKind, a: DustAir, dt: number, wind?: Wind): void {
   let n = 0;
+  const blows = !!wind && wind.speed > 0 && a.density > 0;
   s.steps++;
   _grain.rho = kind.rho;
   for (let k = 0; k < s.parcels; k++) {
@@ -119,6 +122,7 @@ export function stepSand(s: Sand, st: Stage, kind: SandKind, a: DustAir, dt: num
     if (a.density > 0) {
       const w = WAKE * Math.exp(-age / WAKE_TIME);
       _u[0] = s.wake[k * 3]! * w; _u[1] = s.wake[k * 3 + 1]! * w + RISE * Math.exp(-age / RISE_TIME); _u[2] = s.wake[k * 3 + 2]! * w;
+      if (blows) { windAt(wind, s.p[o]!, s.p[o + 2]!, s.p[o + 1]! - s.floor[k]!, _air); _u[0] += _air[0]; _u[2] += _air[2]; }
     }
     if (dt > 0) moveGrain(s.p, o, _grain, a, _u, dt);
     if ((k + s.steps) % LOOK_EVERY === 0) s.floor[k] = groundAt(st, s.p[o]!, s.p[o + 2]!, -1, _g).h;

@@ -196,6 +196,8 @@ until the user asks for more.
 
 ## Still to test
 
+- The wind by hand (`picture-and-sound.md`, The wind in the picture): whether the trees bend too much in rain, whether
+  the streaks on the snow stages hide the road, and a devil that crosses it.
 - The dust by hand (`picture-and-sound.md`, Dust that is seen): whether there is too much of it from the chase camera
   in slow corners, a long slide, and a replay from beside the road.
 - The braking chapter by hand: whether the guide helps or makes the box too easy, the questions and their dialog,
@@ -239,12 +241,19 @@ until the user asks for more.
 
 What was found and measured in each is in the note named.
 
+### The wind in the picture, asked for on 2026-12-22 [look]
+
+As the user asked ("yes, start on the wind in the picture"): one wind for each stage, with gusts that travel. It carries
+the dust, the sand, the smoke and the rain, bends the trees, streams snow and sand over the ground where it can lift
+them, and Mars has dust devils on a clear day (`picture-and-sound.md`, The wind in the picture). The driving, the
+reference and the best times are unchanged. The wind that pushes the car waits for the user's word.
+
 ### Dust that is seen, asked for on 2026-12-22 [look]
 
 As the user asked ("how could we add better dust and wind effects", then "yes, start with the visible dust"): more dust,
 sand thrown the way the treads slide, puffs that are ragged, shaded and glow toward the sun, a haze round an eye that is
 in the dust, and stones in their world's colour (`picture-and-sound.md`, Dust that is seen). The driving, the reference
-and the best times are unchanged. The wind, in the picture and then on the car, waits for the user's word.
+and the best times are unchanged.
 
 ### Passes with the help on, and a step's world behind its screen, decided on 2026-12-21 [look]
 
