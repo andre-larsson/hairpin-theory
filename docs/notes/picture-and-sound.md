@@ -328,9 +328,9 @@ dust was as bright as the road behind it. The picture only: nothing in sim or ga
 
 ### The wind in the picture (2026-12-22)
 
-The second step of the same request ("yes, start on the wind in the picture"). The picture only: the car drives in still
-air, as before, and nothing in the step, the reference or the best times changed. The wind that pushes the car waits for
-the user's word.
+The second step of the same request ("yes, start on the wind in the picture"). The picture only: nothing in the step, the
+reference or the best times changed. Since the same day it pushes the car too (`driving.md`, The wind on the car), and goes
+by the car's clock.
 
 - The wind (`src/sim/wind.ts`) is a function of the place and the time, so a replay has the wind its run had with nothing
   recorded (the picture's clock is the seconds driven, and a replay shows the run's). Each stage has its own way that it
@@ -376,7 +376,7 @@ land. With each of eleven errors put in, a test failed.
   storm, and with devils near, far and passing over the car, on NORTH CUT and FROST LINE; Titan, and LHS 1140 b, whose
   streaks are faint, as the sand is of the ground's colour. Not seen: a replay, the domes, the portals, the fan car, night
   and fog, a phone.
-- Heard since the same day: The gusts, heard, under Sound. Not done: the wind on the car, and on the drops on the glass; no shelter behind trees and houses; what
+- Heard since the same day: The gusts, heard, under Sound. Not done: the wind on the drops on the glass; no shelter behind trees and houses; what
   streams over the ground is on its surface alone, with no haze over it, not up the verge's banks, and under the wheels' marks.
 
 ### Wet ground
@@ -649,8 +649,8 @@ over the 2 m of `AIR_PATH`, and there is no Doppler shift as the car goes by. No
 ### The gusts, heard (2026-12-22)
 
 As the user asked ("yes, add the gusts to the sound"). The same wind as the picture's (`src/sim/wind.ts`), at the same clock,
-so a gust that leans the trees is the one that is heard, and a replay sounds with its run's. The sound only: the car drives
-in still air, and nothing in the step, the reference or the best times changed. The page hands the sound what blows and where
+so a gust that leans the trees is the one that is heard, and a replay sounds with its run's. The sound only: nothing
+in the step, the reference or the best times changed. The page hands the sound what blows and where
 the ear is (`Outdoors` in `mix.ts`: the car, or the camera outside it); with nothing handed in the air is still, as before.
 
 - The wind on the car goes by the air's speed past it, where it went by the car's own: the same cube, `windLevel`. At 90 km/h

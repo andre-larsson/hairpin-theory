@@ -196,6 +196,8 @@ until the user asks for more.
 
 ## Still to test
 
+- The wind on the car by hand (`driving.md`, The wind on the car): whether it is felt on Titan, in rain and on FROST LINE, in
+  a jump and in a long slide, and whether it is too little.
 - The gusts by ear (`picture-and-sound.md`, The gusts, heard): whether the trees sound as trees do and not as a hiss, from
   the chase camera and in the cabin, whether they are too loud in rain or too quiet on a clear day, and FROST LINE's snow.
 - The wind by hand (`picture-and-sound.md`, The wind in the picture): whether the trees bend too much in rain, whether
@@ -243,6 +245,12 @@ until the user asks for more.
 
 What was found and measured in each is in the note named.
 
+### The wind on the car, asked for on 2026-12-22 [driving]
+
+As the user asked ("yes, add the wind's push on the car"): the air's forces go by its speed past the car, and the body has a
+side, by measurements of 1934 (`driving.md`, The wind on the car). 1 to 5% of the car's weight. The reference is unchanged, as it
+has no wind; `BEST_VERSION` is v49, so best times and ghosts start over.
+
 ### The gusts in the sound, asked for on 2026-12-22 [look]
 
 As the user asked ("yes, add the gusts to the sound"): the picture's wind is heard, in the trees near the car or the camera,
@@ -254,7 +262,7 @@ gusts, heard). The driving, the reference and the best times are unchanged. Nobo
 As the user asked ("yes, start on the wind in the picture"): one wind for each stage, with gusts that travel. It carries
 the dust, the sand, the smoke and the rain, bends the trees, streams snow and sand over the ground where it can lift
 them, and Mars has dust devils on a clear day (`picture-and-sound.md`, The wind in the picture). The driving, the
-reference and the best times are unchanged. The wind that pushes the car waits for the user's word.
+reference and the best times are unchanged.
 
 ### Dust that is seen, asked for on 2026-12-22 [look]
 

@@ -10,9 +10,10 @@ import { DEG, SIGMA, TAU, clamp, lerp, noise2, qFromHeading, qMul, qNorm, qTurn,
 import { CALIBRATION_GRAVITY, type Environment } from './environment.ts';
 import type { Pace } from './pace.ts';
 import { DS, MUD_DEPTH, groundAt, groundOf, projectStage, roadAt, softZones, underfoot, wetShares, type Ground, type GroundZone, type Layer, type Stage, type Underfoot, type Zoned } from './stage.ts';
+import { BODY_HIGH, windAt, windOf, windTime, type Wind } from './wind.ts';
 import { TREAD, compaction, shear, sinkage, type Soil } from './soil.ts';
 import { MUD_SOIL } from './land.ts';
-import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyresOf, wingSlope, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
+import { FAN_LEVELS, FAN_SPOOL, KIT_PARTS, OTHER_SURFACE, SIDE_AIR, SKY_PANEL, WING_E, breath, fanDraw, fanFlowAt, fanPress, fanSealed, fanSpinOf, packGives, packStart, packTakes, skyIn, tyresOf, wingSlope, type CombustionVehicle, type Motor, type Setup, type Thermal, type Tyre, type TyreGrip, type TyreWindow, type Vehicle } from './vehicle.ts';
 
 export interface Wheel {
   lx: number; lz: number; front: boolean;
@@ -120,6 +121,13 @@ export interface Car {
    *  (the body's, the wing's, the floor's and the air that a fan car's fans move, less their jet's push). The step does
    *  not read them. */
   airDown: number; wingDown: number; airDrag: number;
+  /** How long the car has been stepped, s: the wind's clock, which the picture and the sound go by too, so that a race has
+   *  the same gusts at the same moment each time. With a wind (Options.wind): the stage's, the air's velocity where the car
+   *  is, m/s, in the last step, and its push from the side, N, to the car's right, in the last substep. */
+  clock: number; wind: Wind | null; gust: Vec3; airSide: number;
+  /** The body as the wind meets its side (vehicle.ts: SIDE_AIR): the drag area square on, m² (0 for a body that the lab has
+   *  taken the air from), its length, m, and how far its middle is over the centre of mass, m. */
+  side: { area: number; length: number; y: number };
   /** The aero kit's floor's downforce, N (vehicle.ts: Floor); a fan car's fans', N (vehicle.ts: Fan). */
   floorDown: number; fanDown: number;
   /** A fan car's fans (vehicle.ts: Fan): the driver's setting, one of FAN_LEVELS (1, all of their force, as the car
@@ -193,7 +201,9 @@ export interface Input { steer: number; throttle: number; brake: number; analog?
 export interface Options { aids: boolean; auto: boolean; aid?: number; aidKeys?: number; tc?: number; abs?: number; /** The turbo's anti-lag is on (ANTILAG); nothing for an engine with no turbo. */ antilag?: boolean; /** For testing (game/lab.ts): the car is whole again after every step, so nothing on it stays broken. */ whole?: boolean;
   /** Of a hit's speed and a hard landing's, the share that hurts the car (game/assists.ts: DAMAGE_HARM, the damage at
    *  Gentle); left out, all of it. A share of 1 is the same to the last bit: x × 1 is x. The push of the hit is all of
-   *  it either way. */ harm?: number }
+   *  it either way. */ harm?: number;
+  /** The stage's wind (wind.ts) pushes the car: its air forces go by the air's speed past it, and it has a side (Car.side).
+   *  Left out, the air stands still and pushes along the car's way alone, as the reference has it. */ wind?: boolean }
 /** Anti-lag: with the throttle closed, the engine's management holds the throttle a little open and fires late, so
  *  that the charge burns in the exhaust manifold and keeps the turbine turning; the boost is there when the driver
  *  comes back to the throttle. `hold`: the boost it keeps, of the full boost at these revs. `open`: of the engine's
@@ -304,7 +314,7 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
     pos: [0, 0, 0], q: [0, 0, 0, 1], vel: [0, 0, 0], w: [0, 0, 0],
     right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1],
     wheel: [] as unknown as Car['wheel'], hullHint: sp.hull.map(() => -1),
-    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, fanDown: 0, airDrag: 0, absOn: false, tcOn: false,
+    steer: 0, steerAngle: 0, throttle: 0, brake: 0, handbrake: false, aid: 0, airDown: 0, wingDown: 0, floorDown: 0, fanDown: 0, airDrag: 0, clock: 0, wind: null, gust: [0, 0, 0], airSide: 0, side: { area: 0, length: 0, y: 0 }, absOn: false, tcOn: false,
     fanSet: 1, fanSpin: sp.fan ? fanSpinOf(sp.fan, env.airDensity, fanPress(sp.fan, env.airDensity)) : 0, fanPress: sp.fan ? fanPress(sp.fan, env.airDensity) : 0,
     fanLeak: 1, fanGauge: sp.fan ? fanPress(sp.fan, env.airDensity) : 0,
     gear: 1, shiftT: 0, rpm: idleOf(sp), boost: 0, hold: false, lagT: ANTILAG.time,
@@ -327,6 +337,10 @@ export function makeCar(st: Stage, vehicle: Vehicle, env: Environment): Car {
       nx: 0, ny: 1, nz: 0, rx: 0, ry: 0, rz: 0, fz: 0, cpx: 0, cpy: 0, cpz: 0,
       brakeTemp: env.temperature, tyreTemp: env.temperature, fLong: 0, fSide: 0, fMax: 0, into: 0,
     });
+  }
+  if (sp.cdA > 0) {
+    const y = sp.hull.map(p => p[1]), z = sp.hull.map(p => p[2]), top = Math.max(...y), length = Math.max(...z) - Math.min(...z);
+    c.side = { area: SIDE_AIR.area * length * (top + c.rideH), length, y: (top - c.rideH) / 2 };
   }
   return c;
 }
@@ -531,6 +545,7 @@ export function carryCar(from: Car, to: Car, keep: Kept): void {
   to.q = [...from.q]; to.vel = [...from.vel]; to.w = [...from.w]; to.right = [...from.right]; to.up = [...from.up]; to.fwd = [...from.fwd];
   if (b.hull.length === a.hull.length) to.hullHint = [...from.hullHint];
   to.steer = from.steer; to.steerAngle = from.steerAngle; to.throttle = from.throttle; to.brake = from.brake; to.handbrake = from.handbrake; to.aid = from.aid;
+  to.clock = from.clock;
   to.airDown = from.airDown; to.wingDown = from.wingDown; to.floorDown = from.floorDown; to.fanDown = from.fanDown; to.airDrag = from.airDrag;
   to.fanLeak = from.fanLeak; to.fanGauge = from.fanGauge; to.absOn = from.absOn; to.tcOn = from.tcOn;
   to.s = from.s; to.d = from.d; to.hint = from.hint; to.zone = from.zone; to.speed = from.speed; to.speedF = from.speedF; to.slide = from.slide; to.spin = from.spin;
@@ -699,6 +714,8 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   c.throttle += clamp(thr - c.throttle, -kThr * dt, kThr * dt);
   c.brake += clamp(brk - c.brake, -kBrk * dt, kBrk * dt);
   c.handbrake = !!inp.handbrake;
+  c.clock += dt;
+  feelWind(c, opt);
   // steering: less lock at speed; with aids, the wheels follow the slide a little, as a real wheel does when released
   const target = clamp(inp.steer, -1, 1), away = Math.abs(target) > Math.abs(c.steer) && target * c.steer >= 0;
   const rate = inp.analog ? 14 : away ? lerp(3.8, 1.8, clamp(c.speed / (40 * k), 0, 1)) : 5.5;
@@ -729,6 +746,16 @@ export function carStep(c: Car, inp: Input, dt: number, opt: Options): void {
   if (_g.i >= 0) { c.hint = _g.i; c.s = _g.s; c.d = _g.d; }
   c.speed = vlen(c.vel); c.speedF = vdot(c.vel, c.fwd);
   c.air = c.onGround === 0 ? c.air + dt : 0;
+}
+
+/** Sets the air's velocity where the car is, for a step: the stage's wind at the car's clock, at the height of its side over
+ *  the ground, which in a jump is higher, where it blows harder. */
+function feelWind(c: Car, opt: Options): void {
+  if (!opt.wind || !(c.env.airDensity > 0)) { if (c.wind) { c.wind = null; c.gust = [0, 0, 0]; } return; }
+  c.wind ??= windOf(c.st, c.env);
+  windTime(c.wind, c.clock);
+  const over = c.onGround ? 0 : Math.max(0, c.pos[1] - c.rideH - groundAt(c.st, c.pos[0], c.pos[2], c.hint, _g).h);
+  windAt(c.wind, c.pos[0], c.pos[2], BODY_HIGH + (over || 0), c.gust);
 }
 
 const REDUCTION = 0.97;      // of a motor's torque, the share that its reduction gear passes on
@@ -995,7 +1022,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
 
   // ---- pass 2: tyres ----
-  const sa = Math.sin(c.steerAngle), ca = Math.cos(c.steerAngle), speed = Math.hypot(V[0], V[1], V[2]);
+  const sa = Math.sin(c.steerAngle), ca = Math.cos(c.steerAngle);
   for (let i = 0; i < 4; i++) {
     const w = wh[i]!, ct = _ct[i]!;
     const drive = i === 0 ? drive0 : i === 1 ? drive1 : i === 2 ? drive2 : drive3;
@@ -1133,7 +1160,9 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
 
   // ---- heat: the brakes and the motors warm with the work they do, and the air and radiation cool them ----
-  const flow = airFlow(env.airDensity, speed), rise = airRise(env.airDensity, env.gravity);
+  // (the air's speed past the car: with no wind the car's own)
+  const A = c.gust, past = Math.hypot(V[0] - A[0], V[1] - A[1], V[2] - A[2]);
+  const flow = airFlow(env.airDensity, past), rise = airRise(env.airDensity, env.gravity);
   for (let i = 0; i < 4; i++) { const w = wh[i]!; w.brakeTemp = warm(w.brakeTemp, _braked[i]!, w.front ? sp.brakeHeatF : sp.brakeHeatR, flow, rise, env, dt); }
   if (sp.tyreHeat) for (let i = 0; i < 4; i++) { const w = wh[i]!; w.tyreTemp = warm(w.tyreTemp, _tyreHeat[i]!, sp.tyreHeat, flow, rise, env, dt); }
   if (sp.powertrain === 'electric') {
@@ -1144,7 +1173,7 @@ function carSub(c: Car, dt: number, opt: Options): void {
     // of what still air took too, and there was no fan: a car whose motors were too hot to drive took 9 minutes
     // standing on Earth to give all its current again, with the radiator whole, and 28 on LHS 1140 b with it holed to 0.98.)
     const cool = 1 - c.parts.radiator;
-    const warmLoop = (!!sp.front && c.motorTemp[0] > RADIATOR_FAN_ON) || (!!sp.rear && c.motorTemp[1] > RADIATOR_FAN_ON), fan = speed < RADIATOR_FAN_AIR && warmLoop;
+    const warmLoop = (!!sp.front && c.motorTemp[0] > RADIATOR_FAN_ON) || (!!sp.rear && c.motorTemp[1] > RADIATOR_FAN_ON), fan = past < RADIATOR_FAN_AIR && warmLoop;
     const through = (fan ? airFlow(env.airDensity, RADIATOR_FAN_AIR) : flow) * cool;
     if (sp.front) c.motorTemp[0] = warm(c.motorTemp[0], motorLoss(sp.front, shaftF, (wF + (wh[0].omega + wh[1].omega) / 2) / 2, dt), sp.front.heat, through, rise, env, dt);
     if (sp.rear) c.motorTemp[1] = warm(c.motorTemp[1], motorLoss(sp.rear, shaftR, (wR + (wh[2].omega + wh[3].omega) / 2) / 2, dt), sp.rear.heat, through, rise, env, dt);
@@ -1174,17 +1203,18 @@ function carSub(c: Car, dt: number, opt: Options): void {
   }
 
   // ---- air ----
-  const kd = 0.5 * env.airDensity * sp.cdA * (1 + BODY_DRAG * c.damage) * speed;      // dents and loose panels drag
-  const down = 0.5 * env.airDensity * sp.clA * speed * speed;
-  c.airDown = down; c.wingDown = 0; c.floorDown = 0; c.airDrag = kd * speed;
+  const vx = V[0] - A[0], vy = V[1] - A[1], vz = V[2] - A[2];      // the car's way through the air
+  const kd = 0.5 * env.airDensity * sp.cdA * (1 + BODY_DRAG * c.damage) * past;      // dents and loose panels drag
+  const down = 0.5 * env.airDensity * sp.clA * past * past;
+  c.airDown = down; c.wingDown = 0; c.floorDown = 0; c.airDrag = kd * past; c.airSide = 0;
   if (!sp.aero && !sp.wing && !sp.floor) {      // at the centre of mass
-    Fx -= kd * V[0]; Fy -= kd * V[1]; Fz -= kd * V[2];
+    Fx -= kd * vx; Fy -= kd * vy; Fz -= kd * vz;
     Fx -= ux * down; Fy -= uy * down; Fz -= uz * down;
   } else {
     // The drag along its line, dragY above the centre of mass; the downforce where it puts downFront of itself on
     // the front axle, at z = b - downFront (a + b) behind the centre of mass.
     const dy = sp.aero ? sp.aero.dragY : 0, dz = sp.aero ? sp.b - sp.aero.downFront * (sp.a + sp.b) : 0;
-    addForce(ux * dy, uy * dy, uz * dy, -kd * V[0], -kd * V[1], -kd * V[2]);
+    addForce(ux * dy, uy * dy, uz * dy, -kd * vx, -kd * vy, -kd * vz);
     addForce(-fx * dz, -fy * dz, -fz * dz, -ux * down, -uy * down, -uz * down);
     const wg = sp.wing;
     if (wg) {
@@ -1197,22 +1227,22 @@ function carSub(c: Car, dt: number, opt: Options): void {
       // follows; its profile drag stays.
       const left = c.parts.faces[1] ? 1 - faceLoss(c.parts.faces[1]) : 1;
       const px = ux * wg.y - fx * wg.z, py = uy * wg.y - fy * wg.z, pz = uz * wg.y - fz * wg.z;
-      const vx = V[0] + W[1] * pz - W[2] * py, vy = V[1] + W[2] * px - W[0] * pz, vz = V[2] + W[0] * py - W[1] * px;
-      const vf = vx * fx + vy * fy + vz * fz, vu = vx * ux + vy * uy + vz * uz;
+      const wx = vx + W[1] * pz - W[2] * py, wy = vy + W[2] * px - W[0] * pz, wz = vz + W[0] * py - W[1] * px;
+      const vf = wx * fx + wy * fy + wz * fz, vu = wx * ux + wy * uy + wz * uz;
       const lc = vf > 0 ? left * clamp(wg.cl - wingSlope(wg) * Math.atan2(-vu, vf), -wg.clMax, wg.clMax) : 0;
       const lift = 0.5 * env.airDensity * wg.area * lc * (vf * vf + vu * vu);
-      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + lc * lc / (Math.PI * WING_E * wg.aspect)) * speed;
-      addForce(px, py, pz, -kw * V[0] - ux * lift, -kw * V[1] - uy * lift, -kw * V[2] - uz * lift);
-      c.wingDown = lift; c.airDrag += kw * speed;
+      const kw = 0.5 * env.airDensity * wg.area * (wg.cd0 + lc * lc / (Math.PI * WING_E * wg.aspect)) * past;
+      addForce(px, py, pz, -kw * vx - ux * lift, -kw * vy - uy * lift, -kw * vz - uz * lift);
+      c.wingDown = lift; c.airDrag += kw * past;
     }
     const fl = sp.floor;
     if (fl) {
       // the kit's floor presses down by the air that comes at it from in front, by the share of the wheels on the
       // ground (vehicle.ts: Floor), at z behind the centre of mass; it drags at the centre of mass
-      const vf = Math.max(0, V[0] * fx + V[1] * fy + V[2] * fz), press = 0.5 * env.airDensity * fl.clA * vf * vf * c.onGround / 4;
-      const kf = 0.5 * env.airDensity * fl.cdA * speed;
-      addForce(-fx * fl.z, -fy * fl.z, -fz * fl.z, -kf * V[0] - ux * press, -kf * V[1] - uy * press, -kf * V[2] - uz * press);
-      c.floorDown = press; c.airDrag += kf * speed;
+      const vf = Math.max(0, vx * fx + vy * fy + vz * fz), press = 0.5 * env.airDensity * fl.clA * vf * vf * c.onGround / 4;
+      const kf = 0.5 * env.airDensity * fl.cdA * past;
+      addForce(-fx * fl.z, -fy * fl.z, -fz * fl.z, -kf * vx - ux * press, -kf * vy - uy * press, -kf * vz - uz * press);
+      c.floorDown = press; c.airDrag += kf * past;
       // its parts break with the faces they are on (Damage by face, floorParts): each part's share of the downforce that
       // is lost is taken back where that part pressed, the underside's first, which carries all of them
       const pf = c.parts.faces;
@@ -1225,6 +1255,18 @@ function carSub(c: Car, dt: number, opt: Options): void {
           c.floorDown -= lost;
         }
       }
+    }
+  }
+  // the body's side (vehicle.ts: SIDE_AIR): what it takes from the side goes by the air's speed past it, over the ground's
+  // plane, and the share of it that comes from the side, as a plate's does. The drag above has cdA of it already, at the
+  // middle: the rest is put where the whole of it turns the car as if it all acted at its own place.
+  if (c.wind && c.side.area > sp.cdA) {
+    const vf = vx * fx + vy * fy + vz * fz, vr = vx * rx + vy * ry + vz * rz, h = Math.hypot(vf, vr);
+    if (h > 0) {
+      const s = c.side, more = s.area - sp.cdA, push = -0.5 * env.airDensity * more * h * vr;
+      const at = ((sp.a - sp.b) / 2 + s.length * (SIDE_AIR.ahead * vf / h - SIDE_AIR.back)) * s.area / more;
+      addForce(fx * at + ux * s.y, fy * at + uy * s.y, fz * at + uz * s.y, rx * push, ry * push, rz * push);
+      c.airSide = push * s.area / more;
     }
   }
   // a fan car's fans: they press the car down at its centre of mass whatever its speed, as much as its skirts seal
@@ -1254,8 +1296,8 @@ function carSub(c: Car, dt: number, opt: Options): void {
     const flow = fanFlowAt(sp.fan, env.airDensity, press, leak);
     if (flow > 0) {
       const push = flow * flow / (env.airDensity * sp.fan.ducts);
-      Fx += fx * push - flow * V[0]; Fy += fy * push - flow * V[1]; Fz += fz * push - flow * V[2];
-      if (speed > 0) c.airDrag += flow * speed - push * (V[0] * fx + V[1] * fy + V[2] * fz) / speed;
+      Fx += fx * push - flow * vx; Fy += fy * push - flow * vy; Fz += fz * push - flow * vz;
+      if (past > 0) c.airDrag += flow * past - push * (vx * fx + vy * fy + vz * fz) / past;
     }
   }
 

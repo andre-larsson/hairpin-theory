@@ -72,7 +72,7 @@ export const legRace = (t: Track, k: number, opt: Options): Race => createRace(t
 export function goThrough(from: Race, to: Race): void {
   throughPortal(from.car, to.car, from.st.finishS, to.st.startS);
   if (from.out === 'missed') placeCar(to.car, to.st.startS, 0);
-  to.car.hold = false;
+  to.car.hold = false; to.car.clock = from.car.clock;
   to.phase = 'run'; to.count = 0; to.time = from.time; to.penalty = from.penalty; to.splits = [...from.splits];
   to.callAt = from.callAt; to.bangs = from.bangs; to.flipT = from.flipT;
 }

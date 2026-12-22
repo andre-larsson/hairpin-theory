@@ -84,6 +84,16 @@ export const WING_E = 0.85;
  *  4.13 a radian, 0.072 a degree. */
 export const wingSlope = (w: Wing): number => 2 * Math.PI / (1 + 2 / (WING_E * w.aspect));
 
+/** What the air does to a car from the side, by R. H. Heald's measurements of a car's model at every 10° from a head wind to
+ *  a tail wind (US Bureau of Standards, J. Research 13, 1934, RP749, figures 2 and 4, model A, an ordinary car of its time;
+ *  read off the figures, 2026-12-22). Square on, its side force is that of a drag area of `area` times its length and its
+ *  height over the ground (2.7 times its frontal area, taken as his 25 ft² for a car of 15 ft). At an angle α it goes about
+ *  as sin α: his is 1.27 times that at 10 to 20°, 1.4 at 30°, and as much from 80 to 160°; a modern car's rises about as
+ *  the sine does (0.03 to 0.045 a degree on the frontal area, from memory). It acts `ahead` cos α - `back` of the car's
+ *  length ahead of the middle between the axles: so a side wind turns the nose with the wind, and one from behind the
+ *  tail (his: 0.15 at 10°, 0.10 at 30°, -0.04 square on, -0.14 at 140°). The lift that a side wind gives is left out. */
+export const SIDE_AIR = { area: 0.73, ahead: 0.15, back: 0.03 } as const;
+
 /** The floor of an aero kit: a splitter under the front bumper, a flat floor and a diffuser behind the rear axle. It
  *  presses the car down with ½ ρ v² `clA`, from the air that comes at it from in front, only while the car is on its
  *  wheels, by the share of them on the ground: a floor presses down by the air it speeds up between itself and the

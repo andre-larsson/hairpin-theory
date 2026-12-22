@@ -143,6 +143,8 @@ Keys of the address (the header of `src/main.ts`), for the page's whole visit, a
   the last bit. The keys' share (`AID_KEYS` 0.85) stays.
 - `?curve=1`: the stick's curve past its dead zone, 1 (none: a straight line) to 3, in place of `CURVE` 1.6
   (`createPad(curve)`).
+- `?wind=0`: a car that no wind pushes (`Options.wind`; `driving.md`, The wind on the car), since 2026-12-22. The picture and the
+  sound keep their wind.
 
 A run with any of them keeps no best time and no ghost, as one from `?at` does (`untimed` in `src/main.ts`), and the
 brief says which are on ("for testing: no aids, aid 0.2; no best time is kept"). `tools/drive.ts` takes `--aids 0`
@@ -229,7 +231,8 @@ The step writes to the car what were locals of it, beside the arithmetic (the re
   three are 0 off the ground. The law never gives more than `fMax`: the force is `fMax` times 2ρ / (1 + ρ²) below the
   peak, and less than `fMax` past it.
 - the car's `airDown` (the body's downforce, ½ ρ clA v²), `wingDown` (the wing's, where it has one) and `airDrag` (the
-  drag of the body, battered or not, and of the wing).
+  drag of the body, battered or not, and of the wing); since 2026-12-22 `airSide`, the push from the side, and the panel's
+  "Wind" and "Side" (`driving.md`, The wind on the car).
 
 Each is the last substep's. In the panel each wheel adds the grip ("grip 5.1 kN") and how much of it the force uses
 ("used 78%"); the car adds its weight under the world's gravity, its grip (the most its tyres on the ground could give,

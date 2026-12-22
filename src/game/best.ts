@@ -145,7 +145,11 @@ export interface BestTimes {
 // lifts the tail past its setting's angle, so in the air the car flies near level where it lifted its nose; and the
 // school's third jump is 16 m to each side where 12 (proving.ts: SCHOOL_JUMPS). The autopilot's times on the five
 // worlds are within 0.1%; a car that jumps lands otherwise.
-export const BEST_VERSION = 'v48';
+// v49: the wind pushes the car (2026-12-22, as the user asked: "yes, add the wind's push on the car"; physics.ts:
+// Options.wind, vehicle.ts: SIDE_AIR): its air forces go by the air's speed past it, and it has a side, which a slide
+// feels too where no wind blows. The autopilot's times on the five worlds are within 0.1%; a driver who slides or jumps
+// goes otherwise.
+export const BEST_VERSION = 'v49';
 const PREFIX = `hairpin-theory/best/${BEST_VERSION}/`;
 
 /** What a best time belongs to: the course, the world (a dome's world is its own), the car and whether it was set up for

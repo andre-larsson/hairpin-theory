@@ -42,6 +42,9 @@ export interface StageDef {
    *  bend of `ang` degrees at a constant radius `rad` m, from `at` m past the start line, to the left (`dir` −1) or the
    *  right (1); straight before and after it. */
   test?: { crests?: { at: number; h: number; w: number }[]; open?: number; bend?: { at: number; rad: number; ang: number; dir: -1 | 1 } };
+  /** No wind blows on it (wind.ts: stageWind), as on a test track: the driving school's courses, whose targets were measured
+   *  in still air. */
+  calm?: boolean;
   /** The share of this stage that its sprint is, in place of SPRINT.share: for a stage whose sprint would end before
    *  what the stage is named for. Read by sprintOf only. */
   sprint?: number;

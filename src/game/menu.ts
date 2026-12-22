@@ -33,6 +33,7 @@
 // Enter, so that the picture behind is not built again for each tile passed.
 
 import { EARTH, WORLDS, ownWorld, type Environment } from '../sim/environment.ts';
+import { stageWind } from '../sim/wind.ts';
 import { DOME_FLOOR, type Land } from '../sim/land.ts';
 import { COURSES, DOME_STAGES, LAND_STAGES, SPRINT, cornerScale, sprintOf, sprintable, type StageDef } from '../sim/stage.ts';
 import { DRIVE_STEPS, FAN_FORCES, KIT_BUILT, TUNE_KEYS, TUNE_MOST, VEHICLES, fanPress, setUpFor, withBuild, withDrive, withKit, withSkyPanel, withTune, type Tune, type Vehicle } from '../sim/vehicle.ts';
@@ -808,9 +809,9 @@ function rallyCard(s: MenuState, ctx: MenuContext, x: RallyDef): Card {
   };
 }
 function hubCard(s: MenuState, ctx: MenuContext): Card {
-  const c = s.choice, r = resolve(c), x = rallyOf(c), env = r.env, n = (v: number): number => +v.toFixed(2);
+  const c = s.choice, r = resolve(c), x = rallyOf(c), env = r.env, n = (v: number): number => +v.toFixed(2), wind = stageWind(r.def, env);
   if (x) return rallyCard(s, ctx, x);
-  const world = `${r.home.name}${changed(c) ? ' · custom' : ''} · ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³ · ${celsius(env.temperature)}${r.def.dome ? ' under the dome' : ''}`;
+  const world = `${r.home.name}${changed(c) ? ' · custom' : ''} · ${n(env.gravity)} m/s² · air ${n(env.airDensity)} kg/m³${wind ? ` · wind ${n(wind)} m/s` : ''} · ${celsius(env.temperature)}${r.def.dome ? ' under the dome' : ''}`;
   return {
     title: r.def.name, sub: lengthOf(r.def, r.world.land) + (r.def.dome ? ' under a dome of Earth\'s air' : ''), route: ctx.route(r.def, r.world.land),
     facts: [...madeFact(r.def), { label: 'Car', value: r.base.name }, ...(practises(c) ? [] : bestFacts(ctx, r.key, 'No time yet with this car'))],

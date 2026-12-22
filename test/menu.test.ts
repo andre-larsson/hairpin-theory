@@ -180,6 +180,7 @@ test('what is driven: its rows, START first, and the pause over a run', () => {
   // drives; a custom world and a dome's air have no such line
   assert.deepEqual(v.card.facts.map(f => f.label), ['Made for', 'Car', 'Best']); assert.equal(v.card.facts[0]!.value, 'Earth'); assert.equal(v.card.lines.length, 2); assert.match(v.card.lines[0]!, /^Earth · 9\.81 m\/s²/);
   const moonCard = screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', car: 'electric' }, false))).card;
+  assert.match(v.card.lines[0]!, / · wind 4 m\/s · /, 'the wind of a clear day'); assert.doesNotMatch(moonCard.lines[0]!, /wind/, 'none on the Moon');
   assert.match(moonCard.lines[0]!, /^Moon · 1\.62 m\/s²/); assert.match(moonCard.lines[1]!, /no air/); assert.notEqual(moonCard.lines[1], v.card.lines[1]);
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, gravity: 5 }, false))).card.lines.length, 1);
   assert.equal(screen(hubOf(openMenu({ ...FIRST_CHOICE, world: 'moon', stage: COURSES.indexOf(DOME_STAGES[0]!) }, false))).card.lines.length, 1);

@@ -75,10 +75,10 @@ function hairpins(): StageDef {
   return { ...rest, id: 'school-hairpins', name: 'HAIRPINS', label: SURFACE_NAMES.tarmac, km: 1, road: { ...road, lacets: { at: 0.2, hairpins: 4, leg: 55, grade: 0.09 } } };
 }
 
-export const SCHOOL_TRACKS: readonly StageDef[] = [
+export const SCHOOL_TRACKS: readonly StageDef[] = ([
   ...(['tarmac', 'gravel'] as const).map(s => ({ ...testStage('strip', s), id: `school-strip-${s}`, km: SCHOOL_STRIP_KM })),
   { ...testStage('jumps', 'gravel'), id: 'school-jumps-gravel', km: SCHOOL_JUMPS_KM, test: { crests: SCHOOL_JUMPS.map(j => ({ ...j })) } },
   { ...testStage('strip', 'gravel'), id: 'school-bend-gravel', name: 'BEND', km: BEND_KM, test: { bend: { at: SCHOOL_BEND.at, rad: SCHOOL_BEND.rad, ang: SCHOOL_BEND.ang, dir: SCHOOL_BEND.dir } } },
   // NORTH CUT's first 0.96 km and FROST LINE's first 0.75 km, as their finishes stand on a straight
   firstPart('school-corners', 'north-cut', 1), hairpins(), firstPart('school-snow', 'frost-line', 0.8),
-];
+] as StageDef[]).map(d => ({ ...d, calm: true }));

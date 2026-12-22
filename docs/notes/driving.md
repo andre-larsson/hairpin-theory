@@ -1750,6 +1750,50 @@ Not done:
   tyre's shoulder would meet first, is not met. And a wheel of a car leant past 75.5° is not looked for.
 - Not measured again: the other sections' numbers, and menu-recommend.md's wing tables, were measured before v8.
 
+## The wind on the car (2026-12-22)
+
+As the user asked ("yes, add the wind's push on the car"), the last of the wind's three parts (`picture-and-sound.md`, The
+wind in the picture; The gusts, heard). `Options.wind`: the page drives with it, and so does `tools/drive.ts` (`--still`: without);
+left out, the air stands still, each expression gives the same bits as before, and the reference holds.
+
+- The wind is the stage's (`src/sim/wind.ts`), at the car's own clock (`Car.clock`, the seconds it has been stepped), so every
+  race has the same gusts at the same moment, which is fair to a best time, and can be learnt. The picture, the sound and a
+  replay go by the same clock, so the gust that leans a tree is the one that pushes. It is taken once a step, 0.65 m over the
+  ground (the middle of the car's side), where it is 0.54 of the wind at 10 m (0.66 over snow); in a jump higher, and stronger.
+- Every air force goes by the air's speed past the car: the body's drag and downforce, the wing, the kit's floor, the air that
+  a fan car's fans move, and the cooling.
+- The body has a side (`SIDE_AIR` in `vehicle.ts`), which it had not: until now the air only pushed back along the car's way.
+  From R. H. Heald, "Air forces and yawing moments for three automobile models" (US Bureau of Standards, J. Research 13, 1934,
+  RP749), measured at every 10° from a head wind to a tail wind; his model A, an ordinary car of its time, read off
+  figures 2 and 4 by eye. Square on, the side force is 2.7 times ½ ρ v² on the frontal area, here 0.73 of the car's length
+  times its height (3.8 m² for these cars, against 0.7 of drag), and by the sine of the angle: 0.7 to 0.8 of his below 40°, as
+  his up to 160°. It acts 0.15 cos α − 0.03 of the length ahead of the middle between the axles, so a side wind turns the nose
+  away with it, as on real cars. A slide feels it too, with no wind: at 90 km/h and 30° some 6% of the weight on Earth.
+- On a test track, in the lab and in the driving school the air is still (`stageWind`; `StageDef.calm` for the school's courses),
+  as for a measurement: the lessons' targets were measured in still air. The picture and the sound are calm there too.
+- The menu's line of the world has the wind; the testing mode has "Wind", at the car, and "Side", the push and its way; a run's
+  table has `airSide`. `?wind=0` for a car that no wind pushes (no best time is kept).
+
+How hard it pushes, from the side at the speed given, as a share of the weight, in the mean wind and in the strongest gust: Earth
+at 90 km/h 1.1 and 1.5% on a clear day, 2.2 and 3.2% in rain, 2.3 and 3.4% on FROST LINE; LHS 1140 b at 90 km/h 1.2 and 1.7%; Titan
+at 50 km/h 3.2 and 4.6% in the electric car; a storm on Mars at 60 km/h 0.1 and 0.2%, for all it looks like. (The first estimate,
+in the conversation, had some 10% on Titan: it took the wind at 10 m and a larger side.)
+
+Driven with it and without, 60 races on Earth, Mars, Titan and LHS 1140 b (NORTH CUT, FROST LINE, RIDGE ROAD and others, rain on Earth and a
+storm on Mars): the autopilot's times are within 0.1%, none put back or damaged. So the pace, the rivals and the calls know no wind.
+The driver with keys goes either way: most of its 30 within 1%, seven by 3 to 30%, mostly where it crashed with the wind or without
+it, which any small change does to it. Best times start over (`BEST_VERSION` v49).
+
+`test/wind-push.test.ts` holds a thrown car's push and turning to closed forms at eight angles from both sides; a car in the
+wind to the same car in still air as the wind sees it; the constants to Heald's figures as read; a parked car's tyres to the push;
+the wind to its height and clock; two races to the same gusts; every lesson to still air. With each of sixteen errors put in, a
+test failed. Seen in headless Chrome on the graphics card: the testing mode's two rows on NORTH CUT in rain and on Titan with the
+autopilot, none of them with `?wind=0`, and the world's line on the hub's card.
+
+- Not done: the lift that a side wind gives (his grows to twice at 40°); shelter behind trees, houses and banks; a gust that
+  meets the nose before the tail; the wing's end plates as fins; doors, dents and the rovers' open sides; the autopilot and
+  the co-driver say nothing of it. It is a small push, and nobody has driven it.
+
 ## Anti-lag
 
 Since 2026-12-11, at the user's request (`docs/PLAN.md`, D): a switch for the car that has a turbo (the

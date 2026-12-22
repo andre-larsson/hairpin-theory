@@ -327,15 +327,16 @@ try {
     await focusOn('tc'); await keysIn('ArrowLeft', 'ArrowLeft');
     await until('the traction control off', async () => (await menu())?.rows.find(r => r.id === 'tc')?.value === 'Off', 20);
     const given = await evaluate('JSON.stringify(window.hairpin.race().opt)');
-    if (given !== '{"aids":true,"auto":true,"tc":0,"antilag":true}') problems.push('the car behind the menu does not have the traction control off: ' + given);
+    if (given !== '{"aids":true,"auto":true,"wind":true,"tc":0,"antilag":true}') problems.push('the car behind the menu does not have the traction control off: ' + given);
     await keysIn('Escape');
     const onHub = await until('the pause', async () => { const m = await menu(); return m?.id === 'pause' && m.rows.find(r => r.id === 'assists')?.value; }, 20);
     if (onHub !== 'TC Off') problems.push('the pause does not say which aid is off: ' + onHub);
-    // (the anti-lag of the turbo is the setup's since 2026-12-14, on as the car is built: the step is given it)
+    // (the anti-lag of the turbo is the setup's since 2026-12-14, on as the car is built: the step is given it, and
+    // the wind since 2026-12-22)
     await keysIn('Enter'); await focusOn('tc'); await keysIn('ArrowRight', 'ArrowRight', 'Escape');
     await until('the pause', async () => (await menu())?.id === 'pause', 20);
     const standard = await evaluate('JSON.stringify(window.hairpin.race().opt)');
-    if (standard !== '{"aids":true,"auto":true,"antilag":true}') problems.push('at Standard, with the anti-lag on, the step is given other than that: ' + standard);
+    if (standard !== '{"aids":true,"auto":true,"wind":true,"antilag":true}') problems.push('at Standard, with the anti-lag on, the step is given other than that: ' + standard);
     console.log(`aids   ${aidRows.rows.slice(0, 3).map(r => r.label).join(', ')}; the traction control off over the run: the step given ${given}, the pause "${onHub}"; back at Standard: ${standard}`);
     // a sprint: Length on the Stage screen; the footer and the stage's row say its name and its length; put back
     // (since 2026-12-18 on shelves: the Stage screen has them, and Enter on one opens its stages)

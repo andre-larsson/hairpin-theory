@@ -3,14 +3,14 @@
 // what streams over the ground, where the picture shows it; and where each is heard.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMixer, heardOutside, voicesOf, BODY_HIGH, INDOORS, LEAVES_AIR, type Mix, type Outdoors } from '../src/audio/mix.ts';
+import { createMixer, heardOutside, voicesOf, INDOORS, LEAVES_AIR, type Mix, type Outdoors } from '../src/audio/mix.ts';
 import { FOREST, NEEDLE, STROUHAL, TREE_CELL, TREE_NEAR, TREE_REACH, treesHeard } from '../src/audio/trees.ts';
 import { EARTH, LHS_1140_B, MARS, MOON, TITAN, inConditions, type Environment } from '../src/sim/environment.ts';
 import { makeCar, placeCar, type Car } from '../src/sim/physics.ts';
 import { STAGES, type Stage } from '../src/sim/stage.ts';
 import type { Vec3 } from '../src/sim/util.ts';
 import { ELECTRIC } from '../src/sim/vehicle.ts';
-import { GUST, gustAt, share, streaming, windOf, windTime, type Wind } from '../src/sim/wind.ts';
+import { BODY_HIGH, GUST, gustAt, share, streaming, windOf, windTime, type Wind } from '../src/sim/wind.ts';
 import { generateStage } from '../src/sim/world.ts';
 
 const near = (a: number, b: number, by: number, what: string): void => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);

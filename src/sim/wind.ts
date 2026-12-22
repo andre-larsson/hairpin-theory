@@ -1,8 +1,9 @@
 // The wind over a stage: how the air moves at a place and a time, as a mean wind with gusts that travel along with it.
 // It is a function of the place and the time alone, with nothing drawn as it runs, so that a replay has the wind that
 // the run had without recording it. Since 2026-12-22 the picture reads it (the dust, the rain, the trees, the snow and
-// sand that stream over the ground, the dust devils of Mars, the clouds), and the sound (audio/mix.ts). The car does not
-// feel it: physics.ts has still air.
+// sand that stream over the ground, the dust devils of Mars, the clouds), and the sound (audio/mix.ts), and it pushes
+// the car (physics.ts: Options.wind). On a test track and in the driving school the air is still, as it is
+// chosen to be for a measurement.
 //
 // How strong: a mean at 10 m over the ground for each world and weather (`meanWind`). How it rises from the ground:
 // by the logarithm of the height over the ground's roughness length, as a neutral wind does (`share`). The gusts are
@@ -10,7 +11,7 @@
 // fronts lie a little across the wind. Trees do not shelter what stands behind them: left out.
 
 import type { Environment } from './environment.ts';
-import type { Stage } from './stage.ts';
+import type { Stage, StageDef } from './stage.ts';
 import { rng, smooth, type Vec3 } from './util.ts';
 
 export interface Wind {
@@ -46,6 +47,9 @@ export function meanWind(env: Environment, surface: string, dome: boolean): numb
   }
 }
 
+/** The mean wind of a stage, m/s, 10 m over its ground: none on a test track or a course of the driving school. */
+export const stageWind = (def: StageDef, env: Environment, dome = !!def.dome): number => def.test || def.calm ? 0 : meanWind(env, def.surface, dome);
+
 /** The wind that lifts dry snow on Earth, m/s: 7.7, from Li and Pomeroy (1997) on the Canadian prairies, as a preprint
  *  in HESS (2021) quotes it by a search's summary; that it is the wind at 10 m is from memory. And dry sand: 6 (from
  *  memory, about what loose sand on a beach takes). */
@@ -75,7 +79,7 @@ export const GUST_WAVES: readonly (readonly [length: number, across: number, par
 /** The wind of a stage in its world and weather: the way it blows is drawn from the stage's seed, so that a stage has its
  *  own on every world. */
 export function windOf(st: Stage, env: Environment): Wind {
-  const dome = !!st.dome, snow = st.def.surface === 'snow' || !!st.land.looseSnow, turn = rng(st.def.seed * 71 + 9)() * 2 * Math.PI, speed = meanWind(env, st.def.surface, dome);
+  const dome = !!st.dome, snow = st.def.surface === 'snow' || !!st.land.looseSnow, turn = rng(st.def.seed * 71 + 9)() * 2 * Math.PI, speed = stageWind(st.def, env, dome);
   const w: Wind = {
     to: [Math.sin(turn), Math.cos(turn)], speed, rough: snow ? ROUGH.snow : ROUGH.land, density: env.airDensity / 1.2, phase: new Float64Array(3), time: 0,
     // (under a dome nothing blows; on Earth the gravel roads are of stones and damp earth, and the fields grow)
@@ -97,6 +101,9 @@ export const share = (w: Wind, h: number): number => Math.log((Math.max(h, 0) + 
 /** Over what share of the wind that lifts it the loose stuff begins to stream, and where it streams at its fullest (chosen:
  *  the wind that lifts it is not one number for every grain). */
 export const STREAMS: readonly [from: number, all: number] = [0.9, 1.4];
+
+/** The height over the ground at which the wind meets a car, m: the middle of its side (1.3 m high). */
+export const BODY_HIGH = 0.65;
 
 const _s = [0, 0, 0];
 function waves(w: Wind, x: number, z: number): void {

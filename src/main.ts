@@ -71,7 +71,7 @@
 //   ?aids=0         for testing, the car with no aids: no steering aid, no brake aid, no traction control; ?aid=0.2
 //                   the steering aid's share with a gamepad (0 to 1; 0.4 as built); ?curve=1 the stick's curve past
 //                   its dead zone (1, none, to 3; 1.6 as built); ?slow=0.25 the whole game at a quarter of its speed
-//                   (0.05 to 1). A run with any of them keeps no best time or ghost, nor one in which the full stop
+//                   (0.05 to 1); ?wind=0 a car that no wind pushes. A run with any of them keeps no best time or ghost, nor one in which the full stop
 //                   (.) went on by one tick (1/60 s) while paused, which it does with ?debug (or T) or ?slow
 //   ?check          no picture: one whole race as fast as it goes, for tools/smoke.mjs (src/check.ts)
 //   ?film           a trailer of the game, a frame at a time, for tools/film.mjs (src/film.ts)
@@ -199,8 +199,8 @@ function boot(query: URLSearchParams): void {
   // a gamepad, the stick's curve. A run with any of them keeps no best time and no ghost, as one from ?at does.
   // the benchmark (game/bench.ts): how long it measures, s, or 0 where none runs. Its address (benchParams) names the run.
   const benchSeconds = query.has('bench') ? numberOf('bench', 1, BENCH.seconds) ?? BENCH.seconds : 0;
-  const aids = query.get('aids') !== '0', aidShare = numberOf('aid', 0, 1), curve = numberOf('curve', 1, 3) ?? CURVE, slow = numberOf('slow', 0.05, 1) ?? 1;
-  const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, curve === CURVE ? '' : `curve ${curve}`, slow === 1 ? '' : `slow ${slow}×`].filter(Boolean);
+  const aids = query.get('aids') !== '0', aidShare = numberOf('aid', 0, 1), stillAir = query.get('wind') === '0', curve = numberOf('curve', 1, 3) ?? CURVE, slow = numberOf('slow', 0.05, 1) ?? 1;
+  const altered = [aids ? '' : 'no aids', aidShare === undefined ? '' : `aid ${aidShare}`, stillAir ? 'still air' : '', curve === CURVE ? '' : `curve ${curve}`, slow === 1 ? '' : `slow ${slow}×`].filter(Boolean);
   // a place along the stage to start at, for the run that the address names: a run chosen in the menu starts at the start
   let at = Math.max(0, +(query.get('at') ?? 0) || 0);
   const hud = createHud(byId('hud')), bests = createBestTimes(storage()), ghosts = createGhosts(storage()), notebook = createNotebook(storage()), panel = byId('panel'), menuEl = byId('menu');
@@ -276,7 +276,7 @@ function boot(query: URLSearchParams): void {
   const assistsNow = (): Assists => lesson ? lessonAssists(lesson) : ({ ...prefs, antilag: run.choice.antilag ? 1 : 0 });
   const aidsNow = (changed: boolean): string => changed ? 'changed on the way' : assistText(assistsNow(), turbo());
   /** What the step is given: the aids at the driver's levels; ?aid in the address, for testing, is over them. */
-  const optionsNow = (): Options => ({ aids, auto: !manual, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(assistsNow(), turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
+  const optionsNow = (): Options => ({ aids, auto: !manual, wind: !stillAir, ...(lesson ? {} : labParts(run.choice.lab).options), ...assistOptions(assistsNow(), turbo()), ...(aidShare === undefined ? {} : { aid: aidShare }) });
   /** Whether the full stop goes on by a tick while paused: for testing, with the testing mode on or the game slowed. */
   const ticking = (): boolean => probing || slow < 1;
   /** On a portal track: stage `k` of it, as it was built, is the one that runs and is shown. */
@@ -998,7 +998,7 @@ function boot(query: URLSearchParams): void {
       const v = judgeBox(lesson, race.car.s - race.st.startS, run.vehicle.bumperStep + run.vehicle.bumperR, race.car.speed, raceTime(race));
       if (v) judge(v);
     }
-    if (!over) { if (!rec.ticks) recFrom = seconds; record(rec, race); }      // to the result: the parked car after it is not kept
+    if (!over) { if (!rec.ticks) recFrom = race.car.clock; record(rec, race); }      // to the result: the parked car after it is not kept
     let crossed: Extract<RaceEvent, { type: 'portal' }> | null = null;
     for (const e of race.events) {
       if (e.type === 'reset') { say(`${RESET_TEXT[e.why]} · +${PENALTY[e.why]} s`, e.why === 'spectator' ? 3 : 2.2); snap = true; meter.reset(); guide?.reset(); }
@@ -1031,8 +1031,9 @@ function boot(query: URLSearchParams): void {
     return r.leg + 1 < r.def.loops[r.loop]!.length ? 'the next stage' : r.loop + 1 < r.def.loops.length ? 'to service' : 'the result';
   };
   const stepper = createStepper(), calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // the picture's clock, which the rain, the wiper and the drops on the glass go by: the seconds driven; a replay shows
-  // each moment at the clock it had in the run (recFrom is the clock at the record's first tick), back and forth
+  // the seconds driven since the page was opened. The picture's clock, which the wind, the rain, the wiper and the drops on
+  // the glass go by, is the car's own (physics.ts: Car.clock), as the wind pushes the car by it; a replay shows each
+  // moment at the clock it had in the run (recFrom is the clock at the record's first tick), back and forth
   let seconds = 0, recFrom = 0, last = 0, running = false, swing = SWING_FROM;
   const ghostPlace: Parameters<typeof ghostAt>[2] = { pos: [0, 0, 0], q: [0, 0, 0, 1] };
   // A picture that would come out as the last one did is not drawn again: paused, behind a screen with a run under
@@ -1095,11 +1096,11 @@ function boot(query: URLSearchParams): void {
       if (resultAt && seconds >= resultAt) { resultAt = 0; resultDue = true; }
       if (resultDue) { resultDue = false; if (!screen) showResult(verdict?.passed && lessonOf(verdict.lesson) && lessonAfter(lessonOf(verdict.lesson)!) ? 'next' : 'retry'); }
       const car = race.car;
-      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard, heardFrom(round ? 'chase' : CAMERAS[camera]!, car), blowing(round ? 'chase' : CAMERAS[camera]!, car, seconds));
+      sound.update(car, run.env, still ? 0 : frameSeconds * slow, heard, heardFrom(round ? 'chase' : CAMERAS[camera]!, car), blowing(round ? 'chase' : CAMERAS[camera]!, car, car.clock));
       if (device === 'pad' && !still && !paused && !screen && !skill && prefs.rumble) shaking = rumbler.step(car, heard, frameSeconds * slow, prefs.rumble, car.speedScale);
       // the best run's car, where it was at this moment of the clock, unless it would stand in the driver's own
       const shown = ghost && ghostOn && ghostAt(ghost, ghostClock(race), ghostPlace) && Math.hypot(ghostPlace.pos[0] - car.pos[0], ghostPlace.pos[1] - car.pos[1], ghostPlace.pos[2] - car.pos[2]) > GHOST_CLEAR;
-      draw({ car, dt: still ? 0 : frameSeconds * slow, time: seconds, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: !bench && calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken, guide: guideSpan });
+      draw({ car, dt: still ? 0 : frameSeconds * slow, time: car.clock, camera: round ? 'chase' : CAMERAS[camera]!, look, ghost: shown ? ghostPlace : null, brake: car.brake > 0.05 || car.hold, bang: bangOf(heard), snap, calm: !bench && calm.matches, shake: prefs.shake, fov: prefs.fov, adapt: prefs.adapt, broken: car.broken, guide: guideSpan });
       if (!screen) {
         // paused, the keys that go on; else what was said, the keys after the result, or a warning
         const warning = warningOf(race, device);

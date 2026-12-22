@@ -31,7 +31,7 @@ export interface Environment {
 
 /** The weather: clear, rain (a wet road: `WET` in stage.ts, and an overcast sky), fog (the light only: the road
  *  stays dry), or dust (a storm of the world's own dust, on Mars; the light, as render/light.ts has it, and the
- *  wind, for the picture alone as in every weather: wind.ts. The car drives in still air). */
+ *  wind, as in every weather: wind.ts). */
 export type Weather = 'clear' | 'rain' | 'fog' | 'dust';
 /** The hour: day (the sun at 51°), a low sun (7°), or night (the moon, and the car's lamps). */
 export type Hour = 'day' | 'low' | 'night';

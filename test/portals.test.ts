@@ -146,7 +146,7 @@ test('a car comes out of a portal as it went in: its speed, slide, lean, spin an
     const { along, right } = ways(c); c.vel = [along[0] * 12 + right[0] * 2, 0.5, along[2] * 12 + right[2] * 2]; c.w = [0.1, 0.4, -0.2]; c.pos[1] += 0.3;
     c.damage = 0.3; c.parts.tread = [0.1, 0.2, 0.3, 0.4]; c.charge *= 0.5; c.wheel[0].brakeTemp = 600; c.wheel[1].tyreTemp = 333; c.motorTemp = [350, 360]; c.packTemp = 301; a.penalty = 10; a.time = 50;
     toOut(a);
-    const b = legRace(track, k + 1, OPT), past = c.s - a.st.finishS; goThrough(a, b);
+    const b = legRace(track, k + 1, OPT), past = c.s - a.st.finishS; goThrough(a, b); assert.ok(c.clock > 0); assert.equal(b.car.clock, c.clock, 'the wind\'s clock goes on');
     const e = b.car;
     near(e.s, b.st.startS + past, 1e-9, what + ' s'); near(vlen(e.vel), vlen(c.vel), 1e-9, what + ' speed'); near(vlen(e.w), vlen(c.w), 1e-9, what + ' spin');
     // against the road's own way, but for the slopes of the two grounds

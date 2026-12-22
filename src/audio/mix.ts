@@ -21,7 +21,7 @@ import { POST_HURT, batteryGive, batteryTake, packGive, packTake, coolantShare, 
 import { TAU, clamp, smooth, type Vec3 } from '../sim/util.ts';
 import { breath, type Motor, type Vehicle } from '../sim/vehicle.ts';
 import type { Stage } from '../sim/stage.ts';
-import { streaming, windAt, type Wind } from '../sim/wind.ts';
+import { BODY_HIGH, streaming, windAt, type Wind } from '../sim/wind.ts';
 import { TOP, airFilter, airOf, type Air, type AirFilter } from './air.ts';
 import type { EngineVoice } from './engine-model.ts';
 import { treesHeard } from './trees.ts';
@@ -138,8 +138,6 @@ export const LEAVES_DB = 1.5, RUSTLE: readonly [number, number] = [1.2, 3];
 /** How much of what sounds outside comes into the closed car, by its pressure (chosen: 6 dB less, a bare rally car).
  *  What the car makes itself is set for the driver as it is. */
 export const INDOORS = 0.5;
-/** The height over the ground at which the wind meets the car's body, m (chosen). */
-export const BODY_HIGH = 1;
 // Listening trial C. Reduce both axle textures and the loose-ground roar by 6 dB from version 8.
 const ROAR_AIR = 0.052 * 10 ** (-6 / 20);
 const IMPACT: Record<ImpactKind, Paths> = {
