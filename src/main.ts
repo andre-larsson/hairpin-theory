@@ -245,9 +245,6 @@ function boot(query: URLSearchParams): void {
   let lessonGuess: number | undefined, guide: Guide | null = null, guideSpan: readonly [number, number] | null = null, runStop: number | undefined;
   // what a step shows of the physics in the HUD (school.ts: lookOf, ui/look.ts), where it is not the guide on the road
   let lessonLook: PhysicsLook | null = null;
-  // whether the lesson's guide or look at the physics was on in this run, at its start or at any time in it: a pass
-  // then keeps no best time, only that it passed (as the user asked on 2026-12-21)
-  let helped = false;
   const trace = createTrace();
   let camera = Math.max(0, CAMERAS.findIndex(c => c === query.get('camera')));
   // the record of the run, the best run's ghost, and the replay while one is shown
@@ -312,7 +309,7 @@ function boot(query: URLSearchParams): void {
   const again = (): boolean => {
     if (portals?.at) { toLeg(0); showStatus(); }
     race = start(); runKey = keyNow(); best = rally || practising() ? null : bests.get(runKey); message = ''; aidsFor = 0; snap = true; paused = false; stepped = false; mixed = false; keys.release(); heard.length = 0; sound.reset(); rumbler.reset(); meter.reset(); measured.length = 0;
-    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined; lessonLook?.reset(); helped = !!lesson && !!prefs.guide;
+    trace.reset(); guide?.reset(); guideSpan = null; runStop = undefined; lessonLook?.reset();
     rec = createRecording(race.car); replay = null; moment = null; freshBest = false; looks.ahead(); judged = false; finish = null; resultDue = false; verdict = null; resultAt = 0;
     if (lesson) say(lesson.task, 7);
     // the ghost is the best run's, for a run that can set a best time
@@ -672,7 +669,6 @@ function boot(query: URLSearchParams): void {
   const setPrefs = (next: Prefs): void => {
     const was = assistText(prefs, turbo());
     prefs = next; savePrefs(storage(), prefs);
-    if (lesson && prefs.guide) helped = true;
     levels(); race.callAt = CALL_TIMING[prefs.calls as -1 | 0 | 1] ?? 1;
     if (assistText(prefs, turbo()) !== was) {
       // before GO the best time and its ghost are those of the new levels, and after it the run keeps none
@@ -842,12 +838,12 @@ function boot(query: URLSearchParams): void {
   const judge = (v: Verdict): void => {
     const l = lesson!;
     judged = true; verdictText = v.text; say(v.text, 7); guideSpan = null;
-    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(helped ? { helped: true } : {}), ...(lessonGuess !== undefined ? { guess: lessonGuess } : {}), ...(l.stops ? { trace: trace.speeds(), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
+    // the guess of this run's question; in a run without one, as it was answered before, the answer kept then
+    const guess = lessonGuess ?? notebook.page(l.id).answer?.pick;
+    verdict = { lesson: l.id, passed: v.passed, text: v.text, figure: v.figure, ...(guess !== undefined ? { guess } : {}), ...(l.stops ? { trace: trace.speeds(), ...(runStop !== undefined ? { stop: runStop } : {}) } : {}) };
     resultAt = seconds + VERDICT_HOLD;
     if (l.quiz && lessonGuess !== undefined) notebook.guess(l.id, lessonGuess, lessonGuess === l.quiz.answer);
-    // with its guide or look on, a pass is kept as one, and no best time (nor the speeds of a run that set one)
-    if (v.passed && kept() && helped) notebook.pass(l.id, lessonKey(l));
-    const fresh = v.passed && kept() && !helped && bests.offer(lessonKey(l), { time: v.figure, penalty: 0, splits: [], standings: [] });
+    const fresh = v.passed && kept() && bests.offer(lessonKey(l), { time: v.figure, penalty: 0, splits: [], standings: [] });
     if (fresh && l.stops) notebook.trace(l.id, trace.speeds());
   };
   /** The bar of a lesson as a number: for one on a stage, from the car's pace over it (built once for each). */
@@ -976,7 +972,7 @@ function boot(query: URLSearchParams): void {
     lastInput = skill && race.phase === 'run' ? autoDrive(race.car, race.pace, skill) : padInput ?? keys.read();
     // the guide on the road: where the car would stand with the brake held from this tick on (stops.ts)
     const inLesson = !!lesson && !judged && race.phase === 'run';
-    guideSpan = guide && inLesson && prefs.guide ? guide.step(race.car.s - race.st.startS, race.car.speedF, lastInput.brake, !lastInput.analog) : null;
+    guideSpan = guide && inLesson ? guide.step(race.car.s - race.st.startS, race.car.speedF, lastInput.brake, !lastInput.analog) : null;
     raceStep(race, lastInput, dt);
     if (inLesson) lessonLook?.step(race.car, dt);
     if (inLesson && lesson?.stops) trace.step(race.car.s - race.st.startS, race.car.speed * 3.6);
@@ -1107,7 +1103,7 @@ function boot(query: URLSearchParams): void {
         const text = paused ? 'Paused · ' + hintText(pausedHelp(device, !!rally, ticking())) : message || (race.phase === 'done' ? hintText(doneHelp(device, !!rally, afterStage(), !portals)) : warning);
         const driven = !paused && (race.phase === 'run' || race.phase === 'countdown'), panelled = driven && liveShown && labbing();
         hud.show(lastHud = hudOf(race, text, !paused && !message && race.phase !== 'done' && !!warning, best, aidsFor > 0 && driven && !panelled ? aidPanel(prefs, aidAt) : [], device === 'pad' ? '◂ ▸ level · ▴ ▾ aid' : '1 2 3 · again for the next level',
-          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null, guideSpan && guide ? guideCaption(guide.held()) : '', lessonLook && prefs.guide ? lessonLook.view() : null));
+          panelled ? { rows: liveNowRows(), hint: hintText(LIVE_HELP[device]), preview: liveNowPreview() } : null, guideSpan && guide ? guideCaption(guide.held()) : '', lessonLook ? lessonLook.view() : null));
       }
       // the stick as it is held while a gamepad drives, else what the driver asked for
       lastProbe = probing && !screen ? telemetryOf(race, rec, device === 'pad' && padStick !== null && !skill ? padStick : lastInput.steer, lastInput.steer, DRAWN) : null;
@@ -1145,6 +1141,8 @@ function boot(query: URLSearchParams): void {
     id: s.id, title: s.title, sub: s.sub, confirm: s.confirm, path: s.path, tiles: s.tiles, focus: s.rows[s.focus]?.id ?? '', running: behind(),
     rows: s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, current: r.current, off: r.off, group: r.group, action: r.action, steps: r.steps, gauge: r.gauge, detail: r.detail, tag: r.tag, size: r.size, route: !!r.route })),
     card: { title: s.card.title, sub: s.card.sub, route: !!s.card.route, facts: s.card.facts.map(f => ({ label: f.label, value: f.value })), lines: s.card.lines, table: s.card.table.map(t => t.cells), note: s.card.note,
+      // a lesson's result: its question's answer (school.ts: quizAnswer)
+      answer: s.card.answer ?? null,
       // a chapter's result: the speeds along the strip, each line by its name and how many points it has
       speeds: s.card.chart ? s.card.chart.lines.map(l => ({ name: l.name, points: l.speeds.length, mark: l.mark })) : null },
     chart: s.chart, footer: s.footer, keys: s.keys.map(k => `${k.key} ${k.does}`),

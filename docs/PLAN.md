@@ -186,7 +186,8 @@ until the user asks for more.
 
 - The driving school in chapters (2026-12-21, `game.md`, The braking chapter and The school in chapters): decided,
   the whole school in six chapters, and the electric car's box on tarmac and the corners on Mars and Titan dropped. To
-  decide: whether a run with the guide keeps its best time (it does); the questions' words. Chosen without the user:
+  decide: the questions' words. Decided on 2026-12-31: the guide and the looks always on, and a run with them keeps its
+  best time; the setup's two lessons keep their one setting. Chosen without the user:
   the chapters' order, names and notes, the steps' order and names, the word Step, the questions and their distances,
   40 km/h, the dialog's look and that a question skipped is asked again, the guide's look and its margins (2.3 m
   toward the car, 1 m past it), the notebook's game's time (the pace, for a step on a stage), and the other chapters'
@@ -244,6 +245,13 @@ until the user asks for more.
 ## Done
 
 What was found and measured in each is in the note named.
+
+### The school's steps as a submenu, asked for on 2026-12-31 [look]
+
+As the user asked after driving it: a chapter opens on its steps, and Enter starts one after its question; no switch in a
+lesson, its look at the physics always on, and best times kept again; the answer to the question a part of its own on the
+result; Next lesson starts the next one from the result; the notebook on the school's list; no All lessons (`game.md`,
+The steps as a submenu). The driving, the reference and the best times kept are unchanged.
 
 ### The wind on the car, asked for on 2026-12-22 [driving]
 

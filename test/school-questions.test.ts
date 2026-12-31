@@ -135,15 +135,19 @@ test('what the questions and their reasons say holds: the laws they name, agains
 });
 
 test('the answer after the run, of each kind: the guess, the figure asked of and the one given, and why', () => {
-  assert.deepEqual(quizAnswer(L('corners'), 1).lines, ['You chose 48 km/h: right.', 'A bend of 25 m on gravel: up to 48 km/h. A bend of 100 m: up to 96 km/h.', L('corners').quiz!.why]);
-  assert.deepEqual(quizAnswer(L('launch'), 0).lines.slice(0, 2), ['You chose 3.5 s. The closest: 5 s.', 'From rest to 100 km/h, flat out: 5.0 s. To 50 km/h: 1.7 s.']);
-  assert.deepEqual(quizAnswer(L('gearing'), -1).lines.slice(0, 2), ['The answer: Never.', 'From rest to 200 km/h, flat out, in the shortest gearing: never. To 100 km/h: 5.0 s.']);
-  assert.deepEqual(quizAnswer(L('gearing'), 2).lines[0], 'You chose Never: right.');
-  assert.deepEqual(quizAnswer(L('jumps-mars'), 2).lines.slice(0, 2), ['You chose 46 m: right.', 'The third jump at 70 km/h: 46.1 m. On Earth: 16.7 m.']);
-  assert.deepEqual(quizAnswer(L('wing'), 1).lines.slice(0, 2), ['You chose 5% of its weight. The closest: 40% of its weight.', 'The kit\'s push at 40 km/h, at Medium: 41.3% of its weight. On Earth: 1.0% of its weight.']);
+  const said = (id: string, pick: number) => { const a = quizAnswer(L(id), pick)!; return [a.title, a.options.filter(o => o.mark).map(o => `${o.text}: ${o.note}`).join(', '), a.lines[0]]; };
+  assert.deepEqual(said('corners', 1), ['Your guess: right', '48 km/h: Your guess: right', 'A bend of 25 m on gravel: up to 48 km/h. A bend of 100 m: up to 96 km/h.']);
+  assert.deepEqual(said('launch', 0), ['Your guess: wrong', '3.5 s: Your guess, 5 s: The closest', 'From rest to 100 km/h, flat out: 5.0 s. To 50 km/h: 1.7 s.']);
+  assert.deepEqual(said('gearing', -1), ['You made no guess', 'Never: The answer', 'From rest to 200 km/h, flat out, in the shortest gearing: never. To 100 km/h: 5.0 s.']);
+  assert.deepEqual(said('gearing', 2).slice(0, 2), ['Your guess: right', 'Never: Your guess: right']);
+  assert.deepEqual(said('jumps-mars', 2).slice(1), ['46 m: Your guess: right', 'The third jump at 70 km/h: 46.1 m. On Earth: 16.7 m.']);
+  assert.deepEqual(said('wing', 1), ['Your guess: wrong', '5% of its weight: Your guess, 40% of its weight: The closest', 'The kit\'s push at 40 km/h, at Medium: 41.3% of its weight. On Earth: 1.0% of its weight.']);
   assert.equal(optionText(L('snow-classic').quiz!, 6.4), '6.4 s');
   // every step's: its answer named, its two figures, its reason
-  for (const l of LESSONS) { const lines = quizAnswer(l, l.quiz!.answer).lines; assert.equal(lines.length, 3, l.id); assert.match(lines[0]!, /: right\.$/, l.id); }
+  for (const l of LESSONS) { const a = quizAnswer(l, l.quiz!.answer)!; assert.equal(a.guess, 'right', l.id); assert.equal(a.question, l.quiz!.question); assert.equal(a.lines.length, 2, l.id); assert.equal(a.lines[1], l.quiz!.why, l.id); }
+  // a time from rest to a speed is asked as one, where the question gives another speed's (the user, 2026-12-31: "a bit
+  // unclear, if it mean time for 0-100 or time for 50-100")
+  for (const l of LESSONS) { const { ask, given, question } = l.quiz!; if (ask.kind === 'sprint' && given.probe.kind === 'sprint' && ask.kmh !== given.probe.kmh) assert.ok(question.endsWith(`from rest to ${ask.kmh} km/h?`), l.id); }
 });
 
 test('the chapters\' questions are in every chapter, each step\'s own', () => {

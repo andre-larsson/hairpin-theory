@@ -35,13 +35,10 @@ test('the notebook keeps the shortest stop, the speeds of the best run, and the 
   const none = createNotebook(null); none.guess('x', 1, true); assert.deepEqual(none.page('x'), { answer: { pick: 1, right: true } });
 });
 
-test('a pass with the guide or a look on is kept by the lesson\'s key, and read back; one by another key is not this one\'s', () => {
-  const st = memory(), n = createNotebook(st);
-  n.pass('launch', 'school:launch'); n.pass('launch', ''); n.stop('launch', 30);
-  assert.deepEqual(n.page('launch'), { passed: 'school:launch', stop: 30 });
-  // a lesson made another task (its edition) is passed under another key: the page says which it was
-  n.pass('box-moon', 'school:box-moon@2');
-  assert.deepEqual(createNotebook(st).page('box-moon'), { passed: 'school:box-moon@2' });
+test('a pass kept with no best time, from when a run with its guide on kept none, is still read, by the lesson\'s key, and kept as the page changes', () => {
+  const st = memory(); st.setItem(`hairpin-theory/notebook/${BEST_VERSION}`, JSON.stringify({ launch: { passed: 'school:launch' } }));
+  const n = createNotebook(st); n.stop('launch', 30);
+  assert.deepEqual(createNotebook(st).page('launch'), { passed: 'school:launch', stop: 30 });
   const odd = memory(); odd.setItem(`hairpin-theory/notebook/${BEST_VERSION}`, JSON.stringify({ a: { passed: 3 }, b: { passed: '' }, c: { passed: 'school:c' } }));
   assert.deepEqual(createNotebook(odd).page('a'), {}); assert.deepEqual(createNotebook(odd).page('b'), {}); assert.deepEqual(createNotebook(odd).page('c'), { passed: 'school:c' });
 });

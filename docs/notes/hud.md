@@ -98,7 +98,7 @@ warning, cold for what is too cold to give all it can.
   braking fully: you'll stop between the white bars" was first, which the advisor found said more). Its words
   are a `div`: the HUD's spans are its small labels (0.75rem), and in a span they were. On two lines, at 390 × 844,
   they are set to the left beside the bar. None in a replay.
-- In a step of the driving school with its switch on, the step's look at the physics (since 2026-12-21; `game.md`, The
+- In a step of the driving school (always, since 2026-12-31; on a switch before), the step's look at the physics (since 2026-12-21; `game.md`, The
   chapters' physics in the HUD): a panel on dark at the bottom right, 12rem wide, its title small, then the grip
   circle, a bar with its value, or the last landing's lines, and a line of what it is; below 700 px wide 9.5rem, at
   the top right under the calls. None in a replay.

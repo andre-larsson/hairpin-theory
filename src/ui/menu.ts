@@ -91,7 +91,8 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
   const confirm = make('button', 'confirm');
   confirm.type = 'button';
   confirm.addEventListener('click', () => { confirm.blur(); on.confirm(); });
-  card.append(figure, cardTitle, cardSub, facts, lines, speedBox, table, note, confirm);
+  const answer = make('section', 'answer');
+  card.append(figure, cardTitle, cardSub, answer, facts, lines, speedBox, table, note, confirm);
   let shownRoute: Card['route'] | undefined, shownChart: Card['chart'] | undefined, was = '';
   // a slider pressed: it follows the pointer, held by the list, until the pointer lets go; its row is drawn again as
   // it changes, so the track is found again at each move
@@ -183,6 +184,15 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
     if (JSON.stringify(speeds) !== JSON.stringify(shownChart ?? null)) { drawSpeeds(speedBox, speeds); shownChart = speeds; }
     speedBox.hidden = !speeds;
     cardTitle.textContent = c.title; cardSub.textContent = c.sub; cardSub.hidden = !c.sub;
+    // a lesson's result: its question again, the guess and the answer marked in words and not by colour alone
+    const a = c.answer ?? null;
+    answer.hidden = !a;
+    if (a) {
+      answer.className = 'answer ' + a.guess;
+      const options = make('ul', 'options');
+      options.append(...a.options.map(o => { const li = make('li', o.mark); li.append(make('span', '', o.text), make('span', 'mark', o.note)); return li; }));
+      answer.replaceChildren(make('h4', '', a.title), make('p', 'question', a.question), options, ...a.lines.map(t => make('p', '', t)));
+    }
     facts.replaceChildren(...c.facts.map(f => {
       const d = make('div', 'fact'), dt = make('dt', '', f.label), dd = make('dd', '', f.value);
       d.append(dt, dd);
@@ -202,7 +212,7 @@ export function createMenu(el: HTMLElement, on: MenuActions): Menu {
       // a new screen: the bar goes to its row at once; on the same screen it moves there
       const fresh = s.id !== was;
       was = s.id;
-      el.dataset.screen = s.id;
+      el.dataset.screen = s.dialog?.over ?? s.id;
       el.classList.toggle('chart', !!s.chart);
       el.classList.toggle('tiles', s.tiles);
       el.classList.toggle('wide', s.wide);

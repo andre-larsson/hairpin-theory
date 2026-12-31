@@ -110,11 +110,12 @@ test('each question\'s answer is the distance closest to the stop measured, by a
 test('the answer after the run: the guess, right or not, the stop asked of against the one given, and why', () => {
   const moon = L('box-moon'), q = moon.quiz!;
   const found = 'The stop from 40 km/h, brake held: 45.7 m. On Earth: 8.2 m.';
-  assert.deepEqual(quizAnswer(moon, q.answer), { right: true, lines: ['You chose 46 m: right.', found, q.why] });
-  assert.deepEqual(quizAnswer(moon, 0), { right: false, lines: ['You chose 8 m. The closest: 46 m.', found, q.why] });
-  assert.deepEqual(quizAnswer(moon, -1).lines[0], 'The closest: 46 m.', 'skipped');
+  const said = (pick: number) => { const a = quizAnswer(moon, pick)!; assert.equal(a.question, q.question); assert.deepEqual(a.lines, [found, q.why]); return [a.guess, a.title, ...a.options.map(o => [o.text, o.mark, o.note].join('|'))]; };
+  assert.deepEqual(said(q.answer), ['right', 'Your guess: right', '8 m||', '16 m||', '46 m|right|Your guess: right']);
+  assert.deepEqual(said(0), ['wrong', 'Your guess: wrong', '8 m|wrong|Your guess', '16 m||', '46 m|right|The closest']);
+  assert.deepEqual(said(-1), ['none', 'You made no guess', '8 m||', '16 m||', '46 m|right|The closest'], 'skipped');
   // the first step asks of 80 km/h, from its own stop from 40
-  assert.deepEqual(quizAnswer(L('braking'), 1).lines.slice(0, 2), ['You chose 26 m: right.', 'The stop from 80 km/h, brake held: 25.6 m. From 40 km/h: 7.1 m.']);
+  assert.equal(quizAnswer(L('braking'), 1)!.guess, 'right'); assert.equal(quizAnswer(L('braking'), 1)!.lines[0], 'The stop from 80 km/h, brake held: 25.6 m. From 40 km/h: 7.1 m.');
 });
 
 test('the guide: where the car stands at rest if the brake is held from now; held, it stays; let go, it follows; at rest, none', () => {

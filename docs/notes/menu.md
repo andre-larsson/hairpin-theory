@@ -117,7 +117,9 @@ The second part of the menu around the racing (see The home, the pause and the o
 - A lesson of the school has the same screen, 3 s after its verdict is said (`VERDICT_HOLD` in `src/main.ts`,
   chosen): the title is "Passed" or "Not yet", with the verdict's figures under it; the rows are Retry, Next lesson
   (struck after the last), Driving school (the list, on this lesson, over the home) and Main menu. Passed, Next
-  lesson is the lit action and the keys open on it; not yet, Retry. The card is the lesson's, as in the list. A
+  lesson is the lit action and the keys open on it; not yet, Retry. The card is the lesson's, as in the list (since
+  2026-12-31 with the answer to its question first, and Next lesson starts the lesson: `game.md`, The steps as a
+  submenu). A
   lesson judged by a figure on a test track is judged while the car still moves: the screen opens over it, paused.
 - The hub is the briefing. No screen was put between START and the countdown: it would cost a press before every
   run, and the hub is already the screen before a drive. Its card has the stage's route, the car, the best time, the

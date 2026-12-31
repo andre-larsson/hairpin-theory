@@ -976,6 +976,8 @@ its stopping guide on the road.
 
 ### Passes with the help on, and the step's world behind its screen (2026-12-21)
 
+(Since 2026-12-31 the switch is gone, the help always on and best times kept: the next section.)
+
 The user decided three things left to them: "previous passes can be kept. runs with guide/visuals should not count as
 best times. yes, lesson menu could show own world behind it".
 
@@ -1007,3 +1009,56 @@ best times. yes, lesson menu could show own world behind it".
   rear-wheel-drive car behind it; the launch driven by a held key with the switch on (the pass in the notebook, no
   best, "Wheelspin: On, so no best time is kept.") and again with it Off (a best time of 13.3 s kept); the launch judged,
   its result put away and the pause opened, its keys moved: the lesson's run kept behind it, judged.
+
+### The steps as a submenu, nothing to set, and the answer on the result (2026-12-31)
+
+The user drove the school and asked for six things: the launch's question "is a bit unclear, if it mean time for 0-100 or
+time for 50-100"; "remove choices affecting driving for lessons, should us predetermined value (wheelspin on), set for
+that specific lesson"; "after completed lectures, I did not see any clear feedback on my initial quiz answer"; "a button
+to start next lesson, directly skipping normal setup screen"; "maybe remove the steps chooser, instead having steps as a
+submenu (?). Move notebook to main driving school menu"; and "\"All lessons\" button and back also seems to lead to the
+same menu, which should mean we can remove the All lessons button". Asked, the user chose that lessons keep best times
+again, and that the two lessons of the setup keep their one setting.
+
+- **A chapter opens on its steps** (`chapterLines` in `menu.ts`, the screen `chapter`), a row each with "Passed · 13.3 s"
+  once it is, at the first not passed. The card is the step's that the keys are on: its target, its best, what it asks,
+  how it is judged, what it shows of the physics ("On screen: Wheelspin. …") and, once its question is answered, its
+  tip. Enter starts it, after its question. A pointer that comes to a row reads its card; a finger's first tap does the
+  same, and the card's button, Start lesson, or a second tap starts it. A step has no screen of its own any more, and
+  the rows Step, Notebook and All lessons are gone with it.
+- **Nothing is set in a lesson.** The look at the physics and the stopping guide are the step's (`lookOf`) and always on;
+  the switch (`prefs.guide`) is no more, and one kept in the store is not read. As every run of a lesson now has the
+  same help, **a pass keeps its best time again**, with the guide on too, and the speeds of a run that sets one: this
+  takes the place of the rule of 2026-12-21 (Passes with the help on). A pass kept between the two dates with no best
+  time stays a pass (`Page.passed`, read and no longer written) until a run sets one.
+- **The setup's two lessons** keep their screen, with their one setting and Start lesson, as the setting is the task
+  (THE GEARING cannot be passed as it comes). It opens on the setting; until now on Start.
+- **The answer** (`quizAnswer` in `school.ts`: `Answer`; drawn by `ui/menu.ts`) is a part of its own at the top of the
+  result's card: "Your guess: right" in lime, "Your guess: wrong" in orange or "You made no guess", the question again, its three
+  options with "Your guess" and "The closest" (or "The answer", for Never) on theirs, the two figures and why. Before,
+  it was the first of the card's small lines, "You chose 3.5 s. The closest: 5 s.", with no question beside it. A lesson
+  driven again, whose question is not asked again, shows the guess kept in the notebook, where it said none. The
+  card is wider, and of the lesson's facts it has the best alone: the target is under the title.
+- **Next lesson** is the first row and the lit one after a pass, the second under Retry after a miss, by the name of the
+  step ("2 · Rear-wheel drive") or of the next chapter and its first ("BRAKING · Tarmac"), where it was Next step or
+  Next chapter and opened that step's screen. It starts the lesson from there: its question over the result, and it
+  drives; at once where the question is answered. Before the setup's two it opens their screen. The dialog's title
+  names the lesson, as it may come with no card of it. Under a question over a result the picture and the verdict stay
+  (`stepBehind`), so that Esc is the result again.
+- **The notebook** is a row of the school's list, after the chapters, and has all six chapters, each under its name; the
+  card is that of the chapter of the row the keys are on, as before. Enter on a step goes to it among its chapter's
+  steps. On the school's list its card has how much of each chapter is passed.
+- **The words**: "How long does it take from rest to 100 km/h?", and so for the gearing's 200 km/h. The school's list
+  says its keys as they are (Enter opens, Esc goes back), where it said "← → change" and "Enter/Esc done".
+- Tests: `test/menu.test.ts` (the steps' rows, card and keys, the pointer, a click and a finger's taps; the answer right,
+  wrong and with none; Next lesson from every lesson to the one after it, asked or at once, and before the setup's their
+  screen; the notebook's 26 rows and its ways back; the picture kept under a question over a result; the random walk
+  comes to the new screens), `test/school-chapter.test.ts` and `test/school-questions.test.ts` (the options marked; a
+  time from rest asked as one), `test/notebook.test.ts`, `test/prefs.test.ts` and `test/preview.test.ts`. With each of
+  six errors put in (Next past the question, or past the setup's screen, the picture not kept, the guess not marked, a
+  setting carried to another lesson, the question's old words) a test failed.
+- Seen in headless Chrome on the graphics card, at 1280 × 720 and 390 × 844: the list, the notebook, LAUNCH's steps, its
+  question, the launch driven by a held key with a wrong guess, passed with its best time kept, its result, and Next
+  lesson's question, Esc and the rear-wheel-drive car driving; at 1280 × 720 THE GEARING after the fan car's snow, and
+  braking's first step by the autopilot with a right guess, the guide's words over the road, and Retry with the guess
+  kept. Not seen: a finger on a phone, a gamepad.

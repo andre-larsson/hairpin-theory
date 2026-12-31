@@ -203,7 +203,7 @@ const JUMP3 = (kmh: number): Probe => ({ kind: 'jump', jump: 3, kmh });
 const QUIZZES: Record<string, Quiz> = {
   // LAUNCH
   'launch': { ask: SPRINT(100), given: { lesson: 'launch', probe: SPRINT(50) }, there: 'To 50 km/h', figures: [5.03, 1.73],
-    question: 'From rest, flat out, the four-wheel-drive car reaches 50 km/h in 1.7 s. How long does it take to reach 100 km/h?', options: [3.5, 5, 7], answer: 1,
+    question: 'From rest, flat out, the four-wheel-drive car reaches 50 km/h in 1.7 s. How long does it take from rest to 100 km/h?', options: [3.5, 5, 7], answer: 1,
     why: 'The faster the car goes, the more its power is spread over the speed, so the less hard it pulls, and the harder the air pushes back. Twice the speed takes about three times as long.' },
   'rear-launch': { ask: SPRINT(100), given: { lesson: 'launch', probe: SPRINT(100) }, there: 'The four-wheel-drive car', figures: [6.97, 5.03],
     question: 'From rest, flat out, the four-wheel-drive car reaches 100 km/h in 5.0 s. The rear-wheel-drive car is 200 kg lighter and has more power for its weight, but only its rear wheels drive, and it has no traction control. Flat out, steered straight, how long does it take?', options: [4.5, 5, 7], answer: 2,
@@ -258,7 +258,7 @@ const QUIZZES: Record<string, Quiz> = {
     why: 'The fans press its tyres down as weight would, but with no more car to turn: about two and a half times the grip for its mass, and the speed goes as the square root of that, over one and a half times.' },
   // SETUP (each names the setting it asks of, whatever the driver has set)
   'gearing': { ask: SPRINT(200, undefined, 2, 'in the shortest gearing'), given: { lesson: 'gearing', probe: SPRINT(100, undefined, 2) }, there: 'To 100 km/h', figures: [Infinity, 4.98],
-    question: 'In its shortest gearing, flat out, the car reaches 100 km/h from rest in 5.0 s, as quickly as in its stock gearing. How long does it take to reach 200 km/h?', options: [10, 22, Infinity], answer: 2,
+    question: 'In its shortest gearing, flat out, the car reaches 100 km/h from rest in 5.0 s, as quickly as in its stock gearing. How long does it take from rest to 200 km/h?', options: [10, 22, Infinity], answer: 2,
     why: 'Short gears pull hard but run out of revs: in the shortest, top gear ends at 193 km/h, so the car never gets there. In its stock gearing it reaches 200 km/h in 22 s.' },
   'wing': { ask: { kind: 'press', kmh: 40, setting: 0.5, as: 'at Medium' }, given: { lesson: 'corners-earth', probe: { kind: 'press', kmh: 40 } }, there: 'On Earth', figures: [41.27, 0.98],
     question: 'On Earth, at 40 km/h, the aero kit at Medium presses the electric car down with about 1% of its weight. On Titan, with the kit at Medium, how much does it press it down with at the same speed?', options: [1, 5, 40], answer: 2,
@@ -388,10 +388,11 @@ export const lessonAfter = (l: Lesson): Lesson | undefined => LESSONS[LESSONS.in
 
 /** A lesson's chapter (every lesson's is one of CHAPTERS: test/school.test.ts). */
 export const chapterOf = (l: Lesson): Chapter => CHAPTERS.find(c => c.id === l.chapter)!;
-/** What a step shows of the physics while it is driven, under one switch (prefs.guide; since 2026-12-21, as the user
- *  asked for "the chapters physics visuals"): braking's stopping guide on the road (stops.ts), and in the HUD the
- *  launch's wheelspin, the jumps' landing, the grip that each end of the car uses in the corners and on snow, and in
- *  the setup the gear's top speed and the air's push (src/ui/look.ts). */
+/** What a step shows of the physics while it is driven (since 2026-12-21, as the user asked for "the chapters physics
+ *  visuals"): braking's stopping guide on the road (stops.ts), and in the HUD the launch's wheelspin, the jumps'
+ *  landing, the grip that each end of the car uses in the corners and on snow, and in the setup the gear's top speed and
+ *  the air's push (src/ui/look.ts). Fixed by the step and always on: until 2026-12-31 it was on a switch, when the user
+ *  asked to "remove choices affecting driving for lessons". */
 export type LookKind = 'guide' | 'spin' | 'landing' | 'grip' | 'gear' | 'push';
 export function lookOf(l: Lesson): LookKind {
   switch (l.chapter) {
@@ -402,9 +403,9 @@ export function lookOf(l: Lesson): LookKind {
     default: return 'grip';
   }
 }
-/** Each look's name on a step's screen, and what it shows, in words. */
+/** Each look's name, and what it shows, in words: on a step's card, before it is driven. */
 export const LOOKS: Record<LookKind, { name: string; note: string }> = {
-  guide: { name: 'Stopping guide', note: 'Two white lines on the road ahead: where the car would stand if you braked fully now. Once you brake, they stay where they said.' },
+  guide: { name: 'Stopping guide', note: 'White bars on the road ahead show where the car would stop if you braked fully now. Once you brake, they stay where they said.' },
   spin: { name: 'Wheelspin', note: 'A bar of how much the driven wheels spin. Past its line they spin faster than grips best, and push the car less.' },
   landing: { name: 'Landing', note: 'After each jump: how far the car flew, how long it was in the air, and how fast it came down.' },
   grip: { name: 'Grip circle', note: 'Two dots, the front and the rear: how much of its tyres\' grip each end uses, and which way. On the ring it has no more to give.' },
@@ -454,16 +455,24 @@ export function quizFigures(l: Lesson): readonly [number, number] | null {
   return q.figures ?? null;
 }
 const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
-/** A quiz after the run: whether the guess (an option's place; −1 for none) was right, and what to say: the guess, the
- *  figure asked of and the one the question gave, and why. Empty for a lesson with no quiz. */
-export function quizAnswer(l: Lesson, pick: number): { right: boolean; lines: string[] } {
-  const q = l.quiz, other = q ? lessonOf(q.given.lesson) : undefined;
-  if (!q || !other) return { right: false, lines: [] };
-  const right = pick === q.answer, best = q.options[q.answer]!, answer = optionText(q, best), word = Number.isFinite(best) ? 'The closest' : 'The answer';
-  const guess = pick >= 0 && pick < q.options.length ? [right ? `You chose ${optionText(q, q.options[pick]!)}: right.` : `You chose ${optionText(q, q.options[pick]!)}. ${word}: ${answer}.`] : [`${word}: ${answer}.`];
-  const f = quizFigures(l);
-  const found = f ? [`${capital(probeName(q.ask))}: ${probeValue(q.ask, f[0])}. ${q.there}: ${probeValue(q.given.probe, f[1])}.`] : [];
-  return { right, lines: [...guess, ...found, q.why] };
+/** A question after the run, as the result shows it (since 2026-12-31 a part of its own with the question said again: the
+ *  user "did not see any clear feedback on my initial quiz answer", which was the first of the card's lines): whether
+ *  the guess was `right`, `wrong` or `none` (skipped, or never asked), a heading that says so, the question, its options
+ *  with the guess and the answer marked, and `lines`: the figure asked of and the one the question gave, and why. */
+export interface Answer { guess: 'right' | 'wrong' | 'none'; title: string; question: string; options: { text: string; mark: 'right' | 'wrong' | ''; note: string }[]; lines: string[] }
+/** The answer to a lesson's question, for the guess `pick` (an option's place; −1 for none); null for one with none. */
+export function quizAnswer(l: Lesson, pick: number): Answer | null {
+  const q = l.quiz, f = quizFigures(l);
+  if (!q) return null;
+  const guess = q.options[pick] === undefined ? 'none' : pick === q.answer ? 'right' : 'wrong';
+  return {
+    guess, title: guess === 'none' ? 'You made no guess' : `Your guess: ${guess}`, question: q.question,
+    options: q.options.map((x, i) => ({
+      text: optionText(q, x), mark: i === q.answer ? 'right' : i === pick ? 'wrong' : '',
+      note: i === q.answer ? guess === 'right' ? 'Your guess: right' : Number.isFinite(x) ? 'The closest' : 'The answer' : i === pick ? 'Your guess' : '',
+    })),
+    lines: [...(f ? [`${capital(probeName(q.ask))}: ${probeValue(q.ask, f[0])}. ${q.there}: ${probeValue(q.given.probe, f[1])}.`] : []), q.why],
+  };
 }
 
 /** What a lesson's key in the store of best times is: its best figure is kept there, once it is passed. */
