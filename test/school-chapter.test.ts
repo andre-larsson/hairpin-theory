@@ -44,6 +44,8 @@ test('the chapter on braking: seven steps of the box, each changing one thing fr
     const ask = q.ask.kind === 'stop' ? q.ask.kmh : NaN, from = q.given.probe.kind === 'stop' ? q.given.probe.kmh : NaN, figure = Math.round(stopFrom(given, from)!);
     assert.match(q.question, new RegExp(`from ${from} km/h[^.]* in ${figure} m with the brake held`), `${l.id}: the stop given, ${figure} m`);
     if (ask !== from) assert.match(q.question, new RegExp(`from ${ask} km/h`), `${l.id}: the speed asked of`);
+    // the whole distance is asked, and said so (the user, 2026-12-31: "unclear, if it was total breaking distance or additional distance")
+    assert.match(q.question, /What is (its|the car's) total braking distance [^?]*\?$/, `${l.id}: the whole distance`);
     assert.ok(l.stops!.some(([kmh]) => kmh === ask), `${l.id}: a stop from ${ask} km/h is measured`);
   }
 });

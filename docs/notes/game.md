@@ -1048,7 +1048,9 @@ again, and that the two lessons of the setup keep their one setting.
 - **The notebook** is a row of the school's list, after the chapters, and has all six chapters, each under its name; the
   card is that of the chapter of the row the keys are on, as before. Enter on a step goes to it among its chapter's
   steps. On the school's list its card has how much of each chapter is passed.
-- **The words**: "How long does it take from rest to 100 km/h?", and so for the gearing's 200 km/h. The school's list
+- **The words**: "How long does it take from rest to 100 km/h?", and so for the gearing's 200 km/h. Braking's seven ask
+  "What is its total braking distance on gravel, from the same speed?", where they asked how much road the car needs: the
+  user found it unclear "if it was total breaking distance or additional distance". The school's list
   says its keys as they are (Enter opens, Esc goes back), where it said "← → change" and "Enter/Esc done".
 - Tests: `test/menu.test.ts` (the steps' rows, card and keys, the pointer, a click and a finger's taps; the answer right,
   wrong and with none; Next lesson from every lesson to the one after it, asked or at once, and before the setup's their
